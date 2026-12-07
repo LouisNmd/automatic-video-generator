@@ -1,11 +1,11 @@
-"""Visuals: archive images (Wikimedia Commons) and stock photos (Pexels).
+"""Visuals: archive images (Wikimedia Commons) and stock photos (Pixabay).
 
 For each scene the fetcher tries, in order:
 
 1. Wikimedia Commons with ``archive_query`` (real people, places, documents
    of the period) when the script gives one;
-2. Pexels with ``visual_query`` (illustrative stock photos);
-3. Pexels with a shorter version of ``visual_query``;
+2. Pixabay with ``visual_query`` (illustrative stock photos);
+3. Pixabay with a shorter version of ``visual_query``;
 4. Wikimedia Commons with ``visual_query``.
 
 ``visuals/index.json`` remembers, for each scene, the queries used and the
@@ -21,8 +21,9 @@ import hashlib
 import html
 import json
 import re
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import requests
 from loguru import logger
@@ -55,7 +56,7 @@ class Candidate(BaseModel):
 class VisualEntry(BaseModel):
     query: str
     file: str
-    source: str = "pexels"
+    source: str = "pixabay"
     source_id: str | None = None
     source_url: str | None = None
     author: str = ""
@@ -103,37 +104,98 @@ def shorten_query(query: str) -> str | None:
     return " ".join(words[: max(1, len(words) // 2 + 1)]) if len(words) > 2 else None
 
 
-class PexelsProvider:
-    name = "pexels"
+class PixabayProvider:
+    """Pixabay: free stock photos (Pixabay licence, no attribution required).
 
-    def __init__(self, settings: Settings) -> None:
+    Pixabay asks that API answers be cached for 24 hours and that images be
+    downloaded rather than hotlinked; both are done here.
+    """
+
+    name = "pixabay"
+    API_URL = "https://pixabay.com/api/"
+    CACHE_TTL = 24 * 3600
+    _ORIENTATIONS: ClassVar[dict[str, str]] = {"portrait": "vertical", "landscape": "horizontal"}
+
+    def __init__(self, settings: Settings, cache_path: Path | None = None) -> None:
         self.settings = settings
+        self.cache_path = cache_path if cache_path is not None else settings.temp_dir / "pixabay_cache.json"
+
+    @property
+    def orientation(self) -> str:
+        return self._ORIENTATIONS.get(self.settings.visuals.preferred_orientation, "all")
+
+    def search(self, query: str) -> list[Candidate]:
+        if not self.settings.pixabay_api_key:
+            logger.warning("PIXABAY_API_KEY vide : Pixabay ignoré")
+            return []
+        cache_key = f"{self.orientation}|{query.lower()}"
+        cache = self._load_cache()
+        cached = cache.get(cache_key)
+        if cached and time.time() - cached["at"] < self.CACHE_TTL:
+            return self.parse(cached["data"])
+        data = self._request(query)
+        cache[cache_key] = {"at": time.time(), "data": data}
+        self._save_cache(cache)
+        return self.parse(data)
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=5), reraise=True)
-    def search(self, query: str) -> list[Candidate]:
-        if not self.settings.pexels_api_key:
-            logger.warning("PEXELS_API_KEY vide : Pexels ignoré")
-            return []
+    def _request(self, query: str) -> dict[str, Any]:
         resp = requests.get(
-            "https://api.pexels.com/v1/search",
-            headers={"Authorization": self.settings.pexels_api_key},
-            params={"query": query, "orientation": self.settings.visuals.preferred_orientation, "per_page": "15"},
+            self.API_URL,
+            params={
+                "key": self.settings.pixabay_api_key,
+                "q": query[:100],
+                "image_type": "photo",
+                "orientation": self.orientation,
+                "safesearch": "true",
+                "order": "popular",
+                "per_page": "20",
+            },
+            headers={"User-Agent": USER_AGENT},
             timeout=15,
         )
         resp.raise_for_status()
-        return [
-            Candidate(
-                source=self.name,
-                source_id=str(photo["id"]),
-                download_url=photo["src"].get("large2x") or photo["src"]["large"],
-                page_url=photo.get("url", ""),
-                width=photo.get("width", 0),
-                height=photo.get("height", 0),
-                author=photo.get("photographer", ""),
-                license="Pexels License",
+        data: dict[str, Any] = resp.json()
+        return data
+
+    @classmethod
+    def parse(cls, data: dict[str, Any]) -> list[Candidate]:
+        """Turn an API answer into candidates (``largeImageURL`` is at most 1280 px)."""
+        candidates = []
+        for hit in data.get("hits", []):
+            url = hit.get("largeImageURL") or hit.get("webformatURL")
+            if not url:
+                continue
+            # The returned size is the original's; the downloaded file is capped at 1280 px.
+            scale = min(1.0, 1280 / max(hit.get("imageWidth", 1280), hit.get("imageHeight", 1280), 1))
+            candidates.append(
+                Candidate(
+                    source=cls.name,
+                    source_id=str(hit["id"]),
+                    download_url=url,
+                    page_url=hit.get("pageURL", ""),
+                    width=int(hit.get("imageWidth", 0) * scale),
+                    height=int(hit.get("imageHeight", 0) * scale),
+                    author=hit.get("user", ""),
+                    license="Pixabay Content License",
+                )
             )
-            for photo in resp.json().get("photos", [])
-        ]
+        return candidates
+
+    def _load_cache(self) -> dict[str, Any]:
+        try:
+            raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        now = time.time()
+        return {k: v for k, v in raw.items() if now - v.get("at", 0) < self.CACHE_TTL} if isinstance(raw, dict) else {}
+
+    def _save_cache(self, cache: dict[str, Any]) -> None:
+        try:
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+            self.cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        except OSError as e:
+            logger.warning(f"Cache Pixabay non écrit : {e}")
 
 
 class CommonsProvider:
@@ -204,7 +266,7 @@ class VisualsFetcher:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.providers: dict[str, Any] = {"pexels": PexelsProvider(settings), "commons": CommonsProvider(settings)}
+        self.providers: dict[str, Any] = {"pixabay": PixabayProvider(settings), "commons": CommonsProvider(settings)}
 
     def fetch_for_scenes(
         self, scenes: list[dict[str, Any]], output_dir: Path, force: set[int] | None = None
@@ -283,10 +345,10 @@ class VisualsFetcher:
         plan: list[tuple[str, str]] = []
         if archive:
             plan.append(("commons", archive))
-        plan.append(("pexels", visual))
+        plan.append(("pixabay", visual))
         shorter = shorten_query(visual)
         if shorter:
-            plan.append(("pexels", shorter))
+            plan.append(("pixabay", shorter))
         plan.append(("commons", visual))
         return plan
 

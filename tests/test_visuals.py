@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from video_pipeline.config import Settings
-from video_pipeline.visuals import Candidate, CommonsProvider, VisualsFetcher, shorten_query
+from video_pipeline.visuals import Candidate, CommonsProvider, PixabayProvider, VisualsFetcher, shorten_query
 
 from .conftest import make_color_image, requires_ffmpeg
 
@@ -60,12 +60,71 @@ def test_archive_query_is_tried_first_then_stock_then_fallbacks() -> None:
     plan = fetcher.attempts({"visual_query": "old royal crown velvet", "archive_query": "Edward VIII 1936"})
     assert plan == [
         ("commons", "Edward VIII 1936"),
-        ("pexels", "old royal crown velvet"),
-        ("pexels", "old royal crown"),
+        ("pixabay", "old royal crown velvet"),
+        ("pixabay", "old royal crown"),
         ("commons", "old royal crown velvet"),
     ]
-    assert fetcher.attempts({"visual_query": "crown"}) == [("pexels", "crown"), ("commons", "crown")]
+    assert fetcher.attempts({"visual_query": "crown"}) == [("pixabay", "crown"), ("commons", "crown")]
     assert shorten_query("a b") is None
+
+
+def _pixabay_answer() -> dict[str, Any]:
+    return {
+        "hits": [
+            {
+                "id": 7,
+                "pageURL": "https://pixabay.com/photos/crown-7/",
+                "largeImageURL": "https://cdn.pixabay.com/photo/crown_1280.jpg",
+                "imageWidth": 4000,
+                "imageHeight": 6000,
+                "user": "Jane",
+            },
+            {"id": 8, "webformatURL": "https://cdn.pixabay.com/photo/b_640.jpg", "imageWidth": 640, "imageHeight": 480},
+            {"id": 9},
+        ]
+    }
+
+
+def test_pixabay_parse_caps_size_and_skips_hits_without_url() -> None:
+    candidates = PixabayProvider.parse(_pixabay_answer())
+    assert [c.source_id for c in candidates] == ["7", "8"]
+    assert (candidates[0].width, candidates[0].height) == (853, 1280)  # downloaded file is capped at 1280 px
+    assert candidates[0].author == "Jane" and candidates[0].license == "Pixabay Content License"
+    assert candidates[0].attribution_required is False
+
+
+def test_pixabay_without_key_is_skipped(tmp_path: Path) -> None:
+    settings = Settings(pixabay_api_key="")
+    assert PixabayProvider(settings, tmp_path / "c.json").search("crown") == []
+
+
+def test_pixabay_caches_answers_for_24h(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    calls: list[dict[str, Any]] = []
+
+    class Resp:
+        def raise_for_status(self) -> None: ...
+
+        def json(self) -> dict[str, Any]:
+            return _pixabay_answer()
+
+    def fake_get(url: str, params: dict[str, str], **kwargs: Any) -> Resp:
+        calls.append(params)
+        return Resp()
+
+    monkeypatch.setattr("video_pipeline.visuals.requests.get", fake_get)
+    provider = PixabayProvider(Settings(pixabay_api_key="k"), tmp_path / "cache.json")
+
+    assert len(provider.search("Old Crown")) == 2
+    assert len(provider.search("old crown")) == 2  # same query, case-insensitive: served from cache
+    assert len(calls) == 1
+    assert calls[0]["orientation"] == "vertical" and calls[0]["key"] == "k" and calls[0]["image_type"] == "photo"
+
+    real_time = time.time
+    monkeypatch.setattr("video_pipeline.visuals.time.time", lambda: real_time() + 25 * 3600)
+    provider.search("old crown")
+    assert len(calls) == 2  # cache expired
 
 
 class FakeProvider:
@@ -98,9 +157,9 @@ def _candidate(source: str, n: int) -> Candidate:
 @requires_ffmpeg
 def test_fallback_dedup_and_credits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fetcher = VisualsFetcher(Settings())
-    pexels = FakeProvider("pexels", {"crown": [_candidate("pexels", 1), _candidate("pexels", 2)]})
+    pixabay = FakeProvider("pixabay", {"crown": [_candidate("pixabay", 1), _candidate("pixabay", 2)]})
     commons = FakeProvider("commons", {"Edward VIII": [_candidate("commons", 9)]})
-    fetcher.providers = {"pexels": pexels, "commons": commons}
+    fetcher.providers = {"pixabay": pixabay, "commons": commons}
 
     def fake_download(self: VisualsFetcher, candidate: Candidate, out: Path, index: int) -> Any:
         from video_pipeline.visuals import VisualEntry, _sha256

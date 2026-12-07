@@ -10,7 +10,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 - Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés)
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs (avec fallback edge-tts gratuit), générée scène par scène avec le minutage de chaque mot
-- Visuels : images d'archive libres (Wikimedia Commons) pour les personnes, lieux et documents réels, photos Pexels pour l'illustration, avec repli automatique ; les images paysage sont affichées en entier sur fond flou
+- Visuels : images d'archive libres (Wikimedia Commons) pour les personnes, lieux et documents réels, photos Pixabay pour l'illustration, avec repli automatique ; les images paysage sont affichées en entier sur fond flou
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
 - Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
 - Pause de validation humaine obligatoire
@@ -60,7 +60,7 @@ Copiez `.env.example` vers `.env` et remplissez :
 | `ELEVENLABS_API_KEY` | Clé ElevenLabs | Oui si `USE_ELEVENLABS=true` (sinon repli edge-tts) |
 | `ELEVENLABS_VOICE_ID` | ID voix ElevenLabs | Non |
 | `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
-| `PEXELS_API_KEY` | Clé Pexels | Oui |
+| `PIXABAY_API_KEY` | Clé Pixabay gratuite ([docs](https://pixabay.com/api/docs/), visible une fois connecté) | Recommandé (sans clé : Commons uniquement) |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
@@ -75,7 +75,7 @@ Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, e
 
 ### Sources des images
 
-Pour chaque scène, le script fournit `archive_query` (image d'archive précise, vide si inutile) et `visual_query` (illustration). Ordre d'essai : Wikimedia Commons avec `archive_query`, puis Pexels avec `visual_query`, puis Pexels avec une requête raccourcie, puis Commons avec `visual_query`. Seules les images libres (domaine public, CC0, CC BY, CC BY-SA) de Commons sont retenues, et une même image n'est jamais utilisée deux fois.
+Pour chaque scène, le script fournit `archive_query` (image d'archive précise, vide si inutile) et `visual_query` (illustration). Ordre d'essai : Wikimedia Commons avec `archive_query`, puis Pixabay avec `visual_query`, puis Pixabay avec une requête raccourcie, puis Commons avec `visual_query`. Seules les images libres (domaine public, CC0, CC BY, CC BY-SA) de Commons sont retenues, et une même image n'est jamais utilisée deux fois.
 
 Les images d'archive sont souvent en paysage : en mode `visuals.fit: auto`, elles sont montrées en entier sur une copie floutée d'elles-mêmes au lieu d'être recadrées.
 

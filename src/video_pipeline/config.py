@@ -156,7 +156,7 @@ class Settings(BaseModel):
     elevenlabs_api_key: str = _env("ELEVENLABS_API_KEY")
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
-    pexels_api_key: str = _env("PEXELS_API_KEY")
+    pixabay_api_key: str = _env("PIXABAY_API_KEY")
     tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
     tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
     instagram_user_id: str = _env("INSTAGRAM_USER_ID")
