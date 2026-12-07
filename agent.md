@@ -20,7 +20,9 @@ Sujet → ScriptGenerator → Script JSON (scènes + affirmations)
                 ↓   (arrêt si affirmation fausse)
          VoiceGenerator → Audio par scène + timeline.json (mots minutés)
                 ↓
-         VisualsFetcher → Images Wikimedia Commons / Pixabay + credits.txt
+         VisualsFetcher → Archives (Wikipédia, Commons, LoC, Europeana, Met, Smithsonian)
+                          jugées par Claude (vision) → repli image voisine / IA
+                          + contact_sheet.html + credits.txt
                 ↓
          CaptionsGenerator → Fichier ASS kinetic (depuis la timeline)
                 ↓
@@ -37,7 +39,7 @@ Modules principaux :
 - `fact_checker` : vérification des affirmations avec recherche web
 - `voice_generator` : ElevenLabs + fallback edge-tts, une piste par scène
 - `timeline` : minutage réel des scènes et des mots
-- `visuals` : recherche et téléchargement (Commons puis Pixabay, repli, dédoublonnage, crédits)
+- `visuals/` : `providers` (sources d'archives et filtre de licences), `judge` (Claude note les vignettes), `ai_image` (Gemini, dernier recours), `contact_sheet` (planche HTML), `__init__` (orchestration, dédoublonnage, crédits, `pick`)
 - `captions` : timeline → ASS style meme
 - `assembler` : FFmpeg (Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)

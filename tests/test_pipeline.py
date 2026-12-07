@@ -9,8 +9,9 @@ import pytest
 from video_pipeline import run_state as rs
 from video_pipeline.config import Settings
 from video_pipeline.pipeline import Pipeline
+from video_pipeline.script_models import visual_plan
 from video_pipeline.timeline import WordTiming
-from video_pipeline.visuals import VisualEntry, VisualsFetcher, _sha256
+from video_pipeline.visuals import Candidate, ScoredCandidate, VisualsFetcher
 from video_pipeline.voice_generator import VoiceGenerator
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
@@ -47,19 +48,24 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
 
     counter = iter(range(1000))
 
-    def fake_visuals(
-        self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]
-    ) -> VisualEntry:
-        calls["visuals"].append((index, scene["visual_query"], set(exclude)))
-        path = make_color_image(out / f"scene_{index:02d}.jpg", "red")
+    def fake_find(
+        self: VisualsFetcher, scenes: list[dict[str, Any]], index: int, out: Path, exclude: set[str]
+    ) -> list[ScoredCandidate]:
+        calls["visuals"].append((index, visual_plan(scenes[index]).description, set(exclude)))
         photo_id = str(next(counter))
-        return VisualEntry(query="", file=path.name, source="fake", source_id=photo_id, sha256=_sha256(path))
+        return [ScoredCandidate(candidate=Candidate(source="fake", source_id=photo_id, download_url=photo_id))]
 
+    def fake_fetch(url: str, target: Path) -> Path:
+        return make_color_image(target.with_suffix(".jpg"), "red")
+
+    monkeypatch.setattr(VisualsFetcher, "_find_candidates", fake_find)
+    monkeypatch.setattr("video_pipeline.visuals.fetch_image", fake_fetch)
     monkeypatch.setattr(VoiceGenerator, "_edge_tts", fake_tts)
-    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", fake_visuals)
     settings = Settings()
     settings.use_elevenlabs = False
     settings.factcheck.enabled = False
+    settings.visuals.judge = False
+    settings.visuals.ai.enabled = False
     settings.output_dir = tmp_path / "output"
     settings.assembler.ken_burns = False
     settings.assembler.music_path = str(tmp_path / "no-music.mp3")
@@ -113,20 +119,22 @@ def test_failed_step_is_recorded_and_resume_continues(
     pipeline: tuple[Pipeline, dict[str, list[Any]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pipe, calls = pipeline
-    original = VisualsFetcher._fetch_scene
+    original = VisualsFetcher._find_candidates
 
-    def flaky(self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]) -> VisualEntry:
+    def flaky(
+        self: VisualsFetcher, scenes: list[dict[str, Any]], index: int, out: Path, exclude: set[str]
+    ) -> list[ScoredCandidate]:
         if index == 2:
             raise LookupError("no photo")
-        return original(self, scene, out, index, exclude)
+        return original(self, scenes, index, out, exclude)
 
-    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", flaky)
+    monkeypatch.setattr(VisualsFetcher, "_find_candidates", flaky)
     with pytest.raises(RuntimeError, match="scène 2"):
         pipe.generate_assets("sujet")
     run_dir = next((pipe.settings.output_dir).iterdir())
     assert rs.RunState.load(run_dir).steps["visuals"].status == "failed"
 
-    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", original)
+    monkeypatch.setattr(VisualsFetcher, "_find_candidates", original)
     pipe.resume(run_dir)
     assert len(calls["tts"]) == 3, "voice must not be generated twice"
     assert [c[0] for c in calls["visuals"]] == [0, 1, 2]

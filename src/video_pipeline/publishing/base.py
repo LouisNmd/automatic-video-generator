@@ -20,6 +20,8 @@ class PostContent:
     hashtags: list[str]
     credits: list[str] = field(default_factory=list)
     duration: float = 0.0
+    #: Some images were generated: said in the caption, as the platforms ask for realistic synthetic content.
+    ai_images: bool = False
 
     @property
     def caption(self) -> str:
@@ -27,6 +29,8 @@ class PostContent:
         parts = [self.description.strip()]
         if self.hashtags:
             parts.append(" ".join(f"#{tag.lstrip('#').replace(' ', '')}" for tag in self.hashtags))
+        if self.ai_images:
+            parts.append("Certaines illustrations sont générées par IA.")
         if self.credits:
             parts.append("Images : " + " ; ".join(self.credits))
         return "\n\n".join(part for part in parts if part)
@@ -39,10 +43,12 @@ class PostContent:
         script = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
         credits_path = run_dir / "credits.txt"
         credits = []
+        ai_images = False
         if credits_path.exists():
             # "Scène 3 : Author, CC BY-SA 4.0 — url" → "Author, CC BY-SA 4.0 — url" (CC BY only).
             for line in credits_path.read_text(encoding="utf-8").splitlines():
                 text = line.split(" : ", 1)[-1]
+                ai_images = ai_images or "générée par IA" in text
                 if "CC BY" in text and text not in credits:
                     credits.append(text)
         return cls(
@@ -52,4 +58,5 @@ class PostContent:
             hashtags=list(script.get("hashtags", [])),
             credits=credits,
             duration=probe_duration(video),
+            ai_images=ai_images,
         )

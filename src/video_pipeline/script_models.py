@@ -3,32 +3,71 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .config import Settings
 
 
+class VisualPlan(BaseModel):
+    """What the image of a scene must show, and where to look for it."""
+
+    description: str = Field(
+        description=(
+            "En anglais : l'image idéale pour ce que dit la voix à ce moment, concrète et précise "
+            "(qui ou quoi, type de document, époque). Ex : 'Black and white press photo of King Edward VIII "
+            "speaking into a BBC microphone, 1936'."
+        )
+    )
+    entities: list[str] = Field(
+        description=(
+            "Titres exacts des articles Wikipédia anglais des personnes, lieux, événements, objets ou documents "
+            "montrés (ex : 'Edward VIII', 'Wallis Simpson', 'Instrument of Abdication'). Liste vide si aucun."
+        )
+    )
+    queries: list[str] = Field(
+        description=(
+            "1 à 3 requêtes en anglais pour des fonds d'archives (Wikimedia Commons, Library of Congress, "
+            "Europeana, musées), de la plus précise à la plus large (ex : 'Edward VIII abdication broadcast 1936', "
+            "'Edward VIII 1936')."
+        )
+    )
+    era: str = Field(description="Époque montrée : année ou période ('1936', '1930s', 'XVIIIe siècle'). Vide sinon.")
+
+
+def visual_plan(scene: dict[str, Any]) -> VisualPlan:
+    """Visual plan of a scene of ``script.json``, also for scripts written before ``visual`` existed."""
+    raw = scene.get("visual")
+    if isinstance(raw, dict):
+        return VisualPlan.model_validate({"description": "", "entities": [], "queries": [], "era": "", **raw})
+    # Older scripts: archive_query (precise archive image) and visual_query (illustration).
+    archive = str(scene.get("archive_query") or "").strip()
+    visual = str(scene.get("visual_query") or "").strip()
+    return VisualPlan(
+        description=visual or archive or str(scene.get("text", "")),
+        entities=[],
+        queries=[q for q in (archive, visual) if q],
+        era="",
+    )
+
+
 class Scene(BaseModel):
     text: str = Field(description="Texte lu par la voix-off pour cette scène, en français oral.")
-    visual_query: str = Field(
-        description=(
-            "Requête pour une banque d'images (Pixabay), en anglais, concrète et visuelle (ex : 'medieval king crown')."
-        )
-    )
-    archive_query: str = Field(
-        description=(
-            "Requête pour une image d'archive libre de droits (Wikimedia Commons) quand la scène montre une "
-            "personne, un lieu, un objet ou un document réel et précis (ex : 'Edward VIII 1936', "
-            "'Instrument of Abdication 1936'). Chaîne vide si une image d'illustration suffit."
-        )
-    )
+    visual: VisualPlan = Field(description="Image à montrer pendant cette scène.")
     claims: list[str] = Field(
         description=(
             "Affirmations factuelles vérifiables faites dans cette scène (dates, noms, chiffres, événements), "
             "une par élément, reformulées de façon autonome. Liste vide si la scène n'affirme aucun fait."
         )
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_old_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "visual" not in data:
+            data = {**data, "visual": visual_plan(data).model_dump()}
+        return data
 
 
 class Script(BaseModel):
@@ -74,8 +113,10 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             problems.append(
                 f"scène {i} : {words} mots, maximum {project.max_scene_words} (coupe-la en deux scènes plus courtes)"
             )
-        if not scene.visual_query.strip():
-            problems.append(f"scène {i} : visual_query vide")
+        if not scene.visual.description.strip():
+            problems.append(f"scène {i} : visual.description vide")
+        if not scene.visual.entities and not scene.visual.queries:
+            problems.append(f"scène {i} : ni entities ni queries pour trouver une image d'archive")
     if script.scenes:
         hook = re.split(r"[.!?…]", script.scenes[0].text.strip(), maxsplit=1)[0]
         if len(hook.split()) > project.max_hook_words:

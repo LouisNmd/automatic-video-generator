@@ -10,7 +10,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 - Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés)
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs (avec fallback edge-tts gratuit), générée scène par scène avec le minutage de chaque mot
-- Visuels : images d'archive libres (Wikimedia Commons) pour les personnes, lieux et documents réels, photos Pixabay pour l'illustration, avec repli automatique ; les images paysage sont affichées en entier sur fond flou
+- Visuels : images d'archive libres (Wikipédia, Wikimedia Commons, Library of Congress, Europeana, le Met, le Smithsonian) choisies par Claude, qui regarde chaque image et vérifie qu'elle montre ce que dit la voix ; repli sur l'image recadrée d'une scène voisine, puis sur une image IA signalée comme telle ; planche contact HTML pour valider ou changer une image en une commande
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
 - Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
 - Pause de validation humaine obligatoire
@@ -60,7 +60,9 @@ Copiez `.env.example` vers `.env` et remplissez :
 | `ELEVENLABS_API_KEY` | Clé ElevenLabs | Oui si `USE_ELEVENLABS=true` (sinon repli edge-tts) |
 | `ELEVENLABS_VOICE_ID` | ID voix ElevenLabs | Non |
 | `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
-| `PIXABAY_API_KEY` | Clé Pixabay gratuite ([docs](https://pixabay.com/api/docs/), visible une fois connecté) | Recommandé (sans clé : Commons uniquement) |
+| `EUROPEANA_API_KEY` | Clé Europeana gratuite ([demande](https://www.europeana.eu/fr/apis)) | Non (sans clé : Europeana ignoré) |
+| `SMITHSONIAN_API_KEY` | Clé api.data.gov gratuite et immédiate ([inscription](https://api.data.gov/signup/)) | Non (sans clé : Smithsonian ignoré) |
+| `GEMINI_API_KEY` | Clé Google AI Studio ([clés](https://aistudio.google.com/apikey)), facturée à l'image | Non (sans clé : pas d'image IA) |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
@@ -71,11 +73,31 @@ Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, e
 
 - Claude : script + suggestions, quelques centimes par vidéo.
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
+- Choix des images : Claude Haiku regarde ~10 vignettes par scène, quelques centimes par vidéo. Désactivable (`visuals.judge: false`), au prix d'images moins pertinentes.
+- Images IA (dernier recours seulement) : ~0,07 $ l'image avec `gemini-3.1-flash-image`. Sans `GEMINI_API_KEY`, aucune n'est générée.
 - ElevenLabs : une vidéo de 50 s ≈ 700-900 caractères. L'offre gratuite (~10 000 caractères/mois) suffit pour ~10 vidéos ; au-delà, l'offre Starter.
 
-### Sources des images
+### Images : des archives qui montrent ce que dit la voix
 
-Pour chaque scène, le script fournit `archive_query` (image d'archive précise, vide si inutile) et `visual_query` (illustration). Ordre d'essai : Wikimedia Commons avec `archive_query`, puis Pixabay avec `visual_query`, puis Pixabay avec une requête raccourcie, puis Commons avec `visual_query`. Seules les images libres (domaine public, CC0, CC BY, CC BY-SA) de Commons sont retenues, et une même image n'est jamais utilisée deux fois.
+Pour chaque scène, le script contient un plan visuel (`visual`) : la description de l'image idéale, les articles Wikipédia des personnes, lieux et événements montrés (`entities`), des requêtes d'archives (`queries`) et l'époque (`era`). Le pipeline :
+
+1. cherche dans toutes les sources à la fois : images des articles Wikipédia concernés (les plus fiables), Wikimedia Commons, Library of Congress, Europeana, le Met et le Smithsonian. Seules les images réutilisables pour une vidéo monétisée sont gardées : domaine public, CC0, CC BY, CC BY-SA, ou « no known restrictions » à la Library of Congress ;
+2. montre les vignettes à Claude, qui note chacune sur 10 selon qu'elle montre ce que dit la voix à ce moment-là (bonne personne, bonne époque, lisible sur un téléphone). La meilleure image notée au moins `visuals.min_score` (6) est retenue, jamais la même pour deux scènes ;
+3. sinon, reprend l'image d'une scène voisine si Claude la juge pertinente, recadrée sur une autre partie ;
+4. sinon, génère une image (Gemini). Elle porte la mention « Illustration générée par IA », et la légende publiée le signale ;
+5. en tout dernier recours, garde la meilleure archive trouvée et la signale comme peu pertinente.
+
+Gallica (BnF) n'est pas utilisé : la BnF exige une licence payante pour tout usage commercial de ses reproductions, vidéo monétisée comprise. Ses documents sont aussi écartés d'Europeana (`visuals.europeana_excluded_providers`).
+
+Après la génération, ouvrez `visuals/contact_sheet.html` (`open output/…/visuals/contact_sheet.html` sur Mac) : chaque scène y montre son texte, l'image retenue, sa note, sa source et les autres propositions numérotées. Pour en changer :
+
+```bash
+video-gen pick output/2026-... 3 2      # scène 3 → proposition n°2
+video-gen pick output/2026-... 3 ia     # scène 3 → image générée
+video-gen regenerate output/2026-... visuals --scene 3   # nouvelle recherche
+```
+
+Vous pouvez aussi modifier `visual` dans `script.json` (seules les scènes modifiées sont recherchées à nouveau) ou déposer votre propre image en `visuals/scene_03.jpg`.
 
 Les images d'archive sont souvent en paysage : en mode `visuals.fit: auto`, elles sont montrées en entier sur une copie floutée d'elles-mêmes au lieu d'être recadrées.
 
@@ -106,7 +128,7 @@ Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 - `factcheck.md` / `factcheck.json` (verdict et sources pour chaque affirmation)
 - `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
 - `timeline.json` (début, durée et mots minutés de chaque scène)
-- `visuals/` (une image par scène + `index.json` : source, auteur, licence)
+- `visuals/` (une image par scène, `contact_sheet.html` pour les valider, `index.json` : source, licence, note et propositions écartées)
 - `credits.txt` (crédits des images, à reprendre dans la description pour les licences CC BY / CC BY-SA)
 - `captions.ass`
 

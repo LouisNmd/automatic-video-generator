@@ -4,78 +4,167 @@
   "scenes": [
     {
       "text": "Ce roi a tout quitté par amour. Et ce n'était pas la guerre qui l'a fait tomber.",
-      "visual_query": "royal crown velvet cushion",
-      "archive_query": "",
+      "visual": {
+        "description": "Imperial State Crown of the United Kingdom, close-up",
+        "entities": [
+          "Imperial State Crown"
+        ],
+        "queries": [
+          "Imperial State Crown",
+          "British crown jewels"
+        ],
+        "era": "1930s"
+      },
       "claims": [
         "Edward VIII a régné moins d'un an avant d'abdiquer."
       ]
     },
     {
       "text": "Janvier 1936 : Edward VIII devient roi d'Angleterre.",
-      "visual_query": "buckingham palace gates london",
-      "archive_query": "Edward VIII 1936",
+      "visual": {
+        "description": "Official portrait photograph of King Edward VIII, 1936",
+        "entities": [
+          "Edward VIII"
+        ],
+        "queries": [
+          "Edward VIII 1936 portrait",
+          "King Edward VIII"
+        ],
+        "era": "1936"
+      },
       "claims": [
         "Edward VIII devient roi en janvier 1936."
       ]
     },
     {
       "text": "Mais il aime Wallis Simpson, une Américaine déjà divorcée une fois.",
-      "visual_query": "1930s elegant couple black and white",
-      "archive_query": "Wallis Simpson",
+      "visual": {
+        "description": "Press photograph of Wallis Simpson in the 1930s",
+        "entities": [
+          "Wallis Simpson"
+        ],
+        "queries": [
+          "Wallis Simpson 1936",
+          "Mrs Simpson"
+        ],
+        "era": "1930s"
+      },
       "claims": [
         "Wallis Simpson était américaine et avait déjà divorcé une fois."
       ]
     },
     {
       "text": "Problème : le roi est aussi le chef de l'Église d'Angleterre.",
-      "visual_query": "gothic cathedral interior england",
-      "archive_query": "",
+      "visual": {
+        "description": "Interior or exterior of Westminster Abbey, seat of Church of England coronations",
+        "entities": [
+          "Church of England",
+          "Westminster Abbey"
+        ],
+        "queries": [
+          "Westminster Abbey 1930s"
+        ],
+        "era": "1930s"
+      },
       "claims": [
         "Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre."
       ]
     },
     {
       "text": "Et l'Église refuse de remarier un divorcé dont l'ex est encore en vie.",
-      "visual_query": "church altar candles",
-      "archive_query": "",
+      "visual": {
+        "description": "Portrait of Cosmo Gordon Lang, Archbishop of Canterbury in 1936",
+        "entities": [
+          "Cosmo Gordon Lang"
+        ],
+        "queries": [
+          "Archbishop of Canterbury Cosmo Lang"
+        ],
+        "era": "1936"
+      },
       "claims": [
         "L'Église d'Angleterre refusait alors le remariage de divorcés dont l'ex-conjoint était vivant."
       ]
     },
     {
       "text": "Le Premier ministre Stanley Baldwin s'y oppose aussi.",
-      "visual_query": "british parliament westminster",
-      "archive_query": "Stanley Baldwin",
+      "visual": {
+        "description": "Photograph of Prime Minister Stanley Baldwin in the 1930s",
+        "entities": [
+          "Stanley Baldwin"
+        ],
+        "queries": [
+          "Stanley Baldwin 1936",
+          "Stanley Baldwin prime minister"
+        ],
+        "era": "1936"
+      },
       "claims": [
         "Le Premier ministre Stanley Baldwin s'opposait au mariage."
       ]
     },
     {
       "text": "Le choix est simple : Wallis ou la couronne.",
-      "visual_query": "old crown on dark table",
-      "archive_query": "",
+      "visual": {
+        "description": "Edward VIII and Wallis Simpson together, 1936",
+        "entities": [
+          "Edward VIII",
+          "Wallis Simpson"
+        ],
+        "queries": [
+          "Edward VIII Wallis Simpson 1936"
+        ],
+        "era": "1936"
+      },
       "claims": []
     },
     {
       "text": "Le 10 décembre 1936, Edward signe son abdication.",
-      "visual_query": "fountain pen signing document",
-      "archive_query": "Instrument of Abdication 1936",
+      "visual": {
+        "description": "The Instrument of Abdication signed by Edward VIII, 10 December 1936",
+        "entities": [
+          "Instrument of Abdication"
+        ],
+        "queries": [
+          "Instrument of Abdication 1936",
+          "Edward VIII abdication document"
+        ],
+        "era": "1936"
+      },
       "claims": [
         "Edward VIII signe l'acte d'abdication le 10 décembre 1936."
       ]
     },
     {
       "text": "Le lendemain, il l'annonce à la radio, à tout le pays.",
-      "visual_query": "vintage radio microphone",
-      "archive_query": "Edward VIII abdication radio broadcast 1936",
+      "visual": {
+        "description": "Edward VIII making his abdication radio broadcast, or a 1930s BBC microphone",
+        "entities": [
+          "Abdication of Edward VIII"
+        ],
+        "queries": [
+          "Edward VIII abdication broadcast 1936",
+          "BBC microphone 1930s"
+        ],
+        "era": "1936"
+      },
       "claims": [
         "Edward VIII annonce son abdication à la radio le 11 décembre 1936."
       ]
     },
     {
       "text": "Son frère devient George VI, le père de la future reine Élisabeth II.",
-      "visual_query": "british royal family portrait vintage",
-      "archive_query": "George VI",
+      "visual": {
+        "description": "Portrait of King George VI, around his 1937 coronation",
+        "entities": [
+          "George VI"
+        ],
+        "queries": [
+          "George VI 1937 coronation portrait",
+          "King George VI"
+        ],
+        "era": "1937"
+      },
       "claims": [
         "George VI succède à Edward VIII.",
         "George VI est le père d'Élisabeth II."
@@ -83,8 +172,18 @@
     },
     {
       "text": "Edward devient duc de Windsor et épouse Wallis en France, en juin 1937.",
-      "visual_query": "french chateau wedding 1930s",
-      "archive_query": "Duke and Duchess of Windsor 1937",
+      "visual": {
+        "description": "Wedding photograph of the Duke and Duchess of Windsor at the Château de Candé, June 1937",
+        "entities": [
+          "Château de Candé",
+          "Wallis Simpson"
+        ],
+        "queries": [
+          "Duke and Duchess of Windsor wedding 1937",
+          "Chateau de Cande"
+        ],
+        "era": "1937"
+      },
       "claims": [
         "Edward devient duc de Windsor.",
         "Edward et Wallis se marient en France en juin 1937."
@@ -92,8 +191,17 @@
     },
     {
       "text": "Ils passeront le reste de leur vie loin du trône.",
-      "visual_query": "empty throne room",
-      "archive_query": "",
+      "visual": {
+        "description": "The Duke and Duchess of Windsor in exile in the late 1930s or 1940s",
+        "entities": [
+          "Edward VIII"
+        ],
+        "queries": [
+          "Duke and Duchess of Windsor",
+          "Duke of Windsor Bahamas"
+        ],
+        "era": "1940s"
+      },
       "claims": []
     }
   ],

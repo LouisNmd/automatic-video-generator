@@ -20,9 +20,14 @@ Rythme (essentiel pour retenir l'attention sur TikTok / Reels / Shorts) :
 - Langage oral et naturel, comme on parle à un ami ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
 - Une idée par scène, progression claire.
 
-Visuels (deux sources) :
-- `archive_query` : quand la scène parle d'une personne, d'un lieu, d'un objet ou d'un document réel et précis, une requête pour trouver une image d'archive sur Wikimedia Commons (nom propre + date ou contexte, ex : « Edward VIII 1936 », « Wallis Simpson »). Chaîne vide sinon. Utilise-la pour les moments clés, pas forcément à chaque scène.
-- `visual_query` : toujours remplie, en anglais, concrète et visuelle (objets, lieux, ambiances) pour une banque d'images. Elle sert d'illustration ou de secours si aucune archive n'est trouvée : préfère « old royal crown velvet » à « portrait of Edward VIII ».
+Visuels (images d'archive, champ `visual`) :
+L'image à l'écran doit montrer ce que la voix dit au même moment : c'est ce qui retient le spectateur. Pense chaque scène comme un plan de documentaire.
+- Écris le texte de façon à ce qu'il soit illustrable par une vraie archive : une personne, un lieu, un document, un objet ou un événement réel et précis. Une scène abstraite (« c'était un choc ») doit quand même désigner ce qu'on voit (la une d'un journal de l'époque, la foule devant le palais).
+- `description` : l'image idéale, en anglais, concrète (qui ou quoi, type de document : photo de presse, portrait peint, gravure, une de journal, carte, document signé, objet de musée ; époque). C'est elle qui servira à juger les images trouvées.
+- `entities` : les titres exacts des articles Wikipédia anglais de ce qui est montré (ex : « Edward VIII », « Wallis Simpson », « Fort Belvedere »). Ce sont les sources d'images les plus sûres : nomme toujours la personne ou le lieu concerné quand il y en a un.
+- `queries` : 1 à 3 requêtes en anglais pour des fonds d'archives, de la plus précise à la plus large (nom propre + date ou contexte). Pas de requête d'ambiance générique (« sad atmosphere »).
+- `era` : l'année ou la période montrée.
+- Varie les plans d'une scène à l'autre (portrait, lieu, document, foule, objet) pour éviter de montrer deux fois la même image.
 
 Publication :
 - `description` : une à deux phrases qui donnent envie de regarder, sans hashtags.

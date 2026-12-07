@@ -43,8 +43,18 @@ class LLMClient:
             logger.warning("Claude response was cut by max_tokens")
         return "".join(block.text for block in response.content if block.type == "text")
 
-    def parse(self, system: str, user: str, schema: type[ModelT], *, model: str | None = None) -> ModelT:
+    def parse(
+        self,
+        system: str,
+        user: str | list[dict[str, Any]],
+        schema: type[ModelT],
+        *,
+        model: str | None = None,
+        max_tokens: int | None = None,
+    ) -> ModelT:
         """Ask for an answer matching ``schema`` (structured outputs) and return it validated.
+
+        ``user`` is either text or a list of content blocks (text and images).
 
         Raises:
             ValueError: if Claude refused or the answer was cut off.
@@ -54,8 +64,8 @@ class LLMClient:
         response = self._client.messages.parse(
             model=model,
             system=system,
-            messages=[{"role": "user", "content": user}],
-            max_tokens=self.settings.llm.max_tokens,
+            messages=cast(Any, [{"role": "user", "content": user}]),
+            max_tokens=max_tokens or self.settings.llm.max_tokens,
             output_format=schema,
         )
         if response.stop_reason in ("refusal", "max_tokens") or response.parsed_output is None:
