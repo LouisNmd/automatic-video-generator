@@ -7,11 +7,12 @@ from pathlib import Path
 
 from loguru import logger
 
-from .assembler import Assembler, split_duration
+from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .config import Settings
 from .script_generator import ScriptGenerator
-from .utils import create_run_directory, probe_duration
+from .timeline import Timeline
+from .utils import create_run_directory
 from .visuals import VisualsFetcher
 from .voice_generator import VoiceGenerator
 
@@ -35,19 +36,21 @@ class Pipeline:
         # 1. Script
         script_path = run_dir / "script.json"
         script = self.script_gen.generate(topic, script_path)
-        full_text = " ".join(scene["text"] for scene in script.get("scenes", []))
+        texts = [scene["text"] for scene in script.get("scenes", [])]
 
-        # 2. Voice
+        # 2. Voice (one clip per scene, with word timings)
         voice_path = run_dir / "voice.mp3"
-        self.voice_gen.generate(full_text, voice_path)
+        timeline = self.voice_gen.generate(texts, run_dir / "voice", voice_path)
+        timeline_path = run_dir / "timeline.json"
+        timeline.save(timeline_path)
 
         # 3. Visuals
         visuals_dir = run_dir / "visuals"
         visual_paths = self.visuals.fetch_for_scenes(script.get("scenes", []), visuals_dir)
 
-        # 4. Captions (with fallback if faster-whisper is missing)
+        # 4. Captions, synchronised on the TTS word timings
         captions_path = run_dir / "captions.ass"
-        self.captions.generate(voice_path, captions_path, script_text=full_text)
+        self.captions.generate(timeline, captions_path)
 
         # Metadata
         metadata = {
@@ -55,9 +58,11 @@ class Pipeline:
             "run_dir": str(run_dir),
             "script_path": str(script_path),
             "voice_path": str(voice_path),
+            "timeline_path": str(timeline_path),
             "visuals": [str(p) for p in visual_paths],
             "captions_path": str(captions_path),
-            "voice_engine": self.voice_gen.engine_used,
+            "voice_engine": timeline.voice_engine,
+            "duration_seconds": round(timeline.duration, 2),
             "status": "assets_ready",
         }
         (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -80,13 +85,9 @@ class Pipeline:
         captions = Path(metadata["captions_path"])
         output = run_dir / "final.mp4"
 
-        # Each image stays on screen for a share of the voice-over proportional
-        # to the length of its scene text.
-        script = json.loads(Path(metadata["script_path"]).read_text(encoding="utf-8"))
-        texts = [scene["text"] for scene in script.get("scenes", [])]
-        if len(texts) != len(visuals):
-            raise ValueError(f"{len(texts)} scènes dans script.json mais {len(visuals)} visuels")
-        durations = split_duration(texts, probe_duration(voice))
+        # Each image stays on screen exactly as long as its scene is spoken.
+        timeline = Timeline.load(Path(metadata["timeline_path"]))
+        durations = [scene.duration for scene in timeline.scenes]
 
         # Optional music (place a file named background.mp3 in assets/music/)
         music = Path("assets/music/background.mp3")

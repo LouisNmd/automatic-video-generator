@@ -16,11 +16,11 @@ Objectifs :
 ```
 Sujet → ScriptGenerator → Script JSON (scènes)
                 ↓
-         VoiceGenerator → Audio voix-off
+         VoiceGenerator → Audio par scène + timeline.json (mots minutés)
                 ↓
          VisualsFetcher → Images/vidéos Pexels
                 ↓
-         CaptionsGenerator → Fichier ASS kinetic
+         CaptionsGenerator → Fichier ASS kinetic (depuis la timeline)
                 ↓
          [PAUSE VALIDATION HUMAINE]
                 ↓
@@ -30,9 +30,10 @@ Sujet → ScriptGenerator → Script JSON (scènes)
 Modules principaux :
 - `llm` : client unique pour l'API Claude
 - `script_generator` : Claude → script structuré en scènes
-- `voice_generator` : ElevenLabs + fallback edge-tts
+- `voice_generator` : ElevenLabs + fallback edge-tts, une piste par scène
+- `timeline` : minutage réel des scènes et des mots
 - `visuals` : recherche et téléchargement Pexels
-- `captions` : Whisper → ASS style meme
+- `captions` : timeline → ASS style meme
 - `assembler` : FFmpeg (Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur avec points de pause
 - `main` : CLI

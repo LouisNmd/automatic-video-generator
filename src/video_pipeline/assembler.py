@@ -11,25 +11,8 @@ from .config import Settings
 from .utils import escape_filter_path
 
 
-def split_duration(texts: list[str], total: float, minimum: float = 1.0) -> list[float]:
-    """Split ``total`` seconds between scenes, proportionally to their text length.
-
-    Used when real per-scene timings are not known. Every scene gets at least
-    ``minimum`` seconds (when possible) and the durations always sum to ``total``.
-    """
-    if not texts:
-        return []
-    weights = [max(len(t.strip()), 1) for t in texts]
-    floor = min(minimum, total / len(texts))
-    remaining = total - floor * len(texts)
-    total_weight = sum(weights)
-    durations = [floor + remaining * w / total_weight for w in weights]
-    durations[-1] = total - sum(durations[:-1])
-    return durations
-
-
 class Assembler:
-    """Assemble final video with FFmpeg (one still per scene + captions + music)."""
+    """Assemble the final video: one still per scene (Ken Burns), captions, music."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -91,7 +74,7 @@ class Assembler:
             cmd += ["-stream_loop", "-1", "-i", str(music_path)]
 
         cmd += [
-            "-filter_complex", self._build_filter_complex(len(visuals), captions_path, has_music),
+            "-filter_complex", self._build_filter_complex(durations, captions_path, has_music),
             "-map", "[vout]",
             "-map", "[aout]",
             "-c:v", "libx264",
@@ -107,20 +90,42 @@ class Assembler:
         ]
         return cmd
 
-    def _build_filter_complex(self, n: int, captions_path: Path, has_music: bool) -> str:
-        width, height = self.settings.assembler.size
-        fps = self.settings.assembler.fps
+    def _scene_filter(self, index: int, duration: float) -> str:
+        """Video filter chain for one still image."""
+        cfg = self.settings.assembler
+        width, height = cfg.size
+        if not cfg.ken_burns:
+            return (
+                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                f"crop={width}:{height},setsar=1,fps={cfg.fps},format=yuv420p"
+            )
+        # Ken Burns: work on a 2x canvas so zoompan's integer rounding does not
+        # make the image shake, then zoom in (even scenes) or out (odd scenes).
+        frames = max(1, round(duration * cfg.fps))
+        zoom = cfg.ken_burns_zoom
+        progress = f"on/{frames}"
+        z = f"1+{zoom}*{progress}" if index % 2 == 0 else f"{1 + zoom}-{zoom}*{progress}"
+        return (
+            f"scale={2 * width}:{2 * height}:force_original_aspect_ratio=increase,"
+            f"crop={2 * width}:{2 * height},"
+            f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps={cfg.fps},"
+            "setsar=1,format=yuv420p"
+        )
+
+    def _build_filter_complex(self, durations: list[float], captions_path: Path, has_music: bool) -> str:
+        n = len(durations)
         voice_volume = self.settings.assembler.voice_volume
         music_volume = self.settings.assembler.music_volume
 
-        filters = [
-            f"[{i + 1}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},setsar=1,fps={fps},format=yuv420p[v{i}]"
-            for i in range(n)
-        ]
+        filters = [f"[{i + 1}:v]{self._scene_filter(i, d)}[v{i}]" for i, d in enumerate(durations)]
         concat_inputs = "".join(f"[v{i}]" for i in range(n))
         filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
-        filters.append(f"[base]ass=filename={escape_filter_path(captions_path)}[vout]")
+
+        subtitles = f"ass=filename={escape_filter_path(captions_path)}"
+        fonts_dir = Path(self.settings.captions.fonts_dir)
+        if fonts_dir.is_dir():
+            subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
+        filters.append(f"[base]{subtitles}[vout]")
 
         if has_music:
             # normalize=0: otherwise amix divides every input by the number of inputs

@@ -40,6 +40,7 @@ class LLMConfig(BaseModel):
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     elevenlabs_model: str = "eleven_multilingual_v2"
+    scene_pause: float = 0.15
     stability: float = 0.5
     similarity_boost: float = 0.75
 
@@ -51,14 +52,23 @@ class VisualsConfig(BaseModel):
 
 
 class CaptionsConfig(BaseModel):
-    style: str = "kinetic_meme"
     font: str = "Montserrat"
-    font_size: int = 72
+    font_size: int = 90
+    #: Folder with the .ttf/.otf files of ``font`` (avoids relying on installed fonts).
+    fonts_dir: str = "assets/fonts"
     highlight_color: str = "&H00FFFF&"
+    highlight_scale: int = 115
+    outline: int = 6
+    #: Distance from the bottom edge; keeps captions above the platforms' buttons.
+    margin_v: int = 650
+    words_per_group: int = 3
+    max_chars_per_group: int = 18
 
 
 class AssemblerConfig(BaseModel):
     ken_burns: bool = True
+    #: Extra zoom reached at the end of a scene (0.10 = 10 %).
+    ken_burns_zoom: float = 0.10
     music_volume: float = 0.15
     voice_volume: float = 1.0
     fps: int = 30
