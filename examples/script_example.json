@@ -5,39 +5,70 @@
     {
       "text": "Ce roi a abandonné la couronne d'Angleterre après moins d'un an de règne. Et ce n'était pas une guerre qui l'a fait tomber.",
       "visual_query": "royal crown velvet cushion",
-      "claims": ["Edward VIII a régné moins d'un an avant d'abdiquer."]
+      "archive_query": "",
+      "claims": [
+        "Edward VIII a régné moins d'un an avant d'abdiquer."
+      ]
     },
     {
       "text": "En janvier 1936, Edward VIII devient roi. Mais il est amoureux de Wallis Simpson, une Américaine déjà divorcée une fois et en instance de second divorce.",
       "visual_query": "1930s elegant couple black and white",
-      "claims": ["Edward VIII devient roi en janvier 1936.", "Wallis Simpson était américaine, divorcée une fois et en instance de second divorce."]
+      "archive_query": "Edward VIII 1936",
+      "claims": [
+        "Edward VIII devient roi en janvier 1936.",
+        "Wallis Simpson était américaine, divorcée une fois et en instance de second divorce."
+      ]
     },
     {
       "text": "Problème : le roi est aussi le chef de l'Église d'Angleterre, qui refuse alors le remariage des divorcés dont l'ex-conjoint est encore en vie.",
       "visual_query": "gothic cathedral interior england",
-      "claims": ["Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre.", "L'Église d'Angleterre refusait alors le remariage de divorcés dont l'ex-conjoint était vivant."]
+      "archive_query": "",
+      "claims": [
+        "Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre.",
+        "L'Église d'Angleterre refusait alors le remariage de divorcés dont l'ex-conjoint était vivant."
+      ]
     },
     {
       "text": "Le gouvernement du Premier ministre Stanley Baldwin s'oppose au mariage. Le roi doit choisir : Wallis ou la couronne.",
       "visual_query": "british parliament westminster historic",
-      "claims": ["Le gouvernement de Stanley Baldwin s'opposait au mariage."]
+      "archive_query": "Stanley Baldwin",
+      "claims": [
+        "Le gouvernement de Stanley Baldwin s'opposait au mariage."
+      ]
     },
     {
       "text": "Le 10 décembre 1936, il signe son abdication. Le lendemain, il l'annonce à la radio à tout le pays.",
       "visual_query": "vintage radio microphone",
-      "claims": ["Edward VIII signe l'acte d'abdication le 10 décembre 1936.", "Il annonce son abdication à la radio le 11 décembre 1936."]
+      "archive_query": "Instrument of Abdication 1936",
+      "claims": [
+        "Edward VIII signe l'acte d'abdication le 10 décembre 1936.",
+        "Il annonce son abdication à la radio le 11 décembre 1936."
+      ]
     },
     {
       "text": "Son frère devient le roi George VI, le père de la future reine Élisabeth II.",
       "visual_query": "ornate royal throne",
-      "claims": ["Le frère d'Edward VIII devient George VI.", "George VI est le père d'Élisabeth II."]
+      "archive_query": "George VI coronation 1937",
+      "claims": [
+        "Le frère d'Edward VIII devient George VI.",
+        "George VI est le père d'Élisabeth II."
+      ]
     },
     {
       "text": "Edward devient duc de Windsor et épouse Wallis en France, en juin 1937. Ils vivront le reste de leur vie loin de l'Angleterre.",
       "visual_query": "french chateau garden 1930s",
-      "claims": ["Edward devient duc de Windsor.", "Il épouse Wallis Simpson en France en juin 1937."]
+      "archive_query": "Duke and Duchess of Windsor 1937",
+      "claims": [
+        "Edward devient duc de Windsor.",
+        "Il épouse Wallis Simpson en France en juin 1937."
+      ]
     }
   ],
   "description": "Il avait tout : la couronne, l'empire… et il a tout lâché pour une femme.",
-  "hashtags": ["histoire", "royauté", "anecdote", "angleterre"]
+  "hashtags": [
+    "histoire",
+    "royauté",
+    "anecdote",
+    "angleterre"
+  ]
 }

@@ -10,7 +10,14 @@ from .config import Settings
 class Scene(BaseModel):
     text: str = Field(description="Texte lu par la voix-off pour cette scène, en français oral.")
     visual_query: str = Field(
-        description="Requête de recherche d'image, en anglais, concrète et visuelle (ex : 'medieval king crown')."
+        description="Requête pour une banque d'images (Pexels), en anglais, concrète et visuelle (ex : 'medieval king crown')."
+    )
+    archive_query: str = Field(
+        description=(
+            "Requête pour une image d'archive libre de droits (Wikimedia Commons) quand la scène montre une "
+            "personne, un lieu, un objet ou un document réel et précis (ex : 'Edward VIII 1936', "
+            "'Instrument of Abdication 1936'). Chaîne vide si une image d'illustration suffit."
+        )
     )
     claims: list[str] = Field(
         description=(

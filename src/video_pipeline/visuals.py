@@ -1,15 +1,26 @@
-"""Visuals fetcher using the Pexels API, with a per-scene cache.
+"""Visuals: archive images (Wikimedia Commons) and stock photos (Pexels).
 
-``visuals/index.json`` remembers, for each scene, the query used and the
-downloaded photo. A scene is fetched again only when its ``visual_query``
-changes or when a regeneration is forced. An image replaced by hand
-(``visuals/scene_03.jpg`` or ``.png``…) is always kept.
+For each scene the fetcher tries, in order:
+
+1. Wikimedia Commons with ``archive_query`` (real people, places, documents
+   of the period) when the script gives one;
+2. Pexels with ``visual_query`` (illustrative stock photos);
+3. Pexels with a shorter version of ``visual_query``;
+4. Wikimedia Commons with ``visual_query``.
+
+``visuals/index.json`` remembers, for each scene, the queries used and the
+chosen image (source, author, licence). A scene is fetched again only when
+its queries change or when a regeneration is forced. An image replaced by
+hand (``visuals/scene_03.jpg`` or ``.png``…) is always kept. The same image
+is never used for two scenes.
 """
 
 from __future__ import annotations
 
 import hashlib
+import html
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +32,24 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from .config import Settings
 
 INDEX = "index.json"
+CREDITS = "credits.txt"
 _IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
+USER_AGENT = "automatic-video-generator/0.3 (https://github.com/LouisNmd/automatic-video-generator)"
+
+
+class Candidate(BaseModel):
+    """An image found by a provider, not downloaded yet."""
+
+    source: str
+    source_id: str
+    download_url: str
+    page_url: str
+    width: int
+    height: int
+    author: str = ""
+    license: str = ""
+    #: True when the licence requires crediting the author (CC BY, CC BY-SA…).
+    attribution_required: bool = False
 
 
 class VisualEntry(BaseModel):
@@ -30,13 +58,24 @@ class VisualEntry(BaseModel):
     source: str = "pexels"
     source_id: str | None = None
     source_url: str | None = None
+    author: str = ""
+    license: str = ""
+    attribution_required: bool = False
     sha256: str | None = None
-    #: Photos already shown for this scene and rejected with ``regenerate``.
+    #: Images already shown for this scene and rejected with ``regenerate``.
     rejected: list[str] = Field(default_factory=list)
+
+    @property
+    def key(self) -> str | None:
+        return f"{self.source}:{self.source_id}" if self.source_id else None
 
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _strip_html(value: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", value)).strip()
 
 
 def scene_image(output_dir: Path, index: int) -> Path | None:
@@ -48,13 +87,121 @@ def scene_image(output_dir: Path, index: int) -> Path | None:
     return None
 
 
-class VisualsFetcher:
-    """Fetch and download stock visuals from Pexels."""
+def scene_queries(scene: dict[str, Any]) -> str:
+    """Everything that decides which image a scene gets (cache key)."""
+    return f"{scene.get('archive_query') or ''}|{scene.get('visual_query') or ''}"
+
+
+def shorten_query(query: str) -> str | None:
+    """Drop the last word(s) of a query to broaden it ("old royal crown velvet" → "old royal crown")."""
+    words = query.split()
+    return " ".join(words[: max(1, len(words) // 2 + 1)]) if len(words) > 2 else None
+
+
+class PexelsProvider:
+    name = "pexels"
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.base_url = "https://api.pexels.com/v1"
-        self.headers = {"Authorization": settings.pexels_api_key}
+
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=5), reraise=True)
+    def search(self, query: str) -> list[Candidate]:
+        if not self.settings.pexels_api_key:
+            logger.warning("PEXELS_API_KEY vide : Pexels ignoré")
+            return []
+        resp = requests.get(
+            "https://api.pexels.com/v1/search",
+            headers={"Authorization": self.settings.pexels_api_key},
+            params={"query": query, "orientation": self.settings.visuals.preferred_orientation, "per_page": 15},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        return [
+            Candidate(
+                source=self.name,
+                source_id=str(photo["id"]),
+                download_url=photo["src"].get("large2x") or photo["src"]["large"],
+                page_url=photo.get("url", ""),
+                width=photo.get("width", 0),
+                height=photo.get("height", 0),
+                author=photo.get("photographer", ""),
+                license="Pexels License",
+            )
+            for photo in resp.json().get("photos", [])
+        ]
+
+
+class CommonsProvider:
+    """Wikimedia Commons: free archive images (public domain, CC0, CC BY, CC BY-SA)."""
+
+    name = "commons"
+    _ACCEPTED_LICENSES = ("public domain", "pd", "cc0", "cc by")
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=5), reraise=True)
+    def search(self, query: str) -> list[Candidate]:
+        resp = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            headers={"User-Agent": USER_AGENT},
+            params={
+                "action": "query",
+                "format": "json",
+                "formatversion": "2",
+                "generator": "search",
+                "gsrsearch": f"filetype:bitmap {query}",
+                "gsrnamespace": "6",
+                "gsrlimit": "15",
+                "prop": "imageinfo",
+                "iiprop": "url|size|mime|extmetadata",
+                "iiurlwidth": "1600",
+                "iiextmetadatafilter": "LicenseShortName|Artist|AttributionRequired|NonFree",
+            },
+            timeout=15,
+        )
+        resp.raise_for_status()
+        return self.parse(resp.json())
+
+    @classmethod
+    def parse(cls, data: dict[str, Any]) -> list[Candidate]:
+        """Turn an API answer into candidates, keeping only free licences."""
+        pages = sorted(data.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
+        candidates = []
+        for page in pages:
+            info = (page.get("imageinfo") or [{}])[0]
+            meta = info.get("extmetadata", {})
+
+            def field(name: str) -> str:
+                return _strip_html(str(meta.get(name, {}).get("value", "")))
+
+            license_name = field("LicenseShortName")
+            if field("NonFree").lower() == "true" or not license_name.lower().startswith(cls._ACCEPTED_LICENSES):
+                continue
+            if info.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
+                continue
+            candidates.append(
+                Candidate(
+                    source=cls.name,
+                    source_id=str(page.get("pageid")),
+                    download_url=info.get("thumburl") or info["url"],
+                    page_url=info.get("descriptionurl", ""),
+                    width=info.get("thumbwidth") or info.get("width", 0),
+                    height=info.get("thumbheight") or info.get("height", 0),
+                    author=field("Artist"),
+                    license=license_name,
+                    attribution_required=field("AttributionRequired").lower() == "true",
+                )
+            )
+        return candidates
+
+
+class VisualsFetcher:
+    """Find and download one image per scene."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.providers: dict[str, Any] = {"pexels": PexelsProvider(settings), "commons": CommonsProvider(settings)}
 
     def fetch_for_scenes(
         self, scenes: list[dict[str, Any]], output_dir: Path, force: set[int] | None = None
@@ -64,7 +211,7 @@ class VisualsFetcher:
         Args:
             scenes: scenes of ``script.json``.
             output_dir: the run's ``visuals`` folder.
-            force: scene indexes to fetch again with a different photo.
+            force: scene indexes to fetch again with a different image.
 
         Raises:
             RuntimeError: if some scenes have no image; the others are kept.
@@ -77,71 +224,117 @@ class VisualsFetcher:
         reused = 0
 
         for i, scene in enumerate(scenes):
-            query = scene.get("visual_query") or "historical scene"
+            queries = scene_queries(scene)
             entry = index.get(str(i))
             existing = scene_image(output_dir, i)
             replaced_by_hand = existing is not None and (entry is None or entry.sha256 != _sha256(existing))
 
-            if existing and i not in force and (replaced_by_hand or (entry and entry.query == query)):
-                if replaced_by_hand and entry and entry.query != query:
+            if existing and i not in force and (replaced_by_hand or (entry and entry.query == queries)):
+                if replaced_by_hand and entry and entry.query != queries:
                     logger.warning(f"Scène {i} : image remplacée à la main conservée malgré la nouvelle requête")
+                if replaced_by_hand:
+                    index[str(i)] = VisualEntry(
+                        query=queries, file=existing.name, source="manuel", sha256=_sha256(existing),
+                        rejected=entry.rejected if entry else [],
+                    )
                 paths.append(existing)
                 reused += 1
                 continue
 
             rejected = list(entry.rejected) if entry else []
-            if entry and i in force and entry.source_id:
-                rejected.append(entry.source_id)
+            if entry and i in force and entry.key:
+                rejected.append(entry.key)
+            used_elsewhere = {e.key for k, e in index.items() if k != str(i) and e.key and int(k) < len(scenes)}
             try:
-                new_entry = self._download_best_match(query, output_dir, i, set(rejected))
+                new_entry = self._fetch_scene(scene, output_dir, i, set(rejected) | used_elsewhere)
             except Exception as e:
-                logger.error(f"Scène {i} : aucun visuel pour « {query} » ({e})")
-                failures.append(f"scène {i} ({query})")
+                logger.error(f"Scène {i} : aucun visuel ({e})")
+                failures.append(f"scène {i} ({scene.get('visual_query')})")
                 continue
             if existing and existing.name != new_entry.file:
                 existing.unlink()
+            new_entry.query = queries
             new_entry.rejected = rejected
             index[str(i)] = new_entry
             paths.append(output_dir / new_entry.file)
 
         self._save_index(output_dir, index)
+        self._write_credits(output_dir, index, len(scenes))
         logger.info(f"Visuals: {len(scenes) - reused - len(failures)} téléchargés, {reused} réutilisés")
         if failures:
             raise RuntimeError(
                 "Visuels manquants : " + ", ".join(failures)
-                + ". Modifiez visual_query dans script.json ou déposez une image dans visuals/, puis relancez resume."
+                + ". Modifiez visual_query/archive_query dans script.json ou déposez une image dans visuals/, "
+                "puis relancez resume."
             )
         return paths
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=5), reraise=True)
-    def _download_best_match(self, query: str, output_dir: Path, index: int, exclude: set[str]) -> VisualEntry:
-        params = {
-            "query": query,
-            "orientation": self.settings.visuals.preferred_orientation,
-            "per_page": 15,
-            "size": "large",
-        }
-        resp = requests.get(f"{self.base_url}/search", headers=self.headers, params=params, timeout=15)
-        resp.raise_for_status()
-        photos = [p for p in resp.json().get("photos", []) if str(p["id"]) not in exclude]
-        photos = [p for p in photos if p.get("width", 0) >= self.settings.visuals.min_width] or photos
-        if not photos:
-            raise LookupError(f"No photos found for query: {query}")
+    def attempts(self, scene: dict[str, Any]) -> list[tuple[str, str]]:
+        """(provider, query) pairs tried in order for a scene."""
+        visual = (scene.get("visual_query") or "").strip() or "historical scene"
+        archive = (scene.get("archive_query") or "").strip()
+        plan: list[tuple[str, str]] = []
+        if archive:
+            plan.append(("commons", archive))
+        plan.append(("pexels", visual))
+        shorter = shorten_query(visual)
+        if shorter:
+            plan.append(("pexels", shorter))
+        plan.append(("commons", visual))
+        return plan
 
-        photo = photos[0]
-        image_url = photo["src"].get("large2x") or photo["src"]["large"]
-        img_resp = requests.get(image_url, timeout=30)
-        img_resp.raise_for_status()
-        output_path = output_dir / f"scene_{index:02d}.jpg"
-        output_path.write_bytes(img_resp.content)
-        logger.info(f"Downloaded visual: {output_path.name}")
+    def _fetch_scene(self, scene: dict[str, Any], output_dir: Path, index: int, exclude: set[str]) -> VisualEntry:
+        errors = []
+        for provider_name, query in self.attempts(scene):
+            try:
+                candidates = self.providers[provider_name].search(query)
+            except Exception as e:
+                errors.append(f"{provider_name} « {query} » : {e}")
+                continue
+            chosen = self._choose(candidates, exclude)
+            if chosen is None:
+                errors.append(f"{provider_name} « {query} » : aucun résultat utilisable")
+                continue
+            return self._download(chosen, output_dir, index)
+        raise LookupError(" ; ".join(errors))
+
+    def _choose(self, candidates: list[Candidate], exclude: set[str]) -> Candidate | None:
+        fresh = [c for c in candidates if f"{c.source}:{c.source_id}" not in exclude]
+        min_width = self.settings.visuals.min_width
+        large = [c for c in fresh if max(c.width, c.height) >= min_width]
+        return (large or fresh or [None])[0]
+
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=5), reraise=True)
+    def _download(self, candidate: Candidate, output_dir: Path, index: int) -> VisualEntry:
+        resp = requests.get(candidate.download_url, headers={"User-Agent": USER_AGENT}, timeout=30)
+        resp.raise_for_status()
+        suffix = ".png" if resp.headers.get("content-type", "").startswith("image/png") else ".jpg"
+        output_path = output_dir / f"scene_{index:02d}{suffix}"
+        output_path.write_bytes(resp.content)
+        logger.info(f"Scène {index} : image {candidate.source} ({candidate.license}) → {output_path.name}")
         return VisualEntry(
-            query=query,
+            query="",
             file=output_path.name,
-            source_id=str(photo["id"]),
-            source_url=photo.get("url"),
+            source=candidate.source,
+            source_id=candidate.source_id,
+            source_url=candidate.page_url,
+            author=candidate.author,
+            license=candidate.license,
+            attribution_required=candidate.attribution_required,
             sha256=_sha256(output_path),
         )
+
+    @staticmethod
+    def _write_credits(output_dir: Path, index: dict[str, VisualEntry], count: int) -> None:
+        """Write the image credits (needed in the post description for CC BY / CC BY-SA images)."""
+        lines = []
+        for key in sorted(index, key=int):
+            entry = index[key]
+            if int(key) >= count or entry.source == "manuel":
+                continue
+            author = f"{entry.author}, " if entry.author else ""
+            lines.append(f"Scène {key} : {author}{entry.license} — {entry.source_url}")
+        (output_dir.parent / CREDITS).write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
     @staticmethod
     def _load_index(output_dir: Path) -> dict[str, VisualEntry]:
@@ -155,3 +348,4 @@ class VisualsFetcher:
     def _save_index(output_dir: Path, index: dict[str, VisualEntry]) -> None:
         data = {key: entry.model_dump() for key, entry in sorted(index.items(), key=lambda kv: int(kv[0]))}
         (output_dir / INDEX).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+

@@ -69,9 +69,15 @@ class VoiceConfig(BaseModel):
 
 
 class VisualsConfig(BaseModel):
-    per_scene: int = 1
     preferred_orientation: str = "portrait"
+    #: Minimum size (longest side, px) preferred when choosing an image.
     min_width: int = 720
+    #: "auto": landscape images are shown whole over a blurred copy of
+    #: themselves, portrait ones fill the screen; "cover": always fill
+    #: (crops landscape images heavily); "blur": always show whole.
+    fit: str = "auto"
+    #: In "auto" mode, images wider than this width/height ratio are not cropped.
+    blur_above_ratio: float = 0.8
 
 
 class CaptionsConfig(BaseModel):

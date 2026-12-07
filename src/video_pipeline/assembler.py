@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -41,7 +42,10 @@ class Assembler:
         if not visuals:
             raise ValueError("Aucun visuel à assembler")
 
-        cmd = self.build_command(visuals, durations, voice_path, captions_path, output_path, music_path)
+        stills_dir = output_path.parent / ".render"
+        stills_dir.mkdir(exist_ok=True)
+        stills = [self.prepare_still(v, stills_dir / f"still_{i:02d}.jpg") for i, v in enumerate(visuals)]
+        cmd = self.build_command(stills, durations, voice_path, captions_path, output_path, music_path)
         logger.info("Starting FFmpeg assembly")
         logger.debug(f"FFmpeg command: {' '.join(cmd)}")
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -90,6 +94,45 @@ class Assembler:
         ]
         return cmd
 
+    def canvas_size(self) -> tuple[int, int]:
+        """Size of the prepared stills: 2x the video when Ken Burns is on (avoids jitter)."""
+        width, height = self.settings.assembler.size
+        return (2 * width, 2 * height) if self.settings.assembler.ken_burns else (width, height)
+
+    def still_filter(self, image_width: int, image_height: int) -> str:
+        """Filter that turns a source image into a full-screen vertical still."""
+        cw, ch = self.canvas_size()
+        cover = f"scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch}"
+        fit = self.settings.visuals.fit
+        ratio = image_width / max(image_height, 1)
+        if fit == "cover" or (fit == "auto" and ratio <= self.settings.visuals.blur_above_ratio):
+            return cover
+        # Whole image centred over a blurred, darkened copy of itself.
+        sw, sh = cw // 8, ch // 8
+        return (
+            f"split[a][b];"
+            f"[a]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},boxblur=8:2,"
+            f"scale={cw}:{ch},eq=brightness=-0.12[bg];"
+            f"[b]scale={cw}:{ch}:force_original_aspect_ratio=decrease[fg];"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2"
+        )
+
+    def prepare_still(self, source: Path, target: Path) -> Path:
+        """Render ``source`` once at the canvas size, so the video graph stays light."""
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+             "-of", "json", str(source)],
+            capture_output=True, text=True, check=True,
+        )
+        stream = json.loads(probe.stdout)["streams"][0]
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(source),
+             "-vf", self.still_filter(stream["width"], stream["height"]),
+             "-frames:v", "1", "-q:v", "2", str(target)],
+            capture_output=True, text=True, check=True,
+        )
+        return target
+
     def _scene_filter(self, index: int, duration: float) -> str:
         """Video filter chain for one still image."""
         cfg = self.settings.assembler
@@ -99,15 +142,15 @@ class Assembler:
                 f"scale={width}:{height}:force_original_aspect_ratio=increase,"
                 f"crop={width}:{height},setsar=1,fps={cfg.fps},format=yuv420p"
             )
-        # Ken Burns: work on a 2x canvas so zoompan's integer rounding does not
-        # make the image shake, then zoom in (even scenes) or out (odd scenes).
+        # Ken Burns on the 2x still (zoompan rounds positions to whole pixels:
+        # a larger canvas keeps the motion smooth), zooming in on even scenes
+        # and out on odd ones.
         frames = max(1, round(duration * cfg.fps))
         zoom = cfg.ken_burns_zoom
         progress = f"on/{frames}"
         z = f"1+{zoom}*{progress}" if index % 2 == 0 else f"{1 + zoom}-{zoom}*{progress}"
         return (
-            f"scale={2 * width}:{2 * height}:force_original_aspect_ratio=increase,"
-            f"crop={2 * width}:{2 * height},"
+            f"scale={2 * width}:{2 * height},"
             f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps={cfg.fps},"
             "setsar=1,format=yuv420p"
         )
