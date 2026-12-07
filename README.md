@@ -21,6 +21,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 
 - Python 3.10+
 - FFmpeg (avec libass) installé et dans le PATH — sur macOS : `brew install ffmpeg`
+- Mac Intel : rien à faire, la version de `cryptography` est bloquée à 48.x (la dernière livrée précompilée pour Intel). Sur un Mac Apple Silicon, vérifiez que Python tourne en natif : `python3 -c "import platform; print(platform.machine())"` doit afficher `arm64`
 - Clés API (voir .env.example)
 
 ```bash
