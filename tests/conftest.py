@@ -1,0 +1,40 @@
+"""Shared test helpers."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+requires_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+
+
+def make_color_image(path: Path, color: str, size: str = "640x480") -> Path:
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color={color}:s={size}", "-frames:v", "1", str(path)],
+        check=True,
+    )
+    return path
+
+
+def make_tone(path: Path, seconds: float) -> Path:
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=d={seconds}", str(path)],
+        check=True,
+    )
+    return path
+
+
+def pixel_at(video: Path, seconds: float, x: int = 540, y: int = 300) -> tuple[int, int, int]:
+    """Return the RGB value of one pixel of the frame shown at ``seconds``."""
+    raw = subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-ss", str(seconds), "-i", str(video),
+            "-frames:v", "1", "-vf", f"crop=2:2:{x}:{y}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return raw[0], raw[1], raw[2]

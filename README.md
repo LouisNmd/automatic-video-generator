@@ -7,7 +7,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 
 ## Fonctionnalités
 
-- Génération de script structuré en scènes via LLM
+- Génération de script structuré en scènes via Claude
 - Voix-off ElevenLabs (avec fallback edge-tts gratuit)
 - Visuels stock Pexels (+ possibilité images IA)
 - Sous-titres ASS style meme générés via faster-whisper
@@ -18,7 +18,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 ## Prérequis
 
 - Python 3.10+
-- FFmpeg installé et dans le PATH
+- FFmpeg (avec libass) installé et dans le PATH — sur macOS : `brew install ffmpeg`
 - Clés API (voir .env.example)
 
 ```bash
@@ -32,26 +32,9 @@ brew install ffmpeg
 # Windows : télécharger depuis https://ffmpeg.org et ajouter au PATH
 ```
 
-### Dépendances système pour faster-whisper (sous-titres)
+### Sous-titres Whisper (optionnel)
 
-`faster-whisper` dépend de PyAV (`av`). Sur certaines plateformes il faut les outils de compilation :
-
-```bash
-# Ubuntu / Debian
-sudo apt update && sudo apt install -y pkg-config libavformat-dev libavcodec-dev libavdevice-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev
-
-# macOS
-brew install pkg-config ffmpeg
-
-# Windows
-# Installer FFmpeg + Visual Studio Build Tools, ou utiliser une version d'av avec wheel binaire.
-```
-
-Si l'installation de `av` échoue encore, forcez une version avec wheel :
-
-```bash
-pip install "av>=11,<15"
-```
+La transcription Whisper est optionnelle (`pip install -e ".[whisper]"`). Elle dépend de PyAV ; sur macOS : `brew install pkg-config ffmpeg`. Sans elle, des sous-titres minutés à partir du script sont générés.
 
 ## Installation
 
@@ -59,13 +42,15 @@ pip install "av>=11,<15"
 git clone https://github.com/LouisNmd/automatic-video-generator.git
 cd automatic-video-generator
 
-python -m venv .venv
-source .venv/bin/activate  # ou .venv\Scripts\activate sur Windows
+python3 -m venv .venv
+source .venv/bin/activate
 
-pip install -r requirements.txt
+pip install -e ".[dev]"
 cp .env.example .env
 # Éditez .env avec vos clés
 ```
+
+La commande `video-gen` est alors disponible dans le venv (équivalent : `python -m video_pipeline.main`).
 
 ## Configuration
 
@@ -73,35 +58,36 @@ Copiez `.env.example` vers `.env` et remplissez :
 
 | Variable | Description | Obligatoire |
 |----------|-------------|-------------|
-| `LLM_PROVIDER` | openai / groq / gemini / anthropic | Oui |
-| `LLM_API_KEY` | Clé API du provider | Oui |
-| `ELEVENLABS_API_KEY` | Clé ElevenLabs | Non (fallback edge-tts) |
+| `ANTHROPIC_API_KEY` | Clé API Claude ([console](https://platform.claude.com/settings/keys)) | Oui |
+| `ELEVENLABS_API_KEY` | Clé ElevenLabs | Oui si `USE_ELEVENLABS=true` (sinon repli edge-tts) |
+| `ELEVENLABS_VOICE_ID` | ID voix ElevenLabs | Non |
+| `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
 | `PEXELS_API_KEY` | Clé Pexels | Oui |
-| `VOICE_ID` | ID voix ElevenLabs | Non |
+| `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
 
-Voir aussi `config/settings.yaml` pour les paramètres avancés.
+Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
 
-### Limites ElevenLabs (free/low tier)
+Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, et `metadata.json` indique le moteur réellement utilisé (`voice_engine`).
 
-- Free tier : ~10 000 caractères/mois
-- Une vidéo de 50s ≈ 700-900 caractères
-- → Environ 10-14 vidéos/mois en free
-- Recommandation : utiliser edge-tts pour le développement et les tests, ElevenLabs seulement pour la production finale.
+### Coût indicatif
+
+- Claude : quelques centimes par vidéo (script + suggestions).
+- ElevenLabs : une vidéo de 50 s ≈ 700-900 caractères. L'offre gratuite (~10 000 caractères/mois) suffit pour ~10 vidéos ; au-delà, l'offre Starter.
 
 ## Usage
 
 ### Suggestion de thèmes
 
 ```bash
-python -m src.video_pipeline.main suggest
-python -m src.video_pipeline.main suggest -n 15 -s "rois et reines"
-python -m src.video_pipeline.main suggest --json
+video-gen suggest
+video-gen suggest -n 15 -s "rois et reines"
+video-gen suggest --json
 ```
 
 ### 1. Générer les assets (avec pause)
 
 ```bash
-python -m src.video_pipeline.main generate "Sujet du fait insolite"
+video-gen generate "Sujet du fait insolite"
 ```
 
 Le pipeline crée un dossier `output/{run_id}/` contenant :
@@ -120,7 +106,7 @@ Consultez le guide ci-dessous et modifiez les fichiers si nécessaire.
 ### 3. Assembler la vidéo finale
 
 ```bash
-python -m src.video_pipeline.main assemble output/20261207_1420_exemple
+video-gen assemble output/20261207_1420_exemple
 ```
 
 La vidéo finale est générée dans le même dossier : `final.mp4`.
@@ -165,7 +151,10 @@ Voir `.env.example`.
 
 ```bash
 # Lancer avec logs détaillés
-LOG_LEVEL=DEBUG python -m src.video_pipeline.main generate "test"
+LOG_LEVEL=DEBUG video-gen generate "test"
+
+# Tests
+pytest
 ```
 
 ## Licence
