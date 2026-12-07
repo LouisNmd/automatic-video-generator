@@ -15,3 +15,5 @@ temp/*
 .DS_Store
 *.egg-info/
 .pytest_cache/
+secrets/
+.render/

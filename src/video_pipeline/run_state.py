@@ -42,10 +42,19 @@ class StepRecord(BaseModel):
     detail: str | None = None
 
 
+class Publication(BaseModel):
+    platform: str
+    at: str = Field(default_factory=_now)
+    id: str = ""
+    url: str = ""
+    status: str = ""
+
+
 class RunState(BaseModel):
     topic: str
     created_at: str = Field(default_factory=_now)
     steps: dict[str, StepRecord] = Field(default_factory=lambda: {name: StepRecord() for name in STEPS})
+    published: dict[str, Publication] = Field(default_factory=dict)
 
     def model_post_init(self, __context: object) -> None:
         # Runs created by an older version may miss newer steps.

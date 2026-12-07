@@ -27,6 +27,8 @@ Sujet → ScriptGenerator → Script JSON (scènes + affirmations)
          [PAUSE VALIDATION HUMAINE]
                 ↓
          Assembler (FFmpeg) → MP4 final
+                ↓
+         [CONFIRMATION] → publishing (YouTube / TikTok brouillon / Instagram)
 ```
 
 Modules principaux :
@@ -40,6 +42,7 @@ Modules principaux :
 - `assembler` : FFmpeg (Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)
 - `run_state` : `manifest.json`, état de chaque étape d'un run
+- `publishing` : un module par plateforme + construction de la légende
 - `main` : CLI
 
 ## Règles de développement

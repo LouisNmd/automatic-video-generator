@@ -11,6 +11,8 @@ requires-python = ">=3.10"
 dependencies = [
     "anthropic>=0.70",
     "elevenlabs>=2.0",
+    "google-api-python-client>=2.100",
+    "google-auth-oauthlib>=1.2",
     "edge-tts>=7.0",
     "loguru>=0.7",
     "pydantic>=2.6",

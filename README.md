@@ -14,6 +14,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
 - Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
 - Pause de validation humaine obligatoire
+- Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
 - Configuration complète via .env + YAML
 
 ## Prérequis
@@ -138,6 +139,46 @@ video-gen assemble output/<run>
 ```
 
 `assemble` applique d'abord les modifications en attente, puis génère `final.mp4` dans le même dossier.
+
+### 4. Publier
+
+```bash
+video-gen publish output/<run>                     # plateformes de publish.platforms
+video-gen publish output/<run> -p tiktok -p instagram
+```
+
+La commande affiche la vidéo, le titre et la légende (description + hashtags + crédits des images CC BY/BY-SA) et demande une confirmation explicite (`--yes` pour l'éviter). Une plateforme déjà publiée pour ce run est ignorée (`--force` pour republier) ; l'échec d'une plateforme n'empêche pas les autres. Les résultats sont visibles avec `video-gen status`.
+
+## Publication : mise en place (une fois)
+
+Les API de publication sont gratuites, mais chaque plateforme impose des démarches. **Points importants avant de commencer :**
+
+- **YouTube verrouille en privé, définitivement et sans appel, toute vidéo envoyée par un projet API qui n'a pas passé l'audit de conformité YouTube.** Tant que l'audit n'est pas accordé, `publish.youtube.privacy` reste `private` et il vaut mieux retirer `youtube` de `publish.platforms` pour publier sur YouTube à la main (app ou YouTube Studio).
+- **TikTok** : la vidéo arrive en **brouillon** dans la boîte de réception TikTok ; vous finalisez la publication dans l'app (son, couverture, mention « contenu généré par IA »). Ce mode évite l'audit « Direct Post », sans lequel les posts seraient privés.
+- **Instagram** : il faut un compte professionnel (Créateur ou Entreprise) **relié à une Page Facebook**.
+
+### YouTube
+
+1. [Google Cloud Console](https://console.cloud.google.com/) : créez un projet et activez **YouTube Data API v3**.
+2. Écran de consentement OAuth : type « Externe », ajoutez votre compte Google comme utilisateur test.
+3. Identifiants → Créer un ID client OAuth → **Application de bureau**. Téléchargez le JSON dans `secrets/youtube_client_secret.json`.
+4. `video-gen auth youtube` (ouvre le navigateur). En mode « test », Google fait expirer l'autorisation après 7 jours : relancez la commande si l'envoi échoue pour cette raison.
+5. Pour publier en public par l'API : remplissez le [formulaire d'audit YouTube API](https://support.google.com/youtube/contact/yt_api_form), puis passez `privacy` à `public` une fois l'audit accordé.
+
+### TikTok
+
+1. [TikTok for Developers](https://developers.tiktok.com/) : créez une app, ajoutez **Login Kit** (plateforme Desktop, URI de redirection `http://localhost:3455/callback/`) et **Content Posting API** ; scopes `user.info.basic` et `video.upload`.
+2. Faites valider l'app par TikTok, ou testez d'abord en **Sandbox** en ajoutant votre compte comme utilisateur cible.
+3. Copiez la clé et le secret dans `.env` (`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`), puis `video-gen auth tiktok`. Le jeton est rafraîchi automatiquement.
+
+### Instagram
+
+1. Passez le compte en compte professionnel et reliez-le à une Page Facebook.
+2. [Meta for Developers](https://developers.facebook.com/) : créez une app de type Business avec le produit Instagram (connexion Facebook Login for Business) et les autorisations `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Pour votre propre compte, l'examen de l'app (App Review) n'est pas nécessaire.
+3. Avec l'Explorateur de l'API Graph, générez un jeton, échangez-le contre un jeton longue durée (60 jours), et récupérez l'ID du compte Instagram (`/me/accounts?fields=instagram_business_account`).
+4. Renseignez `INSTAGRAM_USER_ID` et `INSTAGRAM_ACCESS_TOKEN` dans `.env`. Pensez à renouveler le jeton avant 60 jours.
+
+Les jetons sont stockés dans `secrets/` (ignoré par git).
 
 ## Guide de validation humaine
 

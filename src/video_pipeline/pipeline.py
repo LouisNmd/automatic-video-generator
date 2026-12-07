@@ -21,7 +21,7 @@ from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .config import Settings, project_path
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
-from .run_state import RunState
+from .run_state import Publication, RunState
 from .script_generator import ScriptGenerator
 from .timeline import Timeline
 from .utils import create_run_directory
@@ -129,6 +129,53 @@ class Pipeline:
         self._step_captions(run_dir, state, timeline)
         return timeline, visuals
 
+    def publish(
+        self,
+        run_dir: Path,
+        platforms: list[str],
+        confirm: Callable[[Any, list[str]], bool],
+        force: bool = False,
+    ) -> dict[str, Publication]:
+        """Publish the assembled video, after ``confirm`` returned True.
+
+        Platforms already published for this run are skipped unless ``force``.
+        A failure on one platform does not prevent the others.
+        """
+        from .publishing import PostContent, get_publisher
+
+        run_dir = run_dir.resolve()
+        state = RunState.load(run_dir)
+        if state.steps["assemble"].status != "done":
+            raise RuntimeError(f"La vidéo n'est pas assemblée : lancez video-gen assemble {run_dir}")
+        content = PostContent.from_run(run_dir)
+
+        todo = [p for p in platforms if force or p not in state.published]
+        for skipped in sorted(set(platforms) - set(todo)):
+            logger.warning(
+                f"Déjà publié sur {skipped} ({state.published[skipped].url}) : ignoré (--force pour republier)"
+            )
+        if not todo or not confirm(content, todo):
+            logger.info("Publication annulée")
+            return {}
+
+        results: dict[str, Publication] = {}
+        errors: list[str] = []
+        for platform in todo:
+            try:
+                info = get_publisher(platform, self.settings).publish(content)
+            except Exception as e:
+                logger.error(f"{platform} : échec de la publication ({e})")
+                errors.append(f"{platform} : {e}")
+                continue
+            publication = Publication(platform=platform, **info)
+            state.published[platform] = publication
+            state.save(run_dir)
+            results[platform] = publication
+            logger.success(f"{platform} : {publication.url or publication.status or publication.id}")
+        if errors:
+            raise RuntimeError("Publication incomplète — " + " ; ".join(errors))
+        return results
+
     def status(self, run_dir: Path) -> str:
         """Return a human-readable summary of a run."""
         run_dir = run_dir.resolve()
@@ -144,6 +191,8 @@ class Pipeline:
             if record.error:
                 line += f" — erreur : {record.error}"
             lines.append(line)
+        for platform, publication in state.published.items():
+            lines.append(f"  publié    {platform:<9} {publication.at} {publication.url or publication.status}")
         return "\n".join(lines)
 
     # --------------------------------------------------------------------- steps
