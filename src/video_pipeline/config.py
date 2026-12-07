@@ -112,6 +112,35 @@ class AssemblerConfig(BaseModel):
         return int(width), int(height)
 
 
+class YouTubeConfig(BaseModel):
+    #: OAuth client of type "Desktop app" downloaded from Google Cloud Console.
+    client_secrets: str = "secrets/youtube_client_secret.json"
+    #: "private" until the API project has passed YouTube's audit (see README).
+    privacy: str = "private"
+    category_id: str = "27"  # Education
+    #: Declares altered or synthetic content (AI voice-over).
+    contains_synthetic_media: bool = True
+
+
+class TikTokConfig(BaseModel):
+    #: Port of the local redirect URI http://localhost:<port>/callback/ (to register in the TikTok app).
+    redirect_port: int = 3455
+
+
+class InstagramConfig(BaseModel):
+    api_version: str = "v26.0"
+    share_to_feed: bool = True
+
+
+class PublishConfig(BaseModel):
+    platforms: list[str] = Field(default_factory=lambda: ["youtube", "tiktok", "instagram"])
+    #: OAuth tokens are stored here (git-ignored).
+    secrets_dir: str = "secrets"
+    youtube: YouTubeConfig = Field(default_factory=YouTubeConfig)
+    tiktok: TikTokConfig = Field(default_factory=TikTokConfig)
+    instagram: InstagramConfig = Field(default_factory=InstagramConfig)
+
+
 class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
@@ -120,6 +149,7 @@ class Settings(BaseModel):
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
+    publish: PublishConfig = Field(default_factory=PublishConfig)
 
     # From environment (read when Settings() is instantiated)
     anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
@@ -127,6 +157,10 @@ class Settings(BaseModel):
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
     pexels_api_key: str = _env("PEXELS_API_KEY")
+    tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
+    tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
+    instagram_user_id: str = _env("INSTAGRAM_USER_ID")
+    instagram_access_token: str = _env("INSTAGRAM_ACCESS_TOKEN")
     output_dir: Path = _env_path("OUTPUT_DIR", "output")
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
     log_level: str = _env("LOG_LEVEL", "INFO")

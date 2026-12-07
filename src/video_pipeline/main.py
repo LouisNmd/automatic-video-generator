@@ -11,6 +11,7 @@ from loguru import logger
 
 from .config import Settings, load_settings
 from .pipeline import REGENERABLE, Pipeline
+from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
 
 
@@ -45,6 +46,22 @@ def build_parser() -> argparse.ArgumentParser:
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
 
+    pub = sub.add_parser("publish", help="Publier la vidéo assemblée (après confirmation)")
+    pub.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    pub.add_argument(
+        "-p",
+        "--platform",
+        action="append",
+        dest="platforms",
+        choices=PLATFORMS,
+        help="Plateforme (répétable). Par défaut : publish.platforms de la config",
+    )
+    pub.add_argument("--yes", action="store_true", help="Ne pas demander de confirmation")
+    pub.add_argument("--force", action="store_true", help="Republier même si déjà publié")
+
+    auth = sub.add_parser("auth", help="Autoriser l'accès à un compte (une fois par plateforme)")
+    auth.add_argument("platform", choices=("youtube", "tiktok"), help="Instagram : jeton dans .env, voir README")
+
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
@@ -76,11 +93,33 @@ def main(argv: list[str] | None = None) -> None:
             pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
         elif args.command == "assemble":
             pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
+        elif args.command == "publish":
+            platforms = args.platforms or settings.publish.platforms
+            if "youtube" in platforms and settings.publish.youtube.privacy == "private":
+                logger.warning(
+                    "YouTube : la vidéo sera privée. Sans audit de votre projet API, elle restera verrouillée "
+                    "en privé (voir README, section Publication)."
+                )
+            pipeline.publish(args.run_dir, platforms, (lambda *_: True) if args.yes else _confirm, force=args.force)
+        elif args.command == "auth":
+            get_publisher(args.platform, settings).authorize()
         elif args.command == "status":
             print(pipeline.status(args.run_dir))
     except Exception as e:
         logger.opt(exception=settings.log_level.upper() == "DEBUG").error(f"Échec : {e}")
         sys.exit(1)
+
+
+def _confirm(content: PostContent, platforms: list[str]) -> bool:
+    """Show what will be published and ask for an explicit yes."""
+    print("\n" + "=" * 60)
+    print(f"Vidéo  : {content.video_path} ({content.duration:.1f}s)")
+    print(f"Titre  : {content.title}")
+    print("Légende :")
+    print("  " + content.caption.replace("\n", "\n  "))
+    print(f"Plateformes : {', '.join(platforms)}")
+    print("=" * 60)
+    return input("Publier maintenant ? [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> None:
