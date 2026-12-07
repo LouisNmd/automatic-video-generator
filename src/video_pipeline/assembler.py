@@ -2,34 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
 from loguru import logger
 
-from .config import Settings
+from .config import Settings, project_path
 from .utils import escape_filter_path
 
 
-def split_duration(texts: list[str], total: float, minimum: float = 1.0) -> list[float]:
-    """Split ``total`` seconds between scenes, proportionally to their text length.
-
-    Used when real per-scene timings are not known. Every scene gets at least
-    ``minimum`` seconds (when possible) and the durations always sum to ``total``.
-    """
-    if not texts:
-        return []
-    weights = [max(len(t.strip()), 1) for t in texts]
-    floor = min(minimum, total / len(texts))
-    remaining = total - floor * len(texts)
-    total_weight = sum(weights)
-    durations = [floor + remaining * w / total_weight for w in weights]
-    durations[-1] = total - sum(durations[:-1])
-    return durations
-
-
 class Assembler:
-    """Assemble final video with FFmpeg (one still per scene + captions + music)."""
+    """Assemble the final video: one still per scene (Ken Burns), captions, music."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -58,7 +42,10 @@ class Assembler:
         if not visuals:
             raise ValueError("Aucun visuel à assembler")
 
-        cmd = self.build_command(visuals, durations, voice_path, captions_path, output_path, music_path)
+        stills_dir = output_path.parent / ".render"
+        stills_dir.mkdir(exist_ok=True)
+        stills = [self.prepare_still(v, stills_dir / f"still_{i:02d}.jpg") for i, v in enumerate(visuals)]
+        cmd = self.build_command(stills, durations, voice_path, captions_path, output_path, music_path)
         logger.info("Starting FFmpeg assembly")
         logger.debug(f"FFmpeg command: {' '.join(cmd)}")
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -83,7 +70,7 @@ class Assembler:
         has_music = music_path is not None and music_path.exists()
 
         cmd = ["ffmpeg", "-y", "-i", str(voice_path)]
-        for visual, duration in zip(visuals, durations):
+        for visual, duration in zip(visuals, durations, strict=False):
             # -t bounds each looped image: without it the first image never ends
             # and concat would show it for the whole video.
             cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{duration:.3f}", "-i", str(visual)]
@@ -91,36 +78,135 @@ class Assembler:
             cmd += ["-stream_loop", "-1", "-i", str(music_path)]
 
         cmd += [
-            "-filter_complex", self._build_filter_complex(len(visuals), captions_path, has_music),
-            "-map", "[vout]",
-            "-map", "[aout]",
-            "-c:v", "libx264",
-            "-preset", "medium",
-            "-crf", "20",
-            "-r", str(fps),
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-movflags", "+faststart",
-            "-t", f"{sum(durations):.3f}",
+            "-filter_complex",
+            self._build_filter_complex(durations, captions_path, has_music),
+            "-map",
+            "[vout]",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "20",
+            "-r",
+            str(fps),
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            "-t",
+            f"{sum(durations):.3f}",
             str(output_path),
         ]
         return cmd
 
-    def _build_filter_complex(self, n: int, captions_path: Path, has_music: bool) -> str:
+    def canvas_size(self) -> tuple[int, int]:
+        """Size of the prepared stills: 2x the video when Ken Burns is on (avoids jitter)."""
         width, height = self.settings.assembler.size
-        fps = self.settings.assembler.fps
+        return (2 * width, 2 * height) if self.settings.assembler.ken_burns else (width, height)
+
+    def still_filter(self, image_width: int, image_height: int) -> str:
+        """Filter that turns a source image into a full-screen vertical still."""
+        cw, ch = self.canvas_size()
+        cover = f"scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch}"
+        fit = self.settings.visuals.fit
+        ratio = image_width / max(image_height, 1)
+        if fit == "cover" or (fit == "auto" and ratio <= self.settings.visuals.blur_above_ratio):
+            return cover
+        # Whole image centred over a blurred, darkened copy of itself.
+        sw, sh = cw // 8, ch // 8
+        return (
+            f"split[a][b];"
+            f"[a]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},boxblur=8:2,"
+            f"scale={cw}:{ch},eq=brightness=-0.12[bg];"
+            f"[b]scale={cw}:{ch}:force_original_aspect_ratio=decrease[fg];"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2"
+        )
+
+    def prepare_still(self, source: Path, target: Path) -> Path:
+        """Render ``source`` once at the canvas size, so the video graph stays light."""
+        probe = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "json",
+                str(source),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        stream = json.loads(probe.stdout)["streams"][0]
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(source),
+                "-vf",
+                self.still_filter(stream["width"], stream["height"]),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(target),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return target
+
+    def _scene_filter(self, index: int, duration: float) -> str:
+        """Video filter chain for one still image."""
+        cfg = self.settings.assembler
+        width, height = cfg.size
+        if not cfg.ken_burns:
+            return (
+                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                f"crop={width}:{height},setsar=1,fps={cfg.fps},format=yuv420p"
+            )
+        # Ken Burns on the 2x still (zoompan rounds positions to whole pixels:
+        # a larger canvas keeps the motion smooth), zooming in on even scenes
+        # and out on odd ones.
+        frames = max(1, round(duration * cfg.fps))
+        zoom = cfg.ken_burns_zoom
+        progress = f"on/{frames}"
+        z = f"1+{zoom}*{progress}" if index % 2 == 0 else f"{1 + zoom}-{zoom}*{progress}"
+        return (
+            f"scale={2 * width}:{2 * height},"
+            f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps={cfg.fps},"
+            "setsar=1,format=yuv420p"
+        )
+
+    def _build_filter_complex(self, durations: list[float], captions_path: Path, has_music: bool) -> str:
+        n = len(durations)
         voice_volume = self.settings.assembler.voice_volume
         music_volume = self.settings.assembler.music_volume
 
-        filters = [
-            f"[{i + 1}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},setsar=1,fps={fps},format=yuv420p[v{i}]"
-            for i in range(n)
-        ]
+        filters = [f"[{i + 1}:v]{self._scene_filter(i, d)}[v{i}]" for i, d in enumerate(durations)]
         concat_inputs = "".join(f"[v{i}]" for i in range(n))
         filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
-        filters.append(f"[base]ass=filename={escape_filter_path(captions_path)}[vout]")
+
+        subtitles = f"ass=filename={escape_filter_path(captions_path)}"
+        fonts_dir = project_path(self.settings.captions.fonts_dir)
+        if fonts_dir.is_dir():
+            subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
+        filters.append(f"[base]{subtitles}[vout]")
 
         if has_music:
             # normalize=0: otherwise amix divides every input by the number of inputs

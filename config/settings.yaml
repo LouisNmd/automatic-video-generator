@@ -4,6 +4,8 @@ project:
   name: "Faits Historiques Insolites"
   language: "fr"
   target_duration_seconds: [45, 60]
+  scene_count: [6, 9]
+  words_per_second: 2.6  # débit de la voix, pour estimer la durée d'un script
   aspect_ratio: "9:16"
 
 llm:
@@ -15,26 +17,59 @@ llm:
   # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
   max_tokens: 16000
 
+factcheck:
+  enabled: true
+  model: "claude-sonnet-5-5"
+  max_searches: 8        # recherches web par script (10 $ / 1 000 recherches)
+  block_on_false: true   # s'arrêter avant la voix si une affirmation est jugée fausse
+
 voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts
   elevenlabs_model: "eleven_multilingual_v2"
+  scene_pause: 0.15  # silence entre deux scènes (s)
   stability: 0.5
   similarity_boost: 0.75
 
 visuals:
-  per_scene: 1
-  preferred_orientation: "portrait"
+  preferred_orientation: "portrait"  # pour Pixabay (vertical / horizontal)
   min_width: 720
+  # auto : les images paysage (photos d'archive) sont affichées en entier sur un fond flou,
+  # les images portrait remplissent l'écran. cover : toujours remplir. blur : toujours en entier.
+  fit: "auto"
+  blur_above_ratio: 0.8
 
 captions:
-  style: "kinetic_meme"
   font: "Montserrat"
-  font_size: 72
-  highlight_color: "&H00FFFF&"  # jaune
+  font_size: 90
+  fonts_dir: "assets/fonts"     # déposez-y Montserrat-ExtraBold.ttf (voir README)
+  highlight_color: "&H00FFFF&"  # format ASS &HBBGGRR& : jaune
+  highlight_scale: 115          # taille du mot prononcé (%)
+  outline: 6
+  margin_v: 650                 # au-dessus des boutons TikTok/Reels
+  words_per_group: 3
+  max_chars_per_group: 18
 
 assembler:
   ken_burns: true
+  ken_burns_zoom: 0.10
+  music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
   music_volume: 0.15
   voice_volume: 1.0
   fps: 30
   resolution: "1080x1920"
+
+publish:
+  platforms: ["youtube", "tiktok", "instagram"]
+  secrets_dir: "secrets"  # jetons OAuth (ignoré par git)
+  youtube:
+    client_secrets: "secrets/youtube_client_secret.json"
+    # Tant que le projet Google n'a pas passé l'audit YouTube, toute vidéo envoyée
+    # par l'API est verrouillée en privé définitivement (voir README).
+    privacy: "private"
+    category_id: "27"   # Éducation
+    contains_synthetic_media: true  # voix générée par IA
+  tiktok:
+    redirect_port: 3455  # http://localhost:3455/callback/ à déclarer dans l'app TikTok
+  instagram:
+    api_version: "v26.0"
+    share_to_feed: true

@@ -1,0 +1,75 @@
+"""Persistent state of a run (``manifest.json``).
+
+Every file of a run lives in its own folder and is referenced by a fixed,
+relative name, so a run folder can be moved or renamed freely. The manifest
+only records what happened to each step.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+STEPS = ("script", "factcheck", "voice", "visuals", "captions", "assemble")
+StepStatus = Literal["pending", "done", "failed"]
+
+# Fixed file names inside a run folder.
+MANIFEST = "manifest.json"
+SCRIPT = "script.json"
+FACTCHECK = "factcheck.json"
+FACTCHECK_REPORT = "factcheck.md"
+VOICE = "voice.mp3"
+VOICE_DIR = "voice"
+TIMELINE = "timeline.json"
+VISUALS_DIR = "visuals"
+CAPTIONS = "captions.ass"
+FINAL = "final.mp4"
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+class StepRecord(BaseModel):
+    status: StepStatus = "pending"
+    updated_at: str | None = None
+    error: str | None = None
+    #: Short human-readable summary ("8 scènes réutilisées, 1 régénérée"...).
+    detail: str | None = None
+
+
+class Publication(BaseModel):
+    platform: str
+    at: str = Field(default_factory=_now)
+    id: str = ""
+    url: str = ""
+    status: str = ""
+
+
+class RunState(BaseModel):
+    topic: str
+    created_at: str = Field(default_factory=_now)
+    steps: dict[str, StepRecord] = Field(default_factory=lambda: {name: StepRecord() for name in STEPS})
+    published: dict[str, Publication] = Field(default_factory=dict)
+
+    def model_post_init(self, __context: object) -> None:
+        # Runs created by an older version may miss newer steps.
+        for name in STEPS:
+            self.steps.setdefault(name, StepRecord())
+
+    @classmethod
+    def load(cls, run_dir: Path) -> RunState:
+        path = run_dir / MANIFEST
+        if not path.exists():
+            raise FileNotFoundError(f"{path} introuvable : ce dossier n'est pas un run (lancez d'abord generate)")
+        return cls.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+    def save(self, run_dir: Path) -> None:
+        (run_dir / MANIFEST).write_text(self.model_dump_json(indent=2), encoding="utf-8")
+
+    def mark(self, step: str, status: StepStatus, *, detail: str | None = None, error: str | None = None) -> None:
+        self.steps[step] = StepRecord(status=status, updated_at=_now(), detail=detail, error=error)

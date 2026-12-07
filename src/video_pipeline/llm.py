@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, TypeVar, cast
 
 import anthropic
 from loguru import logger
+from pydantic import BaseModel
 
 from .config import Settings
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+#: Basic web search: results are returned directly to the model.
+WEB_SEARCH_TOOL = "web_search_20250305"
 
 
 class LLMClient:
@@ -36,6 +42,71 @@ class LLMClient:
         if response.stop_reason == "max_tokens":
             logger.warning("Claude response was cut by max_tokens")
         return "".join(block.text for block in response.content if block.type == "text")
+
+    def parse(self, system: str, user: str, schema: type[ModelT], *, model: str | None = None) -> ModelT:
+        """Ask for an answer matching ``schema`` (structured outputs) and return it validated.
+
+        Raises:
+            ValueError: if Claude refused or the answer was cut off.
+        """
+        model = model or self.settings.llm.model
+        logger.debug(f"Calling Claude model {model} for a {schema.__name__}")
+        response = self._client.messages.parse(
+            model=model,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            max_tokens=self.settings.llm.max_tokens,
+            output_format=schema,
+        )
+        if response.stop_reason in ("refusal", "max_tokens") or response.parsed_output is None:
+            raise ValueError(f"Réponse structurée inutilisable (stop_reason={response.stop_reason})")
+        return response.parsed_output
+
+    def research(
+        self, system: str, user: str, *, model: str | None = None, max_searches: int = 5
+    ) -> tuple[str, list[dict[str, str]]]:
+        """Let Claude search the web, and return its answer and the sources it used.
+
+        Returns:
+            The answer text, and the cited sources (``title``/``url``), most
+            cited first. Pages that were found but never cited come last.
+        """
+        model = model or self.settings.llm.model
+        messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
+        tools = [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": max_searches}]
+        text_parts: list[str] = []
+        cited: dict[str, dict[str, Any]] = {}
+        found: dict[str, str] = {}
+
+        for _ in range(5):  # a long search turn can be paused by the API
+            response = self._client.messages.create(
+                model=model,
+                system=system,
+                messages=cast(Any, messages),
+                tools=cast(Any, tools),
+                max_tokens=self.settings.llm.max_tokens,
+            )
+            for block in response.content:
+                if block.type == "text":
+                    text_parts.append(block.text)
+                    for citation in getattr(block, "citations", None) or []:
+                        url = getattr(citation, "url", None)
+                        if url:
+                            entry = cited.setdefault(url, {"title": getattr(citation, "title", "") or url, "count": 0})
+                            entry["count"] += 1
+                elif block.type == "web_search_tool_result" and isinstance(block.content, list):
+                    for result in block.content:
+                        found.setdefault(result.url, result.title)
+            if response.stop_reason != "pause_turn":
+                break
+            messages.append({"role": "assistant", "content": response.content})
+
+        sources = [
+            {"title": entry["title"], "url": url}
+            for url, entry in sorted(cited.items(), key=lambda kv: -kv[1]["count"])
+        ]
+        sources += [{"title": title, "url": url} for url, title in found.items() if url not in cited]
+        return "".join(text_parts), sources
 
 
 def extract_json(text: str) -> Any:

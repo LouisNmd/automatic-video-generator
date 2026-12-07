@@ -10,6 +10,16 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
+#: Repository root (``src/video_pipeline/config.py`` → two levels up).
+#: Override with VIDEO_GEN_ROOT if the package is installed elsewhere.
+PROJECT_ROOT = Path(os.getenv("VIDEO_GEN_ROOT") or Path(__file__).resolve().parents[2])
+
+
+def project_path(path: str | Path) -> Path:
+    """Resolve ``path`` against the project root unless it is already absolute."""
+    path = Path(path).expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
 
 def _env(name: str, default: str = "") -> Any:
     """Read an environment variable when the settings object is built (not at import)."""
@@ -28,6 +38,10 @@ class ProjectConfig(BaseModel):
     name: str = "Faits Historiques Insolites"
     language: str = "fr"
     target_duration_seconds: list[int] = Field(default_factory=lambda: [45, 60])
+    #: Allowed number of scenes [min, max].
+    scene_count: list[int] = Field(default_factory=lambda: [6, 9])
+    #: Speaking rate used to estimate the duration of a script before voicing it.
+    words_per_second: float = 2.6
     aspect_ratio: str = "9:16"
 
 
@@ -37,28 +51,55 @@ class LLMConfig(BaseModel):
     max_tokens: int = 16000
 
 
+class FactCheckConfig(BaseModel):
+    enabled: bool = True
+    model: str = "claude-sonnet-5-5"
+    #: Maximum number of web searches per script ($10 per 1,000 searches).
+    max_searches: int = 8
+    #: Stop before voicing the script when a claim is judged false.
+    block_on_false: bool = True
+
+
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     elevenlabs_model: str = "eleven_multilingual_v2"
+    scene_pause: float = 0.15
     stability: float = 0.5
     similarity_boost: float = 0.75
 
 
 class VisualsConfig(BaseModel):
-    per_scene: int = 1
     preferred_orientation: str = "portrait"
+    #: Minimum size (longest side, px) preferred when choosing an image.
     min_width: int = 720
+    #: "auto": landscape images are shown whole over a blurred copy of
+    #: themselves, portrait ones fill the screen; "cover": always fill
+    #: (crops landscape images heavily); "blur": always show whole.
+    fit: str = "auto"
+    #: In "auto" mode, images wider than this width/height ratio are not cropped.
+    blur_above_ratio: float = 0.8
 
 
 class CaptionsConfig(BaseModel):
-    style: str = "kinetic_meme"
     font: str = "Montserrat"
-    font_size: int = 72
+    font_size: int = 90
+    #: Folder with the .ttf/.otf files of ``font`` (avoids relying on installed fonts).
+    fonts_dir: str = "assets/fonts"
     highlight_color: str = "&H00FFFF&"
+    highlight_scale: int = 115
+    outline: int = 6
+    #: Distance from the bottom edge; keeps captions above the platforms' buttons.
+    margin_v: int = 650
+    words_per_group: int = 3
+    max_chars_per_group: int = 18
 
 
 class AssemblerConfig(BaseModel):
     ken_burns: bool = True
+    #: Extra zoom reached at the end of a scene (0.10 = 10 %).
+    ken_burns_zoom: float = 0.10
+    #: Optional background music, looped if shorter than the video.
+    music_path: str = "assets/music/background.mp3"
     music_volume: float = 0.15
     voice_volume: float = 1.0
     fps: int = 30
@@ -71,31 +112,73 @@ class AssemblerConfig(BaseModel):
         return int(width), int(height)
 
 
+class YouTubeConfig(BaseModel):
+    #: OAuth client of type "Desktop app" downloaded from Google Cloud Console.
+    client_secrets: str = "secrets/youtube_client_secret.json"
+    #: "private" until the API project has passed YouTube's audit (see README).
+    privacy: str = "private"
+    category_id: str = "27"  # Education
+    #: Declares altered or synthetic content (AI voice-over).
+    contains_synthetic_media: bool = True
+
+
+class TikTokConfig(BaseModel):
+    #: Port of the local redirect URI http://localhost:<port>/callback/ (to register in the TikTok app).
+    redirect_port: int = 3455
+
+
+class InstagramConfig(BaseModel):
+    api_version: str = "v26.0"
+    share_to_feed: bool = True
+
+
+class PublishConfig(BaseModel):
+    platforms: list[str] = Field(default_factory=lambda: ["youtube", "tiktok", "instagram"])
+    #: OAuth tokens are stored here (git-ignored).
+    secrets_dir: str = "secrets"
+    youtube: YouTubeConfig = Field(default_factory=YouTubeConfig)
+    tiktok: TikTokConfig = Field(default_factory=TikTokConfig)
+    instagram: InstagramConfig = Field(default_factory=InstagramConfig)
+
+
 class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
+    factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
+    publish: PublishConfig = Field(default_factory=PublishConfig)
 
     # From environment (read when Settings() is instantiated)
     anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
     elevenlabs_api_key: str = _env("ELEVENLABS_API_KEY")
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
-    pexels_api_key: str = _env("PEXELS_API_KEY")
+    pixabay_api_key: str = _env("PIXABAY_API_KEY")
+    tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
+    tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
+    instagram_user_id: str = _env("INSTAGRAM_USER_ID")
+    instagram_access_token: str = _env("INSTAGRAM_ACCESS_TOKEN")
     output_dir: Path = _env_path("OUTPUT_DIR", "output")
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
     log_level: str = _env("LOG_LEVEL", "INFO")
 
 
 def load_settings(config_path: str | Path = "config/settings.yaml") -> Settings:
-    """Load settings from ``.env``, environment variables and the YAML file."""
-    load_dotenv()
-    path = Path(config_path)
+    """Load settings from ``.env``, environment variables and the YAML file.
+
+    Relative paths (config, .env, output, assets) are resolved against the
+    project root, so commands work from any directory.
+    """
+    load_dotenv(PROJECT_ROOT / ".env")
+    path = project_path(config_path)
     data: dict[str, Any] = {}
     if path.exists():
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
-    return Settings(**data)
+    settings = Settings(**data)
+    settings.output_dir = project_path(settings.output_dir)
+    settings.temp_dir = project_path(settings.temp_dir)
+    return settings

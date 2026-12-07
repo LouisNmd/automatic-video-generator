@@ -38,8 +38,24 @@ def test_escaped_path_is_accepted_by_ffmpeg(tmp_path: Path) -> None:
     captions.write_text(Path("examples/captions_example.ass").read_text(encoding="utf-8"), encoding="utf-8")
     graph = f"[0:v]ass=filename={escape_filter_path(captions)}[v]"
     result = subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=1080x1920:d=1",
-         "-filter_complex", graph, "-map", "[v]", "-frames:v", "1", str(tmp_path / "o.png")],
-        capture_output=True, text=True,
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=black:s=1080x1920:d=1",
+            "-filter_complex",
+            graph,
+            "-map",
+            "[v]",
+            "-frames:v",
+            "1",
+            str(tmp_path / "o.png"),
+        ],
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 0, result.stderr
