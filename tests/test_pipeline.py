@@ -47,7 +47,9 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
 
     counter = iter(range(1000))
 
-    def fake_pexels(self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]) -> VisualEntry:
+    def fake_pexels(
+        self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]
+    ) -> VisualEntry:
         calls["pexels"].append((index, scene["visual_query"], set(exclude)))
         path = make_color_image(out / f"scene_{index:02d}.jpg", "red")
         photo_id = str(next(counter))

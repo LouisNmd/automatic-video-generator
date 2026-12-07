@@ -19,7 +19,10 @@ def setup_logging(level: str = "INFO") -> None:
     logger.add(
         sys.stderr,
         level=level.upper(),
-        format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>",
+        format=(
+            "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | "
+            "<cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>"
+        ),
     )
     from .config import PROJECT_ROOT
 
@@ -51,9 +54,13 @@ def probe_duration(media_path: Path) -> float:
     """Return the duration in seconds of an audio/video file using ffprobe."""
     result = subprocess.run(
         [
-            "ffprobe", "-v", "error",
-            "-show_entries", "format=duration",
-            "-of", "json",
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "json",
             str(media_path),
         ],
         capture_output=True,

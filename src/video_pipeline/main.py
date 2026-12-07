@@ -24,7 +24,8 @@ def build_parser() -> argparse.ArgumentParser:
     res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
     res.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     res.add_argument(
-        "--accept-factcheck", action="store_true",
+        "--accept-factcheck",
+        action="store_true",
         help="Continuer même si la vérification des faits a trouvé des affirmations fausses",
     )
 
@@ -32,7 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     reg.add_argument("step", choices=REGENERABLE, help="Étape à refaire")
     reg.add_argument(
-        "-s", "--scene", type=int, action="append", dest="scenes",
+        "-s",
+        "--scene",
+        type=int,
+        action="append",
+        dest="scenes",
         help="Numéro de scène (à partir de 0), répétable. Par défaut : toutes les scènes",
     )
 

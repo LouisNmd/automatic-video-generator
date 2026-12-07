@@ -22,22 +22,32 @@ def _page(pageid: int, license_name: str, *, nonfree: bool = False, mime: str = 
     return {
         "pageid": pageid,
         "index": pageid,
-        "imageinfo": [{
-            "url": f"https://upload/{pageid}.jpg", "thumburl": f"https://upload/thumb/{pageid}.jpg",
-            "thumbwidth": 1600, "thumbheight": 1100, "descriptionurl": f"https://commons/{pageid}",
-            "mime": mime, "extmetadata": meta,
-        }],
+        "imageinfo": [
+            {
+                "url": f"https://upload/{pageid}.jpg",
+                "thumburl": f"https://upload/thumb/{pageid}.jpg",
+                "thumbwidth": 1600,
+                "thumbheight": 1100,
+                "descriptionurl": f"https://commons/{pageid}",
+                "mime": mime,
+                "extmetadata": meta,
+            }
+        ],
     }
 
 
 def test_commons_keeps_only_free_licences() -> None:
-    data = {"query": {"pages": [
-        _page(3, "CC BY-SA 4.0"),
-        _page(1, "Public domain"),
-        _page(2, "Fair use", nonfree=True),
-        _page(4, "All rights reserved"),
-        _page(5, "CC0", mime="image/tiff"),
-    ]}}
+    data = {
+        "query": {
+            "pages": [
+                _page(3, "CC BY-SA 4.0"),
+                _page(1, "Public domain"),
+                _page(2, "Fair use", nonfree=True),
+                _page(4, "All rights reserved"),
+                _page(5, "CC0", mime="image/tiff"),
+            ]
+        }
+    }
     candidates = CommonsProvider.parse(data)
     assert [c.source_id for c in candidates] == ["1", "3"]
     assert candidates[0].author == "Jean Dupont"
@@ -72,8 +82,17 @@ class FakeProvider:
 
 
 def _candidate(source: str, n: int) -> Candidate:
-    return Candidate(source=source, source_id=str(n), download_url=f"https://img/{n}", page_url=f"https://page/{n}",
-                     width=2000, height=3000, author="A", license="CC BY 4.0", attribution_required=True)
+    return Candidate(
+        source=source,
+        source_id=str(n),
+        download_url=f"https://img/{n}",
+        page_url=f"https://page/{n}",
+        width=2000,
+        height=3000,
+        author="A",
+        license="CC BY 4.0",
+        attribution_required=True,
+    )
 
 
 @requires_ffmpeg
@@ -87,9 +106,16 @@ def test_fallback_dedup_and_credits(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         from video_pipeline.visuals import VisualEntry, _sha256
 
         path = make_color_image(out / f"scene_{index:02d}.jpg", "red")
-        return VisualEntry(query="", file=path.name, source=candidate.source, source_id=candidate.source_id,
-                           source_url=candidate.page_url, author=candidate.author, license=candidate.license,
-                           sha256=_sha256(path))
+        return VisualEntry(
+            query="",
+            file=path.name,
+            source=candidate.source,
+            source_id=candidate.source_id,
+            source_url=candidate.page_url,
+            author=candidate.author,
+            license=candidate.license,
+            sha256=_sha256(path),
+        )
 
     monkeypatch.setattr(VisualsFetcher, "_download", fake_download)
     scenes = [

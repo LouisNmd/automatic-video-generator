@@ -15,8 +15,12 @@ def test_command_bounds_every_image_and_does_not_halve_the_voice(tmp_path: Path)
     music = tmp_path / "music.mp3"
     music.write_bytes(b"")
     cmd = Assembler(Settings()).build_command(
-        [tmp_path / "a.png", tmp_path / "b.png"], [2.0, 3.0],
-        tmp_path / "voice.mp3", tmp_path / "captions.ass", tmp_path / "out.mp4", music,
+        [tmp_path / "a.png", tmp_path / "b.png"],
+        [2.0, 3.0],
+        tmp_path / "voice.mp3",
+        tmp_path / "captions.ass",
+        tmp_path / "out.mp4",
+        music,
     )
     assert cmd.count("-loop") == 2
     assert "2.000" in cmd and "3.000" in cmd
@@ -39,9 +43,9 @@ def test_render_shows_each_scene_image(tmp_path: Path) -> None:
     out = Assembler(settings).assemble([red, blue], [2.0, 2.0], voice, captions, tmp_path / "out.mp4")
 
     assert probe_duration(out) == pytest.approx(4.0, abs=0.15)
-    r, g, b = pixel_at(out, 0.5, y=960)
+    r, _g, b = pixel_at(out, 0.5, y=960)
     assert r > 200 and b < 60, "first scene should be red"
-    r, g, b = pixel_at(out, 3.5, y=960)
+    r, _g, b = pixel_at(out, 3.5, y=960)
     assert b > 200 and r < 60, "second scene should be blue"
 
 

@@ -182,7 +182,9 @@ Voir `.env.example`.
 # Lancer avec logs détaillés
 LOG_LEVEL=DEBUG video-gen generate "test"
 
-# Tests
+# Vérifications (aussi lancées par la CI GitHub Actions sur chaque PR)
+ruff check . && ruff format --check .
+mypy
 pytest
 ```
 

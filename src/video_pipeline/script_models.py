@@ -10,7 +10,9 @@ from .config import Settings
 class Scene(BaseModel):
     text: str = Field(description="Texte lu par la voix-off pour cette scène, en français oral.")
     visual_query: str = Field(
-        description="Requête pour une banque d'images (Pexels), en anglais, concrète et visuelle (ex : 'medieval king crown')."
+        description=(
+            "Requête pour une banque d'images (Pexels), en anglais, concrète et visuelle (ex : 'medieval king crown')."
+        )
     )
     archive_query: str = Field(
         description=(

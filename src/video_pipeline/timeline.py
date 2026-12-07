@@ -62,7 +62,7 @@ def words_from_characters(
     current = ""
     word_start = 0.0
     word_end = 0.0
-    for char, start, end in zip(characters, starts, ends):
+    for char, start, end in zip(characters, starts, ends, strict=False):
         if char.isspace():
             if current:
                 words.append(WordTiming(text=current, start=offset + word_start, end=offset + word_end))
@@ -86,7 +86,7 @@ def estimate_words(text: str, start: float, duration: float) -> list[WordTiming]
     total = sum(weights)
     words: list[WordTiming] = []
     t = start
-    for token, weight in zip(tokens, weights):
+    for token, weight in zip(tokens, weights, strict=False):
         length = duration * weight / total
         words.append(WordTiming(text=token, start=t, end=t + length))
         t += length
