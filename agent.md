@@ -84,6 +84,6 @@ Après génération des assets, le pipeline s’arrête et demande de vérifier 
 2. Naturel de la voix-off
 3. Pertinence des visuels
 4. Timing et lisibilité des sous-titres
-5. Durée totale (cible 45-60s)
+5. Durée totale (cible 35-50s)
 
 Voir le guide de validation dans README.md.

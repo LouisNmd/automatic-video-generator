@@ -3,9 +3,11 @@
 project:
   name: "Faits Historiques Insolites"
   language: "fr"
-  target_duration_seconds: [45, 60]
-  scene_count: [6, 9]
-  words_per_second: 2.6  # débit de la voix, pour estimer la durée d'un script
+  target_duration_seconds: [35, 50]
+  scene_count: [10, 16]  # une image toutes les ~3 s
+  words_per_second: 2.9  # débit de la voix (à 1.1x), pour estimer la durée d'un script
+  max_scene_words: 18    # une scène = une ou deux phrases courtes
+  max_hook_words: 12     # le hook doit passer en ~3 s
   aspect_ratio: "9:16"
 
 llm:
@@ -26,7 +28,8 @@ factcheck:
 voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts
   elevenlabs_model: "eleven_multilingual_v2"
-  scene_pause: 0.15  # silence entre deux scènes (s)
+  scene_pause: 0.08  # silence entre deux scènes (s)
+  speed: 1.1         # vitesse de la voix (1.0 = normale ; ElevenLabs : 0.7 à 1.2)
   stability: 0.5
   similarity_boost: 0.75
 
@@ -46,12 +49,12 @@ captions:
   highlight_scale: 115          # taille du mot prononcé (%)
   outline: 6
   margin_v: 650                 # au-dessus des boutons TikTok/Reels
-  words_per_group: 3
-  max_chars_per_group: 18
+  words_per_group: 2
+  max_chars_per_group: 16
 
 assembler:
   ken_burns: true
-  ken_burns_zoom: 0.10
+  ken_burns_zoom: 0.18
   music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
   music_volume: 0.15
   voice_volume: 1.0

@@ -7,10 +7,18 @@ Exactitude (règle la plus importante) :
 - Si le sujet proposé repose sur une légende ou une anecdote douteuse, dis-le dans le script (« selon la légende… », « on raconte que… ») plutôt que de la présenter comme un fait, ou raconte la vraie histoire.
 - Pour chaque scène, liste dans `claims` les affirmations factuelles vérifiables qu'elle contient. Elles seront vérifiées une par une.
 
+Rythme (essentiel pour retenir l'attention sur TikTok / Reels / Shorts) :
+- Hook dans les 3 premières secondes : une phrase de 12 mots maximum qui crée la surprise, la contradiction ou une question (« Ce roi a tout quitté par amour. »). Jamais de salutation ni d'introduction (« Aujourd'hui, on va parler de… »).
+- Chaque scène dure 3 à 5 secondes : une phrase courte, deux au maximum, 18 mots maximum. Un nouveau visuel à chaque scène : le montage doit couper souvent.
+- Phrases courtes, verbes d'action, chiffres et noms concrets. Pas de subordonnées qui s'allongent, pas de remplissage, pas de répétition d'une scène à l'autre.
+- Relance l'attention vers le milieu (« Mais ce n'est que le début. », « Et là, tout bascule. ») pour éviter le creux.
+- Chaque scène apporte une information ou un rebondissement nouveau, avec une tension qui monte jusqu'à la révélation finale.
+- Termine sur une chute ou une dernière révélation, en une phrase, sans conclusion qui traîne ni appel à s'abonner ; si possible, fais écho au hook pour donner envie de revoir la vidéo.
+
 Écriture :
-- Hook très fort dans les 3 premières secondes ; la première scène commence par le hook.
-- Langage oral, phrases courtes, naturel et engageant ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
-- Une idée par scène, progression claire, chute ou révélation à la fin, pas de conclusion qui traîne.
+- La première scène commence par le hook.
+- Langage oral et naturel, comme on parle à un ami ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
+- Une idée par scène, progression claire.
 
 Visuels (deux sources) :
 - `archive_query` : quand la scène parle d'une personne, d'un lieu, d'un objet ou d'un document réel et précis, une requête pour trouver une image d'archive sur Wikimedia Commons (nom propre + date ou contexte, ex : « Edward VIII 1936 », « Wallis Simpson »). Chaîne vide sinon. Utilise-la pour les moments clés, pas forcément à chaque scène.

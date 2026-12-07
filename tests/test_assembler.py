@@ -50,7 +50,9 @@ def test_render_shows_each_scene_image(tmp_path: Path) -> None:
 
 
 def test_ken_burns_alternates_zoom_direction() -> None:
-    assembler = Assembler(Settings())
+    settings = Settings()
+    settings.assembler.ken_burns_zoom = 0.1
+    assembler = Assembler(settings)
     zoom_in = assembler._scene_filter(0, 3.0)
     zoom_out = assembler._scene_filter(1, 3.0)
     assert "zoompan=z='1+0.1*on/90'" in zoom_in

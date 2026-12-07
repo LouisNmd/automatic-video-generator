@@ -111,9 +111,10 @@ class VoiceGenerator:
                 voice.elevenlabs_model,
                 voice.stability,
                 voice.similarity_boost,
+                voice.speed,
             ]
         else:
-            params = [voice.fallback_voice]
+            params = [voice.fallback_voice, voice.speed]
         raw = json.dumps([engine, params, text], ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -167,6 +168,7 @@ class VoiceGenerator:
             voice_settings=VoiceSettings(
                 stability=self.settings.voice.stability,
                 similarity_boost=self.settings.voice.similarity_boost,
+                speed=self.settings.voice.speed,
             ),
         )
         output_path.write_bytes(base64.b64decode(response.audio_base_64))
@@ -184,7 +186,10 @@ class VoiceGenerator:
         import edge_tts
 
         async def _run() -> list[WordTiming]:
-            communicate = edge_tts.Communicate(text, self.settings.voice.fallback_voice, boundary="WordBoundary")
+            rate = f"{round((self.settings.voice.speed - 1) * 100):+d}%"
+            communicate = edge_tts.Communicate(
+                text, self.settings.voice.fallback_voice, rate=rate, boundary="WordBoundary"
+            )
             words: list[WordTiming] = []
             with output_path.open("wb") as audio:
                 async for chunk in communicate.stream():

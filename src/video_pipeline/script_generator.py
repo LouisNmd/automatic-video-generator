@@ -66,7 +66,9 @@ class ScriptGenerator:
             f"Sujet : {topic}\n\n"
             f"Contraintes : {min_scenes} à {max_scenes} scènes ; "
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
-            f"(voix-off de {low} à {high} secondes)."
+            f"(voix-off de {low} à {high} secondes) ; "
+            f"{self.settings.project.max_scene_words} mots maximum par scène ; "
+            f"le hook (première phrase) fait {self.settings.project.max_hook_words} mots maximum."
         )
 
     @staticmethod
