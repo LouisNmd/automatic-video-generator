@@ -10,8 +10,9 @@ changed or what is explicitly forced. Editing ``script.json`` and running
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from loguru import logger
 
@@ -26,6 +27,8 @@ from .timeline import Timeline
 from .utils import create_run_directory
 from .visuals import VisualsFetcher
 from .voice_generator import VoiceGenerator
+
+T = TypeVar("T")
 
 #: Steps that can be forced with ``regenerate``.
 REGENERABLE = ("script", "factcheck", "voice", "visuals", "captions")
@@ -97,7 +100,9 @@ class Pipeline:
         music = project_path(self.settings.assembler.music_path)
         output = run_dir / rs.FINAL
         self._run_step(
-            run_dir, state, "assemble",
+            run_dir,
+            state,
+            "assemble",
             lambda: self.assembler.assemble(
                 visuals,
                 [scene.duration for scene in timeline.scenes],
@@ -152,7 +157,9 @@ class Pipeline:
             state.save(run_dir)
             return script
         return self._run_step(
-            run_dir, state, "script",
+            run_dir,
+            state,
+            "script",
             lambda: self.script_gen.generate(state.topic, path),
             lambda script: f"{len(script['scenes'])} scènes",
         )
@@ -179,7 +186,9 @@ class Pipeline:
         (run_dir / rs.FACTCHECK_REPORT).write_text(report.to_markdown(), encoding="utf-8")
 
         for check in report.doubtful_claims:
-            logger.warning(f"Scène {check.scene}, {VERDICT_LABELS[check.verdict]} : {check.claim} — {check.explanation}")
+            logger.warning(
+                f"Scène {check.scene}, {VERDICT_LABELS[check.verdict]} : {check.claim} — {check.explanation}"
+            )
         detail = (
             f"{len(report.checks)} affirmations, {len(report.false_claims)} fausses, "
             f"{len(report.doubtful_claims)} douteuses"
@@ -187,7 +196,8 @@ class Pipeline:
         if report.false_claims and self.settings.factcheck.block_on_false and not report.accepted_by_user:
             lines = [f"scène {c.scene} : {c.claim} — {c.explanation}" for c in report.false_claims]
             message = (
-                "Affirmations jugées fausses :\n  " + "\n  ".join(lines)
+                "Affirmations jugées fausses :\n  "
+                + "\n  ".join(lines)
                 + f"\nCorrigez script.json (détails et sources dans {rs.FACTCHECK_REPORT}), puis : video-gen resume "
                 f"{run_dir}\nOu, si vous maintenez le texte : video-gen resume {run_dir} --accept-factcheck"
             )
@@ -206,15 +216,15 @@ class Pipeline:
             timeline.save(run_dir / rs.TIMELINE)
             return timeline
 
-        return self._run_step(
-            run_dir, state, "voice", run, lambda t: f"{t.voice_engine}, {t.duration:.1f}s"
-        )
+        return self._run_step(run_dir, state, "voice", run, lambda t: f"{t.voice_engine}, {t.duration:.1f}s")
 
     def _step_visuals(
         self, run_dir: Path, state: RunState, scenes: list[dict[str, Any]], force: set[int]
     ) -> list[Path]:
         return self._run_step(
-            run_dir, state, "visuals",
+            run_dir,
+            state,
+            "visuals",
             lambda: self.visuals.fetch_for_scenes(scenes, run_dir / rs.VISUALS_DIR, force),
             lambda paths: f"{len(paths)} images",
         )
@@ -222,12 +232,16 @@ class Pipeline:
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
         return self._run_step(
-            run_dir, state, "captions",
+            run_dir,
+            state,
+            "captions",
             lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS),
             lambda _: f"{len(timeline.words)} mots",
         )
 
-    def _run_step(self, run_dir: Path, state: RunState, name: str, action: Any, describe: Any) -> Any:
+    def _run_step(
+        self, run_dir: Path, state: RunState, name: str, action: Callable[[], T], describe: Callable[[T], str]
+    ) -> T:
         """Run one step and record its outcome in the manifest, even on failure."""
         try:
             result = action()

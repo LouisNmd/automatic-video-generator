@@ -25,7 +25,9 @@ def test_scenes_are_joined_and_timed(tmp_path: Path, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(VoiceGenerator, "_edge_tts", _fake_tts(1.0))
     settings = Settings()
     settings.use_elevenlabs = False
-    timeline = VoiceGenerator(settings).generate(["Un deux", "trois quatre cinq"], tmp_path / "v", tmp_path / "voice.mp3")
+    timeline = VoiceGenerator(settings).generate(
+        ["Un deux", "trois quatre cinq"], tmp_path / "v", tmp_path / "voice.mp3"
+    )
 
     pause = settings.voice.scene_pause
     assert timeline.voice_engine == "edge-tts"

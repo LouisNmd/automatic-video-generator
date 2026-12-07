@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "types-requests", "types-PyYAML"]
 
 [project.scripts]
 video-gen = "video_pipeline.main:main"
@@ -31,3 +31,17 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # French text uses typographic quotes and apostrophes
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+strict = true
+ignore_missing_imports = true

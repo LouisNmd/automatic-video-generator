@@ -90,7 +90,9 @@ class VoiceGenerator:
             else:
                 words = self._edge_tts(text, path)
             sidecar.write_text(
-                json.dumps({"key": key, "engine": engine, "words": [w.model_dump() for w in words]}, ensure_ascii=False),
+                json.dumps(
+                    {"key": key, "engine": engine, "words": [w.model_dump() for w in words]}, ensure_ascii=False
+                ),
                 encoding="utf-8",
             )
             clips.append((path, words))
@@ -102,19 +104,22 @@ class VoiceGenerator:
         """Identify a clip by its text and every setting that changes the audio."""
         voice = self.settings.voice
         if engine == "elevenlabs":
-            params = [self.settings.elevenlabs_voice_id, voice.elevenlabs_model, voice.stability, voice.similarity_boost]
+            params = [
+                self.settings.elevenlabs_voice_id,
+                voice.elevenlabs_model,
+                voice.stability,
+                voice.similarity_boost,
+            ]
         else:
             params = [voice.fallback_voice]
         raw = json.dumps([engine, params, text], ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def _build_timeline(
-        self, engine: str, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]
-    ) -> Timeline:
+    def _build_timeline(self, engine: str, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]) -> Timeline:
         pause = self.settings.voice.scene_pause
         scenes = []
         start = 0.0
-        for i, (text, (path, words)) in enumerate(zip(texts, clips)):
+        for i, (text, (path, words)) in enumerate(zip(texts, clips, strict=False)):
             duration = probe_duration(path) + pause
             if words:
                 absolute = [WordTiming(text=w.text, start=start + w.start, end=start + w.end) for w in words]

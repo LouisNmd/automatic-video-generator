@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import anthropic
 from loguru import logger
@@ -80,7 +80,11 @@ class LLMClient:
 
         for _ in range(5):  # a long search turn can be paused by the API
             response = self._client.messages.create(
-                model=model, system=system, messages=messages, tools=tools, max_tokens=self.settings.llm.max_tokens
+                model=model,
+                system=system,
+                messages=cast(Any, messages),
+                tools=cast(Any, tools),
+                max_tokens=self.settings.llm.max_tokens,
             )
             for block in response.content:
                 if block.type == "text":

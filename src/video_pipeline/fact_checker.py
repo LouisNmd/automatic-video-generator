@@ -112,7 +112,8 @@ class FactChecker:
         result = self.llm.parse(
             "Tu transformes une recherche de vérification des faits en rapport structuré. "
             "N'ajoute aucune information absente de la recherche.",
-            f"Affirmations :\n{claims_text}\n\nRecherche :\n{research}\n\nSources numérotées :\n{numbered or '(aucune)'}",
+            f"Affirmations :\n{claims_text}\n\nRecherche :\n{research}\n\n"
+            f"Sources numérotées :\n{numbered or '(aucune)'}",
             FactCheckResult,
             model=cfg.model,
         )

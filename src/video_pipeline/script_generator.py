@@ -36,9 +36,8 @@ class ScriptGenerator:
         for attempt in range(1, self.attempts + 1):
             prompt = user
             if problems:
-                prompt += (
-                    "\n\nTa version précédente ne respectait pas ces règles, corrige-les :\n- "
-                    + "\n- ".join(problems)
+                prompt += "\n\nTa version précédente ne respectait pas ces règles, corrige-les :\n- " + "\n- ".join(
+                    problems
                 )
             script = self.llm.parse(system, prompt, Script)
             problems = validate_script(script, self.settings)

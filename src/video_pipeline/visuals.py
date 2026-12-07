@@ -78,6 +78,11 @@ def _strip_html(value: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", value)).strip()
 
 
+def _meta_field(meta: dict[str, Any], name: str) -> str:
+    """Plain-text value of a Commons ``extmetadata`` field (values are HTML)."""
+    return _strip_html(str(meta.get(name, {}).get("value", "")))
+
+
 def scene_image(output_dir: Path, index: int) -> Path | None:
     """Return the image file of scene ``index`` whatever its extension."""
     for suffix in _IMAGE_SUFFIXES:
@@ -112,7 +117,7 @@ class PexelsProvider:
         resp = requests.get(
             "https://api.pexels.com/v1/search",
             headers={"Authorization": self.settings.pexels_api_key},
-            params={"query": query, "orientation": self.settings.visuals.preferred_orientation, "per_page": 15},
+            params={"query": query, "orientation": self.settings.visuals.preferred_orientation, "per_page": "15"},
             timeout=15,
         )
         resp.raise_for_status()
@@ -171,12 +176,10 @@ class CommonsProvider:
         for page in pages:
             info = (page.get("imageinfo") or [{}])[0]
             meta = info.get("extmetadata", {})
-
-            def field(name: str) -> str:
-                return _strip_html(str(meta.get(name, {}).get("value", "")))
-
-            license_name = field("LicenseShortName")
-            if field("NonFree").lower() == "true" or not license_name.lower().startswith(cls._ACCEPTED_LICENSES):
+            license_name = _meta_field(meta, "LicenseShortName")
+            if _meta_field(meta, "NonFree").lower() == "true" or not license_name.lower().startswith(
+                cls._ACCEPTED_LICENSES
+            ):
                 continue
             if info.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
                 continue
@@ -188,9 +191,9 @@ class CommonsProvider:
                     page_url=info.get("descriptionurl", ""),
                     width=info.get("thumbwidth") or info.get("width", 0),
                     height=info.get("thumbheight") or info.get("height", 0),
-                    author=field("Artist"),
+                    author=_meta_field(meta, "Artist"),
                     license=license_name,
-                    attribution_required=field("AttributionRequired").lower() == "true",
+                    attribution_required=_meta_field(meta, "AttributionRequired").lower() == "true",
                 )
             )
         return candidates
@@ -234,7 +237,10 @@ class VisualsFetcher:
                     logger.warning(f"Scène {i} : image remplacée à la main conservée malgré la nouvelle requête")
                 if replaced_by_hand:
                     index[str(i)] = VisualEntry(
-                        query=queries, file=existing.name, source="manuel", sha256=_sha256(existing),
+                        query=queries,
+                        file=existing.name,
+                        source="manuel",
+                        sha256=_sha256(existing),
                         rejected=entry.rejected if entry else [],
                     )
                 paths.append(existing)
@@ -263,7 +269,8 @@ class VisualsFetcher:
         logger.info(f"Visuals: {len(scenes) - reused - len(failures)} téléchargés, {reused} réutilisés")
         if failures:
             raise RuntimeError(
-                "Visuels manquants : " + ", ".join(failures)
+                "Visuels manquants : "
+                + ", ".join(failures)
                 + ". Modifiez visual_query/archive_query dans script.json ou déposez une image dans visuals/, "
                 "puis relancez resume."
             )
@@ -302,7 +309,8 @@ class VisualsFetcher:
         fresh = [c for c in candidates if f"{c.source}:{c.source_id}" not in exclude]
         min_width = self.settings.visuals.min_width
         large = [c for c in fresh if max(c.width, c.height) >= min_width]
-        return (large or fresh or [None])[0]
+        pool = large or fresh
+        return pool[0] if pool else None
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=5), reraise=True)
     def _download(self, candidate: Candidate, output_dir: Path, index: int) -> VisualEntry:
@@ -348,4 +356,3 @@ class VisualsFetcher:
     def _save_index(output_dir: Path, index: dict[str, VisualEntry]) -> None:
         data = {key: entry.model_dump() for key, entry in sorted(index.items(), key=lambda kv: int(kv[0]))}
         (output_dir / INDEX).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-

@@ -63,9 +63,7 @@ def build_ass(words: list[WordTiming], config: CaptionsConfig, size: tuple[int, 
             end = group[i + 1].start if i + 1 < len(group) else group_end
             if end <= start:
                 continue
-            text = " ".join(
-                _highlight(w.text, config) if j == i else _clean(w.text) for j, w in enumerate(group)
-            )
+            text = " ".join(_highlight(w.text, config) if j == i else _clean(w.text) for j, w in enumerate(group))
             # The first word of a group "pops" in.
             if i == 0:
                 text = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" + text

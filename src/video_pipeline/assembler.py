@@ -70,7 +70,7 @@ class Assembler:
         has_music = music_path is not None and music_path.exists()
 
         cmd = ["ffmpeg", "-y", "-i", str(voice_path)]
-        for visual, duration in zip(visuals, durations):
+        for visual, duration in zip(visuals, durations, strict=False):
             # -t bounds each looped image: without it the first image never ends
             # and concat would show it for the whole video.
             cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{duration:.3f}", "-i", str(visual)]
@@ -78,18 +78,30 @@ class Assembler:
             cmd += ["-stream_loop", "-1", "-i", str(music_path)]
 
         cmd += [
-            "-filter_complex", self._build_filter_complex(durations, captions_path, has_music),
-            "-map", "[vout]",
-            "-map", "[aout]",
-            "-c:v", "libx264",
-            "-preset", "medium",
-            "-crf", "20",
-            "-r", str(fps),
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-movflags", "+faststart",
-            "-t", f"{sum(durations):.3f}",
+            "-filter_complex",
+            self._build_filter_complex(durations, captions_path, has_music),
+            "-map",
+            "[vout]",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "20",
+            "-r",
+            str(fps),
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            "-t",
+            f"{sum(durations):.3f}",
             str(output_path),
         ]
         return cmd
@@ -120,16 +132,42 @@ class Assembler:
     def prepare_still(self, source: Path, target: Path) -> Path:
         """Render ``source`` once at the canvas size, so the video graph stays light."""
         probe = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-             "-of", "json", str(source)],
-            capture_output=True, text=True, check=True,
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "json",
+                str(source),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
         )
         stream = json.loads(probe.stdout)["streams"][0]
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", str(source),
-             "-vf", self.still_filter(stream["width"], stream["height"]),
-             "-frames:v", "1", "-q:v", "2", str(target)],
-            capture_output=True, text=True, check=True,
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(source),
+                "-vf",
+                self.still_filter(stream["width"], stream["height"]),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(target),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
         )
         return target
 
