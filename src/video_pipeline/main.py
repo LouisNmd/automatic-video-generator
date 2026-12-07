@@ -33,7 +33,7 @@ def main() -> None:
     args = parser.parse_args()
 
     settings = load_settings()
-    setup_logging()
+    setup_logging(settings.log_level)
 
     try:
         if args.command == "generate":

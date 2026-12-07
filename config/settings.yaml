@@ -7,11 +7,17 @@ project:
   aspect_ratio: "9:16"
 
 llm:
-  temperature: 0.7
-  max_tokens: 2000
+  # Modèle utilisé pour écrire les scripts
+  model: "claude-sonnet-5-5"
+  # Modèle (moins cher) utilisé pour suggérer des thèmes
+  suggest_model: "claude-haiku-5-5"
+  # Note : les modèles Claude 5.x refusent temperature/top_p (erreur 400).
+  # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
+  max_tokens: 16000
 
 voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts
+  elevenlabs_model: "eleven_multilingual_v2"
   stability: 0.5
   similarity_boost: 0.75
 

@@ -10,7 +10,18 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-load_dotenv()
+
+def _env(name: str, default: str = "") -> Any:
+    """Read an environment variable when the settings object is built (not at import)."""
+    return Field(default_factory=lambda: os.getenv(name, default))
+
+
+def _env_bool(name: str, default: str) -> Any:
+    return Field(default_factory=lambda: os.getenv(name, default).strip().lower() in ("1", "true", "yes"))
+
+
+def _env_path(name: str, default: str) -> Any:
+    return Field(default_factory=lambda: Path(os.getenv(name, default)))
 
 
 class ProjectConfig(BaseModel):
@@ -21,12 +32,14 @@ class ProjectConfig(BaseModel):
 
 
 class LLMConfig(BaseModel):
-    temperature: float = 0.7
-    max_tokens: int = 2000
+    model: str = "claude-sonnet-5-5"
+    suggest_model: str = "claude-haiku-5-5"
+    max_tokens: int = 16000
 
 
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
+    elevenlabs_model: str = "eleven_multilingual_v2"
     stability: float = 0.5
     similarity_boost: float = 0.75
 
@@ -51,6 +64,12 @@ class AssemblerConfig(BaseModel):
     fps: int = 30
     resolution: str = "1080x1920"
 
+    @property
+    def size(self) -> tuple[int, int]:
+        """Return (width, height) parsed from ``resolution``."""
+        width, height = self.resolution.lower().split("x")
+        return int(width), int(height)
+
 
 class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
@@ -60,20 +79,20 @@ class Settings(BaseModel):
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
 
-    # From environment
-    llm_provider: str = os.getenv("LLM_PROVIDER", "groq")
-    llm_api_key: str = os.getenv("LLM_API_KEY", "")
-    llm_model: str = os.getenv("LLM_MODEL", "llama-3.1-70b-versatile")
-    elevenlabs_api_key: str = os.getenv("ELEVENLABS_API_KEY", "")
-    elevenlabs_voice_id: str = os.getenv("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
-    use_elevenlabs: bool = os.getenv("USE_ELEVENLABS", "false").lower() == "true"
-    pexels_api_key: str = os.getenv("PEXELS_API_KEY", "")
-    output_dir: Path = Path(os.getenv("OUTPUT_DIR", "output"))
-    temp_dir: Path = Path(os.getenv("TEMP_DIR", "temp"))
+    # From environment (read when Settings() is instantiated)
+    anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
+    elevenlabs_api_key: str = _env("ELEVENLABS_API_KEY")
+    elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
+    use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
+    pexels_api_key: str = _env("PEXELS_API_KEY")
+    output_dir: Path = _env_path("OUTPUT_DIR", "output")
+    temp_dir: Path = _env_path("TEMP_DIR", "temp")
+    log_level: str = _env("LOG_LEVEL", "INFO")
 
 
 def load_settings(config_path: str | Path = "config/settings.yaml") -> Settings:
-    """Load settings from YAML and environment variables."""
+    """Load settings from ``.env``, environment variables and the YAML file."""
+    load_dotenv()
     path = Path(config_path)
     data: dict[str, Any] = {}
     if path.exists():

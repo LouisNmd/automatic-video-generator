@@ -7,11 +7,11 @@ from pathlib import Path
 
 from loguru import logger
 
-from .assembler import Assembler
+from .assembler import Assembler, split_duration
 from .captions import CaptionsGenerator
 from .config import Settings
 from .script_generator import ScriptGenerator
-from .utils import create_run_directory
+from .utils import create_run_directory, probe_duration
 from .visuals import VisualsFetcher
 from .voice_generator import VoiceGenerator
 
@@ -57,6 +57,7 @@ class Pipeline:
             "voice_path": str(voice_path),
             "visuals": [str(p) for p in visual_paths],
             "captions_path": str(captions_path),
+            "voice_engine": self.voice_gen.engine_used,
             "status": "assets_ready",
         }
         (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -79,11 +80,19 @@ class Pipeline:
         captions = Path(metadata["captions_path"])
         output = run_dir / "final.mp4"
 
+        # Each image stays on screen for a share of the voice-over proportional
+        # to the length of its scene text.
+        script = json.loads(Path(metadata["script_path"]).read_text(encoding="utf-8"))
+        texts = [scene["text"] for scene in script.get("scenes", [])]
+        if len(texts) != len(visuals):
+            raise ValueError(f"{len(texts)} scènes dans script.json mais {len(visuals)} visuels")
+        durations = split_duration(texts, probe_duration(voice))
+
         # Optional music (place a file named background.mp3 in assets/music/)
         music = Path("assets/music/background.mp3")
         music_path = music if music.exists() else None
 
-        self.assembler.assemble(visuals, voice, captions, output, music_path)
+        self.assembler.assemble(visuals, durations, voice, captions, output, music_path)
         metadata["status"] = "assembled"
         metadata["final_video"] = str(output)
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -103,5 +112,5 @@ class Pipeline:
         print("  4. captions.ass → lisibilité et synchronisation")
         print("  5. Durée totale cible : 45-60 secondes")
         print("\nUne fois validé, lancez :")
-        print(f"  python -m src.video_pipeline.main assemble {run_dir}")
+        print(f"  video-gen assemble {run_dir}")
         print("=" * 60 + "\n")

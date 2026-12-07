@@ -28,7 +28,8 @@ Sujet → ScriptGenerator → Script JSON (scènes)
 ```
 
 Modules principaux :
-- `script_generator` : LLM → script structuré en scènes
+- `llm` : client unique pour l'API Claude
+- `script_generator` : Claude → script structuré en scènes
 - `voice_generator` : ElevenLabs + fallback edge-tts
 - `visuals` : recherche et téléchargement Pexels
 - `captions` : Whisper → ASS style meme
@@ -59,10 +60,10 @@ Modules principaux :
 
 ```bash
 # Génération des assets seulement (avec pause)
-python -m src.video_pipeline.main generate "Le roi qui a perdu sa couronne à cause d'un sandwich"
+video-gen generate "Le roi qui a perdu sa couronne à cause d'un sandwich"
 
 # Assemblage après validation
-python -m src.video_pipeline.main assemble output/20261207_1420_roi_sandwich
+video-gen assemble output/20261207_1420_roi_sandwich
 ```
 
 ## Points de validation humaine
