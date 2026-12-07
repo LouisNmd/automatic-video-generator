@@ -39,9 +39,9 @@ def test_render_shows_each_scene_image(tmp_path: Path) -> None:
     out = Assembler(settings).assemble([red, blue], [2.0, 2.0], voice, captions, tmp_path / "out.mp4")
 
     assert probe_duration(out) == pytest.approx(4.0, abs=0.15)
-    r, g, b = pixel_at(out, 0.5)
+    r, g, b = pixel_at(out, 0.5, y=960)
     assert r > 200 and b < 60, "first scene should be red"
-    r, g, b = pixel_at(out, 3.5)
+    r, g, b = pixel_at(out, 3.5, y=960)
     assert b > 200 and r < 60, "second scene should be blue"
 
 
@@ -51,3 +51,12 @@ def test_ken_burns_alternates_zoom_direction() -> None:
     zoom_out = assembler._scene_filter(1, 3.0)
     assert "zoompan=z='1+0.1*on/90'" in zoom_in
     assert "zoompan=z='1.1-0.1*on/90'" in zoom_out
+
+
+def test_landscape_images_are_shown_whole_over_a_blur() -> None:
+    assembler = Assembler(Settings())
+    assert "boxblur" in assembler.still_filter(1600, 1000)
+    assert "boxblur" not in assembler.still_filter(1000, 1600)
+    settings = Settings()
+    settings.visuals.fit = "cover"
+    assert "boxblur" not in Assembler(settings).still_filter(1600, 1000)

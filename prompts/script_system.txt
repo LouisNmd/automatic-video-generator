@@ -12,8 +12,9 @@ Exactitude (règle la plus importante) :
 - Langage oral, phrases courtes, naturel et engageant ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
 - Une idée par scène, progression claire, chute ou révélation à la fin, pas de conclusion qui traîne.
 
-Visuels :
-- `visual_query` : en anglais, concrète et visuelle (objets, lieux, ambiances). Les banques d'images ne contiennent pas les personnes historiques précises : préfère « old royal crown velvet » à « portrait of Edward VIII ».
+Visuels (deux sources) :
+- `archive_query` : quand la scène parle d'une personne, d'un lieu, d'un objet ou d'un document réel et précis, une requête pour trouver une image d'archive sur Wikimedia Commons (nom propre + date ou contexte, ex : « Edward VIII 1936 », « Wallis Simpson »). Chaîne vide sinon. Utilise-la pour les moments clés, pas forcément à chaque scène.
+- `visual_query` : toujours remplie, en anglais, concrète et visuelle (objets, lieux, ambiances) pour une banque d'images. Elle sert d'illustration ou de secours si aucune archive n'est trouvée : préfère « old royal crown velvet » à « portrait of Edward VIII ».
 
 Publication :
 - `description` : une à deux phrases qui donnent envie de regarder, sans hashtags.

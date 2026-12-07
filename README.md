@@ -10,7 +10,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 - Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés)
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs (avec fallback edge-tts gratuit), générée scène par scène avec le minutage de chaque mot
-- Visuels stock Pexels (+ possibilité images IA)
+- Visuels : images d'archive libres (Wikimedia Commons) pour les personnes, lieux et documents réels, photos Pexels pour l'illustration, avec repli automatique ; les images paysage sont affichées en entier sur fond flou
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
 - Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
 - Pause de validation humaine obligatoire
@@ -72,6 +72,12 @@ Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, e
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
 - ElevenLabs : une vidéo de 50 s ≈ 700-900 caractères. L'offre gratuite (~10 000 caractères/mois) suffit pour ~10 vidéos ; au-delà, l'offre Starter.
 
+### Sources des images
+
+Pour chaque scène, le script fournit `archive_query` (image d'archive précise, vide si inutile) et `visual_query` (illustration). Ordre d'essai : Wikimedia Commons avec `archive_query`, puis Pexels avec `visual_query`, puis Pexels avec une requête raccourcie, puis Commons avec `visual_query`. Seules les images libres (domaine public, CC0, CC BY, CC BY-SA) de Commons sont retenues, et une même image n'est jamais utilisée deux fois.
+
+Les images d'archive sont souvent en paysage : en mode `visuals.fit: auto`, elles sont montrées en entier sur une copie floutée d'elles-mêmes au lieu d'être recadrées.
+
 ### Police et musique
 
 - La police Montserrat ExtraBold (licence OFL) est fournie dans `assets/fonts/` et chargée directement par FFmpeg : pas besoin de l'installer sur le Mac. Pour en changer, déposez le fichier .ttf dans ce dossier et modifiez `captions.font`.
@@ -99,7 +105,8 @@ Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 - `factcheck.md` / `factcheck.json` (verdict et sources pour chaque affirmation)
 - `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
 - `timeline.json` (début, durée et mots minutés de chaque scène)
-- `visuals/` (une image par scène + `index.json`)
+- `visuals/` (une image par scène + `index.json` : source, auteur, licence)
+- `credits.txt` (crédits des images, à reprendre dans la description pour les licences CC BY / CC BY-SA)
 - `captions.ass`
 
 Puis il s’arrête pour validation.
@@ -151,6 +158,7 @@ Avant de lancer l’assemblage, vérifiez :
    - Pertinence par rapport aux scènes
    - Qualité et orientation verticale préférable
    - Pas de watermarks visibles
+   - Crédits des images CC BY / CC BY-SA repris dans la description (`credits.txt`)
 
 4. **Sous-titres** (`captions.ass`)
    - Synchronisation correcte

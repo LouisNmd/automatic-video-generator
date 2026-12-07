@@ -47,14 +47,14 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
 
     counter = iter(range(1000))
 
-    def fake_pexels(self: VisualsFetcher, query: str, out: Path, index: int, exclude: set[str]) -> VisualEntry:
-        calls["pexels"].append((index, query, set(exclude)))
+    def fake_pexels(self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]) -> VisualEntry:
+        calls["pexels"].append((index, scene["visual_query"], set(exclude)))
         path = make_color_image(out / f"scene_{index:02d}.jpg", "red")
         photo_id = str(next(counter))
-        return VisualEntry(query=query, file=path.name, source_id=photo_id, sha256=_sha256(path))
+        return VisualEntry(query="", file=path.name, source="fake", source_id=photo_id, sha256=_sha256(path))
 
     monkeypatch.setattr(VoiceGenerator, "_edge_tts", fake_tts)
-    monkeypatch.setattr(VisualsFetcher, "_download_best_match", fake_pexels)
+    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", fake_pexels)
     settings = Settings()
     settings.use_elevenlabs = False
     settings.factcheck.enabled = False
@@ -91,7 +91,8 @@ def test_regenerate_one_visual_excludes_the_previous_photo(pipeline: tuple[Pipel
     run_dir = pipe.generate_assets("sujet")
     pipe.resume(run_dir, force={"visuals": {0}})
     index, _, exclude = calls["pexels"][-1]
-    assert index == 0 and exclude == {"0"}
+    # The previous photo of scene 0 and the photos of the other scenes are excluded.
+    assert index == 0 and exclude == {"fake:0", "fake:1", "fake:2"}
 
 
 @requires_ffmpeg
@@ -110,20 +111,20 @@ def test_failed_step_is_recorded_and_resume_continues(
     pipeline: tuple[Pipeline, dict[str, list[Any]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pipe, calls = pipeline
-    original = VisualsFetcher._download_best_match
+    original = VisualsFetcher._fetch_scene
 
-    def flaky(self: VisualsFetcher, query: str, out: Path, index: int, exclude: set[str]) -> VisualEntry:
+    def flaky(self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]) -> VisualEntry:
         if index == 2:
             raise LookupError("no photo")
-        return original(self, query, out, index, exclude)
+        return original(self, scene, out, index, exclude)
 
-    monkeypatch.setattr(VisualsFetcher, "_download_best_match", flaky)
+    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", flaky)
     with pytest.raises(RuntimeError, match="scène 2"):
         pipe.generate_assets("sujet")
     run_dir = next((pipe.settings.output_dir).iterdir())
     assert rs.RunState.load(run_dir).steps["visuals"].status == "failed"
 
-    monkeypatch.setattr(VisualsFetcher, "_download_best_match", original)
+    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", original)
     pipe.resume(run_dir)
     assert len(calls["tts"]) == 3, "voice must not be generated twice"
     assert [c[0] for c in calls["pexels"]] == [0, 1, 2]
