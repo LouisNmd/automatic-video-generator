@@ -30,6 +30,8 @@ class VoiceGenerator:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        #: Engine that produced the last audio file ("elevenlabs" or "edge-tts").
+        self.engine_used: str | None = None
 
     def generate(
         self, texts: list[str], scenes_dir: Path, output_path: Path, force: set[int] | None = None
