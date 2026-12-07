@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
+import json
 import subprocess
 from pathlib import Path
 
@@ -29,13 +31,20 @@ class VoiceGenerator:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def generate(self, texts: list[str], scenes_dir: Path, output_path: Path) -> Timeline:
+    def generate(
+        self, texts: list[str], scenes_dir: Path, output_path: Path, force: set[int] | None = None
+    ) -> Timeline:
         """Generate one clip per scene, then join them into ``output_path``.
+
+        A scene whose text and voice settings did not change since the last
+        run is reused (no new ElevenLabs characters spent), unless its index
+        is in ``force``.
 
         The same engine is used for every scene so the voice never changes
         mid-video: if ElevenLabs fails on any scene, all scenes are redone
         with edge-tts.
         """
+        force = force or set()
         scenes_dir.mkdir(parents=True, exist_ok=True)
         engine = "edge-tts"
         if self.settings.use_elevenlabs:
@@ -45,13 +54,13 @@ class VoiceGenerator:
                 logger.warning("USE_ELEVENLABS=true mais ELEVENLABS_API_KEY est vide : voix edge-tts utilisée")
 
         try:
-            clips = self._generate_all(engine, texts, scenes_dir)
+            clips = self._generate_all(engine, texts, scenes_dir, force)
         except Exception as e:
             if engine != "elevenlabs":
                 raise
             logger.warning(f"ElevenLabs a échoué, toutes les scènes sont refaites avec edge-tts : {e}")
             engine = "edge-tts"
-            clips = self._generate_all(engine, texts, scenes_dir)
+            clips = self._generate_all(engine, texts, scenes_dir, force)
 
         timeline = self._build_timeline(engine, texts, clips)
         self._join(clips, output_path)
@@ -59,20 +68,45 @@ class VoiceGenerator:
         return timeline
 
     def _generate_all(
-        self, engine: str, texts: list[str], scenes_dir: Path
+        self, engine: str, texts: list[str], scenes_dir: Path, force: set[int]
     ) -> list[tuple[Path, list[WordTiming]]]:
         clips = []
+        reused = 0
         for i, text in enumerate(texts):
             path = scenes_dir / f"scene_{i:02d}.mp3"
+            sidecar = path.with_suffix(".json")
+            key = self._cache_key(engine, text)
+            if i not in force and path.exists() and sidecar.exists():
+                cached = json.loads(sidecar.read_text(encoding="utf-8"))
+                if cached.get("key") == key:
+                    clips.append((path, [WordTiming.model_validate(w) for w in cached["words"]]))
+                    reused += 1
+                    continue
+
             if engine == "elevenlabs":
                 previous_text = texts[i - 1] if i > 0 else None
                 next_text = texts[i + 1] if i + 1 < len(texts) else None
                 words = self._elevenlabs(text, path, previous_text, next_text)
             else:
                 words = self._edge_tts(text, path)
+            sidecar.write_text(
+                json.dumps({"key": key, "engine": engine, "words": [w.model_dump() for w in words]}, ensure_ascii=False),
+                encoding="utf-8",
+            )
             clips.append((path, words))
             logger.debug(f"Scene {i} voiced ({len(words)} words)")
+        logger.info(f"Voice ({engine}): {len(texts) - reused} scènes générées, {reused} réutilisées")
         return clips
+
+    def _cache_key(self, engine: str, text: str) -> str:
+        """Identify a clip by its text and every setting that changes the audio."""
+        voice = self.settings.voice
+        if engine == "elevenlabs":
+            params = [self.settings.elevenlabs_voice_id, voice.elevenlabs_model, voice.stability, voice.similarity_boost]
+        else:
+            params = [voice.fallback_voice]
+        raw = json.dumps([engine, params, text], ensure_ascii=False)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def _build_timeline(
         self, engine: str, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]

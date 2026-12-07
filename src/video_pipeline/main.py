@@ -9,53 +9,82 @@ from pathlib import Path
 
 from loguru import logger
 
-from .config import load_settings
-from .pipeline import Pipeline
-from .theme_suggester import ThemeSuggester
+from .config import Settings, load_settings
+from .pipeline import REGENERABLE, Pipeline
 from .utils import setup_logging
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Pipeline de génération de vidéos faceless")
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="video-gen", description="Pipeline de génération de vidéos faceless")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    gen = sub.add_parser("generate", help="Générer les assets (script, voix, visuels, sous-titres)")
+    gen = sub.add_parser("generate", help="Créer un run et générer les assets (script, voix, visuels, sous-titres)")
     gen.add_argument("topic", help="Sujet du fait historique insolite")
+
+    res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
+    res.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+
+    reg = sub.add_parser("regenerate", help="Forcer la régénération d'une étape, éventuellement pour certaines scènes")
+    reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    reg.add_argument("step", choices=REGENERABLE, help="Étape à refaire")
+    reg.add_argument(
+        "-s", "--scene", type=int, action="append", dest="scenes",
+        help="Numéro de scène (à partir de 0), répétable. Par défaut : toutes les scènes",
+    )
 
     asm = sub.add_parser("assemble", help="Assembler la vidéo finale après validation")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+
+    st = sub.add_parser("status", help="Afficher l'état d'un run")
+    st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
     sug = sub.add_parser("suggest", help="Suggérer des thèmes de faits historiques insolites")
     sug.add_argument("-n", "--count", type=int, default=10, help="Nombre de thèmes à suggérer (défaut: 10)")
     sug.add_argument("-s", "--seed", type=str, default=None, help="Direction ou mot-clé pour orienter les suggestions")
     sug.add_argument("--json", action="store_true", help="Sortie en JSON brut")
+    return parser
 
-    args = parser.parse_args()
 
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
     settings = load_settings()
     setup_logging(settings.log_level)
 
     try:
+        if args.command == "suggest":
+            _suggest(settings, args)
+            return
+
+        pipeline = Pipeline(settings)
         if args.command == "generate":
-            pipeline = Pipeline(settings)
             pipeline.generate_assets(args.topic)
+        elif args.command == "resume":
+            pipeline.resume(args.run_dir)
+        elif args.command == "regenerate":
+            if args.step == "script" and args.scenes:
+                raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
+            pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
         elif args.command == "assemble":
-            pipeline = Pipeline(settings)
             pipeline.assemble(args.run_dir)
-        elif args.command == "suggest":
-            suggester = ThemeSuggester(settings)
-            themes = suggester.suggest(count=args.count, seed=args.seed)
-            if args.json:
-                print(json.dumps({"themes": themes}, ensure_ascii=False, indent=2))
-            else:
-                print(f"\n{len(themes)} thèmes suggérés :\n")
-                for i, t in enumerate(themes, 1):
-                    print(f"{i}. {t.get('title', 'Sans titre')}")
-                    print(f"   Hook  : {t.get('hook', '')}")
-                    print(f"   Angle : {t.get('angle', '')}\n")
+        elif args.command == "status":
+            print(pipeline.status(args.run_dir))
     except Exception as e:
-        logger.exception(f"Pipeline failed: {e}")
+        logger.opt(exception=settings.log_level.upper() == "DEBUG").error(f"Échec : {e}")
         sys.exit(1)
+
+
+def _suggest(settings: Settings, args: argparse.Namespace) -> None:
+    from .theme_suggester import ThemeSuggester
+
+    themes = ThemeSuggester(settings).suggest(count=args.count, seed=args.seed)
+    if args.json:
+        print(json.dumps({"themes": themes}, ensure_ascii=False, indent=2))
+        return
+    print(f"\n{len(themes)} thèmes suggérés :\n")
+    for i, t in enumerate(themes, 1):
+        print(f"{i}. {t.get('title', 'Sans titre')}")
+        print(f"   Hook  : {t.get('hook', '')}")
+        print(f"   Angle : {t.get('angle', '')}\n")
 
 
 if __name__ == "__main__":

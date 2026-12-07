@@ -7,7 +7,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from .config import Settings
+from .config import Settings, project_path
 from .utils import escape_filter_path
 
 
@@ -122,7 +122,7 @@ class Assembler:
         filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
 
         subtitles = f"ass=filename={escape_filter_path(captions_path)}"
-        fonts_dir = Path(self.settings.captions.fonts_dir)
+        fonts_dir = project_path(self.settings.captions.fonts_dir)
         if fonts_dir.is_dir():
             subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
         filters.append(f"[base]{subtitles}[vout]")
