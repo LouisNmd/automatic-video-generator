@@ -32,6 +32,27 @@ brew install ffmpeg
 # Windows : télécharger depuis https://ffmpeg.org et ajouter au PATH
 ```
 
+### Dépendances système pour faster-whisper (sous-titres)
+
+`faster-whisper` dépend de PyAV (`av`). Sur certaines plateformes il faut les outils de compilation :
+
+```bash
+# Ubuntu / Debian
+sudo apt update && sudo apt install -y pkg-config libavformat-dev libavcodec-dev libavdevice-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev
+
+# macOS
+brew install pkg-config ffmpeg
+
+# Windows
+# Installer FFmpeg + Visual Studio Build Tools, ou utiliser une version d'av avec wheel binaire.
+```
+
+Si l'installation de `av` échoue encore, forcez une version avec wheel :
+
+```bash
+pip install "av>=11,<15"
+```
+
 ## Installation
 
 ```bash
@@ -68,6 +89,14 @@ Voir aussi `config/settings.yaml` pour les paramètres avancés.
 - Recommandation : utiliser edge-tts pour le développement et les tests, ElevenLabs seulement pour la production finale.
 
 ## Usage
+
+### Suggestion de thèmes
+
+```bash
+python -m src.video_pipeline.main suggest
+python -m src.video_pipeline.main suggest -n 15 -s "rois et reines"
+python -m src.video_pipeline.main suggest --json
+```
 
 ### 1. Générer les assets (avec pause)
 
