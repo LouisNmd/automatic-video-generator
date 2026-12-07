@@ -8,10 +8,10 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 ## Fonctionnalités
 
 - Génération de script structuré en scènes via Claude
-- Voix-off ElevenLabs (avec fallback edge-tts gratuit)
+- Voix-off ElevenLabs (avec fallback edge-tts gratuit), générée scène par scène avec le minutage de chaque mot
 - Visuels stock Pexels (+ possibilité images IA)
-- Sous-titres ASS style meme générés via faster-whisper
-- Assemblage FFmpeg (Ken Burns, burn-in sous-titres, musique de fond)
+- Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
+- Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
 - Pause de validation humaine obligatoire
 - Configuration complète via .env + YAML
 
@@ -31,10 +31,6 @@ brew install ffmpeg
 
 # Windows : télécharger depuis https://ffmpeg.org et ajouter au PATH
 ```
-
-### Sous-titres Whisper (optionnel)
-
-La transcription Whisper est optionnelle (`pip install -e ".[whisper]"`). Elle dépend de PyAV ; sur macOS : `brew install pkg-config ffmpeg`. Sans elle, des sous-titres minutés à partir du script sont générés.
 
 ## Installation
 
@@ -74,6 +70,11 @@ Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, e
 - Claude : quelques centimes par vidéo (script + suggestions).
 - ElevenLabs : une vidéo de 50 s ≈ 700-900 caractères. L'offre gratuite (~10 000 caractères/mois) suffit pour ~10 vidéos ; au-delà, l'offre Starter.
 
+### Police et musique
+
+- La police Montserrat ExtraBold (licence OFL) est fournie dans `assets/fonts/` et chargée directement par FFmpeg : pas besoin de l'installer sur le Mac. Pour en changer, déposez le fichier .ttf dans ce dossier et modifiez `captions.font`.
+- Musique de fond optionnelle : déposez un fichier `assets/music/background.mp3` (bouclé si trop court).
+
 ## Usage
 
 ### Suggestion de thèmes
@@ -92,7 +93,8 @@ video-gen generate "Sujet du fait insolite"
 
 Le pipeline crée un dossier `output/{run_id}/` contenant :
 - `script.json`
-- `voice.mp3`
+- `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
+- `timeline.json` (début, durée et mots minutés de chaque scène)
 - `visuals/`
 - `captions.ass`
 - `metadata.json`

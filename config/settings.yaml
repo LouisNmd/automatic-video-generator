@@ -18,6 +18,7 @@ llm:
 voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts
   elevenlabs_model: "eleven_multilingual_v2"
+  scene_pause: 0.15  # silence entre deux scènes (s)
   stability: 0.5
   similarity_boost: 0.75
 
@@ -27,13 +28,19 @@ visuals:
   min_width: 720
 
 captions:
-  style: "kinetic_meme"
   font: "Montserrat"
-  font_size: 72
-  highlight_color: "&H00FFFF&"  # jaune
+  font_size: 90
+  fonts_dir: "assets/fonts"     # déposez-y Montserrat-ExtraBold.ttf (voir README)
+  highlight_color: "&H00FFFF&"  # format ASS &HBBGGRR& : jaune
+  highlight_scale: 115          # taille du mot prononcé (%)
+  outline: 6
+  margin_v: 650                 # au-dessus des boutons TikTok/Reels
+  words_per_group: 3
+  max_chars_per_group: 18
 
 assembler:
   ken_burns: true
+  ken_burns_zoom: 0.10
   music_volume: 0.15
   voice_volume: 1.0
   fps: 30

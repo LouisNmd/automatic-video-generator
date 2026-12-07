@@ -1,4 +1,9 @@
-"""Captions generator: Whisper → ASS kinetic style (with fallback)."""
+"""Kinetic "meme" captions (ASS) built from the voice-over word timings.
+
+Words are shown in small groups (2-3 words). The word being spoken is
+highlighted and slightly enlarged, the others stay white. Timings come from
+the TTS engine, so no transcription (Whisper) is needed.
+"""
 
 from __future__ import annotations
 
@@ -6,83 +11,106 @@ from pathlib import Path
 
 from loguru import logger
 
-from .config import Settings
+from .config import CaptionsConfig, Settings
+from .timeline import Timeline, WordTiming
+
+# Punctuation that ends a caption group (the next word starts a new group).
+_GROUP_BREAKERS = (".", "!", "?", ",", ";", ":", "…")
+# Punctuation removed from the displayed words (meme style keeps ! and ?).
+_STRIPPED = ",;:."
 
 
 class CaptionsGenerator:
-    """Generate kinetic ASS subtitles from audio."""
+    """Write kinetic ASS subtitles from a :class:`Timeline`."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def generate(self, audio_path: Path, output_path: Path, script_text: str | None = None) -> Path:
-        """Transcribe with faster-whisper if available, else fallback to simple timed captions."""
-        try:
-            from faster_whisper import WhisperModel  # type: ignore
-            logger.info("Generating captions with faster-whisper")
-            model = WhisperModel("small", device="cpu", compute_type="int8")
-            segments, _ = model.transcribe(str(audio_path), language="fr", word_timestamps=True)
-            ass_content = self._build_ass_from_whisper(segments)
-        except ImportError:
-            logger.warning("faster-whisper not installed — using fallback timed captions from script")
-            ass_content = self._build_fallback_ass(script_text or "")
-        except Exception as e:
-            logger.warning(f"Whisper failed ({e}) — using fallback timed captions")
-            ass_content = self._build_fallback_ass(script_text or "")
-
-        output_path.write_text(ass_content, encoding="utf-8")
+    def generate(self, timeline: Timeline, output_path: Path) -> Path:
+        content = build_ass(timeline.words, self.settings.captions, self.settings.assembler.size)
+        output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
         return output_path
 
-    def _build_ass_from_whisper(self, segments) -> str:
-        header = self._ass_header()
-        events = []
-        for segment in segments:
-            if not hasattr(segment, "words") or not segment.words:
+
+def group_words(words: list[WordTiming], max_words: int, max_chars: int) -> list[list[WordTiming]]:
+    """Cut the word list into short groups, breaking after punctuation."""
+    groups: list[list[WordTiming]] = []
+    current: list[WordTiming] = []
+    for word in words:
+        chars = sum(len(w.text) + 1 for w in current) + len(word.text)
+        if current and (len(current) >= max_words or chars > max_chars):
+            groups.append(current)
+            current = []
+        current.append(word)
+        if word.text.endswith(_GROUP_BREAKERS):
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return groups
+
+
+def build_ass(words: list[WordTiming], config: CaptionsConfig, size: tuple[int, int]) -> str:
+    """Return the full ASS document for ``words``."""
+    events: list[str] = []
+    groups = group_words(words, config.words_per_group, config.max_chars_per_group)
+    for g, group in enumerate(groups):
+        # A group stays on screen until the next group starts (no flicker in between).
+        group_end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
+        for i, word in enumerate(group):
+            start = word.start
+            end = group[i + 1].start if i + 1 < len(group) else group_end
+            if end <= start:
                 continue
-            for word in segment.words:
-                start = self._format_time(word.start)
-                end = self._format_time(word.end)
-                text = word.word.strip().upper()
-                events.append(f"Dialogue: 0,{start},{end},Default,,0,0,0,,{text}")
-        return header + "\n".join(events)
+            text = " ".join(
+                _highlight(w.text, config) if j == i else _clean(w.text) for j, w in enumerate(group)
+            )
+            # The first word of a group "pops" in.
+            if i == 0:
+                text = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" + text
+            events.append(f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}")
+    return _header(config, size) + "\n".join(events) + "\n"
 
-    def _build_fallback_ass(self, text: str) -> str:
-        """Simple word-by-word captions with estimated timing (no Whisper)."""
-        header = self._ass_header()
-        words = text.split()
-        if not words:
-            words = ["..."]
-        # Rough estimate: ~2.5 words per second
-        duration_per_word = 0.4
-        events = []
-        t = 0.0
-        for word in words:
-            start = self._format_time(t)
-            end = self._format_time(t + duration_per_word)
-            events.append(f"Dialogue: 0,{start},{end},Default,,0,0,0,,{word.upper()}")
-            t += duration_per_word
-        return header + "\n".join(events)
 
-    @staticmethod
-    def _ass_header() -> str:
-        return """[Script Info]
-Title: Kinetic Captions
-ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+def _clean(word: str) -> str:
+    text = word.strip().rstrip(_STRIPPED).upper()
+    # "{", "}" and "\" have a meaning in ASS: drop them from spoken text.
+    return text.replace("\\", "").replace("{", "").replace("}", "")
 
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Montserrat,72,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,0,2,50,50,200,1
 
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
+def _highlight(word: str, config: CaptionsConfig) -> str:
+    scale = config.highlight_scale
+    return rf"{{\c{config.highlight_color}\fscx{scale}\fscy{scale}}}{_clean(word)}{{\r}}"
 
-    @staticmethod
-    def _format_time(seconds: float) -> str:
-        h = int(seconds // 3600)
-        m = int((seconds % 3600) // 60)
-        s = seconds % 60
-        return f"{h}:{m:02d}:{s:05.2f}"
+
+def _header(config: CaptionsConfig, size: tuple[int, int]) -> str:
+    width, height = size
+    return (
+        "[Script Info]\n"
+        "Title: Kinetic Captions\n"
+        "ScriptType: v4.00+\n"
+        "WrapStyle: 0\n"
+        "ScaledBorderAndShadow: yes\n"
+        f"PlayResX: {width}\n"
+        f"PlayResY: {height}\n"
+        "\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Default,{config.font},{config.font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
+        f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
+        "\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+
+
+def format_time(seconds: float) -> str:
+    """Format seconds as an ASS timestamp (h:mm:ss.cc)."""
+    centis = max(0, round(seconds * 100))
+    h, rest = divmod(centis, 360_000)
+    m, rest = divmod(rest, 6_000)
+    s, cs = divmod(rest, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
