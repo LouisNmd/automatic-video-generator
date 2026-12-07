@@ -57,6 +57,7 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
     monkeypatch.setattr(VisualsFetcher, "_download_best_match", fake_pexels)
     settings = Settings()
     settings.use_elevenlabs = False
+    settings.factcheck.enabled = False
     settings.output_dir = tmp_path / "output"
     settings.assembler.ken_burns = False
     settings.assembler.music_path = str(tmp_path / "no-music.mp3")

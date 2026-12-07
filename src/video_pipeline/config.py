@@ -38,6 +38,10 @@ class ProjectConfig(BaseModel):
     name: str = "Faits Historiques Insolites"
     language: str = "fr"
     target_duration_seconds: list[int] = Field(default_factory=lambda: [45, 60])
+    #: Allowed number of scenes [min, max].
+    scene_count: list[int] = Field(default_factory=lambda: [6, 9])
+    #: Speaking rate used to estimate the duration of a script before voicing it.
+    words_per_second: float = 2.6
     aspect_ratio: str = "9:16"
 
 
@@ -45,6 +49,15 @@ class LLMConfig(BaseModel):
     model: str = "claude-sonnet-5-5"
     suggest_model: str = "claude-haiku-5-5"
     max_tokens: int = 16000
+
+
+class FactCheckConfig(BaseModel):
+    enabled: bool = True
+    model: str = "claude-sonnet-5-5"
+    #: Maximum number of web searches per script ($10 per 1,000 searches).
+    max_searches: int = 8
+    #: Stop before voicing the script when a claim is judged false.
+    block_on_false: bool = True
 
 
 class VoiceConfig(BaseModel):
@@ -96,6 +109,7 @@ class AssemblerConfig(BaseModel):
 class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
+    factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)

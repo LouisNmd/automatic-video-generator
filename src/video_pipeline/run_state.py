@@ -14,12 +14,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-STEPS = ("script", "voice", "visuals", "captions", "assemble")
+STEPS = ("script", "factcheck", "voice", "visuals", "captions", "assemble")
 StepStatus = Literal["pending", "done", "failed"]
 
 # Fixed file names inside a run folder.
 MANIFEST = "manifest.json"
 SCRIPT = "script.json"
+FACTCHECK = "factcheck.json"
+FACTCHECK_REPORT = "factcheck.md"
 VOICE = "voice.mp3"
 VOICE_DIR = "voice"
 TIMELINE = "timeline.json"
@@ -44,6 +46,11 @@ class RunState(BaseModel):
     topic: str
     created_at: str = Field(default_factory=_now)
     steps: dict[str, StepRecord] = Field(default_factory=lambda: {name: StepRecord() for name in STEPS})
+
+    def model_post_init(self, __context: object) -> None:
+        # Runs created by an older version may miss newer steps.
+        for name in STEPS:
+            self.steps.setdefault(name, StepRecord())
 
     @classmethod
     def load(cls, run_dir: Path) -> RunState:

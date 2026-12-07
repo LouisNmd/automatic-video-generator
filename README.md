@@ -7,7 +7,8 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 
 ## Fonctionnalités
 
-- Génération de script structuré en scènes via Claude
+- Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés)
+- Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs (avec fallback edge-tts gratuit), générée scène par scène avec le minutage de chaque mot
 - Visuels stock Pexels (+ possibilité images IA)
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
@@ -67,7 +68,8 @@ Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, e
 
 ### Coût indicatif
 
-- Claude : quelques centimes par vidéo (script + suggestions).
+- Claude : script + suggestions, quelques centimes par vidéo.
+- Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
 - ElevenLabs : une vidéo de 50 s ≈ 700-900 caractères. L'offre gratuite (~10 000 caractères/mois) suffit pour ~10 vidéos ; au-delà, l'offre Starter.
 
 ### Police et musique
@@ -93,7 +95,8 @@ video-gen generate "Sujet du fait insolite"
 
 Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 - `manifest.json` (état de chaque étape)
-- `script.json`
+- `script.json` (avec, par scène, les affirmations factuelles à vérifier, plus la description et les hashtags de publication)
+- `factcheck.md` / `factcheck.json` (verdict et sources pour chaque affirmation)
 - `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
 - `timeline.json` (début, durée et mots minutés de chaque scène)
 - `visuals/` (une image par scène + `index.json`)
@@ -102,6 +105,8 @@ Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 Puis il s’arrête pour validation.
 
 ### 2. Validation et corrections
+
+**Vérification des faits.** Juste après le script, chaque affirmation est vérifiée sur le web et classée *confirmé*, *douteux*, *faux* ou *non vérifié* (détails et sources dans `factcheck.md`). Si une affirmation est jugée fausse, le pipeline s'arrête **avant** la voix : corrigez `script.json` puis `video-gen resume`, ou, si vous maintenez le texte, `video-gen resume output/<run> --accept-factcheck`. La vérification n'est relancée que si le texte ou les affirmations changent.
 
 Consultez le guide ci-dessous. Pour corriger :
 
@@ -113,6 +118,7 @@ Consultez le guide ci-dessous. Pour corriger :
 video-gen regenerate output/<run> visuals --scene 3   # autre photo pour la scène 3
 video-gen regenerate output/<run> voice --scene 0 --scene 4
 video-gen regenerate output/<run> script              # nouveau script complet
+video-gen regenerate output/<run> factcheck           # relancer la vérification
 ```
 
 - **Après une erreur** (quota, réseau…) : corrigez puis `video-gen resume output/<run>`. Ce qui a déjà réussi est réutilisé.
@@ -131,7 +137,7 @@ video-gen assemble output/<run>
 Avant de lancer l’assemblage, vérifiez :
 
 1. **Script** (`script.json`)
-   - Faits historiquement corrects
+   - Faits historiquement corrects (relire `factcheck.md`, surtout les points douteux)
    - Hook fort dans les 3 premières secondes
    - Langage naturel et engageant
    - Durée estimée 45-60s
