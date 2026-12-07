@@ -1,8 +1,18 @@
-"""Voice generator: one audio clip per scene, with word timings.
+"""Voice generator: the voice-over and the time of every spoken word.
 
-ElevenLabs (``convert_with_timestamps``) is used when enabled, edge-tts
-(``WordBoundary`` events) otherwise or as a fallback. Both give the time of
-every spoken word, so captions are synchronised without any transcription.
+ElevenLabs reads the whole script in **one take**: the intonation then flows
+from one sentence to the next like a real narrator, instead of restarting
+every few seconds as when each scene is voiced separately. The character
+timings returned with the audio (``with-timestamps``) give the start of every
+scene and every word, so images and captions stay in sync.
+
+With ``eleven_v3`` / ``eleven_v4``, a delivery direction (an audio tag such
+as ``[Captivating storytelling]``) is placed before the text; it is never read
+aloud and never reaches the captions. These models have no speed setting, so
+``voice.speed`` is then applied afterwards with ffmpeg (pitch preserved).
+
+edge-tts is the free fallback: one clip per scene (``WordBoundary`` events),
+joined with a short pause.
 """
 
 from __future__ import annotations
@@ -11,8 +21,12 @@ import asyncio
 import base64
 import hashlib
 import json
+import shutil
 import subprocess
+from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -23,102 +37,292 @@ from .utils import probe_duration
 
 # edge-tts reports offsets in 100-nanosecond ticks.
 _TICKS_PER_SECOND = 10_000_000
+TAKE = "take.mp3"
+TAKE_DATA = "take.json"
+
+
+def expressive_model(model: str) -> bool:
+    """Models that follow audio tags and have no speed setting (Eleven v3, v4…)."""
+    return model.startswith(("eleven_v3", "eleven_v4"))
+
+
+@dataclass
+class Alignment:
+    characters: list[str]
+    starts: list[float]
+    ends: list[float]
+
+    def scaled(self, factor: float) -> Alignment:
+        return Alignment(self.characters, [t / factor for t in self.starts], [t / factor for t in self.ends])
+
+
+def compose_take(texts: list[str], direction: str = "") -> str:
+    """Text of the single take: the direction tag, then one scene per line."""
+    body = "\n".join(text.strip() for text in texts)
+    return f"{direction.strip()} {body}" if direction.strip() else body
+
+
+def _without_tags(alignment: Alignment) -> Alignment:
+    """Drop audio tags ("[whispering]") from character timings: they are not spoken words."""
+    chars: list[str] = []
+    starts: list[float] = []
+    ends: list[float] = []
+    depth = 0
+    for char, start, end in zip(alignment.characters, alignment.starts, alignment.ends, strict=False):
+        if char == "[":
+            depth += 1
+        elif char == "]" and depth:
+            depth -= 1
+            char = " "  # keeps the words around the tag apart
+        if depth and char != " ":
+            continue
+        chars.append(" " if depth else char)
+        starts.append(start)
+        ends.append(end)
+    return Alignment(chars, starts, ends)
+
+
+def split_take(texts: list[str], alignment: Alignment | None, total: float, audio_path: str) -> list[SceneTiming]:
+    """Cut the single take into scenes using the character timings.
+
+    A scene starts halfway through the silence before its first word, so the
+    image changes between two sentences rather than on a word. Without usable
+    timings, the duration is shared out by text length.
+    """
+    positions: list[tuple[int, int]] = []
+    if alignment is not None and alignment.characters:
+        joined = "".join(alignment.characters)
+        cursor = 0
+        for text in texts:
+            found = joined.find(text.strip(), cursor)
+            if found < 0:
+                positions = []
+                break
+            positions.append((found, found + len(text.strip())))
+            cursor = found + len(text.strip())
+    if alignment is None or not positions:
+        logger.warning("Minutage de la prise inutilisable : durées des scènes estimées")
+        weights = [len(t) + 1 for t in texts]
+        scenes, start = [], 0.0
+        for i, (text, weight) in enumerate(zip(texts, weights, strict=False)):
+            duration = total * weight / sum(weights)
+            scenes.append(
+                SceneTiming(
+                    index=i,
+                    text=text,
+                    audio_path=audio_path,
+                    start=start,
+                    duration=duration,
+                    words=estimate_words(text, start, duration),
+                )
+            )
+            start += duration
+        return scenes
+
+    bounds = [0.0]
+    for (_, prev_end), (next_start, _) in pairwise(positions):
+        bounds.append((alignment.ends[prev_end - 1] + alignment.starts[next_start]) / 2)
+    bounds.append(max(total, bounds[-1]))
+    scenes = []
+    for i, (text, (first, last)) in enumerate(zip(texts, positions, strict=False)):
+        part = _without_tags(
+            Alignment(alignment.characters[first:last], alignment.starts[first:last], alignment.ends[first:last])
+        )
+        words = words_from_characters(part.characters, part.starts, part.ends)
+        scenes.append(
+            SceneTiming(
+                index=i,
+                text=text,
+                audio_path=audio_path,
+                start=bounds[i],
+                duration=bounds[i + 1] - bounds[i],
+                words=words,
+            )
+        )
+    return scenes
 
 
 class VoiceGenerator:
-    """Generate the voice-over scene by scene and record its timings."""
+    """Generate the voice-over and record its timings."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        #: Engine that produced the last audio file ("elevenlabs" or "edge-tts").
-        self.engine_used: str | None = None
 
     def generate(
         self, texts: list[str], scenes_dir: Path, output_path: Path, force: set[int] | None = None
     ) -> Timeline:
-        """Generate one clip per scene, then join them into ``output_path``.
+        """Voice ``texts`` into ``output_path`` and return the timings of every scene and word.
 
-        A scene whose text and voice settings did not change since the last
-        run is reused (no new ElevenLabs characters spent), unless its index
-        is in ``force``.
-
-        The same engine is used for every scene so the voice never changes
-        mid-video: if ElevenLabs fails on any scene, all scenes are redone
-        with edge-tts.
+        Audio whose text and voice settings did not change is reused (no new
+        ElevenLabs characters spent), unless ``force`` is not empty. With
+        ElevenLabs, any change or forced scene redoes the whole take, so the
+        voice stays continuous. If ElevenLabs fails, edge-tts is used for the
+        whole voice-over.
         """
         force = force or set()
         scenes_dir.mkdir(parents=True, exist_ok=True)
-        engine = "edge-tts"
         if self.settings.use_elevenlabs:
             if self.settings.elevenlabs_api_key:
-                engine = "elevenlabs"
+                try:
+                    timeline = self._single_take(texts, scenes_dir, output_path, bool(force))
+                    logger.info(f"Voix ElevenLabs ({self.settings.voice.elevenlabs_model}, {timeline.duration:.1f}s)")
+                    return timeline
+                except Exception as e:
+                    logger.warning(f"ElevenLabs a échoué, voix edge-tts utilisée pour toute la vidéo : {e}")
             else:
                 logger.warning("USE_ELEVENLABS=true mais ELEVENLABS_API_KEY est vide : voix edge-tts utilisée")
 
-        try:
-            clips = self._generate_all(engine, texts, scenes_dir, force)
-        except Exception as e:
-            if engine != "elevenlabs":
-                raise
-            logger.warning(f"ElevenLabs a échoué, toutes les scènes sont refaites avec edge-tts : {e}")
-            engine = "edge-tts"
-            clips = self._generate_all(engine, texts, scenes_dir, force)
-
-        timeline = self._build_timeline(engine, texts, clips)
+        clips = self._generate_all(texts, scenes_dir, force)
+        timeline = self._build_timeline(texts, clips)
         self._join(clips, output_path)
-        logger.info(f"Voice-over ({engine}, {timeline.duration:.1f}s) saved to {output_path}")
+        logger.info(f"Voix edge-tts ({timeline.duration:.1f}s) : {output_path}")
         return timeline
 
-    def _generate_all(
-        self, engine: str, texts: list[str], scenes_dir: Path, force: set[int]
-    ) -> list[tuple[Path, list[WordTiming]]]:
+    # --------------------------------------------------------------- ElevenLabs
+
+    @property
+    def direction(self) -> str:
+        """Delivery direction, sent only to models that understand audio tags."""
+        voice = self.settings.voice
+        return voice.direction if expressive_model(voice.elevenlabs_model) else ""
+
+    def _take_key(self, text: str) -> str:
+        voice = self.settings.voice
+        params = [
+            self.settings.elevenlabs_voice_id,
+            voice.elevenlabs_model,
+            voice.language,
+            voice.stability,
+            voice.similarity_boost,
+            voice.speed,
+        ]
+        raw = json.dumps(["elevenlabs-take", params, text], ensure_ascii=False)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _single_take(self, texts: list[str], scenes_dir: Path, output_path: Path, force: bool) -> Timeline:
+        text = compose_take(texts, self.direction)
+        key = self._take_key(text)
+        audio = scenes_dir / TAKE
+        data_path = scenes_dir / TAKE_DATA
+        alignment: Alignment | None = None
+        cached = json.loads(data_path.read_text(encoding="utf-8")) if data_path.exists() else {}
+        if not force and audio.exists() and cached.get("key") == key:
+            logger.info("Voix inchangée : prise ElevenLabs réutilisée")
+            if cached.get("characters"):
+                alignment = Alignment(cached["characters"], cached["starts"], cached["ends"])
+        else:
+            if force:
+                logger.info("Régénération de la voix : toute la prise est refaite (intonation continue)")
+            audio_bytes, alignment = self.synthesize(text, self.settings.elevenlabs_voice_id)
+            alignment = self._write_take(audio_bytes, alignment, audio)
+            data: dict[str, Any] = {"key": key, "model": self.settings.voice.elevenlabs_model}
+            if alignment is not None:
+                data |= {"characters": alignment.characters, "starts": alignment.starts, "ends": alignment.ends}
+            data_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        shutil.copyfile(audio, output_path)
+        scenes = split_take(texts, alignment, probe_duration(audio), str(audio))
+        return Timeline(voice_engine="elevenlabs", scenes=scenes)
+
+    def _write_take(self, audio_bytes: bytes, alignment: Alignment | None, audio: Path) -> Alignment | None:
+        """Save the take, sped up with ffmpeg when the model has no speed setting."""
+        speed = self.settings.voice.speed
+        if not expressive_model(self.settings.voice.elevenlabs_model) or abs(speed - 1.0) < 0.01:
+            audio.write_bytes(audio_bytes)
+            return alignment
+        raw = audio.with_name("take_raw.mp3")
+        raw.write_bytes(audio_bytes)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(raw),
+                "-filter:a",
+                f"atempo={speed}",
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "192k",
+                str(audio),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        raw.unlink()
+        return alignment.scaled(speed) if alignment else None
+
+    def request_options(self, text: str, voice_id: str) -> dict[str, Any]:
+        """Arguments of ``convert_with_timestamps`` for the configured model."""
+        from elevenlabs import VoiceSettings
+
+        voice = self.settings.voice
+        settings: dict[str, Any] = {"stability": voice.stability, "similarity_boost": voice.similarity_boost}
+        if not expressive_model(voice.elevenlabs_model):
+            settings["speed"] = voice.speed  # v3/v4 have no speed setting (applied with ffmpeg instead)
+        options: dict[str, Any] = {
+            "voice_id": voice_id,
+            "text": text,
+            "model_id": voice.elevenlabs_model,
+            "output_format": "mp3_44100_128",
+            "voice_settings": VoiceSettings(**settings),
+        }
+        if not voice.elevenlabs_model.startswith("eleven_multilingual_v2"):
+            options["language_code"] = voice.language  # forces French pronunciation and number reading
+        return options
+
+    @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
+    def synthesize(self, text: str, voice_id: str) -> tuple[bytes, Alignment | None]:
+        """One ElevenLabs request: audio and character timings."""
+        from elevenlabs.client import ElevenLabs
+
+        client = ElevenLabs(api_key=self.settings.elevenlabs_api_key)
+        response = client.text_to_speech.convert_with_timestamps(**self.request_options(text, voice_id))
+        audio = base64.b64decode(response.audio_base_64)
+        timing = response.alignment
+        if timing is None:
+            return audio, None
+        return audio, Alignment(
+            list(timing.characters),
+            list(timing.character_start_times_seconds),
+            list(timing.character_end_times_seconds),
+        )
+
+    # ----------------------------------------------------------------- edge-tts
+
+    def _generate_all(self, texts: list[str], scenes_dir: Path, force: set[int]) -> list[tuple[Path, list[WordTiming]]]:
         clips = []
         reused = 0
         for i, text in enumerate(texts):
             path = scenes_dir / f"scene_{i:02d}.mp3"
             sidecar = path.with_suffix(".json")
-            key = self._cache_key(engine, text)
+            key = self._cache_key(text)
             if i not in force and path.exists() and sidecar.exists():
                 cached = json.loads(sidecar.read_text(encoding="utf-8"))
                 if cached.get("key") == key:
                     clips.append((path, [WordTiming.model_validate(w) for w in cached["words"]]))
                     reused += 1
                     continue
-
-            if engine == "elevenlabs":
-                previous_text = texts[i - 1] if i > 0 else None
-                next_text = texts[i + 1] if i + 1 < len(texts) else None
-                words = self._elevenlabs(text, path, previous_text, next_text)
-            else:
-                words = self._edge_tts(text, path)
+            words = self._edge_tts(text, path)
             sidecar.write_text(
                 json.dumps(
-                    {"key": key, "engine": engine, "words": [w.model_dump() for w in words]}, ensure_ascii=False
+                    {"key": key, "engine": "edge-tts", "words": [w.model_dump() for w in words]}, ensure_ascii=False
                 ),
                 encoding="utf-8",
             )
             clips.append((path, words))
-            logger.debug(f"Scene {i} voiced ({len(words)} words)")
-        logger.info(f"Voice ({engine}): {len(texts) - reused} scènes générées, {reused} réutilisées")
+        logger.info(f"Voix edge-tts : {len(texts) - reused} scènes générées, {reused} réutilisées")
         return clips
 
-    def _cache_key(self, engine: str, text: str) -> str:
-        """Identify a clip by its text and every setting that changes the audio."""
+    def _cache_key(self, text: str) -> str:
+        """Identify an edge-tts clip by its text and every setting that changes the audio."""
         voice = self.settings.voice
-        if engine == "elevenlabs":
-            params = [
-                self.settings.elevenlabs_voice_id,
-                voice.elevenlabs_model,
-                voice.stability,
-                voice.similarity_boost,
-                voice.speed,
-            ]
-        else:
-            params = [voice.fallback_voice, voice.speed]
-        raw = json.dumps([engine, params, text], ensure_ascii=False)
+        raw = json.dumps(["edge-tts", [voice.fallback_voice, voice.speed], text], ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def _build_timeline(self, engine: str, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]) -> Timeline:
+    def _build_timeline(self, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]) -> Timeline:
         pause = self.settings.voice.scene_pause
         scenes = []
         start = 0.0
@@ -133,7 +337,7 @@ class VoiceGenerator:
                 SceneTiming(index=i, text=text, audio_path=str(path), start=start, duration=duration, words=absolute)
             )
             start += duration
-        return Timeline(voice_engine=engine, scenes=scenes)
+        return Timeline(voice_engine="edge-tts", scenes=scenes)
 
     def _join(self, clips: list[tuple[Path, list[WordTiming]]], output_path: Path) -> None:
         """Concatenate scene clips, each followed by ``scene_pause`` seconds of silence."""
@@ -149,37 +353,6 @@ class VoiceGenerator:
         graph = f"{pads};{inputs}concat=n={n}:v=0:a=1[out]"
         cmd += ["-filter_complex", graph, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path)]
         subprocess.run(cmd, check=True, capture_output=True, text=True)
-
-    @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
-    def _elevenlabs(
-        self, text: str, output_path: Path, previous_text: str | None, next_text: str | None
-    ) -> list[WordTiming]:
-        from elevenlabs import VoiceSettings
-        from elevenlabs.client import ElevenLabs
-
-        client = ElevenLabs(api_key=self.settings.elevenlabs_api_key)
-        response = client.text_to_speech.convert_with_timestamps(
-            voice_id=self.settings.elevenlabs_voice_id,
-            text=text,
-            model_id=self.settings.voice.elevenlabs_model,
-            output_format="mp3_44100_128",
-            previous_text=previous_text,
-            next_text=next_text,
-            voice_settings=VoiceSettings(
-                stability=self.settings.voice.stability,
-                similarity_boost=self.settings.voice.similarity_boost,
-                speed=self.settings.voice.speed,
-            ),
-        )
-        output_path.write_bytes(base64.b64decode(response.audio_base_64))
-        alignment = response.alignment
-        if alignment is None:
-            return []
-        return words_from_characters(
-            alignment.characters,
-            alignment.character_start_times_seconds,
-            alignment.character_end_times_seconds,
-        )
 
     @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
     def _edge_tts(self, text: str, output_path: Path) -> list[WordTiming]:

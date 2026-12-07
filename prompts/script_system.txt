@@ -19,6 +19,7 @@ Rythme (essentiel pour retenir l'attention sur TikTok / Reels / Shorts) :
 - La première scène commence par le hook.
 - Langage oral et naturel, comme on parle à un ami ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
 - Une idée par scène, progression claire.
+- Écris pour l'oreille : la voix suit la ponctuation. Points pour les phrases courtes, virgules pour respirer, points de suspension pour le suspense (« Et là… tout bascule. »), point d'interrogation pour les vraies questions, point d'exclamation avec parcimonie. Pas de parenthèses, de tirets, d'abréviations ni de sigles qu'on ne prononce pas.
 
 Visuels (images d'archive, champ `visual`) :
 L'image à l'écran doit montrer ce que la voix dit au même moment : c'est ce qui retient le spectateur. Pense chaque scène comme un plan de documentaire.

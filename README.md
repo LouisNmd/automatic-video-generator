@@ -9,7 +9,7 @@ Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot
 
 - Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés)
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
-- Voix-off ElevenLabs (avec fallback edge-tts gratuit), générée scène par scène avec le minutage de chaque mot
+- Voix-off ElevenLabs Eleven v4, avec une voix française native choisie dans la bibliothèque ElevenLabs (`video-gen voices`). Le script entier est lu d'une seule prise, avec une intonation continue, et le minutage de chaque mot sert aux sous-titres. Repli gratuit sur edge-tts
 - Visuels : images d'archive libres (Wikipédia, Wikimedia Commons, Library of Congress, Europeana, le Met, le Smithsonian) choisies par Claude, qui regarde chaque image et vérifie qu'elle montre ce que dit la voix ; repli sur l'image recadrée d'une scène voisine, puis sur une image IA signalée comme telle ; planche contact HTML pour valider ou changer une image en une commande
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
 - Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
@@ -59,7 +59,7 @@ Copiez `.env.example` vers `.env` et remplissez :
 |----------|-------------|-------------|
 | `ANTHROPIC_API_KEY` | Clé API Claude ([console](https://platform.claude.com/settings/keys)) | Oui |
 | `ELEVENLABS_API_KEY` | Clé ElevenLabs | Oui si `USE_ELEVENLABS=true` (sinon repli edge-tts) |
-| `ELEVENLABS_VOICE_ID` | ID voix ElevenLabs | Non |
+| `ELEVENLABS_VOICE_ID` | ID de la voix ElevenLabs, à choisir avec `video-gen voices` (défaut : « Adam », voix américaine) | Recommandé |
 | `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
 | `EUROPEANA_API_KEY` | Clé Europeana gratuite ([demande](https://www.europeana.eu/fr/apis)) | Non (sans clé : Europeana ignoré) |
 | `SMITHSONIAN_API_KEY` | Clé api.data.gov gratuite et immédiate ([inscription](https://api.data.gov/signup/)) | Non (sans clé : Smithsonian ignoré) |
@@ -70,13 +70,32 @@ Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour le
 
 Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, et `timeline.json` ainsi que `video-gen status` indiquent le moteur réellement utilisé.
 
+### Une voix naturelle
+
+Trois réglages font la différence entre une voix « IA » et une voix de conteur :
+
+1. **Une voix française native.** La voix par défaut, `pNInz6obpgDQGcFmaJgB` (« Adam »), est une voix américaine : son français sonne plat. Cherchez une voix dans la bibliothèque ElevenLabs :
+
+   ```bash
+   video-gen voices                       # voix masculines françaises les plus utilisées, avec un lien d'écoute
+   video-gen voices --search documentaire # filtrer par mot-clé (narration, grave, conteur…)
+   video-gen voices --add OWNER_ID VOICE_ID   # ajouter celle qui vous plaît à votre compte
+   video-gen voices --test VOICE_ID       # l'écouter sur un extrait, avec vos réglages (~200 caractères)
+   ```
+
+   Mettez ensuite son ID dans `ELEVENLABS_VOICE_ID`. Certaines voix de la bibliothèque sont réservées aux offres payantes ; la liste l'indique.
+2. **Le modèle `eleven_v4`** (`voice.elevenlabs_model`), le plus expressif d'ElevenLabs. Il lit le français avec `voice.language: fr` et suit une direction d'interprétation (`voice.direction`, une balise comme `[Captivating storyteller…]`, jamais lue à voix haute). `voice.stability` à 0,4 laisse plus de variations : montez-la si la voix devient instable, baissez-la si elle reste plate.
+3. **Une seule prise.** Le script est envoyé en une fois, l'intonation s'enchaîne d'une phrase à l'autre ; le découpage en scènes se fait ensuite sur le minutage. Modifier une scène refait donc toute la prise (~800 caractères).
+
+Eleven v4 n'a pas de réglage de vitesse : `voice.speed` (ex. 1.05) est alors appliqué par ffmpeg sans changer la hauteur de la voix. Pour revenir à l'ancien modèle : `elevenlabs_model: "eleven_multilingual_v2"` (la direction est alors ignorée).
+
 ### Coût indicatif
 
 - Claude : script + suggestions, quelques centimes par vidéo.
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
 - Choix des images : Claude Haiku regarde ~10 vignettes par scène, quelques centimes par vidéo. Désactivable (`visuals.judge: false`), au prix d'images moins pertinentes.
 - Images IA (dernier recours seulement) : ~0,07 $ l'image avec `gemini-3.1-flash-image`. Sans `GEMINI_API_KEY`, aucune n'est générée.
-- ElevenLabs : une vidéo de 50 s ≈ 700-900 caractères. L'offre gratuite (~10 000 caractères/mois) suffit pour ~10 vidéos ; au-delà, l'offre Starter.
+- ElevenLabs : Eleven v4 est facturé 0,08 $ / 1 000 caractères via l'API (tarif de base). Une vidéo de 50 s ≈ 700-900 caractères. Avec un abonnement, le nombre de crédits consommés par caractère en v4 dépend de l'offre : vérifiez-le sur votre page de tarifs ElevenLabs.
 
 ### Images : des archives qui montrent ce que dit la voix
 
@@ -141,7 +160,7 @@ Puis il s’arrête pour validation.
 
 Consultez le guide ci-dessous. Pour corriger :
 
-- **Modifier le texte ou la requête visuelle d'une scène** : éditez `script.json`. Au prochain `resume` ou `assemble`, seules les scènes modifiées sont refaites (voix ElevenLabs comprise : les scènes inchangées ne consomment pas de caractères).
+- **Modifier le texte ou la requête visuelle d'une scène** : éditez `script.json`. Au prochain `resume` ou `assemble`, seules les scènes modifiées sont refaites. Exception : la voix ElevenLabs est refaite en entier dès qu'une scène change, pour garder une intonation continue (~800 caractères).
 - **Remplacer une image** : déposez votre fichier sous `visuals/scene_03.jpg` (ou `.png`). Il est conservé tel quel.
 - **Forcer une régénération** :
 

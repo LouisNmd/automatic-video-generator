@@ -66,11 +66,19 @@ class FactCheckConfig(BaseModel):
 
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
-    elevenlabs_model: str = "eleven_multilingual_v2"
+    #: Eleven v4: the most natural and expressive ElevenLabs model (September 2026).
+    elevenlabs_model: str = "eleven_v4"
+    #: ISO 639-1 code sent to the model (French pronunciation, numbers read in French).
+    language: str = "fr"
+    #: Delivery direction (audio tag) for Eleven v3/v4, placed before the text, never read aloud.
+    direction: str = "[Captivating storyteller, warm and conversational, natural lively pace]"
+    #: Silence between two scenes, edge-tts only (ElevenLabs reads the script in one take).
     scene_pause: float = 0.08
-    #: Speaking speed (1.0 = normal; ElevenLabs accepts 0.7 to 1.2).
-    speed: float = 1.1
-    stability: float = 0.5
+    #: Speaking speed (1.0 = normal, 0.7 to 1.2). Eleven v3/v4 have no speed setting:
+    #: the take is then sped up with ffmpeg, pitch preserved.
+    speed: float = 1.0
+    #: Lower = more expressive and varied, higher = steadier (and flatter).
+    stability: float = 0.4
     similarity_boost: float = 0.75
 
 

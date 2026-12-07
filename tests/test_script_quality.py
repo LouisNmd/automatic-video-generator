@@ -40,7 +40,7 @@ def test_pacing_defaults_favour_short_scenes() -> None:
     settings = Settings()
     assert settings.project.scene_count[0] >= 10
     assert settings.project.max_scene_words <= 18
-    assert settings.voice.speed > 1.0
+    assert settings.voice.elevenlabs_model == "eleven_v4"
 
 
 class FakeLLM:

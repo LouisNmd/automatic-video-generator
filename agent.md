@@ -37,7 +37,8 @@ Modules principaux :
 - `llm` : client unique pour l'API Claude
 - `script_generator` : Claude → script structuré en scènes (`script_models` : schéma + règles)
 - `fact_checker` : vérification des affirmations avec recherche web
-- `voice_generator` : ElevenLabs + fallback edge-tts, une piste par scène
+- `voice_generator` : ElevenLabs (Eleven v4, script lu en une seule prise puis découpé par scène grâce au minutage des caractères) + fallback edge-tts (une piste par scène)
+- `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs
 - `timeline` : minutage réel des scènes et des mots
 - `visuals/` : `providers` (sources d'archives et filtre de licences), `judge` (Claude note les vignettes), `ai_image` (Gemini, dernier recours), `contact_sheet` (planche HTML), `__init__` (orchestration, dédoublonnage, crédits, `pick`)
 - `captions` : timeline → ASS style meme
