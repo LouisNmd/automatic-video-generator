@@ -10,6 +10,16 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
+#: Repository root (``src/video_pipeline/config.py`` → two levels up).
+#: Override with VIDEO_GEN_ROOT if the package is installed elsewhere.
+PROJECT_ROOT = Path(os.getenv("VIDEO_GEN_ROOT") or Path(__file__).resolve().parents[2])
+
+
+def project_path(path: str | Path) -> Path:
+    """Resolve ``path`` against the project root unless it is already absolute."""
+    path = Path(path).expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
 
 def _env(name: str, default: str = "") -> Any:
     """Read an environment variable when the settings object is built (not at import)."""
@@ -69,6 +79,8 @@ class AssemblerConfig(BaseModel):
     ken_burns: bool = True
     #: Extra zoom reached at the end of a scene (0.10 = 10 %).
     ken_burns_zoom: float = 0.10
+    #: Optional background music, looped if shorter than the video.
+    music_path: str = "assets/music/background.mp3"
     music_volume: float = 0.15
     voice_volume: float = 1.0
     fps: int = 30
@@ -101,11 +113,18 @@ class Settings(BaseModel):
 
 
 def load_settings(config_path: str | Path = "config/settings.yaml") -> Settings:
-    """Load settings from ``.env``, environment variables and the YAML file."""
-    load_dotenv()
-    path = Path(config_path)
+    """Load settings from ``.env``, environment variables and the YAML file.
+
+    Relative paths (config, .env, output, assets) are resolved against the
+    project root, so commands work from any directory.
+    """
+    load_dotenv(PROJECT_ROOT / ".env")
+    path = project_path(config_path)
     data: dict[str, Any] = {}
     if path.exists():
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
-    return Settings(**data)
+    settings = Settings(**data)
+    settings.output_dir = project_path(settings.output_dir)
+    settings.temp_dir = project_path(settings.temp_dir)
+    return settings

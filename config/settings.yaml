@@ -41,6 +41,7 @@ captions:
 assembler:
   ken_burns: true
   ken_burns_zoom: 0.10
+  music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
   music_volume: 0.15
   voice_volume: 1.0
   fps: 30

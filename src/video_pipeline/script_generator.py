@@ -9,7 +9,7 @@ from typing import Any
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from .config import Settings
+from .config import Settings, project_path
 from .llm import LLMClient, extract_json
 
 
@@ -48,7 +48,7 @@ class ScriptGenerator:
         return script
 
     def _load_system_prompt(self) -> str:
-        prompt_path = Path("prompts/script_system.txt")
+        prompt_path = project_path("prompts/script_system.txt")
         if prompt_path.exists():
             return prompt_path.read_text(encoding="utf-8")
         return self._default_system_prompt()

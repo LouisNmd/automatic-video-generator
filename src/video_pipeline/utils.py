@@ -21,7 +21,9 @@ def setup_logging(level: str = "INFO") -> None:
         level=level.upper(),
         format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>",
     )
-    logger.add("logs/pipeline.log", rotation="10 MB", level="DEBUG")
+    from .config import PROJECT_ROOT
+
+    logger.add(PROJECT_ROOT / "logs" / "pipeline.log", rotation="10 MB", level="DEBUG")
 
 
 def slugify(text: str) -> str:
@@ -32,12 +34,15 @@ def slugify(text: str) -> str:
 
 
 def create_run_directory(base_dir: Path, topic: str) -> Path:
-    """Create a unique run directory."""
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M")
-    slug = slugify(topic)
-    run_dir = base_dir / f"{timestamp}_{slug}"
-    run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "visuals").mkdir(exist_ok=True)
+    """Create a new, never reused, run directory ``{timestamp}_{slug}``."""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    name = f"{timestamp}_{slugify(topic) or 'video'}"
+    run_dir = base_dir / name
+    suffix = 2
+    while run_dir.exists():
+        run_dir = base_dir / f"{name}-{suffix}"
+        suffix += 1
+    run_dir.mkdir(parents=True)
     logger.info(f"Created run directory: {run_dir}")
     return run_dir
 

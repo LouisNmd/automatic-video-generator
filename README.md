@@ -63,7 +63,7 @@ Copiez `.env.example` vers `.env` et remplissez :
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
 
-Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, et `metadata.json` indique le moteur réellement utilisé (`voice_engine`).
+Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, et `timeline.json` ainsi que `video-gen status` indiquent le moteur réellement utilisé.
 
 ### Coût indicatif
 
@@ -91,27 +91,40 @@ video-gen suggest --json
 video-gen generate "Sujet du fait insolite"
 ```
 
-Le pipeline crée un dossier `output/{run_id}/` contenant :
+Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
+- `manifest.json` (état de chaque étape)
 - `script.json`
 - `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
 - `timeline.json` (début, durée et mots minutés de chaque scène)
-- `visuals/`
+- `visuals/` (une image par scène + `index.json`)
 - `captions.ass`
-- `metadata.json`
 
 Puis il s’arrête pour validation.
 
-### 2. Validation humaine
+### 2. Validation et corrections
 
-Consultez le guide ci-dessous et modifiez les fichiers si nécessaire.
+Consultez le guide ci-dessous. Pour corriger :
+
+- **Modifier le texte ou la requête visuelle d'une scène** : éditez `script.json`. Au prochain `resume` ou `assemble`, seules les scènes modifiées sont refaites (voix ElevenLabs comprise : les scènes inchangées ne consomment pas de caractères).
+- **Remplacer une image** : déposez votre fichier sous `visuals/scene_03.jpg` (ou `.png`). Il est conservé tel quel.
+- **Forcer une régénération** :
+
+```bash
+video-gen regenerate output/<run> visuals --scene 3   # autre photo pour la scène 3
+video-gen regenerate output/<run> voice --scene 0 --scene 4
+video-gen regenerate output/<run> script              # nouveau script complet
+```
+
+- **Après une erreur** (quota, réseau…) : corrigez puis `video-gen resume output/<run>`. Ce qui a déjà réussi est réutilisé.
+- **Voir l'état d'un run** : `video-gen status output/<run>`.
 
 ### 3. Assembler la vidéo finale
 
 ```bash
-video-gen assemble output/20261207_1420_exemple
+video-gen assemble output/<run>
 ```
 
-La vidéo finale est générée dans le même dossier : `final.mp4`.
+`assemble` applique d'abord les modifications en attente, puis génère `final.mp4` dans le même dossier.
 
 ## Guide de validation humaine
 
