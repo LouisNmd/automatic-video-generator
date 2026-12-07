@@ -27,10 +27,14 @@ factcheck:
 
 voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts
-  elevenlabs_model: "eleven_multilingual_v2"
-  scene_pause: 0.08  # silence entre deux scènes (s)
-  speed: 1.1         # vitesse de la voix (1.0 = normale ; ElevenLabs : 0.7 à 1.2)
-  stability: 0.5
+  # eleven_v4 : le modèle le plus naturel d'ElevenLabs (le script est lu en une seule prise)
+  elevenlabs_model: "eleven_v4"
+  language: "fr"
+  # Direction d'interprétation (balise audio v3/v4, jamais lue à voix haute)
+  direction: "[Captivating storyteller, warm and conversational, natural lively pace]"
+  scene_pause: 0.08  # silence entre deux scènes (s), edge-tts uniquement
+  speed: 1.0         # 0.7 à 1.2 ; en v4, appliquée après coup par ffmpeg (ex. 1.05 pour plus de rythme)
+  stability: 0.4     # plus bas = plus expressif, plus haut = plus régulier (et plus plat)
   similarity_boost: 0.75
 
 visuals:

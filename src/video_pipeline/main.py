@@ -70,6 +70,14 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
+    voc = sub.add_parser("voices", help="Trouver, ajouter et tester une voix française naturelle (ElevenLabs)")
+    voc.add_argument("--female", action="store_true", help="Voix féminines (par défaut : masculines)")
+    voc.add_argument("--search", help="Mot-clé (ex : narration, documentaire, grave)")
+    voc.add_argument("-n", "--count", type=int, default=15, help="Nombre de voix listées (défaut : 15)")
+    voc.add_argument("--add", nargs=2, metavar=("OWNER_ID", "VOICE_ID"), help="Ajouter une voix de la liste au compte")
+    voc.add_argument("--test", metavar="VOICE_ID", help="Lire un extrait avec cette voix et les réglages actuels")
+    voc.add_argument("--text", help="Texte de l'extrait (avec --test)")
+
     sug = sub.add_parser("suggest", help="Suggérer des thèmes de faits historiques insolites")
     sug.add_argument("-n", "--count", type=int, default=10, help="Nombre de thèmes à suggérer (défaut: 10)")
     sug.add_argument("-s", "--seed", type=str, default=None, help="Direction ou mot-clé pour orienter les suggestions")
@@ -85,6 +93,9 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if args.command == "suggest":
             _suggest(settings, args)
+            return
+        if args.command == "voices":
+            _voices(settings, args)
             return
 
         pipeline = Pipeline(settings)
@@ -127,6 +138,28 @@ def _confirm(content: PostContent, platforms: list[str]) -> bool:
     print(f"Plateformes : {', '.join(platforms)}")
     print("=" * 60)
     return input("Publier maintenant ? [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
+
+
+def _voices(settings: Settings, args: argparse.Namespace) -> None:
+    from . import voices
+
+    if args.add:
+        voice_id = voices.add_voice(settings, *args.add)
+        print(f"Voix ajoutée. Dans .env : ELEVENLABS_VOICE_ID={voice_id}")
+        print(f"Pour l'écouter avec vos réglages : video-gen voices --test {voice_id}")
+        return
+    if args.test:
+        sample = voices.voice_sample(settings, args.test, settings.output_dir / "voix", args.text or voices.SAMPLE)
+        print(f"Extrait ({settings.voice.elevenlabs_model}) : {sample}")
+        return
+    found = voices.search_voices(settings, "female" if args.female else "male", args.search, args.count)
+    if not found:
+        print("Aucune voix trouvée : essayez sans --search")
+        return
+    print(f"\n{len(found)} voix françaises de la bibliothèque ElevenLabs, les plus utilisées d'abord :\n")
+    for n, voice in enumerate(found, 1):
+        print(voices.format_voice(n, voice) + "\n")
+    print("Écoutez les extraits, ajoutez une voix avec --add, testez-la avec --test, puis mettez son ID dans .env.")
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> None:
