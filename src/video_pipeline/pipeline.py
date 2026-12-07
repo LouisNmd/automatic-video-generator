@@ -25,7 +25,7 @@ from .run_state import Publication, RunState
 from .script_generator import ScriptGenerator
 from .timeline import Timeline
 from .utils import create_run_directory
-from .visuals import VisualsFetcher
+from .visuals import CONTACT_SHEET, VisualsFetcher
 from .voice_generator import VoiceGenerator
 
 T = TypeVar("T")
@@ -128,6 +128,17 @@ class Pipeline:
         visuals = self._step_visuals(run_dir, state, script["scenes"], self._scenes(force, "visuals", len(texts)))
         self._step_captions(run_dir, state, timeline)
         return timeline, visuals
+
+    def pick(self, run_dir: Path, scene: int, choice: str) -> Path:
+        """Replace the image of one scene by an alternative of the contact sheet (or a generated one)."""
+        run_dir = run_dir.resolve()
+        state = RunState.load(run_dir)
+        script = self._load_script(run_dir)
+        path = self.visuals.pick(script["scenes"], run_dir / rs.VISUALS_DIR, scene, choice)
+        state.mark("visuals", "done", detail=f"{len(script['scenes'])} images (scène {scene} choisie à la main)")
+        state.save(run_dir)
+        print(f"Planche contact mise à jour : {run_dir / rs.VISUALS_DIR / CONTACT_SHEET}")
+        return path
 
     def publish(
         self,
@@ -324,11 +335,9 @@ class Pipeline:
         for i, scene in enumerate(script["scenes"]):
             if not isinstance(scene, dict) or not str(scene.get("text", "")).strip():
                 raise ValueError(f"{path} : la scène {i} n'a pas de texte")
-            scene.setdefault("visual_query", "historical scene")
         return script
 
-    @staticmethod
-    def _print_validation_checklist(run_dir: Path, timeline: Timeline) -> None:
+    def _print_validation_checklist(self, run_dir: Path, timeline: Timeline) -> None:
         print("\n" + "=" * 60)
         print("VALIDATION HUMAINE REQUISE")
         print("=" * 60)
@@ -337,11 +346,13 @@ class Pipeline:
         print("Vérifiez :")
         print("  1. script.json → exactitude des faits + hook (voir factcheck.md)")
         print("  2. voice.mp3 → naturel et prononciation")
-        print("  3. visuals/ → pertinence des images")
+        print(f"  3. {rs.VISUALS_DIR}/{CONTACT_SHEET} → chaque image montre-t-elle ce que dit la voix ?")
         print("  4. captions.ass → lisibilité et synchronisation")
-        print("  5. Durée totale cible : 45-60 secondes")
+        low, high = self.settings.project.target_duration_seconds
+        print(f"  5. Durée totale cible : {low}-{high} secondes")
         print("\nPour corriger :")
-        print("  - modifiez script.json (texte ou visual_query) : seules les scènes modifiées seront refaites")
+        print("  - modifiez script.json (texte ou visual) : seules les scènes modifiées seront refaites")
+        print(f"  - video-gen pick {run_dir} 3 2   (scène 3 → proposition n°2 de la planche contact, ou « ia »)")
         print("  - remplacez une image à la main : visuals/scene_03.jpg (ou .png)")
         print(f"  - video-gen regenerate {run_dir} voice --scene 3   (ou visuals, captions, script)")
         print("\nUne fois validé, lancez :")
