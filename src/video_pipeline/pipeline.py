@@ -19,6 +19,7 @@ from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .config import Settings, project_path
+from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .run_state import RunState
 from .script_generator import ScriptGenerator
 from .timeline import Timeline
@@ -27,7 +28,11 @@ from .visuals import VisualsFetcher
 from .voice_generator import VoiceGenerator
 
 #: Steps that can be forced with ``regenerate``.
-REGENERABLE = ("script", "voice", "visuals", "captions")
+REGENERABLE = ("script", "factcheck", "voice", "visuals", "captions")
+
+
+class FactCheckBlocked(RuntimeError):
+    """Raised when the fact-check found false claims and the user has not accepted them."""
 
 
 class Pipeline:
@@ -36,6 +41,7 @@ class Pipeline:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._script_gen: ScriptGenerator | None = None
+        self._fact_checker: FactChecker | None = None
         self.voice_gen = VoiceGenerator(settings)
         self.visuals = VisualsFetcher(settings)
         self.captions = CaptionsGenerator(settings)
@@ -48,6 +54,12 @@ class Pipeline:
             self._script_gen = ScriptGenerator(self.settings)
         return self._script_gen
 
+    @property
+    def fact_checker(self) -> FactChecker:
+        if self._fact_checker is None:
+            self._fact_checker = FactChecker(self.settings)
+        return self._fact_checker
+
     # ------------------------------------------------------------------ commands
 
     def generate_assets(self, topic: str) -> Path:
@@ -58,22 +70,28 @@ class Pipeline:
         self.resume(run_dir)
         return run_dir
 
-    def resume(self, run_dir: Path, force: dict[str, set[int] | None] | None = None) -> Path:
+    def resume(
+        self,
+        run_dir: Path,
+        force: dict[str, set[int] | None] | None = None,
+        accept_factcheck: bool = False,
+    ) -> Path:
         """Bring every asset of ``run_dir`` up to date, then pause for validation.
 
         Args:
             force: step name → scene indexes to redo (``None`` = every scene).
+            accept_factcheck: go on even if the fact-check found false claims.
         """
         run_dir = run_dir.resolve()
-        timeline, _ = self._refresh(run_dir, force or {})
+        timeline, _ = self._refresh(run_dir, force or {}, accept_factcheck)
         logger.success("Assets prêts. Validez-les avant l'assemblage.")
         self._print_validation_checklist(run_dir, timeline)
         return run_dir
 
-    def assemble(self, run_dir: Path) -> Path:
+    def assemble(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
         """Apply any pending edit, then assemble the final video."""
         run_dir = run_dir.resolve()
-        timeline, visuals = self._refresh(run_dir, {})
+        timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
         state = RunState.load(run_dir)
 
         music = project_path(self.settings.assembler.music_path)
@@ -93,10 +111,13 @@ class Pipeline:
         logger.success(f"Vidéo finale prête : {output}")
         return output
 
-    def _refresh(self, run_dir: Path, force: dict[str, set[int] | None]) -> tuple[Timeline, list[Path]]:
+    def _refresh(
+        self, run_dir: Path, force: dict[str, set[int] | None], accept_factcheck: bool = False
+    ) -> tuple[Timeline, list[Path]]:
         """Run every asset step; each one only redoes what changed or is forced."""
         state = RunState.load(run_dir)
         script = self._step_script(run_dir, state, "script" in force)
+        self._step_factcheck(run_dir, state, script, "factcheck" in force, accept_factcheck)
         texts = [scene["text"] for scene in script["scenes"]]
         timeline = self._step_voice(run_dir, state, texts, self._scenes(force, "voice", len(texts)))
         visuals = self._step_visuals(run_dir, state, script["scenes"], self._scenes(force, "visuals", len(texts)))
@@ -135,6 +156,49 @@ class Pipeline:
             lambda: self.script_gen.generate(state.topic, path),
             lambda script: f"{len(script['scenes'])} scènes",
         )
+
+    def _step_factcheck(
+        self, run_dir: Path, state: RunState, script: dict[str, Any], force: bool, accept: bool
+    ) -> FactCheckReport | None:
+        if not self.settings.factcheck.enabled:
+            state.mark("factcheck", "done", detail="désactivé")
+            state.save(run_dir)
+            return None
+
+        path = run_dir / rs.FACTCHECK
+        report = FactCheckReport.load(path) if path.exists() else None
+        if force or report is None or report.script_hash != script_hash(script):
+            # Only a changed text or claim triggers a new (paid) web search.
+            report = self._run_step(
+                run_dir, state, "factcheck", lambda: self.fact_checker.check(script), lambda _: "vérifié"
+            )
+            assert report is not None
+        if accept:
+            report.accepted_by_user = True
+        report.save(path)
+        (run_dir / rs.FACTCHECK_REPORT).write_text(report.to_markdown(), encoding="utf-8")
+
+        for check in report.doubtful_claims:
+            logger.warning(f"Scène {check.scene}, {VERDICT_LABELS[check.verdict]} : {check.claim} — {check.explanation}")
+        detail = (
+            f"{len(report.checks)} affirmations, {len(report.false_claims)} fausses, "
+            f"{len(report.doubtful_claims)} douteuses"
+        )
+        if report.false_claims and self.settings.factcheck.block_on_false and not report.accepted_by_user:
+            lines = [f"scène {c.scene} : {c.claim} — {c.explanation}" for c in report.false_claims]
+            message = (
+                "Affirmations jugées fausses :\n  " + "\n  ".join(lines)
+                + f"\nCorrigez script.json (détails et sources dans {rs.FACTCHECK_REPORT}), puis : video-gen resume "
+                f"{run_dir}\nOu, si vous maintenez le texte : video-gen resume {run_dir} --accept-factcheck"
+            )
+            state.mark("factcheck", "failed", detail=detail, error="affirmations fausses")
+            state.save(run_dir)
+            raise FactCheckBlocked(message)
+        if report.accepted_by_user and report.false_claims:
+            detail += " (acceptées)"
+        state.mark("factcheck", "done", detail=detail)
+        state.save(run_dir)
+        return report
 
     def _step_voice(self, run_dir: Path, state: RunState, texts: list[str], force: set[int]) -> Timeline:
         def run() -> Timeline:
@@ -194,6 +258,10 @@ class Pipeline:
             raise ValueError(f"{path} n'est pas un JSON valide : {e}") from e
         if not isinstance(script, dict) or not script.get("scenes"):
             raise ValueError(f"{path} ne contient aucune scène")
+        for i, scene in enumerate(script["scenes"]):
+            if not isinstance(scene, dict) or not str(scene.get("text", "")).strip():
+                raise ValueError(f"{path} : la scène {i} n'a pas de texte")
+            scene.setdefault("visual_query", "historical scene")
         return script
 
     @staticmethod
@@ -204,7 +272,7 @@ class Pipeline:
         print(f"Dossier : {run_dir}")
         print(f"Durée   : {timeline.duration:.1f}s ({len(timeline.scenes)} scènes, voix {timeline.voice_engine})")
         print("Vérifiez :")
-        print("  1. script.json → exactitude des faits + hook")
+        print("  1. script.json → exactitude des faits + hook (voir factcheck.md)")
         print("  2. voice.mp3 → naturel et prononciation")
         print("  3. visuals/ → pertinence des images")
         print("  4. captions.ass → lisibilité et synchronisation")

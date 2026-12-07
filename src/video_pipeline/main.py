@@ -23,6 +23,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
     res.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    res.add_argument(
+        "--accept-factcheck", action="store_true",
+        help="Continuer même si la vérification des faits a trouvé des affirmations fausses",
+    )
 
     reg = sub.add_parser("regenerate", help="Forcer la régénération d'une étape, éventuellement pour certaines scènes")
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -34,6 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     asm = sub.add_parser("assemble", help="Assembler la vidéo finale après validation")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
 
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -59,13 +64,13 @@ def main(argv: list[str] | None = None) -> None:
         if args.command == "generate":
             pipeline.generate_assets(args.topic)
         elif args.command == "resume":
-            pipeline.resume(args.run_dir)
+            pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck)
         elif args.command == "regenerate":
             if args.step == "script" and args.scenes:
                 raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
             pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
         elif args.command == "assemble":
-            pipeline.assemble(args.run_dir)
+            pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
         elif args.command == "status":
             print(pipeline.status(args.run_dir))
     except Exception as e:

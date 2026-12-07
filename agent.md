@@ -14,8 +14,10 @@ Objectifs :
 ## Architecture globale
 
 ```
-Sujet → ScriptGenerator → Script JSON (scènes)
+Sujet → ScriptGenerator → Script JSON (scènes + affirmations)
                 ↓
+         FactChecker (Claude + recherche web) → factcheck.md
+                ↓   (arrêt si affirmation fausse)
          VoiceGenerator → Audio par scène + timeline.json (mots minutés)
                 ↓
          VisualsFetcher → Images/vidéos Pexels
@@ -29,7 +31,8 @@ Sujet → ScriptGenerator → Script JSON (scènes)
 
 Modules principaux :
 - `llm` : client unique pour l'API Claude
-- `script_generator` : Claude → script structuré en scènes
+- `script_generator` : Claude → script structuré en scènes (`script_models` : schéma + règles)
+- `fact_checker` : vérification des affirmations avec recherche web
 - `voice_generator` : ElevenLabs + fallback edge-tts, une piste par scène
 - `timeline` : minutage réel des scènes et des mots
 - `visuals` : recherche et téléchargement Pexels

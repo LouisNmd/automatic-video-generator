@@ -4,6 +4,8 @@ project:
   name: "Faits Historiques Insolites"
   language: "fr"
   target_duration_seconds: [45, 60]
+  scene_count: [6, 9]
+  words_per_second: 2.6  # débit de la voix, pour estimer la durée d'un script
   aspect_ratio: "9:16"
 
 llm:
@@ -14,6 +16,12 @@ llm:
   # Note : les modèles Claude 5.x refusent temperature/top_p (erreur 400).
   # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
   max_tokens: 16000
+
+factcheck:
+  enabled: true
+  model: "claude-sonnet-5-5"
+  max_searches: 8        # recherches web par script (10 $ / 1 000 recherches)
+  block_on_false: true   # s'arrêter avant la voix si une affirmation est jugée fausse
 
 voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts

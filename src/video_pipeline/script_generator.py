@@ -7,57 +7,69 @@ from pathlib import Path
 from typing import Any
 
 from loguru import logger
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from .config import Settings, project_path
-from .llm import LLMClient, extract_json
+from .llm import LLMClient
+from .script_models import Script, estimated_duration, validate_script
 
 
 class ScriptGenerator:
     """Generate structured scripts for faceless videos."""
 
-    def __init__(self, settings: Settings, llm: LLMClient | None = None) -> None:
+    def __init__(self, settings: Settings, llm: LLMClient | None = None, attempts: int = 3) -> None:
         self.settings = settings
         self.llm = llm or LLMClient(settings)
+        self.attempts = attempts
 
     def generate(self, topic: str, output_path: Path) -> dict[str, Any]:
-        """Generate a structured script and save it as JSON."""
+        """Generate a script that passes :func:`validate_script` and save it as JSON.
+
+        When a draft breaks a rule (number of scenes, length…), Claude is asked
+        again with the list of problems.
+        """
         logger.info(f"Generating script for topic: {topic}")
-        script = self._generate_script(topic)
+        system = self._load_system_prompt()
+        user = self._user_prompt(topic)
+        problems: list[str] = []
+        script: Script | None = None
 
+        for attempt in range(1, self.attempts + 1):
+            prompt = user
+            if problems:
+                prompt += (
+                    "\n\nTa version précédente ne respectait pas ces règles, corrige-les :\n- "
+                    + "\n- ".join(problems)
+                )
+            script = self.llm.parse(system, prompt, Script)
+            problems = validate_script(script, self.settings)
+            if not problems:
+                break
+            logger.warning(f"Script refusé (essai {attempt}/{self.attempts}) : {'; '.join(problems)}")
+
+        assert script is not None
+        if problems:
+            logger.warning("Script conservé malgré : " + "; ".join(problems))
+
+        data = script.model_dump()
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with output_path.open("w", encoding="utf-8") as f:
-            json.dump(script, f, ensure_ascii=False, indent=2)
+        output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        logger.info(
+            f"Script saved to {output_path} ({len(script.scenes)} scènes, "
+            f"~{estimated_duration(script, self.settings):.0f}s estimées)"
+        )
+        return data
 
-        logger.info(f"Script saved to {output_path}")
-        return script
-
-    @retry(
-        retry=retry_if_exception_type(ValueError),
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        reraise=True,
-    )
-    def _generate_script(self, topic: str) -> dict[str, Any]:
-        system_prompt = self._load_system_prompt()
-        user_prompt = f"Sujet : {topic}\n\nGénère le script structuré en JSON."
-        response_text = self.llm.complete(system_prompt, user_prompt)
-        script = extract_json(response_text)
-        if not isinstance(script, dict) or not script.get("scenes"):
-            raise ValueError("Script JSON has no scenes")
-        return script
-
-    def _load_system_prompt(self) -> str:
-        prompt_path = project_path("prompts/script_system.txt")
-        if prompt_path.exists():
-            return prompt_path.read_text(encoding="utf-8")
-        return self._default_system_prompt()
+    def _user_prompt(self, topic: str) -> str:
+        low, high = self.settings.project.target_duration_seconds
+        min_scenes, max_scenes = self.settings.project.scene_count
+        rate = self.settings.project.words_per_second
+        return (
+            f"Sujet : {topic}\n\n"
+            f"Contraintes : {min_scenes} à {max_scenes} scènes ; "
+            f"entre {round(low * rate)} et {round(high * rate)} mots au total "
+            f"(voix-off de {low} à {high} secondes)."
+        )
 
     @staticmethod
-    def _default_system_prompt() -> str:
-        return (
-            "Tu es un expert en anecdotes historiques surprenantes. "
-            "Génère un script en français pour une vidéo faceless de 45-60 secondes. "
-            "Réponds UNIQUEMENT en JSON valide avec la structure : "
-            '{"title": "...", "hook": "...", "scenes": [{"text": "...", "visual_query": "...", "duration_estimate": 5}]}'
-        )
+    def _load_system_prompt() -> str:
+        return project_path("prompts/script_system.txt").read_text(encoding="utf-8")
