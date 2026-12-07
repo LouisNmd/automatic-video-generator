@@ -45,9 +45,9 @@ class Pipeline:
         visuals_dir = run_dir / "visuals"
         visual_paths = self.visuals.fetch_for_scenes(script.get("scenes", []), visuals_dir)
 
-        # 4. Captions
+        # 4. Captions (with fallback if faster-whisper is missing)
         captions_path = run_dir / "captions.ass"
-        self.captions.generate(voice_path, captions_path)
+        self.captions.generate(voice_path, captions_path, script_text=full_text)
 
         # Metadata
         metadata = {
