@@ -56,7 +56,7 @@ def test_content_from_run_keeps_only_attribution_credits(tmp_path: Path) -> None
     script = {"title": "T", "description": "D", "hashtags": ["h"], "scenes": []}
     (tmp_path / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
     (tmp_path / "credits.txt").write_text(
-        "Scène 0 : A, CC BY 4.0 — u1\nScène 1 : B, Pexels License — u2\nScène 2 : C, Public domain — u3\n",
+        "Scène 0 : A, CC BY 4.0 — u1\nScène 1 : B, Pixabay Content License — u2\nScène 2 : C, Public domain — u3\n",
         encoding="utf-8",
     )
     make_tone(tmp_path / rs.FINAL, 1.0)

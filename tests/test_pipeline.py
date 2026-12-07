@@ -38,7 +38,7 @@ class FakeScriptGen:
 
 @pytest.fixture
 def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline, dict[str, list[Any]]]:
-    calls: dict[str, list[Any]] = {"tts": [], "pexels": []}
+    calls: dict[str, list[Any]] = {"tts": [], "visuals": []}
 
     def fake_tts(self: VoiceGenerator, text: str, path: Path) -> list[WordTiming]:
         calls["tts"].append(text)
@@ -47,16 +47,16 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
 
     counter = iter(range(1000))
 
-    def fake_pexels(
+    def fake_visuals(
         self: VisualsFetcher, scene: dict[str, Any], out: Path, index: int, exclude: set[str]
     ) -> VisualEntry:
-        calls["pexels"].append((index, scene["visual_query"], set(exclude)))
+        calls["visuals"].append((index, scene["visual_query"], set(exclude)))
         path = make_color_image(out / f"scene_{index:02d}.jpg", "red")
         photo_id = str(next(counter))
         return VisualEntry(query="", file=path.name, source="fake", source_id=photo_id, sha256=_sha256(path))
 
     monkeypatch.setattr(VoiceGenerator, "_edge_tts", fake_tts)
-    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", fake_pexels)
+    monkeypatch.setattr(VisualsFetcher, "_fetch_scene", fake_visuals)
     settings = Settings()
     settings.use_elevenlabs = False
     settings.factcheck.enabled = False
@@ -72,7 +72,7 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
 def test_generate_then_edit_only_redoes_changed_scenes(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
     run_dir = pipe.generate_assets("Le roi et le sandwich")
-    assert len(calls["tts"]) == 3 and len(calls["pexels"]) == 3
+    assert len(calls["tts"]) == 3 and len(calls["visuals"]) == 3
     state = rs.RunState.load(run_dir)
     assert all(state.steps[s].status == "done" for s in ("script", "voice", "visuals", "captions"))
 
@@ -83,7 +83,7 @@ def test_generate_then_edit_only_redoes_changed_scenes(pipeline: tuple[Pipeline,
 
     pipe.resume(run_dir)
     assert calls["tts"][3:] == ["Deuxième scène, corrigée à la main."]
-    assert [c[0] for c in calls["pexels"][3:]] == [2]
+    assert [c[0] for c in calls["visuals"][3:]] == [2]
     assert pipe._script_gen.calls == 1  # type: ignore[union-attr]
 
 
@@ -92,7 +92,7 @@ def test_regenerate_one_visual_excludes_the_previous_photo(pipeline: tuple[Pipel
     pipe, calls = pipeline
     run_dir = pipe.generate_assets("sujet")
     pipe.resume(run_dir, force={"visuals": {0}})
-    index, _, exclude = calls["pexels"][-1]
+    index, _, exclude = calls["visuals"][-1]
     # The previous photo of scene 0 and the photos of the other scenes are excluded.
     assert index == 0 and exclude == {"fake:0", "fake:1", "fake:2"}
 
@@ -104,7 +104,7 @@ def test_image_replaced_by_hand_is_kept(pipeline: tuple[Pipeline, dict[str, list
     (run_dir / "visuals" / "scene_01.jpg").unlink()
     make_color_image(run_dir / "visuals" / "scene_01.png", "blue")
     pipe.resume(run_dir)
-    assert len(calls["pexels"]) == 3
+    assert len(calls["visuals"]) == 3
     assert (run_dir / "visuals" / "scene_01.png").exists()
 
 
@@ -129,7 +129,7 @@ def test_failed_step_is_recorded_and_resume_continues(
     monkeypatch.setattr(VisualsFetcher, "_fetch_scene", original)
     pipe.resume(run_dir)
     assert len(calls["tts"]) == 3, "voice must not be generated twice"
-    assert [c[0] for c in calls["pexels"]] == [0, 1, 2]
+    assert [c[0] for c in calls["visuals"]] == [0, 1, 2]
 
 
 @requires_ffmpeg

@@ -31,7 +31,7 @@ voice:
   similarity_boost: 0.75
 
 visuals:
-  preferred_orientation: "portrait"  # pour Pexels
+  preferred_orientation: "portrait"  # pour Pixabay (vertical / horizontal)
   min_width: 720
   # auto : les images paysage (photos d'archive) sont affichées en entier sur un fond flou,
   # les images portrait remplissent l'écran. cover : toujours remplir. blur : toujours en entier.
