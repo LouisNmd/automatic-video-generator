@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+venv/
+logs/
+output/*/
+!output/.gitkeep
+temp/*
+!temp/.gitkeep
+*.mp3
+*.mp4
+*.jpg
+*.png
+.DS_Store
