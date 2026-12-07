@@ -6,9 +6,11 @@ groq>=0.4.0
 google-generativeai>=0.3.0
 elevenlabs>=1.0.0
 edge-tts>=6.1.0
-av>=11.0.0,<15.0.0
-faster-whisper>=1.0.0
 pydantic>=2.0.0
 loguru>=0.7.0
 tenacity>=8.2.0
 pillow>=10.0.0
+
+# Optional — required only for automatic captions (needs system libs or binary wheel)
+# faster-whisper>=1.0.0
+# av>=11.0.0,<15.0.0
