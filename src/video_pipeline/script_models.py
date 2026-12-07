@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field
 
 from .config import Settings
@@ -63,9 +65,21 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             f"il en faut entre {target_words[0]} et {target_words[1]} pour {low}-{high}s"
         )
 
+    project = settings.project
     for i, scene in enumerate(script.scenes):
+        words = len(scene.text.split())
         if not scene.text.strip():
             problems.append(f"scène {i} : texte vide")
+        elif words > project.max_scene_words:
+            problems.append(
+                f"scène {i} : {words} mots, maximum {project.max_scene_words} (coupe-la en deux scènes plus courtes)"
+            )
         if not scene.visual_query.strip():
             problems.append(f"scène {i} : visual_query vide")
+    if script.scenes:
+        hook = re.split(r"[.!?…]", script.scenes[0].text.strip(), maxsplit=1)[0]
+        if len(hook.split()) > project.max_hook_words:
+            problems.append(
+                f"le hook (première phrase) fait {len(hook.split())} mots, maximum {project.max_hook_words}"
+            )
     return problems

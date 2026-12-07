@@ -37,11 +37,15 @@ def _env_path(name: str, default: str) -> Any:
 class ProjectConfig(BaseModel):
     name: str = "Faits Historiques Insolites"
     language: str = "fr"
-    target_duration_seconds: list[int] = Field(default_factory=lambda: [45, 60])
+    target_duration_seconds: list[int] = Field(default_factory=lambda: [35, 50])
     #: Allowed number of scenes [min, max].
-    scene_count: list[int] = Field(default_factory=lambda: [6, 9])
+    scene_count: list[int] = Field(default_factory=lambda: [10, 16])
     #: Speaking rate used to estimate the duration of a script before voicing it.
-    words_per_second: float = 2.6
+    words_per_second: float = 2.9
+    #: A new image every few seconds keeps the viewer's attention: a scene is one short sentence or two.
+    max_scene_words: int = 18
+    #: The hook (first scene) must land in about 3 seconds.
+    max_hook_words: int = 12
     aspect_ratio: str = "9:16"
 
 
@@ -63,7 +67,9 @@ class FactCheckConfig(BaseModel):
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     elevenlabs_model: str = "eleven_multilingual_v2"
-    scene_pause: float = 0.15
+    scene_pause: float = 0.08
+    #: Speaking speed (1.0 = normal; ElevenLabs accepts 0.7 to 1.2).
+    speed: float = 1.1
     stability: float = 0.5
     similarity_boost: float = 0.75
 
@@ -90,14 +96,14 @@ class CaptionsConfig(BaseModel):
     outline: int = 6
     #: Distance from the bottom edge; keeps captions above the platforms' buttons.
     margin_v: int = 650
-    words_per_group: int = 3
-    max_chars_per_group: int = 18
+    words_per_group: int = 2
+    max_chars_per_group: int = 16
 
 
 class AssemblerConfig(BaseModel):
     ken_burns: bool = True
-    #: Extra zoom reached at the end of a scene (0.10 = 10 %).
-    ken_burns_zoom: float = 0.10
+    #: Extra zoom reached at the end of a scene (0.18 = 18 %; short scenes need a visible motion).
+    ken_burns_zoom: float = 0.18
     #: Optional background music, looped if shorter than the video.
     music_path: str = "assets/music/background.mp3"
     music_volume: float = 0.15

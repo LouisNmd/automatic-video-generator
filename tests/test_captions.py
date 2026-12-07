@@ -21,7 +21,7 @@ def test_groups_break_on_punctuation_and_size() -> None:
 
 
 def test_ass_highlights_the_spoken_word_and_escapes_braces() -> None:
-    config = CaptionsConfig()
+    config = CaptionsConfig(words_per_group=3, max_chars_per_group=18)
     ass = build_ass(_words("le", "{roi}", "fou"), config, (1080, 1920))
     dialogues = [line for line in ass.splitlines() if line.startswith("Dialogue:")]
     assert len(dialogues) == 3

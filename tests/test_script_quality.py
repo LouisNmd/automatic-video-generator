@@ -27,6 +27,22 @@ def test_too_short_script_is_rejected() -> None:
     assert any("mots" in p for p in problems)
 
 
+def test_long_scene_and_long_hook_are_rejected() -> None:
+    scenes = [dict(scene) for scene in EXAMPLE["scenes"]]
+    scenes[3]["text"] = " ".join(["mot"] * 25)
+    scenes[0]["text"] = "Un hook beaucoup trop long qui n'en finit pas de traîner avant son premier point final. Suite."
+    problems = validate_script(Script.model_validate({**EXAMPLE, "scenes": scenes}), Settings())
+    assert any("scène 3" in p and "25 mots" in p for p in problems)
+    assert any("hook" in p for p in problems)
+
+
+def test_pacing_defaults_favour_short_scenes() -> None:
+    settings = Settings()
+    assert settings.project.scene_count[0] >= 10
+    assert settings.project.max_scene_words <= 18
+    assert settings.voice.speed > 1.0
+
+
 class FakeLLM:
     def __init__(self, answers: list[Script]) -> None:
         self.answers = answers

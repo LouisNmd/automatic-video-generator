@@ -188,7 +188,7 @@ Avant de lancer l’assemblage, vérifiez :
    - Faits historiquement corrects (relire `factcheck.md`, surtout les points douteux)
    - Hook fort dans les 3 premières secondes
    - Langage naturel et engageant
-   - Durée estimée 45-60s
+   - Durée estimée 35-50s
 
 2. **Voix** (`voice.mp3`)
    - Prononciation correcte
@@ -207,7 +207,7 @@ Avant de lancer l’assemblage, vérifiez :
    - Style kinetic meme respecté
 
 5. **Durée totale**
-   - Cible 45-60 secondes
+   - Cible 35-50 secondes
 
 ## Structure du projet
 

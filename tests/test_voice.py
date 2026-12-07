@@ -55,3 +55,27 @@ def test_elevenlabs_failure_redoes_every_scene_with_edge_tts(tmp_path: Path, mon
     timeline = VoiceGenerator(settings).generate(["a", "b", "c"], tmp_path / "v", tmp_path / "voice.mp3")
     assert timeline.voice_engine == "edge-tts"
     assert len(timeline.scenes) == 3
+
+
+def test_speed_changes_the_cache_key() -> None:
+    slow, fast = Settings(), Settings()
+    slow.voice.speed, fast.voice.speed = 1.0, 1.15
+    for engine in ("elevenlabs", "edge-tts"):
+        assert VoiceGenerator(slow)._cache_key(engine, "texte") != VoiceGenerator(fast)._cache_key(engine, "texte")
+
+
+def test_speed_is_sent_to_edge_tts_as_a_rate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeCommunicate:
+        def __init__(self, text: str, voice: str, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+        async def stream(self):  # type: ignore[no-untyped-def]
+            yield {"type": "audio", "data": b"x"}
+
+    monkeypatch.setattr("edge_tts.Communicate", FakeCommunicate)
+    settings = Settings()
+    settings.voice.speed = 1.1
+    VoiceGenerator(settings)._edge_tts("texte", tmp_path / "a.mp3")
+    assert seen["rate"] == "+10%"
