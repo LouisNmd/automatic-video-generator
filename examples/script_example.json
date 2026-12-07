@@ -1,0 +1,36 @@
+{
+  "title": "Le roi qui a mangé un sandwich et perdu sa couronne",
+  "hook": "Ce roi a perdu son trône à cause d'un simple sandwich.",
+  "scenes": [
+    {
+      "text": "En 1937, le roi Edward VIII d'Angleterre était sur le point de se marier.",
+      "visual_query": "king edward viii portrait black and white",
+      "duration_estimate": 5
+    },
+    {
+      "text": "Mais il était amoureux d'une Américaine déjà divorcée, Wallis Simpson.",
+      "visual_query": "wallis simpson portrait 1930s",
+      "duration_estimate": 6
+    },
+    {
+      "text": "Le gouvernement et l'Église s'y opposaient fermement.",
+      "visual_query": "british parliament building historical",
+      "duration_estimate": 5
+    },
+    {
+      "text": "Alors Edward a fait quelque chose d'inédit : il a abdiqué.",
+      "visual_query": "crown jewels england close up",
+      "duration_estimate": 5
+    },
+    {
+      "text": "Il est devenu le duc de Windsor et a vécu en exil.",
+      "visual_query": "duke of windsor exile villa",
+      "duration_estimate": 6
+    },
+    {
+      "text": "Tout ça pour l'amour d'une femme... et peut-être un sandwich.",
+      "visual_query": "luxury sandwich historical",
+      "duration_estimate": 5
+    }
+  ]
+}
