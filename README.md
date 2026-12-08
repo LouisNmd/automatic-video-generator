@@ -334,6 +334,15 @@ mypy
 pytest
 ```
 
+## Suivi des coûts
+
+Chaque appel facturable est enregistré : script, vérification des faits et suggestions (Claude, tokens et recherches web), voix et extraits de voix (ElevenLabs, caractères facturés lus dans l'en-tête `character-cost` de la réponse), images (Gemini, images générées et tokens), clips (MAGI-2, secondes demandées, enregistrés **à la création de la tâche** et une seule fois même si la tâche est reprise). Aucun de ces services n'indique de prix dans sa réponse : le montant est la quantité facturée × la grille `pricing` de `config/settings.yaml` (« calculé d'après le tarif ») ; si un service renvoie un jour un prix, il est pris en priorité (« indiqué par l'API »).
+
+- Une ligne par appel dans `output/<run>/costs.jsonl` (le fichier voyage avec le run), ou dans `costs.jsonl` à la racine du dossier de travail pour les appels hors run (suggestions de thèmes, extraits de voix).
+- Page **Coûts** de l'application : mois en cours en € et en $ par rapport au budget mensuel (`pricing.monthly_budget_eur`, 50 € par défaut), répartition par service, total par vidéo, liste des appels filtrable (période, vidéo, service, étape) avec la quantité brute, export CSV (séparateur `;`, virgule décimale). Le coût total d'un run s'affiche aussi dans la liste des vidéos.
+- Le taux `pricing.usd_to_eur` est saisi à la main (aucun service appelé pour le mettre à jour).
+- Les montants peuvent différer de la facture réelle (arrondis, caractères inclus dans l'abonnement ElevenLabs, changement de tarif) : comparez de temps en temps avec les tableaux de bord de facturation de chaque service (liens en bas de la page Coûts).
+
 ## Construire l'application
 
 Le workflow `.github/workflows/release.yml` tourne sur `macos-15-intel` : sur un tag `v*` (version de `src/video_pipeline/__init__.py`), il compile le front, télécharge ffmpeg/ffprobe d'evermeet.cx (signature GPG vérifiée), construit l'app avec PyInstaller (`packaging/video_generator.spec`), la signe « ad hoc », lance le test de fumée (`packaging/smoke_test.py` : pas de `.env` ni de `settings.yaml` dans l'app, serveur qui répond, outils trouvés sans `PATH`, mode worker), puis publie le zip dans la Release. Lancé à la main (Actions › Release › Run workflow), il produit seulement le zip en artefact.

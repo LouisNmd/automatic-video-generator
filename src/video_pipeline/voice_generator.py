@@ -31,7 +31,7 @@ from typing import Any
 from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from . import events
+from . import costs, events
 from .config import Settings, missing_setting
 from .timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
 from .tools import ffmpeg
@@ -285,7 +285,10 @@ class VoiceGenerator:
         from elevenlabs.client import ElevenLabs
 
         client = ElevenLabs(api_key=self.settings.elevenlabs_api_key)
-        response = client.text_to_speech.convert_with_timestamps(**self.request_options(text, voice_id))
+        # Raw response: the billed characters are only in the HTTP headers, not in the JSON.
+        raw = client.text_to_speech.with_raw_response.convert_with_timestamps(**self.request_options(text, voice_id))
+        response = raw.data
+        costs.record_elevenlabs(self.settings, self.settings.voice.elevenlabs_model, dict(raw.headers), text)
         audio = base64.b64decode(response.audio_base_64)
         timing = response.alignment
         if timing is None:

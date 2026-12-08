@@ -15,6 +15,7 @@ from typing import Any
 import requests
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from .. import costs
 from ..config import Settings
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -54,6 +55,7 @@ class GeminiImageGenerator:
         parts: list[dict[str, Any]] = [self._image_part(path) for path in references or []]
         parts.append({"text": prompt})
         data = self._request(parts)
+        costs.record_gemini(self.settings, self.model, data, images=self.image_count(data))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(self.image_bytes(data))
         return target
@@ -85,6 +87,16 @@ class GeminiImageGenerator:
         resp.raise_for_status()
         result: dict[str, Any] = resp.json()
         return result
+
+    @staticmethod
+    def image_count(data: dict[str, Any]) -> int:
+        """Images in a ``generateContent`` answer (each one is billed)."""
+        return sum(
+            1
+            for candidate in data.get("candidates", [])
+            for part in (candidate.get("content") or {}).get("parts", [])
+            if (part.get("inlineData") or part.get("inline_data") or {}).get("data")
+        )
 
     @staticmethod
     def image_bytes(data: dict[str, Any]) -> bytes:

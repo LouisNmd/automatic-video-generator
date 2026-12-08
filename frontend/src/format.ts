@@ -31,3 +31,14 @@ export function formatDate(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 }
+
+/** 0.4 → "0,40 $" ; small amounts keep 3 decimals ("0,004 $"). */
+export function formatUsd(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const digits = value !== 0 && Math.abs(value) < 0.01 ? 3 : 2;
+  return `${value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits })} $`;
+}
+
+export function formatEur(value: number): string {
+  return `${value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+}

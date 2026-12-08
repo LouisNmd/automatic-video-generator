@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Costs */
+        get: operations["costs_api_costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/costs.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Costs Csv */
+        get: operations["costs_csv_api_costs_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -244,6 +278,81 @@ export interface components {
              */
             level: "ok" | "warning" | "error";
         };
+        /**
+         * CostEntry
+         * @description One billable API call.
+         */
+        CostEntry: {
+            /** At */
+            at?: string;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Pricing Version
+             * @default
+             */
+            pricing_version: string;
+            /** Quantity */
+            quantity?: {
+                [key: string]: number;
+            };
+            /** Request Id */
+            request_id?: string | null;
+            /** Run */
+            run?: string | null;
+            /** Scene */
+            scene?: number | string | null;
+            /** Service */
+            service: string;
+            /**
+             * Source
+             * @default tarif
+             * @enum {string}
+             */
+            source: "api" | "tarif";
+            /**
+             * Status
+             * @default ok
+             * @enum {string}
+             */
+            status: "ok" | "billed_failed";
+            /** Step */
+            step?: string | null;
+            /** Usd */
+            usd: number;
+        };
+        /** CostsReport */
+        CostsReport: {
+            /** Billing Links */
+            billing_links: {
+                [key: string]: string;
+            };
+            /** Budget Eur */
+            budget_eur: number;
+            /** By Run */
+            by_run: components["schemas"]["Total"][];
+            /** By Service */
+            by_service: components["schemas"]["Total"][];
+            /** By Step */
+            by_step: components["schemas"]["Total"][];
+            /** Entries */
+            entries: components["schemas"]["CostEntry"][];
+            /** Entries Usd */
+            entries_usd: number;
+            /** Month */
+            month: string;
+            /** Month Eur */
+            month_eur: number;
+            /** Month Usd */
+            month_usd: number;
+            /** Pricing Version */
+            pricing_version: string;
+            /** Usd To Eur */
+            usd_to_eur: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -309,6 +418,8 @@ export interface components {
          * @description One line of the run list.
          */
         RunSummary: {
+            /** Cost Usd */
+            cost_usd?: number | null;
             /** Created At */
             created_at?: string | null;
             /** Error */
@@ -370,6 +481,19 @@ export interface components {
             status: string;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** Total */
+        Total: {
+            /** Calls */
+            calls: number;
+            /** Eur */
+            eur: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Usd */
+            usd: number;
         };
         /** UpdateInfo */
         UpdateInfo: {
@@ -518,6 +642,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickedFolder"];
+                };
+            };
+        };
+    };
+    costs_api_costs_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                run?: string | null;
+                service?: string | null;
+                step?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostsReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    costs_csv_api_costs_csv_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                run?: string | null;
+                service?: string | null;
+                step?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { api, type AppInfo } from "./api/client";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { CostsPage } from "./pages/CostsPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "settings";
+type Page = "runs" | "costs" | "settings";
 
-const pageFromHash = (): Page => (window.location.hash === "#/reglages" ? "settings" : "runs");
+const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs" };
+const pageFromHash = (): Page => HASHES[window.location.hash] ?? "runs";
 
 export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -41,13 +43,18 @@ export function App() {
         <a href="#/" aria-current={page === "runs" ? "page" : undefined}>
           Vidéos
         </a>
+        <a href="#/couts" aria-current={page === "costs" ? "page" : undefined}>
+          Coûts
+        </a>
         <a href="#/reglages" aria-current={page === "settings" ? "page" : undefined}>
           Réglages
         </a>
       </nav>
       <main className="content">
         <UpdateBanner />
-        {page === "runs" ? <RunsPage workdir={info.workdir} /> : <SettingsPage info={info} onInfo={setInfo} />}
+        {page === "runs" ? <RunsPage workdir={info.workdir} /> : null}
+        {page === "costs" ? <CostsPage /> : null}
+        {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>
     </div>
   );

@@ -56,6 +56,7 @@ Modules principaux :
 - `run_lock` : verrou `run.lock` (flock non bloquant) pris par chaque commande qui modifie un run
 - `events` : événements de progression (étapes, scènes, clips, publication), sans effet sans écouteur
 - `review` : liste de validation et coût estimé des clips, en données (CLI et app)
+- `costs` : coût de chaque appel facturable (`costs.jsonl` du run, ou du dossier de travail hors run) : quantité facturée renvoyée par l'API × grille `pricing` des réglages ; contexte run/étape posé par le pipeline, scène par `costs.scene()` ; estimations avant une action (`estimate_*`)
 - `worker` : `video-gen worker` : mêmes commandes, une ligne JSON par événement, événement final `result` ou `error`
 
 ## Application Mac (`src/video_pipeline/app/`, `frontend/`, `packaging/`)
@@ -64,7 +65,7 @@ Modules principaux :
 - `app/launcher.py` : serveur uvicorn dans un thread + fenêtre pywebview (`video-gen app`, `--browser`, `--headless`) ; `frozen_main()` est le point d'entrée de l'app empaquetée (sans argument : fenêtre ; sinon commande CLI, dont `worker`).
 - `app/keys.py` : clés dans le trousseau macOS (`keyring`, service « Video Generator ») ; jamais renvoyées au front. `app/jobs.py` : commande et environnement d'un sous-processus worker (clés du trousseau uniquement par l'environnement).
 - `app/store.py` : `~/Library/Application Support/Video Generator/` (`app.json` : dossier de travail ; `settings.json` : réglages du moteur sans secrets ni dossiers). `VIDEO_GEN_APP_SUPPORT` pour les tests.
-- `app/runs.py`, `app/health.py`, `app/updates.py` : liste des runs, état de l'installation, dernière Release GitHub.
+- `app/runs.py`, `app/health.py`, `app/updates.py`, `app/costs_report.py` : liste des runs (avec leur coût), état de l'installation, dernière Release GitHub, page Coûts (mois / budget, par service, par run, par étape, liste filtrable, CSV).
 - `frontend/` : React + TypeScript + Vite, tests Vitest. Types de l'API **générés** depuis l'OpenAPI de FastAPI (`npm run gen:openapi && npm run gen:types`) ; la CI échoue s'ils sont périmés. Textes en français.
 - `packaging/` : spécification PyInstaller (sans `.env` ni `settings.yaml`), point d'entrée, test de fumée, licences tierces. Workflow `release.yml` sur `macos-15-intel`.
 

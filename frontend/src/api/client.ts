@@ -7,6 +7,8 @@ export type AppInfo = Schemas["AppInfo"];
 export type KeyState = Schemas["KeyState"];
 export type Check = Schemas["Check"];
 export type UpdateInfo = Schemas["UpdateInfo"];
+export type CostsReport = Schemas["CostsReport"];
+export type CostEntry = Schemas["CostEntry"];
 
 /** Error raised for a non-2xx answer, with the server's French message. */
 export class ApiError extends Error {
