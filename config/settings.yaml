@@ -38,23 +38,16 @@ voice:
   similarity_boost: 0.75
 
 visuals:
-  # Sources d'archives libres, interrogées ensemble pour chaque scène
-  sources: ["wikipedia", "commons", "loc", "europeana", "met", "smithsonian"]
-  wikipedia_languages: ["en", "fr"]
-  # Gallica (BnF) exige une licence payante pour tout usage commercial (vidéo monétisée comprise)
-  europeana_excluded_providers: ["Bibliothèque nationale de France"]
-  max_candidates: 10       # images montrées au juge par scène
-  judge: true              # Claude regarde les images et note leur pertinence
-  judge_model: "claude-haiku-5-5"
-  min_score: 6             # note sur 10 en dessous de laquelle une image n'est pas retenue
-  reuse_window: 3          # repli : image d'une scène voisine (à 3 scènes max), recadrée autrement
-  ai:                      # dernier recours : image générée (Gemini, ~0,07 $ l'image)
-    enabled: true
-    model: "gemini-3.1-flash-image"
-    label: "Illustration générée par IA"
-  min_width: 720
-  # auto : les images paysage (photos d'archive) sont affichées en entier sur un fond flou,
-  # les images portrait remplissent l'écran. cover : toujours remplir. blur : toujours en entier.
+  # Images clés dessinées par Gemini : une par personnage, une par scène (~0,07 $ l'image en 1K).
+  # gemini-3.1-flash-image et gemini-nano-banana-2.1 gardent jusqu'à 4 personnages identiques d'un plan à l'autre.
+  model: "gemini-3.1-flash-image"
+  image_size: "1K"       # 1K, 2K ou 4K (K majuscule)
+  # Style de dessin ajouté à chaque prompt (défaut : dessin animé 2D façon cel animation, voir config.py).
+  # Gardez le même d'une vidéo à l'autre : une page se reconnaît à son style.
+  # style: "Hand-drawn 2D cel animation still, ..."
+  label: ""              # mention visible sur chaque image (la légende publiée le dit déjà)
+  max_workers: 4         # images générées en parallèle
+  # auto : les images paysage sont affichées en entier sur un fond flou, les images portrait remplissent l'écran.
   fit: "auto"
   blur_above_ratio: 0.8
 

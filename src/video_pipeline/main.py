@@ -19,7 +19,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="video-gen", description="Pipeline de génération de vidéos faceless")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    gen = sub.add_parser("generate", help="Créer un run et générer les assets (script, voix, visuels, sous-titres)")
+    gen = sub.add_parser("generate", help="Créer un run et générer les assets (script, voix, images clés, sous-titres)")
     gen.add_argument("topic", help="Sujet du fait historique insolite")
 
     res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
@@ -41,11 +41,6 @@ def build_parser() -> argparse.ArgumentParser:
         dest="scenes",
         help="Numéro de scène (à partir de 0), répétable. Par défaut : toutes les scènes",
     )
-
-    pick = sub.add_parser("pick", help="Choisir une autre image pour une scène (voir visuals/contact_sheet.html)")
-    pick.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
-    pick.add_argument("scene", type=int, help="Numéro de scène (à partir de 0)")
-    pick.add_argument("choice", help="Numéro de la proposition sur la planche contact, ou « ia » pour une image IA")
 
     asm = sub.add_parser("assemble", help="Assembler la vidéo finale après validation")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -107,8 +102,6 @@ def main(argv: list[str] | None = None) -> None:
             if args.step == "script" and args.scenes:
                 raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
             pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
-        elif args.command == "pick":
-            pipeline.pick(args.run_dir, args.scene, args.choice)
         elif args.command == "assemble":
             pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
         elif args.command == "publish":

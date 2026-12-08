@@ -20,7 +20,7 @@ class PostContent:
     hashtags: list[str]
     credits: list[str] = field(default_factory=list)
     duration: float = 0.0
-    #: Some images were generated: said in the caption, as the platforms ask for realistic synthetic content.
+    #: The images were generated: said in the caption, as the platforms ask for synthetic content.
     ai_images: bool = False
 
     @property
@@ -30,7 +30,7 @@ class PostContent:
         if self.hashtags:
             parts.append(" ".join(f"#{tag.lstrip('#').replace(' ', '')}" for tag in self.hashtags))
         if self.ai_images:
-            parts.append("Certaines illustrations sont générées par IA.")
+            parts.append("Illustrations générées par IA.")
         if self.credits:
             parts.append("Images : " + " ; ".join(self.credits))
         return "\n\n".join(part for part in parts if part)
@@ -48,7 +48,7 @@ class PostContent:
             # "Scène 3 : Author, CC BY-SA 4.0 — url" → "Author, CC BY-SA 4.0 — url" (CC BY only).
             for line in credits_path.read_text(encoding="utf-8").splitlines():
                 text = line.split(" : ", 1)[-1]
-                ai_images = ai_images or "générée par IA" in text
+                ai_images = ai_images or ("générée" in text and "par IA" in text)
                 if "CC BY" in text and text not in credits:
                     credits.append(text)
         return cls(

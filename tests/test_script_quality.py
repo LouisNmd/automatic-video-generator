@@ -36,6 +36,49 @@ def test_long_scene_and_long_hook_are_rejected() -> None:
     assert any("hook" in p for p in problems)
 
 
+def _script(**changes: object) -> Script:
+    data = json.loads(json.dumps(EXAMPLE))
+    data.update(changes)
+    return Script.model_validate(data)
+
+
+def test_title_must_end_with_an_emoji() -> None:
+    assert "emoji" in " ".join(validate_script(_script(title="Il a perdu sa couronne"), Settings()))
+    assert validate_script(_script(title="Il a tout quitté 😨"), Settings()) == []
+    assert validate_script(_script(title="Coup de foudre ❤️"), Settings()) == []
+
+
+def test_hook_opens_on_the_image_not_on_a_date() -> None:
+    scenes = json.loads(json.dumps(EXAMPLE["scenes"]))
+    scenes[0]["text"] = "En 1936, un roi pose sa plume. Il renonce à tout."
+    problems = validate_script(_script(scenes=scenes), Settings())
+    assert any("date" in p for p in problems)
+
+
+def test_beats_follow_the_story_order() -> None:
+    scenes = json.loads(json.dumps(EXAMPLE["scenes"]))
+    scenes[0]["beat"] = "context"
+    scenes[5]["beat"] = "context"  # back to context after the stakes
+    scenes[-2]["beat"] = scenes[-1]["beat"] = "turn"
+    problems = " | ".join(validate_script(_script(scenes=scenes), Settings()))
+    assert "première scène doit être le hook" in problems
+    assert "dernière scène doit être la chute" in problems
+    assert "scène 5" in problems and "revient en arrière" in problems
+    assert "absents : hook, payoff" in problems
+
+
+def test_shots_use_known_characters_and_the_cast_stays_small() -> None:
+    scenes = json.loads(json.dumps(EXAMPLE["scenes"]))
+    scenes[2]["shot"]["characters"] = ["edward", "napoleon"]
+    cast = json.loads(json.dumps(EXAMPLE["cast"]))
+    cast.append({**cast[0], "id": "Wallis Bis"})
+    problems = " | ".join(validate_script(_script(scenes=scenes, cast=cast), Settings()))
+    assert "scène 2 : personnages absents de cast : napoleon" in problems
+    assert "5 personnages" in problems and "« Wallis Bis » invalide" in problems
+    duplicated = validate_script(_script(cast=[cast[0], cast[0]]), Settings())
+    assert any("en double" in p for p in duplicated)
+
+
 def test_pacing_defaults_favour_short_scenes() -> None:
     settings = Settings()
     assert settings.project.scene_count[0] >= 10

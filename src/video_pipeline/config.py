@@ -82,40 +82,31 @@ class VoiceConfig(BaseModel):
     similarity_boost: float = 0.75
 
 
-class AIImageConfig(BaseModel):
-    """Last resort when no archive matches a scene (Gemini API, ~0.07 $ per image)."""
-
-    enabled: bool = True
-    model: str = "gemini-3.1-flash-image"
-    #: Burnt into the image so viewers know it is not an archive. Empty = no label.
-    label: str = "Illustration générée par IA"
+#: Drawing style shared by every image (from the "Cartoon History" format). Keep it the same from one
+#: video to the next: a page is a style people recognise.
+CARTOON_STYLE = (
+    "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, "
+    "expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading "
+    "on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim "
+    "light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph."
+)
 
 
 class VisualsConfig(BaseModel):
-    #: Archive sources, searched together for every scene.
-    sources: list[str] = Field(
-        default_factory=lambda: ["wikipedia", "commons", "loc", "europeana", "met", "smithsonian"]
-    )
-    #: Wikipedia editions whose article images are used (``visual.entities``).
-    wikipedia_languages: list[str] = Field(default_factory=lambda: ["en", "fr"])
-    #: Europeana partners left out. The BnF (Gallica) charges a licence for any commercial use,
-    #: monetised videos included, even for public-domain documents.
-    europeana_excluded_providers: list[str] = Field(default_factory=lambda: ["Bibliothèque nationale de France"])
-    #: Candidates shown to the judge for each scene.
-    max_candidates: int = 10
-    #: Claude looks at the candidates and scores how well each one matches what is said.
-    judge: bool = True
-    judge_model: str = "claude-haiku-5-5"
-    #: Score out of 10 below which an image is not used as is.
-    min_score: int = 6
-    #: When nothing matches, an image of a scene at most this far away may be reused, cropped differently.
-    reuse_window: int = 3
-    ai: AIImageConfig = Field(default_factory=AIImageConfig)
-    #: Minimum size (longest side, px) preferred when choosing an image.
-    min_width: int = 720
+    """Hand-drawn key frames, one per scene (Gemini, ~0.07 $ per image at 1K)."""
+
+    #: Gemini image model. gemini-3.1-flash-image and gemini-nano-banana-2.1 keep up to 4 characters
+    #: consistent from reference images.
+    model: str = "gemini-3.1-flash-image"
+    #: "1K", "2K" or "4K" (uppercase K). 1K is enough for a first frame animated in 1080p.
+    image_size: str = "1K"
+    style: str = CARTOON_STYLE
+    #: Burnt into every image when not empty. The caption already says the images are generated.
+    label: str = ""
+    #: Images generated at the same time.
+    max_workers: int = 4
     #: "auto": landscape images are shown whole over a blurred copy of
-    #: themselves, portrait ones fill the screen; "cover": always fill
-    #: (crops landscape images heavily); "blur": always show whole.
+    #: themselves, portrait ones fill the screen; "cover": always fill; "blur": always show whole.
     fit: str = "auto"
     #: In "auto" mode, images wider than this width/height ratio are not cropped.
     blur_above_ratio: float = 0.8
@@ -197,8 +188,6 @@ class Settings(BaseModel):
     elevenlabs_api_key: str = _env("ELEVENLABS_API_KEY")
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
-    europeana_api_key: str = _env("EUROPEANA_API_KEY")
-    smithsonian_api_key: str = _env("SMITHSONIAN_API_KEY")
     gemini_api_key: str = _env("GEMINI_API_KEY")
     tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
     tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")

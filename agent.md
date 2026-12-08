@@ -2,7 +2,7 @@
 
 ## Rôle du projet
 
-Ce projet est un pipeline Python modulaire pour générer des vidéos courtes faceless (TikTok / YouTube Shorts / Reels) sur le thème des faits historiques insolites et anecdotes surprenantes, en français.
+Ce projet est un pipeline Python modulaire pour générer des vidéos courtes faceless (TikTok / YouTube Shorts / Reels) sur le thème des faits historiques insolites et anecdotes surprenantes, en français, illustrées en dessin animé 2D façon cel animation.
 
 Objectifs :
 - Génération automatique des assets (script structuré, voix-off, visuels, sous-titres)
@@ -14,15 +14,15 @@ Objectifs :
 ## Architecture globale
 
 ```
-Sujet → ScriptGenerator → Script JSON (scènes + affirmations)
+Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et plan, affirmations)
                 ↓
          FactChecker (Claude + recherche web) → factcheck.md
                 ↓   (arrêt si affirmation fausse)
          VoiceGenerator → Audio par scène + timeline.json (mots minutés)
                 ↓
-         VisualsFetcher → Archives (Wikipédia, Commons, LoC, Europeana, Met, Smithsonian)
-                          jugées par Claude (vision) → repli image voisine / IA
-                          + contact_sheet.html + credits.txt
+         KeyframeGenerator → Gemini : un dessin par personnage (référence),
+                             puis une image clé par scène avec les références
+                             + contact_sheet.html + credits.txt
                 ↓
          CaptionsGenerator → Fichier ASS kinetic (depuis la timeline)
                 ↓
@@ -35,12 +35,12 @@ Sujet → ScriptGenerator → Script JSON (scènes + affirmations)
 
 Modules principaux :
 - `llm` : client unique pour l'API Claude
-- `script_generator` : Claude → script structuré en scènes (`script_models` : schéma + règles)
+- `script_generator` : Claude → script structuré en scènes (`script_models` : schéma, personnages, plans, règles du récit en 5 temps)
 - `fact_checker` : vérification des affirmations avec recherche web
 - `voice_generator` : ElevenLabs (Eleven v4, script lu en une seule prise puis découpé par scène grâce au minutage des caractères) + fallback edge-tts (une piste par scène)
 - `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs
 - `timeline` : minutage réel des scènes et des mots
-- `visuals/` : `providers` (sources d'archives et filtre de licences), `judge` (Claude note les vignettes), `ai_image` (Gemini, dernier recours), `contact_sheet` (planche HTML), `__init__` (orchestration, dédoublonnage, crédits, `pick`)
+- `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `contact_sheet` (planche HTML), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles)
 - `captions` : timeline → ASS style meme
 - `assembler` : FFmpeg (Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)

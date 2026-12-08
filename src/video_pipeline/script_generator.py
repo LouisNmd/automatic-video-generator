@@ -1,4 +1,4 @@
-"""Script generator using Claude for historical anecdotes."""
+"""Script generator: a true historical story told as a hand-drawn cartoon short (Claude)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from loguru import logger
 
 from .config import Settings, project_path
 from .llm import LLMClient
-from .script_models import Script, estimated_duration, validate_script
+from .script_models import MAX_CAST, Script, estimated_duration, validate_script
 
 
 class ScriptGenerator:
@@ -68,7 +68,8 @@ class ScriptGenerator:
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
             f"(voix-off de {low} à {high} secondes) ; "
             f"{self.settings.project.max_scene_words} mots maximum par scène ; "
-            f"le hook (première phrase) fait {self.settings.project.max_hook_words} mots maximum."
+            f"le hook (première phrase) fait {self.settings.project.max_hook_words} mots maximum, sans date ; "
+            f"1 à {MAX_CAST} personnages dans cast ; les beats suivent l'ordre hook, context, stakes, turn, payoff."
         )
 
     @staticmethod

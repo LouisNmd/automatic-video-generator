@@ -9,21 +9,35 @@ import pytest
 from video_pipeline import run_state as rs
 from video_pipeline.config import Settings
 from video_pipeline.pipeline import Pipeline
-from video_pipeline.script_models import visual_plan
 from video_pipeline.timeline import WordTiming
-from video_pipeline.visuals import Candidate, ScoredCandidate, VisualsFetcher
+from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 
+
+def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
+    return {
+        "text": text,
+        "beat": beat,
+        "shot": {"action": action, "characters": ["roi"], "camera": "static", "light": "firelight"},
+        "claims": [],
+    }
+
+
 SCRIPT = {
-    "title": "Test",
+    "title": "Test 👑",
     "hook": "Hook",
+    "setting": "France, 1700",
+    "palette": "warm",
+    "cast": [{"id": "roi", "name": "le roi", "real_person": False, "look": "old king, red cloak"}],
     "scenes": [
-        {"text": "Première scène courte.", "visual_query": "crown"},
-        {"text": "Deuxième scène.", "visual_query": "castle"},
-        {"text": "Troisième et dernière.", "visual_query": "letter"},
+        _scene("Première scène courte.", "hook", "the king eats a sandwich"),
+        _scene("Deuxième scène.", "stakes", "the king frowns"),
+        _scene("Troisième et dernière.", "payoff", "the king laughs"),
     ],
+    "description": "d",
+    "hashtags": ["h"],
 }
 
 
@@ -39,33 +53,29 @@ class FakeScriptGen:
 
 @pytest.fixture
 def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline, dict[str, list[Any]]]:
-    calls: dict[str, list[Any]] = {"tts": [], "visuals": []}
+    calls: dict[str, list[Any]] = {"tts": [], "images": []}
+    failing: set[str] = set()
+    calls["failing"] = failing  # type: ignore[assignment]
 
     def fake_tts(self: VoiceGenerator, text: str, path: Path) -> list[WordTiming]:
         calls["tts"].append(text)
         make_tone(path, 0.6)
         return [WordTiming(text=w, start=i * 0.1, end=i * 0.1 + 0.09) for i, w in enumerate(text.split())]
 
-    counter = iter(range(1000))
+    def fake_image(self: GeminiImageGenerator, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
+        name = target.name.replace(".new.png", "")
+        if name in failing:
+            raise ValueError("refusé")
+        calls["images"].append(name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        return make_color_image(target, ["red", "green", "blue", "white"][len(calls["images"]) % 4], "360x640")
 
-    def fake_find(
-        self: VisualsFetcher, scenes: list[dict[str, Any]], index: int, out: Path, exclude: set[str]
-    ) -> list[ScoredCandidate]:
-        calls["visuals"].append((index, visual_plan(scenes[index]).description, set(exclude)))
-        photo_id = str(next(counter))
-        return [ScoredCandidate(candidate=Candidate(source="fake", source_id=photo_id, download_url=photo_id))]
-
-    def fake_fetch(url: str, target: Path) -> Path:
-        return make_color_image(target.with_suffix(".jpg"), "red")
-
-    monkeypatch.setattr(VisualsFetcher, "_find_candidates", fake_find)
-    monkeypatch.setattr("video_pipeline.visuals.fetch_image", fake_fetch)
     monkeypatch.setattr(VoiceGenerator, "_edge_tts", fake_tts)
+    monkeypatch.setattr(GeminiImageGenerator, "generate", fake_image)
     settings = Settings()
     settings.use_elevenlabs = False
     settings.factcheck.enabled = False
-    settings.visuals.judge = False
-    settings.visuals.ai.enabled = False
+    settings.gemini_api_key = "k"
     settings.output_dir = tmp_path / "output"
     settings.assembler.ken_burns = False
     settings.assembler.music_path = str(tmp_path / "no-music.mp3")
@@ -78,66 +88,55 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
 def test_generate_then_edit_only_redoes_changed_scenes(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
     run_dir = pipe.generate_assets("Le roi et le sandwich")
-    assert len(calls["tts"]) == 3 and len(calls["visuals"]) == 3
+    assert len(calls["tts"]) == 3
+    assert sorted(calls["images"]) == ["roi", "scene_00", "scene_01", "scene_02"]
     state = rs.RunState.load(run_dir)
     assert all(state.steps[s].status == "done" for s in ("script", "voice", "visuals", "captions"))
+    assert state.steps["visuals"].detail == "3 images clés"
 
     script = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
     script["scenes"][1]["text"] = "Deuxième scène, corrigée à la main."
-    script["scenes"][2]["visual_query"] = "old letter"
+    script["scenes"][2]["shot"]["action"] = "the king cries"
     (run_dir / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
 
     pipe.resume(run_dir)
     assert calls["tts"][3:] == ["Deuxième scène, corrigée à la main."]
-    assert [c[0] for c in calls["visuals"][3:]] == [2]
+    assert calls["images"][4:] == ["scene_02"]
     assert pipe._script_gen.calls == 1  # type: ignore[union-attr]
 
 
 @requires_ffmpeg
-def test_regenerate_one_visual_excludes_the_previous_photo(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+def test_regenerate_one_key_frame(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
     run_dir = pipe.generate_assets("sujet")
     pipe.resume(run_dir, force={"visuals": {0}})
-    index, _, exclude = calls["visuals"][-1]
-    # The previous photo of scene 0 and the photos of the other scenes are excluded.
-    assert index == 0 and exclude == {"fake:0", "fake:1", "fake:2"}
+    assert calls["images"][4:] == ["scene_00"]
 
 
 @requires_ffmpeg
 def test_image_replaced_by_hand_is_kept(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
     run_dir = pipe.generate_assets("sujet")
-    (run_dir / "visuals" / "scene_01.jpg").unlink()
-    make_color_image(run_dir / "visuals" / "scene_01.png", "blue")
+    (run_dir / "visuals" / "scene_01.png").unlink()
+    make_color_image(run_dir / "visuals" / "scene_01.jpg", "blue", "360x640")
     pipe.resume(run_dir)
-    assert len(calls["visuals"]) == 3
-    assert (run_dir / "visuals" / "scene_01.png").exists()
+    assert len(calls["images"]) == 4
+    assert (run_dir / "visuals" / "scene_01.jpg").exists()
 
 
 @requires_ffmpeg
-def test_failed_step_is_recorded_and_resume_continues(
-    pipeline: tuple[Pipeline, dict[str, list[Any]]], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_failed_step_is_recorded_and_resume_continues(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
-    original = VisualsFetcher._find_candidates
-
-    def flaky(
-        self: VisualsFetcher, scenes: list[dict[str, Any]], index: int, out: Path, exclude: set[str]
-    ) -> list[ScoredCandidate]:
-        if index == 2:
-            raise LookupError("no photo")
-        return original(self, scenes, index, out, exclude)
-
-    monkeypatch.setattr(VisualsFetcher, "_find_candidates", flaky)
+    calls["failing"].add("scene_02")  # type: ignore[attr-defined]
     with pytest.raises(RuntimeError, match="scène 2"):
         pipe.generate_assets("sujet")
     run_dir = next((pipe.settings.output_dir).iterdir())
     assert rs.RunState.load(run_dir).steps["visuals"].status == "failed"
 
-    monkeypatch.setattr(VisualsFetcher, "_find_candidates", original)
+    calls["failing"].clear()  # type: ignore[attr-defined]
     pipe.resume(run_dir)
     assert len(calls["tts"]) == 3, "voice must not be generated twice"
-    assert [c[0] for c in calls["visuals"]] == [0, 1, 2]
+    assert calls["images"][3:] == ["scene_02"]
 
 
 @requires_ffmpeg
