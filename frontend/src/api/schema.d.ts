@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Detail */
+        get: operations["run_detail_api_runs__run__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/files/{path}": {
         parameters: {
             query?: never;
@@ -199,7 +216,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Run File */
+        /**
+         * Run File
+         * @description A file of the run (images, audio, clips, final video). Range requests are honoured (seeking).
+         */
         get: operations["run_file_api_runs__run__files__path__get"];
         put?: never;
         post?: never;
@@ -261,6 +281,34 @@ export interface components {
             /** Workdir */
             workdir: string | null;
         };
+        /** CastView */
+        CastView: {
+            /** Id */
+            id: string;
+            image?: components["schemas"]["Media"] | null;
+            /**
+             * Image Kind
+             * @default missing
+             */
+            image_kind: string;
+            /**
+             * Look
+             * @default
+             */
+            look: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Prompt */
+            prompt?: string | null;
+            /**
+             * Real Person
+             * @default false
+             */
+            real_person: boolean;
+        };
         /** Check */
         Check: {
             /**
@@ -277,6 +325,78 @@ export interface components {
              * @enum {string}
              */
             level: "ok" | "warning" | "error";
+        };
+        /**
+         * ChecklistItem
+         * @description One thing to check before animating and assembling.
+         */
+        ChecklistItem: {
+            /** Detail */
+            detail?: string | null;
+            /** File */
+            file?: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** ClaimView */
+        ClaimView: {
+            /** Claim */
+            claim: string;
+            /**
+             * Correction
+             * @default
+             */
+            correction: string;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /** Scene */
+            scene: number;
+            /** Sources */
+            sources?: components["schemas"]["SourceView"][];
+            /** Verdict */
+            verdict: string;
+            /** Verdict Label */
+            verdict_label: string;
+        };
+        /** ClipView */
+        ClipView: {
+            /** Duration */
+            duration?: number | null;
+            media?: components["schemas"]["Media"] | null;
+            /** Provider */
+            provider?: string | null;
+            /** Requested */
+            requested?: number | null;
+            /**
+             * Status
+             * @default missing
+             */
+            status: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /**
+         * ClipsEstimate
+         * @description Clips that ``assemble`` / ``animate`` would ask for: number, seconds and price (USD).
+         */
+        ClipsEstimate: {
+            /** Dollars */
+            dollars: number;
+            /** Model */
+            model: string;
+            /** Price Per Second */
+            price_per_second: number;
+            /** Provider */
+            provider: string;
+            /** Scenes */
+            scenes: number;
+            /** Seconds */
+            seconds: number;
         };
         /**
          * CostEntry
@@ -353,6 +473,31 @@ export interface components {
             /** Usd To Eur */
             usd_to_eur: number;
         };
+        /** FactcheckView */
+        FactcheckView: {
+            /**
+             * Accepted By User
+             * @default false
+             */
+            accepted_by_user: boolean;
+            /** Checks */
+            checks: components["schemas"]["ClaimView"][];
+            /**
+             * Doubtful Count
+             * @default 0
+             */
+            doubtful_count: number;
+            /**
+             * False Count
+             * @default 0
+             */
+            false_count: number;
+            /**
+             * Outdated
+             * @default false
+             */
+            outdated: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -383,6 +528,16 @@ export interface components {
             /** Value */
             value: string;
         };
+        /**
+         * Media
+         * @description A file of the run: path relative to the run folder, and a version that changes with the file.
+         */
+        Media: {
+            /** Path */
+            path: string;
+            /** Version */
+            version: string;
+        };
         /** OpenRequest */
         OpenRequest: {
             /** Run */
@@ -412,6 +567,64 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /** RunDetail */
+        RunDetail: {
+            /** Caption */
+            caption?: string | null;
+            /** Cast */
+            cast?: components["schemas"]["CastView"][];
+            /** Checklist */
+            checklist?: components["schemas"]["ChecklistItem"][];
+            clips_estimate?: components["schemas"]["ClipsEstimate"] | null;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Duration */
+            duration?: number | null;
+            factcheck?: components["schemas"]["FactcheckView"] | null;
+            final?: components["schemas"]["Media"] | null;
+            /** Hashtags */
+            hashtags?: string[];
+            /** Id */
+            id: string;
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
+            /** Missing */
+            missing?: string[];
+            /** Problems */
+            problems?: string[];
+            /** Published */
+            published?: components["schemas"]["PublicationSummary"][];
+            /** Scenes */
+            scenes?: components["schemas"]["SceneView"][];
+            /** Steps */
+            steps?: {
+                [key: string]: components["schemas"]["StepSummary"];
+            };
+            /** Target Duration */
+            target_duration?: number[];
+            /** Title */
+            title?: string | null;
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+            voice?: components["schemas"]["Media"] | null;
+            /** Voice Engine */
+            voice_engine?: string | null;
         };
         /**
          * RunSummary
@@ -452,6 +665,33 @@ export interface components {
              */
             topic: string;
         };
+        /** SceneView */
+        SceneView: {
+            /** Beat */
+            beat?: string | null;
+            /** Claims */
+            claims?: string[];
+            clip?: components["schemas"]["ClipView"];
+            /** Duration */
+            duration?: number | null;
+            image?: components["schemas"]["Media"] | null;
+            /**
+             * Image Kind
+             * @default missing
+             */
+            image_kind: string;
+            /** Index */
+            index: number;
+            /** Prompt */
+            prompt?: string | null;
+            shot?: components["schemas"]["ShotView"] | null;
+            /** Start */
+            start?: number | null;
+            /** Text */
+            text: string;
+            /** Words */
+            words?: components["schemas"]["Word"][];
+        };
         /** SettingsPayload */
         SettingsPayload: {
             /** Values */
@@ -467,6 +707,33 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
+        };
+        /** ShotView */
+        ShotView: {
+            /**
+             * Action
+             * @default
+             */
+            action: string;
+            /**
+             * Camera
+             * @default
+             */
+            camera: string;
+            /** Characters */
+            characters?: string[];
+            /**
+             * Light
+             * @default
+             */
+            light: string;
+        };
+        /** SourceView */
+        SourceView: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
         };
         /** StepSummary */
         StepSummary: {
@@ -523,6 +790,15 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** Word */
+        Word: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
         };
         /** WorkdirRequest */
         WorkdirRequest: {
@@ -862,9 +1138,42 @@ export interface operations {
             };
         };
     };
-    run_file_api_runs__run__files__path__get: {
+    run_detail_api_runs__run__get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_file_api_runs__run__files__path__get: {
+        parameters: {
+            query?: {
+                v?: string | null;
+            };
             header?: never;
             path: {
                 run: string;

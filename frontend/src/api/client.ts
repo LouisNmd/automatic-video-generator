@@ -8,6 +8,9 @@ export type KeyState = Schemas["KeyState"];
 export type Check = Schemas["Check"];
 export type UpdateInfo = Schemas["UpdateInfo"];
 export type CostsReport = Schemas["CostsReport"];
+export type RunDetail = Schemas["RunDetail"];
+export type SceneView = Schemas["SceneView"];
+export type Media = Schemas["Media"];
 export type CostEntry = Schemas["CostEntry"];
 
 /** Error raised for a non-2xx answer, with the server's French message. */
@@ -51,5 +54,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 /** URL of a file of a run (key frame, audio, video), served only from inside that run's folder. */
-export const runFileUrl = (run: string, path: string): string =>
-  `/api/runs/${encodeURIComponent(run)}/files/${path.split("/").map(encodeURIComponent).join("/")}`;
+export const runFileUrl = (run: string, path: string, version?: string): string =>
+  `/api/runs/${encodeURIComponent(run)}/files/${path.split("/").map(encodeURIComponent).join("/")}` +
+  (version ? `?v=${encodeURIComponent(version)}` : "");
+
+/** URL of a media described by the API (versioned: the browser reloads it only when the file changed). */
+export const mediaUrl = (run: string, media: { path: string; version: string }): string =>
+  runFileUrl(run, media.path, media.version);

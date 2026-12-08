@@ -2,14 +2,19 @@ import { useEffect, useState } from "react";
 import { api, type AppInfo } from "./api/client";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { CostsPage } from "./pages/CostsPage";
+import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "settings";
+type Page = "runs" | "costs" | "settings" | { run: string };
 
 const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs" };
-const pageFromHash = (): Page => HASHES[window.location.hash] ?? "runs";
+export const pageFromHash = (hash = window.location.hash): Page => {
+  const match = /^#\/run\/(.+)$/.exec(hash);
+  if (match) return { run: decodeURIComponent(match[1]) };
+  return HASHES[hash] ?? "runs";
+};
 
 export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -40,7 +45,7 @@ export function App() {
     <div className="layout">
       <nav className="sidebar" aria-label="Navigation">
         <h1>Video Generator</h1>
-        <a href="#/" aria-current={page === "runs" ? "page" : undefined}>
+        <a href="#/" aria-current={page === "runs" || typeof page === "object" ? "page" : undefined}>
           Vidéos
         </a>
         <a href="#/couts" aria-current={page === "costs" ? "page" : undefined}>
@@ -54,6 +59,7 @@ export function App() {
         <UpdateBanner />
         {page === "runs" ? <RunsPage workdir={info.workdir} /> : null}
         {page === "costs" ? <CostsPage /> : null}
+        {typeof page === "object" ? <RunPage key={page.run} id={page.run} /> : null}
         {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>
     </div>

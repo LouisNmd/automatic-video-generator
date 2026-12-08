@@ -8,13 +8,17 @@ export function RunCard({ run }: { run: RunSummary }) {
     <article className="run-card" aria-label={run.title ?? run.topic ?? run.id}>
       <div className="thumb">
         {run.thumbnail ? (
-          <img src={runFileUrl(run.id, run.thumbnail)} alt="" loading="lazy" />
+          <a href={`#/run/${encodeURIComponent(run.id)}`} tabIndex={-1}>
+            <img src={runFileUrl(run.id, run.thumbnail)} alt="" loading="lazy" />
+          </a>
         ) : (
           <span className="thumb-empty">Pas d'image</span>
         )}
       </div>
       <div className="run-body">
-        <h3>{run.title || run.topic || run.id}</h3>
+        <h3>
+          <a href={`#/run/${encodeURIComponent(run.id)}`}>{run.title || run.topic || run.id}</a>
+        </h3>
         {run.title && run.topic ? <p className="muted">{run.topic}</p> : null}
         <p className="muted small">
           {formatDate(run.created_at)} · <code>{run.id}</code>

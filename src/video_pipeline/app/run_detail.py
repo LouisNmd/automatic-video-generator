@@ -1,0 +1,378 @@
+"""Everything the run page shows, gathered from the files of one run (read only).
+
+Every file is optional: a run made by an older version (no clips, no cast, a
+script from before the cartoon format) or a run stopped half-way is shown with
+what it has, and ``missing`` says what is not there yet. Nothing here raises
+for a missing or broken file.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import json
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from .. import run_state as rs
+from ..config import Settings
+from ..fact_checker import VERDICT_LABELS
+from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
+from ..run_lock import is_locked
+from ..visuals import CAST_DIR, CREDITS, scene_image
+from ..visuals import INDEX as VISUALS_INDEX
+from ..visuals.images import sha256
+from ..visuals.models import MANUAL
+from .costs_report import run_total
+from .runs import PublicationSummary, StepSummary
+
+_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+_CLIP_SUFFIXES = (".mp4", ".mov", ".webm")
+
+
+class Media(BaseModel):
+    """A file of the run: path relative to the run folder, and a version that changes with the file."""
+
+    path: str
+    version: str
+
+
+class Word(BaseModel):
+    text: str
+    start: float
+    end: float
+
+
+class ShotView(BaseModel):
+    action: str = ""
+    camera: str = ""
+    light: str = ""
+    characters: list[str] = Field(default_factory=list)
+
+
+class ClipView(BaseModel):
+    media: Media | None = None
+    status: str = "missing"  # pending / done / manual / missing
+    duration: float | None = None
+    requested: int | None = None
+    task_id: str | None = None
+    provider: str | None = None
+
+
+class SceneView(BaseModel):
+    index: int
+    text: str
+    beat: str | None = None
+    shot: ShotView | None = None
+    claims: list[str] = Field(default_factory=list)
+    image: Media | None = None
+    #: "generated", "manual" (dropped by hand) or "missing".
+    image_kind: str = "missing"
+    prompt: str | None = None
+    start: float | None = None
+    duration: float | None = None
+    words: list[Word] = Field(default_factory=list)
+    clip: ClipView = Field(default_factory=ClipView)
+
+
+class CastView(BaseModel):
+    id: str
+    name: str = ""
+    real_person: bool = False
+    look: str = ""
+    image: Media | None = None
+    image_kind: str = "missing"
+    prompt: str | None = None
+
+
+class SourceView(BaseModel):
+    title: str
+    url: str
+
+
+class ClaimView(BaseModel):
+    scene: int
+    claim: str
+    verdict: str
+    verdict_label: str
+    explanation: str = ""
+    correction: str = ""
+    sources: list[SourceView] = Field(default_factory=list)
+
+
+class FactcheckView(BaseModel):
+    checks: list[ClaimView]
+    accepted_by_user: bool = False
+    #: The script changed since this check: it will run again at the next "Reprendre".
+    outdated: bool = False
+    false_count: int = 0
+    doubtful_count: int = 0
+
+
+class RunDetail(BaseModel):
+    id: str
+    topic: str = ""
+    created_at: str | None = None
+    title: str | None = None
+    description: str | None = None
+    hashtags: list[str] = Field(default_factory=list)
+    steps: dict[str, StepSummary] = Field(default_factory=dict)
+    published: list[PublicationSummary] = Field(default_factory=list)
+    locked: bool = False
+    cost_usd: float | None = None
+    #: Changes when any index of the run changes (the front reloads media then).
+    version: str = ""
+    duration: float | None = None
+    target_duration: list[int] = Field(default_factory=list)
+    #: "elevenlabs" or "edge-tts" (fallback): the engine really used.
+    voice_engine: str | None = None
+    voice: Media | None = None
+    final: Media | None = None
+    caption: str | None = None
+    cast: list[CastView] = Field(default_factory=list)
+    scenes: list[SceneView] = Field(default_factory=list)
+    factcheck: FactcheckView | None = None
+    checklist: list[ChecklistItem] = Field(default_factory=list)
+    clips_estimate: ClipsEstimate | None = None
+    #: What the run does not have yet, in French.
+    missing: list[str] = Field(default_factory=list)
+    #: Files that could not be read, in French.
+    problems: list[str] = Field(default_factory=list)
+
+
+def _json(path: Path, problems: list[str]) -> Any:
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        problems.append(f"{path.name} illisible : {e}")
+        return None
+
+
+def media(run_dir: Path, path: Path | None) -> Media | None:
+    if path is None or not path.is_file():
+        return None
+    stat = path.stat()
+    return Media(path=path.relative_to(run_dir).as_posix(), version=f"{stat.st_mtime_ns:x}-{stat.st_size:x}")
+
+
+def run_version(run_dir: Path) -> str:
+    """Fingerprint of the run's indexes and main files (sha256 of their sizes and dates)."""
+    digest = hashlib.sha256()
+    for name in (
+        rs.MANIFEST,
+        rs.SCRIPT,
+        rs.FACTCHECK,
+        rs.TIMELINE,
+        rs.FINAL,
+        rs.VOICE,
+        f"{rs.VISUALS_DIR}/{VISUALS_INDEX}",
+        f"{rs.CLIPS_DIR}/index.json",
+    ):
+        path = run_dir / name
+        if path.exists():
+            stat = path.stat()
+            digest.update(f"{name}:{stat.st_mtime_ns}:{stat.st_size};".encode())
+    return digest.hexdigest()[:16]
+
+
+def _find(folder: Path, stem: str, suffixes: tuple[str, ...]) -> Path | None:
+    return next((folder / f"{stem}{s}" for s in suffixes if (folder / f"{stem}{s}").is_file()), None)
+
+
+def _caption(run_dir: Path, script: dict[str, Any]) -> str:
+    from ..publishing.base import PostContent
+
+    credits = (run_dir / CREDITS).read_text(encoding="utf-8") if (run_dir / CREDITS).exists() else ""
+    content = PostContent(
+        video_path=run_dir / rs.FINAL,
+        title=str(script.get("title") or ""),
+        description=str(script.get("description") or ""),
+        hashtags=[str(tag) for tag in script.get("hashtags") or []],
+        ai_images="générée" in credits and "par IA" in credits,
+        ai_clips="Animations générées par IA" in credits,
+    )
+    return content.caption
+
+
+def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
+    problems: list[str] = []
+    detail = RunDetail(
+        id=run_dir.name,
+        locked=is_locked(run_dir),
+        cost_usd=run_total(run_dir),
+        version=run_version(run_dir),
+        target_duration=list(settings.project.target_duration_seconds),
+        voice=media(run_dir, run_dir / rs.VOICE),
+        final=media(run_dir, run_dir / rs.FINAL),
+    )
+    try:
+        state = rs.RunState.load(run_dir)
+        detail.topic, detail.created_at = state.topic, state.created_at
+        detail.steps = {name: StepSummary(**record.model_dump()) for name, record in state.steps.items()}
+        detail.published = [PublicationSummary(**p.model_dump()) for p in state.published.values()]
+    except (OSError, ValueError) as e:
+        problems.append(f"manifest.json illisible : {e}")
+
+    script = _json(run_dir / rs.SCRIPT, problems)
+    if not isinstance(script, dict):
+        script = {}
+        detail.missing.append("Pas encore de script")
+    detail.title = script.get("title") or None
+    detail.description = script.get("description") or None
+    detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]
+
+    timeline = _json(run_dir / rs.TIMELINE, problems) or {}
+    timings = {int(s.get("index", i)): s for i, s in enumerate(timeline.get("scenes") or []) if isinstance(s, dict)}
+    if timings:
+        detail.voice_engine = timeline.get("voice_engine")
+        detail.duration = round(sum(float(s.get("duration") or 0) for s in timings.values()), 2)
+    else:
+        detail.missing.append("Pas encore de voix (timeline.json)")
+    if detail.voice is None and timings:
+        detail.missing.append("voice.mp3 absent")
+
+    visuals_dir = run_dir / rs.VISUALS_DIR
+    index = _json(visuals_dir / VISUALS_INDEX, problems) or {}
+    clips_index = (_json(run_dir / rs.CLIPS_DIR / "index.json", problems) or {}).get("scenes") or {}
+
+    for member in script.get("cast") or []:
+        if not isinstance(member, dict) or not member.get("id"):
+            continue
+        entry = (index.get("cast") or {}).get(member["id"]) or {}
+        image = _find(visuals_dir / CAST_DIR, str(member["id"]), _IMAGE_SUFFIXES)
+        detail.cast.append(
+            CastView(
+                id=str(member["id"]),
+                name=str(member.get("name") or ""),
+                real_person=bool(member.get("real_person")),
+                look=str(member.get("look") or ""),
+                image=media(run_dir, image),
+                image_kind=_kind(image, entry),
+                prompt=entry.get("prompt") or None,
+            )
+        )
+
+    for i, raw in enumerate(script.get("scenes") or []):
+        if not isinstance(raw, dict):
+            continue
+        entry = (index.get("scenes") or {}).get(str(i)) or {}
+        image = scene_image(visuals_dir, i)
+        timing = timings.get(i) or {}
+        shot = raw.get("shot")
+        scene = SceneView(
+            index=i,
+            text=str(raw.get("text") or ""),
+            beat=raw.get("beat"),
+            shot=ShotView(**{k: v for k, v in shot.items() if k in ShotView.model_fields})
+            if isinstance(shot, dict)
+            else None,
+            claims=[str(c) for c in raw.get("claims") or []],
+            image=media(run_dir, image),
+            image_kind=_kind(image, entry),
+            prompt=entry.get("prompt") or None,
+            start=timing.get("start"),
+            duration=timing.get("duration"),
+            words=[Word(**w) for w in timing.get("words") or [] if isinstance(w, dict)],
+        )
+        clip_entry = clips_index.get(str(i)) or {}
+        clip_file = _find(run_dir / rs.CLIPS_DIR, f"scene_{i:02d}", _CLIP_SUFFIXES)
+        status = clip_entry.get("status") or ("manual" if clip_file else "missing")
+        if status == "done" and clip_file is None:
+            status = "missing"
+        scene.clip = ClipView(
+            media=media(run_dir, clip_file) if status != "pending" else None,
+            status=status,
+            duration=clip_entry.get("duration") or None,
+            requested=clip_entry.get("requested") or None,
+            task_id=clip_entry.get("task_id") or None,
+            provider=clip_entry.get("provider") if clip_entry.get("task_id") else None,
+        )
+        detail.scenes.append(scene)
+    if script and any(scene.shot is None for scene in detail.scenes):
+        problems.append("script.json date d'avant le format dessin animé (pas de plan par scène)")
+    missing_images = [s.index for s in detail.scenes if s.image is None]
+    if detail.scenes and missing_images:
+        detail.missing.append(f"Images clés manquantes : scènes {', '.join(map(str, missing_images))}")
+    if detail.scenes and settings.clips.enabled:
+        without = [s.index for s in detail.scenes if s.clip.status in ("missing", "pending")]
+        if without:
+            detail.missing.append(f"Clips pas encore faits : {len(without)} scène(s)")
+    if detail.final is None:
+        detail.missing.append("Vidéo finale pas encore assemblée")
+    elif script:
+        detail.caption = _caption(run_dir, script)
+
+    report = _json(run_dir / rs.FACTCHECK, problems)
+    if isinstance(report, dict) and isinstance(report.get("checks"), list):
+        from ..fact_checker import script_hash
+
+        sources = [s for s in report.get("sources") or [] if isinstance(s, dict)]
+        checks = []
+        for check in report["checks"]:
+            numbers = check.get("source_numbers") or []
+            picked = [sources[n - 1] for n in numbers if isinstance(n, int) and 0 < n <= len(sources)]
+            verdict = str(check.get("verdict") or "unverified")
+            checks.append(
+                ClaimView(
+                    scene=int(check.get("scene") or 0),
+                    claim=str(check.get("claim") or ""),
+                    verdict=verdict,
+                    verdict_label=VERDICT_LABELS.get(verdict, verdict),
+                    explanation=str(check.get("explanation") or ""),
+                    correction=str(check.get("correction") or ""),
+                    sources=[
+                        SourceView(title=s.get("title") or s.get("url", ""), url=s.get("url", "")) for s in picked
+                    ],
+                )
+            )
+        try:
+            outdated = bool(script) and report.get("script_hash") != script_hash(script)
+        except Exception:
+            outdated = False
+        detail.factcheck = FactcheckView(
+            checks=checks,
+            accepted_by_user=bool(report.get("accepted_by_user")),
+            outdated=outdated,
+            false_count=sum(c.verdict == "false" for c in checks),
+            doubtful_count=sum(c.verdict == "doubtful" for c in checks),
+        )
+
+    detail.checklist = validation_checklist(run_dir, settings)
+    if settings.clips.enabled and timings:
+        with contextlib.suppress(ValueError):
+            detail.clips_estimate = clips_estimate(run_dir, settings)
+    detail.problems = problems
+    return detail
+
+
+def _kind(image: Path | None, entry: dict[str, Any]) -> str:
+    """generated / manual / missing. An image that is not the one recorded in the index was dropped by hand."""
+    if image is None:
+        return "missing"
+    if not entry or entry.get("kind") == MANUAL:
+        return "manual"
+    recorded = entry.get("sha256")
+    if recorded and recorded != sha256(image):
+        return "manual"
+    return "generated"
+
+
+async def watch_run(run_dir: Path, stop: asyncio.Event, heartbeat: float = 15.0) -> AsyncIterator[str]:
+    """Server-sent events: ``changed`` when a file of the run changes, a comment line as heartbeat."""
+    from watchfiles import awatch
+
+    last = run_version(run_dir)
+    yield "event: ready\ndata: " + last + "\n\n"
+    async for _ in awatch(run_dir, stop_event=stop, yield_on_timeout=True, rust_timeout=int(heartbeat * 1000)):
+        current = run_version(run_dir)
+        if current != last:
+            last = current
+            yield "event: changed\ndata: " + current + "\n\n"
+        else:
+            yield ": keep-alive\n\n"
