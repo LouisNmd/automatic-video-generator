@@ -16,7 +16,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - Assemblage FFmpeg : chaque clip est calé exactement sur le temps de sa scène (coupé, ou légèrement ralenti puis figé), sous-titres incrustés, musique de fond ; sans clips, les images clés sont animées en Ken Burns
 - Pause de validation humaine obligatoire
 - Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
-- Configuration complète via .env + YAML
+- Application Mac sans terminal (voir « Application Mac » et CHANGELOG.md) ; configuration .env + YAML pour le CLI
 
 ## Application Mac (sans terminal)
 

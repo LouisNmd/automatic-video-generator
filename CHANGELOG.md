@@ -1,0 +1,14 @@
+# Journal des versions
+
+## 0.3.0 — décembre 2026
+
+Première version de l'**application Mac** `Video Generator.app` (Mac Intel), qui remplace le terminal au quotidien.
+
+- **Moteur prêt pour l'app** (#25) : dossier de travail séparé des ressources (`VIDEO_GEN_DATA`), ffmpeg/ffprobe trouvés sans `PATH`, verrou `run.lock` par run, événements de progression, mode `video-gen worker`, `status --json`.
+- **App** (#26) : fenêtre, serveur local protégé par jeton, dossier de travail, clés API dans le trousseau macOS, état de l'installation, bandeau de nouvelle version, construction et publication automatiques (GitHub Actions, ffmpeg evermeet.cx inclus).
+- **Coûts** (#27) : coût de chaque appel API enregistré (`costs.jsonl`), page Coûts (mois / budget, par service, par vidéo, liste filtrable, CSV).
+- **Page de validation d'un run** (#28) : tout sur une page, voix avec texte surligné mot par mot, rafraîchissement en direct.
+- **Actions** (#29) : nouvelle vidéo, reprendre, animer, assembler, corrections simples, images déposées ; chaque action payante confirmée avec son coût estimé ; une seule tâche par vidéo.
+- **Publication, comptes, voix, réglages** (#30) : publication jamais sans clic explicite, comptes YouTube / TikTok / Instagram, choix de voix ElevenLabs, formulaire de réglages généré depuis le moteur.
+
+Installation : télécharger le zip de la Release, glisser l'app dans Applications, puis Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
