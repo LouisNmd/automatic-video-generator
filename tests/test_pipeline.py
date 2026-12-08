@@ -25,6 +25,16 @@ def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
     }
 
 
+
+def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
+    return {
+        "text": text,
+        "beat": beat,
+        "shot": {"action": action, "characters": ["roi"], "camera": "static", "light": "firelight"},
+        "claims": [],
+    }
+
+
 SCRIPT = {
     "title": "Test 👑",
     "hook": "Hook",
