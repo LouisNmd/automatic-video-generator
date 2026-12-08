@@ -1,10 +1,11 @@
 """Pipeline orchestrator: resumable steps and a human validation pause.
 
-Steps run in order: script → voice → visuals → captions, then (after the
-human check) assemble. Every step can be re-run: it reuses what is still
-valid (unchanged scene text, unchanged shot…) and only redoes what
-changed or what is explicitly forced. Editing ``script.json`` and running
-``resume`` or ``assemble`` is therefore enough to apply the edit.
+Steps run in order: script → factcheck → voice → visuals (key frames) →
+captions, then, after the human check, clips (MAGI-2, paid) and assemble.
+Every step can be re-run: it reuses what is still valid (unchanged scene
+text, unchanged shot…) and only redoes what changed or what is explicitly
+forced. Editing ``script.json`` and running ``resume`` or ``assemble`` is
+therefore enough to apply the edit.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from loguru import logger
 from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
+from .clips import ClipGenerator
 from .config import Settings, project_path
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .run_state import Publication, RunState
@@ -31,7 +33,7 @@ from .voice_generator import VoiceGenerator
 T = TypeVar("T")
 
 #: Steps that can be forced with ``regenerate``.
-REGENERABLE = ("script", "factcheck", "voice", "visuals", "captions")
+REGENERABLE = ("script", "factcheck", "voice", "visuals", "captions", "clips")
 
 
 class FactCheckBlocked(RuntimeError):
@@ -47,6 +49,7 @@ class Pipeline:
         self._fact_checker: FactChecker | None = None
         self.voice_gen = VoiceGenerator(settings)
         self.visuals = KeyframeGenerator(settings)
+        self.clips = ClipGenerator(settings)
         self.captions = CaptionsGenerator(settings)
         self.assembler = Assembler(settings)
 
@@ -86,9 +89,25 @@ class Pipeline:
             accept_factcheck: go on even if the fact-check found false claims.
         """
         run_dir = run_dir.resolve()
-        timeline, _ = self._refresh(run_dir, force or {}, accept_factcheck)
-        logger.success("Assets prêts. Validez-les avant l'assemblage.")
+        force = force or {}
+        timeline, visuals = self._refresh(run_dir, force, accept_factcheck)
+        if "clips" in force:
+            # Clips are paid: they are only made when asked (animate, assemble, regenerate clips).
+            self._step_clips(
+                run_dir, RunState.load(run_dir), timeline, visuals, self._scenes(force, "clips", len(visuals))
+            )
+            logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}")
+            return run_dir
+        logger.success("Assets prêts. Validez-les avant l'animation et l'assemblage.")
         self._print_validation_checklist(run_dir, timeline)
+        return run_dir
+
+    def animate(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
+        """Apply any pending edit, then make the missing clips, without assembling."""
+        run_dir = run_dir.resolve()
+        timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
+        self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set())
+        logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}. Puis : video-gen assemble {run_dir}")
         return run_dir
 
     def assemble(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
@@ -96,6 +115,7 @@ class Pipeline:
         run_dir = run_dir.resolve()
         timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
         state = RunState.load(run_dir)
+        clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
         music = project_path(self.settings.assembler.music_path)
         output = run_dir / rs.FINAL
@@ -110,6 +130,7 @@ class Pipeline:
                 run_dir / rs.CAPTIONS,
                 output,
                 music if music.exists() else None,
+                clips,
             ),
             lambda _: f"{timeline.duration:.1f}s",
         )
@@ -276,6 +297,24 @@ class Pipeline:
             lambda paths: f"{len(paths)} images clés",
         )
 
+    def _step_clips(
+        self, run_dir: Path, state: RunState, timeline: Timeline, visuals: list[Path], force: set[int]
+    ) -> list[Path | None]:
+        if not self.settings.clips.enabled:
+            state.mark("clips", "done", detail="désactivés (images fixes)")
+            state.save(run_dir)
+            return [None] * len(visuals)
+        script = self._load_script(run_dir)
+        durations = [scene.duration for scene in timeline.scenes]
+        clips: list[Path] = self._run_step(
+            run_dir,
+            state,
+            "clips",
+            lambda: self.clips.generate(script, visuals, durations, run_dir / rs.CLIPS_DIR, force),
+            lambda paths: f"{len(paths)} clips",
+        )
+        return list(clips)
+
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
         return self._run_step(
@@ -344,5 +383,16 @@ class Pipeline:
         print("  - supprimez visuals/cast/ID.png pour redessiner un personnage et tous ses plans")
         print(f"  - video-gen regenerate {run_dir} voice --scene 3   (ou visuals, captions, script)")
         print("\nUne fois validé, lancez :")
-        print(f"  video-gen assemble {run_dir}")
+        if self.settings.clips.enabled:
+            from .clips import clip_length
+
+            seconds = sum(clip_length(scene.duration, self.settings) for scene in timeline.scenes)
+            cost = seconds * self.settings.clips.price_per_second
+            print(f"  video-gen assemble {run_dir}")
+            print(
+                f"  (anime d'abord les {len(timeline.scenes)} images clés avec {self.settings.clips.model} : "
+                f"{seconds} s, ~{cost:.2f} $ ; video-gen animate pour les clips seuls)"
+            )
+        else:
+            print(f"  video-gen assemble {run_dir}")
         print("=" * 60 + "\n")

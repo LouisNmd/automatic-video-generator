@@ -51,6 +51,22 @@ visuals:
   fit: "auto"
   blur_above_ratio: 0.8
 
+clips:
+  # Clips animés : chaque image clé devient la première image d'un clip muet (MAGI-2, Sand AI, 0,08 $ / s).
+  # Générés seulement par animate, assemble ou regenerate ... clips, jamais avant votre validation.
+  enabled: true          # false : images clés fixes avec effet Ken Burns (gratuit)
+  model: "magi-2"
+  base_url: "https://api.sand.ai/compatible/ark/api/v3"
+  min_duration: 4        # durées acceptées par le modèle (secondes entières)
+  max_duration: 30
+  margin: 0.3            # ajouté à la durée de la scène avant d'arrondir à la seconde supérieure
+  min_speed: 0.8         # un clip trop court est ralenti jusqu'à 80 %, puis sa dernière image est tenue
+  enhance_prompt: false  # true : Sand AI réécrit le prompt (plus libre, moins fidèle au plan)
+  max_workers: 4         # clips générés en parallèle (5 au maximum par défaut chez Sand AI)
+  poll_interval: 10      # secondes entre deux vérifications d'un clip
+  timeout_minutes: 20    # au-delà, la tâche continue et la commande suivante la reprend
+  price_per_second: 0.08 # pour le coût affiché avant génération (USD)
+
 captions:
   font: "Montserrat"
   font_size: 90

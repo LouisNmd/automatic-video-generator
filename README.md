@@ -12,7 +12,8 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - Voix-off ElevenLabs Eleven v4, avec une voix française native choisie dans la bibliothèque ElevenLabs (`video-gen voices`). Le script entier est lu d'une seule prise, avec une intonation continue, et le minutage de chaque mot sert aux sous-titres. Repli gratuit sur edge-tts
 - Visuels : chaque personnage est dessiné une fois (image de référence), puis chaque scène reçoit son image clé, générée par Gemini avec les références des personnages visibles pour garder les mêmes visages d'un plan à l'autre ; planche contact HTML pour valider avant l'animation
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
-- Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
+- Clips animés : après validation des images clés, chaque image devient la première image d'un clip muet de 4 à 6 s généré par MAGI-2 (Sand AI) ; les tâches en cours sont reprises sans être payées deux fois
+- Assemblage FFmpeg : chaque clip est calé exactement sur le temps de sa scène (coupé, ou légèrement ralenti puis figé), sous-titres incrustés, musique de fond ; sans clips, les images clés sont animées en Ken Burns
 - Pause de validation humaine obligatoire
 - Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
 - Configuration complète via .env + YAML
@@ -62,6 +63,7 @@ Copiez `.env.example` vers `.env` et remplissez :
 | `ELEVENLABS_VOICE_ID` | ID de la voix ElevenLabs, à choisir avec `video-gen voices` (défaut : « Adam », voix américaine) | Recommandé |
 | `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
 | `GEMINI_API_KEY` | Clé Google AI Studio ([clés](https://aistudio.google.com/apikey)), facturée à l'image | Oui (images des personnages et des scènes) |
+| `SAND_API_KEY` | Clé de la plateforme Sand AI ([console](https://platform.sand.ai/)), facturée à la seconde de vidéo | Oui pour les clips (sinon `clips.enabled: false`) |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
@@ -92,6 +94,7 @@ Eleven v4 n'a pas de réglage de vitesse : `voice.speed` (ex. 1.05) est alors ap
 - Claude : script + suggestions, quelques centimes par vidéo.
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
 - Images (Gemini `gemini-3.1-flash-image`, ~0,067 $ l'image en 1K) : une par personnage (1 à 4) et une par scène (10 à 16), soit 12 à 20 images, environ 0,80 à 1,35 $ par vidéo, plus les images redessinées. Une image n'est refaite que si son plan, le look d'un de ses personnages ou le modèle change.
+- Clips MAGI-2 : 0,08 $ par seconde de vidéo générée, son coupé. Chaque scène demande un clip de 4 s minimum (durée de la scène + 0,3 s, arrondie à la seconde supérieure) : pour 13 scènes de 3 à 4 s, environ 55 à 60 s, soit **~4,50 à 5 $ par vidéo**, plus les clips refaits. Le coût exact est affiché avant de lancer la génération. Sand AI annonce 5 générations simultanées et 20 requêtes par minute par organisation par défaut.
 - ElevenLabs : Eleven v4 est facturé 0,08 $ / 1 000 caractères via l'API (tarif de base). Une vidéo de 50 s ≈ 700-900 caractères. Avec un abonnement, le nombre de crédits consommés par caractère en v4 dépend de l'offre : vérifiez-le sur votre page de tarifs ElevenLabs.
 
 ### Images : un dessin animé aux personnages constants
@@ -121,6 +124,23 @@ Vous pouvez aussi modifier `shot` (une scène) ou `look` (un personnage, et donc
 Les légendes publiées indiquent « Illustrations générées par IA. » ; les images portent aussi le filigrane invisible SynthID de Google. `visuals.label` ajoute, si besoin, une mention visible sur chaque image.
 
 Un run créé avant ce format (images d'archive) a des images rangées dans `visuals/archives/` au premier `resume`, et son script doit être réécrit : `video-gen regenerate output/<run> script`.
+
+### Clips animés (MAGI-2)
+
+Une fois les images clés validées, chacune devient la **première image** d'un clip muet généré par MAGI-2, le modèle vidéo de Sand AI (premier du classement image vers vidéo sans audio d'Artificial Analysis en décembre 2026). Le prompt d'animation est construit depuis le plan : même style que l'image, animation limitée (respiration, clignement, main, cheveux, tissu), mouvement de caméra du plan (`shot.camera`), pas de parole ni de texte.
+
+```bash
+video-gen animate output/<run>                      # générer les clips seuls, pour les regarder (clips/scene_03.mp4…)
+video-gen regenerate output/<run> clips --scene 3   # refaire le clip de la scène 3
+video-gen assemble output/<run>                     # génère les clips manquants, puis assemble
+```
+
+- Les clips ne sont **jamais** générés par `generate` ni `resume` : ils coûtent ~5 $ par vidéo, et ne partent qu'après votre validation (`animate`, `assemble` ou `regenerate … clips`).
+- Un clip n'est refait que si son image clé, son plan ou le modèle change, ou si la scène s'est tellement allongée que le clip ne la couvre plus même ralenti à 80 % (`clips.min_speed`). Un clip trop long est coupé ; un clip un peu court est ralenti, puis sa dernière image est tenue.
+- Déposez votre propre clip en `clips/scene_03.mp4` : il est conservé.
+- Sand AI facture chaque tâche acceptée, et la création n'est pas idempotente : le pipeline ne la renvoie jamais après une coupure ou une erreur serveur. L'identifiant de tâche est noté dans `clips/index.json` dès sa création ; si un clip n'est pas prêt après `clips.timeout_minutes`, relancez la même commande : la tâche est reprise, pas repayée.
+- La légende publiée indique alors « Illustrations et animations générées par IA. ».
+- Pour revenir aux images fixes (gratuit) : `clips.enabled: false`.
 
 ### Police et musique
 
@@ -181,7 +201,7 @@ video-gen regenerate output/<run> factcheck           # relancer la vérificatio
 video-gen assemble output/<run>
 ```
 
-`assemble` applique d'abord les modifications en attente, puis génère `final.mp4` dans le même dossier.
+`assemble` applique d'abord les modifications en attente, génère les clips manquants (payants, voir « Clips animés »), puis `final.mp4` dans le même dossier.
 
 ### 4. Publier
 
@@ -244,12 +264,16 @@ Avant de lancer l’assemblage, vérifiez :
    - Pas de texte ni de logo dans les images
    - Les personnes réelles sont caricaturées, pas dessinées en portrait réaliste
 
-4. **Sous-titres** (`captions.ass`)
+4. **Après `animate`** (`clips/`)
+   - Les personnages gardent leur visage pendant tout le clip
+   - Pas de texte ni de bouche qui parle
+
+5. **Sous-titres** (`captions.ass`)
    - Synchronisation correcte
    - Texte lisible (gros, contraste)
    - Style kinetic meme respecté
 
-5. **Durée totale**
+6. **Durée totale**
    - Cible 35-50 secondes
 
 ## Structure du projet
