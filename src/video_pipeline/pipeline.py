@@ -17,7 +17,7 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
-from . import events
+from . import costs, events
 from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
@@ -380,7 +380,8 @@ class Pipeline:
         """Run one step and record its outcome in the manifest, even on failure."""
         events.step(name, "started")
         try:
-            result = action()
+            with costs.context(run_dir, name):
+                result = action()
         except Exception as e:
             self._record(run_dir, state, name, "failed", error=str(e))
             logger.error(f"Étape {name} en échec. Corrigez puis lancez : video-gen resume {run_dir}")

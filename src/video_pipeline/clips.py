@@ -41,7 +41,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from . import events
+from . import costs, events
 from .config import Settings
 from .utils import probe_duration
 from .visuals import CREDITS, load_script
@@ -552,6 +552,52 @@ class ClipGenerator:
         logger.info(f"Clips : {len(todo)} générés, {len(script.scenes) - len(todo)} réutilisés")
         return [clip_file(output_dir, i) for i in range(len(script.scenes))]
 
+    def plan(
+        self,
+        raw_script: dict[str, Any],
+        keyframes: list[Path | None],
+        durations: list[float],
+        output_dir: Path,
+        force: set[int] | None = None,
+        only: set[int] | None = None,
+        redrawn: set[int] | None = None,
+    ) -> dict[int, int]:
+        """Seconds that :meth:`generate` would ask for, by scene, without creating anything.
+
+        ``redrawn``: scenes whose key frame will be drawn again first (their clip is then needed too).
+        A clip still pending at the provider is not counted: resuming it is free.
+        """
+        script = load_script(raw_script)
+        force, redrawn = force or set(), redrawn or set()
+        index = self.load_index(output_dir)
+        min_speed = self.settings.clips.min_speed
+        todo: dict[int, int] = {}
+        for i, scene in enumerate(script.scenes):
+            if only is not None and i not in only:
+                continue
+            seconds = durations[i] if i < len(durations) else float(self.settings.clips.min_duration)
+            length = clip_length(seconds, self.settings)
+            frame = keyframes[i] if i < len(keyframes) else None
+            entry = index.scenes.get(str(i))
+            if frame is None or i in redrawn or i in force:
+                todo[i] = length
+                continue
+            key = self._key(motion_prompt(script, scene), frame)
+            existing = clip_file(output_dir, i)
+            if existing is not None:
+                digest = sha256(existing)
+                dropped = entry is None or (entry.status != "pending" and entry.sha256 != digest)
+                if dropped or (entry is not None and entry.status == "manual"):
+                    continue
+                long_enough = entry is not None and entry.duration >= seconds * min_speed
+                if entry is not None and entry.status == "done" and entry.key == key and long_enough:
+                    continue
+            pending = entry is not None and entry.status == "pending" and entry.key == key and entry.requested >= length
+            if pending and entry is not None and entry.provider == self.client.name:
+                continue
+            todo[i] = length
+        return todo
+
     def _key(self, prompt: str, frame: Path) -> str:
         parts = [self.settings.clips.model, *self.client.key_parts(), prompt, sha256(frame)]
         return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
@@ -590,6 +636,7 @@ class ClipGenerator:
                     )
                     logger.warning(f"Scène {i} : tâche {entry.task_id} abandonnée ({reason})")
                 task_id = self.client.create(prompt, keyframes[i], length)
+                costs.record_clip(self.settings, self.client.name, task_id, length, i, output_dir.parent)
                 pending = ClipEntry(
                     key=key, task_id=task_id, provider=self.client.name, requested=length, prompt=prompt
                 )

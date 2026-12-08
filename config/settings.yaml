@@ -109,3 +109,27 @@ publish:
   instagram:
     api_version: "v26.0"
     share_to_feed: true
+
+# Grille tarifaire du suivi des coûts (relevée le 8 décembre 2026 sur les pages de tarifs officielles).
+# Aucune API ne renvoie de prix : chaque appel est enregistré avec la quantité facturée qu'elle renvoie
+# (tokens, caractères, images, secondes) × ces tarifs, dans costs.jsonl (run) ou à la racine des données.
+# Le prix des clips MAGI-2 est clips.price_per_second. Changez "version" quand vous modifiez un prix.
+pricing:
+  version: "2026-12-08"
+  claude:                      # $ par million de tokens (réflexion facturée comme la sortie)
+    claude-sonnet-5-5: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}
+    claude-haiku-5-5:          # au-delà de 100 000 tokens de prompt, tarifs long_*
+      {input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125, long_prompt_threshold: 100000,
+       long_input: 0.50, long_output: 2.50, long_cache_read: 0.05, long_cache_write: 0.625}
+  web_search_per_1000: 10.0    # recherche web Claude, $ pour 1 000 recherches
+  elevenlabs_per_1000_chars:   # $ pour 1 000 caractères, identique sur toutes les offres
+    eleven_v4: 0.08
+    eleven_v3: 0.08
+    eleven_multilingual_v2: 0.08
+    eleven_flash_v2_5: 0.04
+    eleven_turbo_v2_5: 0.04
+  gemini_image_by_size: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}  # $ par image générée
+  gemini_input_per_million: 0.50        # entrée texte et images
+  gemini_text_output_per_million: 3.0   # sortie texte et réflexion
+  usd_to_eur: 0.925            # saisi à la main (≈ 1,08 $ pour 1 € début décembre 2026)
+  monthly_budget_eur: 50.0

@@ -1,0 +1,148 @@
+import { useEffect, useState } from "react";
+import { api, json, type JobView, type SettingsForm, type VoiceInfo } from "../api/client";
+import { useConfirm, withConfirmation } from "../components/Confirm";
+
+const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
+
+async function finished(id: string): Promise<JobView> {
+  for (;;) {
+    const job = await api<JobView>(`/api/jobs/${id}`);
+    if (job.status !== "running") return job;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+}
+
+/** The app's `video-gen voices`: find a native French voice, add it, test it, use it. */
+export function VoicesPage() {
+  const [gender, setGender] = useState<"male" | "female">("male");
+  const [search, setSearch] = useState("");
+  const [count, setCount] = useState(15);
+  const [voices, setVoices] = useState<VoiceInfo[] | null>(null);
+  const [added, setAdded] = useState<Record<string, string>>({});
+  const [samples, setSamples] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState<string | null>(null);
+  const [current, setCurrent] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const ask = useConfirm();
+
+  useEffect(() => {
+    api<SettingsForm>("/api/settings/form").then(
+      (f) => setCurrent(String((f.values as Record<string, unknown>).elevenlabs_voice_id ?? "")),
+      () => undefined,
+    );
+  }, []);
+
+  const find = async () => {
+    setError(null);
+    try {
+      const params = new URLSearchParams({ gender, count: String(count) });
+      if (search.trim()) params.set("search", search.trim());
+      setVoices(await api<VoiceInfo[]>(`/api/voices?${params}`));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const add = async (v: VoiceInfo) => {
+    try {
+      const result = await api<{ voice_id: string }>("/api/voices/add", json("POST", { public_owner_id: v.public_owner_id, voice_id: v.voice_id }));
+      setAdded((a) => ({ ...a, [v.voice_id]: result.voice_id }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const test = async (voiceId: string) => {
+    setError(null);
+    setTesting(voiceId);
+    try {
+      const job = await withConfirmation(ask, "Tester la voix", (confirmed) =>
+        api<JobView>("/api/voices/test", json("POST", { voice_id: voiceId, text: text || null, confirmed })),
+      );
+      if (!job) return;
+      const done = await finished(job.id);
+      const sample = (done.result as { sample?: string } | null)?.sample;
+      if (done.status !== "done" || !sample) throw new Error(done.error?.message ?? "Test impossible");
+      setSamples((s) => ({ ...s, [voiceId]: `/api/voices/samples/${encodeURIComponent(sample)}?t=${Date.now()}` }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setTesting(null);
+    }
+  };
+  const use = async (voiceId: string) => {
+    await api("/api/settings/voice", json("PUT", { voice_id: voiceId }));
+    setCurrent(voiceId);
+  };
+
+  return (
+    <section>
+      <header className="page-header">
+        <h2>Voix</h2>
+      </header>
+      {current === DEFAULT_VOICE || !current ? (
+        <p className="banner">La voix par défaut (« Adam ») est américaine et sonne plat en français : choisissez une voix française native ci-dessous.</p>
+      ) : (
+        <p className="small">
+          Voix utilisée : <code>{current}</code>
+        </p>
+      )}
+      <section className="card">
+        <div className="row">
+          <label>
+            Voix
+            <select value={gender} onChange={(e) => setGender(e.target.value as "male" | "female")}>
+              <option value="male">masculines</option>
+              <option value="female">féminines</option>
+            </select>
+          </label>
+          <label className="grow">
+            Mot-clé
+            <input value={search} placeholder="ex : narration, documentaire, grave" onChange={(e) => setSearch(e.target.value)} />
+          </label>
+          <label>
+            Nombre
+            <input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+          </label>
+          <button className="primary" onClick={find}>
+            Chercher
+          </button>
+        </div>
+        <label>
+          Texte des tests (facultatif)
+          <input value={text} placeholder="Par défaut : un extrait d'histoire d'environ 200 caractères" onChange={(e) => setText(e.target.value)} />
+        </label>
+      </section>
+      {error ? <p className="error">{error}</p> : null}
+      {voices?.length === 0 ? <p className="empty">Aucune voix trouvée : essayez sans mot-clé.</p> : null}
+      <div className="voices">
+        {voices?.map((v) => {
+          const id = added[v.voice_id];
+          return (
+            <article key={v.voice_id} className="card voice-card">
+              <h3>{v.name}</h3>
+              <p className="small muted">{[v.accent, v.age, v.descriptive, v.use_case].filter(Boolean).join(", ").replaceAll("_", " ")}</p>
+              {v.description ? <p className="small">{v.description}</p> : null}
+              {v.free_users_allowed === false ? <p className="small warn">Réservée aux offres payantes</p> : null}
+              {v.preview_url ? <audio controls preload="none" src={v.preview_url} /> : null}
+              <div className="actions">
+                {id ? (
+                  <>
+                    <button disabled={testing !== null} onClick={() => test(id)}>
+                      {testing === id ? "Test en cours…" : "Tester avec mes réglages"}
+                    </button>
+                    <button className="primary" disabled={current === id} onClick={() => use(id)}>
+                      {current === id ? "Voix utilisée" : "Utiliser cette voix"}
+                    </button>
+                  </>
+                ) : (
+                  <button onClick={() => add(v)}>Ajouter à mon compte</button>
+                )}
+              </div>
+              {id && samples[id] ? <audio controls autoPlay src={samples[id]} /> : null}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

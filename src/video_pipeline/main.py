@@ -76,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
 
+    app = sub.add_parser("app", help="Ouvrir l'application (fenêtre ; --browser pour le navigateur)")
+    app.add_argument("--browser", action="store_true", help="Ouvrir dans le navigateur au lieu d'une fenêtre")
+    app.add_argument("--headless", action="store_true", help="Sans fenêtre : affiche l'URL et le jeton en JSON")
+    app.add_argument("--port", type=int, default=0, help="Port local (défaut : choisi au hasard)")
+
     wk = sub.add_parser(
         "worker",
         help="Mode machine (utilisé par l'application) : une ligne JSON par événement sur la sortie standard",
@@ -110,6 +115,13 @@ def main(argv: list[str] | None = None) -> None:
         from .worker import run_worker
 
         sys.exit(run_worker(args.args, args.settings_json))
+    if args.command == "app":
+        try:
+            from .app.launcher import run_app
+        except ImportError as e:
+            sys.exit(f'Dépendances de l\'application absentes ({e.name}) : pip install -e ".[app]"')
+        run_app(browser=args.browser, headless=args.headless, port=args.port)
+        return
     settings = load_settings()
     setup_logging(settings.log_level)
     try:
@@ -142,8 +154,7 @@ def run_command(
 
         return run()
     if args.command == "voices":
-        _voices(settings, args)
-        return None
+        return _voices(settings, args)
 
     from .tools import FFMPEG_HELP, missing_tools
 
@@ -193,26 +204,27 @@ def _confirm(content: PostContent, platforms: list[str]) -> bool:
     return input("Publier maintenant ? [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
 
 
-def _voices(settings: Settings, args: argparse.Namespace) -> None:
+def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
     from . import voices
 
     if args.add:
         voice_id = voices.add_voice(settings, *args.add)
         print(f"Voix ajoutée. Dans .env : ELEVENLABS_VOICE_ID={voice_id}")
         print(f"Pour l'écouter avec vos réglages : video-gen voices --test {voice_id}")
-        return
+        return {"voice_id": voice_id}
     if args.test:
-        sample = voices.voice_sample(settings, args.test, settings.output_dir / "voix", args.text or voices.SAMPLE)
+        sample = voices.voice_sample(settings, args.test, voices.samples_dir(settings), args.text or voices.SAMPLE)
         print(f"Extrait ({settings.voice.elevenlabs_model}) : {sample}")
-        return
+        return {"sample": sample.name, "model": settings.voice.elevenlabs_model}
     found = voices.search_voices(settings, "female" if args.female else "male", args.search, args.count)
     if not found:
         print("Aucune voix trouvée : essayez sans --search")
-        return
+        return {"voices": []}
     print(f"\n{len(found)} voix françaises de la bibliothèque ElevenLabs, les plus utilisées d'abord :\n")
     for n, voice in enumerate(found, 1):
         print(voices.format_voice(n, voice) + "\n")
     print("Écoutez les extraits, ajoutez une voix avec --add, testez-la avec --test, puis mettez son ID dans .env.")
+    return {"voices": found}
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:

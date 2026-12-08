@@ -9,6 +9,7 @@ import anthropic
 from loguru import logger
 from pydantic import BaseModel
 
+from . import costs
 from .config import Settings, missing_setting
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -39,6 +40,7 @@ class LLMClient:
             messages=[{"role": "user", "content": user}],
             max_tokens=self.settings.llm.max_tokens,
         )
+        costs.record_claude(self.settings, model, response)
         if response.stop_reason == "max_tokens":
             logger.warning("Claude response was cut by max_tokens")
         return "".join(block.text for block in response.content if block.type == "text")
@@ -68,6 +70,7 @@ class LLMClient:
             max_tokens=max_tokens or self.settings.llm.max_tokens,
             output_format=schema,
         )
+        costs.record_claude(self.settings, model, response)
         if response.stop_reason in ("refusal", "max_tokens") or response.parsed_output is None:
             raise ValueError(f"Réponse structurée inutilisable (stop_reason={response.stop_reason})")
         return response.parsed_output
@@ -96,6 +99,7 @@ class LLMClient:
                 tools=cast(Any, tools),
                 max_tokens=self.settings.llm.max_tokens,
             )
+            costs.record_claude(self.settings, model, response)
             for block in response.content:
                 if block.type == "text":
                     text_parts.append(block.text)
