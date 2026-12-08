@@ -154,8 +154,7 @@ def run_command(
 
         return run()
     if args.command == "voices":
-        _voices(settings, args)
-        return None
+        return _voices(settings, args)
 
     from .tools import FFMPEG_HELP, missing_tools
 
@@ -205,26 +204,27 @@ def _confirm(content: PostContent, platforms: list[str]) -> bool:
     return input("Publier maintenant ? [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
 
 
-def _voices(settings: Settings, args: argparse.Namespace) -> None:
+def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
     from . import voices
 
     if args.add:
         voice_id = voices.add_voice(settings, *args.add)
         print(f"Voix ajoutée. Dans .env : ELEVENLABS_VOICE_ID={voice_id}")
         print(f"Pour l'écouter avec vos réglages : video-gen voices --test {voice_id}")
-        return
+        return {"voice_id": voice_id}
     if args.test:
-        sample = voices.voice_sample(settings, args.test, settings.output_dir / "voix", args.text or voices.SAMPLE)
+        sample = voices.voice_sample(settings, args.test, voices.samples_dir(settings), args.text or voices.SAMPLE)
         print(f"Extrait ({settings.voice.elevenlabs_model}) : {sample}")
-        return
+        return {"sample": sample.name, "model": settings.voice.elevenlabs_model}
     found = voices.search_voices(settings, "female" if args.female else "male", args.search, args.count)
     if not found:
         print("Aucune voix trouvée : essayez sans --search")
-        return
+        return {"voices": []}
     print(f"\n{len(found)} voix françaises de la bibliothèque ElevenLabs, les plus utilisées d'abord :\n")
     for n, voice in enumerate(found, 1):
         print(voices.format_voice(n, voice) + "\n")
     print("Écoutez les extraits, ajoutez une voix avec --add, testez-la avec --test, puis mettez son ID dans .env.")
+    return {"voices": found}
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:

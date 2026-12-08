@@ -15,7 +15,7 @@ from typing import Any
 import requests
 from loguru import logger
 
-from ..config import Settings
+from ..config import Settings, missing_setting
 from .base import PostContent
 
 
@@ -31,7 +31,7 @@ class InstagramPublisher:
     def publish(self, content: PostContent) -> dict[str, str]:
         user_id, token = self.settings.instagram_user_id, self.settings.instagram_access_token
         if not user_id or not token:
-            raise RuntimeError("INSTAGRAM_USER_ID / INSTAGRAM_ACCESS_TOKEN manquants dans .env (voir README)")
+            raise RuntimeError(missing_setting("INSTAGRAM_USER_ID / INSTAGRAM_ACCESS_TOKEN"))
 
         container = _json(
             requests.post(

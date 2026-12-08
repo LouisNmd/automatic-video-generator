@@ -42,13 +42,17 @@ from pydantic import BaseModel, ValidationError
 from .. import __version__
 from ..config import Settings, resource_path
 from ..planning import Plan, plan_new_video, plan_run
+from . import accounts as accounts_store
 from . import editing, store
 from . import keys as keystore
+from .accounts import Account
 from .costs_report import CostsReport, report, to_csv
 from .health import Check, installation_report
 from .jobs import JobRegistry, JobView, RunBusyError, worker_env
+from .publication import PublishPreview, preview
 from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
+from .settings_form import SettingsForm, build_form
 from .updates import UpdateInfo, check_for_update
 
 TOKEN_COOKIE = "vg_token"
@@ -139,6 +143,43 @@ class RunAction(BaseModel):
     scenes: list[int] | None = None
     accept_factcheck: bool = False
     confirmed: bool = False
+
+
+class PublishRequest(BaseModel):
+    platforms: list[Literal["youtube", "tiktok", "instagram"]]
+    #: Publish again on platforms where the video already is.
+    force: bool = False
+    #: The explicit click on "Publier": nothing is ever published without it.
+    confirmed: bool = False
+
+
+class VoiceInfo(BaseModel):
+    voice_id: str
+    public_owner_id: str = ""
+    name: str = ""
+    accent: str | None = None
+    age: str | None = None
+    gender: str | None = None
+    use_case: str | None = None
+    descriptive: str | None = None
+    description: str = ""
+    preview_url: str | None = None
+    free_users_allowed: bool | None = None
+
+
+class AddVoice(BaseModel):
+    public_owner_id: str
+    voice_id: str
+
+
+class VoiceTest(BaseModel):
+    voice_id: str
+    text: str | None = None
+    confirmed: bool = False
+
+
+class VoiceChoice(BaseModel):
+    voice_id: str
 
 
 class ScriptSaved(BaseModel):
@@ -571,6 +612,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if not body.value.strip():
             raise HTTPException(422, "Valeur vide : utilisez « Supprimer » pour retirer une clé.")
         keystore.set_key(name, body.value)
+        if name == "INSTAGRAM_ACCESS_TOKEN":
+            accounts_store.note_instagram_token(True)
         return _key_states()
 
     @app.delete("/api/keys/{name}", response_model=list[KeyState])
@@ -578,6 +621,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if name not in keystore.KEY_NAMES:
             raise HTTPException(404, "Clé inconnue")
         keystore.delete_key(name)
+        if name == "INSTAGRAM_ACCESS_TOKEN":
+            accounts_store.note_instagram_token(False)
         return _key_states()
 
     @app.get("/api/settings", response_model=SettingsState)
@@ -591,6 +636,156 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValidationError as e:
             raise HTTPException(422, validation_messages(e)) from e
         return SettingsState(values=store.stored_settings_data(), file=str(store.settings_path()))
+
+    def _merge_settings(changes: dict[str, Any]) -> SettingsState:
+        values = store.stored_settings_data()
+        for path, value in changes.items():
+            node = values
+            *parents, last = path.split(".")
+            for part in parents:
+                node = node.setdefault(part, {})
+            node[last] = value
+        try:
+            store.save_settings(values)
+        except ValidationError as e:
+            raise HTTPException(422, validation_messages(e)) from e
+        return SettingsState(values=store.stored_settings_data(), file=str(store.settings_path()))
+
+    @app.get("/api/settings/form", response_model=SettingsForm)
+    def settings_form() -> SettingsForm:
+        return build_form(_settings())
+
+    @app.put("/api/settings/voice", response_model=SettingsState)
+    def use_voice(body: VoiceChoice) -> SettingsState:
+        if not body.voice_id.strip():
+            raise HTTPException(422, "Identifiant de voix vide")
+        return _merge_settings({"elevenlabs_voice_id": body.voice_id.strip()})
+
+    @app.put("/api/settings/music", response_model=SettingsState)
+    async def import_music(request: Request) -> SettingsState:
+        """Background music, copied into the working folder (``assets/music/background.<ext>``)."""
+        data = await request.body()
+        if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+            suffix = ".mp3"
+        elif data[4:8] == b"ftyp":
+            suffix = ".m4a"
+        elif data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+            suffix = ".wav"
+        else:
+            raise HTTPException(422, "Format non reconnu : importez un fichier MP3, M4A ou WAV")
+        folder = require_workdir() / "assets" / "music"
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("background.*"):
+            old.unlink()
+        (folder / f"background{suffix}").write_bytes(data)
+        return _merge_settings({"assembler.music_path": f"assets/music/background{suffix}"})
+
+    # ------------------------------------------------------------- accounts and voices
+
+    @app.get("/api/accounts", response_model=list[Account])
+    def accounts() -> list[Account]:
+        return accounts_store.accounts(keystore.key_status())
+
+    @app.put("/api/accounts/youtube/client", response_model=list[Account])
+    async def youtube_client(request: Request) -> list[Account]:
+        try:
+            accounts_store.import_youtube_client(await request.body())
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return accounts_store.accounts(keystore.key_status())
+
+    @app.post("/api/accounts/{platform}/connect", response_model=JobView)
+    def connect(platform: Literal["youtube", "tiktok"]) -> JobView:
+        """OAuth flow in a worker task: the browser opens on the platform's consent page."""
+        require_workdir()
+        return _start(["auth", platform], f"Connexion {'YouTube' if platform == 'youtube' else 'TikTok'}")
+
+    @app.delete("/api/accounts/{platform}", response_model=list[Account])
+    def disconnect(platform: Literal["youtube", "tiktok"]) -> list[Account]:
+        accounts_store.disconnect(platform)
+        return accounts_store.accounts(keystore.key_status())
+
+    def _voice_settings() -> Settings:
+        settings = _settings()
+        settings.elevenlabs_api_key = keystore.get_key("ELEVENLABS_API_KEY")
+        if not settings.elevenlabs_api_key:
+            raise HTTPException(409, "Saisissez d'abord votre clé ElevenLabs (Réglages › Clés API).")
+        return settings
+
+    @app.get("/api/voices", response_model=list[VoiceInfo])
+    def search_voices(
+        gender: Literal["male", "female"] = "male", search: str | None = None, count: int = 15
+    ) -> list[VoiceInfo]:
+        from .. import voices
+
+        settings = _voice_settings()
+        try:
+            found = voices.search_voices(settings, gender, search or None, max(1, min(50, count)))
+        except Exception as e:
+            raise HTTPException(502, f"Bibliothèque ElevenLabs injoignable : {e}") from e
+        keep = set(VoiceInfo.model_fields)
+        return [VoiceInfo(**{k: v for k, v in voice.items() if k in keep and v is not None}) for voice in found]
+
+    @app.post("/api/voices/add", response_model=VoiceChoice)
+    def add_voice(body: AddVoice) -> VoiceChoice:
+        from .. import voices
+
+        settings = _voice_settings()
+        try:
+            return VoiceChoice(voice_id=voices.add_voice(settings, body.public_owner_id, body.voice_id))
+        except Exception as e:
+            raise HTTPException(502, f"Ajout impossible : {e}") from e
+
+    @app.post("/api/voices/test", response_model=JobView)
+    def test_voice(body: VoiceTest) -> Response | JobView:
+        from ..costs import Estimate, elevenlabs_usd
+        from ..voice_generator import VoiceGenerator, compose_take
+        from ..voices import SAMPLE
+
+        settings = _settings()
+        text = (body.text or "").strip() or SAMPLE
+        characters = len(compose_take([text], VoiceGenerator(settings).direction))
+        if not body.confirmed:
+            plan = Plan(action="test de voix")
+            usd = round(elevenlabs_usd(settings, settings.voice.elevenlabs_model, characters), 4)
+            estimate = Estimate(usd_low=usd, usd_high=usd, detail=settings.voice.elevenlabs_model)
+            plan.add("voice", f"Extrait ElevenLabs de {characters} caractères avec vos réglages", estimate)
+            return _needs_confirmation(plan)
+        return _start(["voices", "--test", body.voice_id, "--text", text], "Test de voix")
+
+    @app.get("/api/voices/samples/{name}")
+    def voice_sample(name: str) -> FileResponse:
+        folder = (require_workdir() / "output" / "voix").resolve()
+        target = (folder / name).resolve()
+        if not name.endswith(".mp3") or not target.is_relative_to(folder) or not target.is_file():
+            raise HTTPException(404, "Extrait introuvable")
+        return FileResponse(target, headers={"Cache-Control": "no-store"})
+
+    # ------------------------------------------------------------- publication
+
+    @app.get("/api/runs/{run}/publish", response_model=PublishPreview)
+    def publish_preview(run: str) -> PublishPreview:
+        run_dir = _run(run)
+        settings = _settings()
+        found = accounts_store.accounts(keystore.key_status())
+        return preview(run_dir, build_detail(run_dir, settings), settings, found)
+
+    @app.post("/api/runs/{run}/publish", response_model=JobView)
+    def publish(run: str, body: PublishRequest) -> JobView:
+        """Publish after the explicit click: without ``confirmed``, nothing is ever sent."""
+        run_dir = _run(run)
+        if not body.confirmed:
+            raise HTTPException(428, "Publication refusée sans confirmation explicite.")
+        if not body.platforms:
+            raise HTTPException(422, "Cochez au moins une plateforme.")
+        _busy(run, run_dir)
+        args = ["publish", str(run_dir)]
+        for platform in dict.fromkeys(body.platforms):
+            args += ["--platform", platform]
+        args.append("--yes")
+        if body.force:
+            args.append("--force")
+        return _start(args, "Publication", run, run_dir)
 
     @app.get("/api/install", response_model=list[Check])
     def install() -> list[Check]:

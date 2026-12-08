@@ -41,6 +41,16 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - **Vérification des faits bloquante** : la page affiche les affirmations fausses avec leurs sources et propose « J'ai corrigé, reprendre » ou « Maintenir le texte » (avec confirmation).
 - Quitter l'app pendant une tâche demande confirmation, puis arrête la tâche.
 
+**Publier** : depuis la page d'une vidéo assemblée, « Publier… » ouvre la fenêtre de publication : aperçu de la vidéo, titre, **légende complète telle qu'elle sera publiée** (description, hashtags, mention IA), plateformes à cocher (celles de `publish.platforms` cochées par défaut, celles déjà publiées avec leur lien et une case « Republier » explicite) et avertissements (YouTube verrouillé en privé sans audit, TikTok en brouillon, jeton Instagram expiré ou proche de l'expiration, compte non connecté). **Rien n'est jamais publié sans le clic sur « Publier maintenant ».** Le résultat s'affiche par plateforme ; un échec sur l'une n'empêche pas les autres.
+
+**Comptes** (Réglages › Comptes de publication) : YouTube — importez le fichier client OAuth « Application de bureau », puis « Connecter » (le navigateur s'ouvre sur l'autorisation Google) ; TikTok — clé et secret dans Clés API, puis « Connecter » ; Instagram — identifiant et jeton dans Clés API, avec un rappel 7 jours avant les 60 jours de validité du jeton. Jetons et fichier client sont rangés dans `~/Library/Application Support/Video Generator/secrets/`, jamais dans le dossier de travail.
+
+**Voix** (menu Voix) : recherche dans la bibliothèque ElevenLabs (voix masculines ou féminines, mot-clé, nombre) avec écoute de l'extrait de chaque voix, « Ajouter à mon compte », « Tester avec mes réglages » (extrait lu dans l'app, ~200 caractères facturés, confirmé), « Utiliser cette voix ». La voix par défaut (« Adam ») est américaine et sonne plat en français.
+
+**Réglages** (Réglages › Réglages du pipeline) : formulaire **généré depuis le modèle des réglages du moteur** (projet, Claude, vérification, voix, images, clips, sous-titres, montage, publication, tarifs), libellés en français, « Revenir aux valeurs par défaut » par section, import de la musique de fond (copiée dans le dossier de travail). Une valeur invalide est refusée avec un message en français. Changer un réglage de voix ou d'image refait les éléments concernés au prochain « Reprendre ».
+
+Au quotidien, **plus aucune commande `video-gen` n'est nécessaire** : le CLI décrit plus bas reste l'outil de développement et des agents.
+
 Quand une nouvelle version est publiée, un bandeau l'annonce dans l'app avec le lien de téléchargement (l'app ne se remplace jamais toute seule).
 
 L'app **ne lit jamais** `.env` ni `config/settings.yaml`, même s'ils sont dans le dossier de travail : ses réglages sont dans `~/Library/Application Support/Video Generator/settings.json`, ses clés dans le trousseau. Le CLI et ces deux fichiers restent l'outil de développement.
@@ -184,7 +194,9 @@ video-gen assemble output/<run>                     # génère les clips manquan
 - La police Montserrat ExtraBold (licence OFL) est fournie dans `assets/fonts/` et chargée directement par FFmpeg : pas besoin de l'installer sur le Mac. Pour en changer, déposez le fichier .ttf dans ce dossier et modifiez `captions.font`.
 - Musique de fond optionnelle : déposez un fichier `assets/music/background.mp3` (bouclé si trop court).
 
-## Usage
+## Usage en ligne de commande (développement)
+
+Les commandes ci-dessous font la même chose que l'application ; elles servent au développement et aux agents.
 
 ### Suggestion de thèmes
 
@@ -262,24 +274,24 @@ Les API de publication sont gratuites, mais chaque plateforme impose des démarc
 
 1. [Google Cloud Console](https://console.cloud.google.com/) : créez un projet et activez **YouTube Data API v3**.
 2. Écran de consentement OAuth : type « Externe », ajoutez votre compte Google comme utilisateur test.
-3. Identifiants → Créer un ID client OAuth → **Application de bureau**. Téléchargez le JSON dans `secrets/youtube_client_secret.json`.
-4. `video-gen auth youtube` (ouvre le navigateur). En mode « test », Google fait expirer l'autorisation après 7 jours : relancez la commande si l'envoi échoue pour cette raison.
+3. Identifiants → Créer un ID client OAuth → **Application de bureau**. Téléchargez le JSON. Dans l'app : Réglages › Comptes › « Importer le fichier client… » (CLI : déposez-le dans `secrets/youtube_client_secret.json`).
+4. « Connecter » dans l'app (CLI : `video-gen auth youtube`), ce qui ouvre le navigateur. En mode « test », Google fait expirer l'autorisation après 7 jours : relancez la commande si l'envoi échoue pour cette raison.
 5. Pour publier en public par l'API : remplissez le [formulaire d'audit YouTube API](https://support.google.com/youtube/contact/yt_api_form), puis passez `privacy` à `public` une fois l'audit accordé.
 
 ### TikTok
 
 1. [TikTok for Developers](https://developers.tiktok.com/) : créez une app, ajoutez **Login Kit** (plateforme Desktop, URI de redirection `http://localhost:3455/callback/`) et **Content Posting API** ; scopes `user.info.basic` et `video.upload`.
 2. Faites valider l'app par TikTok, ou testez d'abord en **Sandbox** en ajoutant votre compte comme utilisateur cible.
-3. Copiez la clé et le secret dans `.env` (`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`), puis `video-gen auth tiktok`. Le jeton est rafraîchi automatiquement.
+3. Saisissez la clé et le secret dans Réglages › Clés API (CLI : `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` dans `.env`), puis « Connecter » (CLI : `video-gen auth tiktok`). Le jeton est rafraîchi automatiquement.
 
 ### Instagram
 
 1. Passez le compte en compte professionnel et reliez-le à une Page Facebook.
 2. [Meta for Developers](https://developers.facebook.com/) : créez une app de type Business avec le produit Instagram (connexion Facebook Login for Business) et les autorisations `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Pour votre propre compte, l'examen de l'app (App Review) n'est pas nécessaire.
 3. Avec l'Explorateur de l'API Graph, générez un jeton, échangez-le contre un jeton longue durée (60 jours), et récupérez l'ID du compte Instagram (`/me/accounts?fields=instagram_business_account`).
-4. Renseignez `INSTAGRAM_USER_ID` et `INSTAGRAM_ACCESS_TOKEN` dans `.env`. Pensez à renouveler le jeton avant 60 jours.
+4. Saisissez l'identifiant et le jeton dans Réglages › Clés API (CLI : `INSTAGRAM_USER_ID` et `INSTAGRAM_ACCESS_TOKEN` dans `.env`). L'app vous rappelle de renouveler le jeton 7 jours avant ses 60 jours.
 
-Les jetons sont stockés dans `secrets/` (ignoré par git).
+Les jetons sont stockés dans `~/Library/Application Support/Video Generator/secrets/` pour l'app, dans `secrets/` (ignoré par git) pour le CLI.
 
 ## Guide de validation humaine
 
