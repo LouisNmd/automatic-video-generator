@@ -105,6 +105,10 @@ def main(argv: list[str] | None = None) -> None:
             _voices(settings, args)
             return
 
+        from .check import FFMPEG_HELP, missing_tools
+
+        if args.command in ("generate", "resume", "regenerate", "pick", "assemble", "publish") and missing_tools():
+            raise RuntimeError(FFMPEG_HELP)
         pipeline = Pipeline(settings)
         if args.command == "generate":
             pipeline.generate_assets(args.topic)

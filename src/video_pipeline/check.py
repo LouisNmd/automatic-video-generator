@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -28,6 +30,26 @@ KEYS = {
     "LOG_LEVEL": "",
     "VIDEO_GEN_ROOT": "",
 }
+
+
+FFMPEG_HELP = (
+    "FFmpeg est introuvable (ffmpeg et ffprobe). Sur Mac : brew install ffmpeg "
+    "(Homebrew : https://brew.sh), puis ouvrez un nouveau terminal."
+)
+
+
+def missing_tools() -> list[str]:
+    return [tool for tool in ("ffmpeg", "ffprobe") if shutil.which(tool) is None]
+
+
+def ffmpeg_report() -> list[str]:
+    missing = missing_tools()
+    if missing:
+        return [f"FFmpeg        : INTROUVABLE ({', '.join(missing)}) — brew install ffmpeg"]
+    filters = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    has_ass = any(line.split()[1:2] == ["ass"] for line in filters.splitlines() if line.strip())
+    line = f"FFmpeg        : {shutil.which('ffmpeg')}"
+    return [line + ("" if has_ass else " — ⚠ sans libass : les sous-titres ne seront pas incrustés")]
 
 
 def _mask(value: str) -> str:

@@ -62,3 +62,11 @@ def test_check_flags_lookalike_files_typos_and_masks_keys(tmp_path: Path, monkey
     assert "sk-a…ijkl" in text and "abcdefghijkl" not in text
     line = next(row for row in text.splitlines() if row.strip().startswith("ELEVENLABS_API_KEY "))
     assert "absente" in line
+
+
+def test_missing_ffmpeg_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    from video_pipeline import check
+
+    monkeypatch.setattr(check.shutil, "which", lambda tool: None)
+    assert check.missing_tools() == ["ffmpeg", "ffprobe"]
+    assert "brew install ffmpeg" in check.ffmpeg_report()[0]
