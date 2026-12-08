@@ -13,7 +13,17 @@ from video_pipeline.timeline import WordTiming
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 
-from .conftest import make_color_image, make_tone, requires_ffmpeg
+from .conftest import make_color_image, make_tone, pixel_at, requires_ffmpeg
+
+
+def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
+    return {
+        "text": text,
+        "beat": beat,
+        "shot": {"action": action, "characters": ["roi"], "camera": "static", "light": "firelight"},
+        "claims": [],
+    }
+
 
 
 def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
@@ -76,6 +86,7 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
     settings.use_elevenlabs = False
     settings.factcheck.enabled = False
     settings.gemini_api_key = "k"
+    settings.clips.enabled = False
     settings.output_dir = tmp_path / "output"
     settings.assembler.ken_burns = False
     settings.assembler.music_path = str(tmp_path / "no-music.mp3")
@@ -147,3 +158,33 @@ def test_assemble_writes_the_final_video(pipeline: tuple[Pipeline, dict[str, lis
     assert output.exists()
     assert rs.RunState.load(run_dir).steps["assemble"].status == "done"
     assert "assemble  done" in pipe.status(run_dir)
+
+
+@requires_ffmpeg
+def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    from .test_clips import FakeSand
+
+    pipe, _ = pipeline
+    pipe.settings.clips.enabled = True
+    pipe.settings.sand_api_key = "sk"
+    sand = FakeSand(pipe.settings)
+    pipe.clips.client = sand
+    run_dir = pipe.generate_assets("sujet")
+    assert sand.created == [], "clips are paid: never made before the human check"
+
+    # One scene to try the model: only that clip is paid, even though the others have none yet.
+    pipe.resume(run_dir, force={"clips": {1}})
+    assert sand.scenes() == ["scene_01"]
+    assert rs.RunState.load(run_dir).steps["clips"].detail == "1/3 clips"
+
+    pipe.animate(run_dir)
+    assert sand.scenes(1) == ["scene_00", "scene_02"]
+    assert rs.RunState.load(run_dir).steps["clips"].detail == "3/3 clips"
+
+    pipe.resume(run_dir, force={"clips": {1}})
+    assert sand.scenes(3) == ["scene_01"]
+
+    output = pipe.assemble(run_dir)
+    assert len(sand.created) == 4
+    r, g, b = pixel_at(output, 0.3, y=960)
+    assert g > 100 and r < 60 and b < 60, "the green clip is shown, not the key frame"

@@ -9,11 +9,11 @@ from pathlib import Path
 from loguru import logger
 
 from .config import Settings, project_path
-from .utils import escape_filter_path
+from .utils import escape_filter_path, probe_duration
 
 
 class Assembler:
-    """Assemble the final video: one still per scene (Ken Burns), captions, music."""
+    """Assemble the final video: one clip (or one still with Ken Burns) per scene, captions, music."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -26,26 +26,37 @@ class Assembler:
         captions_path: Path,
         output_path: Path,
         music_path: Path | None = None,
+        clips: list[Path | None] | None = None,
     ) -> Path:
         """Build the final MP4.
 
         Args:
-            visuals: one image per scene, in order.
+            visuals: one image per scene, in order (shown when the scene has no clip).
             durations: how long each image stays on screen, in seconds.
             voice_path: voice-over audio.
             captions_path: ASS subtitles burnt into the video.
             output_path: where to write the MP4.
             music_path: optional background music (looped if too short).
+            clips: animated clip of each scene (None for a scene shown as a still).
         """
-        if len(visuals) != len(durations):
+        clips = clips or [None] * len(visuals)
+        if not len(visuals) == len(durations) == len(clips):
             raise ValueError(f"{len(visuals)} visuels pour {len(durations)} durées de scène")
         if not visuals:
             raise ValueError("Aucun visuel à assembler")
 
         stills_dir = output_path.parent / ".render"
         stills_dir.mkdir(exist_ok=True)
-        stills = [self.prepare_still(v, stills_dir / f"still_{i:02d}.jpg") for i, v in enumerate(visuals)]
-        cmd = self.build_command(stills, durations, voice_path, captions_path, output_path, music_path)
+        sources: list[Path] = []
+        clip_durations: list[float | None] = []
+        for i, (visual, clip) in enumerate(zip(visuals, clips, strict=True)):
+            if clip is not None:
+                sources.append(clip)
+                clip_durations.append(probe_duration(clip))
+            else:
+                sources.append(self.prepare_still(visual, stills_dir / f"still_{i:02d}.jpg"))
+                clip_durations.append(None)
+        cmd = self.build_command(sources, durations, voice_path, captions_path, output_path, music_path, clip_durations)
         logger.info("Starting FFmpeg assembly")
         logger.debug(f"FFmpeg command: {' '.join(cmd)}")
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -64,13 +75,22 @@ class Assembler:
         captions_path: Path,
         output_path: Path,
         music_path: Path | None = None,
+        clip_durations: list[float | None] | None = None,
     ) -> list[str]:
-        """Return the full FFmpeg command line (exposed for tests)."""
+        """Return the full FFmpeg command line (exposed for tests).
+
+        ``clip_durations[i]`` is the length of scene ``i``'s clip, or None when
+        ``visuals[i]`` is a still image.
+        """
         fps = self.settings.assembler.fps
         has_music = music_path is not None and music_path.exists()
+        clip_durations = clip_durations or [None] * len(visuals)
 
         cmd = ["ffmpeg", "-y", "-i", str(voice_path)]
-        for visual, duration in zip(visuals, durations, strict=False):
+        for visual, duration, clip_duration in zip(visuals, durations, clip_durations, strict=True):
+            if clip_duration is not None:
+                cmd += ["-i", str(visual)]
+                continue
             # -t bounds each looped image: without it the first image never ends
             # and concat would show it for the whole video.
             cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{duration:.3f}", "-i", str(visual)]
@@ -79,7 +99,7 @@ class Assembler:
 
         cmd += [
             "-filter_complex",
-            self._build_filter_complex(durations, captions_path, has_music),
+            self._build_filter_complex(durations, captions_path, has_music, clip_durations),
             "-map",
             "[vout]",
             "-map",
@@ -193,12 +213,38 @@ class Assembler:
             "setsar=1,format=yuv420p"
         )
 
-    def _build_filter_complex(self, durations: list[float], captions_path: Path, has_music: bool) -> str:
+    def _clip_filter(self, duration: float, clip_duration: float) -> str:
+        """Video filter chain for one clip: fill the screen, fit the scene's duration.
+
+        A clip longer than its scene is cut; a shorter one is slowed down (to
+        ``clips.min_speed`` at most), then its last frame is held.
+        """
+        cfg = self.settings.assembler
+        width, height = cfg.size
+        stretch = min(max(1.0, duration / max(clip_duration, 0.01)), 1 / self.settings.clips.min_speed)
+        return (
+            f"setpts={stretch:.4f}*(PTS-STARTPTS),"
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,"
+            f"fps={cfg.fps},tpad=stop_mode=clone:stop_duration={duration:.3f},"
+            f"trim=duration={duration:.3f},setpts=PTS-STARTPTS,format=yuv420p"
+        )
+
+    def _build_filter_complex(
+        self,
+        durations: list[float],
+        captions_path: Path,
+        has_music: bool,
+        clip_durations: list[float | None] | None = None,
+    ) -> str:
         n = len(durations)
         voice_volume = self.settings.assembler.voice_volume
         music_volume = self.settings.assembler.music_volume
+        clip_durations = clip_durations or [None] * n
 
-        filters = [f"[{i + 1}:v]{self._scene_filter(i, d)}[v{i}]" for i, d in enumerate(durations)]
+        filters = []
+        for i, (d, clip_duration) in enumerate(zip(durations, clip_durations, strict=True)):
+            chain = self._scene_filter(i, d) if clip_duration is None else self._clip_filter(d, clip_duration)
+            filters.append(f"[{i + 1}:v]{chain}[v{i}]")
         concat_inputs = "".join(f"[v{i}]" for i in range(n))
         filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
 

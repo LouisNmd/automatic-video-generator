@@ -42,7 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Numéro de scène (à partir de 0), répétable. Par défaut : toutes les scènes",
     )
 
-    asm = sub.add_parser("assemble", help="Assembler la vidéo finale après validation")
+    ani = sub.add_parser("animate", help="Animer les images clés en clips (MAGI-2, payant), sans assembler")
+    ani.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    ani.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
+
+    asm = sub.add_parser("assemble", help="Animer les images clés si besoin, puis assembler la vidéo finale")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
 
@@ -102,6 +106,8 @@ def main(argv: list[str] | None = None) -> None:
             if args.step == "script" and args.scenes:
                 raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
             pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
+        elif args.command == "animate":
+            pipeline.animate(args.run_dir, accept_factcheck=args.accept_factcheck)
         elif args.command == "assemble":
             pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
         elif args.command == "publish":

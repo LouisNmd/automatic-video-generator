@@ -19,6 +19,27 @@ def make_color_image(path: Path, color: str, size: str = "640x480") -> Path:
     return path
 
 
+def make_clip(path: Path, color: str, seconds: float, size: str = "360x640") -> Path:
+    """A silent H.264 clip of one colour."""
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color={color}:s={size}:r=24:d={seconds}",
+            "-pix_fmt",
+            "yuv420p",
+            str(path),
+        ],
+        check=True,
+    )
+    return path
+
+
 def make_tone(path: Path, seconds: float) -> Path:
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=d={seconds}", str(path)],

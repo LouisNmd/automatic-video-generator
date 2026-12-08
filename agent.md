@@ -28,6 +28,9 @@ Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et pla
                 ↓
          [PAUSE VALIDATION HUMAINE]
                 ↓
+         ClipGenerator → MAGI-2 (Sand AI) : chaque image clé devient la première
+                         image d'un clip muet (payant, seulement après validation)
+                ↓
          Assembler (FFmpeg) → MP4 final
                 ↓
          [CONFIRMATION] → publishing (YouTube / TikTok brouillon / Instagram)
@@ -41,8 +44,9 @@ Modules principaux :
 - `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs
 - `timeline` : minutage réel des scènes et des mots
 - `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `contact_sheet` (planche HTML), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles)
+- `clips` : client Sand AI (API compatible Ark, `first_frame` en data URL, création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json`) et `ClipGenerator`
 - `captions` : timeline → ASS style meme
-- `assembler` : FFmpeg (Ken Burns, burn-in, musique)
+- `assembler` : FFmpeg (clips calés sur les scènes ou images fixes en Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)
 - `run_state` : `manifest.json`, état de chaque étape d'un run
 - `publishing` : un module par plateforme + construction de la légende
@@ -76,7 +80,10 @@ video-gen generate "Le roi qui a perdu sa couronne à cause d'un sandwich"
 # Reprise après erreur ou modification de script.json
 video-gen resume output/20261207_142000_roi-sandwich
 
-# Assemblage après validation
+# Clips animés seuls (payant), pour les vérifier
+video-gen animate output/20261207_142000_roi-sandwich
+
+# Assemblage après validation (génère les clips manquants)
 video-gen assemble output/20261207_142000_roi-sandwich
 ```
 

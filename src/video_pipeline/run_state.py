@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-STEPS = ("script", "factcheck", "voice", "visuals", "captions", "assemble")
+STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips", "assemble")
 StepStatus = Literal["pending", "done", "failed"]
 
 # Fixed file names inside a run folder.
@@ -26,6 +26,7 @@ VOICE = "voice.mp3"
 VOICE_DIR = "voice"
 TIMELINE = "timeline.json"
 VISUALS_DIR = "visuals"
+CLIPS_DIR = "clips"
 CAPTIONS = "captions.ass"
 FINAL = "final.mp4"
 

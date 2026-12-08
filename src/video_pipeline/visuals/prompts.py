@@ -86,3 +86,32 @@ def scene_cast(script: Script, scene: Scene) -> list[Character]:
     """Cast members visible in ``scene``, in the order of ``cast`` (unknown ids are ignored)."""
     wanted = set(scene.shot.characters)
     return [c for c in script.cast if c.id in wanted]
+
+
+CAMERA_MOTION = {
+    "static": "Static camera.",
+    "slow_push_in": "Very slow camera push-in.",
+    "slow_pull_out": "Very slow camera pull-out.",
+    "slow_pan": "Very slow sideways camera pan.",
+    "crash_zoom": "One quick crash-zoom onto the subject, then hold.",
+}
+
+
+def motion_prompt(script: Script, scene: Scene) -> str:
+    """Prompt of the animated clip of one scene; its key frame is sent as the first frame.
+
+    The style feels premium because shots barely move: held poses with small
+    motions, slow camera. The clip is silent and nobody speaks (the narration
+    is added in the edit).
+    """
+    parts = [
+        "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, "
+        "flat painted background, same character design and palette.",
+        f"{scene.shot.action.rstrip('.')}.",
+        "Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow).",
+        CAMERA_MOTION.get(scene.shot.camera, CAMERA_MOTION["static"]),
+        f"Light: {scene.shot.light.rstrip('.')}." if scene.shot.light.strip() else "",
+        "Cinematic framing. Characters keep the same faces and clothes for the whole shot.",
+        "No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    ]
+    return " ".join(p for p in parts if p)

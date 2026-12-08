@@ -112,6 +112,33 @@ class VisualsConfig(BaseModel):
     blur_above_ratio: float = 0.8
 
 
+class ClipsConfig(BaseModel):
+    """Animated clips: each key frame becomes the first frame of a short clip (MAGI-2, Sand AI, 0.08 $ per second)."""
+
+    #: False: the key frames are shown as stills with a Ken Burns effect (no cost).
+    enabled: bool = True
+    model: str = "magi-2"
+    #: Sand AI's Ark-compatible API: the only one that takes an image as the first frame.
+    base_url: str = "https://api.sand.ai/compatible/ark/api/v3"
+    #: Durations accepted by the model, in whole seconds.
+    min_duration: int = 4
+    max_duration: int = 30
+    #: Seconds added to a scene before rounding up the clip length (room for the cut).
+    margin: float = 0.3
+    #: A clip shorter than its scene is slowed down to this speed at most (0.8 = 80 %), then its last frame is held.
+    min_speed: float = 0.8
+    #: None: the model's default. False keeps the shot closer to what the script describes.
+    enhance_prompt: bool | None = False
+    #: Clips generated at the same time (Sand AI allows 5 per organisation by default).
+    max_workers: int = 4
+    #: Seconds between two status checks of one clip (the API allows 20 reads a minute).
+    poll_interval: float = 10.0
+    #: Minutes to wait for one clip before giving up (the task keeps running; resume picks it up).
+    timeout_minutes: float = 20.0
+    #: Price per second, for the cost shown before generating (USD).
+    price_per_second: float = 0.08
+
+
 class CaptionsConfig(BaseModel):
     font: str = "Montserrat"
     font_size: int = 90
@@ -179,6 +206,7 @@ class Settings(BaseModel):
     factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
+    clips: ClipsConfig = Field(default_factory=ClipsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
     publish: PublishConfig = Field(default_factory=PublishConfig)
@@ -189,6 +217,7 @@ class Settings(BaseModel):
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
     gemini_api_key: str = _env("GEMINI_API_KEY")
+    sand_api_key: str = _env("SAND_API_KEY")
     tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
     tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
     instagram_user_id: str = _env("INSTAGRAM_USER_ID")
