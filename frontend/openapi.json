@@ -74,6 +74,194 @@
         "title": "Check",
         "type": "object"
       },
+      "CostEntry": {
+        "description": "One billable API call.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "title": "Model",
+            "type": "string"
+          },
+          "pricing_version": {
+            "default": "",
+            "title": "Pricing Version",
+            "type": "string"
+          },
+          "quantity": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Quantity",
+            "type": "object"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "source": {
+            "default": "tarif",
+            "enum": [
+              "api",
+              "tarif"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "default": "ok",
+            "enum": [
+              "ok",
+              "billed_failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "service",
+          "usd"
+        ],
+        "title": "CostEntry",
+        "type": "object"
+      },
+      "CostsReport": {
+        "properties": {
+          "billing_links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Billing Links",
+            "type": "object"
+          },
+          "budget_eur": {
+            "title": "Budget Eur",
+            "type": "number"
+          },
+          "by_run": {
+            "items": {
+              "$ref": "#/components/schemas/Total"
+            },
+            "title": "By Run",
+            "type": "array"
+          },
+          "by_service": {
+            "items": {
+              "$ref": "#/components/schemas/Total"
+            },
+            "title": "By Service",
+            "type": "array"
+          },
+          "by_step": {
+            "items": {
+              "$ref": "#/components/schemas/Total"
+            },
+            "title": "By Step",
+            "type": "array"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CostEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "entries_usd": {
+            "title": "Entries Usd",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "month_eur": {
+            "title": "Month Eur",
+            "type": "number"
+          },
+          "month_usd": {
+            "title": "Month Usd",
+            "type": "number"
+          },
+          "pricing_version": {
+            "title": "Pricing Version",
+            "type": "string"
+          },
+          "usd_to_eur": {
+            "title": "Usd To Eur",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "month_usd",
+          "month_eur",
+          "budget_eur",
+          "usd_to_eur",
+          "pricing_version",
+          "by_service",
+          "by_run",
+          "by_step",
+          "entries",
+          "entries_usd",
+          "billing_links"
+        ],
+        "title": "CostsReport",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -219,6 +407,17 @@
       "RunSummary": {
         "description": "One line of the run list.",
         "properties": {
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -378,6 +577,39 @@
           }
         },
         "title": "StepSummary",
+        "type": "object"
+      },
+      "Total": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "eur": {
+            "title": "Eur",
+            "type": "number"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "usd",
+          "eur",
+          "calls"
+        ],
+        "title": "Total",
         "type": "object"
       },
       "UpdateInfo": {
@@ -606,6 +838,230 @@
           }
         },
         "summary": "Pick Workdir"
+      }
+    },
+    "/api/costs": {
+      "get": {
+        "operationId": "costs_api_costs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Step"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostsReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Costs"
+      }
+    },
+    "/api/costs.csv": {
+      "get": {
+        "operationId": "costs_csv_api_costs_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Step"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Costs Csv"
       }
     },
     "/api/health": {

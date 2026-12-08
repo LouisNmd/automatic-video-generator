@@ -43,6 +43,8 @@ class RunSummary(BaseModel):
     published: list[PublicationSummary] = Field(default_factory=list)
     #: A task is working on this run right now (``run.lock`` held).
     locked: bool = False
+    #: Sum of the recorded API calls of this run (USD), None when nothing was recorded.
+    cost_usd: float | None = None
     #: Why the run could not be read, if it could not.
     error: str | None = None
 
@@ -61,7 +63,14 @@ def run_folder(output_dir: Path, name: str) -> Path | None:
 
 
 def summarise(run_dir: Path) -> RunSummary:
-    summary = RunSummary(id=run_dir.name, locked=is_locked(run_dir), has_final=(run_dir / rs.FINAL).exists())
+    from .costs_report import run_total
+
+    summary = RunSummary(
+        id=run_dir.name,
+        locked=is_locked(run_dir),
+        has_final=(run_dir / rs.FINAL).exists(),
+        cost_usd=run_total(run_dir),
+    )
     try:
         state = rs.RunState.load(run_dir)
     except (OSError, ValueError) as e:

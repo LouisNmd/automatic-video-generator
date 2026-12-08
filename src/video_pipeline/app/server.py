@@ -22,17 +22,19 @@ import subprocess
 import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, ValidationError
 
 from .. import __version__
 from ..config import Settings, resource_path
 from . import keys as keystore
 from . import store
+from .costs_report import CostsReport, report, to_csv
 from .health import Check, installation_report
 from .runs import RunSummary, list_runs, run_folder
 from .updates import UpdateInfo, check_for_update
@@ -320,6 +322,40 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             status, keychain = {}, Check(id="keychain", label="Trousseau macOS", level="error", detail=str(e))
         checks = installation_report(settings, status, current_workdir())
         return [keychain, *checks] if keychain else checks
+
+    # ------------------------------------------------------------- costs
+
+    def _settings() -> Settings:
+        try:
+            return store.load_settings_for_app()
+        except ValueError:
+            return Settings()
+
+    @app.get("/api/costs", response_model=CostsReport)
+    def costs(
+        start: date | None = None,
+        end: date | None = None,
+        run: str | None = None,
+        service: str | None = None,
+        step: str | None = None,
+    ) -> CostsReport:
+        return report(require_workdir(), _settings(), start=start, end=end, run=run, service=service, step=step)
+
+    @app.get("/api/costs.csv", response_class=PlainTextResponse)
+    def costs_csv(
+        start: date | None = None,
+        end: date | None = None,
+        run: str | None = None,
+        service: str | None = None,
+        step: str | None = None,
+    ) -> PlainTextResponse:
+        settings = _settings()
+        data = report(require_workdir(), settings, start=start, end=end, run=run, service=service, step=step)
+        return PlainTextResponse(
+            "\ufeff" + to_csv(data.entries, settings.pricing.usd_to_eur),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="couts-video-generator.csv"'},
+        )
 
     @app.get("/api/update", response_model=UpdateInfo)
     def update() -> UpdateInfo:

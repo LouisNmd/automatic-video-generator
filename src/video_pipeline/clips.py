@@ -41,7 +41,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from . import events
+from . import costs, events
 from .config import Settings
 from .utils import probe_duration
 from .visuals import CREDITS, load_script
@@ -590,6 +590,7 @@ class ClipGenerator:
                     )
                     logger.warning(f"Scène {i} : tâche {entry.task_id} abandonnée ({reason})")
                 task_id = self.client.create(prompt, keyframes[i], length)
+                costs.record_clip(self.settings, self.client.name, task_id, length, i, output_dir.parent)
                 pending = ClipEntry(
                     key=key, task_id=task_id, provider=self.client.name, requested=length, prompt=prompt
                 )

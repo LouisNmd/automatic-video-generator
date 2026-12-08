@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, json, runFileUrl, type RunSummary } from "../api/client";
 import { StepBadges } from "../components/StepBadges";
-import { PLATFORM_LABELS, formatDate } from "../format";
+import { PLATFORM_LABELS, formatDate, formatUsd } from "../format";
 
 export function RunCard({ run }: { run: RunSummary }) {
   return (
@@ -18,6 +18,7 @@ export function RunCard({ run }: { run: RunSummary }) {
         {run.title && run.topic ? <p className="muted">{run.topic}</p> : null}
         <p className="muted small">
           {formatDate(run.created_at)} · <code>{run.id}</code>
+          {run.cost_usd != null ? <> · coût {formatUsd(run.cost_usd)}</> : null}
           {run.locked ? <span className="pill pill-busy"> tâche en cours</span> : null}
         </p>
         {run.error ? <p className="error">{run.error}</p> : <StepBadges steps={run.steps ?? {}} />}

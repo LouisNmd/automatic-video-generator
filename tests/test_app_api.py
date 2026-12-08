@@ -268,3 +268,66 @@ def test_local_server_starts_on_a_random_port(support: Path) -> None:
         assert requests.get(f"{server.base_url}/api/app", timeout=5).status_code == 401
     finally:
         server.stop()
+
+
+def test_costs_page_totals_by_month_service_run_and_csv(client: tuple[TestClient, AppContext, Path]) -> None:
+    from datetime import date
+
+    from video_pipeline.costs import COSTS, CostEntry
+
+    http, _, tmp_path = client
+    workdir = tmp_path / "w"
+    run = make_run(workdir / "output", "20261201_100000_roi")
+    http.put("/api/app/workdir", json={"path": str(workdir)})
+    today = date.today().isoformat()
+    lines = [
+        CostEntry(
+            at=f"{today}T10:00:00",
+            run=run.name,
+            step="visuals",
+            scene=1,
+            service="gemini",
+            usd=0.067,
+            quantity={"images": 1},
+        ),
+        CostEntry(
+            at=f"{today}T10:05:00",
+            run=run.name,
+            step="clips",
+            scene=1,
+            service="wavespeed",
+            usd=0.4,
+            quantity={"seconds": 5},
+            request_id="task-1",
+        ),
+        CostEntry(at="2020-01-01T10:00:00", run=run.name, step="script", service="claude", usd=0.05),
+    ]
+    (run / COSTS).write_text("".join(e.model_dump_json() + "\n" for e in lines) + "not json\n", encoding="utf-8")
+    (workdir / COSTS).write_text(
+        CostEntry(at=f"{today}T09:00:00", service="claude", step=None, usd=0.01).model_dump_json() + "\n",
+        encoding="utf-8",
+    )
+
+    data = http.get("/api/costs").json()
+    assert data["month_usd"] == pytest.approx(0.477) and data["budget_eur"] == 50
+    assert data["month_eur"] == pytest.approx(0.477 * data["usd_to_eur"], abs=1e-4)
+    services = {t["key"]: t for t in data["by_service"]}
+    assert services["wavespeed"]["usd"] == 0.4 and services["wavespeed"]["label"] == "WaveSpeedAI (MAGI-2)"
+    runs = {t["key"]: t["usd"] for t in data["by_run"]}
+    assert runs[run.name] == pytest.approx(0.517) and runs[""] == pytest.approx(0.01)
+    assert len(data["entries"]) == 4 and data["entries"][0]["at"].endswith("10:05:00")
+
+    only = http.get("/api/costs", params={"service": "gemini", "run": run.name}).json()
+    assert [e["service"] for e in only["entries"]] == ["gemini"] and only["by_step"][0]["key"] == "visuals"
+    old = http.get("/api/costs", params={"end": "2021-01-01"}).json()
+    assert [e["service"] for e in old["entries"]] == ["claude"]
+    outside = http.get("/api/costs", params={"run": ""}).json()
+    assert len(outside["entries"]) == 1
+
+    assert http.get("/api/runs").json()[0]["cost_usd"] == pytest.approx(0.517)
+
+    csv = http.get("/api/costs.csv", params={"service": "wavespeed"})
+    assert csv.status_code == 200 and "attachment" in csv.headers["content-disposition"]
+    rows = csv.text.lstrip("﻿").splitlines()
+    assert rows[0].startswith("date;run;étape") and len(rows) == 2
+    assert ";0,4;" in rows[1] and "seconds=5" in rows[1] and "task-1" in rows[1]

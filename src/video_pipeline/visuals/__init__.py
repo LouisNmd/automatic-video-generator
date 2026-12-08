@@ -28,7 +28,7 @@ from typing import Any
 from loguru import logger
 from pydantic import ValidationError
 
-from .. import events
+from .. import costs, events
 from ..config import Settings, resource_path
 from ..script_models import Script
 from .ai_image import GeminiImageGenerator
@@ -197,7 +197,8 @@ class KeyframeGenerator:
             prompt, key = jobs[name]
             events.scene("visuals", name, "started")
             stem = f"{folder}/{name}" if folder else f"scene_{int(name):02d}"
-            final = self._draw(prompt, output_dir / f"{stem}.png", refs(name))
+            with costs.scene(name if folder else int(name)):
+                final = self._draw(prompt, output_dir / f"{stem}.png", refs(name))
             return ImageEntry(
                 key=key, file=final.relative_to(output_dir).as_posix(), sha256=sha256(final), prompt=prompt
             )
