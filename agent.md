@@ -70,7 +70,7 @@ Modules principaux :
 - Publication, comptes, voix, réglages : `app/publication.py` (aperçu : légende complète, plateformes, avertissements ; `POST /api/runs/{run}/publish` exige `confirmed`, sinon 428), `app/accounts.py` (fichier client YouTube et jetons OAuth dans `~/Library/Application Support/Video Generator/secrets/`, passé au worker par `VIDEO_GEN_SECRETS` ; rappel du jeton Instagram), voix (`/api/voices`, test confirmé en tâche worker), `app/settings_form.py` (formulaire généré depuis le schéma JSON de `Settings`, libellés français, champs secrets et dossiers exclus).
 - `app/runs.py`, `app/health.py`, `app/updates.py`, `app/costs_report.py` : liste des runs (avec leur coût), état de l'installation, dernière Release GitHub, page Coûts (mois / budget, par service, par run, par étape, liste filtrable, CSV).
 - `frontend/` : React + TypeScript + Vite, tests Vitest. Types de l'API **générés** depuis l'OpenAPI de FastAPI (`npm run gen:openapi && npm run gen:types`) ; la CI échoue s'ils sont périmés. Textes en français.
-- `packaging/` : spécification PyInstaller (sans `.env` ni `settings.yaml`), point d'entrée, test de fumée, licences tierces. Workflow `release.yml` sur `macos-15-intel`.
+- `packaging/` : spécification PyInstaller (sans `.env` ni `settings.yaml`), point d'entrée, test de fumée, licences tierces. Workflow `release.yml` sur `macos-15-intel`. **L'app doit s'ouvrir sous macOS 12 Monterey** (le Mac de Louis ne peut pas aller plus loin) : `LSMinimumSystemVersion` 12.0, et le test de fumée échoue si un binaire embarqué exige un macOS plus récent ; le front vise Safari 15 (`frontend/src/compat.test.ts`).
 
 ## Règles de développement
 

@@ -1,3 +1,6 @@
+/* The app must render in Safari 15's WebKit (macOS 12 Monterey): no colour-mixing function,
+   parent selector, container query, layer or nesting (see compat.test.ts). The rgba() values below
+   equal the --ok / --warn / --err colours with transparency. */
 :root {
   color-scheme: light dark;
   --bg: #f6f6f4;
@@ -65,10 +68,10 @@ input { font: inherit; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px 
 .run-body p { margin: 0.2rem 0; }
 .steps { list-style: none; padding: 0; margin: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .step { font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.step-done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.step-done { color: var(--ok); border-color: rgba(21, 128, 61, 0.4); }
 .step-failed { color: white; background: var(--err); border-color: var(--err); }
 .pill { display: inline-block; font-size: 0.78rem; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); margin-right: 0.3rem; }
-.pill-ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.pill-ok { color: var(--ok); border-color: rgba(21, 128, 61, 0.4); }
 .pill-error { color: var(--err); border-color: var(--err); }
 .pill-busy { color: var(--warn); border-color: var(--warn); }
 .keys { width: 100%; border-collapse: collapse; }
@@ -83,8 +86,8 @@ input { font: inherit; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px 
 .big { font-size: 1.6rem; font-weight: 600; margin: 0.2rem 0 0.6rem; }
 .gauge { position: relative; height: 24px; border-radius: 6px; background: var(--line); overflow: hidden; margin-bottom: 0.8rem; }
 .gauge-bar { height: 100%; }
-.gauge-ok { background: color-mix(in srgb, var(--ok) 55%, transparent); }
-.gauge-near { background: color-mix(in srgb, var(--warn) 65%, transparent); }
+.gauge-ok { background: rgba(21, 128, 61, 0.55); }
+.gauge-near { background: rgba(180, 83, 9, 0.65); }
 .gauge-over { background: var(--err); }
 .gauge span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.82rem; font-weight: 600; }
 .totals, .calls { width: 100%; border-collapse: collapse; }
@@ -104,8 +107,8 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .checklist li { padding: 0.2rem 0; }
 .claims { list-style: none; padding: 0; }
 .claim { padding: 0.5rem 0.6rem; border-left: 3px solid var(--line); margin: 0.4rem 0; }
-.claim-false { border-color: var(--err); background: color-mix(in srgb, var(--err) 7%, transparent); }
-.claim-doubtful { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.claim-false { border-color: var(--err); background: rgba(185, 28, 28, 0.07); }
+.claim-doubtful { border-color: var(--warn); background: rgba(180, 83, 9, 0.07); }
 .claim-confirmed { border-color: var(--ok); }
 .voice audio { width: 100%; }
 .karaoke { line-height: 1.9; font-size: 1.05rem; }
@@ -139,7 +142,7 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .actions.end { justify-content: flex-end; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .actions-bar .actions { margin-bottom: 0.3rem; }
-.notice { background: color-mix(in srgb, var(--ok) 10%, transparent); padding: 0.4rem 0.6rem; border-radius: 6px; }
+.notice { background: rgba(21, 128, 61, 0.1); padding: 0.4rem 0.6rem; border-radius: 6px; }
 .ok { color: var(--ok); }
 .job-running { border-color: var(--accent); }
 .job-failed { border-color: var(--err); }
@@ -149,8 +152,8 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .jstep-failed { color: var(--err); }
 .scene-dots { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; margin-left: 0.5rem; }
 .dot { font-size: 0.7rem; min-width: 1.4rem; text-align: center; border-radius: 4px; padding: 0 0.2rem; background: var(--line); }
-.dot-done, .dot-reused { background: color-mix(in srgb, var(--ok) 30%, transparent); }
-.dot-started, .dot-created, .dot-pending, .dot-resumed { background: color-mix(in srgb, var(--warn) 35%, transparent); }
+.dot-done, .dot-reused { background: rgba(21, 128, 61, 0.3); }
+.dot-started, .dot-created, .dot-pending, .dot-resumed { background: rgba(180, 83, 9, 0.35); }
 .dot-failed { background: var(--err); color: white; }
 .log { max-height: 280px; overflow: auto; font-size: 0.75rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
 .editor { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.5rem; padding: 0.6rem; border: 1px dashed var(--line); border-radius: 8px; }

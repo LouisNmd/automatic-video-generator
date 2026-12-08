@@ -2,6 +2,8 @@
 
     python packaging/smoke_test.py "dist/Video Generator.app"
 
+0. No binary in the bundle needs a newer macOS than LSMinimumSystemVersion (12.0: Louis's Mac
+   runs macOS 12 Monterey).
 1. The bundle holds neither .env nor settings.yaml, and holds ffmpeg/ffprobe (with libass).
 2. The server starts headless and answers /api/health; /api/app needs the token.
 3. The worker mode of the same executable answers ``status --json`` on an example run.
@@ -11,6 +13,8 @@ from __future__ import annotations
 
 import json
 import os
+import plistlib
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,10 +29,75 @@ def fail(message: str) -> None:
     sys.exit(1)
 
 
+LC_VERSION_MIN_MACOSX = 0x24
+LC_BUILD_VERSION = 0x32
+FAT_MAGICS = {0xCAFEBABE: False, 0xCAFEBABF: True}  # universal binaries (32- / 64-bit offsets), big endian
+CPU_TYPE_X86_64 = 0x01000007
+
+
+def _version(packed: int) -> tuple[int, int]:
+    return packed >> 16, (packed >> 8) & 0xFF
+
+
+def _slice_min_macos(data: bytes, offset: int) -> tuple[int, int] | None:
+    """Minimum macOS of one thin Mach-O slice (64-bit little endian), from its load commands."""
+    if data[offset : offset + 4] != b"\xcf\xfa\xed\xfe":
+        return None
+    ncmds = struct.unpack_from("<I", data, offset + 16)[0]
+    pos = offset + 32
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, pos)
+        if cmd == LC_BUILD_VERSION:
+            return _version(struct.unpack_from("<I", data, pos + 12)[0])
+        if cmd == LC_VERSION_MIN_MACOSX:
+            return _version(struct.unpack_from("<I", data, pos + 8)[0])
+        pos += size
+    return None
+
+
+def min_macos(path: Path) -> tuple[int, int] | None:
+    """Minimum macOS a Mach-O file needs on Intel (its x86_64 slice), or None if it is not Mach-O."""
+    with path.open("rb") as f:
+        data = f.read()
+    if len(data) < 32:
+        return None
+    magic = struct.unpack_from(">I", data, 0)[0]
+    if magic in FAT_MAGICS:
+        wide = FAT_MAGICS[magic]
+        count = struct.unpack_from(">I", data, 4)[0]
+        entry = 32 if wide else 20
+        for i in range(count):
+            base = 8 + i * entry
+            cputype = struct.unpack_from(">I", data, base)[0]
+            offset = struct.unpack_from(">Q" if wide else ">I", data, base + 8)[0]
+            if cputype == CPU_TYPE_X86_64:
+                return _slice_min_macos(data, offset)
+        return None
+    return _slice_min_macos(data, 0)
+
+
+def check_min_macos(app: Path) -> None:
+    """Fail if a bundled binary needs a newer macOS than the one the app declares."""
+    plist = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    declared = tuple(int(x) for x in plist["LSMinimumSystemVersion"].split(".")[:2])
+    if declared > (12, 0):
+        fail(f"LSMinimumSystemVersion {plist['LSMinimumSystemVersion']} : l'app doit s'ouvrir sous macOS 12")
+    too_new = []
+    for path in app.rglob("*"):
+        if path.is_file() and not path.is_symlink():
+            needed = min_macos(path)
+            if needed is not None and needed > declared:
+                too_new.append(f"{path.relative_to(app)} (macOS {needed[0]}.{needed[1]})")
+    if too_new:
+        fail("binaires qui exigent un macOS plus récent que l'app : " + ", ".join(sorted(too_new)[:20]))
+    print(f"OK : aucun binaire n'exige plus que macOS {declared[0]}.{declared[1]}")
+
+
 def main(app: Path) -> None:
     executable = app / "Contents" / "MacOS" / "Video Generator"
     if not executable.is_file():
         fail(f"exécutable introuvable : {executable}")
+    check_min_macos(app)
 
     forbidden = [p for p in app.rglob("*") if p.name in (".env", "settings.yaml")]
     if forbidden:

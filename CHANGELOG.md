@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **L'app s'ouvre sous macOS 12 Monterey** (elle exigeait macOS 13 sans raison technique). Tous ses composants (Python python.org, paquets compilés, ffmpeg evermeet.cx) fonctionnent dès macOS 12 ou avant ; la construction échoue désormais si un binaire embarqué exige un macOS plus récent que celui annoncé. Le front vise le WebKit de Safari 15 (couleurs `color-mix()` remplacées par leurs équivalents `rgba()`). README : ouverture de l'app selon la version de macOS.
+
 ## 0.3.0 — décembre 2026
 
 Première version de l'**application Mac** `Video Generator.app` (Mac Intel), qui remplace le terminal au quotidien.
