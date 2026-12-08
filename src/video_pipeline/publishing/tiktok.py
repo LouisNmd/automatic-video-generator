@@ -20,7 +20,7 @@ from typing import Any
 import requests
 from loguru import logger
 
-from ..config import Settings, project_path
+from ..config import Settings, data_path
 from .base import PostContent
 
 AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/"
@@ -54,7 +54,7 @@ class TikTokPublisher:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.token_path = project_path(settings.publish.secrets_dir) / "tiktok_token.json"
+        self.token_path = data_path(settings.publish.secrets_dir) / "tiktok_token.json"
 
     @property
     def redirect_uri(self) -> str:

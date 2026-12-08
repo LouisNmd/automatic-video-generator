@@ -5,14 +5,20 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
 
+from . import events
 from .config import Settings, load_settings
 from .pipeline import REGENERABLE, Pipeline
 from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
+
+#: Commands that change a run (they take its lock and need ffmpeg).
+RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "publish")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -68,6 +74,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
+
+    wk = sub.add_parser(
+        "worker",
+        help="Mode machine (utilisé par l'application) : une ligne JSON par événement sur la sortie standard",
+    )
+    wk.add_argument(
+        "--settings-json",
+        type=Path,
+        help="Réglages de l'application (JSON) ; .env et settings.yaml ne sont alors jamais lus",
+    )
+    wk.add_argument("args", nargs=argparse.REMAINDER, help="Commande et arguments, comme pour video-gen")
 
     sub.add_parser("check", help="Vérifier la configuration : fichier .env lu, clés trouvées")
 
@@ -88,54 +106,79 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
+    if args.command == "worker":
+        from .worker import run_worker
+
+        sys.exit(run_worker(args.args, args.settings_json))
     settings = load_settings()
     setup_logging(settings.log_level)
-
     try:
-        if args.command == "suggest":
-            _suggest(settings, args)
-            return
-        if args.command == "check":
-            from .check import run
-
-            print(run())
-            return
-        if args.command == "voices":
-            _voices(settings, args)
-            return
-
-        from .check import FFMPEG_HELP, missing_tools
-
-        if args.command in ("generate", "resume", "regenerate", "pick", "assemble", "publish") and missing_tools():
-            raise RuntimeError(FFMPEG_HELP)
-        pipeline = Pipeline(settings)
-        if args.command == "generate":
-            pipeline.generate_assets(args.topic)
-        elif args.command == "resume":
-            pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck)
-        elif args.command == "regenerate":
-            if args.step == "script" and args.scenes:
-                raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
-            pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
-        elif args.command == "animate":
-            pipeline.animate(args.run_dir, accept_factcheck=args.accept_factcheck)
-        elif args.command == "assemble":
-            pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
-        elif args.command == "publish":
-            platforms = args.platforms or settings.publish.platforms
-            if "youtube" in platforms and settings.publish.youtube.privacy == "private":
-                logger.warning(
-                    "YouTube : la vidéo sera privée. Sans audit de votre projet API, elle restera verrouillée "
-                    "en privé (voir README, section Publication)."
-                )
-            pipeline.publish(args.run_dir, platforms, (lambda *_: True) if args.yes else _confirm, force=args.force)
-        elif args.command == "auth":
-            get_publisher(args.platform, settings).authorize()
-        elif args.command == "status":
-            print(pipeline.status(args.run_dir))
+        result = run_command(args, settings, confirm=_confirm)
+        if args.command == "status":
+            print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result)
+        elif args.command == "check":
+            print(result)
     except Exception as e:
         logger.opt(exception=settings.log_level.upper() == "DEBUG").error(f"Échec : {e}")
         sys.exit(1)
+
+
+def run_command(
+    args: argparse.Namespace,
+    settings: Settings,
+    confirm: Callable[[PostContent, list[str]], bool],
+    on_event: events.Listener | None = None,
+) -> Any:
+    """Run one parsed command and return its result as data (shared by the CLI and the worker).
+
+    Returns:
+        the run folder for the run commands, the themes for ``suggest``, the
+        status (text, or a dict with ``--json``), the report of ``check``…
+    """
+    if args.command == "suggest":
+        return _suggest(settings, args)
+    if args.command == "check":
+        from .check import run
+
+        return run()
+    if args.command == "voices":
+        _voices(settings, args)
+        return None
+
+    from .tools import FFMPEG_HELP, missing_tools
+
+    if args.command in RUN_COMMANDS and missing_tools():
+        raise RuntimeError(FFMPEG_HELP)
+    pipeline = Pipeline(settings, on_event=on_event)
+    if args.command == "generate":
+        return pipeline.generate_assets(args.topic)
+    if args.command == "resume":
+        return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck)
+    if args.command == "regenerate":
+        if args.step == "script" and args.scenes:
+            raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
+        return pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
+    if args.command == "animate":
+        return pipeline.animate(args.run_dir, accept_factcheck=args.accept_factcheck)
+    if args.command == "assemble":
+        return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
+    if args.command == "publish":
+        platforms = args.platforms or settings.publish.platforms
+        if "youtube" in platforms and settings.publish.youtube.privacy == "private":
+            logger.warning(
+                "YouTube : la vidéo sera privée. Sans audit de votre projet API, elle restera verrouillée "
+                "en privé (voir README, section Publication)."
+            )
+        results = pipeline.publish(
+            args.run_dir, platforms, (lambda *_: True) if args.yes else confirm, force=args.force
+        )
+        return {platform: publication.model_dump() for platform, publication in results.items()}
+    if args.command == "auth":
+        get_publisher(args.platform, settings).authorize()
+        return None
+    if args.command == "status":
+        return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
+    raise ValueError(f"Commande inconnue : {args.command}")
 
 
 def _confirm(content: PostContent, platforms: list[str]) -> bool:
@@ -172,18 +215,19 @@ def _voices(settings: Settings, args: argparse.Namespace) -> None:
     print("Écoutez les extraits, ajoutez une voix avec --add, testez-la avec --test, puis mettez son ID dans .env.")
 
 
-def _suggest(settings: Settings, args: argparse.Namespace) -> None:
+def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
     from .theme_suggester import ThemeSuggester
 
     themes = ThemeSuggester(settings).suggest(count=args.count, seed=args.seed)
     if args.json:
         print(json.dumps({"themes": themes}, ensure_ascii=False, indent=2))
-        return
+        return {"themes": themes}
     print(f"\n{len(themes)} thèmes suggérés :\n")
     for i, t in enumerate(themes, 1):
         print(f"{i}. {t.get('title', 'Sans titre')}")
         print(f"   Hook  : {t.get('hook', '')}")
         print(f"   Angle : {t.get('angle', '')}\n")
+    return {"themes": themes}
 
 
 if __name__ == "__main__":

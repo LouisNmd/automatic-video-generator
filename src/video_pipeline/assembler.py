@@ -8,7 +8,8 @@ from pathlib import Path
 
 from loguru import logger
 
-from .config import Settings, project_path
+from .config import Settings, resource_path
+from .tools import ffmpeg, ffprobe
 from .utils import escape_filter_path, probe_duration
 
 
@@ -86,7 +87,7 @@ class Assembler:
         has_music = music_path is not None and music_path.exists()
         clip_durations = clip_durations or [None] * len(visuals)
 
-        cmd = ["ffmpeg", "-y", "-i", str(voice_path)]
+        cmd = [ffmpeg(), "-y", "-i", str(voice_path)]
         for visual, duration, clip_duration in zip(visuals, durations, clip_durations, strict=True):
             if clip_duration is not None:
                 cmd += ["-i", str(visual)]
@@ -153,7 +154,7 @@ class Assembler:
         """Render ``source`` once at the canvas size, so the video graph stays light."""
         probe = subprocess.run(
             [
-                "ffprobe",
+                ffprobe(),
                 "-v",
                 "error",
                 "-select_streams",
@@ -171,7 +172,7 @@ class Assembler:
         stream = json.loads(probe.stdout)["streams"][0]
         subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg(),
                 "-v",
                 "error",
                 "-y",
@@ -249,7 +250,7 @@ class Assembler:
         filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
 
         subtitles = f"ass=filename={escape_filter_path(captions_path)}"
-        fonts_dir = project_path(self.settings.captions.fonts_dir)
+        fonts_dir = resource_path(self.settings.captions.fonts_dir)
         if fonts_dir.is_dir():
             subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
         filters.append(f"[base]{subtitles}[vout]")

@@ -1,8 +1,27 @@
-"""Configuration loader for the video pipeline."""
+"""Configuration loader for the video pipeline.
+
+Two kinds of files are kept apart, so the engine can run from the repository
+(CLI) as well as from the packaged Mac app:
+
+- **resources**, shipped with the code and read-only in the app: prompts,
+  fonts, default settings (:func:`resource_path`);
+- **data**, the user's working folder: runs, logs, music, OAuth tokens
+  (:func:`data_path`).
+
+From the repository both are the repository root, so nothing changes for the
+CLI. Every location is computed when it is needed (functions, not constants
+read at import), so the app can switch working folders.
+
+**App mode** (``VIDEO_GEN_APP=1``, a frozen app, or ``--settings-json``):
+settings come only from a JSON file written by the app and API keys only from
+the process environment; ``.env`` and ``config/settings.yaml`` are never read.
+"""
 
 from __future__ import annotations
 
+import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -10,9 +29,21 @@ import yaml
 from dotenv import dotenv_values
 from pydantic import BaseModel, Field
 
+SETTINGS_FILE = "config/settings.yaml"
+
 
 def _is_project(folder: Path) -> bool:
     return (folder / "config" / "settings.yaml").exists()
+
+
+def is_frozen() -> bool:
+    """True inside the packaged app (PyInstaller)."""
+    return bool(getattr(sys, "frozen", False))
+
+
+def app_mode() -> bool:
+    """True when the engine is driven by the app: no ``.env`` nor ``settings.yaml`` is ever read."""
+    return is_frozen() or os.getenv("VIDEO_GEN_APP", "").strip().lower() in ("1", "true", "yes")
 
 
 def find_project_root(cwd: Path | None = None) -> Path:
@@ -27,15 +58,54 @@ def find_project_root(cwd: Path | None = None) -> Path:
     return next((folder for folder in (cwd, *cwd.parents) if _is_project(folder)), code_root)
 
 
-PROJECT_ROOT = find_project_root()
-#: ``.env`` file actually read by :func:`load_settings` (None if none was found).
+def resource_root() -> Path:
+    """Folder of the files shipped with the code (prompts, fonts, default settings).
+
+    In the frozen app, PyInstaller unpacks them in ``sys._MEIPASS``
+    (``Contents/Resources`` of the ``.app``); from the repository, the repository root.
+    """
+    bundled = getattr(sys, "_MEIPASS", None)
+    if is_frozen() and bundled:
+        return Path(bundled)
+    return find_project_root()
+
+
+def data_root() -> Path:
+    """The user's working folder: ``VIDEO_GEN_DATA``, else ``VIDEO_GEN_ROOT``, else the repository root.
+
+    The frozen app always sets ``VIDEO_GEN_DATA``; without it, it falls back
+    to ``~/Documents/Video Generator`` rather than its own read-only bundle.
+    """
+    if os.getenv("VIDEO_GEN_DATA", "").strip():
+        return Path(os.environ["VIDEO_GEN_DATA"].strip()).expanduser()
+    if is_frozen() and not os.getenv("VIDEO_GEN_ROOT"):
+        return Path.home() / "Documents" / "Video Generator"
+    return find_project_root()
+
+
+def resource_path(path: str | Path) -> Path:
+    """Resolve ``path`` against :func:`resource_root` unless it is already absolute."""
+    path = Path(path).expanduser()
+    return path if path.is_absolute() else resource_root() / path
+
+
+def data_path(path: str | Path) -> Path:
+    """Resolve ``path`` against :func:`data_root` unless it is already absolute."""
+    path = Path(path).expanduser()
+    return path if path.is_absolute() else data_root() / path
+
+
+#: ``.env`` file read by the last :func:`load_settings` call (None if none was found, or in app mode).
 ENV_FILE: Path | None = None
+#: Values this process put in the environment from ``.env`` (so a later reload can refresh them).
+_LOADED_FROM_FILE: dict[str, str] = {}
 
 
-def find_env_file(root: Path, cwd: Path | None = None) -> Path | None:
-    """``.env`` of the project root, else of the current folder or one of its parents."""
+def find_env_file(root: Path, cwd: Path | None = None, data: Path | None = None) -> Path | None:
+    """``.env`` of the data folder, then of the project root, then of the current folder or one of its parents."""
     cwd = cwd or Path.cwd()
-    return next((folder / ".env" for folder in (root, cwd, *cwd.parents) if (folder / ".env").is_file()), None)
+    folders = [*([data] if data is not None else []), root, cwd, *cwd.parents]
+    return next((folder / ".env" for folder in folders if (folder / ".env").is_file()), None)
 
 
 def load_env_file(path: Path | None) -> None:
@@ -43,27 +113,30 @@ def load_env_file(path: Path | None) -> None:
 
     A variable already set in the terminal wins, unless it is empty: an empty
     ``export ELEVENLABS_API_KEY=`` must not hide the key written in ``.env``.
+    A value this function set earlier is refreshed (or removed) on the next
+    call, so editing ``.env`` takes effect without restarting the process.
     """
-    if path is None:
-        return
-    for key, value in dotenv_values(path).items():
-        if value and not os.environ.get(key, "").strip():
+    values = {k: v for k, v in (dotenv_values(path) if path is not None else {}).items() if v}
+    for key, previous in list(_LOADED_FROM_FILE.items()):
+        if os.environ.get(key) == previous and key not in values:
+            del os.environ[key]
+            del _LOADED_FROM_FILE[key]
+    for key, value in values.items():
+        current = os.environ.get(key, "")
+        if not current.strip() or current == _LOADED_FROM_FILE.get(key):
             os.environ[key] = value
+            _LOADED_FROM_FILE[key] = value
 
 
 def missing_setting(name: str) -> str:
-    """Error message for a required variable that is not set, saying which ``.env`` was read."""
+    """Error message for a required variable that is not set, saying where it should be."""
+    if app_mode():
+        return f"{name} manquant : saisissez la clé dans Réglages › Clés API de l'application"
     if ENV_FILE is None:
-        where = f"aucun fichier .env trouvé dans {PROJECT_ROOT} ni dans le dossier courant"
+        where = f"aucun fichier .env trouvé dans {data_root()} ni dans le dossier courant"
     else:
         where = f"absente ou vide dans {ENV_FILE}"
     return f"{name} manquant : {where} (vérifiez avec video-gen check)"
-
-
-def project_path(path: str | Path) -> Path:
-    """Resolve ``path`` against the project root unless it is already absolute."""
-    path = Path(path).expanduser()
-    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 def _env(name: str, default: str = "") -> Any:
@@ -296,21 +369,78 @@ class Settings(BaseModel):
     log_level: str = _env("LOG_LEVEL", "INFO")
 
 
-def load_settings(config_path: str | Path = "config/settings.yaml") -> Settings:
-    """Load settings from ``.env``, environment variables and the YAML file.
+#: Settings fields that hold secrets: read from the environment only, never from or to a settings file.
+SECRET_FIELDS = (
+    "anthropic_api_key",
+    "elevenlabs_api_key",
+    "gemini_api_key",
+    "sand_api_key",
+    "wavespeed_api_key",
+    "tiktok_client_key",
+    "tiktok_client_secret",
+    "instagram_access_token",
+)
 
-    Relative paths (config, .env, output, assets) are resolved against the
-    project root, so commands work from any directory.
+
+def _resolve_dirs(settings: Settings) -> Settings:
+    settings.output_dir = data_path(settings.output_dir)
+    settings.temp_dir = data_path(settings.temp_dir)
+    return settings
+
+
+def load_settings(config_path: str | Path | None = None, settings_json: str | Path | None = None) -> Settings:
+    """Load the settings, again on every call (nothing is cached between two calls).
+
+    CLI mode: ``.env`` (data folder, then project root, then current folder),
+    environment variables, then ``config/settings.yaml`` of the data folder,
+    else the default one shipped with the code.
+
+    App mode (see :func:`app_mode`) or ``settings_json`` given: only the JSON
+    file and the environment; see :func:`load_app_settings`.
+
+    Relative paths (output, temp) are resolved against the data folder.
     """
+    if settings_json is not None or app_mode():
+        path = settings_json or os.getenv("VIDEO_GEN_SETTINGS_JSON", "").strip() or None
+        return load_app_settings(path)
     global ENV_FILE
-    ENV_FILE = find_env_file(PROJECT_ROOT)
+    ENV_FILE = find_env_file(find_project_root(), data=data_root())
     load_env_file(ENV_FILE)
-    path = project_path(config_path)
+    if config_path is None:
+        user = data_path(SETTINGS_FILE)
+        path = user if user.exists() else resource_path(SETTINGS_FILE)
+    else:
+        path = data_path(config_path)
     data: dict[str, Any] = {}
     if path.exists():
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
-    settings = Settings(**data)
-    settings.output_dir = project_path(settings.output_dir)
-    settings.temp_dir = project_path(settings.temp_dir)
-    return settings
+    return _resolve_dirs(Settings(**data))
+
+
+def load_app_settings(path: str | Path | None = None) -> Settings:
+    """Settings of the app: a JSON file validated by :class:`Settings`, keys from the environment only.
+
+    ``.env`` and ``config/settings.yaml`` are never read, even when present in
+    the working folder. Secret fields found in the JSON are ignored: the app
+    passes keys to the worker through its environment, never through a file.
+
+    Raises:
+        ValueError: if the file is not valid JSON or does not match the settings model.
+    """
+    global ENV_FILE
+    ENV_FILE = None
+    data: dict[str, Any] = {}
+    if path is not None and Path(path).exists():
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8")) or {}
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Réglages illisibles ({path}) : {e}") from e
+    for name in SECRET_FIELDS:
+        data.pop(name, None)
+    return _resolve_dirs(Settings.model_validate(data))
+
+
+def settings_to_json(settings: Settings) -> dict[str, Any]:
+    """What the app may store in ``settings.json``: everything but the secrets."""
+    return settings.model_dump(mode="json", exclude=set(SECRET_FIELDS))

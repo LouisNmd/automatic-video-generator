@@ -21,19 +21,17 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 ## Prérequis
 
 - Python 3.10+
-- FFmpeg (avec libass) installé et dans le PATH — sur macOS : `brew install ffmpeg` (installez d'abord [Homebrew](https://brew.sh) si besoin). `ffmpeg` et `ffprobe` sont tous deux nécessaires ; `video-gen check` vérifie leur présence
+- FFmpeg avec libass : `ffmpeg` **et** `ffprobe` sont tous deux nécessaires ; `video-gen check` vérifie leur présence et libass (voir ci-dessous, sans Homebrew)
 - Mac Intel : rien à faire, la version de `cryptography` est bloquée à 48.x (la dernière livrée précompilée pour Intel). Sur un Mac Apple Silicon, vérifiez que Python tourne en natif : `python3 -c "import platform; print(platform.machine())"` doit afficher `arm64`
 - Clés API (voir .env.example)
 
+**FFmpeg sur Mac Intel (sans Homebrew, qui ne prend plus en charge les Mac Intel)** : téléchargez les versions statiques Intel de `ffmpeg` et de `ffprobe` sur [evermeet.cx/ffmpeg](https://evermeet.cx/ffmpeg/) (fichiers `.zip`, compilées avec libass), décompressez-les et placez les deux fichiers **à côté de la commande `video-gen`**, c'est-à-dire dans le dossier `bin/` de votre environnement Python (`.venv/bin/`). Le pipeline les y trouve même sans `PATH`. Ailleurs, indiquez leur chemin dans `FFMPEG_PATH` et `FFPROBE_PATH` (fichier ou dossier). Au premier lancement, macOS peut bloquer ces binaires téléchargés : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+
+Ordre de recherche : `FFMPEG_PATH` / `FFPROBE_PATH`, binaires fournis avec l'application Mac, binaires à côté de `video-gen` (ou de Python), puis le `PATH`.
+
 ```bash
-# Installation FFmpeg (exemples)
-# Ubuntu/Debian
+# Ubuntu/Debian (CI, développement)
 sudo apt update && sudo apt install ffmpeg
-
-# macOS
-brew install ffmpeg
-
-# Windows : télécharger depuis https://ffmpeg.org et ajouter au PATH
 ```
 
 ## Installation
@@ -66,6 +64,10 @@ Copiez `.env.example` vers `.env`, remplissez-le, puis vérifiez avec `video-gen
 | `WAVESPEED_API_KEY` | Clé WaveSpeedAI ([clés](https://wavespeed.ai/accesskey)), facturée à la seconde de vidéo ; elle ne fonctionne qu'après une première recharge | Oui pour les clips avec `clips.provider: wavespeed` (défaut), sinon `clips.enabled: false` |
 | `SAND_API_KEY` | Clé de la plateforme Sand AI ([console](https://platform.sand.ai/)) ; recharges pas encore ouvertes en décembre 2026 | Seulement avec `clips.provider: sandai` |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
+| `VIDEO_GEN_DATA` | Dossier de travail (runs `output/`, `logs/`, musique, jetons `secrets/`, `.env` et `config/settings.yaml` personnels). Défaut : la racine du dépôt | Non |
+| `FFMPEG_PATH` / `FFPROBE_PATH` | Chemin de `ffmpeg` / `ffprobe` (fichier ou dossier) s'ils ne sont ni à côté de `video-gen` ni dans le `PATH` | Non |
+
+**Ressources et données.** Les fichiers fournis avec le code (prompts, polices, `config/settings.yaml` par défaut) restent dans le dépôt ; les données (runs, journaux, musique de fond, jetons de publication) vont dans le dossier de travail (`VIDEO_GEN_DATA`, la racine du dépôt par défaut : rien ne change si vous ne définissez pas cette variable). Un `config/settings.yaml` ou un `.env` placé dans le dossier de travail est prioritaire. `.env` et `settings.yaml` sont relus à chaque commande.
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
 
@@ -201,7 +203,8 @@ video-gen regenerate output/<run> factcheck           # relancer la vérificatio
 ```
 
 - **Après une erreur** (quota, réseau…) : corrigez puis `video-gen resume output/<run>`. Ce qui a déjà réussi est réutilisé.
-- **Voir l'état d'un run** : `video-gen status output/<run>`.
+- **Voir l'état d'un run** : `video-gen status output/<run>` (`--json` pour l'état complet : étapes, publications, liste de validation, coût estimé des clips).
+- **Un run à la fois** : chaque commande qui modifie un run (`generate`, `resume`, `regenerate`, `animate`, `assemble`, `publish`) prend un verrou (`run.lock` dans le dossier du run). Une deuxième commande lancée sur le même run pendant ce temps s'arrête aussitôt (« Ce run est déjà en cours de traitement ») : aucune tâche payante n'est créée deux fois. Le verrou est libéré à la fin de la commande, même après une erreur ou un arrêt brutal.
 
 ### 3. Assembler la vidéo finale
 
@@ -297,6 +300,9 @@ Voir `.env.example`.
 ```bash
 # Lancer avec logs détaillés
 LOG_LEVEL=DEBUG video-gen generate "test"
+
+# Mode machine (utilisé par l'application Mac) : une ligne JSON par événement sur la sortie standard
+video-gen worker --settings-json reglages.json generate "sujet"
 
 # Vérifications (aussi lancées par la CI GitHub Actions sur chaque PR)
 ruff check . && ruff format --check .

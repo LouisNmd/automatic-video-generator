@@ -50,7 +50,13 @@ Modules principaux :
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)
 - `run_state` : `manifest.json`, état de chaque étape d'un run
 - `publishing` : un module par plateforme + construction de la légende
-- `main` : CLI
+- `main` : CLI (`run_command` partagé avec le worker)
+- `config` : réglages (`Settings`) et emplacements : `resource_path()` (fichiers fournis avec le code : prompts, polices, réglages par défaut ; dans l'app, `sys._MEIPASS`) et `data_path()` (dossier de travail : `VIDEO_GEN_DATA`, sinon `VIDEO_GEN_ROOT`, sinon la racine du dépôt). Mode application (`VIDEO_GEN_APP=1`, app gelée ou `--settings-json`) : réglages lus dans un JSON, clés dans l'environnement seulement, jamais de `.env` ni de `settings.yaml`
+- `tools` : le seul endroit qui sait où sont `ffmpeg` et `ffprobe` (`FFMPEG_PATH`/`FFPROBE_PATH`, binaires de l'app, à côté de `video-gen`, puis `PATH`)
+- `run_lock` : verrou `run.lock` (flock non bloquant) pris par chaque commande qui modifie un run
+- `events` : événements de progression (étapes, scènes, clips, publication), sans effet sans écouteur
+- `review` : liste de validation et coût estimé des clips, en données (CLI et app)
+- `worker` : `video-gen worker` : mêmes commandes, une ligne JSON par événement, événement final `result` ou `error`
 
 ## Règles de développement
 
@@ -58,7 +64,8 @@ Modules principaux :
 - Docstrings Google style
 - Logs structurés (logging)
 - Gestion d’erreurs explicite + retries
-- Configuration uniquement via .env + config.yaml
+- Configuration via .env + config/settings.yaml (CLI) ou settings.json + variables d'environnement (application) ; jamais de chemin calculé à l'import
+- ffmpeg/ffprobe uniquement via `tools.ffmpeg()` / `tools.ffprobe()`, jamais par leur nom
 - Pas de secrets en dur
 - Tests manuels avant chaque étape critique
 - Extensibilité : chaque module doit pouvoir être remplacé facilement
