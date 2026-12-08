@@ -7,12 +7,57 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from pydantic import BaseModel, Field
 
-#: Repository root (``src/video_pipeline/config.py`` → two levels up).
-#: Override with VIDEO_GEN_ROOT if the package is installed elsewhere.
-PROJECT_ROOT = Path(os.getenv("VIDEO_GEN_ROOT") or Path(__file__).resolve().parents[2])
+
+def _is_project(folder: Path) -> bool:
+    return (folder / "config" / "settings.yaml").exists()
+
+
+def find_project_root(cwd: Path | None = None) -> Path:
+    """Repository root: VIDEO_GEN_ROOT, else the folder holding this code (editable install),
+    else the current folder or one of its parents (package installed elsewhere)."""
+    if os.getenv("VIDEO_GEN_ROOT"):
+        return Path(os.environ["VIDEO_GEN_ROOT"]).expanduser()
+    code_root = Path(__file__).resolve().parents[2]
+    if _is_project(code_root):
+        return code_root
+    cwd = cwd or Path.cwd()
+    return next((folder for folder in (cwd, *cwd.parents) if _is_project(folder)), code_root)
+
+
+PROJECT_ROOT = find_project_root()
+#: ``.env`` file actually read by :func:`load_settings` (None if none was found).
+ENV_FILE: Path | None = None
+
+
+def find_env_file(root: Path, cwd: Path | None = None) -> Path | None:
+    """``.env`` of the project root, else of the current folder or one of its parents."""
+    cwd = cwd or Path.cwd()
+    return next((folder / ".env" for folder in (root, cwd, *cwd.parents) if (folder / ".env").is_file()), None)
+
+
+def load_env_file(path: Path | None) -> None:
+    """Put the values of ``path`` in the environment.
+
+    A variable already set in the terminal wins, unless it is empty: an empty
+    ``export ELEVENLABS_API_KEY=`` must not hide the key written in ``.env``.
+    """
+    if path is None:
+        return
+    for key, value in dotenv_values(path).items():
+        if value and not os.environ.get(key, "").strip():
+            os.environ[key] = value
+
+
+def missing_setting(name: str) -> str:
+    """Error message for a required variable that is not set, saying which ``.env`` was read."""
+    if ENV_FILE is None:
+        where = f"aucun fichier .env trouvé dans {PROJECT_ROOT} ni dans le dossier courant"
+    else:
+        where = f"absente ou vide dans {ENV_FILE}"
+    return f"{name} manquant : {where} (vérifiez avec video-gen check)"
 
 
 def project_path(path: str | Path) -> Path:
@@ -23,7 +68,7 @@ def project_path(path: str | Path) -> Path:
 
 def _env(name: str, default: str = "") -> Any:
     """Read an environment variable when the settings object is built (not at import)."""
-    return Field(default_factory=lambda: os.getenv(name, default))
+    return Field(default_factory=lambda: os.getenv(name, default).strip())
 
 
 def _env_bool(name: str, default: str) -> Any:
@@ -257,7 +302,9 @@ def load_settings(config_path: str | Path = "config/settings.yaml") -> Settings:
     Relative paths (config, .env, output, assets) are resolved against the
     project root, so commands work from any directory.
     """
-    load_dotenv(PROJECT_ROOT / ".env")
+    global ENV_FILE
+    ENV_FILE = find_env_file(PROJECT_ROOT)
+    load_env_file(ENV_FILE)
     path = project_path(config_path)
     data: dict[str, Any] = {}
     if path.exists():

@@ -69,6 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
+    sub.add_parser("check", help="Vérifier la configuration : fichier .env lu, clés trouvées")
+
     voc = sub.add_parser("voices", help="Trouver, ajouter et tester une voix française naturelle (ElevenLabs)")
     voc.add_argument("--female", action="store_true", help="Voix féminines (par défaut : masculines)")
     voc.add_argument("--search", help="Mot-clé (ex : narration, documentaire, grave)")
@@ -93,10 +95,19 @@ def main(argv: list[str] | None = None) -> None:
         if args.command == "suggest":
             _suggest(settings, args)
             return
+        if args.command == "check":
+            from .check import run
+
+            print(run())
+            return
         if args.command == "voices":
             _voices(settings, args)
             return
 
+        from .check import FFMPEG_HELP, missing_tools
+
+        if args.command in ("generate", "resume", "regenerate", "pick", "assemble", "publish") and missing_tools():
+            raise RuntimeError(FFMPEG_HELP)
         pipeline = Pipeline(settings)
         if args.command == "generate":
             pipeline.generate_assets(args.topic)
