@@ -369,7 +369,8 @@ class Settings(BaseModel):
     log_level: str = _env("LOG_LEVEL", "INFO")
 
 
-#: Settings fields that hold secrets: read from the environment only, never from or to a settings file.
+#: Settings fields that hold secrets (and the Instagram account id kept with its token): read from the
+#: environment only, never from or to a settings file. The app keeps them in the macOS keychain.
 SECRET_FIELDS = (
     "anthropic_api_key",
     "elevenlabs_api_key",
@@ -378,6 +379,7 @@ SECRET_FIELDS = (
     "wavespeed_api_key",
     "tiktok_client_key",
     "tiktok_client_secret",
+    "instagram_user_id",
     "instagram_access_token",
 )
 

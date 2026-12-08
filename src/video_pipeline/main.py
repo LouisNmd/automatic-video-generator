@@ -76,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
 
+    app = sub.add_parser("app", help="Ouvrir l'application (fenêtre ; --browser pour le navigateur)")
+    app.add_argument("--browser", action="store_true", help="Ouvrir dans le navigateur au lieu d'une fenêtre")
+    app.add_argument("--headless", action="store_true", help="Sans fenêtre : affiche l'URL et le jeton en JSON")
+    app.add_argument("--port", type=int, default=0, help="Port local (défaut : choisi au hasard)")
+
     wk = sub.add_parser(
         "worker",
         help="Mode machine (utilisé par l'application) : une ligne JSON par événement sur la sortie standard",
@@ -110,6 +115,13 @@ def main(argv: list[str] | None = None) -> None:
         from .worker import run_worker
 
         sys.exit(run_worker(args.args, args.settings_json))
+    if args.command == "app":
+        try:
+            from .app.launcher import run_app
+        except ImportError as e:
+            sys.exit(f'Dépendances de l\'application absentes ({e.name}) : pip install -e ".[app]"')
+        run_app(browser=args.browser, headless=args.headless, port=args.port)
+        return
     settings = load_settings()
     setup_logging(settings.log_level)
     try:

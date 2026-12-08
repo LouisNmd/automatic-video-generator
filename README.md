@@ -18,6 +18,22 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
 - Configuration complète via .env + YAML
 
+## Application Mac (sans terminal)
+
+`Video Generator.app` est un poste de validation au-dessus du même moteur : liste des vidéos, réglages, clés API. Elle est construite automatiquement par GitHub Actions pour les **Mac Intel** et contient tout ce qu'il faut (Python, ffmpeg et ffprobe avec libass) : **rien à installer, aucun terminal**.
+
+**Installer ou mettre à jour** (même procédure) :
+
+1. Téléchargez le fichier `Video-Generator-<version>-mac-intel.zip` de la [dernière Release](https://github.com/LouisNmd/automatic-video-generator/releases/latest).
+2. Ouvrez-le (double clic) et glissez **Video Generator** dans **Applications** (remplacez l'ancienne version).
+3. Ouvrez l'app. macOS la bloque la première fois (elle est signée « ad hoc », sans compte Apple Developer) : allez dans **Réglages Système › Confidentialité et sécurité**, en bas, cliquez **« Ouvrir quand même »**, puis confirmez. Le clic droit › Ouvrir ne suffit plus depuis macOS 15. À refaire à chaque nouvelle version.
+4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
+5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
+
+Quand une nouvelle version est publiée, un bandeau l'annonce dans l'app avec le lien de téléchargement (l'app ne se remplace jamais toute seule).
+
+L'app **ne lit jamais** `.env` ni `config/settings.yaml`, même s'ils sont dans le dossier de travail : ses réglages sont dans `~/Library/Application Support/Video Generator/settings.json`, ses clés dans le trousseau. Le CLI et ces deux fichiers restent l'outil de développement.
+
 ## Prérequis
 
 - Python 3.10+
@@ -304,11 +320,27 @@ LOG_LEVEL=DEBUG video-gen generate "test"
 # Mode machine (utilisé par l'application Mac) : une ligne JSON par événement sur la sortie standard
 video-gen worker --settings-json reglages.json generate "sujet"
 
+# Application en développement (pip install -e ".[dev,app]")
+(cd frontend && npm ci && npm run build)      # compile le front servi par le serveur local
+video-gen app                                 # fenêtre (Mac) ; --browser : navigateur ; --headless : URL + jeton en JSON
+(cd frontend && npm run dev)                  # front à chaud, avec video-gen app --headless --port 8765
+# Après une modification de l'API : régénérer les types TypeScript (la CI vérifie qu'ils sont à jour)
+(cd frontend && npm run gen:openapi && npm run gen:types)
+(cd frontend && npm run lint && npm run typecheck && npm test)
+
 # Vérifications (aussi lancées par la CI GitHub Actions sur chaque PR)
 ruff check . && ruff format --check .
 mypy
 pytest
 ```
+
+## Construire l'application
+
+Le workflow `.github/workflows/release.yml` tourne sur `macos-15-intel` : sur un tag `v*` (version de `src/video_pipeline/__init__.py`), il compile le front, télécharge ffmpeg/ffprobe d'evermeet.cx (signature GPG vérifiée), construit l'app avec PyInstaller (`packaging/video_generator.spec`), la signe « ad hoc », lance le test de fumée (`packaging/smoke_test.py` : pas de `.env` ni de `settings.yaml` dans l'app, serveur qui répond, outils trouvés sans `PATH`, mode worker), puis publie le zip dans la Release. Lancé à la main (Actions › Release › Run workflow), il produit seulement le zip en artefact.
+
+**Plan B** : `macos-15-intel` est le dernier runner Intel de GitHub et doit disparaître en **août 2027**. Ensuite : construire sur un runner Apple Silicon avec un Python x86_64 lancé sous Rosetta (`arch -x86_64`), ou lancer les mêmes étapes une fois sur le Mac Intel lui-même (Python 3.15 de python.org, Node depuis nodejs.org, sans Homebrew).
+
+Licences : ffmpeg/ffprobe sont sous GPL v3 (voir `packaging/THIRD_PARTY.md`, copié dans l'app).
 
 ## Licence
 
