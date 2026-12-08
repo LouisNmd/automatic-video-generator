@@ -41,6 +41,60 @@
         "title": "AppInfo",
         "type": "object"
       },
+      "CastView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image_kind": {
+            "default": "missing",
+            "title": "Image Kind",
+            "type": "string"
+          },
+          "look": {
+            "default": "",
+            "title": "Look",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "real_person": {
+            "default": false,
+            "title": "Real Person",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CastView",
+        "type": "object"
+      },
       "Check": {
         "properties": {
           "detail": {
@@ -72,6 +126,196 @@
           "level"
         ],
         "title": "Check",
+        "type": "object"
+      },
+      "ChecklistItem": {
+        "description": "One thing to check before animating and assembling.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ChecklistItem",
+        "type": "object"
+      },
+      "ClaimView": {
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "correction": {
+            "default": "",
+            "title": "Correction",
+            "type": "string"
+          },
+          "explanation": {
+            "default": "",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceView"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          },
+          "verdict_label": {
+            "title": "Verdict Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene",
+          "claim",
+          "verdict",
+          "verdict_label"
+        ],
+        "title": "ClaimView",
+        "type": "object"
+      },
+      "ClipView": {
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "requested": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested"
+          },
+          "status": {
+            "default": "missing",
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "title": "ClipView",
+        "type": "object"
+      },
+      "ClipsEstimate": {
+        "description": "Clips that ``assemble`` / ``animate`` would ask for: number, seconds and price (USD).",
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "price_per_second": {
+            "title": "Price Per Second",
+            "type": "number"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scenes",
+          "seconds",
+          "dollars",
+          "model",
+          "provider",
+          "price_per_second"
+        ],
+        "title": "ClipsEstimate",
         "type": "object"
       },
       "CostEntry": {
@@ -262,6 +506,42 @@
         "title": "CostsReport",
         "type": "object"
       },
+      "FactcheckView": {
+        "properties": {
+          "accepted_by_user": {
+            "default": false,
+            "title": "Accepted By User",
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimView"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "doubtful_count": {
+            "default": 0,
+            "title": "Doubtful Count",
+            "type": "integer"
+          },
+          "false_count": {
+            "default": 0,
+            "title": "False Count",
+            "type": "integer"
+          },
+          "outdated": {
+            "default": false,
+            "title": "Outdated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "title": "FactcheckView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -339,6 +619,25 @@
         "title": "KeyValue",
         "type": "object"
       },
+      "Media": {
+        "description": "A file of the run: path relative to the run folder, and a version that changes with the file.",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "version"
+        ],
+        "title": "Media",
+        "type": "object"
+      },
       "OpenRequest": {
         "properties": {
           "run": {
@@ -402,6 +701,214 @@
           "platform"
         ],
         "title": "PublicationSummary",
+        "type": "object"
+      },
+      "RunDetail": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "cast": {
+            "items": {
+              "$ref": "#/components/schemas/CastView"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItem"
+            },
+            "title": "Checklist",
+            "type": "array"
+          },
+          "clips_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClipsEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "factcheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactcheckView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "published": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationSummary"
+            },
+            "title": "Published",
+            "type": "array"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneView"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "steps": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StepSummary"
+            },
+            "title": "Steps",
+            "type": "object"
+          },
+          "target_duration": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Target Duration",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "topic": {
+            "default": "",
+            "title": "Topic",
+            "type": "string"
+          },
+          "version": {
+            "default": "",
+            "title": "Version",
+            "type": "string"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voice_engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Engine"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RunDetail",
         "type": "object"
       },
       "RunSummary": {
@@ -502,6 +1009,110 @@
         "title": "RunSummary",
         "type": "object"
       },
+      "SceneView": {
+        "properties": {
+          "beat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beat"
+          },
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "clip": {
+            "$ref": "#/components/schemas/ClipView"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image_kind": {
+            "default": "missing",
+            "title": "Image Kind",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "title": "SceneView",
+        "type": "object"
+      },
       "SettingsPayload": {
         "properties": {
           "values": {
@@ -533,6 +1144,52 @@
           "file"
         ],
         "title": "SettingsState",
+        "type": "object"
+      },
+      "ShotView": {
+        "properties": {
+          "action": {
+            "default": "",
+            "title": "Action",
+            "type": "string"
+          },
+          "camera": {
+            "default": "",
+            "title": "Camera",
+            "type": "string"
+          },
+          "characters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "light": {
+            "default": "",
+            "title": "Light",
+            "type": "string"
+          }
+        },
+        "title": "ShotView",
+        "type": "object"
+      },
+      "SourceView": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "SourceView",
         "type": "object"
       },
       "StepSummary": {
@@ -701,6 +1358,29 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Word": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end"
+        ],
+        "title": "Word",
         "type": "object"
       },
       "WorkdirRequest": {
@@ -1242,8 +1922,48 @@
         "summary": "Runs"
       }
     },
+    "/api/runs/{run}": {
+      "get": {
+        "operationId": "run_detail_api_runs__run__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Detail"
+      }
+    },
     "/api/runs/{run}/files/{path}": {
       "get": {
+        "description": "A file of the run (images, audio, clips, final video). Range requests are honoured (seeking).",
         "operationId": "run_file_api_runs__run__files__path__get",
         "parameters": [
           {
@@ -1262,6 +1982,22 @@
             "schema": {
               "title": "Path",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "V"
             }
           }
         ],

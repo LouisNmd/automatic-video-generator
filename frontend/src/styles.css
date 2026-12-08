@@ -94,3 +94,43 @@ input { font: inherit; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px 
 select { font: inherit; padding: 0.3rem 0.4rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 a.button { display: inline-block; padding: 0.35rem 0.8rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
 button.link { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; }
+.run-body h3 a { color: inherit; text-decoration: none; }
+.run-body h3 a:hover { text-decoration: underline; }
+.thumb a { display: block; width: 100%; height: 100%; }
+.summary p { margin: 0.2rem 0; }
+.warn { color: var(--warn); }
+.step-details { list-style: none; padding: 0; margin: 0.3rem 0; font-size: 0.85rem; }
+.checklist { list-style: none; padding: 0; }
+.checklist li { padding: 0.2rem 0; }
+.claims { list-style: none; padding: 0; }
+.claim { padding: 0.5rem 0.6rem; border-left: 3px solid var(--line); margin: 0.4rem 0; }
+.claim-false { border-color: var(--err); background: color-mix(in srgb, var(--err) 7%, transparent); }
+.claim-doubtful { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.claim-confirmed { border-color: var(--ok); }
+.voice audio { width: 100%; }
+.karaoke { line-height: 1.9; font-size: 1.05rem; }
+.word { cursor: pointer; border-radius: 4px; padding: 0 1px; }
+.word-past { color: var(--muted); }
+.word-active { background: var(--accent); color: white; }
+.cast { display: flex; flex-wrap: wrap; gap: 1rem; }
+.cast-member { width: 200px; margin: 0; }
+.cast-member img, .cast-member .thumb-empty { width: 200px; height: 200px; object-fit: cover; border-radius: 8px; display: grid; place-items: center; background: var(--line); }
+.scenes { display: flex; flex-direction: column; gap: 1rem; }
+.scene { display: flex; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.scene-media { position: relative; width: 180px; flex: none; }
+.scene-media img, .scene-media .thumb-empty { width: 180px; height: 320px; object-fit: cover; border-radius: 8px; background: var(--line); display: grid; place-items: center; }
+.scene-media .badge { position: absolute; left: 6px; bottom: 6px; }
+.badge { font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); margin-left: 0.3rem; }
+.badge-manual { color: var(--warn); border-color: var(--warn); }
+.badge-missing { color: var(--err); border-color: var(--err); }
+.scene-body { flex: 1; min-width: 0; }
+.scene-body header { display: flex; gap: 0.6rem; align-items: center; }
+.scene-text { font-size: 1.05rem; margin: 0.4rem 0; }
+.shot { display: grid; grid-template-columns: 90px 1fr; gap: 0.15rem 0.6rem; font-size: 0.85rem; margin: 0.3rem 0; }
+.shot dt { color: var(--muted); }
+.shot dd { margin: 0; }
+.prompt, .caption { white-space: pre-wrap; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; }
+.clip { width: 180px; border-radius: 8px; margin-top: 0.3rem; }
+.clip-pending { color: var(--warn); border-color: var(--warn); }
+.clip-done, .clip-manual { color: var(--ok); }
+.final { width: 320px; border-radius: 10px; background: black; }

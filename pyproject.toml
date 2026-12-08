@@ -33,6 +33,7 @@ app = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "keyring>=25",
+    "watchfiles>=1.0",
     "pywebview>=5.3; sys_platform == 'darwin'",
 ]
 

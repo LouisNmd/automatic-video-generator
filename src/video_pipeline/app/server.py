@@ -16,18 +16,26 @@ folder name, files are resolved inside their run folder.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import secrets
 import subprocess
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    StreamingResponse,
+)
 from pydantic import BaseModel, ValidationError
 
 from .. import __version__
@@ -36,6 +44,7 @@ from . import keys as keystore
 from . import store
 from .costs_report import CostsReport, report, to_csv
 from .health import Check, installation_report
+from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
 from .updates import UpdateInfo, check_for_update
 
@@ -261,19 +270,53 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     # ------------------------------------------------------------- runs
 
+    def _settings() -> Settings:
+        try:
+            return store.load_settings_for_app()
+        except ValueError:
+            return Settings()
+
     @app.get("/api/runs", response_model=list[RunSummary])
     def runs() -> list[RunSummary]:
         return list_runs(output_dir())
 
-    @app.get("/api/runs/{run}/files/{path:path}")
-    def run_file(run: str, path: str) -> FileResponse:
+    def _run(run: str) -> Path:
         folder = run_folder(output_dir(), run)
         if folder is None:
             raise HTTPException(404, "Run introuvable")
+        return folder
+
+    @app.get("/api/runs/{run}", response_model=RunDetail)
+    def run_detail(run: str) -> RunDetail:
+        return build_detail(_run(run), _settings())
+
+    @app.get("/api/runs/{run}/events", include_in_schema=False)
+    async def run_events(run: str, request: Request) -> StreamingResponse:
+        """Server-sent events: the front reloads the run when a task changes its files."""
+        folder = _run(run)
+        stop = asyncio.Event()
+
+        async def stream() -> AsyncIterator[str]:
+            try:
+                async for message in watch_run(folder, stop):
+                    if await request.is_disconnected():
+                        break
+                    yield message
+            finally:
+                stop.set()
+
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/runs/{run}/files/{path:path}")
+    def run_file(run: str, path: str, v: str | None = None) -> FileResponse:
+        """A file of the run (images, audio, clips, final video). Range requests are honoured (seeking)."""
+        folder = _run(run)
         target = (folder / path).resolve()
         if not target.is_relative_to(folder.resolve()) or not target.is_file():
             raise HTTPException(404, "Fichier introuvable")
-        return FileResponse(target)
+        # A versioned URL changes with the file: it may be cached; an unversioned one never.
+        cache = "private, max-age=31536000, immutable" if v else "no-store"
+        return FileResponse(target, headers={"Cache-Control": cache})
 
     # ------------------------------------------------------------- keys and settings
 
@@ -324,12 +367,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return [keychain, *checks] if keychain else checks
 
     # ------------------------------------------------------------- costs
-
-    def _settings() -> Settings:
-        try:
-            return store.load_settings_for_app()
-        except ValueError:
-            return Settings()
 
     @app.get("/api/costs", response_model=CostsReport)
     def costs(
