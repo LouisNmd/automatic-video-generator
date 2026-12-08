@@ -159,13 +159,53 @@ class KeyframeGenerator:
             )
         return [scene_image(output_dir, i) for i in range(len(script.scenes))]  # type: ignore[misc]
 
+    def plan(
+        self, raw_script: dict[str, Any], output_dir: Path, force: set[int] | None = None
+    ) -> tuple[list[str], list[int]]:
+        """What :meth:`generate` would draw, without drawing nor writing anything (for cost estimates).
+
+        Returns:
+            The cast ids and the scene indexes that would be generated. A scene
+            showing a character that will be redrawn is counted too: its
+            reference image changes, so its key frame will be drawn again.
+        """
+        script = load_script(raw_script)
+        force = force or set()
+        index = self.load_index(output_dir)
+        style = self.settings.visuals.style
+        cast: list[str] = []
+        for member in script.cast:
+            key = _key(self._model_key(), character_prompt(style, script, member))
+            if not self._keep(output_dir, index.cast, member.id, f"{CAST_DIR}/{member.id}", key, False, quiet=True):
+                cast.append(member.id)
+        scenes: list[int] = []
+        for i, scene in enumerate(script.scenes):
+            members = scene_cast(script, scene)
+            refs = [_find(output_dir, f"{CAST_DIR}/{c.id}") for c in members]
+            if any(c.id in cast for c in members) or any(ref is None for ref in refs):
+                scenes.append(i)
+                continue
+            prompt = keyframe_prompt(style, script, scene)
+            key = _key(self._model_key(), prompt, *(sha256(ref) for ref in refs if ref is not None))
+            if not self._keep(output_dir, index.scenes, str(i), f"scene_{i:02d}", key, i in force, quiet=True):
+                scenes.append(i)
+        return cast, scenes
+
     # ----------------------------------------------------------------- steps
 
     def _model_key(self) -> str:
         return f"{self.ai.model}|{self.settings.visuals.image_size}|{self.settings.visuals.label}"
 
     @staticmethod
-    def _keep(output_dir: Path, entries: dict[str, ImageEntry], name: str, stem: str, key: str, forced: bool) -> bool:
+    def _keep(
+        output_dir: Path,
+        entries: dict[str, ImageEntry],
+        name: str,
+        stem: str,
+        key: str,
+        forced: bool,
+        quiet: bool = False,
+    ) -> bool:
         """True when the existing image is still valid: same key, or dropped by hand (unless forced)."""
         existing = _find(output_dir, stem)
         if existing is None or forced:
@@ -173,7 +213,7 @@ class KeyframeGenerator:
         entry = entries.get(name)
         digest = sha256(existing)
         if entry is None or entry.sha256 != digest or entry.kind == MANUAL:
-            if entry is None or entry.kind != MANUAL or entry.sha256 != digest:
+            if not quiet and (entry is None or entry.kind != MANUAL or entry.sha256 != digest):
                 logger.info(f"{stem} : image déposée à la main, conservée")
             entries[name] = ImageEntry(
                 key=key, file=existing.relative_to(output_dir).as_posix(), kind=MANUAL, sha256=digest

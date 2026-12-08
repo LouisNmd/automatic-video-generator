@@ -24,11 +24,6 @@ from loguru import logger
 from .server import AppContext, create_app
 
 
-def running_tasks() -> int:
-    """Number of engine tasks started by this app that are still running (none before issue #22)."""
-    return 0
-
-
 class LocalServer:
     """Uvicorn on 127.0.0.1, on a port chosen by the system, in a background thread."""
 
@@ -76,7 +71,7 @@ def _window(server: LocalServer) -> None:
         return str(result[0]) if result else None
 
     def on_closing() -> bool:
-        count = running_tasks()
+        count = server.ctx.jobs.running_count()
         if not count:
             return True
         return bool(
@@ -118,6 +113,9 @@ def run_app(browser: bool = False, headless: bool = False, port: int = 0) -> Non
     except KeyboardInterrupt:
         pass
     finally:
+        # Tasks run in their own process group: stop them with the app (clip tasks go on at the provider).
+        for job in ctx.jobs.running():
+            ctx.jobs.stop(job.id)
         server.stop()
 
 

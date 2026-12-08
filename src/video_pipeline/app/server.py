@@ -17,6 +17,7 @@ folder name, files are resolved inside their run folder.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import secrets
 import subprocess
@@ -25,7 +26,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import (
@@ -40,10 +41,12 @@ from pydantic import BaseModel, ValidationError
 
 from .. import __version__
 from ..config import Settings, resource_path
+from ..planning import Plan, plan_new_video, plan_run
+from . import editing, store
 from . import keys as keystore
-from . import store
 from .costs_report import CostsReport, report, to_csv
 from .health import Check, installation_report
+from .jobs import JobRegistry, JobView, RunBusyError, worker_env
 from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
 from .updates import UpdateInfo, check_for_update
@@ -64,6 +67,8 @@ class AppContext:
     reveal: Callable[[Path], None] | None = None
     #: Front build to serve (``frontend/dist``).
     frontend: Path = field(default_factory=lambda: resource_path("frontend/dist"))
+    #: Engine tasks (worker subprocesses) started by this app.
+    jobs: JobRegistry = field(default_factory=lambda: JobRegistry(env=lambda: worker_env(require_workdir())))
 
 
 # ----------------------------------------------------------------------------- models
@@ -114,6 +119,66 @@ class SettingsState(BaseModel):
 class Health(BaseModel):
     ok: bool
     version: str
+
+
+class NewVideo(BaseModel):
+    topic: str
+    confirmed: bool = False
+
+
+class SuggestRequest(BaseModel):
+    count: int = 8
+    seed: str | None = None
+
+
+class RunAction(BaseModel):
+    """A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first)."""
+
+    action: Literal["resume", "regenerate", "animate", "assemble"]
+    step: Literal["script", "factcheck", "voice", "visuals", "captions", "clips"] | None = None
+    scenes: list[int] | None = None
+    accept_factcheck: bool = False
+    confirmed: bool = False
+
+
+class ScriptSaved(BaseModel):
+    check: editing.ScriptCheck
+    #: What the next "Reprendre" will redo, and its cost.
+    plan: Plan
+
+
+STEP_LABELS = {
+    "script": "Nouveau script",
+    "factcheck": "Revérifier les faits",
+    "voice": "Refaire la voix",
+    "visuals": "Refaire les images",
+    "captions": "Refaire les sous-titres",
+    "clips": "Refaire les clips",
+}
+
+
+def action_label(body: RunAction) -> str:
+    if body.action == "regenerate":
+        label = STEP_LABELS[body.step or "visuals"]
+        if body.scenes:
+            label += f" (scène{'s' if len(body.scenes) > 1 else ''} {', '.join(map(str, sorted(body.scenes)))})"
+        return label
+    label = {"resume": "Reprendre", "animate": "Animer", "assemble": "Assembler"}[body.action]
+    return label + (" en maintenant le texte" if body.accept_factcheck else "")
+
+
+def action_args(body: RunAction, run_dir: Path) -> list[str]:
+    if body.action == "regenerate":
+        if body.step is None:
+            raise HTTPException(422, "Indiquez l'étape à refaire")
+        if body.step == "script" and body.scenes:
+            raise HTTPException(422, "Le script est toujours refait en entier")
+        args = ["regenerate", str(run_dir), body.step]
+        for scene in sorted(set(body.scenes or [])):
+            args += ["--scene", str(scene)]
+        return args
+    args = [body.action, str(run_dir)]
+    return args + (["--accept-factcheck"] if body.accept_factcheck else [])
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -317,6 +382,181 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         # A versioned URL changes with the file: it may be cached; an unversioned one never.
         cache = "private, max-age=31536000, immutable" if v else "no-store"
         return FileResponse(target, headers={"Cache-Control": cache})
+
+    # ------------------------------------------------------------- tasks
+
+    def _busy(run: str, run_dir: Path) -> None:
+        from ..run_lock import is_locked
+
+        if ctx.jobs.running_for(run) is not None or is_locked(run_dir):
+            raise HTTPException(409, "Ce run est déjà en cours de traitement : attendez la fin de la tâche en cours.")
+
+    def _start(args: list[str], label: str, run: str | None = None, run_dir: Path | None = None) -> JobView:
+        try:
+            return ctx.jobs.start(args, label, run, run_dir).view(events=False)
+        except RunBusyError as e:
+            raise HTTPException(409, str(e)) from e
+
+    def _needs_confirmation(plan: Plan) -> JSONResponse:
+        return JSONResponse(
+            {"detail": "Action payante : confirmez le coût estimé.", "plan": plan.model_dump(mode="json")},
+            status_code=409,
+        )
+
+    @app.get("/api/plan/new", response_model=Plan)
+    def plan_new() -> Plan:
+        return plan_new_video(_settings())
+
+    @app.post("/api/runs", response_model=JobView)
+    def new_video(body: NewVideo) -> Response | JobView:
+        topic = body.topic.strip()
+        if not topic:
+            raise HTTPException(422, "Indiquez un sujet")
+        require_workdir()
+        plan = plan_new_video(_settings())
+        if plan.paid and not body.confirmed:
+            return _needs_confirmation(plan)
+        return _start(["generate", topic], f"Nouvelle vidéo : {topic}")
+
+    @app.post("/api/suggest", response_model=JobView)
+    def suggest(body: SuggestRequest) -> JobView:
+        require_workdir()
+        args = ["suggest", "--count", str(max(1, min(20, body.count))), "--json"]
+        if body.seed and body.seed.strip():
+            args += ["--seed", body.seed.strip()]
+        return _start(args, "Suggestions de thèmes")
+
+    @app.get("/api/runs/{run}/plan", response_model=Plan)
+    def run_plan(
+        run: str,
+        action: Literal["resume", "regenerate", "animate", "assemble"] = "resume",
+        step: str | None = None,
+        scenes: str | None = None,
+    ) -> Plan:
+        chosen = [int(n) for n in scenes.split(",") if n.strip().isdigit()] if scenes else None
+        try:
+            return plan_run(_run(run), _settings(), action, step, chosen)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.post("/api/runs/{run}/jobs", response_model=JobView)
+    def run_job(run: str, body: RunAction) -> Response | JobView:
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        try:
+            plan = plan_run(run_dir, _settings(), body.action, body.step, body.scenes)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if (plan.paid or body.accept_factcheck) and not body.confirmed:
+            return _needs_confirmation(plan)
+        return _start(action_args(body, run_dir), action_label(body), run, run_dir)
+
+    @app.get("/api/jobs", response_model=list[JobView])
+    def jobs(run: str | None = None) -> list[JobView]:
+        return [job.view(events=False) for job in ctx.jobs.all() if run is None or job.run == run]
+
+    @app.get("/api/jobs/{job_id}", response_model=JobView)
+    def job(job_id: str) -> JobView:
+        found = ctx.jobs.get(job_id)
+        if found is None:
+            raise HTTPException(404, "Tâche introuvable")
+        return found.view()
+
+    @app.post("/api/jobs/{job_id}/stop", response_model=JobView)
+    def stop_job(job_id: str) -> JobView:
+        if ctx.jobs.get(job_id) is None:
+            raise HTTPException(404, "Tâche introuvable")
+        return ctx.jobs.stop(job_id).view(events=False)
+
+    @app.get("/api/jobs/{job_id}/events", include_in_schema=False)
+    async def job_events(job_id: str, request: Request, start: int = 0) -> StreamingResponse:
+        """Server-sent events of a task: past events first, then the new ones, until it ends."""
+        found = ctx.jobs.get(job_id)
+        if found is None:
+            raise HTTPException(404, "Tâche introuvable")
+
+        async def stream() -> AsyncIterator[str]:
+            sent = start
+            while True:
+                events = list(found.events)
+                for event in events[sent:]:
+                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                sent = max(sent, len(events))
+                if found.status != "running" and sent >= len(found.events):
+                    yield f"event: end\ndata: {found.status}\n\n"
+                    return
+                if await request.is_disconnected():
+                    return
+                await asyncio.sleep(0.25)
+
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    # ------------------------------------------------------------- corrections
+
+    def _editable(run: str) -> Path:
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        return run_dir
+
+    @app.post("/api/runs/{run}/script/check", response_model=editing.ScriptCheck)
+    def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:
+        try:
+            raw = editing.apply_patch(editing.read_script(_run(run)), patch)
+        except ValueError as e:
+            return editing.ScriptCheck(valid=False, error=str(e))
+        return editing.check_script(raw, _settings())
+
+    @app.put("/api/runs/{run}/script", response_model=ScriptSaved)
+    def save_script(run: str, patch: editing.ScriptPatch) -> ScriptSaved:
+        run_dir = _editable(run)
+        settings = _settings()
+        try:
+            raw = editing.apply_patch(editing.read_script(run_dir), patch)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        check = editing.check_script(raw, settings)
+        if not check.valid:
+            raise HTTPException(422, check.error or "Script invalide")
+        editing.save_script(run_dir, raw)
+        return ScriptSaved(check=check, plan=plan_run(run_dir, settings, "resume"))
+
+    @app.put("/api/runs/{run}/images/{kind}/{name}", response_model=Plan)
+    async def drop_image(run: str, kind: str, name: str, request: Request) -> Plan:
+        run_dir = _editable(run)
+        try:
+            stem = editing.image_stem(run_dir, editing.read_script(run_dir), kind, name)
+            editing.drop_image(stem, await request.body())
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return plan_run(run_dir, _settings(), "resume")
+
+    @app.delete("/api/runs/{run}/images/cast/{name}", response_model=Plan)
+    def redraw_character(run: str, name: str, confirmed: bool = False) -> Response | Plan:
+        """Remove a character's reference image: redrawn at the next "Reprendre", with every shot showing it."""
+        run_dir = _editable(run)
+        try:
+            stem = editing.image_stem(run_dir, editing.read_script(run_dir), "cast", name)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not confirmed:
+            return _needs_confirmation(_redraw_plan(run_dir, name))
+        editing.delete_image(stem)
+        return plan_run(run_dir, _settings(), "resume")
+
+    def _redraw_plan(run_dir: Path, name: str) -> Plan:
+        from ..costs import estimate_images
+
+        raw = editing.read_script(run_dir)
+        shots = [
+            i
+            for i, scene in enumerate(raw.get("scenes") or [])
+            if name in ((scene.get("shot") or {}).get("characters") or [])
+        ]
+        plan = Plan(action=f"redessiner {name}")
+        label = f"Personnage {name} et les images clés des scènes {', '.join(map(str, shots)) or 'aucune'}"
+        plan.add("visuals", label, estimate_images(_settings(), 1 + len(shots)), len(shots))
+        plan.notes.append("Les plans redessinés devront aussi être réanimés (clips).")
+        return plan
 
     # ------------------------------------------------------------- keys and settings
 
