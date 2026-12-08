@@ -1,0 +1,101 @@
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { ApiError, type Plan } from "../api/client";
+import { formatEur, formatUsd } from "../format";
+
+interface Request {
+  title: string;
+  plan: Plan;
+  /** Extra warning shown above the plan (e.g. "keeping false claims"). */
+  warning?: string;
+  resolve: (ok: boolean) => void;
+}
+
+type Ask = (title: string, plan: Plan, warning?: string) => Promise<boolean>;
+
+const ConfirmContext = createContext<Ask>(async () => false);
+
+/** Shows what an action will redo and its estimated cost, and waits for an explicit yes. */
+export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: ReactNode; usdToEur?: number }) {
+  const [request, setRequest] = useState<Request | null>(null);
+  const ask = useCallback<Ask>(
+    (title, plan, warning) => new Promise<boolean>((resolve) => setRequest({ title, plan, warning, resolve })),
+    [],
+  );
+  const close = (ok: boolean) => {
+    request?.resolve(ok);
+    setRequest(null);
+  };
+  const plan = request?.plan;
+  const range =
+    plan && plan.usd_low !== plan.usd_high
+      ? `${formatUsd(plan.usd_low)} à ${formatUsd(plan.usd_high)}`
+      : formatUsd(plan?.usd_high ?? 0);
+  return (
+    <ConfirmContext.Provider value={ask}>
+      {children}
+      {request && plan ? (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
+            <h3>{request.title}</h3>
+            {request.warning ? <p className="warn">{request.warning}</p> : null}
+            {(plan.items ?? []).length ? (
+              <table className="totals">
+                <tbody>
+                  {(plan.items ?? []).map((item, i) => (
+                    <tr key={i}>
+                      <td>{item.label}</td>
+                      <td>
+                        {item.usd_high > 0
+                          ? item.usd_low !== item.usd_high
+                            ? `${formatUsd(item.usd_low)} – ${formatUsd(item.usd_high)}`
+                            : formatUsd(item.usd_high)
+                          : "gratuit"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+            <p className="big">
+              Coût estimé : {range}{" "}
+              <span className="muted small">(≈ {formatEur((plan.usd_high ?? 0) * usdToEur)})</span>
+            </p>
+            {(plan.notes ?? []).map((note) => (
+              <p key={note} className="small muted">
+                {note}
+              </p>
+            ))}
+            <p className="small muted">Estimation d'après la grille tarifaire des réglages ; la facture réelle peut différer.</p>
+            <div className="actions end">
+              <button onClick={() => close(false)}>Annuler</button>
+              <button className="primary" onClick={() => close(true)} autoFocus>
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </ConfirmContext.Provider>
+  );
+}
+
+export const useConfirm = () => useContext(ConfirmContext);
+
+/**
+ * Sends an action unconfirmed; if the server answers that it is paid (409 with its plan), asks the user and
+ * sends it again confirmed. Returns null when the user declined.
+ */
+export async function withConfirmation<T>(
+  ask: Ask,
+  title: string,
+  send: (confirmed: boolean) => Promise<T>,
+  warning?: string,
+): Promise<T | null> {
+  try {
+    return await send(false);
+  } catch (e) {
+    const plan = e instanceof ApiError && e.status === 409 ? (e.body.plan as Plan | undefined) : undefined;
+    if (!plan) throw e;
+    return (await ask(title, plan, warning)) ? send(true) : null;
+  }
+}

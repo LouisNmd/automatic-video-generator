@@ -1,0 +1,217 @@
+"""What a command would redo, and what it would cost, before running it (the app's confirmations).
+
+The plan follows the same cache rules as the steps themselves (same keys, same
+hand-dropped files kept), without calling any API nor writing any file:
+
+- script: only when missing or regenerated (Claude);
+- fact-check: when a text or a claim changed since the last check (Claude + web searches);
+- voice: **the whole take** as soon as one scene changes (ElevenLabs reads the script in one take);
+- key frames: the characters and scenes whose prompt, model or reference image changed (Gemini);
+- clips: only for ``animate``, ``assemble`` and ``regenerate clips`` (MAGI-2).
+
+When the script itself will be rewritten, what follows cannot be known in
+advance: the plan then counts everything, as an upper bound, and says so.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, computed_field
+
+from . import costs
+from . import run_state as rs
+from .config import Settings
+from .fact_checker import script_hash
+from .review import load_timeline
+from .script_models import MAX_CAST
+from .visuals import KeyframeGenerator, load_script, scene_image
+from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, compose_take
+
+Action = Literal["generate", "resume", "regenerate", "animate", "assemble"]
+STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips")
+
+
+class PlanItem(BaseModel):
+    step: str
+    #: What will be redone, in French ("3 images clés : scènes 1, 4, 7").
+    label: str
+    count: int = 0
+    usd_low: float = 0.0
+    usd_high: float = 0.0
+
+
+class Plan(BaseModel):
+    action: str
+    items: list[PlanItem] = Field(default_factory=list)
+    usd_low: float = 0.0
+    usd_high: float = 0.0
+    #: Warnings to show with the confirmation (whole voice take, upper bound…).
+    notes: list[str] = Field(default_factory=list)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def paid(self) -> bool:
+        return self.usd_high > 0
+
+    def add(self, step: str, label: str, estimate: costs.Estimate | None = None, count: int = 0) -> None:
+        low, high = (estimate.usd_low, estimate.usd_high) if estimate else (0.0, 0.0)
+        self.items.append(PlanItem(step=step, label=label, count=count, usd_low=round(low, 4), usd_high=round(high, 4)))
+        self.usd_low = round(self.usd_low + low, 4)
+        self.usd_high = round(self.usd_high + high, 4)
+
+
+def _scenes_text(indexes: list[int]) -> str:
+    return ", ".join(str(i) for i in indexes)
+
+
+def _load(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
+def plan_new_video(settings: Settings) -> Plan:
+    """Rough cost of ``generate``: the script does not exist yet, so the counts are typical values."""
+    plan = Plan(action="generate")
+    scenes = round(sum(settings.project.scene_count) / 2)
+    words = round(sum(settings.project.target_duration_seconds) / 2 * settings.project.words_per_second)
+    plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    if settings.factcheck.enabled:
+        plan.add(
+            "factcheck", "Vérification des faits (Claude + recherche web)", costs.estimate_claude(settings, "factcheck")
+        )
+    plan.add("voice", f"Voix : environ {words * 6} caractères", costs.estimate_voice(settings, words * 6))
+    images = costs.estimate_images(settings, scenes + MAX_CAST)
+    images.usd_low = costs.estimate_images(settings, scenes + 1).usd_low
+    plan.add("visuals", f"Images : 1 à {MAX_CAST} personnages et environ {scenes} images clés", images, scenes)
+    plan.notes.append("Estimation : le nombre de scènes et de personnages dépend du script écrit par Claude.")
+    plan.notes.append("Les clips animés (payants) ne sont faits qu'après votre validation.")
+    return plan
+
+
+def plan_run(
+    run_dir: Path,
+    settings: Settings,
+    action: Action,
+    step: str | None = None,
+    scenes: list[int] | None = None,
+) -> Plan:
+    """What ``action`` (``resume``, ``regenerate STEP --scene…``, ``animate``, ``assemble``) would redo on this run."""
+    if action == "generate":
+        return plan_new_video(settings)
+    plan = Plan(action=action if action != "regenerate" else f"regenerate {step}")
+    force: dict[str, set[int] | None] = {}
+    if action == "regenerate":
+        if step not in STEPS:
+            raise ValueError(f"Étape inconnue : {step}")
+        force[step] = set(scenes) if scenes else None
+
+    raw = _load(run_dir / rs.SCRIPT)
+    rewrite = "script" in force or not isinstance(raw, dict)
+    if rewrite:
+        plan.add("script", "Nouveau script complet (Claude)", costs.estimate_claude(settings, "script"))
+        rest = plan_new_video(settings)
+        for item in rest.items[1:]:
+            plan.items.append(item)
+            plan.usd_low += item.usd_low
+            plan.usd_high += item.usd_high
+        plan.notes.append("Nouveau script : tout ce qui suit sera refait (montant maximal estimé).")
+        if action in ("animate", "assemble"):
+            plan.notes.append("Les clips seront aussi refaits, après les images.")
+        return plan
+    assert isinstance(raw, dict)
+    texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
+
+    # Fact-check
+    if settings.factcheck.enabled:
+        report = _load(run_dir / rs.FACTCHECK)
+        stale = not isinstance(report, dict) or report.get("script_hash") != script_hash(raw)
+        if "factcheck" in force or stale:
+            plan.add(
+                "factcheck",
+                "Vérification des faits (Claude + recherche web)",
+                costs.estimate_claude(settings, "factcheck"),
+            )
+
+    # Voice: one take, redone entirely when anything changed.
+    voice_changes = "voice" in force
+    if settings.use_elevenlabs and settings.elevenlabs_api_key:
+        generator = VoiceGenerator(settings)
+        take = compose_take(texts, generator.direction)
+        cached = _load(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
+        if (
+            voice_changes
+            or not (run_dir / rs.VOICE_DIR / TAKE).exists()
+            or cached.get("key") != generator._take_key(take)
+        ):
+            plan.add(
+                "voice", f"Voix : toute la prise ({len(take)} caractères)", costs.estimate_voice(settings, len(take))
+            )
+            plan.notes.append("La voix est lue d'une seule prise : modifier une scène refait toute la voix.")
+            voice_changes = True
+    elif voice_changes or not (run_dir / rs.VOICE).exists():
+        plan.add("voice", "Voix de secours edge-tts (gratuite)")
+
+    # Key frames
+    redrawn: set[int] = set()
+    try:
+        load_script(raw)
+        cast, drawn = KeyframeGenerator(settings).plan(
+            raw, run_dir / rs.VISUALS_DIR, set(force["visuals"] or range(len(texts))) if "visuals" in force else None
+        )
+    except ValueError as e:
+        plan.notes.append(str(e))
+        cast, drawn = [], []
+    if cast or drawn:
+        parts = []
+        if cast:
+            parts.append(f"personnages {', '.join(cast)}")
+        if drawn:
+            parts.append(f"images clés des scènes {_scenes_text(drawn)}")
+        plan.add(
+            "visuals",
+            "Images : " + " ; ".join(parts),
+            costs.estimate_images(settings, len(cast) + len(drawn)),
+            len(drawn),
+        )
+        redrawn = set(drawn)
+
+    # Clips (paid): only when the action makes them.
+    wants_clips = action in ("animate", "assemble") or "clips" in force
+    if wants_clips and settings.clips.enabled:
+        from .clips import ClipGenerator
+
+        timeline = load_timeline(run_dir)
+        durations = [scene.duration for scene in timeline.scenes] if timeline else []
+        if voice_changes or len(durations) != len(texts):
+            plan.notes.append("Les durées des clips seront recalculées après la nouvelle voix (estimation).")
+        frames = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(len(texts))]
+        chosen = force.get("clips")
+        only = set(chosen) if chosen else None
+        clip_force = (set(chosen) if chosen else set(range(len(texts)))) if "clips" in force else set()
+        try:
+            todo = ClipGenerator(settings).plan(
+                raw, frames, durations, run_dir / rs.CLIPS_DIR, clip_force, only, redrawn
+            )
+        except ValueError as e:
+            plan.notes.append(str(e))
+            todo = {}
+        if todo:
+            seconds = sum(todo.values())
+            plan.add(
+                "clips",
+                f"Clips {settings.clips.model} : scènes {_scenes_text(sorted(todo))} ({seconds} s)",
+                costs.estimate_clips(settings, seconds),
+                len(todo),
+            )
+            plan.notes.append(
+                "Une tâche de clip est facturée dès sa création ; si vous arrêtez le suivi, elle continue chez le "
+                "fournisseur et sera reprise sans être payée deux fois."
+            )
+    if not plan.items:
+        plan.notes.append("Rien de payant à refaire.")
+    return plan

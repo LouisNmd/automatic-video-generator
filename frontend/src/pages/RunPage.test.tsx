@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { RunDetail } from "../api/client";
 import { pageFromHash } from "../App";
+import { ConfirmProvider } from "../components/Confirm";
 import { RunPage } from "./RunPage";
 
 const detail: RunDetail = {
@@ -67,7 +68,18 @@ const detail: RunDetail = {
 };
 
 beforeEach(() => {
-  globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(detail), { status: 200 })) as typeof fetch;
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url).startsWith("/api/jobs")) return new Response("[]", { status: 200 });
+    if (init?.method === "POST")
+      return new Response(
+        JSON.stringify({
+          detail: "Action payante",
+          plan: { action: "regenerate voice", items: [{ step: "voice", label: "Voix : toute la prise (812 caractères)", count: 0, usd_low: 0.065, usd_high: 0.065 }], usd_low: 0.065, usd_high: 0.065, notes: [], paid: true },
+        }),
+        { status: 409 },
+      );
+    return new Response(JSON.stringify(detail), { status: 200 });
+  }) as typeof fetch;
   window.HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
   window.localStorage.clear();
 });
@@ -114,4 +126,16 @@ test("hash routes", () => {
   expect(pageFromHash("#/run/20261208_roi")).toEqual({ run: "20261208_roi" });
   expect(pageFromHash("#/couts")).toBe("costs");
   expect(pageFromHash("")).toBe("runs");
+});
+
+test("redoing the voice warns that the whole take is redone, with its cost", async () => {
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Refaire la voix" }));
+  const dialog = await screen.findByRole("dialog", { name: "Refaire la voix" });
+  expect(dialog.textContent).toContain("c'est toute la voix qui sera refaite");
+  expect(dialog.textContent).toContain("812 caractères");
 });

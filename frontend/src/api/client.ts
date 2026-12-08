@@ -9,6 +9,13 @@ export type Check = Schemas["Check"];
 export type UpdateInfo = Schemas["UpdateInfo"];
 export type CostsReport = Schemas["CostsReport"];
 export type RunDetail = Schemas["RunDetail"];
+export type Plan = Schemas["Plan"];
+export type JobView = Schemas["JobView"];
+export type JobEvent = Schemas["JobEvent"] & Record<string, unknown>;
+export type ScriptPatch = Schemas["ScriptPatch"];
+export type ScriptCheck = Schemas["ScriptCheck"];
+export type ScriptSaved = Schemas["ScriptSaved"];
+export type CastView = Schemas["CastView"];
 export type SceneView = Schemas["SceneView"];
 export type Media = Schemas["Media"];
 export type CostEntry = Schemas["CostEntry"];
@@ -19,6 +26,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly details: string[] = [],
+    readonly body: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -39,14 +47,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
-    let detail: unknown = undefined;
+    let body: Record<string, unknown> = {};
     try {
-      detail = ((await response.json()) as { detail?: unknown }).detail;
+      body = (await response.json()) as Record<string, unknown>;
     } catch {
       /* not JSON */
     }
-    const [message, details] = messageOf(detail, response.status);
-    throw new ApiError(response.status, message, details);
+    const [message, details] = messageOf(body.detail, response.status);
+    throw new ApiError(response.status, message, details, body);
   }
   return (await response.json()) as T;
 }

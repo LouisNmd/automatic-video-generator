@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, json, mediaUrl, type RunDetail, type SceneView } from "../api/client";
+import { api, json, mediaUrl, type JobView, type Plan, type RunDetail, type SceneView, type ScriptSaved } from "../api/client";
+import { useConfirm, withConfirmation } from "../components/Confirm";
+import { ImageDrop, LookEditor, PostEditor, SavedNotice, SceneEditor } from "../components/Editors";
+import { JobPanel } from "../components/JobPanel";
 import { StepBadges } from "../components/StepBadges";
 import { PLATFORM_LABELS, STEP_LABELS, formatDate, formatUsd } from "../format";
 import { activeIndex, clock, flattenWords } from "../timeline";
@@ -121,13 +124,50 @@ export function VoicePlayer({
   );
 }
 
-function SceneCard({ run, scene, onPlay }: { run: string; scene: SceneView; onPlay: (t: number) => void }) {
+interface RunActionBody {
+  action: "resume" | "regenerate" | "animate" | "assemble";
+  step?: "script" | "factcheck" | "voice" | "visuals" | "captions" | "clips";
+  scenes?: number[];
+  accept_factcheck?: boolean;
+}
+
+interface SceneActions {
+  busy: boolean;
+  castIds: string[];
+  run: (body: RunActionBody, title: string, warning?: string) => void;
+  saved: (saved: ScriptSaved) => void;
+  reload: () => void;
+}
+
+function SceneCard({
+  run,
+  scene,
+  onPlay,
+  actions,
+}: {
+  run: string;
+  scene: SceneView;
+  onPlay: (t: number) => void;
+  actions?: SceneActions;
+}) {
   const clip = scene.clip;
+  const [editing, setEditing] = useState(false);
+  const image = (
+    <>
+      {scene.image ? <img src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${scene.index}`} /> : <span className="thumb-empty">Image manquante</span>}
+      <span className={`badge badge-${scene.image_kind}`}>{IMAGE_KINDS[scene.image_kind ?? "missing"]}</span>
+    </>
+  );
   return (
     <article className="scene" aria-label={`Scène ${scene.index}`}>
       <div className="scene-media">
-        {scene.image ? <img src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${scene.index}`} /> : <span className="thumb-empty">Image manquante</span>}
-        <span className={`badge badge-${scene.image_kind}`}>{IMAGE_KINDS[scene.image_kind ?? "missing"]}</span>
+        {actions ? (
+          <ImageDrop url={`/api/runs/${encodeURIComponent(run)}/images/scene/${scene.index}`} disabled={actions.busy} onDone={actions.reload}>
+            {image}
+          </ImageDrop>
+        ) : (
+          image
+        )}
       </div>
       <div className="scene-body">
         <header>
@@ -166,6 +206,52 @@ function SceneCard({ run, scene, onPlay }: { run: string; scene: SceneView; onPl
           {clip?.task_id && clip.status === "pending" ? <span className="muted"> tâche {clip.task_id}</span> : null}
         </p>
         {clip?.media ? <video className="clip" src={mediaUrl(run, clip.media)} controls muted preload="none" /> : null}
+        {actions && !editing ? (
+          <div className="actions scene-actions">
+            <button disabled={actions.busy} onClick={() => setEditing(true)}>
+              Modifier
+            </button>
+            <button
+              disabled={actions.busy}
+              onClick={() =>
+                actions.run({ action: "regenerate", step: "visuals", scenes: [scene.index] }, `Redessiner l'image de la scène ${scene.index}`)
+              }
+            >
+              Refaire l'image
+            </button>
+            <button
+              disabled={actions.busy}
+              onClick={() => actions.run({ action: "regenerate", step: "clips", scenes: [scene.index] }, `Refaire le clip de la scène ${scene.index}`)}
+            >
+              Refaire le clip
+            </button>
+            <button
+              disabled={actions.busy}
+              onClick={() =>
+                actions.run(
+                  { action: "regenerate", step: "voice", scenes: [scene.index] },
+                  "Refaire la voix",
+                  "La voix est lue d'une seule prise : c'est toute la voix qui sera refaite, pas seulement cette scène.",
+                )
+              }
+            >
+              Refaire la voix
+            </button>
+          </div>
+        ) : null}
+        {actions && editing ? (
+          <SceneEditor
+            run={run}
+            value={scene}
+            castIds={actions.castIds}
+            disabled={actions.busy}
+            onCancel={() => setEditing(false)}
+            onSaved={(saved) => {
+              setEditing(false);
+              actions.saved(saved);
+            }}
+          />
+        ) : null}
       </div>
     </article>
   );
@@ -176,6 +262,13 @@ export function RunPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [ticked, toggle] = useChecklist(id);
   const seek = useRef<((t: number) => void) | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<ScriptSaved | null>(null);
+  const [editingPost, setEditingPost] = useState(false);
+  const [editingLook, setEditingLook] = useState<string | null>(null);
+  const [jobRunning, setJobRunning] = useState(false);
+  const ask = useConfirm();
 
   const load = useCallback(
     () =>
@@ -188,6 +281,20 @@ export function RunPage({ id }: { id: string }) {
       ),
     [id],
   );
+
+  useEffect(() => {
+    // A task of this run started earlier (another page, before a reload) is followed again.
+    api<JobView[]>(`/api/jobs?run=${encodeURIComponent(id)}`).then(
+      (jobs) => {
+        const running = jobs.find((j) => j.status === "running");
+        if (running) {
+          setJobId(running.id);
+          setJobRunning(true);
+        }
+      },
+      () => undefined,
+    );
+  }, [id]);
 
   useEffect(() => {
     load();
@@ -204,6 +311,56 @@ export function RunPage({ id }: { id: string }) {
   const duration = detail.duration ?? null;
   const outOfTarget = duration !== null && low !== undefined && (duration < low || duration > high);
   const play = (t: number) => seek.current?.(t);
+  const busy = jobRunning || !!detail.locked;
+
+  const runAction = async (body: RunActionBody, title: string, warning?: string) => {
+    setActionError(null);
+    try {
+      const job = await withConfirmation(
+        ask,
+        title,
+        (confirmed) => api<JobView>(`/api/runs/${encodeURIComponent(id)}/jobs`, json("POST", { ...body, confirmed })),
+        warning,
+      );
+      if (job) {
+        setJobId(job.id);
+        setJobRunning(true);
+        setSaved(null);
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
+  const redraw = async (castId: string) => {
+    setActionError(null);
+    try {
+      const plan = await withConfirmation(ask, `Redessiner ${castId}`, (confirmed) =>
+        api<Plan>(`/api/runs/${encodeURIComponent(id)}/images/cast/${encodeURIComponent(castId)}?confirmed=${confirmed}`, {
+          method: "DELETE",
+        }),
+      );
+      if (plan) {
+        setSaved({ check: { valid: true, problems: [], duration: null, error: null }, plan });
+        load();
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
+  const onSaved = (result: ScriptSaved) => {
+    setSaved(result);
+    load();
+  };
+
+  const sceneActions: SceneActions = {
+    busy,
+    castIds: (detail.cast ?? []).map((c) => c.id),
+    run: (body, title, warning) => void runAction(body, title, warning),
+    saved: onSaved,
+    reload: load,
+  };
 
   return (
     <article className="run-page">
@@ -219,6 +376,45 @@ export function RunPage({ id }: { id: string }) {
         </div>
         <button onClick={() => api("/api/app/open", json("POST", { run: detail.id }))}>Ouvrir dans le Finder</button>
       </header>
+
+      <section className="card actions-bar">
+        <div className="actions">
+          <button className="primary" disabled={busy} onClick={() => runAction({ action: "resume" }, "Reprendre")}>
+            Reprendre
+          </button>
+          <button disabled={busy} onClick={() => runAction({ action: "animate" }, "Animer les images clés")}>
+            Animer
+          </button>
+          <button disabled={busy} onClick={() => runAction({ action: "assemble" }, "Assembler la vidéo")}>
+            Assembler
+          </button>
+          {busy && !jobId ? <span className="muted small">Une autre commande travaille sur ce run.</span> : null}
+        </div>
+        <p className="small muted">
+          Reprendre applique vos corrections (seul ce qui a changé est refait) ; Animer fait les clips manquants (payant) ;
+          Assembler anime si besoin puis monte la vidéo.
+        </p>
+        {actionError ? <p className="error small">{actionError}</p> : null}
+        <SavedNotice saved={saved} />
+      </section>
+
+      {jobId ? (
+        <JobPanel
+          key={jobId}
+          jobId={jobId}
+          onEnd={() => {
+            setJobRunning(false);
+            load();
+          }}
+          onResume={(accept) =>
+            runAction(
+              { action: "resume", accept_factcheck: accept },
+              accept ? "Maintenir le texte malgré la vérification" : "Reprendre",
+              accept ? "Les affirmations jugées fausses resteront dans la vidéo." : undefined,
+            )
+          }
+        />
+      ) : null}
 
       <section className="card summary">
         <p>
@@ -322,6 +518,30 @@ export function RunPage({ id }: { id: string }) {
                   {c.real_person ? <span className="pill">personne réelle</span> : null}
                   <span className={`badge badge-${c.image_kind}`}>{IMAGE_KINDS[c.image_kind ?? "missing"]}</span>
                   <div className="small muted">{c.look}</div>
+                  {editingLook === c.id ? (
+                    <LookEditor
+                      run={detail.id}
+                      value={c}
+                      disabled={busy}
+                      onCancel={() => setEditingLook(null)}
+                      onSaved={(result) => {
+                        setEditingLook(null);
+                        onSaved(result);
+                      }}
+                    />
+                  ) : (
+                    <div className="actions">
+                      <button className="small" disabled={busy} onClick={() => setEditingLook(c.id)}>
+                        Modifier le look
+                      </button>
+                      <button className="small" disabled={busy || !c.image} onClick={() => redraw(c.id)}>
+                        Redessiner
+                      </button>
+                    </div>
+                  )}
+                  <ImageDrop url={`/api/runs/${encodeURIComponent(detail.id)}/images/cast/${encodeURIComponent(c.id)}`} disabled={busy} onDone={load}>
+                    {null}
+                  </ImageDrop>
                 </figcaption>
               </figure>
             ))}
@@ -333,9 +553,36 @@ export function RunPage({ id }: { id: string }) {
         <h3>Scènes</h3>
         <div className="scenes">
           {(detail.scenes ?? []).map((scene) => (
-            <SceneCard key={scene.index} run={detail.id} scene={scene} onPlay={play} />
+            <SceneCard key={scene.index} run={detail.id} scene={scene} onPlay={play} actions={sceneActions} />
           ))}
         </div>
+      </section>
+
+      <section className="card">
+        <h3>Publication</h3>
+        {editingPost ? (
+          <PostEditor
+            run={detail.id}
+            value={{ title: detail.title ?? "", description: detail.description ?? "", hashtags: detail.hashtags ?? [] }}
+            disabled={busy}
+            onCancel={() => setEditingPost(false)}
+            onSaved={(result) => {
+              setEditingPost(false);
+              onSaved(result);
+            }}
+          />
+        ) : (
+          <>
+            <p>
+              <strong>{detail.title}</strong>
+            </p>
+            <p className="small">{detail.description}</p>
+            <p className="small muted">{(detail.hashtags ?? []).map((h) => `#${h}`).join(" ")}</p>
+            <button disabled={busy} onClick={() => setEditingPost(true)}>
+              Modifier le titre, la description et les hashtags
+            </button>
+          </>
+        )}
       </section>
 
       {detail.final ? (

@@ -140,6 +140,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jobs */
+        get: operations["jobs_api_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job */
+        get: operations["job_api_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Job */
+        post: operations["stop_job_api_jobs__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -175,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan New */
+        get: operations["plan_new_api_plan_new_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -185,7 +253,8 @@ export interface paths {
         /** Runs */
         get: operations["runs_api_runs_get"];
         put?: never;
-        post?: never;
+        /** New Video */
+        post: operations["new_video_api_runs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -229,6 +298,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/cast/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Redraw Character
+         * @description Remove a character's reference image: redrawn at the next "Reprendre", with every shot showing it.
+         */
+        delete: operations["redraw_character_api_runs__run__images_cast__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/{kind}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Drop Image */
+        put: operations["drop_image_api_runs__run__images__kind___name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Job */
+        post: operations["run_job_api_runs__run__jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Plan */
+        get: operations["run_plan_api_runs__run__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Script */
+        put: operations["save_script_api_runs__run__script_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Script */
+        post: operations["check_script_api_runs__run__script_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -241,6 +415,23 @@ export interface paths {
         /** Put Settings */
         put: operations["put_settings_api_settings_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest */
+        post: operations["suggest_api_suggest_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -280,6 +471,13 @@ export interface components {
             version: string;
             /** Workdir */
             workdir: string | null;
+        };
+        /** CastPatch */
+        CastPatch: {
+            /** Id */
+            id: string;
+            /** Look */
+            look?: string | null;
         };
         /** CastView */
         CastView: {
@@ -510,6 +708,52 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** JobError */
+        JobError: {
+            /** Kind */
+            kind: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * JobEvent
+         * @description One line written by the worker (``type`` and the event's own fields).
+         */
+        JobEvent: {
+            /** At */
+            at?: string | null;
+            /** Type */
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** JobView */
+        JobView: {
+            /** Command */
+            command: string[];
+            /** Ended At */
+            ended_at?: string | null;
+            error?: components["schemas"]["JobError"] | null;
+            /** Events */
+            events?: components["schemas"]["JobEvent"][];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Result */
+            result?: unknown;
+            /** Run */
+            run?: string | null;
+            /** Started At */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "failed" | "stopped";
+            /** Stderr */
+            stderr?: string[];
+        };
         /** KeyState */
         KeyState: {
             /** Label */
@@ -538,6 +782,16 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** NewVideo */
+        NewVideo: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Topic */
+            topic: string;
+        };
         /** OpenRequest */
         OpenRequest: {
             /** Run */
@@ -547,6 +801,49 @@ export interface components {
         PickedFolder: {
             /** Path */
             path: string | null;
+        };
+        /** Plan */
+        Plan: {
+            /** Action */
+            action: string;
+            /** Items */
+            items?: components["schemas"]["PlanItem"][];
+            /** Notes */
+            notes?: string[];
+            /** Paid */
+            readonly paid: boolean;
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /**
+             * Usd Low
+             * @default 0
+             */
+            usd_low: number;
+        };
+        /** PlanItem */
+        PlanItem: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Label */
+            label: string;
+            /** Step */
+            step: string;
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /**
+             * Usd Low
+             * @default 0
+             */
+            usd_low: number;
         };
         /** PublicationSummary */
         PublicationSummary: {
@@ -567,6 +864,31 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /**
+         * RunAction
+         * @description A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first).
+         */
+        RunAction: {
+            /**
+             * Accept Factcheck
+             * @default false
+             */
+            accept_factcheck: boolean;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "resume" | "regenerate" | "animate" | "assemble";
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Scenes */
+            scenes?: number[] | null;
+            /** Step */
+            step?: ("script" | "factcheck" | "voice" | "visuals" | "captions" | "clips") | null;
         };
         /** RunDetail */
         RunDetail: {
@@ -665,6 +987,14 @@ export interface components {
              */
             topic: string;
         };
+        /** ScenePatch */
+        ScenePatch: {
+            /** Index */
+            index: number;
+            shot?: components["schemas"]["ShotPatch"] | null;
+            /** Text */
+            text?: string | null;
+        };
         /** SceneView */
         SceneView: {
             /** Beat */
@@ -692,6 +1022,38 @@ export interface components {
             /** Words */
             words?: components["schemas"]["Word"][];
         };
+        /** ScriptCheck */
+        ScriptCheck: {
+            /** Duration */
+            duration?: number | null;
+            /** Error */
+            error?: string | null;
+            /** Problems */
+            problems?: string[];
+            /** Valid */
+            valid: boolean;
+        };
+        /**
+         * ScriptPatch
+         * @description The fields the app may change (None = unchanged).
+         */
+        ScriptPatch: {
+            /** Cast */
+            cast?: components["schemas"]["CastPatch"][];
+            /** Description */
+            description?: string | null;
+            /** Hashtags */
+            hashtags?: string[] | null;
+            /** Scenes */
+            scenes?: components["schemas"]["ScenePatch"][];
+            /** Title */
+            title?: string | null;
+        };
+        /** ScriptSaved */
+        ScriptSaved: {
+            check: components["schemas"]["ScriptCheck"];
+            plan: components["schemas"]["Plan"];
+        };
         /** SettingsPayload */
         SettingsPayload: {
             /** Values */
@@ -707,6 +1069,17 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
+        };
+        /** ShotPatch */
+        ShotPatch: {
+            /** Action */
+            action?: string | null;
+            /** Camera */
+            camera?: ("static" | "slow_push_in" | "slow_pull_out" | "slow_pan" | "crash_zoom") | null;
+            /** Characters */
+            characters?: string[] | null;
+            /** Light */
+            light?: string | null;
         };
         /** ShotView */
         ShotView: {
@@ -748,6 +1121,16 @@ export interface components {
             status: string;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** SuggestRequest */
+        SuggestRequest: {
+            /**
+             * Count
+             * @default 8
+             */
+            count: number;
+            /** Seed */
+            seed?: string | null;
         };
         /** Total */
         Total: {
@@ -1032,6 +1415,99 @@ export interface operations {
             };
         };
     };
+    jobs_api_jobs_get: {
+        parameters: {
+            query?: {
+                run?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_api_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_job_api_jobs__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     keys_api_keys_get: {
         parameters: {
             query?: never;
@@ -1118,6 +1594,26 @@ export interface operations {
             };
         };
     };
+    plan_new_api_plan_new_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
     runs_api_runs_get: {
         parameters: {
             query?: never;
@@ -1134,6 +1630,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+        };
+    };
+    new_video_api_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVideo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1203,6 +1732,213 @@ export interface operations {
             };
         };
     };
+    redraw_character_api_runs__run__images_cast__name__delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_image_api_runs__run__images__kind___name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_job_api_runs__run__jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_plan_api_runs__run__plan_get: {
+        parameters: {
+            query?: {
+                action?: "resume" | "regenerate" | "animate" | "assemble";
+                step?: string | null;
+                scenes?: string | null;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_script_api_runs__run__script_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScriptPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_script_api_runs__run__script_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScriptPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_settings_api_settings_get: {
         parameters: {
             query?: never;
@@ -1243,6 +1979,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_api_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

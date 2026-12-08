@@ -1,0 +1,187 @@
+"""Simple corrections from the app: a few fields of ``script.json``, and images dropped on a scene or a character.
+
+This is a validation cockpit, not an editing suite: scenes are never added,
+removed or reordered here. Only the fields below can change; everything else
+of the script (claims, beats, cast list…) is kept as it is.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field, ValidationError
+
+from .. import run_state as rs
+from ..config import Settings
+from ..script_models import Camera, estimated_duration, validate_script
+from ..visuals import CAST_DIR, load_script
+from .store import write_json_atomic
+
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+MAX_IMAGE_BYTES = 40 * 1024 * 1024
+
+
+class ShotPatch(BaseModel):
+    action: str | None = None
+    camera: Camera | None = None
+    light: str | None = None
+    characters: list[str] | None = None
+
+
+class ScenePatch(BaseModel):
+    index: int
+    text: str | None = None
+    shot: ShotPatch | None = None
+
+
+class CastPatch(BaseModel):
+    id: str
+    look: str | None = None
+
+
+class ScriptPatch(BaseModel):
+    """The fields the app may change (None = unchanged)."""
+
+    title: str | None = None
+    description: str | None = None
+    hashtags: list[str] | None = None
+    scenes: list[ScenePatch] = Field(default_factory=list)
+    cast: list[CastPatch] = Field(default_factory=list)
+
+
+class ScriptCheck(BaseModel):
+    #: False when the edited script cannot be used at all (then ``error`` says why).
+    valid: bool
+    error: str | None = None
+    #: Rules of a good short that are not met (hook length, number of scenes…): shown, not blocking.
+    problems: list[str] = Field(default_factory=list)
+    #: Spoken duration estimated from the number of words.
+    duration: float | None = None
+
+
+def read_script(run_dir: Path) -> dict[str, Any]:
+    try:
+        data = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"script.json illisible : {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError("script.json illisible")
+    return data
+
+
+def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
+    """A copy of ``raw`` with the patch applied.
+
+    Raises:
+        ValueError: for an unknown scene index or character id (French message).
+    """
+    script: dict[str, Any] = json.loads(json.dumps(raw))
+    for name in ("title", "description", "hashtags"):
+        value = getattr(patch, name)
+        if value is not None:
+            script[name] = [tag.strip().lstrip("#") for tag in value if tag.strip()] if name == "hashtags" else value
+    scenes = script.get("scenes") or []
+    for change in patch.scenes:
+        if not 0 <= change.index < len(scenes):
+            raise ValueError(f"Scène {change.index} inconnue")
+        scene = scenes[change.index]
+        if change.text is not None:
+            scene["text"] = change.text.strip()
+        if change.shot is not None:
+            shot = scene.setdefault("shot", {})
+            shot.update(change.shot.model_dump(exclude_none=True))
+    cast = {member.get("id"): member for member in script.get("cast") or [] if isinstance(member, dict)}
+    for member_change in patch.cast:
+        if member_change.id not in cast:
+            raise ValueError(f"Personnage {member_change.id} inconnu")
+        if member_change.look is not None:
+            cast[member_change.id]["look"] = member_change.look.strip()
+    return script
+
+
+def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
+    try:
+        script = load_script(raw)
+    except ValueError as e:
+        return ScriptCheck(valid=False, error=str(e))
+    known = {member.id for member in script.cast}
+    unknown = sorted({c for scene in script.scenes for c in scene.shot.characters} - known)
+    if unknown:
+        return ScriptCheck(valid=False, error=f"Personnages inconnus dans les plans : {', '.join(unknown)}")
+    empty = [i for i, scene in enumerate(script.scenes) if not scene.text.strip()]
+    if empty:
+        return ScriptCheck(valid=False, error=f"Texte vide : scène(s) {', '.join(map(str, empty))}")
+    return ScriptCheck(
+        valid=True,
+        problems=validate_script(script, settings),
+        duration=round(estimated_duration(script, settings), 1),
+    )
+
+
+def save_script(run_dir: Path, raw: dict[str, Any]) -> None:
+    """Atomic write: a temporary file, then a rename (a crash never leaves half a script)."""
+    write_json_atomic(run_dir / rs.SCRIPT, raw)
+
+
+def image_suffix(data: bytes) -> str:
+    """The file extension of an image from its first bytes.
+
+    Raises:
+        ValueError: if it is not a PNG, JPEG or WebP image, or is too big.
+    """
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ValueError("Image trop lourde (40 Mo au plus)")
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    raise ValueError("Format non reconnu : déposez une image PNG, JPEG ou WebP")
+
+
+def image_stem(run_dir: Path, raw: dict[str, Any], kind: str, name: str) -> Path:
+    """``visuals/scene_NN`` or ``visuals/cast/<id>`` (without extension), after checking the target exists."""
+    visuals = run_dir / rs.VISUALS_DIR
+    if kind == "scene":
+        if not name.isdigit() or int(name) >= len(raw.get("scenes") or []):
+            raise ValueError(f"Scène {name} inconnue")
+        return visuals / f"scene_{int(name):02d}"
+    if kind == "cast":
+        if name not in {m.get("id") for m in raw.get("cast") or [] if isinstance(m, dict)}:
+            raise ValueError(f"Personnage {name} inconnu")
+        return visuals / CAST_DIR / name
+    raise ValueError("Cible inconnue")
+
+
+def drop_image(stem: Path, data: bytes) -> Path:
+    """Save an image dropped by hand; the files of the same image under another extension are removed.
+
+    The engine keeps a hand-dropped image (its hash differs from the generated one), and a new
+    reference image of a character makes every shot showing that character drawn again.
+    """
+    suffix = image_suffix(data)
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    target = stem.with_suffix(suffix)
+    tmp = stem.with_name(stem.name + ".upload" + suffix)
+    tmp.write_bytes(data)
+    for other in IMAGE_SUFFIXES:
+        stem.with_suffix(other).unlink(missing_ok=True)
+    tmp.replace(target)
+    return target
+
+
+def delete_image(stem: Path) -> bool:
+    removed = False
+    for suffix in IMAGE_SUFFIXES:
+        path = stem.with_suffix(suffix)
+        if path.exists():
+            path.unlink()
+            removed = True
+    return removed
+
+
+def validation_errors(error: ValidationError) -> str:
+    return " ; ".join(f"{'.'.join(map(str, e['loc']))} : {e['msg']}" for e in error.errors())

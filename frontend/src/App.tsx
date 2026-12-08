@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { api, type AppInfo } from "./api/client";
+import { ConfirmProvider } from "./components/Confirm";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { NewVideoPage } from "./pages/NewVideoPage";
 import { CostsPage } from "./pages/CostsPage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "settings" | { run: string };
+type Page = "runs" | "costs" | "settings" | "new" | { run: string };
 
-const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs" };
+const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/nouvelle": "new" };
 export const pageFromHash = (hash = window.location.hash): Page => {
   const match = /^#\/run\/(.+)$/.exec(hash);
   if (match) return { run: decodeURIComponent(match[1]) };
@@ -42,9 +44,13 @@ export function App() {
   }
 
   return (
+    <ConfirmProvider>
     <div className="layout">
       <nav className="sidebar" aria-label="Navigation">
         <h1>Video Generator</h1>
+        <a href="#/nouvelle" className="new-video" aria-current={page === "new" ? "page" : undefined}>
+          + Nouvelle vidéo
+        </a>
         <a href="#/" aria-current={page === "runs" || typeof page === "object" ? "page" : undefined}>
           Vidéos
         </a>
@@ -59,9 +65,11 @@ export function App() {
         <UpdateBanner />
         {page === "runs" ? <RunsPage workdir={info.workdir} /> : null}
         {page === "costs" ? <CostsPage /> : null}
+        {page === "new" ? <NewVideoPage /> : null}
         {typeof page === "object" ? <RunPage key={page.run} id={page.run} /> : null}
         {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>
     </div>
+    </ConfirmProvider>
   );
 }
