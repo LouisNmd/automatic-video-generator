@@ -162,9 +162,14 @@ def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeli
     run_dir = pipe.generate_assets("sujet")
     assert sand.created == [], "clips are paid: never made before the human check"
 
+    # One scene to try the model: only that clip is paid, even though the others have none yet.
+    pipe.resume(run_dir, force={"clips": {1}})
+    assert sand.scenes() == ["scene_01"]
+    assert rs.RunState.load(run_dir).steps["clips"].detail == "1/3 clips"
+
     pipe.animate(run_dir)
-    assert sand.scenes() == ["scene_00", "scene_01", "scene_02"]
-    assert rs.RunState.load(run_dir).steps["clips"].detail == "3 clips"
+    assert sand.scenes(1) == ["scene_00", "scene_02"]
+    assert rs.RunState.load(run_dir).steps["clips"].detail == "3/3 clips"
 
     pipe.resume(run_dir, force={"clips": {1}})
     assert sand.scenes(3) == ["scene_01"]

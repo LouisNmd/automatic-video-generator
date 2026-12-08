@@ -233,7 +233,8 @@ class ClipGenerator:
         durations: list[float],
         output_dir: Path,
         force: set[int] | None = None,
-    ) -> list[Path]:
+        only: set[int] | None = None,
+    ) -> list[Path | None]:
         """Make sure every scene has its clip, and return the clips in order.
 
         Args:
@@ -242,6 +243,8 @@ class ClipGenerator:
             durations: how long each scene lasts in the voice-over, in seconds.
             output_dir: the run's ``clips`` folder.
             force: scene indexes whose clip must be generated again.
+            only: when given, no other scene is generated or required (``regenerate clips --scene``);
+                the clips of the other scenes are returned as they are, None when missing.
 
         Raises:
             ValueError: if SAND_API_KEY is missing while clips are needed.
@@ -257,6 +260,8 @@ class ClipGenerator:
 
         todo: dict[int, tuple[str, str, int]] = {}
         for i, (scene, frame, seconds) in enumerate(zip(script.scenes, keyframes, durations, strict=True)):
+            if only is not None and i not in only:
+                continue
             prompt = motion_prompt(script, scene)
             key = self._key(prompt, frame)
             entry = index.scenes.get(str(i))
@@ -294,7 +299,8 @@ class ClipGenerator:
             errors = self._run(index, output_dir, keyframes, todo, force)
 
         self._write_credits(output_dir)
-        missing = sorted(set(errors) | {i for i in range(len(script.scenes)) if clip_file(output_dir, i) is None})
+        required = range(len(script.scenes)) if only is None else sorted(only)
+        missing = sorted(set(errors) | {i for i in required if clip_file(output_dir, i) is None})
         if missing:
             details = " ; ".join(f"scène {i} ({errors.get(i, 'aucun clip')})" for i in missing)
             raise RuntimeError(
@@ -302,7 +308,7 @@ class ClipGenerator:
                 "sans être payés deux fois. Pour un refus, modifiez le plan (shot) dans script.json."
             )
         logger.info(f"Clips : {len(todo)} générés, {len(script.scenes) - len(todo)} réutilisés")
-        return [clip_file(output_dir, i) for i in range(len(script.scenes))]  # type: ignore[misc]
+        return [clip_file(output_dir, i) for i in range(len(script.scenes))]
 
     def _key(self, prompt: str, frame: Path) -> str:
         cfg = self.settings.clips

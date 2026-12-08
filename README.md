@@ -131,7 +131,7 @@ Une fois les images clés validées, chacune devient la **première image** d'un
 
 ```bash
 video-gen animate output/<run>                      # générer les clips seuls, pour les regarder (clips/scene_03.mp4…)
-video-gen regenerate output/<run> clips --scene 3   # refaire le clip de la scène 3
+video-gen regenerate output/<run> clips --scene 3   # (re)faire le clip de la scène 3 seulement : pratique pour essayer le modèle (~0,32 $)
 video-gen assemble output/<run>                     # génère les clips manquants, puis assemble
 ```
 

@@ -93,9 +93,10 @@ class Pipeline:
         timeline, visuals = self._refresh(run_dir, force, accept_factcheck)
         if "clips" in force:
             # Clips are paid: they are only made when asked (animate, assemble, regenerate clips).
-            self._step_clips(
-                run_dir, RunState.load(run_dir), timeline, visuals, self._scenes(force, "clips", len(visuals))
-            )
+            # With --scene, only those scenes are generated, even if others have no clip yet.
+            scenes = self._scenes(force, "clips", len(visuals))
+            only = None if force["clips"] is None else scenes
+            self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, scenes, only)
             logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}")
             return run_dir
         logger.success("Assets prêts. Validez-les avant l'animation et l'assemblage.")
@@ -298,7 +299,13 @@ class Pipeline:
         )
 
     def _step_clips(
-        self, run_dir: Path, state: RunState, timeline: Timeline, visuals: list[Path], force: set[int]
+        self,
+        run_dir: Path,
+        state: RunState,
+        timeline: Timeline,
+        visuals: list[Path],
+        force: set[int],
+        only: set[int] | None = None,
     ) -> list[Path | None]:
         if not self.settings.clips.enabled:
             state.mark("clips", "done", detail="désactivés (images fixes)")
@@ -306,14 +313,13 @@ class Pipeline:
             return [None] * len(visuals)
         script = self._load_script(run_dir)
         durations = [scene.duration for scene in timeline.scenes]
-        clips: list[Path] = self._run_step(
+        return self._run_step(
             run_dir,
             state,
             "clips",
-            lambda: self.clips.generate(script, visuals, durations, run_dir / rs.CLIPS_DIR, force),
-            lambda paths: f"{len(paths)} clips",
+            lambda: self.clips.generate(script, visuals, durations, run_dir / rs.CLIPS_DIR, force, only),
+            lambda paths: f"{sum(p is not None for p in paths)}/{len(paths)} clips",
         )
-        return list(clips)
 
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
