@@ -4,23 +4,25 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
 from dotenv import dotenv_values
 
 from . import config
+from .tools import FFMPEG_HELP, find_tool, missing_tools
+
+__all__ = ["FFMPEG_HELP", "KEYS", "ffmpeg_report", "missing_tools", "report", "run"]
 
 #: Variable → what it is for ("" = optional).
 KEYS = {
-    "ANTHROPIC_API_KEY": "obligatoire (scripts, vérification des faits, choix des images)",
+    "ANTHROPIC_API_KEY": "obligatoire (scripts, vérification des faits)",
     "ELEVENLABS_API_KEY": "voix ElevenLabs (sinon edge-tts)",
     "ELEVENLABS_VOICE_ID": "voix ElevenLabs (défaut : Adam)",
     "USE_ELEVENLABS": "",
-    "EUROPEANA_API_KEY": "source d'images Europeana",
-    "SMITHSONIAN_API_KEY": "source d'images Smithsonian",
-    "GEMINI_API_KEY": "images IA de dernier recours",
+    "GEMINI_API_KEY": "obligatoire (personnages et images clés)",
+    "WAVESPEED_API_KEY": "clips animés MAGI-2 (clips.provider: wavespeed)",
+    "SAND_API_KEY": "clips animés MAGI-2 (clips.provider: sandai)",
     "TIKTOK_CLIENT_KEY": "publication TikTok",
     "TIKTOK_CLIENT_SECRET": "publication TikTok",
     "INSTAGRAM_USER_ID": "publication Instagram",
@@ -29,27 +31,26 @@ KEYS = {
     "TEMP_DIR": "",
     "LOG_LEVEL": "",
     "VIDEO_GEN_ROOT": "",
+    "VIDEO_GEN_DATA": "",
+    "FFMPEG_PATH": "",
+    "FFPROBE_PATH": "",
 }
-
-
-FFMPEG_HELP = (
-    "FFmpeg est introuvable (ffmpeg et ffprobe). Sur Mac : brew install ffmpeg "
-    "(Homebrew : https://brew.sh), puis ouvrez un nouveau terminal."
-)
-
-
-def missing_tools() -> list[str]:
-    return [tool for tool in ("ffmpeg", "ffprobe") if shutil.which(tool) is None]
 
 
 def ffmpeg_report() -> list[str]:
     missing = missing_tools()
     if missing:
-        return [f"FFmpeg        : INTROUVABLE ({', '.join(missing)}) — brew install ffmpeg"]
-    filters = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
-    has_ass = any(line.split()[1:2] == ["ass"] for line in filters.splitlines() if line.strip())
-    line = f"FFmpeg        : {shutil.which('ffmpeg')}"
-    return [line + ("" if has_ass else " — ⚠ sans libass : les sous-titres ne seront pas incrustés")]
+        return [f"FFmpeg        : INTROUVABLE ({', '.join(missing)}) — {FFMPEG_HELP}"]
+    ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+    filters = subprocess.run([str(ffmpeg), "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    line = f"FFmpeg        : {ffmpeg}"
+    line += "" if has_libass(filters) else " — ⚠ sans libass : les sous-titres ne seront pas incrustés"
+    return [line, f"ffprobe       : {ffprobe}"]
+
+
+def has_libass(filters_output: str) -> bool:
+    """Whether ``ffmpeg -filters`` lists the ``ass`` filter (libass, needed for the captions)."""
+    return any(line.split()[1:2] == ["ass"] for line in filters_output.splitlines() if line.strip())
 
 
 def _mask(value: str) -> str:
@@ -58,10 +59,13 @@ def _mask(value: str) -> str:
 
 def report(root: Path, env_file: Path | None, cwd: Path | None = None) -> str:
     cwd = cwd or Path.cwd()
+    settings_file = root / config.SETTINGS_FILE
+    if not settings_file.exists():
+        settings_file = config.resource_path(config.SETTINGS_FILE)
     lines = [
         *ffmpeg_report(),
-        f"Projet        : {root}",
-        f"settings.yaml : {'trouvé' if (root / 'config' / 'settings.yaml').exists() else 'INTROUVABLE'}",
+        f"Données       : {root}",
+        f"settings.yaml : {settings_file if settings_file.exists() else 'INTROUVABLE'}",
     ]
     if env_file is None:
         lines.append(f".env          : INTROUVABLE (cherché dans {root} et {cwd})")
@@ -101,4 +105,4 @@ def report(root: Path, env_file: Path | None, cwd: Path | None = None) -> str:
 
 
 def run() -> str:
-    return report(config.PROJECT_ROOT, config.ENV_FILE)
+    return report(config.data_root(), config.ENV_FILE)

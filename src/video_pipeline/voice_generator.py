@@ -31,8 +31,10 @@ from typing import Any
 from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from . import events
 from .config import Settings, missing_setting
 from .timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
+from .tools import ffmpeg
 from .utils import probe_duration
 
 # edge-tts reports offsets in 100-nanosecond ticks.
@@ -206,13 +208,15 @@ class VoiceGenerator:
         data_path = scenes_dir / TAKE_DATA
         alignment: Alignment | None = None
         cached = json.loads(data_path.read_text(encoding="utf-8")) if data_path.exists() else {}
-        if not force and audio.exists() and cached.get("key") == key:
+        reused = not force and audio.exists() and cached.get("key") == key
+        if reused:
             logger.info("Voix inchangée : prise ElevenLabs réutilisée")
             if cached.get("characters"):
                 alignment = Alignment(cached["characters"], cached["starts"], cached["ends"])
         else:
             if force:
                 logger.info("Régénération de la voix : toute la prise est refaite (intonation continue)")
+            events.progress("voice", f"Prise ElevenLabs en cours ({len(texts)} scènes en une seule prise)")
             audio_bytes, alignment = self.synthesize(text, self.settings.elevenlabs_voice_id)
             alignment = self._write_take(audio_bytes, alignment, audio)
             data: dict[str, Any] = {"key": key, "model": self.settings.voice.elevenlabs_model}
@@ -221,6 +225,8 @@ class VoiceGenerator:
             data_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         shutil.copyfile(audio, output_path)
         scenes = split_take(texts, alignment, probe_duration(audio), str(audio))
+        for scene in scenes:
+            events.scene("voice", scene.index, "reused" if reused else "done", detail="elevenlabs")
         return Timeline(voice_engine="elevenlabs", scenes=scenes)
 
     def _write_take(self, audio_bytes: bytes, alignment: Alignment | None, audio: Path) -> Alignment | None:
@@ -233,7 +239,7 @@ class VoiceGenerator:
         raw.write_bytes(audio_bytes)
         subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg(),
                 "-v",
                 "error",
                 "-y",
@@ -304,7 +310,9 @@ class VoiceGenerator:
                 if cached.get("key") == key:
                     clips.append((path, [WordTiming.model_validate(w) for w in cached["words"]]))
                     reused += 1
+                    events.scene("voice", i, "reused", detail="edge-tts")
                     continue
+            events.scene("voice", i, "started", detail="edge-tts")
             words = self._edge_tts(text, path)
             sidecar.write_text(
                 json.dumps(
@@ -313,6 +321,7 @@ class VoiceGenerator:
                 encoding="utf-8",
             )
             clips.append((path, words))
+            events.scene("voice", i, "done", detail="edge-tts")
         logger.info(f"Voix edge-tts : {len(texts) - reused} scènes générées, {reused} réutilisées")
         return clips
 
@@ -342,7 +351,7 @@ class VoiceGenerator:
     def _join(self, clips: list[tuple[Path, list[WordTiming]]], output_path: Path) -> None:
         """Concatenate scene clips, each followed by ``scene_pause`` seconds of silence."""
         pause = self.settings.voice.scene_pause
-        cmd = ["ffmpeg", "-v", "error", "-y"]
+        cmd = [ffmpeg(), "-v", "error", "-y"]
         for path, _ in clips:
             cmd += ["-i", str(path)]
         n = len(clips)

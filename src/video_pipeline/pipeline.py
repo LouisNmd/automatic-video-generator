@@ -17,17 +17,20 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
+from . import events
 from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .clips import ClipGenerator
-from .config import Settings, project_path
+from .config import Settings, data_path
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
+from .review import clips_estimate, validation_checklist
+from .run_lock import run_lock
 from .run_state import Publication, RunState
 from .script_generator import ScriptGenerator
 from .timeline import Timeline
 from .utils import create_run_directory
-from .visuals import CONTACT_SHEET, KeyframeGenerator
+from .visuals import KeyframeGenerator
 from .voice_generator import VoiceGenerator
 
 T = TypeVar("T")
@@ -43,8 +46,13 @@ class FactCheckBlocked(RuntimeError):
 class Pipeline:
     """Orchestrates the semi-automatic video generation pipeline."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, on_event: events.Listener | None = None) -> None:
+        """Args:
+        settings: the settings to use (the caller loads them; the pipeline never reads a file itself).
+        on_event: receives progress events (see :mod:`.events`) during each command; none by default.
+        """
         self.settings = settings
+        self.on_event = on_event
         self._script_gen: ScriptGenerator | None = None
         self._fact_checker: FactChecker | None = None
         self.voice_gen = VoiceGenerator(settings)
@@ -70,10 +78,13 @@ class Pipeline:
 
     def generate_assets(self, topic: str) -> Path:
         """Create a run for ``topic``, generate every asset, then pause for validation."""
-        run_dir = create_run_directory(self.settings.output_dir, topic)
-        RunState(topic=topic).save(run_dir)
-        logger.info(f"Starting asset generation in {run_dir}")
-        self.resume(run_dir)
+        with events.listening(self.on_event):
+            run_dir = create_run_directory(self.settings.output_dir, topic)
+            with run_lock(run_dir, "generate"):
+                RunState(topic=topic).save(run_dir)
+                events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
+                logger.info(f"Starting asset generation in {run_dir}")
+                self.resume(run_dir)
         return run_dir
 
     def resume(
@@ -89,7 +100,10 @@ class Pipeline:
             accept_factcheck: go on even if the fact-check found false claims.
         """
         run_dir = run_dir.resolve()
-        force = force or {}
+        with events.listening(self.on_event), run_lock(run_dir, "resume"):
+            return self._resume(run_dir, force or {}, accept_factcheck)
+
+    def _resume(self, run_dir: Path, force: dict[str, set[int] | None], accept_factcheck: bool) -> Path:
         timeline, visuals = self._refresh(run_dir, force, accept_factcheck)
         if "clips" in force:
             # Clips are paid: they are only made when asked (animate, assemble, regenerate clips).
@@ -106,19 +120,24 @@ class Pipeline:
     def animate(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
         """Apply any pending edit, then make the missing clips, without assembling."""
         run_dir = run_dir.resolve()
-        timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
-        self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set())
+        with events.listening(self.on_event), run_lock(run_dir, "animate"):
+            timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
+            self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set())
         logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}. Puis : video-gen assemble {run_dir}")
         return run_dir
 
     def assemble(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
         """Apply any pending edit, then assemble the final video."""
         run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "assemble"):
+            return self._assemble(run_dir, accept_factcheck)
+
+    def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:
         timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
         state = RunState.load(run_dir)
         clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
-        music = project_path(self.settings.assembler.music_path)
+        music = data_path(self.settings.assembler.music_path)
         output = run_dir / rs.FINAL
         self._run_step(
             run_dir,
@@ -163,9 +182,15 @@ class Pipeline:
         Platforms already published for this run are skipped unless ``force``.
         A failure on one platform does not prevent the others.
         """
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "publish"):
+            return self._publish(run_dir, platforms, confirm, force)
+
+    def _publish(
+        self, run_dir: Path, platforms: list[str], confirm: Callable[[Any, list[str]], bool], force: bool
+    ) -> dict[str, Publication]:
         from .publishing import PostContent, get_publisher
 
-        run_dir = run_dir.resolve()
         state = RunState.load(run_dir)
         if state.steps["assemble"].status != "done":
             raise RuntimeError(f"La vidéo n'est pas assemblée : lancez video-gen assemble {run_dir}")
@@ -183,20 +208,43 @@ class Pipeline:
         results: dict[str, Publication] = {}
         errors: list[str] = []
         for platform in todo:
+            events.emit("publish", platform=platform, status="started")
             try:
                 info = get_publisher(platform, self.settings).publish(content)
             except Exception as e:
                 logger.error(f"{platform} : échec de la publication ({e})")
+                events.emit("publish", platform=platform, status="failed", error=str(e))
                 errors.append(f"{platform} : {e}")
                 continue
             publication = Publication(platform=platform, **info)
             state.published[platform] = publication
             state.save(run_dir)
             results[platform] = publication
+            events.emit("publish", platform=platform, status="done", url=publication.url, detail=publication.status)
             logger.success(f"{platform} : {publication.url or publication.status or publication.id}")
         if errors:
             raise RuntimeError("Publication incomplète — " + " ; ".join(errors))
         return results
+
+    def status_data(self, run_dir: Path) -> dict[str, Any]:
+        """Full state of a run, as plain data (``video-gen status --json``).
+
+        Paths are relative to the run folder, except ``path`` (where the run is now).
+        """
+        run_dir = run_dir.resolve()
+        state = RunState.load(run_dir)
+        from .run_lock import is_locked
+
+        estimate = clips_estimate(run_dir, self.settings) if self.settings.clips.enabled else None
+        return {
+            "run": run_dir.name,
+            "path": str(run_dir),
+            "locked": is_locked(run_dir),
+            **state.model_dump(mode="json"),
+            "files": {name: (run_dir / name).exists() for name in (rs.SCRIPT, rs.VOICE, rs.CAPTIONS, rs.FINAL)},
+            "checklist": [item.model_dump() for item in validation_checklist(run_dir, self.settings)],
+            "clips_estimate": estimate.model_dump() if estimate else None,
+        }
 
     def status(self, run_dir: Path) -> str:
         """Return a human-readable summary of a run."""
@@ -224,8 +272,7 @@ class Pipeline:
         if path.exists() and not force:
             # Never overwritten automatically: it may contain the user's edits.
             script = self._load_script(run_dir)
-            state.mark("script", "done", detail=f"{len(script['scenes'])} scènes")
-            state.save(run_dir)
+            self._record(run_dir, state, "script", "done", detail=f"{len(script['scenes'])} scènes")
             return script
         return self._run_step(
             run_dir,
@@ -239,8 +286,7 @@ class Pipeline:
         self, run_dir: Path, state: RunState, script: dict[str, Any], force: bool, accept: bool
     ) -> FactCheckReport | None:
         if not self.settings.factcheck.enabled:
-            state.mark("factcheck", "done", detail="désactivé")
-            state.save(run_dir)
+            self._record(run_dir, state, "factcheck", "done", detail="désactivé")
             return None
 
         path = run_dir / rs.FACTCHECK
@@ -272,13 +318,11 @@ class Pipeline:
                 + f"\nCorrigez script.json (détails et sources dans {rs.FACTCHECK_REPORT}), puis : video-gen resume "
                 f"{run_dir}\nOu, si vous maintenez le texte : video-gen resume {run_dir} --accept-factcheck"
             )
-            state.mark("factcheck", "failed", detail=detail, error="affirmations fausses")
-            state.save(run_dir)
+            self._record(run_dir, state, "factcheck", "failed", detail=detail, error="affirmations fausses")
             raise FactCheckBlocked(message)
         if report.accepted_by_user and report.false_claims:
             detail += " (acceptées)"
-        state.mark("factcheck", "done", detail=detail)
-        state.save(run_dir)
+        self._record(run_dir, state, "factcheck", "done", detail=detail)
         return report
 
     def _step_voice(self, run_dir: Path, state: RunState, texts: list[str], force: set[int]) -> Timeline:
@@ -308,8 +352,7 @@ class Pipeline:
         only: set[int] | None = None,
     ) -> list[Path | None]:
         if not self.settings.clips.enabled:
-            state.mark("clips", "done", detail="désactivés (images fixes)")
-            state.save(run_dir)
+            self._record(run_dir, state, "clips", "done", detail="désactivés (images fixes)")
             return [None] * len(visuals)
         script = self._load_script(run_dir)
         durations = [scene.duration for scene in timeline.scenes]
@@ -335,16 +378,30 @@ class Pipeline:
         self, run_dir: Path, state: RunState, name: str, action: Callable[[], T], describe: Callable[[T], str]
     ) -> T:
         """Run one step and record its outcome in the manifest, even on failure."""
+        events.step(name, "started")
         try:
             result = action()
         except Exception as e:
-            state.mark(name, "failed", error=str(e))
-            state.save(run_dir)
+            self._record(run_dir, state, name, "failed", error=str(e))
             logger.error(f"Étape {name} en échec. Corrigez puis lancez : video-gen resume {run_dir}")
             raise
-        state.mark(name, "done", detail=describe(result))
-        state.save(run_dir)
+        self._record(run_dir, state, name, "done", detail=describe(result))
         return result
+
+    @staticmethod
+    def _record(
+        run_dir: Path,
+        state: RunState,
+        name: str,
+        status: rs.StepStatus,
+        *,
+        detail: str | None = None,
+        error: str | None = None,
+    ) -> None:
+        """Write a step's outcome to the manifest and tell the listeners."""
+        state.mark(name, status, detail=detail, error=error)
+        state.save(run_dir)
+        events.step(name, status, detail=detail, error=error)
 
     # ------------------------------------------------------------------- helpers
 
@@ -376,30 +433,22 @@ class Pipeline:
         print(f"Dossier : {run_dir}")
         print(f"Durée   : {timeline.duration:.1f}s ({len(timeline.scenes)} scènes, voix {timeline.voice_engine})")
         print("Vérifiez :")
-        print("  1. script.json → exactitude des faits + hook (voir factcheck.md)")
-        print("  2. voice.mp3 → naturel et prononciation")
-        print(f"  3. {rs.VISUALS_DIR}/{CONTACT_SHEET} → chaque image montre-t-elle ce que dit la voix ?")
-        print("     Les personnages restent-ils les mêmes d'un plan à l'autre ?")
-        print("  4. captions.ass → lisibilité et synchronisation")
-        low, high = self.settings.project.target_duration_seconds
-        print(f"  5. Durée totale cible : {low}-{high} secondes")
+        for n, item in enumerate(validation_checklist(run_dir, self.settings), 1):
+            print(f"  {n}. {item.label}")
+            if item.detail:
+                print(f"     {item.detail}")
         print("\nPour corriger :")
         print("  - modifiez script.json (texte, shot ou look) : seules les scènes modifiées seront refaites")
         print("  - remplacez une image à la main : visuals/scene_03.png, ou un personnage : visuals/cast/ID.png")
         print("  - supprimez visuals/cast/ID.png pour redessiner un personnage et tous ses plans")
         print(f"  - video-gen regenerate {run_dir} voice --scene 3   (ou visuals, captions, script)")
         print("\nUne fois validé, lancez :")
-        if self.settings.clips.enabled:
-            from .clips import clip_length
-
-            seconds = sum(clip_length(scene.duration, self.settings) for scene in timeline.scenes)
-            cost = seconds * self.settings.clips.price_per_second
-            print(f"  video-gen assemble {run_dir}")
+        print(f"  video-gen assemble {run_dir}")
+        estimate = clips_estimate(run_dir, self.settings, timeline=timeline) if self.settings.clips.enabled else None
+        if estimate is not None:
             print(
-                f"  (anime d'abord les {len(timeline.scenes)} images clés avec {self.settings.clips.model} "
-                f"via {self.settings.clips.provider} : "
-                f"{seconds} s, ~{cost:.2f} $ ; video-gen animate pour les clips seuls)"
+                f"  (anime d'abord les {estimate.scenes} images clés avec {estimate.model} "
+                f"via {estimate.provider} : "
+                f"{estimate.seconds} s, ~{estimate.dollars:.2f} $ ; video-gen animate pour les clips seuls)"
             )
-        else:
-            print(f"  video-gen assemble {run_dir}")
         print("=" * 60 + "\n")

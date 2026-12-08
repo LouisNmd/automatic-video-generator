@@ -8,7 +8,7 @@ from typing import Any
 
 from loguru import logger
 
-from .config import Settings, project_path
+from .config import Settings, resource_path
 from .llm import LLMClient
 from .script_models import MAX_CAST, Script, estimated_duration, validate_script
 
@@ -74,4 +74,4 @@ class ScriptGenerator:
 
     @staticmethod
     def _load_system_prompt() -> str:
-        return project_path("prompts/script_system.txt").read_text(encoding="utf-8")
+        return resource_path("prompts/script_system.txt").read_text(encoding="utf-8")

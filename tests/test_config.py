@@ -9,15 +9,18 @@ from video_pipeline.check import report
 from video_pipeline.config import Settings, find_env_file, find_project_root, load_env_file, missing_setting
 
 
-def test_env_file_is_found_in_the_project_then_in_the_current_folder(tmp_path: Path) -> None:
-    root, cwd = tmp_path / "root", tmp_path / "work" / "sub"
+def test_env_file_is_found_in_the_data_folder_then_the_project_then_the_current_folder(tmp_path: Path) -> None:
+    root, cwd, data = tmp_path / "root", tmp_path / "work" / "sub", tmp_path / "data"
     root.mkdir()
+    data.mkdir()
     cwd.mkdir(parents=True)
-    assert find_env_file(root, cwd) is None
+    assert find_env_file(root, cwd, data) is None
     (tmp_path / "work" / ".env").write_text("A=1\n")
-    assert find_env_file(root, cwd) == tmp_path / "work" / ".env"
+    assert find_env_file(root, cwd, data) == tmp_path / "work" / ".env"
     (root / ".env").write_text("A=2\n")
-    assert find_env_file(root, cwd) == root / ".env"
+    assert find_env_file(root, cwd, data) == root / ".env"
+    (data / ".env").write_text("A=3\n")
+    assert find_env_file(root, cwd, data) == data / ".env"
 
 
 def test_an_empty_exported_variable_does_not_hide_the_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,9 +67,11 @@ def test_check_flags_lookalike_files_typos_and_masks_keys(tmp_path: Path, monkey
     assert "absente" in line
 
 
-def test_missing_ffmpeg_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    from video_pipeline import check
+def test_missing_ffmpeg_is_reported_without_homebrew(monkeypatch: pytest.MonkeyPatch) -> None:
+    from video_pipeline import check, tools
 
-    monkeypatch.setattr(check.shutil, "which", lambda tool: None)
+    monkeypatch.setattr(tools, "find_tool", lambda name: None)
+    monkeypatch.setattr(check, "missing_tools", tools.missing_tools)
     assert check.missing_tools() == ["ffmpeg", "ffprobe"]
-    assert "brew install ffmpeg" in check.ffmpeg_report()[0]
+    line = check.ffmpeg_report()[0]
+    assert "INTROUVABLE" in line and "evermeet.cx" in line and "brew" not in line

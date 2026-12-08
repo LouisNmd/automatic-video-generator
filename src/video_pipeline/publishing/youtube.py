@@ -12,7 +12,7 @@ from typing import Any
 
 from loguru import logger
 
-from ..config import Settings, project_path
+from ..config import Settings, data_path
 from .base import PostContent
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
@@ -23,8 +23,8 @@ class YouTubePublisher:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.client_secrets = project_path(settings.publish.youtube.client_secrets)
-        self.token_path = project_path(settings.publish.secrets_dir) / "youtube_token.json"
+        self.client_secrets = data_path(settings.publish.youtube.client_secrets)
+        self.token_path = data_path(settings.publish.secrets_dir) / "youtube_token.json"
 
     def authorize(self) -> None:
         """Open the browser for Google's consent screen and store the token."""

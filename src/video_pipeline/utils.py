@@ -12,6 +12,8 @@ from pathlib import Path
 
 from loguru import logger
 
+from .tools import ffprobe
+
 
 def setup_logging(level: str = "INFO") -> None:
     """Configure loguru: console at ``level``, file log at DEBUG."""
@@ -24,9 +26,9 @@ def setup_logging(level: str = "INFO") -> None:
             "<cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>"
         ),
     )
-    from .config import PROJECT_ROOT
+    from .config import data_path
 
-    logger.add(PROJECT_ROOT / "logs" / "pipeline.log", rotation="10 MB", level="DEBUG")
+    logger.add(data_path("logs") / "pipeline.log", rotation="10 MB", level="DEBUG")
 
 
 def slugify(text: str) -> str:
@@ -54,7 +56,7 @@ def probe_duration(media_path: Path) -> float:
     """Return the duration in seconds of an audio/video file using ffprobe."""
     result = subprocess.run(
         [
-            "ffprobe",
+            ffprobe(),
             "-v",
             "error",
             "-show_entries",

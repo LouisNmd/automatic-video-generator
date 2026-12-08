@@ -28,7 +28,8 @@ from typing import Any
 from loguru import logger
 from pydantic import ValidationError
 
-from ..config import Settings, project_path
+from .. import events
+from ..config import Settings, resource_path
 from ..script_models import Script
 from .ai_image import GeminiImageGenerator
 from .contact_sheet import CONTACT_SHEET, write_contact_sheet
@@ -110,6 +111,7 @@ class KeyframeGenerator:
             prompt = character_prompt(style, script, member)
             key = _key(self._model_key(), prompt)
             if self._keep(output_dir, index.cast, member.id, f"{CAST_DIR}/{member.id}", key, forced=False):
+                events.scene("visuals", member.id, "reused")
                 continue
             cast_jobs[member.id] = (prompt, key)
         for member_id, error in self._run(output_dir, index.cast, cast_jobs, lambda _: [], CAST_DIR).items():
@@ -123,11 +125,13 @@ class KeyframeGenerator:
             if any(ref is None for ref in refs):
                 missing = [c.id for c, ref in zip(scene_cast(script, scene), refs, strict=True) if ref is None]
                 errors.append(f"scène {i} (image de référence manquante : {', '.join(missing)})")
+                events.scene("visuals", i, "failed", error=f"image de référence manquante : {', '.join(missing)}")
                 continue
             ref_paths = [ref for ref in refs if ref is not None]
             prompt = keyframe_prompt(style, script, scene)
             key = _key(self._model_key(), prompt, *(sha256(ref) for ref in ref_paths))
             if self._keep(output_dir, index.scenes, str(i), f"scene_{i:02d}", key, forced=i in force):
+                events.scene("visuals", i, "reused")
                 continue
             scene_jobs[str(i)] = (prompt, key)
             references[str(i)] = ref_paths
@@ -191,6 +195,7 @@ class KeyframeGenerator:
 
         def run(name: str) -> ImageEntry:
             prompt, key = jobs[name]
+            events.scene("visuals", name, "started")
             stem = f"{folder}/{name}" if folder else f"scene_{int(name):02d}"
             final = self._draw(prompt, output_dir / f"{stem}.png", refs(name))
             return ImageEntry(
@@ -204,8 +209,10 @@ class KeyframeGenerator:
             try:
                 entries[name] = future.result()
                 logger.info(f"{entries[name].file} : image générée ({self.ai.model})")
+                events.scene("visuals", name, "done", detail=entries[name].file)
             except Exception as e:
                 logger.error(f"{folder or 'scène'} {name} : génération en échec ({e})")
+                events.scene("visuals", name, "failed", error=str(e))
                 errors[name] = str(e)
         return errors
 
@@ -215,7 +222,7 @@ class KeyframeGenerator:
         label = self.settings.visuals.label
         if label:
             labelled = new.with_name(target.stem + ".labelled.png")
-            add_label(new, labelled, label, project_path(self.settings.captions.fonts_dir))
+            add_label(new, labelled, label, resource_path(self.settings.captions.fonts_dir))
             new.unlink()
             new = labelled
         for suffix in _IMAGE_SUFFIXES:

@@ -41,6 +41,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from . import events
 from .config import Settings
 from .utils import probe_duration
 from .visuals import CREDITS, load_script
@@ -513,9 +514,11 @@ class ClipGenerator:
                     index.scenes[str(i)] = ClipEntry(
                         key=key, status="manual", file=existing.name, sha256=digest, duration=probe_duration(existing)
                     )
+                    events.scene("clips", i, "reused", detail="déposé à la main")
                     continue
                 long_enough = entry is not None and entry.duration >= seconds * min_speed
                 if entry is not None and entry.status == "done" and entry.key == key and long_enough:
+                    events.scene("clips", i, "reused")
                     continue
             todo[i] = (prompt, key, clip_length(seconds, self.settings))
 
@@ -577,6 +580,7 @@ class ClipGenerator:
                 assert entry is not None
                 logger.info(f"Scène {i} : reprise de la tâche {entry.task_id}")
                 task_id = entry.task_id
+                events.scene("clips", i, "resumed", task_id=task_id)
             else:
                 if entry is not None and entry.status == "pending" and entry.task_id:
                     reason = (
@@ -591,6 +595,8 @@ class ClipGenerator:
                 )
                 self._save_entry(index, output_dir, i, pending)
                 logger.info(f"Scène {i} : clip de {length} s demandé (tâche {task_id})")
+                events.scene("clips", i, "created", task_id=task_id, seconds=length)
+            events.scene("clips", i, "pending", task_id=task_id)
             url = self.client.wait(task_id)
             target = output_dir / f"scene_{i:02d}.mp4"
             new = self.client.download(url, target.with_name(target.stem + ".new.mp4"))
@@ -610,6 +616,7 @@ class ClipGenerator:
             )
             self._save_entry(index, output_dir, i, done)
             logger.success(f"Scène {i} : clip prêt ({done.duration:.1f} s)")
+            events.scene("clips", i, "done", task_id=task_id, detail=f"{done.duration:.1f} s")
 
         errors: dict[int, str] = {}
         with ThreadPoolExecutor(max_workers=max(1, min(5, self.settings.clips.max_workers))) as pool:
@@ -620,9 +627,11 @@ class ClipGenerator:
             except ClipStillRunning as e:
                 logger.warning(f"Scène {i} : {e}")
                 errors[i] = "toujours en cours, relancez plus tard"
+                events.scene("clips", i, "pending", detail=errors[i])
             except Exception as e:
                 logger.error(f"Scène {i} : clip en échec ({e})")
                 errors[i] = str(e)
+                events.scene("clips", i, "failed", error=str(e))
         return errors
 
     def _save_entry(self, index: ClipsIndex, output_dir: Path, i: int, entry: ClipEntry) -> None:

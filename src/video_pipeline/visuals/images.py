@@ -7,6 +7,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from ..tools import ffmpeg, ffprobe
 from ..utils import escape_filter_path
 
 
@@ -15,13 +16,13 @@ def sha256(path: Path) -> str:
 
 
 def _ffmpeg(*args: str) -> None:
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True, capture_output=True, text=True)
+    subprocess.run([ffmpeg(), "-v", "error", "-y", *args], check=True, capture_output=True, text=True)
 
 
 def image_size(path: Path) -> tuple[int, int]:
     probe = subprocess.run(
         [
-            "ffprobe",
+            ffprobe(),
             "-v",
             "error",
             "-select_streams",
