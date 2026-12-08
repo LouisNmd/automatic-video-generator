@@ -14,6 +14,9 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent
+# Louis's Mac runs macOS 12.7.6 Monterey, the last macOS for that Intel Mac: the app must open there.
+# The smoke test checks that no bundled binary needs a newer macOS than this.
+MIN_MACOS = "12.0"
 VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/video_pipeline/__init__.py").read_text()).group(1)
 
 datas = [
@@ -72,7 +75,7 @@ app = BUNDLE(
         "CFBundleDisplayName": "Video Generator",
         "CFBundleShortVersionString": VERSION,
         "CFBundleVersion": VERSION,
-        "LSMinimumSystemVersion": "13.0",
+        "LSMinimumSystemVersion": MIN_MACOS,
         "NSHighResolutionCapable": True,
         "LSApplicationCategoryType": "public.app-category.video",
     },

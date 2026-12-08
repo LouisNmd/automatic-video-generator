@@ -22,11 +22,16 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 `Video Generator.app` est un poste de validation au-dessus du même moteur : liste des vidéos, réglages, clés API. Elle est construite automatiquement par GitHub Actions pour les **Mac Intel** et contient tout ce qu'il faut (Python, ffmpeg et ffprobe avec libass) : **rien à installer, aucun terminal**.
 
+**Configuration requise : Mac Intel sous macOS 12 Monterey ou plus récent.** La construction échoue si un composant embarqué exige un macOS plus récent.
+
 **Installer ou mettre à jour** (même procédure) :
 
 1. Téléchargez le fichier `Video-Generator-<version>-mac-intel.zip` de la [dernière Release](https://github.com/LouisNmd/automatic-video-generator/releases/latest).
 2. Ouvrez-le (double clic) et glissez **Video Generator** dans **Applications** (remplacez l'ancienne version).
-3. Ouvrez l'app. macOS la bloque la première fois (elle est signée « ad hoc », sans compte Apple Developer) : allez dans **Réglages Système › Confidentialité et sécurité**, en bas, cliquez **« Ouvrir quand même »**, puis confirmez. Le clic droit › Ouvrir ne suffit plus depuis macOS 15. À refaire à chaque nouvelle version.
+3. Ouvrez l'app. macOS la bloque la première fois (elle est signée « ad hoc », sans compte Apple Developer). À refaire à chaque nouvelle version :
+   - **macOS 12 Monterey** : clic droit (ou Ctrl-clic) sur l'app › **Ouvrir**, puis **Ouvrir** dans la fenêtre d'avertissement. Sinon : **Préférences Système › Sécurité et confidentialité › Général › « Ouvrir quand même »**.
+   - **macOS 13 et 14** : clic droit › Ouvrir fonctionne aussi ; sinon **Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »**.
+   - **macOS 15 et plus récents** : le clic droit ne suffit plus : **Réglages Système › Confidentialité et sécurité**, en bas, **« Ouvrir quand même »**, puis confirmez.
 4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
 5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
 
