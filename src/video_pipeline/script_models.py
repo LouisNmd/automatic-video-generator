@@ -1,60 +1,80 @@
-"""Schema of ``script.json`` and the checks applied to it."""
+"""Schema of ``script.json`` and the checks applied to it.
+
+The video is a hand-drawn 2D cartoon (cel animation). Claude writes, next to
+the voice-over, everything the image models need: a small cast whose look is
+fixed once (each character gets one reference image, reused in every shot so
+faces do not change), the era and place, and one shot per scene. The full
+image and animation prompts are built from these fields by
+``visuals.prompts``, so the drawing style stays identical in every shot.
+"""
 
 from __future__ import annotations
 
 import re
-from typing import Any
+import unicodedata
+from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from .config import Settings
 
+#: Story beats, in order. Every scene belongs to one; the video goes through them in this order.
+Beat = Literal["hook", "context", "stakes", "turn", "payoff"]
+BEATS: tuple[Beat, ...] = ("hook", "context", "stakes", "turn", "payoff")
 
-class VisualPlan(BaseModel):
-    """What the image of a scene must show, and where to look for it."""
+#: Camera moves the animation model is asked for. Held shots and slow moves look premium in this style.
+Camera = Literal["static", "slow_push_in", "slow_pull_out", "slow_pan", "crash_zoom"]
 
-    description: str = Field(
+#: Gemini keeps up to 4 characters consistent from reference images.
+MAX_CAST = 4
+
+_YEAR = re.compile(r"\b(1[0-9]{3}|20[0-9]{2})\b")
+
+
+class Character(BaseModel):
+    """A member of the cast, drawn once as a reference and reused in every shot."""
+
+    id: str = Field(description="Identifiant court en minuscules, sans espace ni accent (ex : 'edward', 'pilote').")
+    name: str = Field(description="Nom tel que la voix le dit (ex : 'Edward VIII', 'le pilote').")
+    real_person: bool = Field(description="true si c'est une personne historique réelle.")
+    look: str = Field(
         description=(
-            "En anglais : l'image idéale pour ce que dit la voix à ce moment, concrète et précise "
-            "(qui ou quoi, type de document, époque). Ex : 'Black and white press photo of King Edward VIII "
-            "speaking into a BBC microphone, 1936'."
+            "En anglais : âge, silhouette, visage, coiffure, vêtements d'époque et UN détail signature "
+            "(ex : 'a red scarf', 'a bandaged left arm'). Pour une personne réelle : une version cartoon stylisée, "
+            "reconnaissable à son costume, sa coiffure et ses attributs, jamais un portrait réaliste."
         )
     )
-    entities: list[str] = Field(
-        description=(
-            "Titres exacts des articles Wikipédia anglais des personnes, lieux, événements, objets ou documents "
-            "montrés (ex : 'Edward VIII', 'Wallis Simpson', 'Instrument of Abdication'). Liste vide si aucun."
-        )
-    )
-    queries: list[str] = Field(
-        description=(
-            "1 à 3 requêtes en anglais pour des fonds d'archives (Wikimedia Commons, Library of Congress, "
-            "Europeana, musées), de la plus précise à la plus large (ex : 'Edward VIII abdication broadcast 1936', "
-            "'Edward VIII 1936')."
-        )
-    )
-    era: str = Field(description="Époque montrée : année ou période ('1936', '1930s', 'XVIIIe siècle'). Vide sinon.")
 
 
-def visual_plan(scene: dict[str, Any]) -> VisualPlan:
-    """Visual plan of a scene of ``script.json``, also for scripts written before ``visual`` existed."""
-    raw = scene.get("visual")
-    if isinstance(raw, dict):
-        return VisualPlan.model_validate({"description": "", "entities": [], "queries": [], "era": "", **raw})
-    # Older scripts: archive_query (precise archive image) and visual_query (illustration).
-    archive = str(scene.get("archive_query") or "").strip()
-    visual = str(scene.get("visual_query") or "").strip()
-    return VisualPlan(
-        description=visual or archive or str(scene.get("text", "")),
-        entities=[],
-        queries=[q for q in (archive, visual) if q],
-        era="",
+class Shot(BaseModel):
+    """What the viewer sees during one scene."""
+
+    action: str = Field(
+        description=(
+            "En anglais : UNE seule action visible, avec le cadrage (close-up, medium shot, wide shot), "
+            "qui fait quoi et l'expression. Ex : 'Close-up: she slowly squeezes a toothpaste tube onto her "
+            "tongue and closes her eyes'. Aucun texte lisible à l'image."
+        )
     )
+    characters: list[str] = Field(description="Identifiants (`cast[].id`) des personnages visibles. Liste vide sinon.")
+    camera: Camera = Field(
+        description=(
+            "static : plan fixe ; slow_push_in : lente avancée ; slow_pull_out : lent recul ; slow_pan : lent "
+            "panoramique ; crash_zoom : zoom brusque, réservé aux révélations."
+        )
+    )
+    light: str = Field(description="En anglais, la lumière en quelques mots (ex : 'low sunset rim light').")
 
 
 class Scene(BaseModel):
     text: str = Field(description="Texte lu par la voix-off pour cette scène, en français oral.")
-    visual: VisualPlan = Field(description="Image à montrer pendant cette scène.")
+    beat: Beat = Field(
+        description=(
+            "Temps du récit : hook (image la plus étrange), context (où, quand, qui), stakes (ce qui tourne mal, "
+            "puis pire), turn (la décision ou le rebondissement), payoff (la chute qui répond au hook)."
+        )
+    )
+    shot: Shot = Field(description="Le plan dessiné montré pendant cette scène.")
     claims: list[str] = Field(
         description=(
             "Affirmations factuelles vérifiables faites dans cette scène (dates, noms, chiffres, événements), "
@@ -62,17 +82,20 @@ class Scene(BaseModel):
         )
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def _upgrade_old_fields(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "visual" not in data:
-            data = {**data, "visual": visual_plan(data).model_dump()}
-        return data
-
 
 class Script(BaseModel):
-    title: str = Field(description="Titre accrocheur de la vidéo.")
+    title: str = Field(description="Titre court et émotionnel, terminé par un seul emoji (ex : 'Il a tout quitté 😨').")
     hook: str = Field(description="Phrase d'accroche très courte, reprise au début de la première scène.")
+    setting: str = Field(
+        description="En anglais : époque et lieu de l'histoire (ex : 'England, 1936, royal palaces, London streets')."
+    )
+    palette: Literal["warm", "cold"] = Field(
+        description=(
+            "warm : palette chaude et poussiéreuse (pêche, ocre, orange brûlé) ; cold : palette froide avec une "
+            "seule source de lumière chaude (neige, nuit, mer)."
+        )
+    )
+    cast: list[Character] = Field(description=f"Les personnages récurrents, de 1 à {MAX_CAST}, le principal d'abord.")
     scenes: list[Scene] = Field(description="Scènes dans l'ordre de lecture.")
     description: str = Field(description="Légende de publication (1 à 2 phrases, sans hashtags).")
     hashtags: list[str] = Field(description="3 à 6 hashtags pertinents, sans le caractère #.")
@@ -87,24 +110,39 @@ def estimated_duration(script: Script, settings: Settings) -> float:
     return word_count(script) / settings.project.words_per_second
 
 
+def ends_with_emoji(text: str) -> bool:
+    """True when the last visible character of ``text`` is an emoji (symbol, other)."""
+    stripped = text.rstrip().rstrip("️‍")
+    return bool(stripped) and unicodedata.category(stripped[-1]) == "So"
+
+
+def first_sentence(text: str) -> str:
+    return re.split(r"[.!?…]", text.strip(), maxsplit=1)[0]
+
+
 def validate_script(script: Script, settings: Settings) -> list[str]:
     """Return the list of problems (in French), empty when the script is fine."""
     problems: list[str] = []
-    low, high = settings.project.target_duration_seconds
-    min_scenes, max_scenes = settings.project.scene_count
+    project = settings.project
+    low, high = project.target_duration_seconds
+    min_scenes, max_scenes = project.scene_count
 
     if not min_scenes <= len(script.scenes) <= max_scenes:
         problems.append(f"{len(script.scenes)} scènes au lieu de {min_scenes} à {max_scenes}")
 
     duration = estimated_duration(script, settings)
     if not low <= duration <= high:
-        target_words = (round(low * settings.project.words_per_second), round(high * settings.project.words_per_second))
+        target_words = (round(low * project.words_per_second), round(high * project.words_per_second))
         problems.append(
             f"{word_count(script)} mots au total, soit ~{duration:.0f}s de voix-off ; "
             f"il en faut entre {target_words[0]} et {target_words[1]} pour {low}-{high}s"
         )
 
-    project = settings.project
+    if not ends_with_emoji(script.title):
+        problems.append("le titre doit se terminer par un emoji")
+
+    problems += _cast_problems(script)
+
     for i, scene in enumerate(script.scenes):
         words = len(scene.text.split())
         if not scene.text.strip():
@@ -113,14 +151,55 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             problems.append(
                 f"scène {i} : {words} mots, maximum {project.max_scene_words} (coupe-la en deux scènes plus courtes)"
             )
-        if not scene.visual.description.strip():
-            problems.append(f"scène {i} : visual.description vide")
-        if not scene.visual.entities and not scene.visual.queries:
-            problems.append(f"scène {i} : ni entities ni queries pour trouver une image d'archive")
+        if not scene.shot.action.strip():
+            problems.append(f"scène {i} : shot.action vide")
+        unknown = [c for c in scene.shot.characters if c not in {member.id for member in script.cast}]
+        if unknown:
+            problems.append(f"scène {i} : personnages absents de cast : {', '.join(unknown)}")
+
+    problems += _beat_problems(script)
+
     if script.scenes:
-        hook = re.split(r"[.!?…]", script.scenes[0].text.strip(), maxsplit=1)[0]
+        hook = first_sentence(script.scenes[0].text)
         if len(hook.split()) > project.max_hook_words:
             problems.append(
                 f"le hook (première phrase) fait {len(hook.split())} mots, maximum {project.max_hook_words}"
             )
+        if _YEAR.search(hook):
+            problems.append("le hook ne doit pas commencer par une date : ouvre sur l'image la plus étrange")
+    return problems
+
+
+def _cast_problems(script: Script) -> list[str]:
+    problems: list[str] = []
+    if not 1 <= len(script.cast) <= MAX_CAST:
+        problems.append(f"{len(script.cast)} personnages dans cast, il en faut de 1 à {MAX_CAST}")
+    ids = [member.id for member in script.cast]
+    for duplicate in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.append(f"cast : identifiant « {duplicate} » en double")
+    for member in script.cast:
+        if not re.fullmatch(r"[a-z0-9_-]+", member.id):
+            problems.append(f"cast : identifiant « {member.id} » invalide (minuscules, chiffres, - ou _)")
+        if not member.look.strip():
+            problems.append(f"cast : « {member.id} » n'a pas de look")
+    return problems
+
+
+def _beat_problems(script: Script) -> list[str]:
+    if not script.scenes:
+        return []
+    problems: list[str] = []
+    beats = [scene.beat for scene in script.scenes]
+    if beats[0] != "hook":
+        problems.append("la première scène doit être le hook (beat « hook »)")
+    if beats[-1] != "payoff":
+        problems.append("la dernière scène doit être la chute (beat « payoff »)")
+    order = [BEATS.index(beat) for beat in beats]
+    for i in range(1, len(order)):
+        if order[i] < order[i - 1]:
+            problems.append(f"scène {i} : le beat « {beats[i]} » revient en arrière après « {beats[i - 1]} »")
+            break
+    missing = [beat for beat in BEATS if beat not in beats]
+    if missing:
+        problems.append(f"temps du récit absents : {', '.join(missing)}")
     return problems

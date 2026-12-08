@@ -1,35 +1,30 @@
-"""Generated image, the last resort when no archive matches a scene (Gemini API).
+"""Image generation with Gemini (Nano Banana), with reference images for consistent characters.
 
-Generated images carry Google's invisible SynthID watermark, and a visible
-label ("Illustration générée par IA") is added so viewers are not misled.
+Gemini 3.1 Flash Image and Nano Banana 2.1 keep up to 4 characters consistent
+when their reference images are sent with the prompt. Generated images carry
+Google's invisible SynthID watermark.
 """
 
 from __future__ import annotations
 
 import base64
+import mimetypes
 from pathlib import Path
 from typing import Any
 
 import requests
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from ..config import Settings, project_path
-from ..script_models import VisualPlan
-from .images import add_label
+from ..config import Settings
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
-def build_prompt(plan: VisualPlan) -> str:
-    era = f", {plan.era}" if plan.era else ""
-    return (
-        f"Realistic photograph in the style of an authentic historical archive image{era}. "
-        f"{plan.description.rstrip('.')}. "
-        "Vertical composition. Historically accurate clothing, objects and architecture for the period. "
-        "No text, no captions, no logos, no watermark, nothing modern. "
-        "Do not show the face of any real, identifiable person: show people from behind, in silhouette or out of "
-        "focus, or focus on the places and objects."
-    )
+def _retryable(error: BaseException) -> bool:
+    """Network errors, rate limits and server errors are retried; refusals and bad requests are not."""
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        return error.response.status_code == 429 or error.response.status_code >= 500
+    return isinstance(error, requests.ConnectionError | requests.Timeout)
 
 
 class GeminiImageGenerator:
@@ -38,37 +33,58 @@ class GeminiImageGenerator:
 
     @property
     def available(self) -> bool:
-        return self.settings.visuals.ai.enabled and bool(self.settings.gemini_api_key)
+        return bool(self.settings.gemini_api_key)
 
     @property
     def model(self) -> str:
-        return self.settings.visuals.ai.model
+        return self.settings.visuals.model
 
-    def generate(self, plan: VisualPlan, target: Path) -> Path:
-        """Generate an image for ``plan`` into ``target`` (PNG), labelled as generated."""
-        raw = target.with_name(target.stem + ".raw.png")
-        raw.write_bytes(self._request(build_prompt(plan)))
-        label = self.settings.visuals.ai.label
-        if label:
-            add_label(raw, target, label, project_path(self.settings.captions.fonts_dir))
-            raw.unlink()
-        else:
-            raw.replace(target)
+    def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
+        """Generate one 9:16 image for ``prompt`` into ``target``.
+
+        Args:
+            references: images sent before the prompt, in order (the prompt
+                refers to them as "reference image 1", "2"…).
+
+        Raises:
+            ValueError: if GEMINI_API_KEY is missing or Gemini returned no image.
+        """
+        if not self.available:
+            raise ValueError("GEMINI_API_KEY manquant : ajoutez votre clé Google AI Studio dans .env")
+        parts: list[dict[str, Any]] = [self._image_part(path) for path in references or []]
+        parts.append({"text": prompt})
+        data = self._request(parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(self.image_bytes(data))
         return target
 
-    @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
-    def _request(self, prompt: str) -> bytes:
+    @staticmethod
+    def _image_part(path: Path) -> dict[str, Any]:
+        mime = mimetypes.guess_type(path.name)[0] or "image/png"
+        return {"inline_data": {"mime_type": mime, "data": base64.b64encode(path.read_bytes()).decode("ascii")}}
+
+    @retry(
+        retry=retry_if_exception(_retryable),
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=2, min=4, max=30),
+        reraise=True,
+    )
+    def _request(self, parts: list[dict[str, Any]]) -> dict[str, Any]:
+        image_config = {"aspectRatio": "9:16"}
+        if self.settings.visuals.image_size:
+            image_config["imageSize"] = self.settings.visuals.image_size
         resp = requests.post(
             API_URL.format(model=self.model),
             headers={"x-goog-api-key": self.settings.gemini_api_key, "Content-Type": "application/json"},
             json={
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "9:16"}},
+                "contents": [{"parts": parts}],
+                "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": image_config},
             },
-            timeout=120,
+            timeout=180,
         )
         resp.raise_for_status()
-        return self.image_bytes(resp.json())
+        result: dict[str, Any] = resp.json()
+        return result
 
     @staticmethod
     def image_bytes(data: dict[str, Any]) -> bytes:

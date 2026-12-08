@@ -2,7 +2,7 @@
 
 Steps run in order: script → voice → visuals → captions, then (after the
 human check) assemble. Every step can be re-run: it reuses what is still
-valid (unchanged scene text, unchanged visual query…) and only redoes what
+valid (unchanged scene text, unchanged shot…) and only redoes what
 changed or what is explicitly forced. Editing ``script.json`` and running
 ``resume`` or ``assemble`` is therefore enough to apply the edit.
 """
@@ -25,7 +25,7 @@ from .run_state import Publication, RunState
 from .script_generator import ScriptGenerator
 from .timeline import Timeline
 from .utils import create_run_directory
-from .visuals import CONTACT_SHEET, VisualsFetcher
+from .visuals import CONTACT_SHEET, KeyframeGenerator
 from .voice_generator import VoiceGenerator
 
 T = TypeVar("T")
@@ -46,7 +46,7 @@ class Pipeline:
         self._script_gen: ScriptGenerator | None = None
         self._fact_checker: FactChecker | None = None
         self.voice_gen = VoiceGenerator(settings)
-        self.visuals = VisualsFetcher(settings)
+        self.visuals = KeyframeGenerator(settings)
         self.captions = CaptionsGenerator(settings)
         self.assembler = Assembler(settings)
 
@@ -125,20 +125,9 @@ class Pipeline:
         self._step_factcheck(run_dir, state, script, "factcheck" in force, accept_factcheck)
         texts = [scene["text"] for scene in script["scenes"]]
         timeline = self._step_voice(run_dir, state, texts, self._scenes(force, "voice", len(texts)))
-        visuals = self._step_visuals(run_dir, state, script["scenes"], self._scenes(force, "visuals", len(texts)))
+        visuals = self._step_visuals(run_dir, state, script, self._scenes(force, "visuals", len(texts)))
         self._step_captions(run_dir, state, timeline)
         return timeline, visuals
-
-    def pick(self, run_dir: Path, scene: int, choice: str) -> Path:
-        """Replace the image of one scene by an alternative of the contact sheet (or a generated one)."""
-        run_dir = run_dir.resolve()
-        state = RunState.load(run_dir)
-        script = self._load_script(run_dir)
-        path = self.visuals.pick(script["scenes"], run_dir / rs.VISUALS_DIR, scene, choice)
-        state.mark("visuals", "done", detail=f"{len(script['scenes'])} images (scène {scene} choisie à la main)")
-        state.save(run_dir)
-        print(f"Planche contact mise à jour : {run_dir / rs.VISUALS_DIR / CONTACT_SHEET}")
-        return path
 
     def publish(
         self,
@@ -278,15 +267,13 @@ class Pipeline:
 
         return self._run_step(run_dir, state, "voice", run, lambda t: f"{t.voice_engine}, {t.duration:.1f}s")
 
-    def _step_visuals(
-        self, run_dir: Path, state: RunState, scenes: list[dict[str, Any]], force: set[int]
-    ) -> list[Path]:
+    def _step_visuals(self, run_dir: Path, state: RunState, script: dict[str, Any], force: set[int]) -> list[Path]:
         return self._run_step(
             run_dir,
             state,
             "visuals",
-            lambda: self.visuals.fetch_for_scenes(scenes, run_dir / rs.VISUALS_DIR, force),
-            lambda paths: f"{len(paths)} images",
+            lambda: self.visuals.generate(script, run_dir / rs.VISUALS_DIR, force),
+            lambda paths: f"{len(paths)} images clés",
         )
 
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
@@ -347,13 +334,14 @@ class Pipeline:
         print("  1. script.json → exactitude des faits + hook (voir factcheck.md)")
         print("  2. voice.mp3 → naturel et prononciation")
         print(f"  3. {rs.VISUALS_DIR}/{CONTACT_SHEET} → chaque image montre-t-elle ce que dit la voix ?")
+        print("     Les personnages restent-ils les mêmes d'un plan à l'autre ?")
         print("  4. captions.ass → lisibilité et synchronisation")
         low, high = self.settings.project.target_duration_seconds
         print(f"  5. Durée totale cible : {low}-{high} secondes")
         print("\nPour corriger :")
-        print("  - modifiez script.json (texte ou visual) : seules les scènes modifiées seront refaites")
-        print(f"  - video-gen pick {run_dir} 3 2   (scène 3 → proposition n°2 de la planche contact, ou « ia »)")
-        print("  - remplacez une image à la main : visuals/scene_03.jpg (ou .png)")
+        print("  - modifiez script.json (texte, shot ou look) : seules les scènes modifiées seront refaites")
+        print("  - remplacez une image à la main : visuals/scene_03.png, ou un personnage : visuals/cast/ID.png")
+        print("  - supprimez visuals/cast/ID.png pour redessiner un personnage et tous ses plans")
         print(f"  - video-gen regenerate {run_dir} voice --scene 3   (ou visuals, captions, script)")
         print("\nUne fois validé, lancez :")
         print(f"  video-gen assemble {run_dir}")

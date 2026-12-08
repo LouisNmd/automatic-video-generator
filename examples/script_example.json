@@ -1,215 +1,231 @@
 {
-  "title": "Le roi qui a renoncé au trône par amour",
-  "hook": "Ce roi a tout quitté par amour.",
+  "title": "Il a perdu sa couronne par amour 👑",
+  "hook": "Un roi pose sa plume.",
+  "setting": "England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets",
+  "palette": "cold",
+  "cast": [
+    {
+      "id": "edward",
+      "name": "Edward VIII",
+      "real_person": true,
+      "look": "Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel"
+    },
+    {
+      "id": "wallis",
+      "name": "Wallis Simpson",
+      "real_person": true,
+      "look": "Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder"
+    },
+    {
+      "id": "baldwin",
+      "name": "Stanley Baldwin",
+      "real_person": true,
+      "look": "Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe"
+    },
+    {
+      "id": "elizabeth",
+      "name": "la princesse Élisabeth",
+      "real_person": true,
+      "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace"
+    }
+  ],
   "scenes": [
     {
-      "text": "Ce roi a tout quitté par amour. Et ce n'était pas la guerre qui l'a fait tomber.",
-      "visual": {
-        "description": "Imperial State Crown of the United Kingdom, close-up",
-        "entities": [
-          "Imperial State Crown"
+      "text": "Un roi pose sa plume. Il vient de renoncer à tout un empire.",
+      "beat": "hook",
+      "shot": {
+        "action": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+        "characters": [
+          "edward"
         ],
-        "queries": [
-          "Imperial State Crown",
-          "British crown jewels"
+        "camera": "static",
+        "light": "grey winter window light"
+      },
+      "claims": []
+    },
+    {
+      "text": "Angleterre, janvier 1936. Edward VIII devient roi.",
+      "beat": "context",
+      "shot": {
+        "action": "Medium shot: Edward waves from a palace balcony above a cheering crowd of tiny figures",
+        "characters": [
+          "edward"
         ],
-        "era": "1930s"
+        "camera": "slow_push_in",
+        "light": "pale low winter sun"
       },
       "claims": [
-        "Edward VIII a régné moins d'un an avant d'abdiquer."
+        "Edward VIII devient roi du Royaume-Uni en janvier 1936."
       ]
     },
     {
-      "text": "Janvier 1936 : Edward VIII devient roi d'Angleterre.",
-      "visual": {
-        "description": "Official portrait photograph of King Edward VIII, 1936",
-        "entities": [
-          "Edward VIII"
+      "text": "Il a quarante et un ans, et il est fou amoureux.",
+      "beat": "context",
+      "shot": {
+        "action": "Close-up: Edward smiles tenderly at someone off-frame, eyes shining",
+        "characters": [
+          "edward"
         ],
-        "queries": [
-          "Edward VIII 1936 portrait",
-          "King Edward VIII"
-        ],
-        "era": "1936"
+        "camera": "slow_push_in",
+        "light": "warm lamp light on his face"
       },
       "claims": [
-        "Edward VIII devient roi en janvier 1936."
+        "Edward VIII a 41 ans lorsqu'il devient roi."
       ]
     },
     {
-      "text": "Mais il aime Wallis Simpson, une Américaine déjà divorcée une fois.",
-      "visual": {
-        "description": "Press photograph of Wallis Simpson in the 1930s",
-        "entities": [
-          "Wallis Simpson"
+      "text": "Elle s'appelle Wallis Simpson. Américaine. Divorcée une fois, et encore mariée.",
+      "beat": "stakes",
+      "shot": {
+        "action": "Medium shot: Wallis leans on a grand piano and raises one eyebrow, amused",
+        "characters": [
+          "wallis"
         ],
-        "queries": [
-          "Wallis Simpson 1936",
-          "Mrs Simpson"
-        ],
-        "era": "1930s"
+        "camera": "static",
+        "light": "soft rim light from a tall window"
       },
       "claims": [
-        "Wallis Simpson était américaine et avait déjà divorcé une fois."
+        "Wallis Simpson est américaine.",
+        "Wallis Simpson a déjà divorcé une fois.",
+        "En 1936, Wallis Simpson est encore mariée à son deuxième mari."
       ]
     },
     {
       "text": "Problème : le roi est aussi le chef de l'Église d'Angleterre.",
-      "visual": {
-        "description": "Interior or exterior of Westminster Abbey, seat of Church of England coronations",
-        "entities": [
-          "Church of England",
-          "Westminster Abbey"
+      "beat": "stakes",
+      "shot": {
+        "action": "Wide shot: Edward stands tiny and alone in the immense nave of a gothic abbey",
+        "characters": [
+          "edward"
         ],
-        "queries": [
-          "Westminster Abbey 1930s"
-        ],
-        "era": "1930s"
+        "camera": "slow_pull_out",
+        "light": "cold light falling from high stained-glass windows"
       },
       "claims": [
         "Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre."
       ]
     },
     {
-      "text": "Et l'Église refuse de remarier un divorcé dont l'ex est encore en vie.",
-      "visual": {
-        "description": "Portrait of Cosmo Gordon Lang, Archbishop of Canterbury in 1936",
-        "entities": [
-          "Cosmo Gordon Lang"
-        ],
-        "queries": [
-          "Archbishop of Canterbury Cosmo Lang"
-        ],
-        "era": "1936"
+      "text": "Et l'Église refuse de remarier un divorcé dont l'ex est encore vivant.",
+      "beat": "stakes",
+      "shot": {
+        "action": "Close-up: an old bishop's wrinkled hands slowly close a huge leather-bound bible",
+        "characters": [],
+        "camera": "static",
+        "light": "flickering candlelight"
       },
       "claims": [
-        "L'Église d'Angleterre refusait alors le remariage de divorcés dont l'ex-conjoint était vivant."
+        "En 1936, l'Église d'Angleterre refuse de remarier une personne divorcée dont l'ancien conjoint est vivant."
       ]
     },
     {
-      "text": "Le Premier ministre Stanley Baldwin s'y oppose aussi.",
-      "visual": {
-        "description": "Photograph of Prime Minister Stanley Baldwin in the 1930s",
-        "entities": [
-          "Stanley Baldwin"
+      "text": "Le Premier ministre est clair : le gouvernement n'acceptera jamais ce mariage.",
+      "beat": "stakes",
+      "shot": {
+        "action": "Medium shot across a desk: Baldwin takes the pipe out of his mouth and stares hard at Edward, who clenches his jaw",
+        "characters": [
+          "baldwin",
+          "edward"
         ],
-        "queries": [
-          "Stanley Baldwin 1936",
-          "Stanley Baldwin prime minister"
-        ],
-        "era": "1936"
+        "camera": "static",
+        "light": "green desk lamp in a dark office"
       },
       "claims": [
-        "Le Premier ministre Stanley Baldwin s'opposait au mariage."
+        "Le Premier ministre Stanley Baldwin fait savoir au roi que le gouvernement n'acceptera pas ce mariage."
       ]
     },
     {
-      "text": "Le choix est simple : Wallis ou la couronne.",
-      "visual": {
-        "description": "Edward VIII and Wallis Simpson together, 1936",
-        "entities": [
-          "Edward VIII",
-          "Wallis Simpson"
+      "text": "Le roi doit choisir. Wallis… ou le trône.",
+      "beat": "turn",
+      "shot": {
+        "action": "Extreme close-up: Edward's face in the dark, a single tear catching the light",
+        "characters": [
+          "edward"
         ],
-        "queries": [
-          "Edward VIII Wallis Simpson 1936"
-        ],
-        "era": "1936"
+        "camera": "crash_zoom",
+        "light": "firelight from below"
       },
       "claims": []
     },
     {
-      "text": "Le 10 décembre 1936, Edward signe son abdication.",
-      "visual": {
-        "description": "The Instrument of Abdication signed by Edward VIII, 10 December 1936",
-        "entities": [
-          "Instrument of Abdication"
+      "text": "Le 10 décembre 1936, il signe son abdication.",
+      "beat": "turn",
+      "shot": {
+        "action": "Medium shot: Edward signs a document at a small desk while three silhouetted men in dark suits watch behind him",
+        "characters": [
+          "edward"
         ],
-        "queries": [
-          "Instrument of Abdication 1936",
-          "Edward VIII abdication document"
-        ],
-        "era": "1936"
+        "camera": "slow_push_in",
+        "light": "grey morning light through a window"
       },
       "claims": [
         "Edward VIII signe l'acte d'abdication le 10 décembre 1936."
       ]
     },
     {
-      "text": "Le lendemain, il l'annonce à la radio, à tout le pays.",
-      "visual": {
-        "description": "Edward VIII making his abdication radio broadcast, or a 1930s BBC microphone",
-        "entities": [
-          "Abdication of Edward VIII"
+      "text": "Le lendemain, à la radio, il dit ne pas pouvoir régner sans la femme qu'il aime.",
+      "beat": "turn",
+      "shot": {
+        "action": "Close-up: Edward speaks into a large 1930s studio microphone, eyes closed",
+        "characters": [
+          "edward"
         ],
-        "queries": [
-          "Edward VIII abdication broadcast 1936",
-          "BBC microphone 1930s"
-        ],
-        "era": "1936"
+        "camera": "slow_push_in",
+        "light": "single warm lamp in a dark studio"
       },
       "claims": [
-        "Edward VIII annonce son abdication à la radio le 11 décembre 1936."
+        "Le 11 décembre 1936, dans un discours radiodiffusé, Edward déclare ne pas pouvoir assumer sa charge sans l'aide et le soutien de la femme qu'il aime."
       ]
     },
     {
-      "text": "Son frère devient George VI, le père de la future reine Élisabeth II.",
-      "visual": {
-        "description": "Portrait of King George VI, around his 1937 coronation",
-        "entities": [
-          "George VI"
-        ],
-        "queries": [
-          "George VI 1937 coronation portrait",
-          "King George VI"
-        ],
-        "era": "1937"
+      "text": "Il n'aura régné que trois cent vingt-six jours.",
+      "beat": "turn",
+      "shot": {
+        "action": "Wide shot: an empty throne in a dim, deserted hall",
+        "characters": [],
+        "camera": "slow_pull_out",
+        "light": "one shaft of cold light on the throne"
       },
       "claims": [
-        "George VI succède à Edward VIII.",
-        "George VI est le père d'Élisabeth II."
+        "Le règne d'Edward VIII a duré 326 jours."
       ]
     },
     {
-      "text": "Edward devient duc de Windsor et épouse Wallis en France, en juin 1937.",
-      "visual": {
-        "description": "Wedding photograph of the Duke and Duchess of Windsor at the Château de Candé, June 1937",
-        "entities": [
-          "Château de Candé",
-          "Wallis Simpson"
+      "text": "Son frère devient roi. Et sa nièce de dix ans, Élisabeth, héritière du trône.",
+      "beat": "payoff",
+      "shot": {
+        "action": "Medium shot: Elizabeth looks out of a tall palace window, curious, her breath fogging the glass",
+        "characters": [
+          "elizabeth"
         ],
-        "queries": [
-          "Duke and Duchess of Windsor wedding 1937",
-          "Chateau de Cande"
-        ],
-        "era": "1937"
+        "camera": "slow_push_in",
+        "light": "pale winter light on her face"
       },
       "claims": [
-        "Edward devient duc de Windsor.",
-        "Edward et Wallis se marient en France en juin 1937."
+        "Le frère d'Edward VIII devient roi sous le nom de George VI.",
+        "La princesse Élisabeth, âgée de dix ans, devient l'héritière du trône."
       ]
     },
     {
-      "text": "Ils passeront le reste de leur vie loin du trône.",
-      "visual": {
-        "description": "The Duke and Duchess of Windsor in exile in the late 1930s or 1940s",
-        "entities": [
-          "Edward VIII"
-        ],
-        "queries": [
-          "Duke and Duchess of Windsor",
-          "Duke of Windsor Bahamas"
-        ],
-        "era": "1940s"
+      "text": "Une plume posée par amour a offert le trône à Élisabeth II.",
+      "beat": "payoff",
+      "shot": {
+        "action": "Extreme close-up: the fountain pen lies on the desk next to a single white carnation",
+        "characters": [],
+        "camera": "static",
+        "light": "grey winter window light"
       },
-      "claims": []
+      "claims": [
+        "L'abdication d'Edward VIII a conduit sa nièce Élisabeth à devenir la reine Élisabeth II."
+      ]
     }
   ],
-  "description": "Il avait tout : la couronne, l'empire… et il a tout lâché pour une femme.",
+  "description": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.",
   "hashtags": [
     "histoire",
-    "royauté",
-    "anecdote",
-    "angleterre"
+    "edwardviii",
+    "royaume-uni",
+    "faitshistoriques",
+    "lovestory"
   ]
 }

@@ -3,14 +3,14 @@
 Pipeline semi-automatique Python pour créer des vidéos courtes faceless (TikTok / Shorts / Reels) en français.
 
 Niche : anecdotes et faits historiques surprenants.  
-Style : voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot par mot, surlignage).
+Style : histoire vraie racontée en dessin animé 2D façon cel animation (traits d'encre, hachures, fonds peints), voix-off masculine naturelle + sous-titres kinetic meme (gros texte, mot par mot, surlignage).
 
 ## Fonctionnalités
 
-- Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés)
+- Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés) : récit en 5 temps (hook, contexte, enjeux, bascule, chute), titre terminé par un emoji, distribution des personnages et un plan dessiné par scène
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs Eleven v4, avec une voix française native choisie dans la bibliothèque ElevenLabs (`video-gen voices`). Le script entier est lu d'une seule prise, avec une intonation continue, et le minutage de chaque mot sert aux sous-titres. Repli gratuit sur edge-tts
-- Visuels : images d'archive libres (Wikipédia, Wikimedia Commons, Library of Congress, Europeana, le Met, le Smithsonian) choisies par Claude, qui regarde chaque image et vérifie qu'elle montre ce que dit la voix ; repli sur l'image recadrée d'une scène voisine, puis sur une image IA signalée comme telle ; planche contact HTML pour valider ou changer une image en une commande
+- Visuels : chaque personnage est dessiné une fois (image de référence), puis chaque scène reçoit son image clé, générée par Gemini avec les références des personnages visibles pour garder les mêmes visages d'un plan à l'autre ; planche contact HTML pour valider avant l'animation
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
 - Assemblage FFmpeg : chaque image reste affichée exactement le temps de sa scène, effet Ken Burns, sous-titres incrustés, musique de fond
 - Pause de validation humaine obligatoire
@@ -61,9 +61,7 @@ Copiez `.env.example` vers `.env` et remplissez :
 | `ELEVENLABS_API_KEY` | Clé ElevenLabs | Oui si `USE_ELEVENLABS=true` (sinon repli edge-tts) |
 | `ELEVENLABS_VOICE_ID` | ID de la voix ElevenLabs, à choisir avec `video-gen voices` (défaut : « Adam », voix américaine) | Recommandé |
 | `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
-| `EUROPEANA_API_KEY` | Clé Europeana gratuite ([demande](https://www.europeana.eu/fr/apis)) | Non (sans clé : Europeana ignoré) |
-| `SMITHSONIAN_API_KEY` | Clé api.data.gov gratuite et immédiate ([inscription](https://api.data.gov/signup/)) | Non (sans clé : Smithsonian ignoré) |
-| `GEMINI_API_KEY` | Clé Google AI Studio ([clés](https://aistudio.google.com/apikey)), facturée à l'image | Non (sans clé : pas d'image IA) |
+| `GEMINI_API_KEY` | Clé Google AI Studio ([clés](https://aistudio.google.com/apikey)), facturée à l'image | Oui (images des personnages et des scènes) |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
@@ -93,33 +91,36 @@ Eleven v4 n'a pas de réglage de vitesse : `voice.speed` (ex. 1.05) est alors ap
 
 - Claude : script + suggestions, quelques centimes par vidéo.
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
-- Choix des images : Claude Haiku regarde ~10 vignettes par scène, quelques centimes par vidéo. Désactivable (`visuals.judge: false`), au prix d'images moins pertinentes.
-- Images IA (dernier recours seulement) : ~0,07 $ l'image avec `gemini-3.1-flash-image`. Sans `GEMINI_API_KEY`, aucune n'est générée.
+- Images (Gemini `gemini-3.1-flash-image`, ~0,067 $ l'image en 1K) : une par personnage (1 à 4) et une par scène (10 à 16), soit 12 à 20 images, environ 0,80 à 1,35 $ par vidéo, plus les images redessinées. Une image n'est refaite que si son plan, le look d'un de ses personnages ou le modèle change.
 - ElevenLabs : Eleven v4 est facturé 0,08 $ / 1 000 caractères via l'API (tarif de base). Une vidéo de 50 s ≈ 700-900 caractères. Avec un abonnement, le nombre de crédits consommés par caractère en v4 dépend de l'offre : vérifiez-le sur votre page de tarifs ElevenLabs.
 
-### Images : des archives qui montrent ce que dit la voix
+### Images : un dessin animé aux personnages constants
 
-Pour chaque scène, le script contient un plan visuel (`visual`) : la description de l'image idéale, les articles Wikipédia des personnes, lieux et événements montrés (`entities`), des requêtes d'archives (`queries`) et l'époque (`era`). Le pipeline :
+Le script contient, en plus de la voix-off :
 
-1. cherche dans toutes les sources à la fois : images des articles Wikipédia concernés (les plus fiables), Wikimedia Commons, Library of Congress, Europeana, le Met et le Smithsonian. Seules les images réutilisables pour une vidéo monétisée sont gardées : domaine public, CC0, CC BY, CC BY-SA, ou « no known restrictions » à la Library of Congress ;
-2. montre les vignettes à Claude, qui note chacune sur 10 selon qu'elle montre ce que dit la voix à ce moment-là (bonne personne, bonne époque, lisible sur un téléphone). La meilleure image notée au moins `visuals.min_score` (6) est retenue, jamais la même pour deux scènes ;
-3. sinon, reprend l'image d'une scène voisine si Claude la juge pertinente, recadrée sur une autre partie ;
-4. sinon, génère une image (Gemini). Elle porte la mention « Illustration générée par IA », et la légende publiée le signale ;
-5. en tout dernier recours, garde la meilleure archive trouvée et la signale comme peu pertinente.
+- `setting` (époque et lieu) et `palette` (`warm` : pêche, ocre, orange brûlé ; `cold` : bleus et gris avec une seule lumière chaude) ;
+- `cast` : 1 à 4 personnages récurrents, chacun avec un `look` en anglais (âge, visage, coiffure, vêtements d'époque et un détail signature). Les personnes historiques réelles (`real_person: true`) sont dessinées en caricature stylisée, reconnaissables à leur costume et leurs attributs, jamais en portrait réaliste ;
+- pour chaque scène, un `beat` (hook, context, stakes, turn, payoff) et un `shot` : l'action visible et le cadrage (`action`, en anglais), les personnages présents (`characters`), le mouvement de caméra (`camera`) et la lumière (`light`).
 
-Gallica (BnF) n'est pas utilisé : la BnF exige une licence payante pour tout usage commercial de ses reproductions, vidéo monétisée comprise. Ses documents sont aussi écartés d'Europeana (`visuals.europeana_excluded_providers`).
+Le pipeline :
 
-Après la génération, ouvrez `visuals/contact_sheet.html` (`open output/…/visuals/contact_sheet.html` sur Mac) : chaque scène y montre son texte, l'image retenue, sa note, sa source et les autres propositions numérotées. Pour en changer :
+1. dessine chaque personnage une fois, en pied sur fond clair (`visuals/cast/<id>.png`) ;
+2. génère l'image clé de chaque scène (`visuals/scene_03.png`) à partir du plan, en envoyant à Gemini les images des personnages présents : ils gardent le même visage et les mêmes vêtements d'un plan à l'autre (jusqu'à 4 personnages) ;
+3. écrit `visuals/contact_sheet.html` : les personnages, chaque image clé avec son texte, son plan et le prompt envoyé.
+
+Le style de dessin (`visuals.style`) et le reste du prompt (palette, époque, « pas de texte à l'image ») sont ajoutés par le code : Claude n'écrit que ce qui change d'un plan à l'autre, et toutes les vidéos d'une page gardent le même style.
+
+Ouvrez la planche contact (`open output/…/visuals/contact_sheet.html` sur Mac). Pour changer une image :
 
 ```bash
-video-gen pick output/2026-... 3 2      # scène 3 → proposition n°2
-video-gen pick output/2026-... 3 ia     # scène 3 → image générée
-video-gen regenerate output/2026-... visuals --scene 3   # nouvelle recherche
+video-gen regenerate output/2026-... visuals --scene 3   # redessiner la scène 3
 ```
 
-Vous pouvez aussi modifier `visual` dans `script.json` (seules les scènes modifiées sont recherchées à nouveau) ou déposer votre propre image en `visuals/scene_03.jpg`.
+Vous pouvez aussi modifier `shot` (une scène) ou `look` (un personnage, et donc tous ses plans) dans `script.json`, déposer votre propre image en `visuals/scene_03.png` ou `visuals/cast/<id>.png` (elle est conservée, et une image de personnage déposée à la main sert de référence aux plans suivants), ou supprimer `visuals/cast/<id>.png` pour redessiner un personnage et tous les plans où il apparaît.
 
-Les images d'archive sont souvent en paysage : en mode `visuals.fit: auto`, elles sont montrées en entier sur une copie floutée d'elles-mêmes au lieu d'être recadrées.
+Les légendes publiées indiquent « Illustrations générées par IA. » ; les images portent aussi le filigrane invisible SynthID de Google. `visuals.label` ajoute, si besoin, une mention visible sur chaque image.
+
+Un run créé avant ce format (images d'archive) a des images rangées dans `visuals/archives/` au premier `resume`, et son script doit être réécrit : `video-gen regenerate output/<run> script`.
 
 ### Police et musique
 
@@ -148,8 +149,8 @@ Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 - `factcheck.md` / `factcheck.json` (verdict et sources pour chaque affirmation)
 - `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
 - `timeline.json` (début, durée et mots minutés de chaque scène)
-- `visuals/` (une image par scène, `contact_sheet.html` pour les valider, `index.json` : source, licence, note et propositions écartées)
-- `credits.txt` (crédits des images, à reprendre dans la description pour les licences CC BY / CC BY-SA)
+- `visuals/` (`cast/` : un dessin par personnage ; une image clé par scène ; `contact_sheet.html` pour les valider ; `index.json` : ce qui a servi à générer chaque image)
+- `credits.txt` (mention des images générées, reprise dans la légende publiée)
 - `captions.ass`
 
 Puis il s’arrête pour validation.
@@ -160,12 +161,12 @@ Puis il s’arrête pour validation.
 
 Consultez le guide ci-dessous. Pour corriger :
 
-- **Modifier le texte ou la requête visuelle d'une scène** : éditez `script.json`. Au prochain `resume` ou `assemble`, seules les scènes modifiées sont refaites. Exception : la voix ElevenLabs est refaite en entier dès qu'une scène change, pour garder une intonation continue (~800 caractères).
-- **Remplacer une image** : déposez votre fichier sous `visuals/scene_03.jpg` (ou `.png`). Il est conservé tel quel.
+- **Modifier le texte ou le plan (`shot`) d'une scène, ou le `look` d'un personnage** : éditez `script.json`. Au prochain `resume` ou `assemble`, seules les scènes modifiées sont refaites. Exception : la voix ElevenLabs est refaite en entier dès qu'une scène change, pour garder une intonation continue (~800 caractères).
+- **Remplacer une image** : déposez votre fichier sous `visuals/scene_03.png` (ou `.jpg`), ou `visuals/cast/<id>.png` pour un personnage. Il est conservé tel quel.
 - **Forcer une régénération** :
 
 ```bash
-video-gen regenerate output/<run> visuals --scene 3   # autre photo pour la scène 3
+video-gen regenerate output/<run> visuals --scene 3   # redessiner la scène 3
 video-gen regenerate output/<run> voice --scene 0 --scene 4
 video-gen regenerate output/<run> script              # nouveau script complet
 video-gen regenerate output/<run> factcheck           # relancer la vérification
@@ -189,7 +190,7 @@ video-gen publish output/<run>                     # plateformes de publish.plat
 video-gen publish output/<run> -p tiktok -p instagram
 ```
 
-La commande affiche la vidéo, le titre et la légende (description + hashtags + crédits des images CC BY/BY-SA) et demande une confirmation explicite (`--yes` pour l'éviter). Une plateforme déjà publiée pour ce run est ignorée (`--force` pour republier) ; l'échec d'une plateforme n'empêche pas les autres. Les résultats sont visibles avec `video-gen status`.
+La commande affiche la vidéo, le titre et la légende (description + hashtags + mention des illustrations générées par IA) et demande une confirmation explicite (`--yes` pour l'éviter). Une plateforme déjà publiée pour ce run est ignorée (`--force` pour republier) ; l'échec d'une plateforme n'empêche pas les autres. Les résultats sont visibles avec `video-gen status`.
 
 ## Publication : mise en place (une fois)
 
@@ -228,7 +229,7 @@ Avant de lancer l’assemblage, vérifiez :
 
 1. **Script** (`script.json`)
    - Faits historiquement corrects (relire `factcheck.md`, surtout les points douteux)
-   - Hook fort dans les 3 premières secondes
+   - Hook fort dans les 3 premières secondes : l'image la plus étrange, sans date
    - Langage naturel et engageant
    - Durée estimée 35-50s
 
@@ -237,11 +238,11 @@ Avant de lancer l’assemblage, vérifiez :
    - Rythme et pauses naturelles
    - Pas de coupures bizarres
 
-3. **Visuels** (`visuals/`)
-   - Pertinence par rapport aux scènes
-   - Qualité et orientation verticale préférable
-   - Pas de watermarks visibles
-   - Crédits des images CC BY / CC BY-SA repris dans la description (`credits.txt`)
+3. **Visuels** (`visuals/contact_sheet.html`)
+   - Chaque image clé montre ce que dit la voix
+   - Les personnages gardent le même visage et les mêmes vêtements d'un plan à l'autre
+   - Pas de texte ni de logo dans les images
+   - Les personnes réelles sont caricaturées, pas dessinées en portrait réaliste
 
 4. **Sous-titres** (`captions.ass`)
    - Synchronisation correcte
