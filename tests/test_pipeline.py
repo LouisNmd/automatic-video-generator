@@ -25,7 +25,6 @@ def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
     }
 
 
-
 def _scene(text: str, beat: str, action: str) -> dict[str, Any]:
     return {
         "text": text,
