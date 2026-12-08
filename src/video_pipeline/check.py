@@ -59,6 +59,7 @@ def _mask(value: str) -> str:
 def report(root: Path, env_file: Path | None, cwd: Path | None = None) -> str:
     cwd = cwd or Path.cwd()
     lines = [
+        *ffmpeg_report(),
         f"Projet        : {root}",
         f"settings.yaml : {'trouvé' if (root / 'config' / 'settings.yaml').exists() else 'INTROUVABLE'}",
     ]
