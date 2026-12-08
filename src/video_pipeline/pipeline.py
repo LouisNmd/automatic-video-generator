@@ -396,7 +396,8 @@ class Pipeline:
             cost = seconds * self.settings.clips.price_per_second
             print(f"  video-gen assemble {run_dir}")
             print(
-                f"  (anime d'abord les {len(timeline.scenes)} images clés avec {self.settings.clips.model} : "
+                f"  (anime d'abord les {len(timeline.scenes)} images clés avec {self.settings.clips.model} "
+                f"via {self.settings.clips.provider} : "
                 f"{seconds} s, ~{cost:.2f} $ ; video-gen animate pour les clips seuls)"
             )
         else:

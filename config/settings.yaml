@@ -52,17 +52,24 @@ visuals:
   blur_above_ratio: 0.8
 
 clips:
-  # Clips animés : chaque image clé devient la première image d'un clip muet (MAGI-2, Sand AI, 0,08 $ / s).
+  # Clips animés : chaque image clé devient la première image d'un clip muet (MAGI-2, 0,08 $ / s).
   # Générés seulement par animate, assemble ou regenerate ... clips, jamais avant votre validation.
   enabled: true          # false : images clés fixes avec effet Ken Burns (gratuit)
+  provider: "wavespeed"  # wavespeed (WaveSpeedAI, WAVESPEED_API_KEY) ou sandai (Sand AI, SAND_API_KEY) : même modèle, même prix
   model: "magi-2"
-  base_url: "https://api.sand.ai/compatible/ark/api/v3"
+  wavespeed:
+    base_url: "https://api.wavespeed.ai/api/v3"
+    model_path: "sand-ai/magi-2/image-to-video"
+    requests_per_minute: 5   # compte neuf (Bronze) : 5 créations par minute et 2 clips à la fois ; une recharge relève ces limites
+  sandai:
+    base_url: "https://api.sand.ai/compatible/ark/api/v3"
+    enhance_prompt: false    # true : Sand AI réécrit le prompt (plus libre, moins fidèle au plan)
+    requests_per_minute: 18  # Sand AI autorise 20 créations et 20 lectures par minute
   min_duration: 4        # durées acceptées par le modèle (secondes entières)
   max_duration: 30
   margin: 0.3            # ajouté à la durée de la scène avant d'arrondir à la seconde supérieure
   min_speed: 0.8         # un clip trop court est ralenti jusqu'à 80 %, puis sa dernière image est tenue
-  enhance_prompt: false  # true : Sand AI réécrit le prompt (plus libre, moins fidèle au plan)
-  max_workers: 4         # clips générés en parallèle (5 au maximum par défaut chez Sand AI)
+  max_workers: 4         # clips suivis en parallèle (au-delà de la limite du compte, ils attendent dans la file du fournisseur)
   poll_interval: 10      # secondes entre deux vérifications d'un clip
   timeout_minutes: 20    # au-delà, la tâche continue et la commande suivante la reprend
   price_per_second: 0.08 # pour le coût affiché avant génération (USD)

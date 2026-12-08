@@ -12,7 +12,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - Voix-off ElevenLabs Eleven v4, avec une voix française native choisie dans la bibliothèque ElevenLabs (`video-gen voices`). Le script entier est lu d'une seule prise, avec une intonation continue, et le minutage de chaque mot sert aux sous-titres. Repli gratuit sur edge-tts
 - Visuels : chaque personnage est dessiné une fois (image de référence), puis chaque scène reçoit son image clé, générée par Gemini avec les références des personnages visibles pour garder les mêmes visages d'un plan à l'autre ; planche contact HTML pour valider avant l'animation
 - Sous-titres ASS kinetic (groupes de 2-3 mots, mot prononcé surligné) synchronisés sur le minutage du TTS, sans transcription
-- Clips animés : après validation des images clés, chaque image devient la première image d'un clip muet de 4 à 6 s généré par MAGI-2 (Sand AI) ; les tâches en cours sont reprises sans être payées deux fois
+- Clips animés : après validation des images clés, chaque image devient la première image d'un clip muet de 4 à 6 s généré par MAGI-2, via WaveSpeedAI (ou Sand AI directement) ; les tâches en cours sont reprises sans être payées deux fois
 - Assemblage FFmpeg : chaque clip est calé exactement sur le temps de sa scène (coupé, ou légèrement ralenti puis figé), sous-titres incrustés, musique de fond ; sans clips, les images clés sont animées en Ken Burns
 - Pause de validation humaine obligatoire
 - Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
@@ -63,7 +63,8 @@ Copiez `.env.example` vers `.env` et remplissez :
 | `ELEVENLABS_VOICE_ID` | ID de la voix ElevenLabs, à choisir avec `video-gen voices` (défaut : « Adam », voix américaine) | Recommandé |
 | `USE_ELEVENLABS` | `true` (défaut) ou `false` pour n'utiliser qu'edge-tts | Non |
 | `GEMINI_API_KEY` | Clé Google AI Studio ([clés](https://aistudio.google.com/apikey)), facturée à l'image | Oui (images des personnages et des scènes) |
-| `SAND_API_KEY` | Clé de la plateforme Sand AI ([console](https://platform.sand.ai/)), facturée à la seconde de vidéo | Oui pour les clips (sinon `clips.enabled: false`) |
+| `WAVESPEED_API_KEY` | Clé WaveSpeedAI ([clés](https://wavespeed.ai/accesskey)), facturée à la seconde de vidéo ; elle ne fonctionne qu'après une première recharge | Oui pour les clips avec `clips.provider: wavespeed` (défaut), sinon `clips.enabled: false` |
+| `SAND_API_KEY` | Clé de la plateforme Sand AI ([console](https://platform.sand.ai/)) ; recharges pas encore ouvertes en décembre 2026 | Seulement avec `clips.provider: sandai` |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
 
 Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
@@ -94,7 +95,7 @@ Eleven v4 n'a pas de réglage de vitesse : `voice.speed` (ex. 1.05) est alors ap
 - Claude : script + suggestions, quelques centimes par vidéo.
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
 - Images (Gemini `gemini-3.1-flash-image`, ~0,067 $ l'image en 1K) : une par personnage (1 à 4) et une par scène (10 à 16), soit 12 à 20 images, environ 0,80 à 1,35 $ par vidéo, plus les images redessinées. Une image n'est refaite que si son plan, le look d'un de ses personnages ou le modèle change.
-- Clips MAGI-2 : 0,08 $ par seconde de vidéo générée, son coupé. Chaque scène demande un clip de 4 s minimum (durée de la scène + 0,3 s, arrondie à la seconde supérieure) : pour 13 scènes de 3 à 4 s, environ 55 à 60 s, soit **~4,50 à 5 $ par vidéo**, plus les clips refaits. Le coût exact est affiché avant de lancer la génération. Sand AI annonce 5 générations simultanées et 20 requêtes par minute par organisation par défaut.
+- Clips MAGI-2 : 0,08 $ par seconde de vidéo générée, son coupé. Chaque scène demande un clip de 4 s minimum (durée de la scène + 0,3 s, arrondie à la seconde supérieure) : pour 13 scènes de 3 à 4 s, environ 55 à 60 s, soit **~4,50 à 5 $ par vidéo**, plus les clips refaits. Même prix chez WaveSpeedAI et chez Sand AI. Le coût exact est affiché avant de lancer la génération. Limites d'un compte WaveSpeedAI neuf : 5 créations par minute et 2 clips à la fois (les suivants attendent dans sa file) ; une recharge les relève. Sand AI annonce 5 générations simultanées et 20 requêtes par minute.
 - ElevenLabs : Eleven v4 est facturé 0,08 $ / 1 000 caractères via l'API (tarif de base). Une vidéo de 50 s ≈ 700-900 caractères. Avec un abonnement, le nombre de crédits consommés par caractère en v4 dépend de l'offre : vérifiez-le sur votre page de tarifs ElevenLabs.
 
 ### Images : un dessin animé aux personnages constants
@@ -127,7 +128,14 @@ Un run créé avant ce format (images d'archive) a des images rangées dans `vis
 
 ### Clips animés (MAGI-2)
 
-Une fois les images clés validées, chacune devient la **première image** d'un clip muet généré par MAGI-2, le modèle vidéo de Sand AI (premier du classement image vers vidéo sans audio d'Artificial Analysis en décembre 2026). Le prompt d'animation est construit depuis le plan : même style que l'image, animation limitée (respiration, clignement, main, cheveux, tissu), mouvement de caméra du plan (`shot.camera`), pas de parole ni de texte.
+Une fois les images clés validées, chacune devient la **première image** d'un clip muet généré par MAGI-2, le modèle vidéo de Sand AI (premier du classement image vers vidéo sans audio d'Artificial Analysis en décembre 2026).
+
+Deux fournisseurs servent ce modèle au même prix (`clips.provider`) :
+
+- `wavespeed` (défaut) : [WaveSpeedAI](https://wavespeed.ai/models/sand-ai/magi-2/image-to-video). Créez une clé, faites une première recharge (la clé ne fonctionne pas avant), puis mettez-la dans `WAVESPEED_API_KEY`. L'image clé est d'abord envoyée sur le stockage de WaveSpeed (gratuit, effacé après 7 jours), puis son adresse sert de première image.
+- `sandai` : l'API de Sand AI, le créateur du modèle (`SAND_API_KEY`). Ses recharges n'étaient pas encore ouvertes en décembre 2026.
+
+Changer de fournisseur ne refait pas les clips déjà terminés ; une tâche encore en cours n'est reprise que chez le fournisseur qui l'a lancée. Le prompt d'animation est construit depuis le plan : même style que l'image, animation limitée (respiration, clignement, main, cheveux, tissu), mouvement de caméra du plan (`shot.camera`), pas de parole ni de texte.
 
 ```bash
 video-gen animate output/<run>                      # générer les clips seuls, pour les regarder (clips/scene_03.mp4…)
@@ -138,7 +146,7 @@ video-gen assemble output/<run>                     # génère les clips manquan
 - Les clips ne sont **jamais** générés par `generate` ni `resume` : ils coûtent ~5 $ par vidéo, et ne partent qu'après votre validation (`animate`, `assemble` ou `regenerate … clips`).
 - Un clip n'est refait que si son image clé, son plan ou le modèle change, ou si la scène s'est tellement allongée que le clip ne la couvre plus même ralenti à 80 % (`clips.min_speed`). Un clip trop long est coupé ; un clip un peu court est ralenti, puis sa dernière image est tenue.
 - Déposez votre propre clip en `clips/scene_03.mp4` : il est conservé.
-- Sand AI facture chaque tâche acceptée, et la création n'est pas idempotente : le pipeline ne la renvoie jamais après une coupure ou une erreur serveur. L'identifiant de tâche est noté dans `clips/index.json` dès sa création ; si un clip n'est pas prêt après `clips.timeout_minutes`, relancez la même commande : la tâche est reprise, pas repayée.
+- Le fournisseur facture chaque tâche acceptée, et la création n'est pas idempotente : le pipeline ne la renvoie jamais après une coupure ou une erreur serveur. L'identifiant de tâche est noté dans `clips/index.json` dès sa création ; si un clip n'est pas prêt après `clips.timeout_minutes`, relancez la même commande : la tâche est reprise, pas repayée.
 - La légende publiée indique alors « Illustrations et animations générées par IA. ».
 - Pour revenir aux images fixes (gratuit) : `clips.enabled: false`.
 

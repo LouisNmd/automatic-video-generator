@@ -28,7 +28,7 @@ Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et pla
                 ↓
          [PAUSE VALIDATION HUMAINE]
                 ↓
-         ClipGenerator → MAGI-2 (Sand AI) : chaque image clé devient la première
+         ClipGenerator → MAGI-2 (WaveSpeedAI ou Sand AI) : chaque image clé devient la première
                          image d'un clip muet (payant, seulement après validation)
                 ↓
          Assembler (FFmpeg) → MP4 final
@@ -44,7 +44,7 @@ Modules principaux :
 - `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs
 - `timeline` : minutage réel des scènes et des mots
 - `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `contact_sheet` (planche HTML), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles)
-- `clips` : client Sand AI (API compatible Ark, `first_frame` en data URL, création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json`) et `ClipGenerator`
+- `clips` : clients des fournisseurs de MAGI-2 choisis par `clips.provider` (`WaveSpeedClient` : image clé envoyée sur `media/uploads` puis URL en `image` ; `SandClient` : API compatible Ark, `first_frame` en data URL), création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json` chez le fournisseur qui les a lancées, et `ClipGenerator`
 - `captions` : timeline → ASS style meme
 - `assembler` : FFmpeg (clips calés sur les scènes ou images fixes en Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)

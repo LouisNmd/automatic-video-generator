@@ -10,7 +10,16 @@ import requests
 
 from video_pipeline import run_state as rs
 from video_pipeline.assembler import Assembler
-from video_pipeline.clips import ClipGenerator, ClipStillRunning, SandAPIError, SandClient, clip_length
+from video_pipeline.clips import (
+    ClipAPIError,
+    ClipGenerator,
+    ClipStillRunning,
+    SandAPIError,
+    SandClient,
+    WaveSpeedClient,
+    clip_length,
+    make_client,
+)
 from video_pipeline.config import Settings
 from video_pipeline.publishing import PostContent
 from video_pipeline.script_models import Script
@@ -334,3 +343,187 @@ def test_caption_mentions_the_animations(tmp_path: Path) -> None:
     make_tone(tmp_path / rs.FINAL, 1.0)
     content = PostContent.from_run(tmp_path)
     assert "Illustrations et animations générées par IA." in content.caption
+
+
+# ------------------------------------------------------------- WaveSpeed
+
+
+def _wavespeed_settings() -> Settings:
+    settings = Settings()
+    settings.wavespeed_api_key = "ws"
+    settings.clips.poll_interval = 0
+    return settings
+
+
+@pytest.fixture
+def wavespeed(monkeypatch: pytest.MonkeyPatch) -> WaveSpeedClient:
+    for method in (WaveSpeedClient.upload, WaveSpeedClient._submit, WaveSpeedClient.get):
+        monkeypatch.setattr(method.retry, "sleep", lambda _: None)  # type: ignore[attr-defined]
+    ws = WaveSpeedClient(_wavespeed_settings(), sleep=lambda _: None)
+    ws.min_gap = ws.read_gap = 0
+    return ws
+
+
+def test_provider_setting_picks_the_client() -> None:
+    settings = Settings()
+    assert isinstance(make_client(settings), WaveSpeedClient), "WaveSpeed is the default"
+    settings.clips.provider = "sandai"
+    assert isinstance(make_client(settings), SandClient)
+    settings.clips.provider = "fal"
+    with pytest.raises(ValueError, match=r"clips\.provider inconnu"):
+        make_client(settings)
+
+
+def test_wavespeed_uploads_the_key_frame_then_sends_its_url(
+    tmp_path: Path, wavespeed: WaveSpeedClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    posts: list[dict[str, Any]] = []
+    puts: list[dict[str, Any]] = []
+    ticket = {
+        "code": 200,
+        "message": "success",
+        "data": {
+            "type": "image",
+            "download_url": "https://cdn.wavespeed/f.png",
+            "upload": {"method": "PUT", "url": "https://signed/put", "headers": {"If-None-Match": "*"}},
+        },
+    }
+    answers = [
+        FakeResponse(200, ticket),
+        FakeResponse(429, {"code": 429, "message": "rate limit"}),
+        FakeResponse(200, {"code": 200, "message": "success", "data": {"id": "pred-1", "status": "created"}}),
+    ]
+
+    def fake_post(url: str, headers: dict[str, str], json: dict[str, Any], timeout: int) -> FakeResponse:
+        posts.append({"url": url, "headers": headers, "json": json})
+        return answers.pop(0)
+
+    def fake_request(method: str, url: str, headers: dict[str, str], data: bytes, timeout: int) -> FakeResponse:
+        puts.append({"method": method, "url": url, "headers": headers, "data": data})
+        return FakeResponse(200)
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    monkeypatch.setattr(requests, "request", fake_request)
+    frame = tmp_path / "scene_00.png"
+    frame.write_bytes(b"frame")
+    assert wavespeed.create("a prompt", frame, 5) == "pred-1"
+
+    upload = posts[0]
+    assert upload["url"] == "https://api.wavespeed.ai/api/v3/media/uploads"
+    assert upload["headers"]["Authorization"] == "Bearer ws"
+    assert upload["json"] == {"filename": "scene_00.png", "size": 5, "content_type": "image/png"}
+    assert puts == [
+        {
+            "method": "PUT",
+            "url": "https://signed/put",
+            "headers": {"If-None-Match": "*", "Content-Type": "image/png"},
+            "data": b"frame",
+        }
+    ], "the signed URL gets the bytes, without the API key"
+
+    assert len(posts) == 3, "a 429 means no task was created: the submit is retried, not the upload"
+    submit = posts[2]
+    assert submit["url"] == "https://api.wavespeed.ai/api/v3/sand-ai/magi-2/image-to-video"
+    assert submit["json"] == {
+        "image": "https://cdn.wavespeed/f.png",
+        "prompt": "a prompt",
+        "duration": 5,
+        "aspect_ratio": "9:16",
+        "generate_audio": False,
+    }
+
+
+def test_wavespeed_submit_is_never_resent_after_a_server_error(
+    tmp_path: Path, wavespeed: WaveSpeedClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(wavespeed, "upload", lambda _: "https://cdn/f.png")
+    calls = []
+
+    def fake_post(*_: Any, **__: Any) -> FakeResponse:
+        calls.append(1)
+        return FakeResponse(502, {"code": 502, "message": "bad gateway"})
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    frame = tmp_path / "f.png"
+    frame.write_bytes(b"x")
+    with pytest.raises(ClipAPIError, match="bad gateway"):
+        wavespeed.create("p", frame, 4)
+    assert len(calls) == 1, "creation is billed and not idempotent"
+
+    # An error reported inside a 200 envelope is an error too.
+    monkeypatch.setattr(requests, "post", lambda *_, **__: FakeResponse(200, {"code": 401, "message": "top up"}))
+    with pytest.raises(ClipAPIError, match="top up"):
+        wavespeed.create("p", frame, 4)
+
+
+def test_wavespeed_wait_polls_the_result_until_completed(
+    wavespeed: WaveSpeedClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def result(status: str, **extra: Any) -> FakeResponse:
+        return FakeResponse(200, {"code": 200, "message": "success", "data": {"id": "p1", "status": status, **extra}})
+
+    statuses = [
+        result("created", outputs=[]),
+        FakeResponse(503, {"code": 503, "message": "busy"}),  # a failed read is retried
+        result("processing", outputs=[]),
+        result("completed", outputs=["https://cdn/v.mp4"]),
+    ]
+    urls: list[str] = []
+
+    def fake_get(url: str, headers: dict[str, str], timeout: int) -> FakeResponse:
+        urls.append(url)
+        return statuses.pop(0)
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    assert wavespeed.wait("p1") == "https://cdn/v.mp4"
+    assert urls[-1] == "https://api.wavespeed.ai/api/v3/predictions/p1/result" and len(urls) == 4
+
+    monkeypatch.setattr(requests, "get", lambda *_, **__: result("completed", outputs=[{"url": "https://cdn/w.mp4"}]))
+    assert wavespeed.wait("p2") == "https://cdn/w.mp4"
+
+    monkeypatch.setattr(requests, "get", lambda *_, **__: result("failed", error="content flagged"))
+    with pytest.raises(ClipAPIError, match="content flagged"):
+        wavespeed.wait("p3")
+
+    monkeypatch.setattr(requests, "get", lambda *_, **__: result("processing"))
+    wavespeed.settings.clips.timeout_minutes = 0
+    with pytest.raises(ClipStillRunning):
+        wavespeed.wait("p4")
+
+
+class FakeWaveSpeed(FakeSand):
+    name = "wavespeed"
+    label = "WaveSpeedAI"
+    key_env = "WAVESPEED_API_KEY"
+
+    @property
+    def api_key(self) -> str:
+        return self.settings.wavespeed_api_key
+
+    def key_parts(self) -> list[str]:
+        return [str(False)]
+
+
+@requires_ffmpeg
+def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path: Path) -> None:
+    settings = _settings()
+    settings.wavespeed_api_key = "ws"
+    sand = FakeSand(settings)
+    script = _example()
+    count = len(script["scenes"])
+    frames = _keyframes(tmp_path, count)
+    sand.still_running = {"scene_01-1"}
+    with pytest.raises(RuntimeError, match="scène 1"):
+        ClipGenerator(settings, client=sand).generate(script, frames, [3.0] * count, tmp_path / "clips")
+    index = ClipGenerator.load_index(tmp_path / "clips")
+    assert index.scenes["0"].provider == "sandai" and index.scenes["1"].status == "pending"
+
+    ws = FakeWaveSpeed(settings)
+    gen = ClipGenerator(settings, client=ws)
+    gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
+    assert ws.scenes() == ["scene_01"], "finished clips are not paid again; Sand's task cannot be resumed here"
+    assert gen.load_index(tmp_path / "clips").scenes["1"].provider == "wavespeed"
+
+    settings.wavespeed_api_key = ""
+    with pytest.raises(ValueError, match="WAVESPEED_API_KEY manquant"):
+        gen.generate(script, frames, [3.0] * count, tmp_path / "clips", force={0})

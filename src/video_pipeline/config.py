@@ -112,14 +112,39 @@ class VisualsConfig(BaseModel):
     blur_above_ratio: float = 0.8
 
 
+class SandAIConfig(BaseModel):
+    """Sand AI, the maker of MAGI-2 (``SAND_API_KEY``). Top-ups were not open yet in December 2026."""
+
+    #: Sand AI's Ark-compatible API: the only one of its APIs that takes an image as the first frame.
+    base_url: str = "https://api.sand.ai/compatible/ark/api/v3"
+    #: None: the model's default. False keeps the shot closer to what the script describes.
+    enhance_prompt: bool | None = False
+    #: The API allows 20 creations and 20 reads a minute.
+    requests_per_minute: float = 18
+
+
+class WaveSpeedConfig(BaseModel):
+    """WaveSpeedAI, a reseller serving the same MAGI-2 at the same price (``WAVESPEED_API_KEY``)."""
+
+    base_url: str = "https://api.wavespeed.ai/api/v3"
+    #: Image-to-video endpoint of the model (must match ``clips.model``).
+    model_path: str = "sand-ai/magi-2/image-to-video"
+    #: Clip creations a minute. A new account ("Bronze") is allowed 5 a minute and 2 running at once;
+    #: a top-up raises both. The third clip waits in WaveSpeed's queue, it is not refused.
+    requests_per_minute: float = 5
+
+
 class ClipsConfig(BaseModel):
-    """Animated clips: each key frame becomes the first frame of a short clip (MAGI-2, Sand AI, 0.08 $ per second)."""
+    """Animated clips: each key frame becomes the first frame of a short clip (MAGI-2, 0.08 $ per second)."""
 
     #: False: the key frames are shown as stills with a Ken Burns effect (no cost).
     enabled: bool = True
+    #: "wavespeed" (WaveSpeedAI) or "sandai" (Sand AI directly). Same model, same price.
+    provider: str = "wavespeed"
+    #: Name of the model, used in the credits and in the cache key of the clips.
     model: str = "magi-2"
-    #: Sand AI's Ark-compatible API: the only one that takes an image as the first frame.
-    base_url: str = "https://api.sand.ai/compatible/ark/api/v3"
+    sandai: SandAIConfig = Field(default_factory=SandAIConfig)
+    wavespeed: WaveSpeedConfig = Field(default_factory=WaveSpeedConfig)
     #: Durations accepted by the model, in whole seconds.
     min_duration: int = 4
     max_duration: int = 30
@@ -127,11 +152,9 @@ class ClipsConfig(BaseModel):
     margin: float = 0.3
     #: A clip shorter than its scene is slowed down to this speed at most (0.8 = 80 %), then its last frame is held.
     min_speed: float = 0.8
-    #: None: the model's default. False keeps the shot closer to what the script describes.
-    enhance_prompt: bool | None = False
     #: Clips generated at the same time (Sand AI allows 5 per organisation by default).
     max_workers: int = 4
-    #: Seconds between two status checks of one clip (the API allows 20 reads a minute).
+    #: Seconds between two status checks of one clip.
     poll_interval: float = 10.0
     #: Minutes to wait for one clip before giving up (the task keeps running; resume picks it up).
     timeout_minutes: float = 20.0
@@ -218,6 +241,7 @@ class Settings(BaseModel):
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
     gemini_api_key: str = _env("GEMINI_API_KEY")
     sand_api_key: str = _env("SAND_API_KEY")
+    wavespeed_api_key: str = _env("WAVESPEED_API_KEY")
     tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
     tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
     instagram_user_id: str = _env("INSTAGRAM_USER_ID")
