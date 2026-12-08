@@ -95,6 +95,20 @@ def data_path(path: str | Path) -> Path:
     return path if path.is_absolute() else data_root() / path
 
 
+def secrets_path(settings: Settings, name: str | Path) -> Path:
+    """Where publishing secrets live (OAuth tokens, YouTube client file).
+
+    ``VIDEO_GEN_SECRETS`` when set (the app: ``~/Library/Application Support/Video Generator/secrets``,
+    kept out of the working folder), else ``publish.secrets_dir`` in the data folder. ``name`` keeps only
+    its file name under ``VIDEO_GEN_SECRETS``.
+    """
+    forced = os.getenv("VIDEO_GEN_SECRETS", "").strip()
+    if forced:
+        return Path(forced).expanduser() / Path(name).name
+    path = Path(name)
+    return path if path.is_absolute() else data_path(settings.publish.secrets_dir) / path
+
+
 #: ``.env`` file read by the last :func:`load_settings` call (None if none was found, or in app mode).
 ENV_FILE: Path | None = None
 #: Values this process put in the environment from ``.env`` (so a later reload can refresh them).

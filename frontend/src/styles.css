@@ -168,3 +168,20 @@ textarea { font: inherit; padding: 0.4rem; border-radius: 6px; border: 1px solid
 .theme-chosen { border-color: var(--accent); outline: 2px solid var(--accent); }
 .row label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 0.2rem; }
 .grow { flex: 1; }
+.modal.wide { width: min(900px, 94vw); }
+.publish { display: flex; gap: 1rem; }
+.publish .final { width: 240px; flex: none; }
+.publish-body { flex: 1; min-width: 0; }
+.platforms { list-style: none; padding: 0; }
+.platforms li { margin: 0.4rem 0; }
+.settings-section summary { cursor: pointer; }
+.setting { display: grid; grid-template-columns: 260px 1fr; gap: 0.2rem 0.8rem; align-items: center; margin: 0.4rem 0; }
+.setting .small { grid-column: 2; }
+.setting textarea, .setting input:not([type="checkbox"]) { width: 100%; }
+.setting-boolean input { justify-self: start; }
+.subgroup { border: 1px dashed var(--line); border-radius: 8px; margin: 0.5rem 0; }
+textarea.invalid { border-color: var(--err); }
+.sticky-save { padding: 0.6rem 0; }
+.voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.8rem; }
+.voice-card audio { width: 100%; margin: 0.4rem 0; }
+.platform-results { list-style: none; padding: 0; }

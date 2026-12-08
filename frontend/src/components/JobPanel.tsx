@@ -17,6 +17,7 @@ export interface JobSummary {
   scenes: Record<string, Record<string, string>>;
   logs: { level: string; message: string }[];
   progress?: string;
+  publish: Record<string, { status: string; url?: string; error?: string }>;
 }
 
 /** What the events of a task say so far: state of each step, of each scene, and the log. */
@@ -25,7 +26,11 @@ export function summarise(events: JobEvent[]): JobSummary {
   const scenes: Record<string, Record<string, string>> = {};
   const logs: { level: string; message: string }[] = [];
   let progress: string | undefined;
+  const publish: JobSummary["publish"] = {};
   for (const e of events) {
+    if (e.type === "publish") {
+      publish[String(e.platform)] = { status: String(e.status), url: e.url as string | undefined, error: e.error as string | undefined };
+    }
     if (e.type === "step") {
       steps.set(String(e.step), {
         step: String(e.step),
@@ -42,7 +47,7 @@ export function summarise(events: JobEvent[]): JobSummary {
       progress = String(e.detail);
     }
   }
-  return { steps: [...steps.values()], scenes, logs, progress };
+  return { steps: [...steps.values()], scenes, logs, progress, publish };
 }
 
 interface Props {
@@ -146,6 +151,16 @@ export function JobPanel({ jobId, onEnd, onResume }: Props) {
           </li>
         ))}
       </ol>
+      {Object.keys(summary.publish).length ? (
+        <ul className="platform-results">
+          {Object.entries(summary.publish).map(([platform, r]) => (
+            <li key={platform} className={r.status === "failed" ? "error" : ""}>
+              {platform} :{" "}
+              {r.status === "done" ? (r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.url}</a> : "envoyée") : r.status === "failed" ? `échec — ${r.error}` : "envoi…"}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {job.error ? (
         <div className="job-error">
           <p className="error">{job.error.message}</p>

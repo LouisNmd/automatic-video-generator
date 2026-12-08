@@ -3,6 +3,7 @@ import { api, json, mediaUrl, type JobView, type Plan, type RunDetail, type Scen
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { ImageDrop, LookEditor, PostEditor, SavedNotice, SceneEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
+import { PublishDialog } from "../components/PublishDialog";
 import { StepBadges } from "../components/StepBadges";
 import { PLATFORM_LABELS, STEP_LABELS, formatDate, formatUsd } from "../format";
 import { activeIndex, clock, flattenWords } from "../timeline";
@@ -268,6 +269,7 @@ export function RunPage({ id }: { id: string }) {
   const [editingPost, setEditingPost] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   const [jobRunning, setJobRunning] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const ask = useConfirm();
 
   const load = useCallback(
@@ -589,6 +591,22 @@ export function RunPage({ id }: { id: string }) {
         <section className="card">
           <h3>Vidéo finale</h3>
           <video className="final" src={mediaUrl(detail.id, detail.final)} controls preload="metadata" />
+          <div className="actions">
+            <button className="primary" disabled={busy} onClick={() => setPublishing(true)}>
+              Publier…
+            </button>
+          </div>
+          {publishing ? (
+            <PublishDialog
+              run={detail.id}
+              onClose={() => setPublishing(false)}
+              onStarted={(job) => {
+                setPublishing(false);
+                setJobId(job.id);
+                setJobRunning(true);
+              }}
+            />
+          ) : null}
           <h4>Légende qui sera publiée</h4>
           <pre className="caption">{detail.caption}</pre>
           {(detail.published ?? []).length ? (

@@ -3,15 +3,16 @@ import { api, type AppInfo } from "./api/client";
 import { ConfirmProvider } from "./components/Confirm";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { NewVideoPage } from "./pages/NewVideoPage";
+import { VoicesPage } from "./pages/VoicesPage";
 import { CostsPage } from "./pages/CostsPage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "settings" | "new" | { run: string };
+type Page = "runs" | "costs" | "settings" | "new" | "voices" | { run: string };
 
-const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/nouvelle": "new" };
+const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/nouvelle": "new", "#/voix": "voices" };
 export const pageFromHash = (hash = window.location.hash): Page => {
   const match = /^#\/run\/(.+)$/.exec(hash);
   if (match) return { run: decodeURIComponent(match[1]) };
@@ -57,6 +58,9 @@ export function App() {
         <a href="#/couts" aria-current={page === "costs" ? "page" : undefined}>
           Coûts
         </a>
+        <a href="#/voix" aria-current={page === "voices" ? "page" : undefined}>
+          Voix
+        </a>
         <a href="#/reglages" aria-current={page === "settings" ? "page" : undefined}>
           Réglages
         </a>
@@ -66,6 +70,7 @@ export function App() {
         {page === "runs" ? <RunsPage workdir={info.workdir} /> : null}
         {page === "costs" ? <CostsPage /> : null}
         {page === "new" ? <NewVideoPage /> : null}
+        {page === "voices" ? <VoicesPage /> : null}
         {typeof page === "object" ? <RunPage key={page.run} id={page.run} /> : null}
         {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>

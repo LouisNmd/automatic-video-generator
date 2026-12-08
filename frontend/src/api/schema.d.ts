@@ -4,6 +4,77 @@
  */
 
 export interface paths {
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accounts */
+        get: operations["accounts_api_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/youtube/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Youtube Client */
+        put: operations["youtube_client_api_accounts_youtube_client_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_accounts__platform__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{platform}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect
+         * @description OAuth flow in a worker task: the browser opens on the platform's consent page.
+         */
+        post: operations["connect_api_accounts__platform__connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app": {
         parameters: {
             query?: never;
@@ -369,6 +440,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Publish Preview */
+        get: operations["publish_preview_api_runs__run__publish_get"];
+        put?: never;
+        /**
+         * Publish
+         * @description Publish after the explicit click: without ``confirmed``, nothing is ever sent.
+         */
+        post: operations["publish_api_runs__run__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script": {
         parameters: {
             query?: never;
@@ -421,6 +513,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings Form */
+        get: operations["settings_form_api_settings_form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Import Music
+         * @description Background music, copied into the working folder (``assets/music/background.<ext>``).
+         */
+        put: operations["import_music_api_settings_music_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Use Voice */
+        put: operations["use_voice_api_settings_voice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/suggest": {
         parameters: {
             query?: never;
@@ -455,10 +601,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Voices */
+        get: operations["search_voices_api_voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voices/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Voice */
+        post: operations["add_voice_api_voices_add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voices/samples/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voice Sample */
+        get: operations["voice_sample_api_voices_samples__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voices/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Voice */
+        post: operations["test_voice_api_voices_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Account */
+        Account: {
+            /**
+             * Can Connect
+             * @default false
+             */
+            can_connect: boolean;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Label */
+            label: string;
+            /** Platform */
+            platform: string;
+            /** Warning */
+            warning?: string | null;
+        };
+        /** AddVoice */
+        AddVoice: {
+            /** Public Owner Id */
+            public_owner_id: string;
+            /** Voice Id */
+            voice_id: string;
+        };
         /** AppInfo */
         AppInfo: {
             /** Can Pick Folder */
@@ -845,6 +1087,23 @@ export interface components {
              */
             usd_low: number;
         };
+        /** PlatformState */
+        PlatformState: {
+            /** Default */
+            default: boolean;
+            /** Label */
+            label: string;
+            /** Platform */
+            platform: string;
+            /** Published At */
+            published_at?: string | null;
+            /** Published Url */
+            published_url?: string | null;
+            /** Ready */
+            ready: boolean;
+            /** Warnings */
+            warnings?: string[];
+        };
         /** PublicationSummary */
         PublicationSummary: {
             /**
@@ -864,6 +1123,50 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /** PublishPreview */
+        PublishPreview: {
+            /** Blocker */
+            blocker?: string | null;
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Hashtags */
+            hashtags?: string[];
+            /** Platforms */
+            platforms?: components["schemas"]["PlatformState"][];
+            /** Ready */
+            ready: boolean;
+            /** Run */
+            run: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            video?: components["schemas"]["Media"] | null;
+        };
+        /** PublishRequest */
+        PublishRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /** Platforms */
+            platforms: ("youtube" | "tiktok" | "instagram")[];
         };
         /**
          * RunAction
@@ -1054,6 +1357,40 @@ export interface components {
             check: components["schemas"]["ScriptCheck"];
             plan: components["schemas"]["Plan"];
         };
+        /**
+         * SettingsForm
+         * @description What the settings page needs: the schema, French labels, current and default values.
+         */
+        SettingsForm: {
+            /** Defaults */
+            defaults: {
+                [key: string]: unknown;
+            };
+            /** Hidden */
+            hidden: string[];
+            /** Json Schema */
+            json_schema: {
+                [key: string]: unknown;
+            };
+            /** Labels */
+            labels: {
+                [key: string]: [
+                    string,
+                    string
+                ];
+            };
+            /** Sections */
+            sections: {
+                [key: string]: [
+                    string,
+                    string
+                ];
+            };
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
+        };
         /** SettingsPayload */
         SettingsPayload: {
             /** Values */
@@ -1174,6 +1511,57 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VoiceChoice */
+        VoiceChoice: {
+            /** Voice Id */
+            voice_id: string;
+        };
+        /** VoiceInfo */
+        VoiceInfo: {
+            /** Accent */
+            accent?: string | null;
+            /** Age */
+            age?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Descriptive */
+            descriptive?: string | null;
+            /** Free Users Allowed */
+            free_users_allowed?: boolean | null;
+            /** Gender */
+            gender?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Preview Url */
+            preview_url?: string | null;
+            /**
+             * Public Owner Id
+             * @default
+             */
+            public_owner_id: string;
+            /** Use Case */
+            use_case?: string | null;
+            /** Voice Id */
+            voice_id: string;
+        };
+        /** VoiceTest */
+        VoiceTest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Text */
+            text?: string | null;
+            /** Voice Id */
+            voice_id: string;
+        };
         /** Word */
         Word: {
             /** End */
@@ -1197,6 +1585,108 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    accounts_api_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+        };
+    };
+    youtube_client_api_accounts_youtube_client_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+        };
+    };
+    disconnect_api_accounts__platform__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "youtube" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_api_accounts__platform__connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "youtube" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     app_info_api_app_get: {
         parameters: {
             query?: never;
@@ -1869,6 +2359,72 @@ export interface operations {
             };
         };
     };
+    publish_preview_api_runs__run__publish_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_runs__run__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     save_script_api_runs__run__script_put: {
         parameters: {
             query?: never;
@@ -1992,6 +2548,79 @@ export interface operations {
             };
         };
     };
+    settings_form_api_settings_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsForm"];
+                };
+            };
+        };
+    };
+    import_music_api_settings_music_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsState"];
+                };
+            };
+        };
+    };
+    use_voice_api_settings_voice_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     suggest_api_suggest_post: {
         parameters: {
             query?: never;
@@ -2041,6 +2670,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateInfo"];
+                };
+            };
+        };
+    };
+    search_voices_api_voices_get: {
+        parameters: {
+            query?: {
+                gender?: "male" | "female";
+                search?: string | null;
+                count?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_voice_api_voices_add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddVoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceChoice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_sample_api_voices_samples__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_voice_api_voices_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

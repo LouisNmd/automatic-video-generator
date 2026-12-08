@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..run_lock import is_locked
 from .keys import KEY_NAMES, worker_environment
-from .store import settings_path
+from .store import settings_path, support_dir
 
 
 def worker_argv(*args: str, settings_json: Path | None = None) -> list[str]:
@@ -43,7 +43,13 @@ def worker_argv(*args: str, settings_json: Path | None = None) -> list[str]:
 def worker_env(workdir: Path, keys: dict[str, str] | None = None) -> dict[str, str]:
     """Environment of a worker task: app mode, the working folder, and the keys of the keychain."""
     env = {name: value for name, value in os.environ.items() if name not in KEY_NAMES}
-    env |= {"VIDEO_GEN_APP": "1", "VIDEO_GEN_DATA": str(workdir), "PYTHONUNBUFFERED": "1"}
+    env |= {
+        "VIDEO_GEN_APP": "1",
+        "VIDEO_GEN_DATA": str(workdir),
+        # OAuth tokens and the YouTube client file stay out of the working folder.
+        "VIDEO_GEN_SECRETS": str(support_dir() / "secrets"),
+        "PYTHONUNBUFFERED": "1",
+    }
     env |= worker_environment() if keys is None else keys
     return env
 

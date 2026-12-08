@@ -20,7 +20,7 @@ from typing import Any
 import requests
 from loguru import logger
 
-from ..config import Settings, data_path
+from ..config import Settings, missing_setting, secrets_path
 from .base import PostContent
 
 AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/"
@@ -54,7 +54,7 @@ class TikTokPublisher:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.token_path = data_path(settings.publish.secrets_dir) / "tiktok_token.json"
+        self.token_path = secrets_path(settings, "tiktok_token.json")
 
     @property
     def redirect_uri(self) -> str:
@@ -64,7 +64,7 @@ class TikTokPublisher:
         """Run the desktop OAuth flow (PKCE) and store the token."""
         key, secret = self.settings.tiktok_client_key, self.settings.tiktok_client_secret
         if not key or not secret:
-            raise RuntimeError("TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET manquants dans .env (voir README)")
+            raise RuntimeError(missing_setting("TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET"))
         verifier = secrets.token_urlsafe(64)[:96]
         state = secrets.token_urlsafe(16)
         params = {
