@@ -49,6 +49,8 @@ topic → script (Claude, structured output: cast, scenes with beat and shot, cl
 - `captions.py` (kinetic ASS), `assembler.py` (FFmpeg: Ken Burns, blurred background for landscape images, burnt-in captions, music).
 - `pipeline.py` (resumable steps), `run_state.py` (`manifest.json`, step names and file names of a run).
 - `publishing/`: `base.py` (`PostContent`, caption), `youtube.py`, `tiktok.py`, `instagram.py`.
+- `app/` (the Mac app, extra `.[app]`): `server.py` (FastAPI, token + Host + Origin checks), `launcher.py` (`video-gen app`, pywebview window, `frozen_main`), `keys.py` (macOS keychain via `keyring`), `store.py` (`app.json`, `settings.json` in `~/Library/Application Support/Video Generator/`, `VIDEO_GEN_APP_SUPPORT` in tests), `jobs.py` (worker command line and environment), `runs.py`, `health.py`, `updates.py`, `openapi.py`.
+- `frontend/`: React + TypeScript + Vite + Vitest. API types are generated from FastAPI's OpenAPI (`npm run gen:openapi && npm run gen:types`); CI fails when they are stale. `packaging/`: PyInstaller spec, entry point, smoke test; `.github/workflows/release.yml` builds and publishes the app on `macos-15-intel`.
 
 A run lives in `<data>/output/<timestamp>_<slug>/` with fixed names: `manifest.json`, `script.json`, `factcheck.json/.md`, `voice.mp3`, `voice/`, `timeline.json`, `visuals/` (`cast/<id>.png`, `scene_NN.png`, `index.json`, `contact_sheet.html`), `clips/` (`scene_NN.mp4`, `index.json`), `credits.txt`, `captions.ass`, `final.mp4`, `run.lock`. Never store absolute paths in a run.
 
@@ -58,7 +60,8 @@ A run lives in `<data>/output/<timestamp>_<slug>/` with fixed names: `manifest.j
 - **Files the user edits by hand win**: an image he drops in `visuals/scene_03.jpg` or `visuals/cast/<id>.png`, a clip in `clips/`, or his edits to `script.json`, are never overwritten silently.
 - **One command at a time per run** (`run.lock`), and paid clip tasks are never created twice: a task id is saved before waiting, and a resumed task is only picked up with its provider.
 - **Paths and binaries**: resources through `resource_path()`, data through `data_path()`, ffmpeg/ffprobe through `tools.ffmpeg()` / `tools.ffprobe()`. A test fails if a module calls ffmpeg by name.
-- **The app never reads `.env` nor `settings.yaml`**: keys come from the macOS keychain through the worker's environment; never write a key to disk, a command-line argument, a log line or an event.
+- **The app never reads `.env` nor `settings.yaml`**: keys come from the macOS keychain through the worker's environment; never write a key to disk, a command-line argument, a log line or an event, and never send one back to the front.
+- **Local server security**: every request needs the token (except `/api/health`), `Host` must be local, cross-origin changes are refused, no CORS. Run files are only served from inside their run folder.
 - **Voice = one take.** ElevenLabs reads the whole script in a single `with-timestamps` request; scenes are cut from the character timings (cut halfway through the silence between sentences). Do not go back to one request per scene (it restarts the intonation and sounds robotic). Audio tags (`[...]`) are never spoken text: strip them from captions.
 - **Eleven v4 has no speed or style setting.** `voice.speed` is applied afterwards with ffmpeg `atempo`, and the timings are scaled. `language_code` is sent for every model except `eleven_multilingual_v2`; the direction tag only to v3/v4.
 - **Visuals**: the cast is drawn first; a key frame is drawn with the reference images of the characters it shows, so faces and clothes stay the same. A missing reference blocks that scene (with a French message), never a silent fallback. No archive or stock photos.
@@ -77,7 +80,7 @@ A run lives in `<data>/output/<timestamp>_<slug>/` with fixed names: `manifest.j
 
 ## 6. How to work
 
-- **Setup**: `pip install -e ".[dev]"`. Checks to run before every commit, all of which must pass: `ruff check .`, `ruff format --check .`, `mypy` (strict), `pytest -q`. CI runs the same on Ubuntu with Python 3.12 and ffmpeg.
+- **Setup**: `pip install -e ".[dev,app]"`, and `npm ci` in `frontend/`. Checks to run before every commit, all of which must pass: `ruff check .`, `ruff format --check .`, `mypy` (strict), `pytest -q`; for the front, `npm run lint`, `npm run typecheck`, `npm test`, and regenerated API types. CI runs the same on Ubuntu with Python 3.12 and ffmpeg.
 - **Tests never use the network** or real API keys: fake the LLM, ElevenLabs, Gemini and the MAGI-2 providers with monkeypatch (see `tests/test_visuals.py`, `tests/test_voice.py`). Tests marked `requires_ffmpeg` run real ffmpeg on generated tones and colour images (`tests/conftest.py`). Every behaviour change comes with a test.
 - **Style**: type hints everywhere, Google-style docstrings that explain *why*, `loguru` for logs, `tenacity` for retries on network calls, explicit errors with a French message that tells the user what to do next. All configuration goes through `settings.yaml` / `.env`, with commented defaults in `config/settings.yaml` and `.env.example`.
 - **Git**: never commit to `main`. **One branch and one PR per improvement area**, with a French title and description that say why, what changed, what was verified, and what could not be verified. Do not force-push: merge `main` into the branch if needed. If `gh pr create` fails, create the PR with `gh api repos/LouisNmd/automatic-video-generator/pulls`. Merging is the user's decision (he squash-merges).

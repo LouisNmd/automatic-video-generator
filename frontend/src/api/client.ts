@@ -1,0 +1,53 @@
+import type { components } from "./schema";
+
+export type Schemas = components["schemas"];
+export type RunSummary = Schemas["RunSummary"];
+export type StepSummary = Schemas["StepSummary"];
+export type AppInfo = Schemas["AppInfo"];
+export type KeyState = Schemas["KeyState"];
+export type Check = Schemas["Check"];
+export type UpdateInfo = Schemas["UpdateInfo"];
+
+/** Error raised for a non-2xx answer, with the server's French message. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly details: string[] = [],
+  ) {
+    super(message);
+  }
+}
+
+function messageOf(detail: unknown, status: number): [string, string[]] {
+  if (typeof detail === "string") return [detail, []];
+  if (Array.isArray(detail)) {
+    const lines = detail.map((d) => (typeof d === "string" ? d : JSON.stringify(d)));
+    return [lines.join(" ; "), lines];
+  }
+  return [`Erreur ${status}`, []];
+}
+
+/** Calls the local API (same origin; the token travels in the HttpOnly cookie). */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
+  if (!response.ok) {
+    let detail: unknown = undefined;
+    try {
+      detail = ((await response.json()) as { detail?: unknown }).detail;
+    } catch {
+      /* not JSON */
+    }
+    const [message, details] = messageOf(detail, response.status);
+    throw new ApiError(response.status, message, details);
+  }
+  return (await response.json()) as T;
+}
+
+export const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+/** URL of a file of a run (key frame, audio, video), served only from inside that run's folder. */
+export const runFileUrl = (run: string, path: string): string =>
+  `/api/runs/${encodeURIComponent(run)}/files/${path.split("/").map(encodeURIComponent).join("/")}`;

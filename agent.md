@@ -58,6 +58,16 @@ Modules principaux :
 - `review` : liste de validation et coût estimé des clips, en données (CLI et app)
 - `worker` : `video-gen worker` : mêmes commandes, une ligne JSON par événement, événement final `result` ou `error`
 
+## Application Mac (`src/video_pipeline/app/`, `frontend/`, `packaging/`)
+
+- `app/server.py` : FastAPI sur `127.0.0.1`, port aléatoire. Jeton aléatoire exigé à chaque requête (URL d'ouverture `/?token=…` → cookie `HttpOnly`, `SameSite=Strict` ; en-tête `X-Video-Gen-Token` pour les scripts), en-tête `Host` limité à `127.0.0.1`/`localhost`, origine étrangère refusée pour toute modification, pas de CORS. Seul `/api/health` est public. Les runs sont désignés par leur nom de dossier ; un fichier n'est servi que s'il est dans son run.
+- `app/launcher.py` : serveur uvicorn dans un thread + fenêtre pywebview (`video-gen app`, `--browser`, `--headless`) ; `frozen_main()` est le point d'entrée de l'app empaquetée (sans argument : fenêtre ; sinon commande CLI, dont `worker`).
+- `app/keys.py` : clés dans le trousseau macOS (`keyring`, service « Video Generator ») ; jamais renvoyées au front. `app/jobs.py` : commande et environnement d'un sous-processus worker (clés du trousseau uniquement par l'environnement).
+- `app/store.py` : `~/Library/Application Support/Video Generator/` (`app.json` : dossier de travail ; `settings.json` : réglages du moteur sans secrets ni dossiers). `VIDEO_GEN_APP_SUPPORT` pour les tests.
+- `app/runs.py`, `app/health.py`, `app/updates.py` : liste des runs, état de l'installation, dernière Release GitHub.
+- `frontend/` : React + TypeScript + Vite, tests Vitest. Types de l'API **générés** depuis l'OpenAPI de FastAPI (`npm run gen:openapi && npm run gen:types`) ; la CI échoue s'ils sont périmés. Textes en français.
+- `packaging/` : spécification PyInstaller (sans `.env` ni `settings.yaml`), point d'entrée, test de fumée, licences tierces. Workflow `release.yml` sur `macos-15-intel`.
+
 ## Règles de développement
 
 - Type hints partout
