@@ -31,7 +31,7 @@ from typing import Any
 from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from .config import Settings
+from .config import Settings, missing_setting
 from .timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
 from .utils import probe_duration
 
@@ -170,7 +170,7 @@ class VoiceGenerator:
                 except Exception as e:
                     logger.warning(f"ElevenLabs a échoué, voix edge-tts utilisée pour toute la vidéo : {e}")
             else:
-                logger.warning("USE_ELEVENLABS=true mais ELEVENLABS_API_KEY est vide : voix edge-tts utilisée")
+                logger.warning(f"{missing_setting('ELEVENLABS_API_KEY')} : voix edge-tts utilisée")
 
         clips = self._generate_all(texts, scenes_dir, force)
         timeline = self._build_timeline(texts, clips)

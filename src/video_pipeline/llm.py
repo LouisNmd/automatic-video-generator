@@ -9,7 +9,7 @@ import anthropic
 from loguru import logger
 from pydantic import BaseModel
 
-from .config import Settings
+from .config import Settings, missing_setting
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
@@ -22,7 +22,7 @@ class LLMClient:
 
     def __init__(self, settings: Settings) -> None:
         if not settings.anthropic_api_key:
-            raise ValueError("ANTHROPIC_API_KEY manquant : ajoutez-le dans .env")
+            raise ValueError(missing_setting("ANTHROPIC_API_KEY"))
         self.settings = settings
         self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 

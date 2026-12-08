@@ -53,7 +53,7 @@ La commande `video-gen` est alors disponible dans le venv (équivalent : `python
 
 ## Configuration
 
-Copiez `.env.example` vers `.env` et remplissez :
+Copiez `.env.example` vers `.env`, remplissez-le, puis vérifiez avec `video-gen check` (fichier lu, clés trouvées, fautes de frappe) :
 
 | Variable | Description | Obligatoire |
 |----------|-------------|-------------|

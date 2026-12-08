@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .config import Settings
+from .config import Settings, missing_setting
 from .voice_generator import VoiceGenerator, compose_take
 
 SAMPLE = (
@@ -17,7 +17,7 @@ SAMPLE = (
 
 def _client(settings: Settings) -> Any:
     if not settings.elevenlabs_api_key:
-        raise ValueError("ELEVENLABS_API_KEY manquant : ajoutez-le dans .env")
+        raise ValueError(missing_setting("ELEVENLABS_API_KEY"))
     from elevenlabs.client import ElevenLabs
 
     return ElevenLabs(api_key=settings.elevenlabs_api_key)
