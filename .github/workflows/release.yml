@@ -55,7 +55,10 @@ jobs:
           for tool in ffmpeg ffprobe; do
             curl -fsSL -o "$tool.zip" "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip"
             curl -fsSL -o "$tool.zip.sig" "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip.sig"
-            gpg --batch --status-fd 1 --verify "$tool.zip.sig" "$tool.zip" | grep -q "VALIDSIG ${EVERMEET_KEY_FINGERPRINT}"
+            # La signature est faite par une sous-clé : la clé principale est le dernier champ de VALIDSIG.
+            gpg --batch --status-fd 1 --verify "$tool.zip.sig" "$tool.zip" > "$tool.gpg-status"
+            grep -q "^\[GNUPG:\] VALIDSIG .* ${EVERMEET_KEY_FINGERPRINT}\$" "$tool.gpg-status" \
+              || { echo "Signature de $tool non valide ou non émise par la clé evermeet.cx"; exit 1; }
             shasum -a 256 "$tool.zip"
             unzip -o -q "$tool.zip" -d ../ffmpeg
           done
