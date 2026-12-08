@@ -57,6 +57,11 @@ def add_voice(settings: Settings, public_owner_id: str, voice_id: str, name: str
     return str(getattr(result, "voice_id", voice_id))
 
 
+def samples_dir(settings: Settings) -> Path:
+    """Where voice samples are written (``output/voix``, next to the runs; not a run itself)."""
+    return settings.output_dir / "voix"
+
+
 def voice_sample(settings: Settings, voice_id: str, output_dir: Path, text: str = SAMPLE) -> Path:
     """Read ``text`` with ``voice_id`` and the current voice settings (~200 characters spent)."""
     generator = VoiceGenerator(settings)

@@ -16,7 +16,44 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - Assemblage FFmpeg : chaque clip est calé exactement sur le temps de sa scène (coupé, ou légèrement ralenti puis figé), sous-titres incrustés, musique de fond ; sans clips, les images clés sont animées en Ken Burns
 - Pause de validation humaine obligatoire
 - Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
-- Configuration complète via .env + YAML
+- Application Mac sans terminal (voir « Application Mac » et CHANGELOG.md) ; configuration .env + YAML pour le CLI
+
+## Application Mac (sans terminal)
+
+`Video Generator.app` est un poste de validation au-dessus du même moteur : liste des vidéos, réglages, clés API. Elle est construite automatiquement par GitHub Actions pour les **Mac Intel** et contient tout ce qu'il faut (Python, ffmpeg et ffprobe avec libass) : **rien à installer, aucun terminal**.
+
+**Installer ou mettre à jour** (même procédure) :
+
+1. Téléchargez le fichier `Video-Generator-<version>-mac-intel.zip` de la [dernière Release](https://github.com/LouisNmd/automatic-video-generator/releases/latest).
+2. Ouvrez-le (double clic) et glissez **Video Generator** dans **Applications** (remplacez l'ancienne version).
+3. Ouvrez l'app. macOS la bloque la première fois (elle est signée « ad hoc », sans compte Apple Developer) : allez dans **Réglages Système › Confidentialité et sécurité**, en bas, cliquez **« Ouvrir quand même »**, puis confirmez. Le clic droit › Ouvrir ne suffit plus depuis macOS 15. À refaire à chaque nouvelle version.
+4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
+5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
+
+**Valider une vidéo** : cliquez sur une vidéo de la liste. Sa page rassemble tout ce qu'il faut vérifier, sans ouvrir le Finder ni un autre lecteur : coût, durée réelle comparée à la cible, état de chaque étape (avec l'erreur), moteur de voix réellement utilisé (le repli edge-tts est signalé), liste de validation à cocher (les cases restent dans l'app, pas dans le run), vérification des faits (verdicts, explications, sources ; affirmations fausses ou douteuses en évidence), lecteur de la voix avec le **texte surligné mot par mot** (un clic sur un mot ou sur une scène lit depuis là), personnages, et pour chaque scène : image clé (« générée », « déposée à la main » ou « manquante »), texte, temps du récit, plan, prompt envoyé, clip et son statut. Puis la vidéo finale et la légende qui sera publiée. La page se met à jour toute seule quand une tâche modifie le run.
+
+**Faire une vidéo de bout en bout dans l'app** :
+
+- **+ Nouvelle vidéo** : thèmes suggérés (nombre et orientation facultatifs) ou sujet libre, puis « Créer la vidéo ». La page de la vidéo s'ouvre dès que le run existe et suit la progression (étapes, scènes, journal).
+- Sur la page d'une vidéo : **Reprendre** (applique vos corrections ; seul ce qui a changé est refait), **Animer** (clips manquants), **Assembler** (anime si besoin, puis monte `final.mp4`). Par scène : refaire l'image, refaire le clip, refaire la voix (**toute la prise est refaite**, la voix étant lue d'un seul tenant), modifier le texte et le plan (action, caméra, lumière, personnages), **remplacer l'image par glisser-déposer** (une image déposée à la main gagne toujours). Par personnage : modifier le look, remplacer l'image, **redessiner** (avec tous les plans où il apparaît). Titre, description et hashtags modifiables. Chaque correction est vérifiée en direct (règles du format, durée estimée) et l'app dit ce que le prochain « Reprendre » refera.
+- **Toute action payante passe par une confirmation** qui détaille ce qui sera refait et son coût estimé (grille tarifaire des réglages). Les suggestions de thèmes (Claude Haiku, moins d'un centime) partent sans confirmation.
+- **Une seule tâche à la fois par vidéo** : les boutons sont désactivés pendant une tâche, et un double clic ne lance jamais deux séries de clips. Une tâche continue si vous changez de page. **Arrêter** tue la tâche ; pendant les clips, le bouton devient « Arrêter le suivi » : les clips déjà demandés continuent chez le fournisseur et seront repris sans être payés deux fois.
+- **Vérification des faits bloquante** : la page affiche les affirmations fausses avec leurs sources et propose « J'ai corrigé, reprendre » ou « Maintenir le texte » (avec confirmation).
+- Quitter l'app pendant une tâche demande confirmation, puis arrête la tâche.
+
+**Publier** : depuis la page d'une vidéo assemblée, « Publier… » ouvre la fenêtre de publication : aperçu de la vidéo, titre, **légende complète telle qu'elle sera publiée** (description, hashtags, mention IA), plateformes à cocher (celles de `publish.platforms` cochées par défaut, celles déjà publiées avec leur lien et une case « Republier » explicite) et avertissements (YouTube verrouillé en privé sans audit, TikTok en brouillon, jeton Instagram expiré ou proche de l'expiration, compte non connecté). **Rien n'est jamais publié sans le clic sur « Publier maintenant ».** Le résultat s'affiche par plateforme ; un échec sur l'une n'empêche pas les autres.
+
+**Comptes** (Réglages › Comptes de publication) : YouTube — importez le fichier client OAuth « Application de bureau », puis « Connecter » (le navigateur s'ouvre sur l'autorisation Google) ; TikTok — clé et secret dans Clés API, puis « Connecter » ; Instagram — identifiant et jeton dans Clés API, avec un rappel 7 jours avant les 60 jours de validité du jeton. Jetons et fichier client sont rangés dans `~/Library/Application Support/Video Generator/secrets/`, jamais dans le dossier de travail.
+
+**Voix** (menu Voix) : recherche dans la bibliothèque ElevenLabs (voix masculines ou féminines, mot-clé, nombre) avec écoute de l'extrait de chaque voix, « Ajouter à mon compte », « Tester avec mes réglages » (extrait lu dans l'app, ~200 caractères facturés, confirmé), « Utiliser cette voix ». La voix par défaut (« Adam ») est américaine et sonne plat en français.
+
+**Réglages** (Réglages › Réglages du pipeline) : formulaire **généré depuis le modèle des réglages du moteur** (projet, Claude, vérification, voix, images, clips, sous-titres, montage, publication, tarifs), libellés en français, « Revenir aux valeurs par défaut » par section, import de la musique de fond (copiée dans le dossier de travail). Une valeur invalide est refusée avec un message en français. Changer un réglage de voix ou d'image refait les éléments concernés au prochain « Reprendre ».
+
+Au quotidien, **plus aucune commande `video-gen` n'est nécessaire** : le CLI décrit plus bas reste l'outil de développement et des agents.
+
+Quand une nouvelle version est publiée, un bandeau l'annonce dans l'app avec le lien de téléchargement (l'app ne se remplace jamais toute seule).
+
+L'app **ne lit jamais** `.env` ni `config/settings.yaml`, même s'ils sont dans le dossier de travail : ses réglages sont dans `~/Library/Application Support/Video Generator/settings.json`, ses clés dans le trousseau. Le CLI et ces deux fichiers restent l'outil de développement.
 
 ## Prérequis
 
@@ -157,7 +194,9 @@ video-gen assemble output/<run>                     # génère les clips manquan
 - La police Montserrat ExtraBold (licence OFL) est fournie dans `assets/fonts/` et chargée directement par FFmpeg : pas besoin de l'installer sur le Mac. Pour en changer, déposez le fichier .ttf dans ce dossier et modifiez `captions.font`.
 - Musique de fond optionnelle : déposez un fichier `assets/music/background.mp3` (bouclé si trop court).
 
-## Usage
+## Usage en ligne de commande (développement)
+
+Les commandes ci-dessous font la même chose que l'application ; elles servent au développement et aux agents.
 
 ### Suggestion de thèmes
 
@@ -235,24 +274,24 @@ Les API de publication sont gratuites, mais chaque plateforme impose des démarc
 
 1. [Google Cloud Console](https://console.cloud.google.com/) : créez un projet et activez **YouTube Data API v3**.
 2. Écran de consentement OAuth : type « Externe », ajoutez votre compte Google comme utilisateur test.
-3. Identifiants → Créer un ID client OAuth → **Application de bureau**. Téléchargez le JSON dans `secrets/youtube_client_secret.json`.
-4. `video-gen auth youtube` (ouvre le navigateur). En mode « test », Google fait expirer l'autorisation après 7 jours : relancez la commande si l'envoi échoue pour cette raison.
+3. Identifiants → Créer un ID client OAuth → **Application de bureau**. Téléchargez le JSON. Dans l'app : Réglages › Comptes › « Importer le fichier client… » (CLI : déposez-le dans `secrets/youtube_client_secret.json`).
+4. « Connecter » dans l'app (CLI : `video-gen auth youtube`), ce qui ouvre le navigateur. En mode « test », Google fait expirer l'autorisation après 7 jours : relancez la commande si l'envoi échoue pour cette raison.
 5. Pour publier en public par l'API : remplissez le [formulaire d'audit YouTube API](https://support.google.com/youtube/contact/yt_api_form), puis passez `privacy` à `public` une fois l'audit accordé.
 
 ### TikTok
 
 1. [TikTok for Developers](https://developers.tiktok.com/) : créez une app, ajoutez **Login Kit** (plateforme Desktop, URI de redirection `http://localhost:3455/callback/`) et **Content Posting API** ; scopes `user.info.basic` et `video.upload`.
 2. Faites valider l'app par TikTok, ou testez d'abord en **Sandbox** en ajoutant votre compte comme utilisateur cible.
-3. Copiez la clé et le secret dans `.env` (`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`), puis `video-gen auth tiktok`. Le jeton est rafraîchi automatiquement.
+3. Saisissez la clé et le secret dans Réglages › Clés API (CLI : `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` dans `.env`), puis « Connecter » (CLI : `video-gen auth tiktok`). Le jeton est rafraîchi automatiquement.
 
 ### Instagram
 
 1. Passez le compte en compte professionnel et reliez-le à une Page Facebook.
 2. [Meta for Developers](https://developers.facebook.com/) : créez une app de type Business avec le produit Instagram (connexion Facebook Login for Business) et les autorisations `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Pour votre propre compte, l'examen de l'app (App Review) n'est pas nécessaire.
 3. Avec l'Explorateur de l'API Graph, générez un jeton, échangez-le contre un jeton longue durée (60 jours), et récupérez l'ID du compte Instagram (`/me/accounts?fields=instagram_business_account`).
-4. Renseignez `INSTAGRAM_USER_ID` et `INSTAGRAM_ACCESS_TOKEN` dans `.env`. Pensez à renouveler le jeton avant 60 jours.
+4. Saisissez l'identifiant et le jeton dans Réglages › Clés API (CLI : `INSTAGRAM_USER_ID` et `INSTAGRAM_ACCESS_TOKEN` dans `.env`). L'app vous rappelle de renouveler le jeton 7 jours avant ses 60 jours.
 
-Les jetons sont stockés dans `secrets/` (ignoré par git).
+Les jetons sont stockés dans `~/Library/Application Support/Video Generator/secrets/` pour l'app, dans `secrets/` (ignoré par git) pour le CLI.
 
 ## Guide de validation humaine
 
@@ -304,11 +343,36 @@ LOG_LEVEL=DEBUG video-gen generate "test"
 # Mode machine (utilisé par l'application Mac) : une ligne JSON par événement sur la sortie standard
 video-gen worker --settings-json reglages.json generate "sujet"
 
+# Application en développement (pip install -e ".[dev,app]")
+(cd frontend && npm ci && npm run build)      # compile le front servi par le serveur local
+video-gen app                                 # fenêtre (Mac) ; --browser : navigateur ; --headless : URL + jeton en JSON
+(cd frontend && npm run dev)                  # front à chaud, avec video-gen app --headless --port 8765
+# Après une modification de l'API : régénérer les types TypeScript (la CI vérifie qu'ils sont à jour)
+(cd frontend && npm run gen:openapi && npm run gen:types)
+(cd frontend && npm run lint && npm run typecheck && npm test)
+
 # Vérifications (aussi lancées par la CI GitHub Actions sur chaque PR)
 ruff check . && ruff format --check .
 mypy
 pytest
 ```
+
+## Suivi des coûts
+
+Chaque appel facturable est enregistré : script, vérification des faits et suggestions (Claude, tokens et recherches web), voix et extraits de voix (ElevenLabs, caractères facturés lus dans l'en-tête `character-cost` de la réponse), images (Gemini, images générées et tokens), clips (MAGI-2, secondes demandées, enregistrés **à la création de la tâche** et une seule fois même si la tâche est reprise). Aucun de ces services n'indique de prix dans sa réponse : le montant est la quantité facturée × la grille `pricing` de `config/settings.yaml` (« calculé d'après le tarif ») ; si un service renvoie un jour un prix, il est pris en priorité (« indiqué par l'API »).
+
+- Une ligne par appel dans `output/<run>/costs.jsonl` (le fichier voyage avec le run), ou dans `costs.jsonl` à la racine du dossier de travail pour les appels hors run (suggestions de thèmes, extraits de voix).
+- Page **Coûts** de l'application : mois en cours en € et en $ par rapport au budget mensuel (`pricing.monthly_budget_eur`, 50 € par défaut), répartition par service, total par vidéo, liste des appels filtrable (période, vidéo, service, étape) avec la quantité brute, export CSV (séparateur `;`, virgule décimale). Le coût total d'un run s'affiche aussi dans la liste des vidéos.
+- Le taux `pricing.usd_to_eur` est saisi à la main (aucun service appelé pour le mettre à jour).
+- Les montants peuvent différer de la facture réelle (arrondis, caractères inclus dans l'abonnement ElevenLabs, changement de tarif) : comparez de temps en temps avec les tableaux de bord de facturation de chaque service (liens en bas de la page Coûts).
+
+## Construire l'application
+
+Le workflow `.github/workflows/release.yml` tourne sur `macos-15-intel` : sur un tag `v*` (version de `src/video_pipeline/__init__.py`), il compile le front, télécharge ffmpeg/ffprobe d'evermeet.cx (signature GPG vérifiée), construit l'app avec PyInstaller (`packaging/video_generator.spec`), la signe « ad hoc », lance le test de fumée (`packaging/smoke_test.py` : pas de `.env` ni de `settings.yaml` dans l'app, serveur qui répond, outils trouvés sans `PATH`, mode worker), puis publie le zip dans la Release. Lancé à la main (Actions › Release › Run workflow), il produit seulement le zip en artefact.
+
+**Plan B** : `macos-15-intel` est le dernier runner Intel de GitHub et doit disparaître en **août 2027**. Ensuite : construire sur un runner Apple Silicon avec un Python x86_64 lancé sous Rosetta (`arch -x86_64`), ou lancer les mêmes étapes une fois sur le Mac Intel lui-même (Python 3.15 de python.org, Node depuis nodejs.org, sans Homebrew).
+
+Licences : ffmpeg/ffprobe sont sous GPL v3 (voir `packaging/THIRD_PARTY.md`, copié dans l'app).
 
 ## Licence
 

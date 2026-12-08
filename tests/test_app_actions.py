@@ -1,0 +1,245 @@
+"""Actions from the app: tasks in worker subprocesses, one per run, paid actions confirmed, simple corrections."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from video_pipeline import run_state as rs
+from video_pipeline.app.jobs import JobRegistry
+from video_pipeline.app.server import AppContext, create_app
+from video_pipeline.config import Settings
+from video_pipeline.pipeline import Pipeline
+from video_pipeline.planning import plan_run
+from video_pipeline.run_lock import run_lock
+
+from .conftest import make_color_image, requires_ffmpeg
+from .test_app_api import TOKEN_HEADER, keychain, support  # noqa: F401
+from .test_run_page import full_run
+from .test_worker import fakes  # noqa: F401
+
+FAKE = Path(__file__).parent / "fixtures" / "fake_worker.py"
+
+
+def fake_registry() -> JobRegistry:
+    return JobRegistry(argv=lambda args: [sys.executable, str(FAKE), *args], env=lambda: os.environ.copy())
+
+
+@pytest.fixture
+def app(support: Path, keychain: Any, tmp_path: Path) -> Iterator[tuple[TestClient, AppContext, Path]]:  # noqa: F811
+    ctx = AppContext(token="t", jobs=fake_registry(), frontend=tmp_path / "dist")
+    workdir = tmp_path / "work"
+    with TestClient(create_app(ctx), base_url="http://127.0.0.1:8765") as http:
+        http.headers[TOKEN_HEADER] = "t"
+        http.put("/api/app/workdir", json={"path": str(workdir)})
+        http.put("/api/settings", json={"values": {"use_elevenlabs": False, "factcheck": {"enabled": False}}})
+        yield http, ctx, workdir
+        for job in ctx.jobs.running():
+            ctx.jobs.stop(job.id, grace=1)
+
+
+def wait(ctx: AppContext, job_id: str) -> Any:
+    return ctx.jobs.wait(job_id, timeout=20).view()
+
+
+def test_new_video_needs_confirmation_then_runs_in_a_worker(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, ctx, _ = app
+    refused = http.post("/api/runs", json={"topic": "Le roi et le sandwich"})
+    assert refused.status_code == 409
+    plan = refused.json()["plan"]
+    assert plan["paid"] and plan["usd_high"] > 0 and next(i["step"] for i in plan["items"]) == "script"
+    assert http.get("/api/plan/new").json()["usd_high"] == plan["usd_high"]
+
+    job = http.post("/api/runs", json={"topic": "Le roi et le sandwich", "confirmed": True}).json()
+    assert job["status"] == "running" and job["label"] == "Nouvelle vidéo : Le roi et le sandwich"
+    done = wait(ctx, job["id"])
+    assert done.status == "done" and done.run == "20261208_120000_nouveau"
+    assert [e.type for e in done.events] == ["run", "step", "step", "result"]
+    events = http.get(f"/api/jobs/{job['id']}/events").text
+    assert events.count("data: {") == 4 and events.rstrip().endswith("data: done")
+
+
+def test_suggestions_are_a_task_with_a_result(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, ctx, _ = app
+    job = http.post("/api/suggest", json={"count": 3, "seed": "rois"}).json()
+    assert job["command"] == ["suggest", "--count", "3", "--json", "--seed", "rois"]
+    assert wait(ctx, job["id"]).result == {"themes": [{"title": "Le roi", "hook": "h", "angle": "a"}]}
+
+
+def test_a_double_click_never_starts_two_paid_tasks(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    http.put("/api/settings", json={"values": {"use_elevenlabs": False, "factcheck": {"enabled": False}}})
+
+    unconfirmed = http.post(f"/api/runs/{run.name}/jobs", json={"action": "animate"})
+    assert unconfirmed.status_code == 409 and unconfirmed.json()["plan"]["paid"]
+    first = http.post(f"/api/runs/{run.name}/jobs", json={"action": "animate", "confirmed": True})
+    second = http.post(f"/api/runs/{run.name}/jobs", json={"action": "animate", "confirmed": True})
+    assert first.status_code == 200 and second.status_code == 409
+    assert "déjà en cours" in second.json()["detail"]
+    assert len(ctx.jobs.running()) == 1
+    assert http.put(f"/api/runs/{run.name}/script", json={"title": "x"}).status_code == 409, "no edit during a task"
+
+    stopped = http.post(f"/api/jobs/{first.json()['id']}/stop").json()
+    assert stopped["status"] == "stopped"
+    assert http.get("/api/jobs", params={"run": run.name}).json()[0]["status"] == "stopped"
+
+
+def test_a_run_locked_by_another_command_is_refused(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    with run_lock(run, "assemble"):
+        response = http.post(f"/api/runs/{run.name}/jobs", json={"action": "resume", "confirmed": True})
+    assert response.status_code == 409
+
+
+def test_errors_of_a_task_are_kept_in_french(app: tuple[TestClient, AppContext, Path]) -> None:
+    _, ctx, _ = app
+    blocked = ctx.jobs.start(["blocked"], "Reprendre")
+    view = wait(ctx, blocked.id)
+    assert view.status == "failed" and view.error and view.error.kind == "FactCheckBlocked"
+    crashed = ctx.jobs.start(["crash"], "Reprendre")
+    view = wait(ctx, crashed.id)
+    assert view.status == "failed" and view.error and view.error.kind == "Crash" and "boom" in view.error.message
+
+
+def test_regenerate_arguments(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    job = http.post(
+        f"/api/runs/{run.name}/jobs",
+        json={"action": "regenerate", "step": "visuals", "scenes": [2, 0], "confirmed": True},
+    ).json()
+    assert job["label"] == "Refaire les images (scènes 0, 2)"
+    assert job["command"] == ["regenerate", str(run), "visuals", "--scene", "0", "--scene", "2"]
+    wait(ctx, job["id"])
+    accept = http.post(f"/api/runs/{run.name}/jobs", json={"action": "resume", "accept_factcheck": True})
+    assert accept.status_code == 409, "keeping false claims is always confirmed"
+    bad = http.post(f"/api/runs/{run.name}/jobs", json={"action": "regenerate", "step": "script", "scenes": [1]})
+    assert bad.status_code in (409, 422)
+
+
+def test_script_corrections_are_validated_and_written_atomically(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    before = json.loads((run / rs.SCRIPT).read_text())
+
+    check = http.post(
+        f"/api/runs/{run.name}/script/check", json={"scenes": [{"index": 1, "text": "Un texte corrigé."}]}
+    )
+    assert check.json()["valid"] and check.json()["duration"] > 0 and check.json()["problems"]
+    assert json.loads((run / rs.SCRIPT).read_text()) == before, "checking writes nothing"
+
+    bad_camera = http.put(f"/api/runs/{run.name}/script", json={"scenes": [{"index": 0, "shot": {"camera": "drone"}}]})
+    assert bad_camera.status_code == 422
+    assert http.put(f"/api/runs/{run.name}/script", json={"scenes": [{"index": 9, "text": "x"}]}).status_code == 422
+    unknown = http.put(
+        f"/api/runs/{run.name}/script", json={"scenes": [{"index": 0, "shot": {"characters": ["zorro"]}}]}
+    )
+    assert unknown.status_code == 422 and "zorro" in unknown.json()["detail"]
+    assert json.loads((run / rs.SCRIPT).read_text()) == before
+
+    saved = http.put(
+        f"/api/runs/{run.name}/script",
+        json={
+            "title": "Nouveau titre 👑",
+            "hashtags": ["#histoire", " roi "],
+            "scenes": [{"index": 2, "shot": {"action": "the king cries", "camera": "slow_push_in"}}],
+            "cast": [{"id": "roi", "look": "young king, blue cloak"}],
+        },
+    )
+    assert saved.status_code == 200
+    after = json.loads((run / rs.SCRIPT).read_text())
+    assert after["title"] == "Nouveau titre 👑" and after["hashtags"] == ["histoire", "roi"]
+    assert after["scenes"][2]["shot"] == before["scenes"][2]["shot"] | {
+        "action": "the king cries",
+        "camera": "slow_push_in",
+    }
+    assert after["cast"][0]["look"] == "young king, blue cloak" and after["scenes"][0] == before["scenes"][0]
+    assert not list(run.glob(".script.json.*.tmp")), "no temporary file left"
+    plan = saved.json()["plan"]
+    assert any(item["step"] == "visuals" for item in plan["items"]), "a new look redraws the character and its shots"
+
+
+def test_dropping_an_image_replaces_the_other_extension(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 20
+    response = http.put(f"/api/runs/{run.name}/images/scene/1", content=png, headers={"content-type": "image/png"})
+    assert response.status_code == 200
+    assert (run / "visuals" / "scene_01.png").read_bytes() == png
+    assert not (run / "visuals" / "scene_01.jpg").exists()
+    jpeg = b"\xff\xd8\xff\xe0" + b"y" * 20
+    assert http.put(f"/api/runs/{run.name}/images/cast/roi", content=jpeg).status_code == 200
+    assert (run / "visuals" / "cast" / "roi.jpg").exists() and not (run / "visuals" / "cast" / "roi.png").exists()
+    assert http.put(f"/api/runs/{run.name}/images/scene/1", content=b"not an image").status_code == 422
+    assert http.put(f"/api/runs/{run.name}/images/cast/zorro", content=png).status_code == 422
+    assert http.put(f"/api/runs/{run.name}/images/scene/../x", content=png).status_code in (404, 405, 422)
+
+
+def test_redrawing_a_character_is_confirmed_with_every_shot_it_appears_in(
+    app: tuple[TestClient, AppContext, Path],
+) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    asked = http.delete(f"/api/runs/{run.name}/images/cast/roi")
+    assert asked.status_code == 409
+    item = asked.json()["plan"]["items"][0]
+    assert "scènes 0, 1, 2" in item["label"] and item["usd_high"] == pytest.approx(4 * 0.067)
+    assert (run / "visuals" / "cast" / "roi.png").exists()
+    assert http.delete(f"/api/runs/{run.name}/images/cast/roi", params={"confirmed": True}).status_code == 200
+    assert not (run / "visuals" / "cast" / "roi.png").exists()
+
+
+# ------------------------------------------------------------------ plans on a real run
+
+
+@pytest.fixture
+def real_run(fakes: None, tmp_path: Path) -> tuple[Path, Settings]:  # noqa: F811
+    settings = Settings()
+    settings.use_elevenlabs = False
+    settings.factcheck.enabled = False
+    settings.gemini_api_key = "k"
+    settings.output_dir = tmp_path / "output"
+    return Pipeline(settings).generate_assets("sujet"), settings
+
+
+@requires_ffmpeg
+def test_plans_follow_the_cache_rules(real_run: tuple[Path, Settings]) -> None:
+    run, settings = real_run
+    nothing = plan_run(run, settings, "resume")
+    assert not nothing.paid and nothing.items == []
+
+    images = plan_run(run, settings, "regenerate", "visuals", [1])
+    assert [i.step for i in images.items] == ["visuals"] and images.items[0].count == 1
+    assert images.usd_high == pytest.approx(0.067)
+
+    clips = plan_run(run, settings, "animate")
+    assert clips.items[0].step == "clips" and clips.items[0].count == 3
+    seconds = sum(int(n) for n in clips.items[0].label.split("(")[1].split(" ")[0:1])
+    assert clips.usd_high == pytest.approx(seconds * 0.08)
+    one = plan_run(run, settings, "regenerate", "clips", [2])
+    assert one.items[0].count == 1
+
+    script = json.loads((run / rs.SCRIPT).read_text())
+    script["scenes"][1]["shot"]["action"] = "the king juggles"
+    (run / rs.SCRIPT).write_text(json.dumps(script))
+    changed = plan_run(run, settings, "resume")
+    assert changed.items[0].label == "Images : images clés des scènes 1"
+
+    make_color_image(run / "visuals" / "cast" / "roi.png", "blue", "360x640")  # a character dropped by hand
+    redrawn = plan_run(run, settings, "resume")
+    assert redrawn.items[0].count == 3, "every shot of a replaced character is drawn again"
+
+    settings.use_elevenlabs = True
+    settings.elevenlabs_api_key = "k"
+    voice = plan_run(run, settings, "resume")
+    assert voice.items[0].step == "voice" and "toute la prise" in voice.items[0].label
+    assert any("une seule prise" in note for note in voice.notes)

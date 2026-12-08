@@ -8,11 +8,12 @@ API (see README).
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from loguru import logger
 
-from ..config import Settings, data_path
+from ..config import Settings, data_path, secrets_path
 from .base import PostContent
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
@@ -23,8 +24,11 @@ class YouTubePublisher:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.client_secrets = data_path(settings.publish.youtube.client_secrets)
-        self.token_path = data_path(settings.publish.secrets_dir) / "youtube_token.json"
+        configured = settings.publish.youtube.client_secrets
+        self.client_secrets = (
+            secrets_path(settings, configured) if os.getenv("VIDEO_GEN_SECRETS") else data_path(configured)
+        )
+        self.token_path = secrets_path(settings, "youtube_token.json")
 
     def authorize(self) -> None:
         """Open the browser for Google's consent screen and store the token."""
@@ -46,7 +50,10 @@ class YouTubePublisher:
         from google.oauth2.credentials import Credentials
 
         if not self.token_path.exists():
-            raise RuntimeError("YouTube n'est pas autorisé : lancez video-gen auth youtube")
+            raise RuntimeError(
+                "YouTube n'est pas autorisé : connectez le compte (application : Réglages › Comptes ; "
+                "CLI : video-gen auth youtube)"
+            )
         credentials = Credentials.from_authorized_user_file(str(self.token_path), SCOPES)  # type: ignore[no-untyped-call]
         if not credentials.valid and credentials.refresh_token:
             credentials.refresh(Request())

@@ -1,0 +1,163 @@
+"""The settings page: a form generated from the JSON schema of :class:`Settings`, with French labels.
+
+The schema comes from the Pydantic model, so a setting added to the engine
+shows up in the app without touching the front; it is labelled here in
+French (without a label, its name is shown). Secrets and folders are never
+part of the form: keys live in the keychain, folders are the app's.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel
+
+from ..config import SECRET_FIELDS, Settings, settings_to_json
+
+#: Never shown nor saved through the form.
+HIDDEN = (*SECRET_FIELDS, "output_dir", "temp_dir", "publish.secrets_dir", "publish.youtube.client_secrets")
+
+SECTIONS: dict[str, tuple[str, str]] = {
+    "general": ("Général", "Voix ElevenLabs utilisée et niveau des journaux."),
+    "project": ("Projet et rythme", "Règles du format court : durée, nombre de scènes, longueur des phrases."),
+    "llm": ("Claude", "Modèles pour les scripts et les suggestions de thèmes."),
+    "factcheck": ("Vérification des faits", "Recherche web avant la voix ; une affirmation fausse bloque le run."),
+    "voice": ("Voix", "Modèle, débit et expressivité. Changer un réglage de voix refait toute la prise."),
+    "visuals": ("Images", "Style et taille des images clés (Gemini). Changer le style ou la taille redessine tout."),
+    "clips": ("Clips animés", "MAGI-2 : fournisseur, durées, prix à la seconde."),
+    "captions": ("Sous-titres", "Police, taille, couleur du mot prononcé, position."),
+    "assembler": ("Montage", "Effet Ken Burns, musique de fond, volumes, résolution."),
+    "publish": ("Publication", "Plateformes par défaut et options de chaque plateforme."),
+    "pricing": ("Tarifs", "Grille utilisée pour calculer le coût de chaque appel (page Coûts)."),
+}
+
+LABELS: dict[str, tuple[str, str]] = {
+    "elevenlabs_voice_id": (
+        "Identifiant de la voix ElevenLabs",
+        "Choisissez-la dans Voix. Défaut : « Adam », américaine.",
+    ),
+    "use_elevenlabs": ("Utiliser ElevenLabs", "Sinon, voix de secours gratuite edge-tts."),
+    "log_level": ("Niveau des journaux", "DEBUG, INFO, WARNING ou ERROR."),
+    "project.name": ("Nom de la chaîne", ""),
+    "project.language": ("Langue", "Code ISO (fr)."),
+    "project.target_duration_seconds": ("Durée cible (min, max) en secondes", ""),
+    "project.scene_count": ("Nombre de scènes (min, max)", ""),
+    "project.words_per_second": ("Mots par seconde", "Sert à estimer la durée d'un script avant la voix."),
+    "project.max_scene_words": ("Mots maximum par scène", ""),
+    "project.max_hook_words": ("Mots maximum de l'accroche", "L'accroche doit tenir en 3 secondes."),
+    "project.aspect_ratio": ("Format", "9:16 pour la vidéo verticale."),
+    "llm.model": ("Modèle des scripts", ""),
+    "llm.suggest_model": ("Modèle des suggestions", ""),
+    "llm.max_tokens": ("Longueur maximale d'une réponse (tokens)", ""),
+    "factcheck.enabled": ("Vérifier les faits", ""),
+    "factcheck.model": ("Modèle de vérification", ""),
+    "factcheck.max_searches": ("Recherches web maximum par script", "10 $ pour 1 000 recherches."),
+    "factcheck.block_on_false": ("Bloquer si une affirmation est fausse", ""),
+    "voice.fallback_voice": ("Voix de secours edge-tts", ""),
+    "voice.elevenlabs_model": ("Modèle ElevenLabs", "eleven_v4 : le plus naturel."),
+    "voice.language": ("Langue de la voix", ""),
+    "voice.direction": ("Direction de jeu", "Balise lue par v3/v4, jamais prononcée."),
+    "voice.scene_pause": ("Pause entre scènes (edge-tts)", "En secondes."),
+    "voice.speed": ("Vitesse", "1.0 = normale (0.7 à 1.2)."),
+    "voice.stability": ("Stabilité", "Plus bas = plus expressif, plus haut = plus régulier."),
+    "voice.similarity_boost": ("Fidélité à la voix", ""),
+    "visuals.model": ("Modèle d'image", ""),
+    "visuals.image_size": ("Taille des images", "0.5K, 1K, 2K ou 4K (le prix change)."),
+    "visuals.style": ("Style de dessin", "En anglais ; le même pour toutes les vidéos."),
+    "visuals.label": ("Mention incrustée", "Vide : aucune mention sur l'image."),
+    "visuals.max_workers": ("Images générées en parallèle", ""),
+    "visuals.fit": ("Cadrage", "auto, cover ou blur."),
+    "visuals.blur_above_ratio": ("Seuil du fond flouté", ""),
+    "clips.enabled": ("Animer les images clés", "Sinon, images fixes avec effet Ken Burns (gratuit)."),
+    "clips.provider": ("Fournisseur", "wavespeed (WaveSpeedAI) ou sandai (Sand AI)."),
+    "clips.model": ("Modèle", ""),
+    "clips.sandai": ("Sand AI", ""),
+    "clips.wavespeed": ("WaveSpeedAI", ""),
+    "publish.youtube": ("YouTube", ""),
+    "publish.tiktok": ("TikTok", ""),
+    "publish.instagram": ("Instagram", ""),
+    "clips.sandai.base_url": ("Sand AI : adresse de l'API", ""),
+    "clips.sandai.enhance_prompt": ("Sand AI : réécrire le prompt", ""),
+    "clips.sandai.requests_per_minute": ("Sand AI : requêtes par minute", ""),
+    "clips.wavespeed.base_url": ("WaveSpeedAI : adresse de l'API", ""),
+    "clips.wavespeed.model_path": ("WaveSpeedAI : modèle", ""),
+    "clips.wavespeed.requests_per_minute": ("WaveSpeedAI : créations par minute", "5 sur un compte neuf."),
+    "clips.min_duration": ("Durée minimale d'un clip (s)", ""),
+    "clips.max_duration": ("Durée maximale d'un clip (s)", ""),
+    "clips.margin": ("Marge ajoutée à la scène (s)", ""),
+    "clips.min_speed": ("Ralenti maximal", "0.8 = 80 % de la vitesse."),
+    "clips.max_workers": ("Clips générés en parallèle", ""),
+    "clips.poll_interval": ("Intervalle de suivi (s)", ""),
+    "clips.timeout_minutes": ("Attente maximale d'un clip (min)", "La tâche continue ; elle est reprise ensuite."),
+    "clips.price_per_second": ("Prix par seconde (USD)", ""),
+    "captions.font": ("Police", ""),
+    "captions.font_size": ("Taille", ""),
+    "captions.fonts_dir": ("Dossier des polices", ""),
+    "captions.highlight_color": ("Couleur du mot prononcé", "Format ASS (&HBBGGRR&)."),
+    "captions.highlight_scale": ("Grossissement du mot prononcé (%)", ""),
+    "captions.outline": ("Contour", ""),
+    "captions.margin_v": ("Distance au bas de l'image", ""),
+    "captions.words_per_group": ("Mots par groupe", ""),
+    "captions.max_chars_per_group": ("Caractères maximum par groupe", ""),
+    "assembler.ken_burns": ("Effet Ken Burns", ""),
+    "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
+    "assembler.music_path": ("Musique de fond", "Importez-la ci-dessous (dossier de travail)."),
+    "assembler.music_volume": ("Volume de la musique", ""),
+    "assembler.voice_volume": ("Volume de la voix", ""),
+    "assembler.fps": ("Images par seconde", ""),
+    "assembler.resolution": ("Résolution", "1080x1920."),
+    "publish.platforms": ("Plateformes cochées par défaut", "youtube, tiktok, instagram."),
+    "publish.youtube.privacy": ("YouTube : visibilité", "private tant que le projet API n'a pas passé l'audit."),
+    "publish.youtube.category_id": ("YouTube : catégorie", "27 = Éducation."),
+    "publish.youtube.contains_synthetic_media": ("YouTube : contenu généré par IA", ""),
+    "publish.tiktok.redirect_port": ("TikTok : port de retour", "À déclarer dans l'app TikTok."),
+    "publish.instagram.api_version": ("Instagram : version de l'API", ""),
+    "publish.instagram.share_to_feed": ("Instagram : partager dans le fil", ""),
+    "pricing.version": ("Date de la grille", "Changez-la quand vous modifiez un prix."),
+    "pricing.claude": ("Claude ($ par million de tokens)", ""),
+    "pricing.web_search_per_1000": ("Recherche web ($ pour 1 000)", ""),
+    "pricing.elevenlabs_per_1000_chars": ("ElevenLabs ($ pour 1 000 caractères)", ""),
+    "pricing.gemini_image_by_size": ("Gemini ($ par image selon la taille)", ""),
+    "pricing.gemini_input_per_million": ("Gemini : entrée ($ par million de tokens)", ""),
+    "pricing.gemini_text_output_per_million": ("Gemini : sortie texte ($ par million de tokens)", ""),
+    "pricing.usd_to_eur": ("Euros pour 1 dollar", "Saisi à la main."),
+    "pricing.monthly_budget_eur": ("Budget mensuel (€)", "Tous services confondus."),
+}
+
+
+class SettingsForm(BaseModel):
+    """What the settings page needs: the schema, French labels, current and default values."""
+
+    json_schema: dict[str, Any]
+    sections: dict[str, tuple[str, str]]
+    labels: dict[str, tuple[str, str]]
+    hidden: list[str]
+    #: Effective values (stored ones over the defaults), without secrets nor folders.
+    values: dict[str, Any]
+    defaults: dict[str, Any]
+
+
+def _strip(data: dict[str, Any]) -> dict[str, Any]:
+    for path in HIDDEN:
+        node: Any = data
+        *parents, last = path.split(".")
+        for part in parents:
+            node = node.get(part) if isinstance(node, dict) else None
+        if isinstance(node, dict):
+            node.pop(last, None)
+    return data
+
+
+def form_values(settings: Settings) -> dict[str, Any]:
+    return _strip(settings_to_json(settings))
+
+
+def build_form(current: Settings) -> SettingsForm:
+    return SettingsForm(
+        json_schema=Settings.model_json_schema(),
+        sections=SECTIONS,
+        labels=LABELS,
+        hidden=list(HIDDEN),
+        values=form_values(current),
+        defaults=form_values(Settings()),
+    )

@@ -1,0 +1,79 @@
+# PyInstaller specification of "Video Generator.app" (macOS x86_64).
+#
+# Built by .github/workflows/release.yml on macos-15-intel:
+#     pyinstaller packaging/video_generator.spec --noconfirm
+# Expects the compiled front in frontend/dist and the static ffmpeg/ffprobe in build/ffmpeg/.
+#
+# The bundle never contains .env nor config/settings.yaml: the app reads its settings from
+# ~/Library/Application Support/Video Generator/settings.json and its keys from the keychain.
+# The smoke test (packaging/smoke_test.py) fails if either file is found in the app.
+# ruff: noqa
+import re
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+
+ROOT = Path(SPECPATH).parent
+VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/video_pipeline/__init__.py").read_text()).group(1)
+
+datas = [
+    (str(ROOT / "prompts"), "prompts"),
+    (str(ROOT / "assets/fonts"), "assets/fonts"),
+    (str(ROOT / "frontend/dist"), "frontend/dist"),
+    (str(ROOT / "packaging/THIRD_PARTY.md"), "."),
+]
+datas += collect_data_files("certifi")
+datas += collect_data_files("googleapiclient")  # discovery documents (YouTube)
+datas += collect_data_files("edge_tts")
+for package in ("automatic-video-generator", "fastapi", "uvicorn", "keyring", "pywebview", "anthropic", "elevenlabs",
+                "google-api-python-client", "edge-tts", "pydantic"):
+    datas += copy_metadata(package)
+
+binaries = [
+    (str(ROOT / "build/ffmpeg/ffmpeg"), "bin"),
+    (str(ROOT / "build/ffmpeg/ffprobe"), "bin"),
+]
+
+hiddenimports = [
+    *collect_submodules("video_pipeline"),
+    *collect_submodules("keyring.backends"),
+    *collect_submodules("uvicorn"),
+    *collect_submodules("webview.platforms.cocoa"),
+    "webview.platforms.cocoa",
+]
+
+a = Analysis(
+    [str(ROOT / "packaging/app_entry.py")],
+    pathex=[str(ROOT / "src")],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    excludes=["tkinter", "pytest", "mypy", "ruff"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="Video Generator",
+    console=False,
+    target_arch="x86_64",
+    codesign_identity=None,
+)
+coll = COLLECT(exe, a.binaries, a.datas, name="Video Generator")
+app = BUNDLE(
+    coll,
+    name="Video Generator.app",
+    bundle_identifier="io.github.louisnmd.videogenerator",
+    version=VERSION,
+    info_plist={
+        "CFBundleDisplayName": "Video Generator",
+        "CFBundleShortVersionString": VERSION,
+        "CFBundleVersion": VERSION,
+        "LSMinimumSystemVersion": "13.0",
+        "NSHighResolutionCapable": True,
+        "LSApplicationCategoryType": "public.app-category.video",
+    },
+)

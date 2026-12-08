@@ -95,6 +95,20 @@ def data_path(path: str | Path) -> Path:
     return path if path.is_absolute() else data_root() / path
 
 
+def secrets_path(settings: Settings, name: str | Path) -> Path:
+    """Where publishing secrets live (OAuth tokens, YouTube client file).
+
+    ``VIDEO_GEN_SECRETS`` when set (the app: ``~/Library/Application Support/Video Generator/secrets``,
+    kept out of the working folder), else ``publish.secrets_dir`` in the data folder. ``name`` keeps only
+    its file name under ``VIDEO_GEN_SECRETS``.
+    """
+    forced = os.getenv("VIDEO_GEN_SECRETS", "").strip()
+    if forced:
+        return Path(forced).expanduser() / Path(name).name
+    path = Path(name)
+    return path if path.is_absolute() else data_path(settings.publish.secrets_dir) / path
+
+
 #: ``.env`` file read by the last :func:`load_settings` call (None if none was found, or in app mode).
 ENV_FILE: Path | None = None
 #: Values this process put in the environment from ``.env`` (so a later reload can refresh them).
@@ -276,7 +290,8 @@ class ClipsConfig(BaseModel):
     poll_interval: float = 10.0
     #: Minutes to wait for one clip before giving up (the task keeps running; resume picks it up).
     timeout_minutes: float = 20.0
-    #: Price per second, for the cost shown before generating (USD).
+    #: Price per generated second (USD): cost shown before generating and recorded per clip
+    #: (MAGI-2, same price at WaveSpeedAI and Sand AI, 4 to 30 s; checked on 8 December 2026).
     price_per_second: float = 0.08
 
 
@@ -341,6 +356,75 @@ class PublishConfig(BaseModel):
     instagram: InstagramConfig = Field(default_factory=InstagramConfig)
 
 
+class ClaudePrice(BaseModel):
+    """USD per million tokens. Above ``long_prompt_threshold`` prompt tokens, the ``long_*`` prices apply."""
+
+    input: float
+    output: float
+    cache_read: float
+    cache_write: float
+    long_prompt_threshold: int | None = None
+    long_input: float | None = None
+    long_output: float | None = None
+    long_cache_read: float | None = None
+    long_cache_write: float | None = None
+
+
+def _claude_prices() -> dict[str, ClaudePrice]:
+    return {
+        "claude-sonnet-5-5": ClaudePrice(input=2.0, output=10.0, cache_read=0.10, cache_write=2.50),
+        "claude-haiku-5-5": ClaudePrice(
+            input=0.10,
+            output=0.50,
+            cache_read=0.01,
+            cache_write=0.125,
+            long_prompt_threshold=100_000,
+            long_input=0.50,
+            long_output=2.50,
+            long_cache_read=0.05,
+            long_cache_write=0.625,
+        ),
+    }
+
+
+class PricingConfig(BaseModel):
+    """Price list used to turn what each API reports (tokens, characters, images, seconds) into dollars.
+
+    No API used here returns a price in its answer: the amount recorded for a call is the billed quantity
+    it reports × these prices (``source: "tarif"``). Read on 8 December 2026 from the official pricing
+    pages; update ``version`` when you change a price. The MAGI-2 price is ``clips.price_per_second``.
+    """
+
+    #: Date of the price list, recorded with every cost entry.
+    version: str = "2026-12-08"
+    #: https://platform.claude.com/docs/en/about-claude/pricing (USD per million tokens; thinking = output).
+    claude: dict[str, ClaudePrice] = Field(default_factory=_claude_prices)
+    #: Claude web search, USD per 1,000 searches (a search that fails is not billed).
+    web_search_per_1000: float = 10.0
+    #: ElevenLabs API, USD per 1,000 characters (https://elevenlabs.io/pricing/api). Same price on every plan.
+    elevenlabs_per_1000_chars: dict[str, float] = Field(
+        default_factory=lambda: {
+            "eleven_v4": 0.08,
+            "eleven_v3": 0.08,
+            "eleven_multilingual_v2": 0.08,
+            "eleven_flash_v2_5": 0.04,
+            "eleven_turbo_v2_5": 0.04,
+        }
+    )
+    #: Gemini image models, USD per generated image by ``visuals.image_size`` (https://ai.google.dev/gemini-api/docs/pricing).
+    gemini_image_by_size: dict[str, float] = Field(
+        default_factory=lambda: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}
+    )
+    #: Gemini image models: text and image input, USD per million tokens.
+    gemini_input_per_million: float = 0.50
+    #: Gemini image models: text and thinking output, USD per million tokens.
+    gemini_text_output_per_million: float = 3.0
+    #: Euros for one dollar, typed by hand (≈ 1,08 $ pour 1 € début décembre 2026). No service is called for it.
+    usd_to_eur: float = 0.925
+    #: Monthly budget for every paid service together, in euros.
+    monthly_budget_eur: float = 50.0
+
+
 class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
@@ -351,6 +435,7 @@ class Settings(BaseModel):
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
     publish: PublishConfig = Field(default_factory=PublishConfig)
+    pricing: PricingConfig = Field(default_factory=PricingConfig)
 
     # From environment (read when Settings() is instantiated)
     anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
@@ -369,7 +454,8 @@ class Settings(BaseModel):
     log_level: str = _env("LOG_LEVEL", "INFO")
 
 
-#: Settings fields that hold secrets: read from the environment only, never from or to a settings file.
+#: Settings fields that hold secrets (and the Instagram account id kept with its token): read from the
+#: environment only, never from or to a settings file. The app keeps them in the macOS keychain.
 SECRET_FIELDS = (
     "anthropic_api_key",
     "elevenlabs_api_key",
@@ -378,6 +464,7 @@ SECRET_FIELDS = (
     "wavespeed_api_key",
     "tiktok_client_key",
     "tiktok_client_secret",
+    "instagram_user_id",
     "instagram_access_token",
 )
 
