@@ -183,11 +183,14 @@ Changer de fournisseur ne refait pas les clips déjà terminés ; une tâche enc
 
 ```bash
 video-gen animate output/<run>                      # générer les clips seuls, pour les regarder (clips/scene_03.mp4…)
+video-gen animate output/<run> --scene 1 --scene 4  # animer seulement les scènes 1 et 4 ; les autres restent des images fixes
+video-gen animate output/<run> --all                # animer toutes les scènes (annule la sélection)
 video-gen regenerate output/<run> clips --scene 3   # (re)faire le clip de la scène 3 seulement : pratique pour essayer le modèle (~0,32 $)
 video-gen assemble output/<run>                     # génère les clips manquants, puis assemble
 ```
 
 - Les clips ne sont **jamais** générés par `generate` ni `resume` : ils coûtent ~5 $ par vidéo, et ne partent qu'après votre validation (`animate`, `assemble` ou `regenerate … clips`).
+- **Choisir les scènes à animer** : `animate --scene N` (répétable) enregistre la sélection dans `clips/index.json` ; `animate --all` la retire. `assemble` et `resume` respectent cette sélection : une scène non sélectionnée reste une image fixe dans la vidéo et n'est jamais payée. Son clip, s'il existe, est gardé sur disque : le sélectionner à nouveau ne coûte rien. `regenerate clips --scene N` ajoute N à la sélection.
 - Un clip n'est refait que si son image clé, son plan ou le modèle change, ou si la scène s'est tellement allongée que le clip ne la couvre plus même ralenti à 80 % (`clips.min_speed`). Un clip trop long est coupé ; un clip un peu court est ralenti, puis sa dernière image est tenue.
 - Déposez votre propre clip en `clips/scene_03.mp4` : il est conservé.
 - Le fournisseur facture chaque tâche acceptée, et la création n'est pas idempotente : le pipeline ne la renvoie jamais après une coupure ou une erreur serveur. L'identifiant de tâche est noté dans `clips/index.json` dès sa création ; si un clip n'est pas prêt après `clips.timeout_minutes`, relancez la même commande : la tâche est reprise, pas repayée.

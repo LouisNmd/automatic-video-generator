@@ -192,6 +192,12 @@ def plan_run(
         frames = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(len(texts))]
         chosen = force.get("clips")
         only = set(chosen) if chosen else None
+        selected = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
+        if selected is not None and "clips" not in force:
+            plan.notes.append(
+                f"Seules les scènes {_scenes_text(sorted(selected))} sont animées (sélection du run) ; "
+                "les autres restent des images fixes."
+            )
         clip_force = (set(chosen) if chosen else set(range(len(texts)))) if "clips" in force else set()
         try:
             todo = ClipGenerator(settings).plan(

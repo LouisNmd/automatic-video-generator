@@ -69,7 +69,7 @@ A run lives in `<data>/output/<timestamp>_<slug>/` with fixed names: `manifest.j
 - **Voice = one take.** ElevenLabs reads the whole script in a single `with-timestamps` request; scenes are cut from the character timings (cut halfway through the silence between sentences). Do not go back to one request per scene (it restarts the intonation and sounds robotic). Audio tags (`[...]`) are never spoken text: strip them from captions.
 - **Eleven v4 has no speed or style setting.** `voice.speed` is applied afterwards with ffmpeg `atempo`, and the timings are scaled. `language_code` is sent for every model except `eleven_multilingual_v2`; the direction tag only to v3/v4.
 - **Visuals**: the cast is drawn first; a key frame is drawn with the reference images of the characters it shows, so faces and clothes stay the same. A missing reference blocks that scene (with a French message), never a silent fallback. No archive or stock photos.
-- **Clips are paid**: they are only made after the human check (`animate`, `assemble`, `regenerate clips`), never by `generate` or `resume`.
+- **Clips are paid**: they are only made after the human check (`animate`, `assemble`, `regenerate clips`), never by `generate` or `resume`. Only the scenes of the selection (`clips/index.json` > `selected`, None = all) are animated; a scene outside it is a still in the video, and its clip is kept on disk, never deleted.
 - **Fact-check blocks** before the voice is generated when a claim is judged false (`factcheck.block_on_false`).
 - **Human gates**: the run stops for review before `assemble`, and `publish` asks for confirmation. YouTube uploads from an unaudited API project are forced to private; TikTok uploads go to the drafts.
 

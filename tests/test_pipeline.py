@@ -187,3 +187,30 @@ def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeli
     assert len(sand.created) == 4
     r, g, b = pixel_at(output, 0.3, y=960)
     assert g > 100 and r < 60 and b < 60, "the green clip is shown, not the key frame"
+
+
+@requires_ffmpeg
+def test_animate_can_pick_scenes_and_assemble_keeps_the_others_still(
+    pipeline: tuple[Pipeline, dict[str, list[Any]]],
+) -> None:
+    from video_pipeline.clips import ClipGenerator
+
+    from .test_clips import FakeSand
+
+    pipe, _ = pipeline
+    pipe.settings.clips.enabled = True
+    pipe.settings.sand_api_key = "sk"
+    sand = FakeSand(pipe.settings)
+    pipe.clips.client = sand
+    run_dir = pipe.generate_assets("sujet")
+
+    pipe.animate(run_dir, scenes={1})
+    assert sand.scenes() == ["scene_01"]
+    assert ClipGenerator.selection(run_dir / rs.CLIPS_DIR) == [1]
+
+    pipe.assemble(run_dir)
+    assert len(sand.created) == 1, "assemble does not pay for the scenes left as stills"
+
+    pipe.animate(run_dir, select_all=True)
+    assert ClipGenerator.selection(run_dir / rs.CLIPS_DIR) is None
+    assert sand.scenes(1) == ["scene_00", "scene_02"]

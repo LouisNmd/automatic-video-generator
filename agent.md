@@ -103,6 +103,8 @@ video-gen resume output/20261207_142000_roi-sandwich
 
 # Clips animés seuls (payant), pour les vérifier
 video-gen animate output/20261207_142000_roi-sandwich
+# ... ou seulement certaines scènes (les autres restent des images fixes)
+video-gen animate output/20261207_142000_roi-sandwich --scene 1 --scene 4
 
 # Assemblage après validation (génère les clips manquants)
 video-gen assemble output/20261207_142000_roi-sandwich

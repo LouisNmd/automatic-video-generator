@@ -31,7 +31,7 @@ import math
 import mimetypes
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Literal
@@ -429,6 +429,9 @@ class ClipEntry(BaseModel):
 
 class ClipsIndex(BaseModel):
     scenes: dict[str, ClipEntry] = Field(default_factory=dict)
+    #: Scenes animated by ``animate`` / ``assemble``; None = every scene. The other scenes stay stills in the
+    #: video, and their clips (paid or made by hand) are kept on disk, never deleted.
+    selected: list[int] | None = None
 
 
 def clip_length(scene_seconds: float, settings: Settings) -> int:
@@ -494,11 +497,14 @@ class ClipGenerator:
         force = force or set()
         output_dir.mkdir(parents=True, exist_ok=True)
         index = self.load_index(output_dir)
+        chosen = self._chosen(index, len(script.scenes))
         min_speed = self.settings.clips.min_speed
 
         todo: dict[int, tuple[str, str, int]] = {}
         for i, (scene, frame, seconds) in enumerate(zip(script.scenes, keyframes, durations, strict=True)):
             if only is not None and i not in only:
+                continue
+            if i not in chosen:
                 continue
             prompt = motion_prompt(script, scene)
             key = self._key(prompt, frame)
@@ -540,8 +546,8 @@ class ClipGenerator:
             logger.info(f"Clips : {len(todo)} à générer, {seconds_asked} s au total, ~{cost:.2f} $")
             errors = self._run(index, output_dir, keyframes, todo, force)
 
-        self._write_credits(output_dir)
-        required = range(len(script.scenes)) if only is None else sorted(only)
+        required = [i for i in range(len(script.scenes)) if only is None or i in only]
+        required = [i for i in required if i in chosen]
         missing = sorted(set(errors) | {i for i in required if clip_file(output_dir, i) is None})
         if missing:
             details = " ; ".join(f"scène {i} ({errors.get(i, 'aucun clip')})" for i in missing)
@@ -550,7 +556,9 @@ class ClipGenerator:
                 "sans être payés deux fois. Pour un refus, modifiez le plan (shot) dans script.json."
             )
         logger.info(f"Clips : {len(todo)} générés, {len(script.scenes) - len(todo)} réutilisés")
-        return [clip_file(output_dir, i) for i in range(len(script.scenes))]
+        clips = [clip_file(output_dir, i) if i in chosen else None for i in range(len(script.scenes))]
+        self._write_credits(output_dir, used=any(clip is not None for clip in clips))
+        return clips
 
     def plan(
         self,
@@ -572,8 +580,11 @@ class ClipGenerator:
         index = self.load_index(output_dir)
         min_speed = self.settings.clips.min_speed
         todo: dict[int, int] = {}
+        chosen = self._chosen(index, len(script.scenes))
         for i, scene in enumerate(script.scenes):
             if only is not None and i not in only:
+                continue
+            if i not in chosen:
                 continue
             seconds = durations[i] if i < len(durations) else float(self.settings.clips.min_duration)
             length = clip_length(seconds, self.settings)
@@ -686,13 +697,49 @@ class ClipGenerator:
             index.scenes[str(i)] = entry
             self.save_index(output_dir, index)
 
-    def _write_credits(self, output_dir: Path) -> None:
-        """Add the clips to the disclosure used in the post caption."""
+    def _write_credits(self, output_dir: Path, used: bool) -> None:
+        """Disclose the animations in the post caption, only while the video actually uses one."""
         path = output_dir.parent / CREDITS
         lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        line = f"Animations générées par IA ({self.settings.clips.model})"
-        lines = [existing for existing in lines if not existing.startswith("Animations générées par IA")] + [line]
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        lines = [existing for existing in lines if not existing.startswith("Animations générées par IA")]
+        if used:
+            lines.append(f"Animations générées par IA ({self.settings.clips.model})")
+        if lines or path.exists():
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def _chosen(index: ClipsIndex, count: int) -> set[int]:
+        """The scenes that may be animated: the selection of the run, all scenes when there is none."""
+        return set(range(count)) if index.selected is None else set(index.selected)
+
+    @staticmethod
+    def selection(output_dir: Path) -> list[int] | None:
+        """Scenes selected for animation (None = all of them)."""
+        return ClipGenerator.load_index(output_dir).selected
+
+    @staticmethod
+    def set_selection(output_dir: Path, scenes: Iterable[int] | None, count: int) -> None:
+        """Store which scenes are animated. Clips of the other scenes are kept, never deleted.
+
+        Raises:
+            ValueError: for a scene index outside the script.
+        """
+        if scenes is not None:
+            scenes = sorted(set(scenes))
+            outside = [i for i in scenes if not 0 <= i < count]
+            if outside:
+                raise ValueError(f"Scène(s) inconnue(s) : {', '.join(map(str, outside))} (le script en a {count})")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        index = ClipGenerator.load_index(output_dir)
+        index.selected = None if scenes is None else list(scenes)
+        ClipGenerator.save_index(output_dir, index)
+
+    @staticmethod
+    def add_to_selection(output_dir: Path, scenes: Iterable[int], count: int) -> None:
+        """Add scenes to the selection, when there is one (``regenerate clips --scene``)."""
+        current = ClipGenerator.selection(output_dir)
+        if current is not None:
+            ClipGenerator.set_selection(output_dir, [*current, *scenes], count)
 
     @staticmethod
     def load_index(output_dir: Path) -> ClipsIndex:
