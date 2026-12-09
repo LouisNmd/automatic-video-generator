@@ -327,7 +327,7 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
                 else None
             ),
             motion_prompt_default=(
-                generated_motion_prompt(scripted, model_scene)
+                generated_motion_prompt(scripted, model_scene, settings.clips.motion_style)
                 if scripted is not None and model_scene is not None
                 else None
             ),

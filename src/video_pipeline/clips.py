@@ -537,7 +537,7 @@ class ClipGenerator:
                 continue
             if i not in chosen:
                 continue
-            prompt = motion_prompt(script, scene)
+            prompt = motion_prompt(script, scene, self.settings.clips.motion_style)
             key = self._key(prompt, frame, model, client)
             base = self._base(prompt, frame)
             entry = index.scenes.get(str(i))
@@ -635,7 +635,7 @@ class ClipGenerator:
             if frame is None or i in redrawn or i in force:
                 todo[i] = length
                 continue
-            prompt = motion_prompt(script, scene)
+            prompt = motion_prompt(script, scene, self.settings.clips.motion_style)
             key = self._key(prompt, frame, model, client)
             base = self._base(prompt, frame)
             existing = clip_file(output_dir, i)
