@@ -61,7 +61,6 @@ clips:
   model: "magi-2"
   wavespeed:
     base_url: "https://api.wavespeed.ai/api/v3"
-    model_path: "sand-ai/magi-2/image-to-video"
     requests_per_minute: 5   # compte neuf (Bronze) : 5 créations par minute et 2 clips à la fois ; une recharge relève ces limites
   sandai:
     base_url: "https://api.sand.ai/compatible/ark/api/v3"
@@ -71,6 +70,8 @@ clips:
   max_duration: 30
   margin: 0.3            # ajouté à la durée de la scène avant d'arrondir à la seconde supérieure
   min_speed: 0.8         # un clip trop court est ralenti jusqu'à 80 %, puis sa dernière image est tenue
+  motion_style: "scene"  # scene : le clip anime la scène entière (shot.motion) depuis son image de départ ;
+                         # legacy : ancien prompt de petits mouvements (respiration, clignement). Les scripts sans motion gardent l'ancien.
   max_workers: 4         # clips suivis en parallèle (au-delà de la limite du compte, ils attendent dans la file du fournisseur)
   poll_interval: 10      # secondes entre deux vérifications d'un clip
   timeout_minutes: 20    # au-delà, la tâche continue et la commande suivante la reprend

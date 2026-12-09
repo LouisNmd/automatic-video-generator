@@ -13,6 +13,7 @@ from loguru import logger
 
 from . import events
 from .config import Settings, load_settings
+from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
@@ -43,7 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     reg = sub.add_parser("regenerate", help="Forcer la régénération d'une étape, éventuellement pour certaines scènes")
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
-    reg.add_argument("step", choices=REGENERABLE, help="Étape à refaire")
+    reg.add_argument(
+        "step",
+        choices=(*REGENERABLE, "motion"),
+        help="Étape à refaire (motion : écrit le mouvement des scènes, sans image ni clip)",
+    )
     reg.add_argument("--model", default=None, help=MODEL_HELP)
     reg.add_argument(
         "-s",
@@ -52,6 +57,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         dest="scenes",
         help="Numéro de scène (à partir de 0), répétable. Par défaut : toutes les scènes",
+    )
+    reg.add_argument(
+        "--force",
+        action="store_true",
+        help="motion : réécrire aussi le mouvement déjà présent (y compris celui que vous avez écrit)",
+    )
+    reg.add_argument(
+        "--hint", default=None, help=f"motion : consigne libre pour Claude ({MAX_HINT_CHARS} caractères au plus)"
+    )
+    reg.add_argument(
+        "--propose",
+        action="store_true",
+        help="motion : renvoie la proposition sans rien enregistrer (utilisé par l'application)",
     )
 
     ani = sub.add_parser("animate", help="Animer les images clés en clips (MAGI-2, payant), sans assembler")
@@ -189,6 +207,20 @@ def run_command(
     if args.command == "resume":
         return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck)
     if args.command == "regenerate":
+        if args.step == "motion":
+            if args.model:
+                raise ValueError("--model ne s'applique qu'à l'étape clips")
+            if args.hint and len(args.hint) > MAX_HINT_CHARS:
+                raise ValueError(f"La consigne fait {len(args.hint)} caractères, {MAX_HINT_CHARS} au plus")
+            return pipeline.write_motion(
+                args.run_dir,
+                set(args.scenes) if args.scenes else None,
+                force=args.force,
+                hint=args.hint,
+                propose=args.propose,
+            )
+        if args.force or args.hint or args.propose:
+            raise ValueError("--force, --hint et --propose ne s'appliquent qu'à l'étape motion")
         if args.step == "script" and args.scenes:
             raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
         if args.model and args.step != "clips":

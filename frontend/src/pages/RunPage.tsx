@@ -229,8 +229,10 @@ function SceneCard({
         <p className="scene-text">{scene.text}</p>
         {scene.shot ? (
           <dl className="shot">
-            <dt>Action</dt>
-            <dd>{scene.shot.action}</dd>
+            <dt>Image de départ</dt>
+            <dd>{scene.shot.frame}</dd>
+            <dt>Animation</dt>
+            <dd>{scene.shot.motion || "non écrite : ancien prompt à petits mouvements"}</dd>
             <dt>Caméra</dt>
             <dd>{CAMERA_LABELS[scene.shot.camera ?? ""] ?? scene.shot.camera}</dd>
             <dt>Lumière</dt>
@@ -323,6 +325,9 @@ export function RunPage({ id }: { id: string }) {
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   const [jobRunning, setJobRunning] = useState(false);
+  // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
+  const [rewriting, setRewriting] = useState<number | null>(null);
+  const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
   const [publishing, setPublishing] = useState(false);
   const ask = useConfirm();
   const [models, setModels] = useState<ClipModelView[]>([]);
@@ -461,6 +466,26 @@ export function RunPage({ id }: { id: string }) {
     }
   };
 
+  const rewriteMotion = async (scene: number, hint: string) => {
+    setActionError(null);
+    try {
+      const job = await withConfirmation(ask, `Réécrire l'animation (scène ${scene + 1})`, (confirmed) =>
+        api<JobView>(
+          `/api/runs/${encodeURIComponent(id)}/scenes/${scene}/motion`,
+          json("POST", { hint: hint.trim() || null, confirmed }),
+        ),
+      );
+      if (job) {
+        setRewriting(scene);
+        setJobId(job.id);
+        setJobRunning(true);
+        setSaved(null);
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
   const redraw = async (castId: string) => {
     setActionError(null);
     try {
@@ -534,8 +559,13 @@ export function RunPage({ id }: { id: string }) {
         <JobPanel
           key={jobId}
           jobId={jobId}
-          onEnd={() => {
+          onEnd={(finished) => {
             setJobRunning(false);
+            const motions = (finished.result as { motions?: Record<string, string> } | null)?.motions;
+            if (rewriting !== null && motions?.[String(rewriting)]) {
+              setProposal({ scene: rewriting, motion: motions[String(rewriting)], seq: Date.now() });
+            }
+            setRewriting(null);
             load();
           }}
           onResume={(accept) =>
@@ -766,6 +796,9 @@ export function RunPage({ id }: { id: string }) {
               scenes: scenesList,
             }}
             castIds={(detail.cast ?? []).map((c) => c.id)}
+            clipPrice={model ? modelPrice(model) : undefined}
+            onRewrite={(scene, hint) => void rewriteMotion(scene, hint)}
+            proposal={proposal}
             disabled={busy}
             onCancel={() => setEditingTexts(false)}
             onSaved={(result) => {

@@ -58,6 +58,9 @@ test("the settings form is generated from the schema, with French labels and tra
     hidden: [],
     values: { use_elevenlabs: true, voice: { speed: 1 } },
     defaults: { use_elevenlabs: true, voice: { speed: 1 } },
+    choices: {},
+    show_when: {},
+    pinned: {},
   };
   const saved: unknown[] = [];
   globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {

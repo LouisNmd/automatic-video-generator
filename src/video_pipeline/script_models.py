@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from .config import Settings
@@ -48,13 +48,24 @@ class Character(BaseModel):
 
 
 class Shot(BaseModel):
-    """What the viewer sees during one scene."""
+    """What the viewer sees during one scene: the first frame, then what happens while the scene lasts.
 
-    action: str = Field(
+    The key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts
+    written before the split have one ``action`` (a still): it is read as ``frame``, with no motion.
+    """
+
+    frame: str = Field(
         description=(
-            "En anglais : UNE seule action visible, avec le cadrage (close-up, medium shot, wide shot), "
-            "qui fait quoi et l'expression. Ex : 'Close-up: she slowly squeezes a toothpaste tube onto her "
-            "tongue and closes her eyes'. Aucun texte lisible à l'image."
+            "En anglais : l'image de départ, comme une photo. Cadrage (extreme close-up, close-up, medium shot, "
+            "wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action "
+            "a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. "
+            "Aucun texte lisible à l'image."
+        )
+    )
+    motion: str = Field(
+        description=(
+            "En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action "
+            "principale. Aucune parole."
         )
     )
     characters: list[str] = Field(description="Identifiants (`cast[].id`) des personnages visibles. Liste vide sinon.")
@@ -65,6 +76,20 @@ class Shot(BaseModel):
         )
     )
     light: str = Field(description="En anglais, la lumière en quelques mots (ex : 'low sunset rim light').")
+    #: Single-still format of scripts written before the split (``frame`` is read from it). Never written back.
+    action: Annotated[str | None, SkipJsonSchema()] = Field(default=None, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_legacy_action(cls, data: Any) -> Any:
+        """Reads a script of the previous format: its ``action`` becomes the first frame, with no motion."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        if "frame" not in data and "action" in data:
+            data["frame"] = data["action"]
+        data.setdefault("motion", "")
+        return data
 
 
 class Scene(BaseModel):
@@ -134,8 +159,12 @@ def first_sentence(text: str) -> str:
     return re.split(r"[.!?…]", text.strip(), maxsplit=1)[0]
 
 
-def validate_script(script: Script, settings: Settings) -> list[str]:
-    """Return the list of problems (in French), empty when the script is fine."""
+def validate_script(script: Script, settings: Settings, *, require_motion: bool = False) -> list[str]:
+    """Return the list of problems (in French), empty when the script is fine.
+
+    ``require_motion`` is set for a script just written by Claude: scripts of the previous format have no
+    motion, and the editor must keep accepting them.
+    """
     problems: list[str] = []
     project = settings.project
     low, high = project.target_duration_seconds
@@ -165,8 +194,10 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             problems.append(
                 f"scène {i} : {words} mots, maximum {project.max_scene_words} (coupe-la en deux scènes plus courtes)"
             )
-        if not scene.shot.action.strip():
-            problems.append(f"scène {i} : shot.action vide")
+        if not scene.shot.frame.strip():
+            problems.append(f"scène {i} : shot.frame vide")
+        if require_motion:
+            problems += motion_problems(i, scene, script)
         unknown = [c for c in scene.shot.characters if c not in {member.id for member in script.cast}]
         if unknown:
             problems.append(f"scène {i} : personnages absents de cast : {', '.join(unknown)}")
@@ -180,6 +211,28 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             problems.append(f"le hook (première phrase) fait {hook_words} mots, maximum {project.max_hook_words}")
         if _YEAR.search(hook):
             problems.append("le hook ne doit pas commencer par une date : ouvre sur l'image la plus étrange")
+    return problems
+
+
+MOTION_WORDS = (8, 40)
+
+
+def motion_problems(index: int, scene: Scene, script: Script) -> list[str]:
+    """What happens in the scene: one main action, short enough for a 3-5 second clip."""
+    problems: list[str] = []
+    motion = scene.shot.motion.strip()
+    if not motion:
+        return [f"scène {index} : shot.motion vide (ce qui se passe pendant la scène)"]
+    words = len(motion.split())
+    low, high = MOTION_WORDS
+    if not low <= words <= high:
+        problems.append(f"scène {index} : shot.motion fait {words} mots, il en faut de {low} à {high}")
+    on_screen = set(scene.shot.characters)
+    for member in script.cast:
+        if member.id not in on_screen and re.search(rf"\b{re.escape(member.id)}\b", motion.lower()):
+            problems.append(
+                f"scène {index} : « {member.id} » est cité dans shot.motion mais n'est pas dans shot.characters"
+            )
     return problems
 
 

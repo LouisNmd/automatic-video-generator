@@ -40,7 +40,7 @@ class ScriptGenerator:
                     problems
                 )
             script = self.llm.parse(system, prompt, Script)
-            problems = validate_script(script, self.settings)
+            problems = validate_script(script, self.settings, require_motion=True)
             if not problems:
                 break
             logger.warning(f"Script refusé (essai {attempt}/{self.attempts}) : {'; '.join(problems)}")

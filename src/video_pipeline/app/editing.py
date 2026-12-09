@@ -23,13 +23,14 @@ from .store import write_json_atomic
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
 #: The script as it was before the first edit in the app (« revenir au texte d'origine »), written once.
-ORIGINAL_SCRIPT = "script.original.json"
+ORIGINAL_SCRIPT = rs.SCRIPT_ORIGINAL
 #: A prompt longer than this is not useful to the image or video model: a warning, not a refusal.
 MAX_PROMPT_CHARS = 1500
 
 
 class ShotPatch(BaseModel):
-    action: str | None = None
+    frame: str | None = None
+    motion: str | None = None
     camera: Camera | None = None
     light: str | None = None
     characters: list[str] | None = None
@@ -108,7 +109,10 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             scene["text"] = change.text.strip()
         if change.shot is not None:
             shot = scene.setdefault("shot", {})
-            shot.update(change.shot.model_dump(exclude_none=True))
+            update = change.shot.model_dump(exclude_none=True)
+            if "frame" in update:
+                shot.pop("action", None)  # ancien champ d'un script de l'ancien format, remplacé par frame
+            shot.update(update)
         if change.image_prompt is not None:
             scene["image_prompt"] = change.image_prompt.strip() or None
         if change.motion_prompt is not None:

@@ -152,17 +152,17 @@ def test_script_corrections_are_validated_and_written_atomically(app: tuple[Test
         json={
             "title": "Nouveau titre 👑",
             "hashtags": ["#histoire", " roi "],
-            "scenes": [{"index": 2, "shot": {"action": "the king cries", "camera": "slow_push_in"}}],
+            "scenes": [{"index": 2, "shot": {"frame": "the king cries", "motion": "", "camera": "slow_push_in"}}],
             "cast": [{"id": "roi", "look": "young king, blue cloak"}],
         },
     )
     assert saved.status_code == 200
     after = json.loads((run / rs.SCRIPT).read_text())
     assert after["title"] == "Nouveau titre 👑" and after["hashtags"] == ["histoire", "roi"]
-    assert after["scenes"][2]["shot"] == before["scenes"][2]["shot"] | {
-        "action": "the king cries",
-        "camera": "slow_push_in",
-    }
+    # L'image de départ est écrite dans « frame », le mouvement dans « motion » ; l'ancienne clé disparaît.
+    legacy = {k: v for k, v in before["scenes"][2]["shot"].items() if k != "action"}
+    assert after["scenes"][2]["shot"] == legacy | {"frame": "the king cries", "motion": "", "camera": "slow_push_in"}
+    assert "action" not in after["scenes"][2]["shot"]
     assert after["cast"][0]["look"] == "young king, blue cloak" and after["scenes"][0] == before["scenes"][0]
     assert not list(run.glob(".script.json.*.tmp")), "no temporary file left"
     plan = saved.json()["plan"]
@@ -351,3 +351,23 @@ def test_an_edited_prompt_redraws_only_its_scene(real_run: tuple[Path, Settings]
     (run / rs.SCRIPT).write_text(json.dumps(script))
     changed = plan_run(run, settings, "resume")
     assert [i.label for i in changed.items] == ["Images : images clés des scènes 1"]
+
+
+def test_rewriting_a_motion_is_confirmed_and_only_proposes(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    url = f"/api/runs/{run.name}/scenes/1/motion"
+    before = (run / "script.json").read_text(encoding="utf-8")
+
+    asked = http.post(url, json={"hint": "plus de foule"})
+    assert asked.status_code == 409, "a paid call is confirmed first"
+    assert asked.json()["plan"]["action"] == "motion"
+
+    job = http.post(url, json={"hint": "  plus   de\nfoule  ", "confirmed": True}).json()
+    assert job["label"] == "Réécrire le mouvement (scène 1)"
+    assert job["command"] == ["regenerate", str(run), "motion", "--scene", "1", "--propose", "--hint=plus de foule"]
+    wait(ctx, job["id"])
+    assert (run / "script.json").read_text(encoding="utf-8") == before, "the app saves nothing itself"
+
+    assert http.post(url, json={"confirmed": True, "hint": "x" * 301}).status_code == 422
+    assert http.post(f"/api/runs/{run.name}/scenes/99/motion", json={"confirmed": True}).status_code == 422

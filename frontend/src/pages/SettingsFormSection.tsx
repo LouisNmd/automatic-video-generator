@@ -3,28 +3,60 @@ import { ApiError, api, json, type SettingsForm } from "../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../settingsSchema";
 
 type Values = Record<string, unknown>;
+type Form = SettingsForm;
 
-function FieldInput({ field, values, onChange, labels }: { field: Field; values: Values; onChange: (v: Values) => void; labels: SettingsForm["labels"] }) {
-  const [label, help] = labels[field.path] ?? [field.name, ""];
+/** False when a block is hidden by its rule (see SHOW_WHEN in settings_form.py). Hidden values are kept. */
+export function isShown(path: string, values: Values, form: Form): boolean {
+  const alternatives = form.show_when[path];
+  if (!alternatives) return true;
+  return alternatives.some((all) =>
+    all.every((c) => {
+      const current = String(getPath(values, c.field) ?? "");
+      return c.equals !== null && c.equals !== undefined ? current === c.equals : current !== c.differs;
+    }),
+  );
+}
+
+/** The value a field shows instead of its own, when another field imposes it (PINNED); null when it is free. */
+export function pinnedOf(path: string, values: Values, form: Form): { value: string; note: string } | null {
+  const rule = form.pinned[path];
+  if (!rule) return null;
+  return rule.allowed.includes(String(getPath(values, rule.field) ?? "")) ? null : { value: rule.value, note: rule.note };
+}
+
+function FieldInput({ field, values, onChange, form }: { field: Field; values: Values; onChange: (v: Values) => void; form: Form }) {
+  const [label, help] = form.labels[field.path] ?? [field.name, ""];
   const value = getPath(values, field.path);
   const set = (next: unknown) => onChange(setPath(values, field.path, next));
   if (field.kind === "group") {
     return (
       <fieldset className="subgroup">
         <legend>{label}</legend>
-        {field.children?.map((child) => <FieldInput key={child.path} field={child} values={values} onChange={onChange} labels={labels} />)}
+        {shownFields(field.children ?? [], values, form).map((child) => (
+          <FieldInput key={child.path} field={child} values={values} onChange={onChange} form={form} />
+        ))}
       </fieldset>
     );
   }
   const id = `setting-${field.path}`;
+  const choices = form.choices[field.path];
   let input: React.ReactNode;
   if (field.kind === "boolean") {
     input = <input id={id} type="checkbox" checked={!!value} onChange={(e) => set(e.target.checked)} />;
-  } else if (field.kind === "select") {
+  } else if (field.kind === "select" || choices) {
+    const pin = pinnedOf(field.path, values, form);
+    const options = field.options ?? Object.keys(choices ?? {});
     input = (
-      <select id={id} value={String(value ?? "")} onChange={(e) => set(e.target.value)}>
-        {field.options?.map((o) => (
-          <option key={o}>{o}</option>
+      <select
+        id={id}
+        disabled={!!pin}
+        value={pin ? pin.value : String(value ?? "")}
+        onChange={(e) => set(e.target.value)}
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {pin && o === pin.value ? pin.note : (choices?.[o] ?? o)}
+          </option>
         ))}
       </select>
     );
@@ -40,6 +72,11 @@ function FieldInput({ field, values, onChange, labels }: { field: Field; values:
       {help ? <span className="muted small">{help}</span> : null}
     </div>
   );
+}
+
+/** The fields of a block that its rules show. */
+function shownFields(fields: Field[], values: Values, form: Form): Field[] {
+  return fields.filter((f) => isShown(f.path, values, form));
 }
 
 const show = (value: unknown) =>
@@ -176,12 +213,14 @@ export function SettingsFormSection() {
       </p>
       {section(
         "general",
-        general.map((f) => <FieldInput key={f.path} field={f} values={values} onChange={setValues} labels={form.labels} />),
+        general.map((f) => <FieldInput key={f.path} field={f} values={values} onChange={setValues} form={form} />),
       )}
       {groups.map((g) =>
         section(
           g.name,
-          g.children?.map((f) => <FieldInput key={f.path} field={f} values={values} onChange={setValues} labels={form.labels} />),
+          shownFields(g.children ?? [], values, form).map((f) => (
+            <FieldInput key={f.path} field={f} values={values} onChange={setValues} form={form} />
+          )),
         ),
       )}
       {errors.length ? (

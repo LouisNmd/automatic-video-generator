@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from ..clip_models import MAGI_ID, catalog
 from ..config import SECRET_FIELDS, Settings, settings_to_json
 
 #: Never shown nor saved through the form.
@@ -80,12 +81,15 @@ LABELS: dict[str, tuple[str, str]] = {
     "clips.sandai.enhance_prompt": ("Sand AI : réécrire le prompt", ""),
     "clips.sandai.requests_per_minute": ("Sand AI : requêtes par minute", ""),
     "clips.wavespeed.base_url": ("WaveSpeedAI : adresse de l'API", ""),
-    "clips.wavespeed.model_path": ("WaveSpeedAI : modèle", ""),
     "clips.wavespeed.requests_per_minute": ("WaveSpeedAI : créations par minute", "5 sur un compte neuf."),
     "clips.min_duration": ("Durée minimale d'un clip (s)", ""),
     "clips.max_duration": ("Durée maximale d'un clip (s)", ""),
     "clips.margin": ("Marge ajoutée à la scène (s)", ""),
     "clips.min_speed": ("Ralenti maximal", "0.8 = 80 % de la vitesse."),
+    "clips.motion_style": (
+        "Mouvement de l'animation",
+        "scene : la scène entière, depuis son image de départ ; legacy : ancien prompt de petits mouvements.",
+    ),
     "clips.max_workers": ("Clips générés en parallèle", ""),
     "clips.poll_interval": ("Intervalle de suivi (s)", ""),
     "clips.timeout_minutes": ("Attente maximale d'un clip (min)", "La tâche continue ; elle est reprise ensuite."),
@@ -125,6 +129,52 @@ LABELS: dict[str, tuple[str, str]] = {
 }
 
 
+PROVIDER_LABELS = {"wavespeed": "WaveSpeedAI", "sandai": "Sand AI"}
+
+
+class ShowCondition(BaseModel):
+    """One condition on another field of the page: its value is ``equals``, or anything but ``differs``."""
+
+    field: str
+    equals: str | None = None
+    differs: str | None = None
+
+
+#: A block of the page is shown when one of its alternatives holds; an alternative holds when all its conditions do.
+#: Hidden values are kept in the settings: hiding a block never clears it.
+SHOW_WHEN: dict[str, list[list[ShowCondition]]] = {
+    # Sand AI only serves MAGI-2 when it is the provider.
+    "clips.sandai": [
+        [ShowCondition(field="clips.provider", equals="sandai"), ShowCondition(field="clips.model", equals=MAGI_ID)]
+    ],
+    # WaveSpeedAI serves every model, and is the provider of every model but MAGI-2.
+    "clips.wavespeed": [
+        [ShowCondition(field="clips.provider", equals="wavespeed")],
+        [ShowCondition(field="clips.model", differs=MAGI_ID)],
+    ],
+}
+
+
+class PinRule(BaseModel):
+    """The provider a model imposes.
+
+    While ``field`` is not one of ``allowed``, the provider field shows ``value`` with ``note`` and cannot be changed.
+    """
+
+    field: str
+    allowed: list[str]
+    value: str
+    note: str
+
+
+#: Other models are only served by WaveSpeedAI, so the provider field is pinned to it for them.
+PINNED: dict[str, PinRule] = {
+    "clips.provider": PinRule(
+        field="clips.model", allowed=[MAGI_ID], value="wavespeed", note="WaveSpeedAI (imposé par ce modèle)"
+    ),
+}
+
+
 class SettingsForm(BaseModel):
     """What the settings page needs: the schema, French labels, current and default values."""
 
@@ -135,6 +185,21 @@ class SettingsForm(BaseModel):
     #: Effective values (stored ones over the defaults), without secrets nor folders.
     values: dict[str, Any]
     defaults: dict[str, Any]
+    #: Text of each choice of a list (value → text), for the fields that are lists.
+    choices: dict[str, dict[str, str]]
+    show_when: dict[str, list[list[ShowCondition]]]
+    pinned: dict[str, PinRule]
+
+
+def _model_choices(current: Settings) -> dict[str, str]:
+    """Each model of the catalogue with its price, as shown (the price is copied from the catalogue, never computed)."""
+    choices = {
+        model.id: f"{model.label} : {model.price_per_second:.4f}".replace(".", ",") + " $/s"
+        for model in catalog(current).values()
+    }
+    if current.clips.model not in choices:
+        choices[current.clips.model] = f"{current.clips.model} (hors catalogue)"
+    return choices
 
 
 def _strip(data: dict[str, Any]) -> dict[str, Any]:
@@ -160,4 +225,7 @@ def build_form(current: Settings) -> SettingsForm:
         hidden=list(HIDDEN),
         values=form_values(current),
         defaults=form_values(Settings()),
+        choices={"clips.provider": PROVIDER_LABELS, "clips.model": _model_choices(current)},
+        show_when=SHOW_WHEN,
+        pinned=PINNED,
     )

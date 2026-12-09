@@ -515,6 +515,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/motion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rewrite Motion */
+        post: operations["rewrite_motion_api_runs__run__scenes__index__motion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script": {
         parameters: {
             query?: never;
@@ -1138,6 +1155,19 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * MotionRequest
+         * @description Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are.
+         */
+        MotionRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Hint */
+            hint?: string | null;
+        };
         /** NewVideo */
         NewVideo: {
             /**
@@ -1157,6 +1187,22 @@ export interface components {
         PickedFolder: {
             /** Path */
             path: string | null;
+        };
+        /**
+         * PinRule
+         * @description The provider a model imposes.
+         *
+         *     While ``field`` is not one of ``allowed``, the provider field shows ``value`` with ``note`` and cannot be changed.
+         */
+        PinRule: {
+            /** Allowed */
+            allowed: string[];
+            /** Field */
+            field: string;
+            /** Note */
+            note: string;
+            /** Value */
+            value: string;
         };
         /** Plan */
         Plan: {
@@ -1507,6 +1553,12 @@ export interface components {
          * @description What the settings page needs: the schema, French labels, current and default values.
          */
         SettingsForm: {
+            /** Choices */
+            choices: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
             /** Defaults */
             defaults: {
                 [key: string]: unknown;
@@ -1524,12 +1576,20 @@ export interface components {
                     string
                 ];
             };
+            /** Pinned */
+            pinned: {
+                [key: string]: components["schemas"]["PinRule"];
+            };
             /** Sections */
             sections: {
                 [key: string]: [
                     string,
                     string
                 ];
+            };
+            /** Show When */
+            show_when: {
+                [key: string]: components["schemas"]["ShowCondition"][][];
             };
             /** Values */
             values: {
@@ -1554,22 +1614,19 @@ export interface components {
         };
         /** ShotPatch */
         ShotPatch: {
-            /** Action */
-            action?: string | null;
             /** Camera */
             camera?: ("static" | "slow_push_in" | "slow_pull_out" | "slow_pan" | "crash_zoom") | null;
             /** Characters */
             characters?: string[] | null;
+            /** Frame */
+            frame?: string | null;
             /** Light */
             light?: string | null;
+            /** Motion */
+            motion?: string | null;
         };
         /** ShotView */
         ShotView: {
-            /**
-             * Action
-             * @default
-             */
-            action: string;
             /**
              * Camera
              * @default
@@ -1578,10 +1635,32 @@ export interface components {
             /** Characters */
             characters?: string[];
             /**
+             * Frame
+             * @default
+             */
+            frame: string;
+            /**
              * Light
              * @default
              */
             light: string;
+            /**
+             * Motion
+             * @default
+             */
+            motion: string;
+        };
+        /**
+         * ShowCondition
+         * @description One condition on another field of the page: its value is ``equals``, or anything but ``differs``.
+         */
+        ShowCondition: {
+            /** Differs */
+            differs?: string | null;
+            /** Equals */
+            equals?: string | null;
+            /** Field */
+            field: string;
         };
         /** SourceView */
         SourceView: {
@@ -2636,6 +2715,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_motion_api_runs__run__scenes__index__motion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotionRequest"];
             };
         };
         responses: {

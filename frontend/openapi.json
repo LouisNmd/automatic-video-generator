@@ -968,6 +968,30 @@
         "title": "Media",
         "type": "object"
       },
+      "MotionRequest": {
+        "description": "Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          }
+        },
+        "title": "MotionRequest",
+        "type": "object"
+      },
       "NewVideo": {
         "properties": {
           "confirmed": {
@@ -1021,6 +1045,38 @@
           "path"
         ],
         "title": "PickedFolder",
+        "type": "object"
+      },
+      "PinRule": {
+        "description": "The provider a model imposes.\n\nWhile ``field`` is not one of ``allowed``, the provider field shows ``value`` with ``note`` and cannot be changed.",
+        "properties": {
+          "allowed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed",
+            "type": "array"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "allowed",
+          "value",
+          "note"
+        ],
+        "title": "PinRule",
         "type": "object"
       },
       "Plan": {
@@ -2045,6 +2101,16 @@
       "SettingsForm": {
         "description": "What the settings page needs: the schema, French labels, current and default values.",
         "properties": {
+          "choices": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Choices",
+            "type": "object"
+          },
           "defaults": {
             "additionalProperties": true,
             "title": "Defaults",
@@ -2079,6 +2145,13 @@
             "title": "Labels",
             "type": "object"
           },
+          "pinned": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PinRule"
+            },
+            "title": "Pinned",
+            "type": "object"
+          },
           "sections": {
             "additionalProperties": {
               "maxItems": 2,
@@ -2096,6 +2169,19 @@
             "title": "Sections",
             "type": "object"
           },
+          "show_when": {
+            "additionalProperties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/ShowCondition"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Show When",
+            "type": "object"
+          },
           "values": {
             "additionalProperties": true,
             "title": "Values",
@@ -2108,7 +2194,10 @@
           "labels",
           "hidden",
           "values",
-          "defaults"
+          "defaults",
+          "choices",
+          "show_when",
+          "pinned"
         ],
         "title": "SettingsForm",
         "type": "object"
@@ -2148,17 +2237,6 @@
       },
       "ShotPatch": {
         "properties": {
-          "action": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Action"
-          },
           "camera": {
             "anyOf": [
               {
@@ -2191,6 +2269,17 @@
             ],
             "title": "Characters"
           },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
+          },
           "light": {
             "anyOf": [
               {
@@ -2201,6 +2290,17 @@
               }
             ],
             "title": "Light"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
           }
         },
         "title": "ShotPatch",
@@ -2208,11 +2308,6 @@
       },
       "ShotView": {
         "properties": {
-          "action": {
-            "default": "",
-            "title": "Action",
-            "type": "string"
-          },
           "camera": {
             "default": "",
             "title": "Camera",
@@ -2225,13 +2320,59 @@
             "title": "Characters",
             "type": "array"
           },
+          "frame": {
+            "default": "",
+            "title": "Frame",
+            "type": "string"
+          },
           "light": {
             "default": "",
             "title": "Light",
             "type": "string"
+          },
+          "motion": {
+            "default": "",
+            "title": "Motion",
+            "type": "string"
           }
         },
         "title": "ShotView",
+        "type": "object"
+      },
+      "ShowCondition": {
+        "description": "One condition on another field of the page: its value is ``equals``, or anything but ``differs``.",
+        "properties": {
+          "differs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs"
+          },
+          "equals": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equals"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "ShowCondition",
         "type": "object"
       },
       "SourceView": {
@@ -4033,6 +4174,64 @@
           }
         },
         "summary": "Publish"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/motion": {
+      "post": {
+        "operationId": "rewrite_motion_api_runs__run__scenes__index__motion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rewrite Motion"
       }
     },
     "/api/runs/{run}/script": {
