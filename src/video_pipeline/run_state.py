@@ -20,6 +20,7 @@ StepStatus = Literal["pending", "done", "failed"]
 # Fixed file names inside a run folder.
 MANIFEST = "manifest.json"
 SCRIPT = "script.json"
+SCRIPT_ORIGINAL = "script.original.json"
 FACTCHECK = "factcheck.json"
 FACTCHECK_REPORT = "factcheck.md"
 VOICE = "voice.mp3"

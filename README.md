@@ -188,6 +188,8 @@ video-gen animate output/<run>                      # générer les clips seuls,
 video-gen animate output/<run> --scene 1 --scene 4  # animer seulement les scènes 1 et 4 ; les autres restent des images fixes
 video-gen animate output/<run> --all                # animer toutes les scènes (annule la sélection)
 video-gen regenerate output/<run> clips --scene 3   # (re)faire le clip de la scène 3 seulement : pratique pour essayer le modèle (~0,32 $)
+video-gen regenerate output/<run> motion            # écrire le mouvement (shot.motion) des scènes qui n'en ont pas : Claude seul, aucune image ni clip
+video-gen regenerate output/<run> motion -s 2 --force   # réécrire le mouvement de la scène 2, même celui écrit à la main
 video-gen animate output/<run> --model kling-v4.0    # animer avec un autre modèle (liste : clip_models.py) ; un clip déjà fait est gardé et réutilisé
 video-gen regenerate output/<run> clips --scene 3 --model wan-3.0   # refaire explicitement la scène 3 avec wan-3.0 (seule cause de nouveau paiement)
 video-gen assemble output/<run>                     # génère les clips manquants, puis assemble

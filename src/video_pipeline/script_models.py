@@ -197,7 +197,7 @@ def validate_script(script: Script, settings: Settings, *, require_motion: bool 
         if not scene.shot.frame.strip():
             problems.append(f"scène {i} : shot.frame vide")
         if require_motion:
-            problems += _motion_problems(i, scene, script)
+            problems += motion_problems(i, scene, script)
         unknown = [c for c in scene.shot.characters if c not in {member.id for member in script.cast}]
         if unknown:
             problems.append(f"scène {i} : personnages absents de cast : {', '.join(unknown)}")
@@ -217,7 +217,7 @@ def validate_script(script: Script, settings: Settings, *, require_motion: bool 
 MOTION_WORDS = (8, 40)
 
 
-def _motion_problems(index: int, scene: Scene, script: Script) -> list[str]:
+def motion_problems(index: int, scene: Scene, script: Script) -> list[str]:
     """What happens in the scene: one main action, short enough for a 3-5 second clip."""
     problems: list[str] = []
     motion = scene.shot.motion.strip()

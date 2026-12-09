@@ -23,7 +23,7 @@ from .store import write_json_atomic
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
 #: The script as it was before the first edit in the app (« revenir au texte d'origine »), written once.
-ORIGINAL_SCRIPT = "script.original.json"
+ORIGINAL_SCRIPT = rs.SCRIPT_ORIGINAL
 #: A prompt longer than this is not useful to the image or video model: a warning, not a refusal.
 MAX_PROMPT_CHARS = 1500
 
