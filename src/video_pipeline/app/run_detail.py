@@ -77,6 +77,8 @@ class SceneView(BaseModel):
     duration: float | None = None
     words: list[Word] = Field(default_factory=list)
     clip: ClipView = Field(default_factory=ClipView)
+    #: Whether this scene is animated by ``animate`` (the run's clip selection; True when there is none).
+    selected: bool = True
 
 
 class CastView(BaseModel):
@@ -239,7 +241,9 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
 
     visuals_dir = run_dir / rs.VISUALS_DIR
     index = _json(visuals_dir / VISUALS_INDEX, problems) or {}
-    clips_index = (_json(run_dir / rs.CLIPS_DIR / "index.json", problems) or {}).get("scenes") or {}
+    clips_data = _json(run_dir / rs.CLIPS_DIR / "index.json", problems) or {}
+    clips_index = clips_data.get("scenes") or {}
+    clips_selection = clips_data.get("selected")
 
     for member in script.get("cast") or []:
         if not isinstance(member, dict) or not member.get("id"):
@@ -280,6 +284,7 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
             duration=timing.get("duration"),
             words=[Word(**w) for w in timing.get("words") or [] if isinstance(w, dict)],
         )
+        scene.selected = clips_selection is None or i in clips_selection
         clip_entry = clips_index.get(str(i)) or {}
         clip_file = _find(run_dir / rs.CLIPS_DIR, f"scene_{i:02d}", _CLIP_SUFFIXES)
         status = clip_entry.get("status") or ("manual" if clip_file else "missing")
@@ -300,7 +305,7 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
     if detail.scenes and missing_images:
         detail.missing.append(f"Images clés manquantes : scènes {', '.join(map(str, missing_images))}")
     if detail.scenes and settings.clips.enabled:
-        without = [s.index for s in detail.scenes if s.clip.status in ("missing", "pending")]
+        without = [s.index for s in detail.scenes if s.selected and s.clip.status in ("missing", "pending")]
         if without:
             detail.missing.append(f"Clips pas encore faits : {len(without)} scène(s)")
     if detail.final is None:

@@ -300,6 +300,27 @@
         "title": "ClaimView",
         "type": "object"
       },
+      "ClipSelection": {
+        "description": "Scenes to animate from now on (``clips/index.json``); None = every scene.",
+        "properties": {
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          }
+        },
+        "title": "ClipSelection",
+        "type": "object"
+      },
       "ClipView": {
         "properties": {
           "duration": {
@@ -1640,6 +1661,11 @@
               }
             ],
             "title": "Prompt"
+          },
+          "selected": {
+            "default": true,
+            "title": "Selected",
+            "type": "boolean"
           },
           "shot": {
             "anyOf": [
@@ -3259,6 +3285,56 @@
           }
         },
         "summary": "Run Detail"
+      }
+    },
+    "/api/runs/{run}/clips/selection": {
+      "put": {
+        "description": "Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost.",
+        "operationId": "set_clip_selection_api_runs__run__clips_selection_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Clip Selection"
       }
     },
     "/api/runs/{run}/files/{path}": {
