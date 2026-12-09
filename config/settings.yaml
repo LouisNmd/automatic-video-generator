@@ -61,7 +61,6 @@ clips:
   model: "magi-2"
   wavespeed:
     base_url: "https://api.wavespeed.ai/api/v3"
-    model_path: "sand-ai/magi-2/image-to-video"
     requests_per_minute: 5   # compte neuf (Bronze) : 5 créations par minute et 2 clips à la fois ; une recharge relève ces limites
   sandai:
     base_url: "https://api.sand.ai/compatible/ark/api/v3"

@@ -1047,6 +1047,38 @@
         "title": "PickedFolder",
         "type": "object"
       },
+      "PinRule": {
+        "description": "The provider a model imposes.\n\nWhile ``field`` is not one of ``allowed``, the provider field shows ``value`` with ``note`` and cannot be changed.",
+        "properties": {
+          "allowed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed",
+            "type": "array"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "allowed",
+          "value",
+          "note"
+        ],
+        "title": "PinRule",
+        "type": "object"
+      },
       "Plan": {
         "properties": {
           "action": {
@@ -2069,6 +2101,16 @@
       "SettingsForm": {
         "description": "What the settings page needs: the schema, French labels, current and default values.",
         "properties": {
+          "choices": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Choices",
+            "type": "object"
+          },
           "defaults": {
             "additionalProperties": true,
             "title": "Defaults",
@@ -2103,6 +2145,13 @@
             "title": "Labels",
             "type": "object"
           },
+          "pinned": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PinRule"
+            },
+            "title": "Pinned",
+            "type": "object"
+          },
           "sections": {
             "additionalProperties": {
               "maxItems": 2,
@@ -2120,6 +2169,19 @@
             "title": "Sections",
             "type": "object"
           },
+          "show_when": {
+            "additionalProperties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/ShowCondition"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Show When",
+            "type": "object"
+          },
           "values": {
             "additionalProperties": true,
             "title": "Values",
@@ -2132,7 +2194,10 @@
           "labels",
           "hidden",
           "values",
-          "defaults"
+          "defaults",
+          "choices",
+          "show_when",
+          "pinned"
         ],
         "title": "SettingsForm",
         "type": "object"
@@ -2272,6 +2337,42 @@
           }
         },
         "title": "ShotView",
+        "type": "object"
+      },
+      "ShowCondition": {
+        "description": "One condition on another field of the page: its value is ``equals``, or anything but ``differs``.",
+        "properties": {
+          "differs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs"
+          },
+          "equals": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equals"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "ShowCondition",
         "type": "object"
       },
       "SourceView": {
