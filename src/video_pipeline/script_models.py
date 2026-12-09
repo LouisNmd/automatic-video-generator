@@ -159,8 +159,12 @@ def first_sentence(text: str) -> str:
     return re.split(r"[.!?…]", text.strip(), maxsplit=1)[0]
 
 
-def validate_script(script: Script, settings: Settings) -> list[str]:
-    """Return the list of problems (in French), empty when the script is fine."""
+def validate_script(script: Script, settings: Settings, *, require_motion: bool = False) -> list[str]:
+    """Return the list of problems (in French), empty when the script is fine.
+
+    ``require_motion`` is set for a script just written by Claude: scripts of the previous format have no
+    motion, and the editor must keep accepting them.
+    """
     problems: list[str] = []
     project = settings.project
     low, high = project.target_duration_seconds
@@ -192,6 +196,8 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             )
         if not scene.shot.frame.strip():
             problems.append(f"scène {i} : shot.frame vide")
+        if require_motion:
+            problems += _motion_problems(i, scene, script)
         unknown = [c for c in scene.shot.characters if c not in {member.id for member in script.cast}]
         if unknown:
             problems.append(f"scène {i} : personnages absents de cast : {', '.join(unknown)}")
@@ -205,6 +211,28 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
             problems.append(f"le hook (première phrase) fait {hook_words} mots, maximum {project.max_hook_words}")
         if _YEAR.search(hook):
             problems.append("le hook ne doit pas commencer par une date : ouvre sur l'image la plus étrange")
+    return problems
+
+
+MOTION_WORDS = (8, 40)
+
+
+def _motion_problems(index: int, scene: Scene, script: Script) -> list[str]:
+    """What happens in the scene: one main action, short enough for a 3-5 second clip."""
+    problems: list[str] = []
+    motion = scene.shot.motion.strip()
+    if not motion:
+        return [f"scène {index} : shot.motion vide (ce qui se passe pendant la scène)"]
+    words = len(motion.split())
+    low, high = MOTION_WORDS
+    if not low <= words <= high:
+        problems.append(f"scène {index} : shot.motion fait {words} mots, il en faut de {low} à {high}")
+    on_screen = set(scene.shot.characters)
+    for member in script.cast:
+        if member.id not in on_screen and re.search(rf"\b{re.escape(member.id)}\b", motion.lower()):
+            problems.append(
+                f"scène {index} : « {member.id} » est cité dans shot.motion mais n'est pas dans shot.characters"
+            )
     return problems
 
 

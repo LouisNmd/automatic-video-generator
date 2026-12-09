@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -98,7 +99,11 @@ class FakeLLM:
 
 def test_generator_retries_with_the_problems(tmp_path: Path) -> None:
     bad = Script.model_validate({**EXAMPLE, "scenes": EXAMPLE["scenes"][:2]})
-    good = Script.model_validate(EXAMPLE)
+    # A script written by Claude has a motion for each scene (required for a generated script).
+    answered = copy.deepcopy(EXAMPLE)
+    for scene in answered["scenes"]:
+        scene["shot"]["motion"] = "The king lifts his pen, holds it still, and his eyes close slowly."
+    good = Script.model_validate(answered)
     llm = FakeLLM([bad, good])
     data = ScriptGenerator(Settings(), llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
