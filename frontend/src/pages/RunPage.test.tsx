@@ -35,6 +35,8 @@ const detail: RunDetail = {
       image_kind: "manual",
       selected: true,
       prompt: "a prompt",
+      image_prompt_default: "Generated image prompt.",
+      motion_prompt_default: "Generated motion prompt.",
       start: 0,
       duration: 2,
       words: [
@@ -91,6 +93,8 @@ beforeEach(() => {
     if (target.pathname === "/api/clips/models") return new Response(JSON.stringify(currentModels), { status: 200 });
     if (target.pathname.endsWith("/plan"))
       return new Response(JSON.stringify(planFor(target.searchParams.get("model"))), { status: 200 });
+    if (init?.method === "PUT" && target.pathname.endsWith("/script"))
+      return new Response(JSON.stringify({ check: { valid: true, problems: [], duration: null, error: null }, plan: planFor("magi-2") }), { status: 200 });
     if (init?.method === "POST")
       return new Response(
         JSON.stringify({
@@ -245,4 +249,29 @@ test("the picked model can become the default, which writes clips.model in the s
     const put = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([u, init]) => init?.method === "PUT" && String(u) === "/api/clips/default-model");
     expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ model: "wan-3.0" });
   });
+});
+
+test("editing a scene starts from its generated prompts; only a changed prompt is sent", async () => {
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  const image = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
+  expect(image.value).toBe("Generated image prompt.");
+  const scriptPut = () =>
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
+      .filter(([u, init]) => init?.method === "PUT" && String(u).endsWith("/script"))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string).scenes[0])
+      .at(-1);
+
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(scriptPut()).toBeDefined());
+  expect(scriptPut()).not.toHaveProperty("image_prompt");
+  expect(scriptPut()).not.toHaveProperty("motion_prompt");
+
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  const edited = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
+  await userEvent.clear(edited);
+  await userEvent.type(edited, "A quiet study.");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(scriptPut()?.image_prompt).toBe("A quiet study."));
+  expect(scriptPut()).not.toHaveProperty("motion_prompt");
 });

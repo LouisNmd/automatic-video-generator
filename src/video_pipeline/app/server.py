@@ -631,8 +631,16 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         check = editing.check_script(raw, settings)
         if not check.valid:
             raise HTTPException(422, check.error or "Script invalide")
+        editing.keep_original(run_dir)
         editing.save_script(run_dir, raw)
         return ScriptSaved(check=check, plan=plan_run(run_dir, settings, "resume"))
+
+    @app.get("/api/runs/{run}/script/original")
+    def original_script(run: str) -> dict[str, Any]:
+        original = editing.read_original(_run(run))
+        if original is None:
+            raise HTTPException(404, "Pas de version d'origine : le script n'a pas encore été modifié")
+        return original
 
     @app.put("/api/runs/{run}/images/{kind}/{name}", response_model=Plan)
     async def drop_image(run: str, kind: str, name: str, request: Request) -> Plan:

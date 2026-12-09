@@ -8,6 +8,7 @@ of the script (claims, beats, cast list…) is kept as it is.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,10 @@ from .store import write_json_atomic
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
+#: The script as it was before the first edit in the app (« revenir au texte d'origine »), written once.
+ORIGINAL_SCRIPT = "script.original.json"
+#: A prompt longer than this is not useful to the image or video model: a warning, not a refusal.
+MAX_PROMPT_CHARS = 1500
 
 
 class ShotPatch(BaseModel):
@@ -31,9 +36,13 @@ class ShotPatch(BaseModel):
 
 
 class ScenePatch(BaseModel):
+    """A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt."""
+
     index: int
     text: str | None = None
     shot: ShotPatch | None = None
+    image_prompt: str | None = None
+    motion_prompt: str | None = None
 
 
 class CastPatch(BaseModel):
@@ -92,6 +101,10 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
         if change.shot is not None:
             shot = scene.setdefault("shot", {})
             shot.update(change.shot.model_dump(exclude_none=True))
+        if change.image_prompt is not None:
+            scene["image_prompt"] = change.image_prompt.strip() or None
+        if change.motion_prompt is not None:
+            scene["motion_prompt"] = change.motion_prompt.strip() or None
     cast = {member.get("id"): member for member in script.get("cast") or [] if isinstance(member, dict)}
     for member_change in patch.cast:
         if member_change.id not in cast:
@@ -113,9 +126,18 @@ def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
     empty = [i for i, scene in enumerate(script.scenes) if not scene.text.strip()]
     if empty:
         return ScriptCheck(valid=False, error=f"Texte vide : scène(s) {', '.join(map(str, empty))}")
+    long_prompts = [
+        f"Scène {i} : {label} très long ({len(text)} caractères)"
+        for i, scene in enumerate(script.scenes)
+        for label, text in (
+            ("prompt d'image", scene.image_prompt or ""),
+            ("prompt de mouvement", scene.motion_prompt or ""),
+        )
+        if len(text) > MAX_PROMPT_CHARS
+    ]
     return ScriptCheck(
         valid=True,
-        problems=validate_script(script, settings),
+        problems=validate_script(script, settings) + long_prompts,
         duration=round(estimated_duration(script, settings), 1),
     )
 
@@ -123,6 +145,22 @@ def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
 def save_script(run_dir: Path, raw: dict[str, Any]) -> None:
     """Atomic write: a temporary file, then a rename (a crash never leaves half a script)."""
     write_json_atomic(run_dir / rs.SCRIPT, raw)
+
+
+def keep_original(run_dir: Path) -> None:
+    """Copies the script as it is now, once, before the first app edit (the generated text, for the restore)."""
+    target = run_dir / ORIGINAL_SCRIPT
+    if not target.exists() and (run_dir / rs.SCRIPT).exists():
+        shutil.copyfile(run_dir / rs.SCRIPT, target)
+
+
+def read_original(run_dir: Path) -> dict[str, Any] | None:
+    """The script before the first app edit, or None when nothing was edited yet."""
+    try:
+        data = json.loads((run_dir / ORIGINAL_SCRIPT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def image_suffix(data: bytes) -> str:
