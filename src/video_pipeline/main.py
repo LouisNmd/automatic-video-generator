@@ -51,6 +51,22 @@ def build_parser() -> argparse.ArgumentParser:
     ani = sub.add_parser("animate", help="Animer les images clés en clips (MAGI-2, payant), sans assembler")
     ani.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     ani.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
+    ani_scope = ani.add_mutually_exclusive_group()
+    ani_scope.add_argument(
+        "-s",
+        "--scene",
+        type=int,
+        action="append",
+        dest="scenes",
+        help="Animer seulement cette scène (à partir de 0), répétable. Les autres restent des images fixes "
+        "dans la vidéo ; le choix est gardé dans le run",
+    )
+    ani_scope.add_argument(
+        "--all",
+        action="store_true",
+        dest="all_scenes",
+        help="Animer toutes les scènes (annule la sélection)",
+    )
 
     asm = sub.add_parser("assemble", help="Animer les images clés si besoin, puis assembler la vidéo finale")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -170,7 +186,12 @@ def run_command(
             raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
         return pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
     if args.command == "animate":
-        return pipeline.animate(args.run_dir, accept_factcheck=args.accept_factcheck)
+        return pipeline.animate(
+            args.run_dir,
+            accept_factcheck=args.accept_factcheck,
+            scenes=set(args.scenes) if args.scenes else None,
+            select_all=args.all_scenes,
+        )
     if args.command == "assemble":
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
     if args.command == "publish":

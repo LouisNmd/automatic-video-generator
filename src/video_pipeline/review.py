@@ -51,16 +51,21 @@ def load_timeline(run_dir: Path) -> Timeline | None:
 def clips_estimate(
     run_dir: Path, settings: Settings, scenes: Iterable[int] | None = None, timeline: Timeline | None = None
 ) -> ClipsEstimate | None:
-    """Seconds and dollars of the clips of ``scenes`` (all scenes by default), from the real scene durations.
+    """Seconds and dollars of the clips of ``scenes``, from the real scene durations.
+
+    By default the scenes are the selection of the run (every scene when there is none): that is what
+    ``animate`` would pay for.
 
     Returns None when the run has no voice yet (no ``timeline.json``): the
     length of a clip depends on how long its scene is spoken.
     """
-    from .clips import clip_length
+    from .clips import ClipGenerator, clip_length
 
     timeline = timeline or load_timeline(run_dir)
     if timeline is None:
         return None
+    if scenes is None:
+        scenes = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
     wanted = None if scenes is None else set(scenes)
     chosen = [s for s in timeline.scenes if wanted is None or s.index in wanted]
     seconds = sum(clip_length(scene.duration, settings) for scene in chosen)

@@ -107,9 +107,12 @@ class Pipeline:
         timeline, visuals = self._refresh(run_dir, force, accept_factcheck)
         if "clips" in force:
             # Clips are paid: they are only made when asked (animate, assemble, regenerate clips).
-            # With --scene, only those scenes are generated, even if others have no clip yet.
+            # With --scene, only those scenes are generated, even if others have no clip yet, and they
+            # join the selection of the run: asking for a clip means it must be used in the video.
             scenes = self._scenes(force, "clips", len(visuals))
             only = None if force["clips"] is None else scenes
+            if force["clips"] is not None:
+                ClipGenerator.add_to_selection(run_dir / rs.CLIPS_DIR, scenes, len(visuals))
             self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, scenes, only)
             logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}")
             return run_dir
@@ -117,11 +120,24 @@ class Pipeline:
         self._print_validation_checklist(run_dir, timeline)
         return run_dir
 
-    def animate(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
-        """Apply any pending edit, then make the missing clips, without assembling."""
+    def animate(
+        self,
+        run_dir: Path,
+        accept_factcheck: bool = False,
+        scenes: set[int] | None = None,
+        select_all: bool = False,
+    ) -> Path:
+        """Apply any pending edit, then make the missing clips of the selected scenes, without assembling.
+
+        Args:
+            scenes: the scenes to animate from now on (stored in the run). None keeps the stored selection.
+            select_all: animate every scene from now on (clears the selection).
+        """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "animate"):
             timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
+            if scenes is not None or select_all:
+                ClipGenerator.set_selection(run_dir / rs.CLIPS_DIR, scenes, len(visuals))
             self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set())
         logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}. Puis : video-gen assemble {run_dir}")
         return run_dir

@@ -527,3 +527,94 @@ def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path:
     settings.wavespeed_api_key = ""
     with pytest.raises(ValueError, match="WAVESPEED_API_KEY manquant"):
         gen.generate(script, frames, [3.0] * count, tmp_path / "clips", force={0})
+
+
+# ------------------------------------------------------- selection of scenes
+
+
+@requires_ffmpeg
+def test_only_the_selected_scenes_are_animated_and_paid(tmp_path: Path) -> None:
+    settings = _settings()
+    sand = FakeSand(settings)
+    gen = ClipGenerator(settings, client=sand)
+    script = _example()
+    count = len(script["scenes"])
+    frames = _keyframes(tmp_path, count)
+    durations = [3.4] * count
+    out = tmp_path / "clips"
+
+    ClipGenerator.set_selection(out, [0, 2], count)
+    clips = gen.generate(script, frames, durations, out)
+    assert [c is not None for c in clips] == [i in (0, 2) for i in range(count)]
+    assert sand.scenes() == ["scene_00", "scene_02"]
+
+    # Nothing changed: the selected clips are reused, nothing is paid again.
+    start = len(sand.created)
+    assert gen.generate(script, frames, durations, out) == clips
+    assert sand.scenes(start) == []
+
+
+@requires_ffmpeg
+def test_a_deselected_clip_is_kept_and_reselecting_it_costs_nothing(tmp_path: Path) -> None:
+    settings = _settings()
+    sand = FakeSand(settings)
+    gen = ClipGenerator(settings, client=sand)
+    script = _example()
+    count = len(script["scenes"])
+    frames = _keyframes(tmp_path, count)
+    durations = [3.4] * count
+    out = tmp_path / "clips"
+    gen.generate(script, frames, durations, out)
+    assert (out / "scene_02.mp4").exists()
+
+    ClipGenerator.set_selection(out, [0], count)
+    kept = gen.generate(script, frames, durations, out)
+    assert kept[2] is None, "not in the video, but the file is still there"
+    assert (out / "scene_02.mp4").exists()
+
+    ClipGenerator.set_selection(out, None, count)
+    start = len(sand.created)
+    back = gen.generate(script, frames, durations, out)
+    assert back[2] == out / "scene_02.mp4"
+    assert "scene_02" not in sand.scenes(start)
+
+
+def test_plan_only_counts_the_selected_scenes(tmp_path: Path) -> None:
+    settings = _settings()
+    gen = ClipGenerator(settings, client=FakeSand(settings))
+    script = _example()
+    count = len(script["scenes"])
+    out = tmp_path / "clips"
+    ClipGenerator.set_selection(out, [1], count)
+    frames: list[Path | None] = [None] * count
+    todo = gen.plan(script, frames, [3.4] * count, out)
+    assert set(todo) == {1}
+
+
+def test_selection_rejects_scenes_outside_the_script(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="inconnue"):
+        ClipGenerator.set_selection(tmp_path, [9], 5)
+
+
+def test_add_to_selection_only_when_there_is_one(tmp_path: Path) -> None:
+    ClipGenerator.add_to_selection(tmp_path, [3], 5)
+    assert ClipGenerator.selection(tmp_path) is None, "no selection means every scene: nothing to add to"
+    ClipGenerator.set_selection(tmp_path, [0], 5)
+    ClipGenerator.add_to_selection(tmp_path, [3], 5)
+    assert ClipGenerator.selection(tmp_path) == [0, 3]
+
+
+@requires_ffmpeg
+def test_credits_only_mention_animations_the_video_uses(tmp_path: Path) -> None:
+    settings = _settings()
+    gen = ClipGenerator(settings, client=FakeSand(settings))
+    script = _example()
+    count = len(script["scenes"])
+    frames = _keyframes(tmp_path, count)
+    out = tmp_path / "clips"
+    gen.generate(script, frames, [3.4] * count, out)
+    assert "Animations générées par IA" in (tmp_path / "credits.txt").read_text(encoding="utf-8")
+
+    ClipGenerator.set_selection(out, [], count)
+    gen.generate(script, frames, [3.4] * count, out)
+    assert "Animations générées par IA" not in (tmp_path / "credits.txt").read_text(encoding="utf-8")
