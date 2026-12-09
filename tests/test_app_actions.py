@@ -159,10 +159,10 @@ def test_script_corrections_are_validated_and_written_atomically(app: tuple[Test
     assert saved.status_code == 200
     after = json.loads((run / rs.SCRIPT).read_text())
     assert after["title"] == "Nouveau titre 👑" and after["hashtags"] == ["histoire", "roi"]
-    assert after["scenes"][2]["shot"] == before["scenes"][2]["shot"] | {
-        "action": "the king cries",
-        "camera": "slow_push_in",
-    }
+    # « action » envoyé par l'éditeur est écrit dans « frame » ; l'ancienne clé disparaît du fichier.
+    legacy = {k: v for k, v in before["scenes"][2]["shot"].items() if k != "action"}
+    assert after["scenes"][2]["shot"] == legacy | {"frame": "the king cries", "camera": "slow_push_in"}
+    assert "action" not in after["scenes"][2]["shot"]
     assert after["cast"][0]["look"] == "young king, blue cloak" and after["scenes"][0] == before["scenes"][0]
     assert not list(run.glob(".script.json.*.tmp")), "no temporary file left"
     plan = saved.json()["plan"]

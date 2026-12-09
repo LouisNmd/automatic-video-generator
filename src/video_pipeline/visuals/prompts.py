@@ -94,7 +94,7 @@ def generated_keyframe_prompt(style: str, script: Script, scene: Scene) -> str:
         style,
         _palette(script),
         f"Era and place: {script.setting}.",
-        f"Film frame: {scene.shot.action.rstrip('.')}.",
+        f"Film frame: {scene.shot.frame.rstrip('.')}.",
         f"Light: {scene.shot.light.rstrip('.')}." if scene.shot.light.strip() else "",
         CAMERA_FRAMING.get(scene.shot.camera, ""),
         references,
@@ -142,7 +142,7 @@ def generated_motion_prompt(script: Script, scene: Scene) -> str:
     parts = [
         "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, "
         "flat painted background, same character design and palette.",
-        f"{scene.shot.action.rstrip('.')}.",
+        f"{scene.shot.frame.rstrip('.')}.",
         "Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow).",
         CAMERA_MOTION.get(scene.shot.camera, CAMERA_MOTION["static"]),
         f"Light: {scene.shot.light.rstrip('.')}." if scene.shot.light.strip() else "",

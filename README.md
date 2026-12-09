@@ -150,7 +150,7 @@ Le script contient, en plus de la voix-off :
 
 - `setting` (époque et lieu) et `palette` (`warm` : pêche, ocre, orange brûlé ; `cold` : bleus et gris avec une seule lumière chaude) ;
 - `cast` : 1 à 4 personnages récurrents, chacun avec un `look` en anglais (âge, visage, coiffure, vêtements d'époque et un détail signature). Les personnes historiques réelles (`real_person: true`) sont dessinées en caricature stylisée, reconnaissables à leur costume et leurs attributs, jamais en portrait réaliste ;
-- pour chaque scène, un `beat` (hook, context, stakes, turn, payoff) et un `shot` : l'action visible et le cadrage (`action`, en anglais), les personnages présents (`characters`), le mouvement de caméra (`camera`) et la lumière (`light`).
+- pour chaque scène, un `beat` (hook, context, stakes, turn, payoff) et un `shot` : l'image de départ (`frame`, en anglais, cadrage et pose), ce qui se passe pendant la scène (`motion`, en anglais), les personnages présents (`characters`), le mouvement de caméra (`camera`) et la lumière (`light`). Un script de l'ancien format, qui n'avait qu'une `action`, se lit comme sa `frame`, sans `motion`.
 
 Le pipeline :
 
