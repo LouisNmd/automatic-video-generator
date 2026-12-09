@@ -229,8 +229,10 @@ function SceneCard({
         <p className="scene-text">{scene.text}</p>
         {scene.shot ? (
           <dl className="shot">
-            <dt>Action</dt>
-            <dd>{scene.shot.action}</dd>
+            <dt>Image de départ</dt>
+            <dd>{scene.shot.frame}</dd>
+            <dt>Animation</dt>
+            <dd>{scene.shot.motion || "non écrite : ancien prompt à petits mouvements"}</dd>
             <dt>Caméra</dt>
             <dd>{CAMERA_LABELS[scene.shot.camera ?? ""] ?? scene.shot.camera}</dd>
             <dt>Lumière</dt>
@@ -766,6 +768,7 @@ export function RunPage({ id }: { id: string }) {
               scenes: scenesList,
             }}
             castIds={(detail.cast ?? []).map((c) => c.id)}
+            clipPrice={model ? modelPrice(model) : undefined}
             disabled={busy}
             onCancel={() => setEditingTexts(false)}
             onSaved={(result) => {

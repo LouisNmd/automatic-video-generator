@@ -1554,22 +1554,19 @@ export interface components {
         };
         /** ShotPatch */
         ShotPatch: {
-            /** Action */
-            action?: string | null;
             /** Camera */
             camera?: ("static" | "slow_push_in" | "slow_pull_out" | "slow_pan" | "crash_zoom") | null;
             /** Characters */
             characters?: string[] | null;
+            /** Frame */
+            frame?: string | null;
             /** Light */
             light?: string | null;
+            /** Motion */
+            motion?: string | null;
         };
         /** ShotView */
         ShotView: {
-            /**
-             * Action
-             * @default
-             */
-            action: string;
             /**
              * Camera
              * @default
