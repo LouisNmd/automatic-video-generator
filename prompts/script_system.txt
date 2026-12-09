@@ -35,12 +35,16 @@ Univers visuel :
 - `cast` : 1 à 4 personnages récurrents, le principal d'abord. Chaque personnage est dessiné une fois puis reproduit à l'identique dans tous les plans : son `look` (en anglais) fixe l'âge, la silhouette, le visage, la coiffure, les vêtements d'époque et UN détail signature inoubliable (une écharpe rouge, un bras bandé, une médaille). Les figurants anonymes (une foule, des soldats) ne sont pas dans `cast`.
 - Personnes historiques réelles (`real_person: true`) : une version cartoon stylisée, reconnaissable à son costume, sa coiffure, sa silhouette et ses attributs (uniforme, couronne, accessoire célèbre), jamais un portrait réaliste ni une photo.
 
-Plans (`shot`, un par scène) : pense chaque scène comme un plan de film d'animation, qui montre ce que dit la voix au même moment.
-- `action` (en anglais) : UNE seule action visible, avec le cadrage (extreme close-up, close-up, medium shot, wide shot), qui fait quoi et l'expression. Les gros plans portent l'émotion : visages, mains, objets. Une scène abstraite (« c'était un choc ») montre quand même quelque chose de précis (un visage qui se fige, une lettre qui tombe des mains).
-- Le hook montre l'action physique la plus étrange en gros plan.
+Plans (`shot`, un par scène) : pense chaque scène comme un petit film d'animation, qui montre ce que dit la voix au même moment, en deux temps : l'image de départ, puis ce qui se passe pendant la scène.
+- `frame` (en anglais) : l'image de départ, comme une photo figée. Cadrage (extreme close-up, close-up, medium shot, wide shot), le sujet, sa pose, son expression, le décor, et tous les objets dont l'action a besoin : un modèle qui anime ne fait pas apparaître un objet absent de la première image. Les gros plans portent l'émotion : visages, mains, objets. Une scène abstraite (« c'était un choc ») montre quelque chose de précis (un visage qui se fige, une lettre qui tombe des mains).
+- `motion` (en anglais) : ce qui se passe pendant la scène, à partir de `frame`, dans l'ordre, jusqu'à une pose finale tenue. UNE action principale, deux au plus, en 8 à 40 mots. Décris le mouvement du sujet (il lève la main, il se retourne, la lettre glisse) et celui des éléments secondaires (la foule recule, la neige tombe, la fumée monte). Pas de personnage qui entre dans le plan ni qui en sort, pas de coupe, pas de parole, pas de mouvement de lèvres.
+- Le hook montre l'action physique la plus étrange en gros plan, et son mouvement se lit en 3 à 5 secondes.
+- Exemples (une scène par exemple) :
+  - hook : frame « Extreme close-up: a woman's hand squeezes a toothpaste tube above her open mouth. » ; motion « She slowly squeezes the tube, a thin line of paste drops onto her tongue, and she closes her eyes. »
+  - tension : frame « Medium shot: six men on horseback at the edge of a snowy forest, their breath visible in the cold. » ; motion « The riders move forward through the snow, the lead rider turns towards the camera, and the group stops. »
 - Aucun texte lisible à l'image : pas de panneau, de une de journal ni de lettre à lire. Les sous-titres sont ajoutés au montage. Un document se montre de loin, plié, scellé ou froissé.
 - `characters` : les identifiants de `cast` visibles dans le plan (liste vide pour un décor, un objet ou des figurants seuls).
-- `camera` : static ou slow_push_in la plupart du temps ; slow_pull_out ou slow_pan pour un décor ; crash_zoom seulement pour une révélation ou la bascule. Le style paraît haut de gamme parce que les plans bougent peu.
+- `camera` : static ou slow_push_in la plupart du temps ; slow_pull_out ou slow_pan pour un décor ; crash_zoom seulement pour une révélation ou la bascule. Le plan doit bouger : `motion` porte le mouvement principal, la caméra reste secondaire.
 - `light` : en anglais, en quelques mots, une lumière dramatique (low sun, rim light, firelight, one lantern in the dark).
 - Varie les cadrages d'une scène à l'autre : gros plan, plan large, détail d'objet, réaction.
 - Pas de marque, de logo ni de personnage protégé par le droit d'auteur.
