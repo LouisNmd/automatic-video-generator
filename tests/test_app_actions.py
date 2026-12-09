@@ -333,6 +333,7 @@ def test_prompt_edits_are_saved_and_the_first_script_is_kept(app: tuple[TestClie
     assert after["image_prompt"] == "Une cour royale."
     assert after["image_prompt_default"] == before["image_prompt_default"], "the generated text is still offered"
 
+    assert saved.json()["clip_plan"]["action"] == "animate", "the clips the next animation would make"
     original = http.get(f"/api/runs/{run.name}/script/original")
     assert original.status_code == 200
     assert original.json()["scenes"][0].get("image_prompt") is None

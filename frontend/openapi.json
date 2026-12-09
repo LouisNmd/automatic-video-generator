@@ -1481,6 +1481,17 @@
             "title": "Missing",
             "type": "array"
           },
+          "palette": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palette"
+          },
           "problems": {
             "items": {
               "type": "string"
@@ -1501,6 +1512,17 @@
             },
             "title": "Scenes",
             "type": "array"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
           },
           "steps": {
             "additionalProperties": {
@@ -1950,12 +1972,34 @@
             ],
             "title": "Hashtags"
           },
+          "palette": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palette"
+          },
           "scenes": {
             "items": {
               "$ref": "#/components/schemas/ScenePatch"
             },
             "title": "Scenes",
             "type": "array"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
           },
           "title": {
             "anyOf": [
@@ -1976,6 +2020,16 @@
         "properties": {
           "check": {
             "$ref": "#/components/schemas/ScriptCheck"
+          },
+          "clip_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"

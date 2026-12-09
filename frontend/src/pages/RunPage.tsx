@@ -11,7 +11,7 @@ import {
   type ScriptSaved,
 } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
-import { ImageDrop, LookEditor, PostEditor, SavedNotice, SceneEditor } from "../components/Editors";
+import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { PublishDialog } from "../components/PublishDialog";
 import { StepBadges } from "../components/StepBadges";
@@ -186,7 +186,6 @@ function SceneCard({
   animation?: Animation;
 }) {
   const clip = scene.clip;
-  const [editing, setEditing] = useState(false);
   const image = (
     <>
       {scene.image ? <img src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${scene.index}`} /> : <span className="thumb-empty">Image manquante</span>}
@@ -273,11 +272,8 @@ function SceneCard({
             </button>
           </p>
         ) : null}
-        {actions && !editing ? (
+        {actions ? (
           <div className="actions scene-actions">
-            <button disabled={actions.busy} onClick={() => setEditing(true)}>
-              Modifier
-            </button>
             <button
               disabled={actions.busy}
               onClick={() =>
@@ -311,19 +307,6 @@ function SceneCard({
             </button>
           </div>
         ) : null}
-        {actions && editing ? (
-          <SceneEditor
-            run={run}
-            value={scene}
-            castIds={actions.castIds}
-            disabled={actions.busy}
-            onCancel={() => setEditing(false)}
-            onSaved={(saved) => {
-              setEditing(false);
-              actions.saved(saved);
-            }}
-          />
-        ) : null}
       </div>
     </article>
   );
@@ -337,7 +320,7 @@ export function RunPage({ id }: { id: string }) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saved, setSaved] = useState<ScriptSaved | null>(null);
-  const [editingPost, setEditingPost] = useState(false);
+  const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   const [jobRunning, setJobRunning] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -770,15 +753,23 @@ export function RunPage({ id }: { id: string }) {
       </section>
 
       <section className="card">
-        <h3>Publication</h3>
-        {editingPost ? (
-          <PostEditor
+        <h3>Textes</h3>
+        {editingTexts ? (
+          <TextsEditor
             run={detail.id}
-            value={{ title: detail.title ?? "", description: detail.description ?? "", hashtags: detail.hashtags ?? [] }}
+            value={{
+              title: detail.title ?? "",
+              description: detail.description ?? "",
+              hashtags: detail.hashtags ?? [],
+              setting: detail.setting ?? "",
+              palette: detail.palette ?? "warm",
+              scenes: scenesList,
+            }}
+            castIds={(detail.cast ?? []).map((c) => c.id)}
             disabled={busy}
-            onCancel={() => setEditingPost(false)}
+            onCancel={() => setEditingTexts(false)}
             onSaved={(result) => {
-              setEditingPost(false);
+              setEditingTexts(false);
               onSaved(result);
             }}
           />
@@ -789,8 +780,11 @@ export function RunPage({ id }: { id: string }) {
             </p>
             <p className="small">{detail.description}</p>
             <p className="small muted">{(detail.hashtags ?? []).map((h) => `#${h}`).join(" ")}</p>
-            <button disabled={busy} onClick={() => setEditingPost(true)}>
-              Modifier le titre, la description et les hashtags
+            <p className="small muted">
+              Ambiance : {detail.setting ?? "non renseignée"} · palette {detail.palette === "cold" ? "froide" : "chaude"}
+            </p>
+            <button disabled={busy} onClick={() => setEditingTexts(true)}>
+              Modifier les textes (titre, ambiance, scènes)
             </button>
           </>
         )}

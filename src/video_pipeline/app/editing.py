@@ -56,6 +56,10 @@ class ScriptPatch(BaseModel):
     title: str | None = None
     description: str | None = None
     hashtags: list[str] | None = None
+    #: Time and place of the story, in English (the image prompts use it).
+    setting: str | None = None
+    #: "warm" or "cold": the palette of the whole film (checked when the script is validated).
+    palette: str | None = None
     scenes: list[ScenePatch] = Field(default_factory=list)
     cast: list[CastPatch] = Field(default_factory=list)
 
@@ -91,6 +95,10 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
         value = getattr(patch, name)
         if value is not None:
             script[name] = [tag.strip().lstrip("#") for tag in value if tag.strip()] if name == "hashtags" else value
+    if patch.setting is not None:
+        script["setting"] = patch.setting.strip()
+    if patch.palette is not None:
+        script["palette"] = patch.palette.strip()
     scenes = script.get("scenes") or []
     for change in patch.scenes:
         if not 0 <= change.index < len(scenes):

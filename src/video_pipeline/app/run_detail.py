@@ -132,6 +132,9 @@ class RunDetail(BaseModel):
     title: str | None = None
     description: str | None = None
     hashtags: list[str] = Field(default_factory=list)
+    #: Time and place of the story, and the palette ("warm" / "cold"), as the script has them.
+    setting: str | None = None
+    palette: str | None = None
     steps: dict[str, StepSummary] = Field(default_factory=dict)
     published: list[PublicationSummary] = Field(default_factory=list)
     locked: bool = False
@@ -246,6 +249,8 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
     detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]
+    detail.setting = script.get("setting") or None
+    detail.palette = script.get("palette") or None
 
     timeline = _json(run_dir / rs.TIMELINE, problems) or {}
     timings = {int(s.get("index", i)): s for i, s in enumerate(timeline.get("scenes") or []) if isinstance(s, dict)}

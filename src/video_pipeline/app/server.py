@@ -252,6 +252,8 @@ class ScriptSaved(BaseModel):
     check: editing.ScriptCheck
     #: What the next "Reprendre" will redo, and its cost.
     plan: Plan
+    #: The clips the next "Animer" would make (scenes whose prompt or shot changed); nothing is paid here.
+    clip_plan: Plan | None = None
 
 
 STEP_LABELS = {
@@ -633,7 +635,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, check.error or "Script invalide")
         editing.keep_original(run_dir)
         editing.save_script(run_dir, raw)
-        return ScriptSaved(check=check, plan=plan_run(run_dir, settings, "resume"))
+        return ScriptSaved(
+            check=check,
+            plan=plan_run(run_dir, settings, "resume"),
+            clip_plan=plan_run(run_dir, settings, "animate"),
+        )
 
     @app.get("/api/runs/{run}/script/original")
     def original_script(run: str) -> dict[str, Any]:
