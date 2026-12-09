@@ -25,13 +25,15 @@ from .clip_models import ClipModel, get_model
 from .clips import ClipGenerator
 from .config import Settings, data_path
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
+from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
 from .run_state import Publication, RunState
 from .script_generator import ScriptGenerator
+from .script_models import Script
 from .timeline import Timeline
 from .utils import create_run_directory
-from .visuals import KeyframeGenerator
+from .visuals import KeyframeGenerator, load_script
 from .voice_generator import VoiceGenerator
 
 T = TypeVar("T")
@@ -56,6 +58,7 @@ class Pipeline:
         self.on_event = on_event
         self._script_gen: ScriptGenerator | None = None
         self._fact_checker: FactChecker | None = None
+        self._motion_writer: MotionWriter | None = None
         self.voice_gen = VoiceGenerator(settings)
         self.visuals = KeyframeGenerator(settings)
         self.clips = ClipGenerator(settings)
@@ -68,6 +71,13 @@ class Pipeline:
         if self._script_gen is None:
             self._script_gen = ScriptGenerator(self.settings)
         return self._script_gen
+
+    @property
+    def motion_writer(self) -> MotionWriter:
+        # Created lazily, like the script writer: the other commands need no API key.
+        if self._motion_writer is None:
+            self._motion_writer = MotionWriter(self.settings)
+        return self._motion_writer
 
     @property
     def fact_checker(self) -> FactChecker:
@@ -192,6 +202,55 @@ class Pipeline:
         visuals = self._step_visuals(run_dir, state, script, self._scenes(force, "visuals", len(texts)))
         self._step_captions(run_dir, state, timeline)
         return timeline, visuals
+
+    def write_motion(self, run_dir: Path, scenes: set[int] | None = None, force: bool = False) -> Path:
+        """Write the motion of the scenes that have none (``force``: rewrite the asked ones too).
+
+        Only Claude is called: no image and no clip is made or paid for here. The clips of the changed scenes
+        are made again at the next animation, which asks for them. ``motion`` is not a step of the manifest:
+        ``resume`` never writes it.
+
+        Args:
+            scenes: scene indexes to write (``None`` = every scene).
+            force: also rewrite a motion the user wrote or that was written before.
+        """
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "motion"):
+            return self._write_motion(run_dir, scenes, force)
+
+    def _write_motion(self, run_dir: Path, scenes: set[int] | None, force: bool) -> Path:
+        raw = self._load_script(run_dir)
+        script: Script = load_script(raw)
+        count = len(script.scenes)
+        asked = set(range(count)) if scenes is None else set(scenes)
+        outside = sorted(i for i in asked if not 0 <= i < count)
+        if outside:
+            raise ValueError(f"Scènes inconnues : {', '.join(map(str, outside))} (le script en a {count})")
+        targets = sorted(i for i in asked if force or not script.scenes[i].shot.motion.strip())
+        events.step("motion", "started")
+        if not targets:
+            logger.info("Toutes les scènes demandées ont déjà un mouvement : rien à écrire (--force pour les refaire).")
+            events.step("motion", "done", detail="rien à écrire")
+            return run_dir
+        try:
+            logger.info(f"Mouvement à écrire (Claude) pour les scènes {', '.join(map(str, targets))}")
+            with costs.context(run_dir, "motion"):
+                motions = self.motion_writer.write(script, targets)
+            original = run_dir / rs.SCRIPT_ORIGINAL
+            if not original.exists():
+                # Kept once, like the first edit of the app: the script as it was generated.
+                original.write_text((run_dir / rs.SCRIPT).read_text(encoding="utf-8"), encoding="utf-8")
+            write_json_atomic(run_dir / rs.SCRIPT, apply_motions(raw, motions))
+        except Exception as e:
+            events.step("motion", "failed", error=str(e))
+            raise
+        events.step("motion", "done", detail=f"{len(motions)} scène(s)")
+        logger.success(f"Mouvement écrit pour {len(motions)} scène(s) dans {run_dir / rs.SCRIPT}")
+        logger.info(
+            "Rien n'a été payé pour les images ni les clips. Les clips de ces scènes seront refaits "
+            "à la prochaine animation, sur demande explicite."
+        )
+        return run_dir
 
     def publish(
         self,

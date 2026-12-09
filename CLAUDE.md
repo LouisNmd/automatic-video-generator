@@ -43,7 +43,8 @@ topic → script (Claude, structured output: cast, scenes with beat and shot, cl
 - `config.secrets_path()`: OAuth tokens and the YouTube client file, under `VIDEO_GEN_SECRETS` when set (the app), else `publish.secrets_dir` in the data folder.
 - `check.py`: `video-gen check` (data folder, `.env` read, keys, look-alike files, ffmpeg/ffprobe/libass).
 - `llm.py`: the single Claude client. `parse()` = structured outputs (`messages.parse`, text or image blocks); `research()` = web search tool.
-- `script_models.py`: `Script` (`cast`, `scenes`, `setting`, `palette`…), `Scene` (`text`, `beat`, `shot`: frame, motion, camera, light, characters; `claims`; a legacy `action` is read as `frame`), `validate_script`.
+- `script_models.py`: `Script` (`cast`, `scenes`, `setting`, `palette`…), `Scene` (`text`, `beat`, `shot`: frame, motion, camera, light, characters; `claims`; a legacy `action` is read as `frame`), `validate_script` (`require_motion` for a script written by Claude), `motion_problems`.
+- `motion_writer.py`: `MotionWriter` writes `shot.motion` for scenes that have none (`regenerate <run> motion`, one Claude call, nothing saved unless every scene passes); `apply_motions`, `write_json_atomic`.
 - `script_generator.py`, `theme_suggester.py`, `fact_checker.py`.
 - `voice_generator.py`: ElevenLabs single take (`compose_take`, `split_take`, cache `voice/take.json`), edge-tts fallback scene by scene. `voices.py`: search, add and test voices from the ElevenLabs Voice Library.
 - `timeline.py`: real timings of scenes and words (the source of truth for images and captions).
