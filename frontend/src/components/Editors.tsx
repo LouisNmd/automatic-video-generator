@@ -68,16 +68,48 @@ interface EditorProps<T> {
 }
 
 /** Text and shot of one scene (the scene stays in place: no adding, removing or reordering). */
+/** What the editor starts from for a prompt: the one the user wrote, else the generated one. */
+function startOf(stored: string | null | undefined, generated: string | null | undefined): string {
+  return stored ?? generated ?? "";
+}
+
 export function SceneEditor({ run, value, castIds = [], onSaved, onCancel, disabled }: EditorProps<SceneView>) {
   const [text, setText] = useState(value.text);
   const [action, setAction] = useState(value.shot?.action ?? "");
   const [camera, setCamera] = useState(value.shot?.camera ?? "static");
   const [light, setLight] = useState(value.shot?.light ?? "");
   const [characters, setCharacters] = useState<string[]>(value.shot?.characters ?? []);
+  const [imagePrompt, setImagePrompt] = useState(startOf(value.image_prompt, value.image_prompt_default));
+  const [motionPrompt, setMotionPrompt] = useState(startOf(value.motion_prompt, value.motion_prompt_default));
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const patch: ScriptPatch = {
-    scenes: [{ index: value.index, text, shot: value.shot ? { action, camera: camera as never, light, characters } : null }],
+    scenes: [
+      {
+        index: value.index,
+        text,
+        shot: value.shot ? { action, camera: camera as never, light, characters } : null,
+        // A prompt is sent only when it changed; a prompt equal to the generated one gives the generated one back.
+        ...promptChange(imagePrompt, startOf(value.image_prompt, value.image_prompt_default), value.image_prompt_default, "image_prompt"),
+        ...promptChange(motionPrompt, startOf(value.motion_prompt, value.motion_prompt_default), value.motion_prompt_default, "motion_prompt"),
+      },
+    ],
     cast: [],
+  };
+  /** Gives back the text the script had before the first app edit (this scene only). */
+  const restoreText = () => {
+    setError(null);
+    api<{ scenes?: { text?: string }[] }>(`/api/runs/${encodeURIComponent(run)}/script/original`).then(
+      (original) => {
+        const originalText = original.scenes?.[value.index]?.text;
+        if (originalText === undefined) setError("Pas de texte d'origine pour cette scène");
+        else {
+          setText(originalText);
+          setNotice("Texte d'origine rétabli : enregistrez pour le garder.");
+        }
+      },
+      (e: Error) => setError(e.message),
+    );
   };
   const check = useLiveCheck(run, patch);
   const save = () =>
@@ -88,6 +120,11 @@ export function SceneEditor({ run, value, castIds = [], onSaved, onCancel, disab
         Texte lu
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} />
       </label>
+      <p className="small">
+        <button className="small" disabled={disabled} onClick={restoreText}>
+          Revenir au texte d'origine
+        </button>
+      </p>
       {value.shot ? (
         <>
           <label>
@@ -125,7 +162,32 @@ export function SceneEditor({ run, value, castIds = [], onSaved, onCancel, disab
           </fieldset>
         </>
       ) : null}
+      <label>
+        Prompt de l'image clé (en anglais)
+        <textarea value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} rows={4} />
+      </label>
+      <label>
+        Prompt du mouvement du clip (en anglais)
+        <textarea value={motionPrompt} onChange={(e) => setMotionPrompt(e.target.value)} rows={3} />
+      </label>
+      <p className="small muted">
+        Les personnages du plan restent envoyés comme références : un prompt personnalisé ne change pas leur visage. Modifier le
+        prompt d'image redessine cette image et son clip ; le prompt de mouvement ne refait que le clip.
+      </p>
+      <p className="small">
+        <button
+          className="small"
+          disabled={disabled}
+          onClick={() => {
+            setImagePrompt(value.image_prompt_default ?? "");
+            setMotionPrompt(value.motion_prompt_default ?? "");
+          }}
+        >
+          Revenir aux prompts générés
+        </button>
+      </p>
       <CheckResult check={check} />
+      {notice ? <p className="small muted">{notice}</p> : null}
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
         <button className="primary" onClick={save} disabled={disabled || check?.valid === false}>
@@ -135,6 +197,17 @@ export function SceneEditor({ run, value, castIds = [], onSaved, onCancel, disab
       </div>
     </div>
   );
+}
+
+/** The prompt field of a scene patch: nothing when unchanged, "" to give back the generated prompt. */
+function promptChange(
+  draft: string,
+  start: string,
+  generated: string | null | undefined,
+  field: "image_prompt" | "motion_prompt",
+): Partial<Record<"image_prompt" | "motion_prompt", string>> {
+  if (draft === start) return {};
+  return { [field]: draft === (generated ?? "") ? "" : draft };
 }
 
 export function LookEditor({ run, value, onSaved, onCancel, disabled }: EditorProps<CastView>) {

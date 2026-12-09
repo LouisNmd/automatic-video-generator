@@ -58,14 +58,38 @@ def character_prompt(style: str, script: Script, character: Character) -> str:
     return " ".join(p for p in parts if p)
 
 
-def keyframe_prompt(style: str, script: Script, scene: Scene) -> str:
-    """Prompt of the key frame of one scene; the cast images are sent as references, in ``scene_cast`` order."""
-    cast = scene_cast(script, scene)
-    references = " ".join(
+def _references(cast: list[Character]) -> str:
+    return " ".join(
         f"Reference image {n} shows {c.name}: draw them with exactly the same face, hairstyle, clothes and "
         f"signature detail."
         for n, c in enumerate(cast, 1)
     )
+
+
+def keyframe_prompt(style: str, script: Script, scene: Scene) -> str:
+    """Prompt of the key frame of one scene: the text written by the user, else the generated one.
+
+    The cast images are sent as references, in ``scene_cast`` order, whatever the text: a replacement
+    keeps the references, the style rule and the real-people rule, so the characters stay the same.
+    """
+    text = (scene.image_prompt or "").strip()
+    if not text:
+        return generated_keyframe_prompt(style, script, scene)
+    cast = scene_cast(script, scene)
+    parts = [
+        text,
+        _references(cast),
+        "Keep the drawing style, line work and palette of the reference images." if cast else "",
+        _real_people(cast),
+        NO_TEXT,
+    ]
+    return " ".join(p for p in parts if p)
+
+
+def generated_keyframe_prompt(style: str, script: Script, scene: Scene) -> str:
+    """The key frame prompt built from the shot, without the text written by the user."""
+    cast = scene_cast(script, scene)
+    references = _references(cast)
     parts = [
         style,
         _palette(script),
@@ -98,7 +122,18 @@ CAMERA_MOTION = {
 
 
 def motion_prompt(script: Script, scene: Scene) -> str:
-    """Prompt of the animated clip of one scene; its key frame is sent as the first frame.
+    """Prompt of the animated clip of one scene: the text written by the user, else the generated one.
+
+    The silence rule of the generated prompt is kept after a replacement: nobody speaks in a clip.
+    """
+    text = (scene.motion_prompt or "").strip()
+    if not text:
+        return generated_motion_prompt(script, scene)
+    return f"{text} No speech, no lip-sync, no on-screen text, no logos, no watermark."
+
+
+def generated_motion_prompt(script: Script, scene: Scene) -> str:
+    """Prompt of the animated clip built from the shot, without the text written by the user.
 
     The style feels premium because shots barely move: held poses with small
     motions, slow camera. The clip is silent and nobody speaks (the narration

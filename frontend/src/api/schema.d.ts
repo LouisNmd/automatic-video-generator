@@ -549,6 +549,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Original Script */
+        get: operations["original_script_api_runs__run__script_original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -1389,10 +1406,17 @@ export interface components {
              */
             topic: string;
         };
-        /** ScenePatch */
+        /**
+         * ScenePatch
+         * @description A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt.
+         */
         ScenePatch: {
+            /** Image Prompt */
+            image_prompt?: string | null;
             /** Index */
             index: number;
+            /** Motion Prompt */
+            motion_prompt?: string | null;
             shot?: components["schemas"]["ShotPatch"] | null;
             /** Text */
             text?: string | null;
@@ -1412,8 +1436,16 @@ export interface components {
              * @default missing
              */
             image_kind: string;
+            /** Image Prompt */
+            image_prompt?: string | null;
+            /** Image Prompt Default */
+            image_prompt_default?: string | null;
             /** Index */
             index: number;
+            /** Motion Prompt */
+            motion_prompt?: string | null;
+            /** Motion Prompt Default */
+            motion_prompt_default?: string | null;
             /** Prompt */
             prompt?: string | null;
             /**
@@ -2675,6 +2707,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScriptCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    original_script_api_runs__run__script_original_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

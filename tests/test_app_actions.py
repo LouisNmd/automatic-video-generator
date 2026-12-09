@@ -316,3 +316,37 @@ def test_a_model_is_only_for_clips(app: tuple[TestClient, AppContext, Path]) -> 
         f"/api/runs/{run.name}/jobs", json={"action": "resume", "model": "kling-v4.0", "confirmed": True}
     )
     assert response.status_code == 422 and "clips" in response.json()["detail"]
+
+
+def test_prompt_edits_are_saved_and_the_first_script_is_kept(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    assert http.get(f"/api/runs/{run.name}/script/original").status_code == 404
+    before = http.get(f"/api/runs/{run.name}").json()["scenes"][0]
+    assert before["image_prompt"] is None and before["image_prompt_default"]
+
+    saved = http.put(
+        f"/api/runs/{run.name}/script", json={"scenes": [{"index": 0, "image_prompt": "Une cour royale."}]}
+    )
+    assert saved.status_code == 200
+    after = http.get(f"/api/runs/{run.name}").json()["scenes"][0]
+    assert after["image_prompt"] == "Une cour royale."
+    assert after["image_prompt_default"] == before["image_prompt_default"], "the generated text is still offered"
+
+    original = http.get(f"/api/runs/{run.name}/script/original")
+    assert original.status_code == 200
+    assert original.json()["scenes"][0].get("image_prompt") is None
+
+    http.put(f"/api/runs/{run.name}/script", json={"scenes": [{"index": 0, "image_prompt": ""}]})
+    assert http.get(f"/api/runs/{run.name}").json()["scenes"][0]["image_prompt"] is None
+
+
+@requires_ffmpeg
+def test_an_edited_prompt_redraws_only_its_scene(real_run: tuple[Path, Settings]) -> None:
+    run, settings = real_run
+    assert not plan_run(run, settings, "resume").paid
+    script = json.loads((run / rs.SCRIPT).read_text())
+    script["scenes"][1]["image_prompt"] = "A quiet study at dawn."
+    (run / rs.SCRIPT).write_text(json.dumps(script))
+    changed = plan_run(run, settings, "resume")
+    assert [i.label for i in changed.items] == ["Images : images clés des scènes 1"]

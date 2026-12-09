@@ -23,10 +23,12 @@ from ..config import Settings
 from ..fact_checker import VERDICT_LABELS
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
-from ..visuals import CAST_DIR, CREDITS, scene_image
+from ..script_models import Script
+from ..visuals import CAST_DIR, CREDITS, load_script, scene_image
 from ..visuals import INDEX as VISUALS_INDEX
 from ..visuals.images import sha256
 from ..visuals.models import MANUAL
+from ..visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
 from .costs_report import run_total
 from .runs import PublicationSummary, StepSummary
 
@@ -75,6 +77,12 @@ class SceneView(BaseModel):
     #: "generated", "manual" (dropped by hand) or "missing".
     image_kind: str = "missing"
     prompt: str | None = None
+    #: Prompts written by the user in the app; None = the generated prompt is used.
+    image_prompt: str | None = None
+    motion_prompt: str | None = None
+    #: The generated prompts: the starting text of the editor, and what « revenir au prompt généré » gives back.
+    image_prompt_default: str | None = None
+    motion_prompt_default: str | None = None
     start: float | None = None
     duration: float | None = None
     words: list[Word] = Field(default_factory=list)
@@ -204,6 +212,14 @@ def _caption(run_dir: Path, script: dict[str, Any]) -> str:
     return content.caption
 
 
+def _scripted(script: dict[str, Any]) -> Script | None:
+    """The script as a model, or None when it is not valid (an old or hand-broken script still opens)."""
+    try:
+        return load_script(script)
+    except ValueError:
+        return None
+
+
 def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
     problems: list[str] = []
     detail = RunDetail(
@@ -264,9 +280,11 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
             )
         )
 
+    scripted = _scripted(script)
     for i, raw in enumerate(script.get("scenes") or []):
         if not isinstance(raw, dict):
             continue
+        model_scene = scripted.scenes[i] if scripted is not None and i < len(scripted.scenes) else None
         entry = (index.get("scenes") or {}).get(str(i)) or {}
         image = scene_image(visuals_dir, i)
         timing = timings.get(i) or {}
@@ -282,6 +300,18 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
             image=media(run_dir, image),
             image_kind=_kind(image, entry),
             prompt=entry.get("prompt") or None,
+            image_prompt=raw.get("image_prompt") or None,
+            motion_prompt=raw.get("motion_prompt") or None,
+            image_prompt_default=(
+                generated_keyframe_prompt(settings.visuals.style, scripted, model_scene)
+                if scripted is not None and model_scene is not None
+                else None
+            ),
+            motion_prompt_default=(
+                generated_motion_prompt(scripted, model_scene)
+                if scripted is not None and model_scene is not None
+                else None
+            ),
             start=timing.get("start"),
             duration=timing.get("duration"),
             words=[Word(**w) for w in timing.get("words") or [] if isinstance(w, dict)],

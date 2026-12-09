@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
+from pydantic.json_schema import SkipJsonSchema
 
 from .config import Settings
 
@@ -81,6 +82,11 @@ class Scene(BaseModel):
             "une par élément, reformulées de façon autonome. Liste vide si la scène n'affirme aucun fait."
         )
     )
+    #: Prompt of the key frame written by the user in the app; replaces the one built from the shot.
+    #: Hidden from the schema given to Claude: a script is never generated with it.
+    image_prompt: Annotated[str | None, SkipJsonSchema()] = None
+    #: Prompt of the clip written by the user; replaces the one built from the shot (silence rule kept).
+    motion_prompt: Annotated[str | None, SkipJsonSchema()] = None
 
 
 class Script(BaseModel):

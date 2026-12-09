@@ -1664,10 +1664,33 @@
         "type": "object"
       },
       "ScenePatch": {
+        "description": "A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt.",
         "properties": {
+          "image_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Prompt"
+          },
           "index": {
             "title": "Index",
             "type": "integer"
+          },
+          "motion_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Prompt"
           },
           "shot": {
             "anyOf": [
@@ -1746,9 +1769,53 @@
             "title": "Image Kind",
             "type": "string"
           },
+          "image_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Prompt"
+          },
+          "image_prompt_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Prompt Default"
+          },
           "index": {
             "title": "Index",
             "type": "integer"
+          },
+          "motion_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Prompt"
+          },
+          "motion_prompt_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Prompt Default"
           },
           "prompt": {
             "anyOf": [
@@ -4010,6 +4077,47 @@
           }
         },
         "summary": "Check Script"
+      }
+    },
+    "/api/runs/{run}/script/original": {
+      "get": {
+        "operationId": "original_script_api_runs__run__script_original_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Original Script Api Runs  Run  Script Original Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Original Script"
       }
     },
     "/api/settings": {

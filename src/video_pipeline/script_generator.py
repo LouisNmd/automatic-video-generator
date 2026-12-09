@@ -49,7 +49,8 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
-        data = script.model_dump()
+        # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
+        data = script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info(
