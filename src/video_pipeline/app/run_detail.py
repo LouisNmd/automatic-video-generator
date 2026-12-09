@@ -50,10 +50,26 @@ class Word(BaseModel):
 
 
 class ShotView(BaseModel):
+    frame: str = ""
+    motion: str = ""
+    #: Compatibilité avec l'éditeur actuel : égal à ``frame`` (retiré avec le bloc « Animation »).
     action: str = ""
     camera: str = ""
     light: str = ""
     characters: list[str] = Field(default_factory=list)
+
+
+def _shot_view(shot: dict[str, Any]) -> ShotView:
+    """The shot of a scene as the page shows it; an ``action`` from before the split is its frame."""
+    frame = str(shot.get("frame") or shot.get("action") or "")
+    return ShotView(
+        frame=frame,
+        motion=str(shot.get("motion") or ""),
+        action=frame,
+        camera=str(shot.get("camera") or ""),
+        light=str(shot.get("light") or ""),
+        characters=[str(c) for c in shot.get("characters") or []],
+    )
 
 
 class ClipView(BaseModel):
@@ -298,9 +314,7 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
             index=i,
             text=str(raw.get("text") or ""),
             beat=raw.get("beat"),
-            shot=ShotView(**{k: v for k, v in shot.items() if k in ShotView.model_fields})
-            if isinstance(shot, dict)
-            else None,
+            shot=_shot_view(shot) if isinstance(shot, dict) else None,
             claims=[str(c) for c in raw.get("claims") or []],
             image=media(run_dir, image),
             image_kind=_kind(image, entry),

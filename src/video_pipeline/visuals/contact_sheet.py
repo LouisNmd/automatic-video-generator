@@ -74,7 +74,7 @@ def write_contact_sheet(output_dir: Path, script: Script, index: VisualsIndex, s
         parts.append(f"<p class='text'>{i}. {html.escape(scene.text)}</p>")
         parts.append(
             f"<p class='shot'><b>{html.escape(scene.beat)}</b> · {html.escape(scene.shot.camera)} · "
-            f"{html.escape(who)}<br>{html.escape(scene.shot.action)} — {html.escape(scene.shot.light)}</p>"
+            f"{html.escape(who)}<br>{html.escape(scene.shot.frame)} — {html.escape(scene.shot.light)}</p>"
         )
         parts.append(_badge(entry))
         if entry and entry.prompt:

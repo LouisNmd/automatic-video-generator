@@ -29,7 +29,7 @@ const detail: RunDetail = {
       index: 0,
       text: "Le roi mange.",
       beat: "hook",
-      shot: { action: "the king eats", camera: "static", light: "firelight", characters: ["roi"] },
+      shot: { frame: "the king eats", motion: "", action: "the king eats", camera: "static", light: "firelight", characters: ["roi"] },
       claims: [],
       image: { path: "visuals/scene_00.png", version: "b" },
       image_kind: "manual",

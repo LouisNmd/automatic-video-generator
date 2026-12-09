@@ -103,7 +103,11 @@ def test_generator_retries_with_the_problems(tmp_path: Path) -> None:
     data = ScriptGenerator(Settings(), llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
     assert "corrige" in llm.prompts[1]
-    assert data["scenes"] == EXAMPLE["scenes"]
+    # The example is in the previous format: the saved script is in the new one, its action becomes the frame.
+    assert [scene["shot"]["frame"] for scene in data["scenes"]] == [
+        scene["shot"]["action"] for scene in EXAMPLE["scenes"]
+    ]
+    assert all("action" not in scene["shot"] for scene in data["scenes"])
 
 
 def _report(script: dict[str, Any], verdict: str) -> FactCheckReport:

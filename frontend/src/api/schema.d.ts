@@ -1578,10 +1578,20 @@ export interface components {
             /** Characters */
             characters?: string[];
             /**
+             * Frame
+             * @default
+             */
+            frame: string;
+            /**
              * Light
              * @default
              */
             light: string;
+            /**
+             * Motion
+             * @default
+             */
+            motion: string;
         };
         /** SourceView */
         SourceView: {

@@ -108,7 +108,12 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             scene["text"] = change.text.strip()
         if change.shot is not None:
             shot = scene.setdefault("shot", {})
-            shot.update(change.shot.model_dump(exclude_none=True))
+            update = change.shot.model_dump(exclude_none=True)
+            if "action" in update:
+                # L'éditeur envoie encore « action » pour l'image de départ : elle est écrite dans « frame ».
+                update["frame"] = update.pop("action")
+                shot.pop("action", None)
+            shot.update(update)
         if change.image_prompt is not None:
             scene["image_prompt"] = change.image_prompt.strip() or None
         if change.motion_prompt is not None:

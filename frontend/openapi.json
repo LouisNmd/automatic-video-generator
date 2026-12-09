@@ -2225,9 +2225,19 @@
             "title": "Characters",
             "type": "array"
           },
+          "frame": {
+            "default": "",
+            "title": "Frame",
+            "type": "string"
+          },
           "light": {
             "default": "",
             "title": "Light",
+            "type": "string"
+          },
+          "motion": {
+            "default": "",
+            "title": "Motion",
             "type": "string"
           }
         },
