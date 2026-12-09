@@ -153,6 +153,64 @@ class ClipSelection(BaseModel):
     scenes: list[int] | None = None
 
 
+class ClipModelView(BaseModel):
+    """One animation model of the catalogue, with whether its key is set."""
+
+    id: str
+    label: str
+    provider: str
+    min_duration: int
+    max_duration: int
+    price_per_second: float
+    pricing_source: str
+    pricing_date: str
+    #: Name of the key the model needs (WAVESPEED_API_KEY, or SAND_API_KEY for Sand AI).
+    key: str
+    key_set: bool
+    #: True for the model used when no model is chosen (``clips.model``).
+    default: bool
+
+
+class DefaultClipModel(BaseModel):
+    model: str
+
+
+def _model_key(provider: str) -> str:
+    return "SAND_API_KEY" if provider == "sandai" else "WAVESPEED_API_KEY"
+
+
+def _check_clip_key(settings: Settings, model_id: str | None) -> None:
+    """Refuses a paid animation whose provider has no key, before any task is started (French message)."""
+    from ..clip_models import get_model
+
+    model = get_model(settings, model_id)
+    key = _model_key(model.provider)
+    if not keystore.get_key(key):
+        raise HTTPException(422, f"Clé {key} manquante pour {model.label} : ajoutez-la dans Réglages > Clés.")
+
+
+def _clip_model_views(settings: Settings) -> list[ClipModelView]:
+    from ..clip_models import catalog
+
+    status = keystore.key_status()
+    return [
+        ClipModelView(
+            id=model.id,
+            label=model.label,
+            provider=model.provider,
+            min_duration=model.min_duration,
+            max_duration=model.max_duration,
+            price_per_second=model.price_per_second,
+            pricing_source=model.pricing_source,
+            pricing_date=model.pricing_date,
+            key=_model_key(model.provider),
+            key_set=status.get(_model_key(model.provider), False),
+            default=model.id == settings.clips.model,
+        )
+        for model in catalog(settings).values()
+    ]
+
+
 class PublishRequest(BaseModel):
     platforms: list[Literal["youtube", "tiktok", "instagram"]]
     #: Publish again on platforms where the video already is.
@@ -484,10 +542,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         action: Literal["resume", "regenerate", "animate", "assemble"] = "resume",
         step: str | None = None,
         scenes: str | None = None,
+        model: str | None = None,
     ) -> Plan:
         chosen = [int(n) for n in scenes.split(",") if n.strip().isdigit()] if scenes else None
         try:
-            return plan_run(_run(run), _settings(), action, step, chosen)
+            return plan_run(_run(run), _settings(), action, step, chosen, model)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
@@ -495,10 +554,13 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def run_job(run: str, body: RunAction) -> Response | JobView:
         run_dir = _run(run)
         _busy(run, run_dir)
+        settings = _settings()
         try:
-            plan = plan_run(run_dir, _settings(), body.action, body.step, body.scenes, body.model)
+            plan = plan_run(run_dir, settings, body.action, body.step, body.scenes, body.model)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+        if any(item.step == "clips" for item in plan.items):
+            _check_clip_key(settings, body.model)
         if (plan.paid or body.accept_factcheck) and not body.confirmed:
             return _needs_confirmation(plan)
         return _start(action_args(body, run_dir), action_label(body), run, run_dir)
@@ -595,6 +657,20 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return plan_run(run_dir, _settings(), "animate")
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+
+    @app.get("/api/clips/models", response_model=list[ClipModelView])
+    def clip_models() -> list[ClipModelView]:
+        return _clip_model_views(_settings())
+
+    @app.put("/api/clips/default-model", response_model=SettingsState)
+    def set_default_clip_model(body: DefaultClipModel) -> SettingsState:
+        from ..clip_models import get_model
+
+        try:
+            get_model(_settings(), body.model)  # refuses an unknown id, with the choices
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return _merge_settings({"clips.model": body.model})
 
     @app.delete("/api/runs/{run}/images/cast/{name}", response_model=Plan)
     def redraw_character(run: str, name: str, confirmed: bool = False) -> Response | Plan:

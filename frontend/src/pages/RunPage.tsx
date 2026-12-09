@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, json, mediaUrl, type JobView, type Plan, type RunDetail, type SceneView, type ScriptSaved } from "../api/client";
+import {
+  api,
+  json,
+  mediaUrl,
+  type ClipModelView,
+  type JobView,
+  type Plan,
+  type RunDetail,
+  type SceneView,
+  type ScriptSaved,
+} from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { ImageDrop, LookEditor, PostEditor, SavedNotice, SceneEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
@@ -130,6 +140,19 @@ interface RunActionBody {
   step?: "script" | "factcheck" | "voice" | "visuals" | "captions" | "clips";
   scenes?: number[];
   accept_factcheck?: boolean;
+  /** Animation model of the clips (``/api/clips/models``); the default one when absent. */
+  model?: string;
+}
+
+/** Price of a model, in the French notation used everywhere else ("0,1413 $/s"). */
+function modelPrice(model: ClipModelView): string {
+  return `${model.price_per_second.toFixed(4).replace(".", ",")} $/s`;
+}
+
+/** The animation model chosen in the panel, and the labels of the models that made the clips. */
+interface Animation {
+  model: ClipModelView | undefined;
+  label: (id: string) => string;
 }
 
 interface SceneActions {
@@ -153,12 +176,14 @@ function SceneCard({
   onPlay,
   actions,
   select,
+  animation,
 }: {
   run: string;
   scene: SceneView;
   onPlay: (t: number) => void;
   actions?: SceneActions;
   select?: SceneSelect;
+  animation?: Animation;
 }) {
   const clip = scene.clip;
   const [editing, setEditing] = useState(false);
@@ -227,8 +252,27 @@ function SceneCard({
           <span className={`pill clip-${clip?.status}`}>{CLIP_STATUS[clip?.status ?? "missing"]}</span>
           {clip?.duration ? ` ${clip.duration.toFixed(1)} s` : ""}
           {clip?.task_id && clip.status === "pending" ? <span className="muted"> tâche {clip.task_id}</span> : null}
+          {clip?.model ? <span className="muted"> · fait avec {animation?.label(clip.model) ?? clip.model}</span> : null}
         </p>
         {clip?.media ? <video className="clip" src={mediaUrl(run, clip.media)} controls muted preload="none" /> : null}
+        {clip?.media && clip.model && animation?.model && clip.model !== animation.model.id && actions ? (
+          <p className="small">
+            <span className="warn">déjà animée avec {animation.label(clip.model)}, conservée</span>{" "}
+            <button
+              className="small"
+              disabled={actions.busy || !animation.model.key_set}
+              onClick={() =>
+                actions.run(
+                  { action: "regenerate", step: "clips", scenes: [scene.index], model: animation.model?.id },
+                  `Refaire le clip de la scène ${scene.index} avec ${animation.model?.label}`,
+                  "Un nouveau clip est payé, l'ancien reste sur le disque.",
+                )
+              }
+            >
+              Refaire avec {animation.model.label}
+            </button>
+          </p>
+        ) : null}
         {actions && !editing ? (
           <div className="actions scene-actions">
             <button disabled={actions.busy} onClick={() => setEditing(true)}>
@@ -244,7 +288,12 @@ function SceneCard({
             </button>
             <button
               disabled={actions.busy}
-              onClick={() => actions.run({ action: "regenerate", step: "clips", scenes: [scene.index] }, `Refaire le clip de la scène ${scene.index}`)}
+              onClick={() =>
+                actions.run(
+                  { action: "regenerate", step: "clips", scenes: [scene.index], model: animation?.model?.id },
+                  `Refaire le clip de la scène ${scene.index}`,
+                )
+              }
             >
               Refaire le clip
             </button>
@@ -293,6 +342,38 @@ export function RunPage({ id }: { id: string }) {
   const [jobRunning, setJobRunning] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const ask = useConfirm();
+  const [models, setModels] = useState<ClipModelView[]>([]);
+  const [pickedModel, setPickedModel] = useState<string | null>(null);
+  const [plans, setPlans] = useState<{ key: string; plan: Plan | null } | null>(null);
+
+  const loadModels = useCallback(
+    () =>
+      api<ClipModelView[]>("/api/clips/models").then(
+        (list) => setModels(Array.isArray(list) ? list : []),
+        () => setModels([]),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    void loadModels();
+  }, [loadModels]);
+
+  // The animation model: the one picked in the panel, else the default one (clips.model).
+  const model = models.find((m) => m.id === (pickedModel ?? models.find((m) => m.default)?.id));
+  const modelId = model?.id ?? null;
+
+  // What "Animer" would pay with this model for the current selection (the server's plan; clips already made are kept).
+  const planKey = `${modelId}|${detail?.version ?? ""}`;
+  useEffect(() => {
+    if (!modelId || !detail) return;
+    const key = `${modelId}|${detail.version}`;
+    api<Plan>(`/api/runs/${encodeURIComponent(id)}/plan?action=animate&model=${encodeURIComponent(modelId)}`).then(
+      (p) => setPlans({ key, plan: p }),
+      () => setPlans({ key, plan: null }),
+    );
+  }, [id, modelId, detail]);
+  const plan = plans && plans.key === planKey ? plans.plan : null;
 
   const load = useCallback(
     () =>
@@ -343,6 +424,8 @@ export function RunPage({ id }: { id: string }) {
   const noClip = scenesList.filter((s) => s.clip?.status === "missing").map((s) => s.index);
   const pendingScenes = scenesList.filter((s) => s.clip?.status === "pending").map((s) => s.index);
   const sceneWord = (n: number) => `${n} scène${n > 1 ? "s" : ""}`;
+  const animation: Animation = { model, label: (id) => models.find((m) => m.id === id)?.label ?? id };
+
 
   /** Saves the selection (null = every scene). A scene whose clip is running stays selected. */
   const selectScenes = async (scenes: number[] | null) => {
@@ -361,6 +444,19 @@ export function RunPage({ id }: { id: string }) {
     if (checked) current.add(index);
     else current.delete(index);
     void selectScenes(current.size === scenesList.length ? null : [...current]);
+  };
+
+  /** Makes the picked model the default one (``clips.model`` in the app's settings). Nothing is paid. */
+  const setDefaultModel = async () => {
+    if (!model) return;
+    setActionError(null);
+    try {
+      await api("/api/clips/default-model", json("PUT", { model: model.id }));
+      setPickedModel(null);
+      await loadModels();
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
   };
 
   const runAction = async (body: RunActionBody, title: string, warning?: string) => {
@@ -433,8 +529,8 @@ export function RunPage({ id }: { id: string }) {
             Reprendre
           </button>
           <button
-            disabled={busy || chosen.length === 0}
-            onClick={() => runAction({ action: "animate" }, `Animer ${sceneWord(chosen.length)}`)}
+            disabled={busy || chosen.length === 0 || !model?.key_set}
+            onClick={() => runAction({ action: "animate", model: model?.id }, `Animer ${sceneWord(chosen.length)}`)}
           >
             Animer {sceneWord(chosen.length)}
           </button>
@@ -604,6 +700,30 @@ export function RunPage({ id }: { id: string }) {
 
       <section className="card selection-bar">
         <div className="actions">
+          <label>
+            Modèle d'animation{" "}
+            <select value={model?.id ?? ""} disabled={busy || models.length === 0} onChange={(e) => setPickedModel(e.target.value)}>
+              {models.map((m) => (
+                <option key={m.id} value={m.id} disabled={!m.key_set}>
+                  {m.label} · {m.provider === "sandai" ? "Sand AI" : "WaveSpeedAI"} · {modelPrice(m)} · {m.min_duration}–{m.max_duration} s
+                  {m.key_set ? "" : " · clé manquante"}
+                  {m.default ? " · par défaut" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          {model && model.key_set && !model.default ? (
+            <button className="small" disabled={busy} onClick={() => void setDefaultModel()}>
+              Utiliser ce modèle par défaut
+            </button>
+          ) : null}
+        </div>
+        {model && !model.key_set ? (
+          <p className="small warn">
+            Clé {model.key} manquante pour {model.label} : <a href="#/reglages">ajoutez-la dans Réglages &gt; Clés</a>. Animer est désactivé.
+          </p>
+        ) : null}
+        <div className="actions">
           <span>
             Animées : <strong>{sceneWord(chosen.length)} sur {scenesList.length}</strong>
           </span>
@@ -617,7 +737,11 @@ export function RunPage({ id }: { id: string }) {
             Seulement les scènes sans clip
           </button>
         </div>
-        {detail.clips_estimate ? (
+        {plan ? (
+          <p className="small muted">
+            Sélection avec {model?.label} : ≈ {formatUsd(plan.usd_high)} (les clips déjà faits sont gardés, non refaits).
+          </p>
+        ) : detail.clips_estimate ? (
           <p className="small muted">
             Sélection : {detail.clips_estimate.seconds} s de clip, ≈ {formatUsd(detail.clips_estimate.dollars)} (clips déjà faits compris).
           </p>
@@ -634,6 +758,7 @@ export function RunPage({ id }: { id: string }) {
               scene={scene}
               onPlay={play}
               actions={sceneActions}
+              animation={animation}
               select={{
                 checked: scene.selected,
                 disabled: busy || scene.clip?.status === "pending",

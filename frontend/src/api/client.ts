@@ -21,6 +21,7 @@ export type PublishPreview = Schemas["PublishPreview"];
 export type VoiceInfo = Schemas["VoiceInfo"];
 export type SettingsForm = Schemas["SettingsForm"];
 export type SceneView = Schemas["SceneView"];
+export type ClipModelView = Schemas["ClipModelView"];
 export type Media = Schemas["Media"];
 export type CostEntry = Schemas["CostEntry"];
 

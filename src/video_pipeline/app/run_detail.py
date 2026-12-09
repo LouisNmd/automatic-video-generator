@@ -61,6 +61,8 @@ class ClipView(BaseModel):
     requested: int | None = None
     task_id: str | None = None
     provider: str | None = None
+    #: Id of the animation model that made the clip (``clip_models``). Clips made before the catalogue were MAGI-2.
+    model: str | None = None
 
 
 class SceneView(BaseModel):
@@ -297,6 +299,7 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
             requested=clip_entry.get("requested") or None,
             task_id=clip_entry.get("task_id") or None,
             provider=clip_entry.get("provider") if clip_entry.get("task_id") else None,
+            model=clip_entry.get("model") or ("magi-2" if clip_entry and clip_file else None),
         )
         detail.scenes.append(scene)
     if script and any(scene.shot is None for scene in detail.scenes):

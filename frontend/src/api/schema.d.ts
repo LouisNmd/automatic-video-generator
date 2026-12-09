@@ -143,6 +143,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/default-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Default Clip Model */
+        put: operations["set_default_clip_model_api_clips_default_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clip Models */
+        get: operations["clip_models_api_clips_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/costs": {
         parameters: {
             query?: never;
@@ -824,6 +858,34 @@ export interface components {
             verdict_label: string;
         };
         /**
+         * ClipModelView
+         * @description One animation model of the catalogue, with whether its key is set.
+         */
+        ClipModelView: {
+            /** Default */
+            default: boolean;
+            /** Id */
+            id: string;
+            /** Key */
+            key: string;
+            /** Key Set */
+            key_set: boolean;
+            /** Label */
+            label: string;
+            /** Max Duration */
+            max_duration: number;
+            /** Min Duration */
+            min_duration: number;
+            /** Price Per Second */
+            price_per_second: number;
+            /** Pricing Date */
+            pricing_date: string;
+            /** Pricing Source */
+            pricing_source: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
          * ClipSelection
          * @description Scenes to animate from now on (``clips/index.json``); None = every scene.
          */
@@ -836,6 +898,8 @@ export interface components {
             /** Duration */
             duration?: number | null;
             media?: components["schemas"]["Media"] | null;
+            /** Model */
+            model?: string | null;
             /** Provider */
             provider?: string | null;
             /** Requested */
@@ -940,6 +1004,11 @@ export interface components {
             pricing_version: string;
             /** Usd To Eur */
             usd_to_eur: number;
+        };
+        /** DefaultClipModel */
+        DefaultClipModel: {
+            /** Model */
+            model: string;
         };
         /** FactcheckView */
         FactcheckView: {
@@ -1830,6 +1899,59 @@ export interface operations {
             };
         };
     };
+    set_default_clip_model_api_clips_default_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultClipModel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clip_models_api_clips_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipModelView"][];
+                };
+            };
+        };
+    };
     costs_api_costs_get: {
         parameters: {
             query?: {
@@ -2400,6 +2522,7 @@ export interface operations {
                 action?: "resume" | "regenerate" | "animate" | "assemble";
                 step?: string | null;
                 scenes?: string | null;
+                model?: string | null;
             };
             header?: never;
             path: {

@@ -300,6 +300,70 @@
         "title": "ClaimView",
         "type": "object"
       },
+      "ClipModelView": {
+        "description": "One animation model of the catalogue, with whether its key is set.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_duration": {
+            "title": "Max Duration",
+            "type": "integer"
+          },
+          "min_duration": {
+            "title": "Min Duration",
+            "type": "integer"
+          },
+          "price_per_second": {
+            "title": "Price Per Second",
+            "type": "number"
+          },
+          "pricing_date": {
+            "title": "Pricing Date",
+            "type": "string"
+          },
+          "pricing_source": {
+            "title": "Pricing Source",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "provider",
+          "min_duration",
+          "max_duration",
+          "price_per_second",
+          "pricing_source",
+          "pricing_date",
+          "key",
+          "key_set",
+          "default"
+        ],
+        "title": "ClipModelView",
+        "type": "object"
+      },
       "ClipSelection": {
         "description": "Scenes to animate from now on (``clips/index.json``); None = every scene.",
         "properties": {
@@ -343,6 +407,17 @@
                 "type": "null"
               }
             ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
           },
           "provider": {
             "anyOf": [
@@ -611,6 +686,19 @@
           "billing_links"
         ],
         "title": "CostsReport",
+        "type": "object"
+      },
+      "DefaultClipModel": {
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "DefaultClipModel",
         "type": "object"
       },
       "FactcheckView": {
@@ -2675,6 +2763,66 @@
         "summary": "Pick Workdir"
       }
     },
+    "/api/clips/default-model": {
+      "put": {
+        "operationId": "set_default_clip_model_api_clips_default_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultClipModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Clip Model"
+      }
+    },
+    "/api/clips/models": {
+      "get": {
+        "operationId": "clip_models_api_clips_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClipModelView"
+                  },
+                  "title": "Response Clip Models Api Clips Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Clip Models"
+      }
+    },
     "/api/costs": {
       "get": {
         "operationId": "costs_api_costs_get",
@@ -3635,6 +3783,22 @@
                 }
               ],
               "title": "Scenes"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
             }
           }
         ],

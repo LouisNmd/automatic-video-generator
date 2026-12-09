@@ -3,6 +3,7 @@
 ## Non publié
 
 - **L'app s'ouvre sous macOS 12 Monterey** (elle exigeait macOS 13 sans raison technique). Tous ses composants (Python python.org, paquets compilés, ffmpeg evermeet.cx) fonctionnent dès macOS 12 ou avant ; la construction échoue désormais si un binaire embarqué exige un macOS plus récent que celui annoncé. Le front vise le WebKit de Safari 15 (couleurs `color-mix()` remplacées par leurs équivalents `rgba()`). README : ouverture de l'app selon la version de macOS.
+- **Plusieurs modèles d'animation** : MAGI-2 (défaut), Kling 4.0, Wan 3.0, MiniMax H3 et Seedance 2.0 Mini, au choix à l'animation (`--model` en CLI, liste déroulante dans l'app). Un clip déjà fait est gardé et réutilisé ; refaire une scène avec un autre modèle est explicite et payant. Prix relevés dans la doc WaveSpeedAI, à vérifier au premier clip de chaque modèle.
 
 ## 0.3.0 — décembre 2026
 

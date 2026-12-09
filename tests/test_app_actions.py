@@ -77,6 +77,7 @@ def test_a_double_click_never_starts_two_paid_tasks(app: tuple[TestClient, AppCo
     http, ctx, workdir = app
     run = full_run(workdir / "output")
     http.put("/api/settings", json={"values": {"use_elevenlabs": False, "factcheck": {"enabled": False}}})
+    http.put("/api/keys/WAVESPEED_API_KEY", json={"value": "ws"})
 
     unconfirmed = http.post(f"/api/runs/{run.name}/jobs", json={"action": "animate"})
     assert unconfirmed.status_code == 409 and unconfirmed.json()["plan"]["paid"]
@@ -264,3 +265,54 @@ def test_clip_selection_refuses_unknown_scenes(app: tuple[TestClient, AppContext
     http, _, workdir = app
     run = full_run(workdir / "output")
     assert http.put(f"/api/runs/{run.name}/clips/selection", json={"scenes": [99]}).status_code == 422
+
+
+def test_clip_models_show_their_key_state_and_the_default(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, _ = app
+    models = {m["id"]: m for m in http.get("/api/clips/models").json()}
+    assert list(models) == ["magi-2", "kling-v4.0", "wan-3.0", "minimax-h3", "seedance-2.0-mini"]
+    assert models["magi-2"]["default"] and not models["kling-v4.0"]["default"]
+    assert all(m["key"] == "WAVESPEED_API_KEY" and not m["key_set"] for m in models.values())
+    assert models["kling-v4.0"]["price_per_second"] == 0.1413 and models["kling-v4.0"]["pricing_date"] == "2026-12-09"
+
+    http.put("/api/keys/WAVESPEED_API_KEY", json={"value": "ws"})
+    assert all(m["key_set"] for m in http.get("/api/clips/models").json())
+
+
+def test_paid_animation_with_a_model_without_key_is_refused_before_confirmation(
+    app: tuple[TestClient, AppContext, Path],
+) -> None:
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    refused = http.post(f"/api/runs/{run.name}/jobs", json={"action": "animate", "model": "kling-v4.0"})
+    assert refused.status_code == 422
+    assert "WAVESPEED_API_KEY manquante pour Kling 4.0" in refused.json()["detail"]
+    assert ctx.jobs.running() == []
+
+
+def test_the_chosen_model_reaches_the_worker_and_the_default_can_change(
+    app: tuple[TestClient, AppContext, Path],
+) -> None:
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    http.put("/api/keys/WAVESPEED_API_KEY", json={"value": "ws"})
+    job = http.post(
+        f"/api/runs/{run.name}/jobs", json={"action": "animate", "model": "wan-3.0", "confirmed": True}
+    ).json()
+    assert job["command"][-2:] == ["--model", "wan-3.0"]
+    wait(ctx, job["id"])
+
+    assert http.put("/api/clips/default-model", json={"model": "nope"}).status_code == 422
+    saved = http.put("/api/clips/default-model", json={"model": "wan-3.0"})
+    assert saved.status_code == 200 and saved.json()["values"]["clips"]["model"] == "wan-3.0"
+    default = [m["id"] for m in http.get("/api/clips/models").json() if m["default"]]
+    assert default == ["wan-3.0"]
+
+
+def test_a_model_is_only_for_clips(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    response = http.post(
+        f"/api/runs/{run.name}/jobs", json={"action": "resume", "model": "kling-v4.0", "confirmed": True}
+    )
+    assert response.status_code == 422 and "clips" in response.json()["detail"]

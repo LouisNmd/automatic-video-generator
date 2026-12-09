@@ -52,6 +52,8 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 **Voix** (menu Voix) : recherche dans la bibliothèque ElevenLabs (voix masculines ou féminines, mot-clé, nombre) avec écoute de l'extrait de chaque voix, « Ajouter à mon compte », « Tester avec mes réglages » (extrait lu dans l'app, ~200 caractères facturés, confirmé), « Utiliser cette voix ». La voix par défaut (« Adam ») est américaine et sonne plat en français.
 
+**Animation** (page d'une vidéo, panneau « Modèle d'animation ») : choisissez le modèle (libellé, prix par seconde, durées acceptées). Un modèle sans clé est grisé, avec un lien vers Réglages › Clés. Le coût affiché suit le modèle choisi. Une scène déjà animée avec un autre modèle garde son clip ; « Refaire avec … » la refait explicitement (payant). « Utiliser ce modèle par défaut » écrit `clips.model`.
+
 **Réglages** (Réglages › Réglages du pipeline) : formulaire **généré depuis le modèle des réglages du moteur** (projet, Claude, vérification, voix, images, clips, sous-titres, montage, publication, tarifs), libellés en français, « Revenir aux valeurs par défaut » par section, import de la musique de fond (copiée dans le dossier de travail). Une valeur invalide est refusée avec un message en français. Changer un réglage de voix ou d'image refait les éléments concernés au prochain « Reprendre ».
 
 Au quotidien, **plus aucune commande `video-gen` n'est nécessaire** : le CLI décrit plus bas reste l'outil de développement et des agents.

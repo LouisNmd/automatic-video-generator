@@ -1,6 +1,6 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { RunDetail } from "../api/client";
+import type { ClipModelView, RunDetail } from "../api/client";
 import { pageFromHash } from "../App";
 import { ConfirmProvider } from "../components/Confirm";
 import { RunPage } from "./RunPage";
@@ -68,9 +68,29 @@ const detail: RunDetail = {
   problems: [],
 };
 
+const models: ClipModelView[] = [
+  { id: "magi-2", label: "MAGI-2", provider: "wavespeed", min_duration: 4, max_duration: 15, price_per_second: 0.08, pricing_source: "s", pricing_date: "2026-12-08", key: "WAVESPEED_API_KEY", key_set: true, default: true },
+  { id: "kling-v4.0", label: "Kling 4.0", provider: "wavespeed", min_duration: 3, max_duration: 30, price_per_second: 0.1413, pricing_source: "s", pricing_date: "2026-12-09", key: "WAVESPEED_API_KEY", key_set: false, default: false },
+  { id: "wan-3.0", label: "Wan 3.0", provider: "wavespeed", min_duration: 2, max_duration: 30, price_per_second: 0.09, pricing_source: "s", pricing_date: "2026-12-07", key: "WAVESPEED_API_KEY", key_set: true, default: false },
+];
+
+let currentDetail: RunDetail = detail;
+let currentModels: ClipModelView[] = models;
+
+const planFor = (model: string | null) => {
+  const usd = model === "wan-3.0" ? 0.3 : 0.5;
+  return { action: "animate", items: [{ step: "clips", label: `Clips ${model}`, count: 1, usd_low: usd, usd_high: usd }], usd_low: usd, usd_high: usd, notes: [], paid: true };
+};
+
 beforeEach(() => {
+  currentDetail = detail;
+  currentModels = models;
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-    if (String(url).startsWith("/api/jobs")) return new Response("[]", { status: 200 });
+    const target = new URL(String(url), "http://localhost");
+    if (target.pathname.startsWith("/api/jobs")) return new Response("[]", { status: 200 });
+    if (target.pathname === "/api/clips/models") return new Response(JSON.stringify(currentModels), { status: 200 });
+    if (target.pathname.endsWith("/plan"))
+      return new Response(JSON.stringify(planFor(target.searchParams.get("model"))), { status: 200 });
     if (init?.method === "POST")
       return new Response(
         JSON.stringify({
@@ -79,7 +99,7 @@ beforeEach(() => {
         }),
         { status: 409 },
       );
-    return new Response(JSON.stringify(detail), { status: 200 });
+    return new Response(JSON.stringify(currentDetail), { status: 200 });
   }) as typeof fetch;
   window.HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
   window.localStorage.clear();
@@ -152,4 +172,77 @@ test("\"Aucune\" keeps the scene whose clip is running selected, and starts noth
     expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ scenes: [0] });
   });
   expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).endsWith("/jobs"))).toBe(false);
+});
+
+test("the animation model: keyless models are disabled, the default is selected, and the cost follows the choice", async () => {
+  render(<RunPage id="20261208_roi" />);
+  const select = (await screen.findByLabelText(/Modèle d'animation/)) as HTMLSelectElement;
+  expect(select.value).toBe("magi-2");
+  const kling = within(select).getByRole("option", { name: /Kling 4.0/ }) as HTMLOptionElement;
+  expect(kling.disabled).toBe(true);
+  expect(kling.textContent).toContain("clé manquante");
+  expect(await screen.findByText(/Sélection avec MAGI-2 : ≈ 0,50 \$/)).toBeTruthy();
+
+  await userEvent.selectOptions(select, "wan-3.0");
+  expect(await screen.findByText(/Sélection avec Wan 3.0 : ≈ 0,30 \$/)).toBeTruthy();
+  const planCalls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map(([u]) => String(u));
+  expect(planCalls.some((u) => u.includes("/plan?action=animate&model=wan-3.0"))).toBe(true);
+});
+
+test("animating sends the chosen model; a missing key blocks it with a way to add it", async () => {
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  await userEvent.selectOptions(await screen.findByLabelText(/Modèle d'animation/), "wan-3.0");
+  await userEvent.click(await screen.findByRole("button", { name: "Animer 1 scène" }));
+  await waitFor(() => {
+    const post = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse((post?.[1] as RequestInit).body as string)).toMatchObject({ action: "animate", model: "wan-3.0", confirmed: false });
+  });
+
+  cleanup();
+  currentModels = models.map((m) => (m.default ? { ...m, key_set: false } : m));
+  render(<RunPage id="20261208_roi" />);
+  expect(await screen.findByText(/Clé WAVESPEED_API_KEY manquante pour MAGI-2/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "ajoutez-la dans Réglages > Clés" })).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Animer 1 scène" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("a clip made with another model shows it, is kept, and can be redone with the picked model on request", async () => {
+  currentDetail = {
+    ...detail,
+    scenes: [{ ...(detail.scenes ?? [])[0], clip: { media: { path: "clips/scene_00.mp4", version: "c" }, status: "done", duration: 4, requested: 4, task_id: null, provider: null, model: "magi-2" } }],
+  };
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  expect(await screen.findByText(/fait avec MAGI-2/)).toBeTruthy();
+  expect(screen.queryByText(/déjà animée avec/)).toBeNull(); // same model as the default: nothing to say
+
+  await userEvent.selectOptions(await screen.findByLabelText(/Modèle d'animation/), "wan-3.0");
+  expect(await screen.findByText(/déjà animée avec MAGI-2, conservée/)).toBeTruthy();
+  await userEvent.click(await screen.findByRole("button", { name: "Refaire avec Wan 3.0" }));
+  await waitFor(() => {
+    const post = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse((post?.[1] as RequestInit).body as string)).toMatchObject({
+      action: "regenerate",
+      step: "clips",
+      scenes: [0],
+      model: "wan-3.0",
+    });
+  });
+});
+
+test("the picked model can become the default, which writes clips.model in the settings", async () => {
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.selectOptions(await screen.findByLabelText(/Modèle d'animation/), "wan-3.0");
+  await userEvent.click(await screen.findByRole("button", { name: "Utiliser ce modèle par défaut" }));
+  await waitFor(() => {
+    const put = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([u, init]) => init?.method === "PUT" && String(u) === "/api/clips/default-model");
+    expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ model: "wan-3.0" });
+  });
 });

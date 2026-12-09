@@ -20,6 +20,8 @@ from typing import Any
 from .config import Settings
 
 #: What WaveSpeedAI charges for MAGI-2 is the same as Sand AI; kept in ``settings.clips`` for the price.
+#: Id of MAGI-2 in the catalogue, whatever ``clips.model`` says (it is the id of its clips in the cache).
+MAGI_ID = "magi-2"
 MAGI_SOURCE = "réglage clips.price_per_second (MAGI-2, 0,08 $/s, relevé le 8 décembre 2026)"
 
 
@@ -117,9 +119,9 @@ EXTRA_MODELS: tuple[ClipModel, ...] = (
 
 
 def catalog(settings: Settings) -> dict[str, ClipModel]:
-    """Every model that can be chosen, by id. The default model comes from the settings."""
-    default = ClipModel(
-        id=settings.clips.model,
+    """Every model that can be chosen, by id. MAGI-2 is always ``magi-2``; ``clips.model`` picks the default."""
+    magi = ClipModel(
+        id=MAGI_ID,
         label="MAGI-2",
         provider=settings.clips.provider.strip().lower(),
         path=settings.clips.wavespeed.model_path,
@@ -130,7 +132,7 @@ def catalog(settings: Settings) -> dict[str, ClipModel]:
         pricing_source=MAGI_SOURCE,
         pricing_date="2026-12-08",
     )
-    models = {default.id: default}
+    models = {magi.id: magi}
     for model in EXTRA_MODELS:
         models.setdefault(model.id, model)
     return models
