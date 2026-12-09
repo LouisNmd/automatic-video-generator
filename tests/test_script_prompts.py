@@ -95,3 +95,20 @@ def test_a_long_prompt_is_a_warning_not_a_refusal() -> None:
     check = check_script(raw, Settings())
     assert check.valid
     assert any("prompt d'image très long" in problem for problem in check.problems)
+
+
+def test_audio_tags_are_directions_not_words() -> None:
+    from video_pipeline.script_models import spoken_words, word_count
+
+    assert spoken_words("Le roi [sighs] mange [laughs].") == ["Le", "roi", "mange."]
+    script = _script()
+    script.scenes[0] = script.scenes[0].model_copy(update={"text": "Il part [pause] pour toujours."})
+    assert word_count(script) == sum(len(spoken_words(s.text)) for s in script.scenes)
+
+
+def test_setting_and_palette_are_patched_and_a_wrong_palette_is_refused() -> None:
+    raw = copy.deepcopy(EXAMPLE)
+    edited = apply_patch(raw, ScriptPatch(setting="  France, 1789 ", palette="cold"))
+    assert edited["setting"] == "France, 1789" and edited["palette"] == "cold"
+    check = check_script({**edited, "palette": "neon"}, Settings())
+    assert not check.valid

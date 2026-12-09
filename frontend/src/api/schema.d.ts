@@ -1339,12 +1339,16 @@ export interface components {
             locked: boolean;
             /** Missing */
             missing?: string[];
+            /** Palette */
+            palette?: string | null;
             /** Problems */
             problems?: string[];
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];
+            /** Setting */
+            setting?: string | null;
             /** Steps */
             steps?: {
                 [key: string]: components["schemas"]["StepSummary"];
@@ -1483,14 +1487,19 @@ export interface components {
             description?: string | null;
             /** Hashtags */
             hashtags?: string[] | null;
+            /** Palette */
+            palette?: string | null;
             /** Scenes */
             scenes?: components["schemas"]["ScenePatch"][];
+            /** Setting */
+            setting?: string | null;
             /** Title */
             title?: string | null;
         };
         /** ScriptSaved */
         ScriptSaved: {
             check: components["schemas"]["ScriptCheck"];
+            clip_plan?: components["schemas"]["Plan"] | null;
             plan: components["schemas"]["Plan"];
         };
         /**

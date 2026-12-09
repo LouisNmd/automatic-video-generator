@@ -48,13 +48,21 @@ function CheckResult({ check }: { check: ScriptCheck | null }) {
 export function SavedNotice({ saved }: { saved: ScriptSaved | null }) {
   if (!saved) return null;
   const items = saved.plan.items ?? [];
+  const clips = saved.clip_plan?.items ?? [];
   return (
-    <p className="small notice">
-      Enregistré.{" "}
-      {items.length
-        ? `Au prochain « Reprendre » : ${items.map((i) => i.label).join(" ; ")} (≈ ${formatUsd(saved.plan.usd_high)}).`
-        : "Rien de payant à refaire."}
-    </p>
+    <div className="small notice">
+      <p>
+        Enregistré.{" "}
+        {items.length
+          ? `Au prochain « Reprendre » : ${items.map((i) => i.label).join(" ; ")} (≈ ${formatUsd(saved.plan.usd_high)}).`
+          : "Rien de payant à refaire."}
+      </p>
+      {clips.length ? (
+        <p>
+          Clips à refaire à la prochaine animation : {clips.map((i) => i.label).join(" ; ")} (≈ {formatUsd(saved.clip_plan?.usd_high)}).
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -67,138 +75,6 @@ interface EditorProps<T> {
   disabled?: boolean;
 }
 
-/** Text and shot of one scene (the scene stays in place: no adding, removing or reordering). */
-/** What the editor starts from for a prompt: the one the user wrote, else the generated one. */
-function startOf(stored: string | null | undefined, generated: string | null | undefined): string {
-  return stored ?? generated ?? "";
-}
-
-export function SceneEditor({ run, value, castIds = [], onSaved, onCancel, disabled }: EditorProps<SceneView>) {
-  const [text, setText] = useState(value.text);
-  const [action, setAction] = useState(value.shot?.action ?? "");
-  const [camera, setCamera] = useState(value.shot?.camera ?? "static");
-  const [light, setLight] = useState(value.shot?.light ?? "");
-  const [characters, setCharacters] = useState<string[]>(value.shot?.characters ?? []);
-  const [imagePrompt, setImagePrompt] = useState(startOf(value.image_prompt, value.image_prompt_default));
-  const [motionPrompt, setMotionPrompt] = useState(startOf(value.motion_prompt, value.motion_prompt_default));
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const patch: ScriptPatch = {
-    scenes: [
-      {
-        index: value.index,
-        text,
-        shot: value.shot ? { action, camera: camera as never, light, characters } : null,
-        // A prompt is sent only when it changed; a prompt equal to the generated one gives the generated one back.
-        ...promptChange(imagePrompt, startOf(value.image_prompt, value.image_prompt_default), value.image_prompt_default, "image_prompt"),
-        ...promptChange(motionPrompt, startOf(value.motion_prompt, value.motion_prompt_default), value.motion_prompt_default, "motion_prompt"),
-      },
-    ],
-    cast: [],
-  };
-  /** Gives back the text the script had before the first app edit (this scene only). */
-  const restoreText = () => {
-    setError(null);
-    api<{ scenes?: { text?: string }[] }>(`/api/runs/${encodeURIComponent(run)}/script/original`).then(
-      (original) => {
-        const originalText = original.scenes?.[value.index]?.text;
-        if (originalText === undefined) setError("Pas de texte d'origine pour cette scène");
-        else {
-          setText(originalText);
-          setNotice("Texte d'origine rétabli : enregistrez pour le garder.");
-        }
-      },
-      (e: Error) => setError(e.message),
-    );
-  };
-  const check = useLiveCheck(run, patch);
-  const save = () =>
-    api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) => setError(e.message));
-  return (
-    <div className="editor">
-      <label>
-        Texte lu
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} />
-      </label>
-      <p className="small">
-        <button className="small" disabled={disabled} onClick={restoreText}>
-          Revenir au texte d'origine
-        </button>
-      </p>
-      {value.shot ? (
-        <>
-          <label>
-            Action (en anglais)
-            <textarea value={action} onChange={(e) => setAction(e.target.value)} rows={2} />
-          </label>
-          <div className="row">
-            <label>
-              Caméra
-              <select value={camera} onChange={(e) => setCamera(e.target.value)}>
-                {Object.entries(CAMERAS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Lumière
-              <input value={light} onChange={(e) => setLight(e.target.value)} />
-            </label>
-          </div>
-          <fieldset className="row">
-            <legend>Personnages présents</legend>
-            {castIds.map((id) => (
-              <label key={id}>
-                <input
-                  type="checkbox"
-                  checked={characters.includes(id)}
-                  onChange={() => setCharacters((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))}
-                />{" "}
-                {id}
-              </label>
-            ))}
-          </fieldset>
-        </>
-      ) : null}
-      <label>
-        Prompt de l'image clé (en anglais)
-        <textarea value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} rows={4} />
-      </label>
-      <label>
-        Prompt du mouvement du clip (en anglais)
-        <textarea value={motionPrompt} onChange={(e) => setMotionPrompt(e.target.value)} rows={3} />
-      </label>
-      <p className="small muted">
-        Les personnages du plan restent envoyés comme références : un prompt personnalisé ne change pas leur visage. Modifier le
-        prompt d'image redessine cette image et son clip ; le prompt de mouvement ne refait que le clip.
-      </p>
-      <p className="small">
-        <button
-          className="small"
-          disabled={disabled}
-          onClick={() => {
-            setImagePrompt(value.image_prompt_default ?? "");
-            setMotionPrompt(value.motion_prompt_default ?? "");
-          }}
-        >
-          Revenir aux prompts générés
-        </button>
-      </p>
-      <CheckResult check={check} />
-      {notice ? <p className="small muted">{notice}</p> : null}
-      {error ? <p className="error small">{error}</p> : null}
-      <div className="actions">
-        <button className="primary" onClick={save} disabled={disabled || check?.valid === false}>
-          Enregistrer
-        </button>
-        <button onClick={onCancel}>Annuler</button>
-      </div>
-    </div>
-  );
-}
-
 /** The prompt field of a scene patch: nothing when unchanged, "" to give back the generated prompt. */
 function promptChange(
   draft: string,
@@ -208,6 +84,249 @@ function promptChange(
 ): Partial<Record<"image_prompt" | "motion_prompt", string>> {
   if (draft === start) return {};
   return { [field]: draft === (generated ?? "") ? "" : draft };
+}
+
+/** Words the voice reads in a text: audio tags such as [sighs] are directions, not words. */
+export function spokenWords(text: string): string[] {
+  return text.replace(/\s*\[[^\]]*\]/g, "").split(/\s+/).filter(Boolean);
+}
+
+/** What the editor starts from for a prompt: the one the user wrote, else the generated one. */
+function startOf(stored: string | null | undefined, generated: string | null | undefined): string {
+  return stored ?? generated ?? "";
+}
+
+/** The fields of one scene the editor changes. */
+interface SceneDraft {
+  text: string;
+  action: string;
+  camera: string;
+  light: string;
+  characters: string[];
+  image: string;
+  motion: string;
+}
+
+const PALETTE_LABELS: Record<string, string> = {
+  warm: "chaude (pêche, ocre, orange brûlé)",
+  cold: "froide (neige, nuit, mer, une seule source chaude)",
+};
+
+/** Everything the texts of a run hold, edited together. */
+export interface TextsValue {
+  title: string;
+  description: string;
+  hashtags: string[];
+  setting: string;
+  palette: string;
+  scenes: SceneView[];
+}
+
+function draftOf(scene: SceneView): SceneDraft {
+  return {
+    text: scene.text,
+    action: scene.shot?.action ?? "",
+    camera: scene.shot?.camera ?? "static",
+    light: scene.shot?.light ?? "",
+    characters: scene.shot?.characters ?? [],
+    image: startOf(scene.image_prompt, scene.image_prompt_default),
+    motion: startOf(scene.motion_prompt, scene.motion_prompt_default),
+  };
+}
+
+/**
+ * Every text of a run in one view, saved with one click: title, publication, mood, and each scene's
+ * text, shot and prompts. The scenes stay in place: nothing is added, removed or reordered.
+ */
+export function TextsEditor({
+  run,
+  value,
+  castIds = [],
+  onSaved,
+  onCancel,
+  disabled,
+}: EditorProps<TextsValue>) {
+  const [title, setTitle] = useState(value.title);
+  const [description, setDescription] = useState(value.description);
+  const [hashtags, setHashtags] = useState(value.hashtags.join(" "));
+  const [setting, setSetting] = useState(value.setting);
+  const [palette, setPalette] = useState(value.palette || "warm");
+  const [scenes, setScenes] = useState<SceneDraft[]>(() => value.scenes.map(draftOf));
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const change = (i: number, changes: Partial<SceneDraft>) =>
+    setScenes((list) => list.map((draft, j) => (j === i ? { ...draft, ...changes } : draft)));
+
+  const patch: ScriptPatch = {
+    title,
+    description,
+    hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
+    setting,
+    palette,
+    scenes: value.scenes.map((scene, i) => {
+      const draft = scenes[i];
+      // A prompt is sent only when it changed; a prompt equal to the generated one gives the generated one back.
+      return {
+        index: scene.index,
+        text: draft.text,
+        shot: scene.shot ? { action: draft.action, camera: draft.camera as never, light: draft.light, characters: draft.characters } : null,
+        ...promptChange(draft.image, startOf(scene.image_prompt, scene.image_prompt_default), scene.image_prompt_default, "image_prompt"),
+        ...promptChange(draft.motion, startOf(scene.motion_prompt, scene.motion_prompt_default), scene.motion_prompt_default, "motion_prompt"),
+      };
+    }),
+    cast: [],
+  };
+  const check = useLiveCheck(run, patch);
+
+  /** Gives back the text the script had before the first app edit, for this scene only. */
+  const restoreText = (i: number) => {
+    setError(null);
+    api<{ scenes?: { text?: string }[] }>(`/api/runs/${encodeURIComponent(run)}/script/original`).then(
+      (original) => {
+        const originalText = original.scenes?.[value.scenes[i].index]?.text;
+        if (originalText === undefined) setError("Pas de texte d'origine pour cette scène");
+        else {
+          change(i, { text: originalText });
+          setNotice("Texte d'origine rétabli : enregistrez pour le garder.");
+        }
+      },
+      (e: Error) => setError(e.message),
+    );
+  };
+
+  const save = () =>
+    api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) => setError(e.message));
+
+  return (
+    <div className="editor texts">
+      <h4>Publication</h4>
+      <label>
+        Titre
+        <input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label>
+        Description
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+      </label>
+      <label>
+        Hashtags (séparés par des espaces)
+        <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} />
+      </label>
+
+      <h4>Ambiance</h4>
+      <label>
+        Époque et lieu (en anglais)
+        <input value={setting} onChange={(e) => setSetting(e.target.value)} />
+      </label>
+      <label>
+        Palette
+        <select value={palette} onChange={(e) => setPalette(e.target.value)}>
+          {Object.entries(PALETTE_LABELS).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <h4>Scènes</h4>
+      {value.scenes.map((scene, i) => {
+        const draft = scenes[i];
+        return (
+          <fieldset key={scene.index} className="scene-texts">
+            <legend>
+              Scène {scene.index} · {spokenWords(draft.text).length} mots
+            </legend>
+            <label>
+              Texte lu
+              <textarea value={draft.text} onChange={(e) => change(i, { text: e.target.value })} rows={2} />
+            </label>
+            <p className="small">
+              <button className="small" disabled={disabled} onClick={() => restoreText(i)}>
+                Revenir au texte d'origine
+              </button>
+            </p>
+            {scene.shot ? (
+              <>
+                <label>
+                  Action (en anglais)
+                  <textarea value={draft.action} onChange={(e) => change(i, { action: e.target.value })} rows={2} />
+                </label>
+                <div className="row">
+                  <label>
+                    Caméra
+                    <select value={draft.camera} onChange={(e) => change(i, { camera: e.target.value })}>
+                      {Object.entries(CAMERAS).map(([k, label]) => (
+                        <option key={k} value={k}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Lumière
+                    <input value={draft.light} onChange={(e) => change(i, { light: e.target.value })} />
+                  </label>
+                </div>
+                <fieldset className="row">
+                  <legend>Personnages présents</legend>
+                  {castIds.map((id) => (
+                    <label key={id}>
+                      <input
+                        type="checkbox"
+                        checked={draft.characters.includes(id)}
+                        onChange={() =>
+                          change(i, {
+                            characters: draft.characters.includes(id)
+                              ? draft.characters.filter((x) => x !== id)
+                              : [...draft.characters, id],
+                          })
+                        }
+                      />{" "}
+                      {id}
+                    </label>
+                  ))}
+                </fieldset>
+              </>
+            ) : null}
+            <label>
+              Prompt de l'image clé (en anglais)
+              <textarea value={draft.image} onChange={(e) => change(i, { image: e.target.value })} rows={4} />
+            </label>
+            <label>
+              Prompt du mouvement du clip (en anglais)
+              <textarea value={draft.motion} onChange={(e) => change(i, { motion: e.target.value })} rows={3} />
+            </label>
+            <p className="small">
+              <button
+                className="small"
+                disabled={disabled}
+                onClick={() =>
+                  change(i, { image: scene.image_prompt_default ?? "", motion: scene.motion_prompt_default ?? "" })
+                }
+              >
+                Revenir aux prompts générés
+              </button>
+            </p>
+          </fieldset>
+        );
+      })}
+      <p className="small muted">
+        Les personnages du plan restent envoyés comme références. Modifier un prompt d'image redessine cette image et son clip ;
+        un prompt de mouvement ne refait que le clip. Une modification du texte lu refait toute la voix.
+      </p>
+      <CheckResult check={check} />
+      {notice ? <p className="small muted">{notice}</p> : null}
+      {error ? <p className="error small">{error}</p> : null}
+      <div className="actions">
+        <button className="primary" onClick={save} disabled={disabled || check?.valid === false}>
+          Enregistrer les textes
+        </button>
+        <button onClick={onCancel}>Annuler</button>
+      </div>
+    </div>
+  );
 }
 
 export function LookEditor({ run, value, onSaved, onCancel, disabled }: EditorProps<CastView>) {
@@ -234,52 +353,6 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled }: EditorPr
   );
 }
 
-export function PostEditor({
-  run,
-  value,
-  onSaved,
-  onCancel,
-  disabled,
-}: EditorProps<{ title: string; description: string; hashtags: string[] }>) {
-  const [title, setTitle] = useState(value.title);
-  const [description, setDescription] = useState(value.description);
-  const [hashtags, setHashtags] = useState(value.hashtags.join(" "));
-  const [error, setError] = useState<string | null>(null);
-  const patch: ScriptPatch = {
-    title,
-    description,
-    hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
-    scenes: [],
-    cast: [],
-  };
-  const check = useLiveCheck(run, patch);
-  const save = () =>
-    api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) => setError(e.message));
-  return (
-    <div className="editor">
-      <label>
-        Titre
-        <input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label>
-        Description
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
-      </label>
-      <label>
-        Hashtags (séparés par des espaces)
-        <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} />
-      </label>
-      <CheckResult check={check} />
-      {error ? <p className="error small">{error}</p> : null}
-      <div className="actions">
-        <button className="primary" onClick={save} disabled={disabled}>
-          Enregistrer
-        </button>
-        <button onClick={onCancel}>Annuler</button>
-      </div>
-    </div>
-  );
-}
 
 /** Drop zone (and file picker) that replaces an image of the run; a hand-dropped image always wins. */
 export function ImageDrop({

@@ -107,8 +107,16 @@ class Script(BaseModel):
     hashtags: list[str] = Field(description="3 à 6 hashtags pertinents, sans le caractère #.")
 
 
+_AUDIO_TAG = re.compile(r"\s*\[[^\]]*\]")
+
+
+def spoken_words(text: str) -> list[str]:
+    """The words the voice reads: audio tags such as ``[sighs]`` are directions, not words."""
+    return _AUDIO_TAG.sub("", text).split()
+
+
 def word_count(script: Script) -> int:
-    return sum(len(scene.text.split()) for scene in script.scenes)
+    return sum(len(spoken_words(scene.text)) for scene in script.scenes)
 
 
 def estimated_duration(script: Script, settings: Settings) -> float:
@@ -150,7 +158,7 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
     problems += _cast_problems(script)
 
     for i, scene in enumerate(script.scenes):
-        words = len(scene.text.split())
+        words = len(spoken_words(scene.text))
         if not scene.text.strip():
             problems.append(f"scène {i} : texte vide")
         elif words > project.max_scene_words:
@@ -167,10 +175,9 @@ def validate_script(script: Script, settings: Settings) -> list[str]:
 
     if script.scenes:
         hook = first_sentence(script.scenes[0].text)
-        if len(hook.split()) > project.max_hook_words:
-            problems.append(
-                f"le hook (première phrase) fait {len(hook.split())} mots, maximum {project.max_hook_words}"
-            )
+        hook_words = len(spoken_words(hook))
+        if hook_words > project.max_hook_words:
+            problems.append(f"le hook (première phrase) fait {hook_words} mots, maximum {project.max_hook_words}")
         if _YEAR.search(hook):
             problems.append("le hook ne doit pas commencer par une date : ouvre sur l'image la plus étrange")
     return problems

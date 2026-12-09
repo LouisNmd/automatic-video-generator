@@ -93,6 +93,8 @@ beforeEach(() => {
     if (target.pathname === "/api/clips/models") return new Response(JSON.stringify(currentModels), { status: 200 });
     if (target.pathname.endsWith("/plan"))
       return new Response(JSON.stringify(planFor(target.searchParams.get("model"))), { status: 200 });
+    if (target.pathname.endsWith("/script/original"))
+      return new Response(JSON.stringify({ scenes: [{ text: "Texte d'origine." }] }), { status: 200 });
     if (init?.method === "PUT" && target.pathname.endsWith("/script"))
       return new Response(JSON.stringify({ check: { valid: true, problems: [], duration: null, error: null }, plan: planFor("magi-2") }), { status: 200 });
     if (init?.method === "POST")
@@ -251,27 +253,51 @@ test("the picked model can become the default, which writes clips.model in the s
   });
 });
 
-test("editing a scene starts from its generated prompts; only a changed prompt is sent", async () => {
+const scriptPut = () =>
+  (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
+    .filter(([u, init]) => init?.method === "PUT" && String(u).endsWith("/script"))
+    .map(([, init]) => JSON.parse((init as RequestInit).body as string))
+    .at(-1);
+
+test("the texts are edited together: a prompt is sent only when changed", async () => {
   render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
   const image = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
   expect(image.value).toBe("Generated image prompt.");
-  const scriptPut = () =>
-    (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
-      .filter(([u, init]) => init?.method === "PUT" && String(u).endsWith("/script"))
-      .map(([, init]) => JSON.parse((init as RequestInit).body as string).scenes[0])
-      .at(-1);
 
-  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
   await waitFor(() => expect(scriptPut()).toBeDefined());
-  expect(scriptPut()).not.toHaveProperty("image_prompt");
-  expect(scriptPut()).not.toHaveProperty("motion_prompt");
+  expect(scriptPut().scenes[0]).not.toHaveProperty("image_prompt");
+  expect(scriptPut().scenes[0]).not.toHaveProperty("motion_prompt");
+  expect(scriptPut().setting).toBe("");
 
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
   const edited = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
   await userEvent.clear(edited);
   await userEvent.type(edited, "A quiet study.");
-  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-  await waitFor(() => expect(scriptPut()?.image_prompt).toBe("A quiet study."));
-  expect(scriptPut()).not.toHaveProperty("motion_prompt");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
+  await waitFor(() => expect(scriptPut()?.scenes[0].image_prompt).toBe("A quiet study."));
+  expect(scriptPut().scenes[0]).not.toHaveProperty("motion_prompt");
+});
+
+test("the word count leaves out audio tags, and the mood (setting, palette) is saved with the texts", async () => {
+  currentDetail = { ...detail, scenes: [{ ...(detail.scenes ?? [])[0], text: "Le roi [sighs] mange [laughs]." }] };
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  expect(await screen.findByText("Scène 0 · 3 mots")).toBeTruthy();
+
+  await userEvent.type(screen.getByLabelText(/Époque et lieu/), "France, 1789");
+  await userEvent.selectOptions(screen.getByLabelText("Palette"), "cold");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
+  await waitFor(() => expect(scriptPut()?.setting).toBe("France, 1789"));
+  expect(scriptPut().palette).toBe("cold");
+});
+
+test("the text of one scene can be given back to the original script", async () => {
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Revenir au texte d'origine" }));
+  await waitFor(() => expect((screen.getByRole("textbox", { name: "Texte lu" }) as HTMLTextAreaElement).value).toBe("Texte d'origine."));
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
+  await waitFor(() => expect(scriptPut()?.scenes[0].text).toBe("Texte d'origine."));
 });
