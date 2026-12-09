@@ -23,7 +23,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
@@ -277,6 +277,8 @@ class ClipsConfig(BaseModel):
     model: str = "magi-2"
     sandai: SandAIConfig = Field(default_factory=SandAIConfig)
     wavespeed: WaveSpeedConfig = Field(default_factory=WaveSpeedConfig)
+    #: scene : the clip animates the scene's motion from its first frame; legacy : the previous small-movement prompt.
+    motion_style: Literal["scene", "legacy"] = "scene"
     #: Durations accepted by the model, in whole seconds.
     min_duration: int = 4
     max_duration: int = 30

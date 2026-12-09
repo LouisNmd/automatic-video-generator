@@ -121,24 +121,46 @@ CAMERA_MOTION = {
 }
 
 
-def motion_prompt(script: Script, scene: Scene) -> str:
+def motion_prompt(script: Script, scene: Scene, style: str = "scene") -> str:
     """Prompt of the animated clip of one scene: the text written by the user, else the generated one.
 
     The silence rule of the generated prompt is kept after a replacement: nobody speaks in a clip.
     """
     text = (scene.motion_prompt or "").strip()
     if not text:
-        return generated_motion_prompt(script, scene)
+        return generated_motion_prompt(script, scene, style)
     return f"{text} No speech, no lip-sync, no on-screen text, no logos, no watermark."
 
 
-def generated_motion_prompt(script: Script, scene: Scene) -> str:
-    """Prompt of the animated clip built from the shot, without the text written by the user.
+def generated_motion_prompt(script: Script, scene: Scene, style: str = "scene") -> str:
+    """Prompt of the animated clip built from the scene, without the text written by the user.
 
-    The style feels premium because shots barely move: held poses with small
-    motions, slow camera. The clip is silent and nobody speaks (the narration
-    is added in the edit).
+    ``style`` is ``clips.motion_style``. ``scene`` animates what ``shot.motion`` describes, from the first
+    frame. ``legacy``, or a scene without a motion (a script of the previous format), keeps the prompt that
+    only asks for small movements: the clips of those scripts are not made again.
     """
+    if style == "legacy" or not scene.shot.motion.strip():
+        return _legacy_motion_prompt(scene)
+    return _scene_motion_prompt(scene)
+
+
+def _scene_motion_prompt(scene: Scene) -> str:
+    """The whole scene: its action, played in one take, then a held pose."""
+    parts = [
+        "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, "
+        "flat painted background, same character design and palette.",
+        f"Starting from the first frame: {scene.shot.motion.rstrip('.')}.",
+        "Play the whole action in one continuous take, then end on a held pose.",
+        CAMERA_MOTION.get(scene.shot.camera, CAMERA_MOTION["static"]),
+        f"Light: {scene.shot.light.rstrip('.')}." if scene.shot.light.strip() else "",
+        "The characters keep the same faces and clothes for the whole shot, and no one enters or leaves the frame.",
+        "No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    ]
+    return " ".join(p for p in parts if p)
+
+
+def _legacy_motion_prompt(scene: Scene) -> str:
+    """Prompt of the previous format: the shot as a still, with small movements only."""
     parts = [
         "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, "
         "flat painted background, same character design and palette.",

@@ -86,6 +86,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "clips.max_duration": ("Durée maximale d'un clip (s)", ""),
     "clips.margin": ("Marge ajoutée à la scène (s)", ""),
     "clips.min_speed": ("Ralenti maximal", "0.8 = 80 % de la vitesse."),
+    "clips.motion_style": (
+        "Mouvement de l'animation",
+        "scene : la scène entière, depuis son image de départ ; legacy : ancien prompt de petits mouvements.",
+    ),
     "clips.max_workers": ("Clips générés en parallèle", ""),
     "clips.poll_interval": ("Intervalle de suivi (s)", ""),
     "clips.timeout_minutes": ("Attente maximale d'un clip (min)", "La tâche continue ; elle est reprise ensuite."),

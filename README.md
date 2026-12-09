@@ -181,7 +181,7 @@ Deux fournisseurs servent ce modèle au même prix (`clips.provider`) :
 - `wavespeed` (défaut) : [WaveSpeedAI](https://wavespeed.ai/models/sand-ai/magi-2/image-to-video). Créez une clé, faites une première recharge (la clé ne fonctionne pas avant), puis mettez-la dans `WAVESPEED_API_KEY`. L'image clé est d'abord envoyée sur le stockage de WaveSpeed (gratuit, effacé après 7 jours), puis son adresse sert de première image.
 - `sandai` : l'API de Sand AI, le créateur du modèle (`SAND_API_KEY`). Ses recharges n'étaient pas encore ouvertes en décembre 2026.
 
-Changer de fournisseur ne refait pas les clips déjà terminés ; une tâche encore en cours n'est reprise que chez le fournisseur qui l'a lancée. Le prompt d'animation est construit depuis le plan : même style que l'image, animation limitée (respiration, clignement, main, cheveux, tissu), mouvement de caméra du plan (`shot.camera`), pas de parole ni de texte.
+Changer de fournisseur ne refait pas les clips déjà terminés ; une tâche encore en cours n'est reprise que chez le fournisseur qui l'a lancée. Le prompt d'animation est construit depuis le plan : même style que l'image, puis l'action de toute la scène (`shot.motion`) jouée à partir de l'image de départ (`shot.frame`) en une seule prise, mouvement de caméra du plan (`shot.camera`), pas de parole ni de texte. Un script sans `motion` (format précédent) garde l'ancien prompt, à petits mouvements (respiration, clignement, main, cheveux, tissu). `clips.motion_style` (`scene` par défaut, `legacy` pour comparer) choisit l'un des deux ; changer de réglage refait les clips concernés seulement à la demande.
 
 ```bash
 video-gen animate output/<run>                      # générer les clips seuls, pour les regarder (clips/scene_03.mp4…)
