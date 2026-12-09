@@ -38,11 +38,10 @@ def _settings() -> Settings:
     return settings
 
 
-def test_catalogue_lists_the_default_model_first_then_the_extra_ones() -> None:
-    settings = _settings()
-    models = catalog(settings)
-    assert list(models) == [settings.clips.model, *(m.id for m in EXTRA_MODELS)]
-    assert models[settings.clips.model].label == "MAGI-2"
+def test_catalogue_lists_magi_first_then_the_extra_ones() -> None:
+    models = catalog(_settings())
+    assert list(models) == ["magi-2", *(m.id for m in EXTRA_MODELS)]
+    assert models["magi-2"].label == "MAGI-2"
     assert len({m.id for m in models.values()}) == len(models), "ids are unique"
 
 
@@ -61,7 +60,16 @@ def test_unknown_model_is_refused_with_the_choices() -> None:
 
 def test_no_model_means_the_default_one() -> None:
     settings = _settings()
-    assert get_model(settings).id == settings.clips.model
+    assert get_model(settings).id == settings.clips.model == "magi-2"
+
+
+def test_the_default_can_be_an_extra_model_without_changing_magi() -> None:
+    settings = _settings()
+    settings.clips.model = "kling-v4.0"
+    default = get_model(settings)
+    assert default.id == "kling-v4.0"
+    assert default.path == "kwaivgi/kling-v4.0/image-to-video", "the Kling endpoint, not MAGI-2's"
+    assert catalog(settings)["magi-2"].path == "sand-ai/magi-2/image-to-video"
 
 
 @pytest.mark.parametrize("model", EXTRA_MODELS, ids=lambda m: m.id)
