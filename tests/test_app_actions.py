@@ -152,16 +152,16 @@ def test_script_corrections_are_validated_and_written_atomically(app: tuple[Test
         json={
             "title": "Nouveau titre 👑",
             "hashtags": ["#histoire", " roi "],
-            "scenes": [{"index": 2, "shot": {"action": "the king cries", "camera": "slow_push_in"}}],
+            "scenes": [{"index": 2, "shot": {"frame": "the king cries", "motion": "", "camera": "slow_push_in"}}],
             "cast": [{"id": "roi", "look": "young king, blue cloak"}],
         },
     )
     assert saved.status_code == 200
     after = json.loads((run / rs.SCRIPT).read_text())
     assert after["title"] == "Nouveau titre 👑" and after["hashtags"] == ["histoire", "roi"]
-    # « action » envoyé par l'éditeur est écrit dans « frame » ; l'ancienne clé disparaît du fichier.
+    # L'image de départ est écrite dans « frame », le mouvement dans « motion » ; l'ancienne clé disparaît.
     legacy = {k: v for k, v in before["scenes"][2]["shot"].items() if k != "action"}
-    assert after["scenes"][2]["shot"] == legacy | {"frame": "the king cries", "camera": "slow_push_in"}
+    assert after["scenes"][2]["shot"] == legacy | {"frame": "the king cries", "motion": "", "camera": "slow_push_in"}
     assert "action" not in after["scenes"][2]["shot"]
     assert after["cast"][0]["look"] == "young king, blue cloak" and after["scenes"][0] == before["scenes"][0]
     assert not list(run.glob(".script.json.*.tmp")), "no temporary file left"

@@ -29,7 +29,7 @@ const detail: RunDetail = {
       index: 0,
       text: "Le roi mange.",
       beat: "hook",
-      shot: { frame: "the king eats", motion: "", action: "the king eats", camera: "static", light: "firelight", characters: ["roi"] },
+      shot: { frame: "the king eats", motion: "", camera: "static", light: "firelight", characters: ["roi"] },
       claims: [],
       image: { path: "visuals/scene_00.png", version: "b" },
       image_kind: "manual",
@@ -300,4 +300,20 @@ test("the text of one scene can be given back to the original script", async () 
   await waitFor(() => expect((screen.getByRole("textbox", { name: "Texte lu" }) as HTMLTextAreaElement).value).toBe("Texte d'origine."));
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
   await waitFor(() => expect(scriptPut()?.scenes[0].text).toBe("Texte d'origine."));
+});
+
+test("the image and the animation of a scene are two blocks: an animation edit sends only the motion", async () => {
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  expect(await screen.findByText("1. Image de départ")).toBeTruthy();
+  expect(screen.getByText("2. Animation")).toBeTruthy();
+  expect(await screen.findByText(/0,0800 \$\/s, à l'animation/)).toBeTruthy();
+  expect(screen.getAllByText(/Pas de mouvement écrit/).length).toBeGreaterThan(0);
+
+  const motion = screen.getByLabelText(/de l'image de départ à la pose finale/) as HTMLTextAreaElement;
+  await userEvent.type(motion, "The king eats slowly.");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
+  await waitFor(() => expect(scriptPut()?.scenes[0].shot?.motion).toBe("The king eats slowly."));
+  expect(scriptPut().scenes[0].shot?.frame).toBe("the king eats");
+  expect(scriptPut().scenes[0]).not.toHaveProperty("image_prompt");
 });

@@ -99,12 +99,17 @@ function startOf(stored: string | null | undefined, generated: string | null | u
 /** The fields of one scene the editor changes. */
 interface SceneDraft {
   text: string;
-  action: string;
+  /** Image de départ : ce que l'on voit à la première image. */
+  frame: string;
+  /** Animation : ce qui se passe pendant la scène. */
+  shotMotion: string;
   camera: string;
   light: string;
   characters: string[];
-  image: string;
-  motion: string;
+  /** Prompt complet de l'image clé (replié dans l'éditeur). */
+  imagePrompt: string;
+  /** Prompt complet de l'animation (replié dans l'éditeur). */
+  motionPrompt: string;
 }
 
 const PALETTE_LABELS: Record<string, string> = {
@@ -125,12 +130,13 @@ export interface TextsValue {
 function draftOf(scene: SceneView): SceneDraft {
   return {
     text: scene.text,
-    action: scene.shot?.action ?? "",
+    frame: scene.shot?.frame ?? "",
+    shotMotion: scene.shot?.motion ?? "",
     camera: scene.shot?.camera ?? "static",
     light: scene.shot?.light ?? "",
     characters: scene.shot?.characters ?? [],
-    image: startOf(scene.image_prompt, scene.image_prompt_default),
-    motion: startOf(scene.motion_prompt, scene.motion_prompt_default),
+    imagePrompt: startOf(scene.image_prompt, scene.image_prompt_default),
+    motionPrompt: startOf(scene.motion_prompt, scene.motion_prompt_default),
   };
 }
 
@@ -142,10 +148,14 @@ export function TextsEditor({
   run,
   value,
   castIds = [],
+  clipPrice,
   onSaved,
   onCancel,
   disabled,
-}: EditorProps<TextsValue>) {
+}: EditorProps<TextsValue> & {
+  /** Price of the animation model per second, as shown ("0,0800 $/s"); empty when unknown. */
+  clipPrice?: string;
+}) {
   const [title, setTitle] = useState(value.title);
   const [description, setDescription] = useState(value.description);
   const [hashtags, setHashtags] = useState(value.hashtags.join(" "));
@@ -170,9 +180,17 @@ export function TextsEditor({
       return {
         index: scene.index,
         text: draft.text,
-        shot: scene.shot ? { action: draft.action, camera: draft.camera as never, light: draft.light, characters: draft.characters } : null,
-        ...promptChange(draft.image, startOf(scene.image_prompt, scene.image_prompt_default), scene.image_prompt_default, "image_prompt"),
-        ...promptChange(draft.motion, startOf(scene.motion_prompt, scene.motion_prompt_default), scene.motion_prompt_default, "motion_prompt"),
+        shot: scene.shot
+          ? {
+              frame: draft.frame,
+              motion: draft.shotMotion,
+              camera: draft.camera as never,
+              light: draft.light,
+              characters: draft.characters,
+            }
+          : null,
+        ...promptChange(draft.imagePrompt, startOf(scene.image_prompt, scene.image_prompt_default), scene.image_prompt_default, "image_prompt"),
+        ...promptChange(draft.motionPrompt, startOf(scene.motion_prompt, scene.motion_prompt_default), scene.motion_prompt_default, "motion_prompt"),
       };
     }),
     cast: [],
@@ -247,63 +265,90 @@ export function TextsEditor({
                 Revenir au texte d'origine
               </button>
             </p>
-            {scene.shot ? (
-              <>
-                <label>
-                  Action (en anglais)
-                  <textarea value={draft.action} onChange={(e) => change(i, { action: e.target.value })} rows={2} />
-                </label>
-                <div className="row">
+            <fieldset className="shot-block">
+              <legend>1. Image de départ</legend>
+              {scene.shot ? (
+                <>
                   <label>
-                    Caméra
-                    <select value={draft.camera} onChange={(e) => change(i, { camera: e.target.value })}>
-                      {Object.entries(CAMERAS).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    Ce que l'on voit à la première image (en anglais)
+                    <textarea value={draft.frame} onChange={(e) => change(i, { frame: e.target.value })} rows={2} />
                   </label>
-                  <label>
-                    Lumière
-                    <input value={draft.light} onChange={(e) => change(i, { light: e.target.value })} />
-                  </label>
-                </div>
-                <fieldset className="row">
-                  <legend>Personnages présents</legend>
-                  {castIds.map((id) => (
-                    <label key={id}>
-                      <input
-                        type="checkbox"
-                        checked={draft.characters.includes(id)}
-                        onChange={() =>
-                          change(i, {
-                            characters: draft.characters.includes(id)
-                              ? draft.characters.filter((x) => x !== id)
-                              : [...draft.characters, id],
-                          })
-                        }
-                      />{" "}
-                      {id}
+                  <div className="row">
+                    <label>
+                      Caméra
+                      <select value={draft.camera} onChange={(e) => change(i, { camera: e.target.value })}>
+                        {Object.entries(CAMERAS).map(([k, label]) => (
+                          <option key={k} value={k}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
                     </label>
-                  ))}
-                </fieldset>
-              </>
-            ) : null}
-            <label>
-              Prompt de l'image clé (en anglais)
-              <textarea value={draft.image} onChange={(e) => change(i, { image: e.target.value })} rows={4} />
-            </label>
-            <label>
-              Prompt du mouvement du clip (en anglais)
-              <textarea value={draft.motion} onChange={(e) => change(i, { motion: e.target.value })} rows={3} />
-            </label>
+                    <label>
+                      Lumière
+                      <input value={draft.light} onChange={(e) => change(i, { light: e.target.value })} />
+                    </label>
+                  </div>
+                  <fieldset className="row">
+                    <legend>Personnages présents</legend>
+                    {castIds.map((id) => (
+                      <label key={id}>
+                        <input
+                          type="checkbox"
+                          checked={draft.characters.includes(id)}
+                          onChange={() =>
+                            change(i, {
+                              characters: draft.characters.includes(id)
+                                ? draft.characters.filter((x) => x !== id)
+                                : [...draft.characters, id],
+                            })
+                          }
+                        />{" "}
+                        {id}
+                      </label>
+                    ))}
+                  </fieldset>
+                </>
+              ) : null}
+              <p className="small muted">
+                Modifier l'image redessine l'image clé (payant) et refait son clip à l'animation.
+              </p>
+              <details>
+                <summary className="small">Prompt complet de l'image</summary>
+                <label>
+                  Prompt de l'image clé (en anglais)
+                  <textarea value={draft.imagePrompt} onChange={(e) => change(i, { imagePrompt: e.target.value })} rows={4} />
+                </label>
+              </details>
+            </fieldset>
+
+            <fieldset className="shot-block">
+              <legend>2. Animation</legend>
+              <label>
+                Ce qui se passe pendant la scène, de l'image de départ à la pose finale (en anglais)
+                <textarea value={draft.shotMotion} onChange={(e) => change(i, { shotMotion: e.target.value })} rows={3} />
+              </label>
+              {draft.shotMotion.trim() ? null : (
+                <p className="small">Pas de mouvement écrit : le clip garde l'ancien prompt à petits mouvements.</p>
+              )}
+              <p className="small muted">
+                Modifier l'animation ne refait que le clip{clipPrice ? ` (${clipPrice}, à l'animation)` : " (payant, à l'animation)"} ;
+                l'image reste.
+              </p>
+              <details>
+                <summary className="small">Prompt complet de l'animation</summary>
+                <label>
+                  Prompt du mouvement du clip (en anglais)
+                  <textarea value={draft.motionPrompt} onChange={(e) => change(i, { motionPrompt: e.target.value })} rows={3} />
+                </label>
+              </details>
+            </fieldset>
             <p className="small">
               <button
                 className="small"
                 disabled={disabled}
                 onClick={() =>
-                  change(i, { image: scene.image_prompt_default ?? "", motion: scene.motion_prompt_default ?? "" })
+                  change(i, { imagePrompt: scene.image_prompt_default ?? "", motionPrompt: scene.motion_prompt_default ?? "" })
                 }
               >
                 Revenir aux prompts générés
@@ -313,8 +358,8 @@ export function TextsEditor({
         );
       })}
       <p className="small muted">
-        Les personnages du plan restent envoyés comme références. Modifier un prompt d'image redessine cette image et son clip ;
-        un prompt de mouvement ne refait que le clip. Une modification du texte lu refait toute la voix.
+        Les personnages du plan restent envoyés comme références. Modifier l'image redessine l'image clé et son clip ;
+        modifier l'animation ne refait que le clip. Une modification du texte lu refait toute la voix.
       </p>
       <CheckResult check={check} />
       {notice ? <p className="small muted">{notice}</p> : null}

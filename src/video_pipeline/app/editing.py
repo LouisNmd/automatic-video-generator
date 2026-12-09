@@ -29,7 +29,8 @@ MAX_PROMPT_CHARS = 1500
 
 
 class ShotPatch(BaseModel):
-    action: str | None = None
+    frame: str | None = None
+    motion: str | None = None
     camera: Camera | None = None
     light: str | None = None
     characters: list[str] | None = None
@@ -109,10 +110,8 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
         if change.shot is not None:
             shot = scene.setdefault("shot", {})
             update = change.shot.model_dump(exclude_none=True)
-            if "action" in update:
-                # L'éditeur envoie encore « action » pour l'image de départ : elle est écrite dans « frame ».
-                update["frame"] = update.pop("action")
-                shot.pop("action", None)
+            if "frame" in update:
+                shot.pop("action", None)  # ancien champ d'un script de l'ancien format, remplacé par frame
             shot.update(update)
         if change.image_prompt is not None:
             scene["image_prompt"] = change.image_prompt.strip() or None

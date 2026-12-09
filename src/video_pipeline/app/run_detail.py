@@ -52,8 +52,6 @@ class Word(BaseModel):
 class ShotView(BaseModel):
     frame: str = ""
     motion: str = ""
-    #: Compatibilité avec l'éditeur actuel : égal à ``frame`` (retiré avec le bloc « Animation »).
-    action: str = ""
     camera: str = ""
     light: str = ""
     characters: list[str] = Field(default_factory=list)
@@ -65,7 +63,6 @@ def _shot_view(shot: dict[str, Any]) -> ShotView:
     return ShotView(
         frame=frame,
         motion=str(shot.get("motion") or ""),
-        action=frame,
         camera=str(shot.get("camera") or ""),
         light=str(shot.get("light") or ""),
         characters=[str(c) for c in shot.get("characters") or []],

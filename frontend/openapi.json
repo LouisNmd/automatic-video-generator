@@ -2148,17 +2148,6 @@
       },
       "ShotPatch": {
         "properties": {
-          "action": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Action"
-          },
           "camera": {
             "anyOf": [
               {
@@ -2191,6 +2180,17 @@
             ],
             "title": "Characters"
           },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
+          },
           "light": {
             "anyOf": [
               {
@@ -2201,6 +2201,17 @@
               }
             ],
             "title": "Light"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
           }
         },
         "title": "ShotPatch",
@@ -2208,11 +2219,6 @@
       },
       "ShotView": {
         "properties": {
-          "action": {
-            "default": "",
-            "title": "Action",
-            "type": "string"
-          },
           "camera": {
             "default": "",
             "title": "Camera",
