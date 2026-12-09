@@ -22,6 +22,8 @@ from .config import Settings
 #: What WaveSpeedAI charges for MAGI-2 is the same as Sand AI; kept in ``settings.clips`` for the price.
 #: Id of MAGI-2 in the catalogue, whatever ``clips.model`` says (it is the id of its clips in the cache).
 MAGI_ID = "magi-2"
+#: Image-to-video endpoint of MAGI-2 on WaveSpeedAI (the same path is used for every MAGI-2 clip).
+MAGI_PATH = "sand-ai/magi-2/image-to-video"
 MAGI_SOURCE = "réglage clips.price_per_second (MAGI-2, 0,08 $/s, relevé le 8 décembre 2026)"
 
 
@@ -124,7 +126,7 @@ def catalog(settings: Settings) -> dict[str, ClipModel]:
         id=MAGI_ID,
         label="MAGI-2",
         provider=settings.clips.provider.strip().lower(),
-        path=settings.clips.wavespeed.model_path,
+        path=MAGI_PATH,
         min_duration=settings.clips.min_duration,
         max_duration=settings.clips.max_duration,
         price_per_second=settings.clips.price_per_second,

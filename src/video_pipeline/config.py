@@ -259,8 +259,6 @@ class WaveSpeedConfig(BaseModel):
     """WaveSpeedAI, a reseller serving the same MAGI-2 at the same price (``WAVESPEED_API_KEY``)."""
 
     base_url: str = "https://api.wavespeed.ai/api/v3"
-    #: Image-to-video endpoint of the model (must match ``clips.model``).
-    model_path: str = "sand-ai/magi-2/image-to-video"
     #: Clip creations a minute. A new account ("Bronze") is allowed 5 a minute and 2 running at once;
     #: a top-up raises both. The third clip waits in WaveSpeed's queue, it is not refused.
     requests_per_minute: float = 5
@@ -272,7 +270,7 @@ class ClipsConfig(BaseModel):
     #: False: the key frames are shown as stills with a Ken Burns effect (no cost).
     enabled: bool = True
     #: "wavespeed" (WaveSpeedAI) or "sandai" (Sand AI directly). Same model, same price.
-    provider: str = "wavespeed"
+    provider: Literal["wavespeed", "sandai"] = "wavespeed"
     #: Name of the model, used in the credits and in the cache key of the clips.
     model: str = "magi-2"
     sandai: SandAIConfig = Field(default_factory=SandAIConfig)

@@ -1188,6 +1188,22 @@ export interface components {
             /** Path */
             path: string | null;
         };
+        /**
+         * PinRule
+         * @description The provider a model imposes.
+         *
+         *     While ``field`` is not one of ``allowed``, the provider field shows ``value`` with ``note`` and cannot be changed.
+         */
+        PinRule: {
+            /** Allowed */
+            allowed: string[];
+            /** Field */
+            field: string;
+            /** Note */
+            note: string;
+            /** Value */
+            value: string;
+        };
         /** Plan */
         Plan: {
             /** Action */
@@ -1537,6 +1553,12 @@ export interface components {
          * @description What the settings page needs: the schema, French labels, current and default values.
          */
         SettingsForm: {
+            /** Choices */
+            choices: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
             /** Defaults */
             defaults: {
                 [key: string]: unknown;
@@ -1554,12 +1576,20 @@ export interface components {
                     string
                 ];
             };
+            /** Pinned */
+            pinned: {
+                [key: string]: components["schemas"]["PinRule"];
+            };
             /** Sections */
             sections: {
                 [key: string]: [
                     string,
                     string
                 ];
+            };
+            /** Show When */
+            show_when: {
+                [key: string]: components["schemas"]["ShowCondition"][][];
             };
             /** Values */
             values: {
@@ -1619,6 +1649,18 @@ export interface components {
              * @default
              */
             motion: string;
+        };
+        /**
+         * ShowCondition
+         * @description One condition on another field of the page: its value is ``equals``, or anything but ``differs``.
+         */
+        ShowCondition: {
+            /** Differs */
+            differs?: string | null;
+            /** Equals */
+            equals?: string | null;
+            /** Field */
+            field: string;
         };
         /** SourceView */
         SourceView: {
