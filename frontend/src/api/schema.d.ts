@@ -1216,6 +1216,8 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Model */
+            model?: string | null;
             /** Scenes */
             scenes?: number[] | null;
             /** Step */

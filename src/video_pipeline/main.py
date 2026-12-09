@@ -18,6 +18,11 @@ from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
 
 #: Commands that change a run (they take its lock and need ffmpeg).
+MODEL_HELP = (
+    "Modèle d'animation des clips (voir clip_models.py), par défaut clips.model. "
+    "Un clip déjà fait avec un autre modèle est gardé"
+)
+
 RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "publish")
 
 
@@ -39,6 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     reg = sub.add_parser("regenerate", help="Forcer la régénération d'une étape, éventuellement pour certaines scènes")
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     reg.add_argument("step", choices=REGENERABLE, help="Étape à refaire")
+    reg.add_argument("--model", default=None, help=MODEL_HELP)
     reg.add_argument(
         "-s",
         "--scene",
@@ -51,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     ani = sub.add_parser("animate", help="Animer les images clés en clips (MAGI-2, payant), sans assembler")
     ani.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     ani.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
+    ani.add_argument("--model", default=None, help=MODEL_HELP)
     ani_scope = ani.add_mutually_exclusive_group()
     ani_scope.add_argument(
         "-s",
@@ -184,13 +191,20 @@ def run_command(
     if args.command == "regenerate":
         if args.step == "script" and args.scenes:
             raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
-        return pipeline.resume(args.run_dir, force={args.step: set(args.scenes) if args.scenes else None})
+        if args.model and args.step != "clips":
+            raise ValueError("--model ne s'applique qu'à l'étape clips")
+        return pipeline.resume(
+            args.run_dir,
+            force={args.step: set(args.scenes) if args.scenes else None},
+            clip_model=args.model,
+        )
     if args.command == "animate":
         return pipeline.animate(
             args.run_dir,
             accept_factcheck=args.accept_factcheck,
             scenes=set(args.scenes) if args.scenes else None,
             select_all=args.all_scenes,
+            clip_model=args.model,
         )
     if args.command == "assemble":
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)

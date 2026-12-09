@@ -344,11 +344,22 @@ def record_gemini(settings: Settings, model: str, answer: Mapping[str, Any], ima
     )
 
 
-def clip_usd(settings: Settings, seconds: float) -> float:
-    return seconds * settings.clips.price_per_second
+def clip_usd(settings: Settings, seconds: float, price: float | None = None) -> float:
+    """Cost of ``seconds`` of clip at ``price`` per second (the default model's price when None)."""
+    return seconds * (settings.clips.price_per_second if price is None else price)
 
 
-def record_clip(settings: Settings, provider: str, task_id: str, seconds: int, scene: int, run_dir: Path) -> None:
+def record_clip(
+    settings: Settings,
+    provider: str,
+    task_id: str,
+    seconds: int,
+    scene: int,
+    run_dir: Path,
+    *,
+    model_id: str | None = None,
+    price: float | None = None,
+) -> None:
     """A clip task is billed when it is created: record it once per task id, even if resumed later."""
     try:
         if already_recorded(run_dir, task_id):
@@ -357,8 +368,8 @@ def record_clip(settings: Settings, provider: str, task_id: str, seconds: int, s
         logger.warning(f"Journal des coûts illisible : {e}")
     record(
         provider,
-        clip_usd(settings, seconds),
-        model=settings.clips.model,
+        clip_usd(settings, seconds, price),
+        model=model_id or settings.clips.model,
         quantity={"seconds": float(seconds)},
         request_id=task_id,
         scene=scene,
@@ -398,9 +409,10 @@ def estimate_voice(settings: Settings, characters: int) -> Estimate:
     return Estimate(usd_low=usd, usd_high=usd, detail=f"{characters} caractères ({model}), toute la prise")
 
 
-def estimate_clips(settings: Settings, seconds: int) -> Estimate:
-    usd = round(clip_usd(settings, seconds), 2)
-    return Estimate(usd_low=usd, usd_high=usd, detail=f"{seconds} s × {settings.clips.price_per_second:.2f} $")
+def estimate_clips(settings: Settings, seconds: int, price: float | None = None) -> Estimate:
+    price = settings.clips.price_per_second if price is None else price
+    usd = round(clip_usd(settings, seconds, price), 2)
+    return Estimate(usd_low=usd, usd_high=usd, detail=f"{seconds} s × {price:.3f} $")
 
 
 def estimate_claude(settings: Settings, kind: Literal["script", "factcheck", "suggest"]) -> Estimate:

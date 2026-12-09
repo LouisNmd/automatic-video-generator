@@ -21,6 +21,7 @@ from . import costs, events
 from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
+from .clip_models import ClipModel, get_model
 from .clips import ClipGenerator
 from .config import Settings, data_path
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
@@ -92,18 +93,22 @@ class Pipeline:
         run_dir: Path,
         force: dict[str, set[int] | None] | None = None,
         accept_factcheck: bool = False,
+        clip_model: str | None = None,
     ) -> Path:
         """Bring every asset of ``run_dir`` up to date, then pause for validation.
 
         Args:
             force: step name → scene indexes to redo (``None`` = every scene).
             accept_factcheck: go on even if the fact-check found false claims.
+            clip_model: animation model for the clips made by this call (the default one when None).
         """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "resume"):
-            return self._resume(run_dir, force or {}, accept_factcheck)
+            return self._resume(run_dir, force or {}, accept_factcheck, get_model(self.settings, clip_model))
 
-    def _resume(self, run_dir: Path, force: dict[str, set[int] | None], accept_factcheck: bool) -> Path:
+    def _resume(
+        self, run_dir: Path, force: dict[str, set[int] | None], accept_factcheck: bool, clip_model: ClipModel
+    ) -> Path:
         timeline, visuals = self._refresh(run_dir, force, accept_factcheck)
         if "clips" in force:
             # Clips are paid: they are only made when asked (animate, assemble, regenerate clips).
@@ -113,7 +118,7 @@ class Pipeline:
             only = None if force["clips"] is None else scenes
             if force["clips"] is not None:
                 ClipGenerator.add_to_selection(run_dir / rs.CLIPS_DIR, scenes, len(visuals))
-            self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, scenes, only)
+            self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, scenes, only, clip_model)
             logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}")
             return run_dir
         logger.success("Assets prêts. Validez-les avant l'animation et l'assemblage.")
@@ -126,6 +131,7 @@ class Pipeline:
         accept_factcheck: bool = False,
         scenes: set[int] | None = None,
         select_all: bool = False,
+        clip_model: str | None = None,
     ) -> Path:
         """Apply any pending edit, then make the missing clips of the selected scenes, without assembling.
 
@@ -134,11 +140,12 @@ class Pipeline:
             select_all: animate every scene from now on (clears the selection).
         """
         run_dir = run_dir.resolve()
+        model = get_model(self.settings, clip_model)
         with events.listening(self.on_event), run_lock(run_dir, "animate"):
             timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
             if scenes is not None or select_all:
                 ClipGenerator.set_selection(run_dir / rs.CLIPS_DIR, scenes, len(visuals))
-            self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set())
+            self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set(), None, model)
         logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}. Puis : video-gen assemble {run_dir}")
         return run_dir
 
@@ -366,6 +373,7 @@ class Pipeline:
         visuals: list[Path],
         force: set[int],
         only: set[int] | None = None,
+        model: ClipModel | None = None,
     ) -> list[Path | None]:
         if not self.settings.clips.enabled:
             self._record(run_dir, state, "clips", "done", detail="désactivés (images fixes)")
@@ -376,7 +384,7 @@ class Pipeline:
             run_dir,
             state,
             "clips",
-            lambda: self.clips.generate(script, visuals, durations, run_dir / rs.CLIPS_DIR, force, only),
+            lambda: self.clips.generate(script, visuals, durations, run_dir / rs.CLIPS_DIR, force, only, model),
             lambda paths: f"{sum(p is not None for p in paths)}/{len(paths)} clips",
         )
 

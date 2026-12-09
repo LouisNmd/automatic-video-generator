@@ -56,6 +56,8 @@ clips:
   # Générés seulement par animate, assemble ou regenerate ... clips, jamais avant votre validation.
   enabled: true          # false : images clés fixes avec effet Ken Burns (gratuit)
   provider: "wavespeed"  # wavespeed (WaveSpeedAI, WAVESPEED_API_KEY) ou sandai (Sand AI, SAND_API_KEY) : même modèle, même prix
+  # Modèle par défaut (liste et prix : src/video_pipeline/clip_models.py ; --model choisit un autre modèle).
+  # clips.provider ne vaut que pour magi-2 ; les autres modèles passent par WaveSpeedAI.
   model: "magi-2"
   wavespeed:
     base_url: "https://api.wavespeed.ai/api/v3"
