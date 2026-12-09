@@ -44,7 +44,8 @@ Modules principaux :
 - `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs
 - `timeline` : minutage réel des scènes et des mots
 - `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `contact_sheet` (planche HTML), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles)
-- `clips` : clients des fournisseurs de MAGI-2 choisis par `clips.provider` (`WaveSpeedClient` : image clé envoyée sur `media/uploads` puis URL en `image` ; `SandClient` : API compatible Ark, `first_frame` en data URL), création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json` chez le fournisseur qui les a lancées, et `ClipGenerator`
+- `clip_models` : catalogue des modèles d'animation (MAGI-2 depuis `settings.clips`, plus les modèles WaveSpeedAI de `EXTRA_MODELS`, chacun avec son chemin, ses durées, ses options fixes et son prix relevé à une date). `get_model()` refuse un identifiant inconnu.
+- `clips` : clients des fournisseurs choisis par le modèle (`clips.provider` pour MAGI-2 ; les autres modèles passent par WaveSpeedAI) (`WaveSpeedClient` : image clé envoyée sur `media/uploads` puis URL en `image` ; `SandClient` : API compatible Ark, `first_frame` en data URL), création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json` chez le fournisseur qui les a lancées, et `ClipGenerator`
 - `captions` : timeline → ASS style meme
 - `assembler` : FFmpeg (clips calés sur les scènes ou images fixes en Ken Burns, burn-in, musique)
 - `pipeline` : orchestrateur d'étapes reprenables (seul ce qui a changé est refait)

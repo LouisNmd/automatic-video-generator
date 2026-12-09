@@ -1218,6 +1218,17 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "scenes": {
             "anyOf": [
               {

@@ -26,6 +26,7 @@ A clip dropped in ``clips/`` by hand is kept.
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import math
 import mimetypes
@@ -42,6 +43,7 @@ from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from . import costs, events
+from .clip_models import ClipModel, get_model
 from .config import Settings
 from .utils import probe_duration
 from .visuals import CREDITS, load_script
@@ -87,9 +89,13 @@ class ClipClient:
     label = ""
     key_env = ""
 
-    def __init__(self, settings: Settings, sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(
+        self, settings: Settings, sleep: Callable[[float], None] = time.sleep, model: ClipModel | None = None
+    ) -> None:
         self.settings = settings
         self.sleep = sleep
+        #: The model this client makes clips with (the default one unless given).
+        self.model: ClipModel = model or get_model(settings)
         self._lock = threading.Lock()
         self._last: dict[str, float] = {}
         #: Seconds between two task creations, and between two status reads.
@@ -261,8 +267,10 @@ class WaveSpeedClient(ClipClient):
 
     _FAILED = ("failed", "cancelled", "canceled", "timeout", "deleted")
 
-    def __init__(self, settings: Settings, sleep: Callable[[float], None] = time.sleep) -> None:
-        super().__init__(settings, sleep)
+    def __init__(
+        self, settings: Settings, sleep: Callable[[float], None] = time.sleep, model: ClipModel | None = None
+    ) -> None:
+        super().__init__(settings, sleep, model)
         # Only creations count against the "predictions a minute" limit; reads are just spaced a little.
         self.read_gap = 1.0
 
@@ -350,16 +358,10 @@ class WaveSpeedClient(ClipClient):
         reraise=True,
     )
     def _submit(self, prompt: str, image_url: str, duration: int) -> str:
-        body: dict[str, Any] = {
-            "image": image_url,
-            "prompt": prompt,
-            "duration": duration,
-            "aspect_ratio": "9:16",
-            "generate_audio": False,
-        }
+        body: dict[str, Any] = {"image": image_url, "prompt": prompt, "duration": duration, **self.model.options}
         self._throttle("create")
         resp = requests.post(
-            f"{self._base}/{self.settings.clips.wavespeed.model_path.strip('/')}",
+            f"{self._base}/{self.model.path.strip('/')}",
             headers=self._headers,
             json=body,
             timeout=120,
@@ -398,13 +400,13 @@ class WaveSpeedClient(ClipClient):
         return "running", status
 
 
-def make_client(settings: Settings) -> ClipClient:
-    """The client of ``clips.provider``."""
-    provider = settings.clips.provider.strip().lower()
+def make_client(settings: Settings, model: ClipModel | None = None) -> ClipClient:
+    """The client of ``model``'s provider (of ``clips.provider`` for the default model)."""
+    provider = (model.provider if model is not None else settings.clips.provider).strip().lower()
     if provider == "wavespeed":
-        return WaveSpeedClient(settings)
+        return WaveSpeedClient(settings, model=model)
     if provider == "sandai":
-        return SandClient(settings)
+        return SandClient(settings, model=model)
     raise ValueError(
         f"clips.provider inconnu : {settings.clips.provider!r} (valeurs possibles : {', '.join(PROVIDERS)})"
     )
@@ -425,6 +427,11 @@ class ClipEntry(BaseModel):
     file: str = ""
     sha256: str | None = None
     prompt: str = ""
+    #: Model that made the clip (``clip_models``); "" for clips made before the catalogue (the default model).
+    model: str = ""
+    #: Hash of the motion prompt and the key frame only: the same clip whatever the model, so a clip made
+    #: with another model is kept (""  for clips made before this field).
+    base: str = ""
 
 
 class ClipsIndex(BaseModel):
@@ -434,10 +441,10 @@ class ClipsIndex(BaseModel):
     selected: list[int] | None = None
 
 
-def clip_length(scene_seconds: float, settings: Settings) -> int:
+def clip_length(scene_seconds: float, settings: Settings, model: ClipModel | None = None) -> int:
     """Whole seconds to ask for so the clip covers the scene, within the model's limits."""
-    cfg = settings.clips
-    return max(cfg.min_duration, min(cfg.max_duration, math.ceil(scene_seconds + cfg.margin)))
+    model = model or get_model(settings)
+    return max(model.min_duration, min(model.max_duration, math.ceil(scene_seconds + settings.clips.margin)))
 
 
 def clip_file(output_dir: Path, index: int) -> Path | None:
@@ -448,24 +455,42 @@ def clip_file(output_dir: Path, index: int) -> Path | None:
     return None
 
 
+def _same_clip(entry: ClipEntry, key: str, base: str) -> bool:
+    """Made from the same prompt and key frame (whatever the model), or with exactly these settings."""
+    return entry.key == key or (entry.base != "" and entry.base == base)
+
+
 class ClipGenerator:
     """Animate every key frame into a clip at least as long as its scene."""
 
     def __init__(self, settings: Settings, client: ClipClient | None = None) -> None:
         self.settings = settings
         self._client = client
+        #: One client per provider, built on first use: the clients of a provider share its rate limits.
+        self._providers: dict[str, ClipClient] = {}
         self._index_lock = threading.Lock()
 
     @property
     def client(self) -> ClipClient:
-        """Built on first use, so a wrong ``clips.provider`` only matters when clips are made."""
-        if self._client is None:
-            self._client = make_client(self.settings)
-        return self._client
+        """The client of the default model (``clips.model``)."""
+        return self.client_for(get_model(self.settings))
 
     @client.setter
     def client(self, client: ClipClient) -> None:
         self._client = client
+
+    def client_for(self, model: ClipModel) -> ClipClient:
+        """A client that makes ``model``'s clips, built on first use (a wrong setting matters only then)."""
+        if self._client is not None:
+            return self._client
+        base = self._providers.get(model.provider)
+        if base is None:
+            base = make_client(self.settings, model)
+            self._providers[model.provider] = base
+        # A copy shares the rate limits and the lock of its provider, and carries its own model.
+        clone = copy.copy(base)
+        clone.model = model
+        return clone
 
     def generate(
         self,
@@ -475,8 +500,9 @@ class ClipGenerator:
         output_dir: Path,
         force: set[int] | None = None,
         only: set[int] | None = None,
+        model: ClipModel | None = None,
     ) -> list[Path | None]:
-        """Make sure every scene has its clip, and return the clips in order.
+        """Make sure every selected scene has its clip, and return the clips in order.
 
         Args:
             raw_script: content of ``script.json``.
@@ -486,6 +512,8 @@ class ClipGenerator:
             force: scene indexes whose clip must be generated again.
             only: when given, no other scene is generated or required (``regenerate clips --scene``);
                 the clips of the other scenes are returned as they are, None when missing.
+            model: the model making the missing clips (the default one when None). A clip made with
+                another model is kept, not made again, unless its scene is in ``force``.
 
         Raises:
             ValueError: if the provider's API key is missing while clips are needed.
@@ -495,19 +523,23 @@ class ClipGenerator:
         if not len(script.scenes) == len(keyframes) == len(durations):
             raise ValueError(f"{len(script.scenes)} scènes, {len(keyframes)} images clés, {len(durations)} durées")
         force = force or set()
+        model = model or get_model(self.settings)
+        client = self.client_for(model)
         output_dir.mkdir(parents=True, exist_ok=True)
         index = self.load_index(output_dir)
         chosen = self._chosen(index, len(script.scenes))
         min_speed = self.settings.clips.min_speed
 
-        todo: dict[int, tuple[str, str, int]] = {}
+        todo: dict[int, tuple[str, str, int, str]] = {}
+        blocked: dict[int, str] = {}
         for i, (scene, frame, seconds) in enumerate(zip(script.scenes, keyframes, durations, strict=True)):
             if only is not None and i not in only:
                 continue
             if i not in chosen:
                 continue
             prompt = motion_prompt(script, scene)
-            key = self._key(prompt, frame)
+            key = self._key(prompt, frame, model, client)
+            base = self._base(prompt, frame)
             entry = index.scenes.get(str(i))
             existing = clip_file(output_dir, i)
             if existing is not None and i not in force:
@@ -523,31 +555,38 @@ class ClipGenerator:
                     events.scene("clips", i, "reused", detail="déposé à la main")
                     continue
                 long_enough = entry is not None and entry.duration >= seconds * min_speed
-                if entry is not None and entry.status == "done" and entry.key == key and long_enough:
+                if entry is not None and entry.status == "done" and _same_clip(entry, key, base) and long_enough:
                     events.scene("clips", i, "reused")
                     continue
-            todo[i] = (prompt, key, clip_length(seconds, self.settings))
+            if entry is not None and entry.status == "pending" and entry.task_id and i not in force:
+                pending_model = entry.model or self.settings.clips.model
+                if entry.base == base and pending_model != model.id:
+                    # Paid and still running with another model: waiting for it is free, a new task would pay again.
+                    blocked[i] = (
+                        f"tâche encore en cours avec {pending_model} : relancez plus tard, "
+                        f"ou demandez {pending_model} (--model {pending_model})"
+                    )
+                    continue
+            todo[i] = (prompt, key, clip_length(seconds, self.settings, model), base)
 
         for name in [n for n in index.scenes if int(n) >= len(script.scenes)]:
             del index.scenes[name]
         self.save_index(output_dir, index)
 
-        errors: dict[int, str] = {}
+        errors: dict[int, str] = dict(blocked)
         if todo:
-            client = self.client
             if not client.available:
                 raise ValueError(
                     f"{client.key_env} manquant : ajoutez votre clé {client.label} dans .env "
                     f"(clips.provider: {client.name}), ou désactivez les clips (clips.enabled: false) "
                     "pour garder les images clés fixes"
                 )
-            seconds_asked = sum(length for _, _, length in todo.values())
-            cost = seconds_asked * self.settings.clips.price_per_second
-            logger.info(f"Clips : {len(todo)} à générer, {seconds_asked} s au total, ~{cost:.2f} $")
-            errors = self._run(index, output_dir, keyframes, todo, force)
+            seconds_asked = sum(length for _, _, length, _ in todo.values())
+            cost = seconds_asked * model.price_per_second
+            logger.info(f"Clips ({model.label}) : {len(todo)} à générer, {seconds_asked} s au total, ~{cost:.2f} $")
+            errors.update(self._run(index, output_dir, keyframes, todo, force, model, client))
 
-        required = [i for i in range(len(script.scenes)) if only is None or i in only]
-        required = [i for i in required if i in chosen]
+        required = [i for i in range(len(script.scenes)) if (only is None or i in only) and i in chosen]
         missing = sorted(set(errors) | {i for i in required if clip_file(output_dir, i) is None})
         if missing:
             details = " ; ".join(f"scène {i} ({errors.get(i, 'aucun clip')})" for i in missing)
@@ -557,7 +596,7 @@ class ClipGenerator:
             )
         logger.info(f"Clips : {len(todo)} générés, {len(script.scenes) - len(todo)} réutilisés")
         clips = [clip_file(output_dir, i) if i in chosen else None for i in range(len(script.scenes))]
-        self._write_credits(output_dir, used=any(clip is not None for clip in clips))
+        self._write_credits(output_dir, self._used_models(index, clips))
         return clips
 
     def plan(
@@ -569,6 +608,7 @@ class ClipGenerator:
         force: set[int] | None = None,
         only: set[int] | None = None,
         redrawn: set[int] | None = None,
+        model: ClipModel | None = None,
     ) -> dict[int, int]:
         """Seconds that :meth:`generate` would ask for, by scene, without creating anything.
 
@@ -577,23 +617,27 @@ class ClipGenerator:
         """
         script = load_script(raw_script)
         force, redrawn = force or set(), redrawn or set()
+        model = model or get_model(self.settings)
+        client = self.client_for(model)
         index = self.load_index(output_dir)
+        chosen = self._chosen(index, len(script.scenes))
         min_speed = self.settings.clips.min_speed
         todo: dict[int, int] = {}
-        chosen = self._chosen(index, len(script.scenes))
         for i, scene in enumerate(script.scenes):
             if only is not None and i not in only:
                 continue
             if i not in chosen:
                 continue
-            seconds = durations[i] if i < len(durations) else float(self.settings.clips.min_duration)
-            length = clip_length(seconds, self.settings)
+            seconds = durations[i] if i < len(durations) else float(model.min_duration)
+            length = clip_length(seconds, self.settings, model)
             frame = keyframes[i] if i < len(keyframes) else None
             entry = index.scenes.get(str(i))
             if frame is None or i in redrawn or i in force:
                 todo[i] = length
                 continue
-            key = self._key(motion_prompt(script, scene), frame)
+            prompt = motion_prompt(script, scene)
+            key = self._key(prompt, frame, model, client)
+            base = self._base(prompt, frame)
             existing = clip_file(output_dir, i)
             if existing is not None:
                 digest = sha256(existing)
@@ -601,28 +645,55 @@ class ClipGenerator:
                 if dropped or (entry is not None and entry.status == "manual"):
                     continue
                 long_enough = entry is not None and entry.duration >= seconds * min_speed
-                if entry is not None and entry.status == "done" and entry.key == key and long_enough:
+                if entry is not None and entry.status == "done" and _same_clip(entry, key, base) and long_enough:
                     continue
+            if (
+                entry is not None
+                and entry.status == "pending"
+                and entry.task_id
+                and entry.base == base
+                and (entry.model or self.settings.clips.model) != model.id
+            ):
+                continue  # blocked by generate(): nothing is paid for it here either
             pending = entry is not None and entry.status == "pending" and entry.key == key and entry.requested >= length
-            if pending and entry is not None and entry.provider == self.client.name:
+            if pending and entry is not None and entry.provider == client.name:
                 continue
             todo[i] = length
         return todo
 
-    def _key(self, prompt: str, frame: Path) -> str:
-        parts = [self.settings.clips.model, *self.client.key_parts(), prompt, sha256(frame)]
+    def _key(self, prompt: str, frame: Path, model: ClipModel, client: ClipClient) -> str:
+        parts = [model.id, *client.key_parts(), prompt, sha256(frame)]
         return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+    @staticmethod
+    def _base(prompt: str, frame: Path) -> str:
+        """What a clip is made from, whatever the model: the motion prompt and the key frame."""
+        return hashlib.sha256("\n".join([prompt, sha256(frame)]).encode("utf-8")).hexdigest()[:16]
+
+    def _used_models(self, index: ClipsIndex, clips: list[Path | None]) -> list[str]:
+        """Model of each clip the video uses, once each (clips without a model entry are the default model)."""
+        used: list[str] = []
+        for i, clip in enumerate(clips):
+            if clip is None:
+                continue
+            entry = index.scenes.get(str(i))
+            name = entry.model if entry is not None and entry.model else self.settings.clips.model
+            if name not in used:
+                used.append(name)
+        return used
 
     def _run(
         self,
         index: ClipsIndex,
         output_dir: Path,
         keyframes: list[Path],
-        todo: dict[int, tuple[str, str, int]],
+        todo: dict[int, tuple[str, str, int, str]],
         force: set[int],
+        model: ClipModel,
+        client: ClipClient,
     ) -> dict[int, str]:
         def run(i: int) -> None:
-            prompt, key, length = todo[i]
+            prompt, key, length, base = todo[i]
             entry = index.scenes.get(str(i))
             resumable = (
                 entry is not None
@@ -630,7 +701,7 @@ class ClipGenerator:
                 and entry.task_id
                 and entry.key == key
                 and entry.requested >= length
-                and entry.provider == self.client.name
+                and entry.provider == client.name
                 and i not in force
             )
             if resumable:
@@ -642,22 +713,37 @@ class ClipGenerator:
                 if entry is not None and entry.status == "pending" and entry.task_id:
                     reason = (
                         f"lancée chez {entry.provider}, fournisseur changé"
-                        if entry.provider != self.client.name
+                        if entry.provider != client.name
                         else "plan modifié ou forcé"
                     )
                     logger.warning(f"Scène {i} : tâche {entry.task_id} abandonnée ({reason})")
-                task_id = self.client.create(prompt, keyframes[i], length)
-                costs.record_clip(self.settings, self.client.name, task_id, length, i, output_dir.parent)
+                task_id = client.create(prompt, keyframes[i], length)
+                costs.record_clip(
+                    self.settings,
+                    client.name,
+                    task_id,
+                    length,
+                    i,
+                    output_dir.parent,
+                    model_id=model.id,
+                    price=model.price_per_second,
+                )
                 pending = ClipEntry(
-                    key=key, task_id=task_id, provider=self.client.name, requested=length, prompt=prompt
+                    key=key,
+                    task_id=task_id,
+                    provider=client.name,
+                    requested=length,
+                    prompt=prompt,
+                    model=model.id,
+                    base=base,
                 )
                 self._save_entry(index, output_dir, i, pending)
                 logger.info(f"Scène {i} : clip de {length} s demandé (tâche {task_id})")
                 events.scene("clips", i, "created", task_id=task_id, seconds=length)
             events.scene("clips", i, "pending", task_id=task_id)
-            url = self.client.wait(task_id)
+            url = client.wait(task_id)
             target = output_dir / f"scene_{i:02d}.mp4"
-            new = self.client.download(url, target.with_name(target.stem + ".new.mp4"))
+            new = client.download(url, target.with_name(target.stem + ".new.mp4"))
             for suffix in _VIDEO_SUFFIXES:
                 target.with_suffix(suffix).unlink(missing_ok=True)
             new.replace(target)
@@ -665,12 +751,14 @@ class ClipGenerator:
                 key=key,
                 status="done",
                 task_id=task_id,
-                provider=self.client.name,
+                provider=client.name,
                 requested=length,
                 duration=probe_duration(target),
                 file=target.name,
                 sha256=sha256(target),
                 prompt=prompt,
+                model=model.id,
+                base=base,
             )
             self._save_entry(index, output_dir, i, done)
             logger.success(f"Scène {i} : clip prêt ({done.duration:.1f} s)")
@@ -697,13 +785,13 @@ class ClipGenerator:
             index.scenes[str(i)] = entry
             self.save_index(output_dir, index)
 
-    def _write_credits(self, output_dir: Path, used: bool) -> None:
+    def _write_credits(self, output_dir: Path, models: list[str]) -> None:
         """Disclose the animations in the post caption, only while the video actually uses one."""
         path = output_dir.parent / CREDITS
         lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
         lines = [existing for existing in lines if not existing.startswith("Animations générées par IA")]
-        if used:
-            lines.append(f"Animations générées par IA ({self.settings.clips.model})")
+        if models:
+            lines.append(f"Animations générées par IA ({', '.join(models)})")
         if lines or path.exists():
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

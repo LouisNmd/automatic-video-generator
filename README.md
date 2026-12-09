@@ -186,8 +186,12 @@ video-gen animate output/<run>                      # générer les clips seuls,
 video-gen animate output/<run> --scene 1 --scene 4  # animer seulement les scènes 1 et 4 ; les autres restent des images fixes
 video-gen animate output/<run> --all                # animer toutes les scènes (annule la sélection)
 video-gen regenerate output/<run> clips --scene 3   # (re)faire le clip de la scène 3 seulement : pratique pour essayer le modèle (~0,32 $)
+video-gen animate output/<run> --model kling-v4.0    # animer avec un autre modèle (liste : clip_models.py) ; un clip déjà fait est gardé et réutilisé
+video-gen regenerate output/<run> clips --scene 3 --model wan-3.0   # refaire explicitement la scène 3 avec wan-3.0 (seule cause de nouveau paiement)
 video-gen assemble output/<run>                     # génère les clips manquants, puis assemble
 ```
+
+Modèles d'animation disponibles (`--model`, prix relevés sur la page WaveSpeedAI de chaque modèle, en $ par seconde) : `magi-2` (défaut, 0,08), `kling-v4.0` (0,1413, 720p), `wan-3.0` (0,09, 720p, sans son), `minimax-h3` (0,04, 768p), `seedance-2.0-mini` (0,096, 720p, sans son). Les autres modèles image-to-video de WaveSpeedAI ne sont pas encore branchés. Aucun appel réel n'a été fait pour les nouveaux modèles : la première animation avec chacun doit être vérifiée.
 
 - Les clips ne sont **jamais** générés par `generate` ni `resume` : ils coûtent ~5 $ par vidéo, et ne partent qu'après votre validation (`animate`, `assemble` ou `regenerate … clips`).
 - **Choisir les scènes à animer** : `animate --scene N` (répétable) enregistre la sélection dans `clips/index.json` ; `animate --all` la retire. `assemble` et `resume` respectent cette sélection : une scène non sélectionnée reste une image fixe dans la vidéo et n'est jamais payée. Son clip, s'il existe, est gardé sur disque : le sélectionner à nouveau ne coûte rien. `regenerate clips --scene N` ajoute N à la sélection.

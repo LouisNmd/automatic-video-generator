@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from . import run_state as rs
+from .clip_models import ClipModel, get_model
 from .config import Settings
 from .timeline import Timeline
 from .visuals import CONTACT_SHEET
@@ -49,7 +50,11 @@ def load_timeline(run_dir: Path) -> Timeline | None:
 
 
 def clips_estimate(
-    run_dir: Path, settings: Settings, scenes: Iterable[int] | None = None, timeline: Timeline | None = None
+    run_dir: Path,
+    settings: Settings,
+    scenes: Iterable[int] | None = None,
+    timeline: Timeline | None = None,
+    model: ClipModel | None = None,
 ) -> ClipsEstimate | None:
     """Seconds and dollars of the clips of ``scenes``, from the real scene durations.
 
@@ -61,6 +66,7 @@ def clips_estimate(
     """
     from .clips import ClipGenerator, clip_length
 
+    clip_model = model or get_model(settings)
     timeline = timeline or load_timeline(run_dir)
     if timeline is None:
         return None
@@ -68,14 +74,14 @@ def clips_estimate(
         scenes = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
     wanted = None if scenes is None else set(scenes)
     chosen = [s for s in timeline.scenes if wanted is None or s.index in wanted]
-    seconds = sum(clip_length(scene.duration, settings) for scene in chosen)
-    price = settings.clips.price_per_second
+    seconds = sum(clip_length(scene.duration, settings, clip_model) for scene in chosen)
+    price = clip_model.price_per_second
     return ClipsEstimate(
         scenes=len(chosen),
         seconds=seconds,
         dollars=round(seconds * price, 2),
-        model=settings.clips.model,
-        provider=settings.clips.provider,
+        model=clip_model.id,
+        provider=clip_model.provider,
         price_per_second=price,
     )
 

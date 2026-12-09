@@ -99,8 +99,12 @@ def plan_run(
     action: Action,
     step: str | None = None,
     scenes: list[int] | None = None,
+    clip_model: str | None = None,
 ) -> Plan:
-    """What ``action`` (``resume``, ``regenerate STEP --scene…``, ``animate``, ``assemble``) would redo on this run."""
+    """What ``action`` (``resume``, ``regenerate STEP --scene…``, ``animate``, ``assemble``) would redo on this run.
+
+    ``clip_model``: the animation model of the clips (the default one when None).
+    """
     if action == "generate":
         return plan_new_video(settings)
     plan = Plan(action=action if action != "regenerate" else f"regenerate {step}")
@@ -183,6 +187,7 @@ def plan_run(
     # Clips (paid): only when the action makes them.
     wants_clips = action in ("animate", "assemble") or "clips" in force
     if wants_clips and settings.clips.enabled:
+        from .clip_models import get_model
         from .clips import ClipGenerator
 
         timeline = load_timeline(run_dir)
@@ -200,8 +205,9 @@ def plan_run(
             )
         clip_force = (set(chosen) if chosen else set(range(len(texts)))) if "clips" in force else set()
         try:
+            clip_model_obj = get_model(settings, clip_model)
             todo = ClipGenerator(settings).plan(
-                raw, frames, durations, run_dir / rs.CLIPS_DIR, clip_force, only, redrawn
+                raw, frames, durations, run_dir / rs.CLIPS_DIR, clip_force, only, redrawn, model=clip_model_obj
             )
         except ValueError as e:
             plan.notes.append(str(e))
@@ -210,8 +216,8 @@ def plan_run(
             seconds = sum(todo.values())
             plan.add(
                 "clips",
-                f"Clips {settings.clips.model} : scènes {_scenes_text(sorted(todo))} ({seconds} s)",
-                costs.estimate_clips(settings, seconds),
+                f"Clips {clip_model_obj.label} : scènes {_scenes_text(sorted(todo))} ({seconds} s)",
+                costs.estimate_clips(settings, seconds, clip_model_obj.price_per_second),
                 len(todo),
             )
             plan.notes.append(

@@ -142,6 +142,8 @@ class RunAction(BaseModel):
     step: Literal["script", "factcheck", "voice", "visuals", "captions", "clips"] | None = None
     scenes: list[int] | None = None
     accept_factcheck: bool = False
+    #: Animation model of the clips (``clip_models``); None = the default one. Only for animate and clips.
+    model: str | None = None
     confirmed: bool = False
 
 
@@ -215,6 +217,8 @@ def action_label(body: RunAction) -> str:
 
 
 def action_args(body: RunAction, run_dir: Path) -> list[str]:
+    if body.model and not (body.action == "animate" or (body.action == "regenerate" and body.step == "clips")):
+        raise HTTPException(422, "Le modèle d'animation ne s'applique qu'aux clips")
     if body.action == "regenerate":
         if body.step is None:
             raise HTTPException(422, "Indiquez l'étape à refaire")
@@ -223,9 +227,10 @@ def action_args(body: RunAction, run_dir: Path) -> list[str]:
         args = ["regenerate", str(run_dir), body.step]
         for scene in sorted(set(body.scenes or [])):
             args += ["--scene", str(scene)]
-        return args
+        return args + (["--model", body.model] if body.model else [])
     args = [body.action, str(run_dir)]
-    return args + (["--accept-factcheck"] if body.accept_factcheck else [])
+    args += ["--accept-factcheck"] if body.accept_factcheck else []
+    return args + (["--model", body.model] if body.model and body.action == "animate" else [])
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -491,7 +496,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _run(run)
         _busy(run, run_dir)
         try:
-            plan = plan_run(run_dir, _settings(), body.action, body.step, body.scenes)
+            plan = plan_run(run_dir, _settings(), body.action, body.step, body.scenes, body.model)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if (plan.paid or body.accept_factcheck) and not body.confirmed:
