@@ -149,12 +149,18 @@ export function TextsEditor({
   value,
   castIds = [],
   clipPrice,
+  onRewrite,
+  proposal,
   onSaved,
   onCancel,
   disabled,
 }: EditorProps<TextsValue> & {
   /** Price of the animation model per second, as shown ("0,0800 $/s"); empty when unknown. */
   clipPrice?: string;
+  /** Asks Claude for a new animation of one scene (scene index, free hint). The result comes back as ``proposal``. */
+  onRewrite?: (scene: number, hint: string) => void;
+  /** The animation Claude proposed for a scene: put in the draft, saved only with « Enregistrer les textes ». */
+  proposal?: { scene: number; motion: string; seq: number } | null;
 }) {
   const [title, setTitle] = useState(value.title);
   const [description, setDescription] = useState(value.description);
@@ -164,9 +170,21 @@ export function TextsEditor({
   const [scenes, setScenes] = useState<SceneDraft[]>(() => value.scenes.map(draftOf));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [hints, setHints] = useState<Record<number, string>>({});
 
   const change = (i: number, changes: Partial<SceneDraft>) =>
     setScenes((list) => list.map((draft, j) => (j === i ? { ...draft, ...changes } : draft)));
+
+  // A new proposal (its seq) is put in the draft once, during render: the draft stays free to change afterwards.
+  const [appliedSeq, setAppliedSeq] = useState<number | null>(null);
+  if (proposal && proposal.seq !== appliedSeq) {
+    setAppliedSeq(proposal.seq);
+    const at = value.scenes.findIndex((scene) => scene.index === proposal.scene);
+    if (at >= 0) {
+      setScenes((list) => list.map((draft, j) => (j === at ? { ...draft, shotMotion: proposal.motion } : draft)));
+      setNotice(`Proposition de Claude pour la scène ${proposal.scene + 1} : relisez-la, puis enregistrez les textes.`);
+    }
+  }
 
   const patch: ScriptPatch = {
     title,
@@ -335,6 +353,25 @@ export function TextsEditor({
                 Modifier l'animation ne refait que le clip{clipPrice ? ` (${clipPrice}, à l'animation)` : " (payant, à l'animation)"} ;
                 l'image reste.
               </p>
+              {onRewrite ? (
+                <div className="rewrite">
+                  <label className="small">
+                    Consigne pour Claude (facultatif, 300 caractères au plus)
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={hints[i] ?? ""}
+                      onChange={(e) => setHints((list) => ({ ...list, [i]: e.target.value }))}
+                    />
+                  </label>
+                  <button className="small" disabled={disabled} onClick={() => onRewrite(scene.index, hints[i] ?? "")}>
+                    Réécrire l'animation avec Claude
+                  </button>
+                  <p className="small muted">
+                    La proposition remplace le texte de l'animation ici ; rien n'est enregistré avant « Enregistrer les textes ».
+                  </p>
+                </div>
+              ) : null}
               <details>
                 <summary className="small">Prompt complet de l'animation</summary>
                 <label>

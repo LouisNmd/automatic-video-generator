@@ -15,7 +15,7 @@ import pytest
 
 from video_pipeline import run_state as rs
 from video_pipeline.config import Settings
-from video_pipeline.motion_writer import MotionBatch, MotionWriter, SceneMotion
+from video_pipeline.motion_writer import MAX_HINT_CHARS, MotionBatch, MotionWriter, SceneMotion
 from video_pipeline.pipeline import Pipeline
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
@@ -126,3 +126,31 @@ def test_an_unknown_scene_is_refused(tmp_path: Path) -> None:
     run = _run(tmp_path, copy.deepcopy(EXAMPLE))
     with pytest.raises(ValueError, match="Scènes inconnues : 99"):
         _pipeline(FakeLLM([])).write_motion(run, scenes={99})
+
+
+def test_the_hint_reaches_claude_and_the_proposal_is_not_saved(tmp_path: Path) -> None:
+    """``--propose``: the rewrite comes back to the app, the script on disk is untouched."""
+    raw = copy.deepcopy(EXAMPLE)
+    for scene in raw["scenes"]:
+        scene["shot"]["motion"] = "An old motion, written by hand, that should stay until the person saves."
+    run = _run(tmp_path, raw)
+    before = (run / rs.SCRIPT).read_text(encoding="utf-8")
+    llm = FakeLLM([_batch({1: GOOD})])
+    result = _pipeline(llm).write_motion(run, {1}, hint="plus de mouvement de la foule", propose=True)
+
+    assert result == {"motions": {"1": GOOD}}
+    assert "plus de mouvement de la foule" in llm.prompts[0]
+    assert (run / rs.SCRIPT).read_text(encoding="utf-8") == before, "nothing is saved by a proposal"
+    assert not (run / rs.SCRIPT_ORIGINAL).exists()
+
+
+def test_a_hint_is_length_limited_on_the_command_line(tmp_path: Path) -> None:
+    from video_pipeline.config import Settings as _Settings
+    from video_pipeline.main import build_parser, run_command
+
+    run = _run(tmp_path, copy.deepcopy(EXAMPLE))
+    args = build_parser().parse_args(
+        ["regenerate", str(run), "motion", "--scene", "0", "--hint", "x" * (MAX_HINT_CHARS + 1)]
+    )
+    with pytest.raises(ValueError, match="300 au plus"):
+        run_command(args, _Settings(), confirm=lambda *_: False)

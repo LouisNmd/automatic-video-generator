@@ -415,6 +415,15 @@ def estimate_clips(settings: Settings, seconds: int, price: float | None = None)
     return Estimate(usd_low=usd, usd_high=usd, detail=f"{seconds} s × {price:.3f} $")
 
 
+def estimate_motion(settings: Settings, scenes: int) -> Estimate:
+    """One Claude call for the asked scenes: a few hundred tokens per scene, up to three attempts."""
+    model = settings.llm.model
+    prompt, typical = 2_000 + 300 * scenes, 150 * scenes
+    low = claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": typical})
+    high = 3 * claude_usd(settings, model, {"input_tokens": prompt * 2, "output_tokens": typical * 2})
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}, {scenes} scène(s)")
+
+
 def estimate_claude(settings: Settings, kind: Literal["script", "factcheck", "suggest"]) -> Estimate:
     """A range: the prompt is roughly known, the answer length is not (up to ``llm.max_tokens``)."""
     if kind == "suggest":

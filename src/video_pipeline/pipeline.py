@@ -203,7 +203,14 @@ class Pipeline:
         self._step_captions(run_dir, state, timeline)
         return timeline, visuals
 
-    def write_motion(self, run_dir: Path, scenes: set[int] | None = None, force: bool = False) -> Path:
+    def write_motion(
+        self,
+        run_dir: Path,
+        scenes: set[int] | None = None,
+        force: bool = False,
+        hint: str | None = None,
+        propose: bool = False,
+    ) -> Path | dict[str, Any]:
         """Write the motion of the scenes that have none (``force``: rewrite the asked ones too).
 
         Only Claude is called: no image and no clip is made or paid for here. The clips of the changed scenes
@@ -213,12 +220,17 @@ class Pipeline:
         Args:
             scenes: scene indexes to write (``None`` = every scene).
             force: also rewrite a motion the user wrote or that was written before.
+            hint: a free instruction for Claude, for the asked scenes.
+            propose: return ``{"motions": {scene: text}}`` and save nothing: the app shows the proposal and the
+                person saves it with the texts. The asked scenes are rewritten even when they have a motion.
         """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "motion"):
-            return self._write_motion(run_dir, scenes, force)
+            return self._write_motion(run_dir, scenes, force or propose, hint, propose)
 
-    def _write_motion(self, run_dir: Path, scenes: set[int] | None, force: bool) -> Path:
+    def _write_motion(
+        self, run_dir: Path, scenes: set[int] | None, force: bool, hint: str | None, propose: bool
+    ) -> Path | dict[str, Any]:
         raw = self._load_script(run_dir)
         script: Script = load_script(raw)
         count = len(script.scenes)
@@ -231,11 +243,14 @@ class Pipeline:
         if not targets:
             logger.info("Toutes les scènes demandées ont déjà un mouvement : rien à écrire (--force pour les refaire).")
             events.step("motion", "done", detail="rien à écrire")
-            return run_dir
+            return {"motions": {}} if propose else run_dir
         try:
             logger.info(f"Mouvement à écrire (Claude) pour les scènes {', '.join(map(str, targets))}")
             with costs.context(run_dir, "motion"):
-                motions = self.motion_writer.write(script, targets)
+                motions = self.motion_writer.write(script, targets, hint)
+            if propose:
+                events.step("motion", "done", detail=f"{len(motions)} proposition(s)")
+                return {"motions": {str(i): text for i, text in motions.items()}}
             original = run_dir / rs.SCRIPT_ORIGINAL
             if not original.exists():
                 # Kept once, like the first edit of the app: the script as it was generated.

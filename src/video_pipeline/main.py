@@ -13,6 +13,7 @@ from loguru import logger
 
 from . import events
 from .config import Settings, load_settings
+from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
@@ -61,6 +62,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="motion : réécrire aussi le mouvement déjà présent (y compris celui que vous avez écrit)",
+    )
+    reg.add_argument(
+        "--hint", default=None, help=f"motion : consigne libre pour Claude ({MAX_HINT_CHARS} caractères au plus)"
+    )
+    reg.add_argument(
+        "--propose",
+        action="store_true",
+        help="motion : renvoie la proposition sans rien enregistrer (utilisé par l'application)",
     )
 
     ani = sub.add_parser("animate", help="Animer les images clés en clips (MAGI-2, payant), sans assembler")
@@ -201,9 +210,17 @@ def run_command(
         if args.step == "motion":
             if args.model:
                 raise ValueError("--model ne s'applique qu'à l'étape clips")
-            return pipeline.write_motion(args.run_dir, set(args.scenes) if args.scenes else None, force=args.force)
-        if args.force:
-            raise ValueError("--force ne s'applique qu'à l'étape motion")
+            if args.hint and len(args.hint) > MAX_HINT_CHARS:
+                raise ValueError(f"La consigne fait {len(args.hint)} caractères, {MAX_HINT_CHARS} au plus")
+            return pipeline.write_motion(
+                args.run_dir,
+                set(args.scenes) if args.scenes else None,
+                force=args.force,
+                hint=args.hint,
+                propose=args.propose,
+            )
+        if args.force or args.hint or args.propose:
+            raise ValueError("--force, --hint et --propose ne s'appliquent qu'à l'étape motion")
         if args.step == "script" and args.scenes:
             raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
         if args.model and args.step != "clips":
