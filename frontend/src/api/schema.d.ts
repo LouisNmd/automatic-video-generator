@@ -515,6 +515,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/motion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rewrite Motion */
+        post: operations["rewrite_motion_api_runs__run__scenes__index__motion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script": {
         parameters: {
             query?: never;
@@ -1137,6 +1154,19 @@ export interface components {
             path: string;
             /** Version */
             version: string;
+        };
+        /**
+         * MotionRequest
+         * @description Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are.
+         */
+        MotionRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Hint */
+            hint?: string | null;
         };
         /** NewVideo */
         NewVideo: {
@@ -2643,6 +2673,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_motion_api_runs__run__scenes__index__motion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotionRequest"];
             };
         };
         responses: {

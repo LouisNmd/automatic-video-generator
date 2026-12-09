@@ -20,6 +20,9 @@ from .config import Settings, resource_path
 from .llm import LLMClient
 from .script_models import Script, motion_problems
 
+#: Longest free instruction the person may give for a rewrite (the app and the CLI refuse more).
+MAX_HINT_CHARS = 300
+
 
 class SceneMotion(BaseModel):
     index: int = Field(description="Numéro de la scène demandée, à partir de 0.")
@@ -43,8 +46,10 @@ class MotionWriter:
         self.llm = llm or LLMClient(settings)
         self.attempts = attempts
 
-    def write(self, script: Script, indexes: list[int]) -> dict[int, str]:
+    def write(self, script: Script, indexes: list[int], hint: str | None = None) -> dict[int, str]:
         """Return the motion of each scene in ``indexes``, every one of them passing the rules.
+
+        ``hint`` is a free instruction from the person (for instance « plus de mouvement de la foule »).
 
         Raises:
             RuntimeError: with a French message when a scene still breaks a rule after every attempt.
@@ -54,7 +59,7 @@ class MotionWriter:
         answers: dict[int, str] = {}
         problems: dict[int, list[str]] = {}
         for attempt in range(1, self.attempts + 1):
-            batch = self.llm.parse(system, _user_prompt(script, todo, problems), MotionBatch)
+            batch = self.llm.parse(system, _user_prompt(script, todo, problems, hint), MotionBatch)
             proposed = {item.index: item.motion.strip() for item in batch.scenes if item.index in todo}
             problems = {}
             for i in todo:
@@ -98,9 +103,12 @@ def _problems_of(script: Script, index: int, text: str) -> list[str]:
     return motion_problems(index, candidate, script)
 
 
-def _user_prompt(script: Script, indexes: list[int], problems: dict[int, list[str]]) -> str:
+def _user_prompt(script: Script, indexes: list[int], problems: dict[int, list[str]], hint: str | None) -> str:
     cast = "\n".join(f"- {c.id} ({c.name}) : {c.look}" for c in script.cast)
-    lines = [f"Époque et lieu : {script.setting}", f"Personnages :\n{cast}", "", "Scènes à écrire :"]
+    lines = [f"Époque et lieu : {script.setting}", f"Personnages :\n{cast}"]
+    if hint:
+        lines.append(f"Consigne de la personne qui relit (à suivre pour ces scènes, sans la recopier) : {hint}")
+    lines += ["", "Scènes à écrire :"]
     for i in indexes:
         scene = script.scenes[i]
         lines += [

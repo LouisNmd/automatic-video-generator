@@ -37,10 +37,12 @@ from fastapi.responses import (
     RedirectResponse,
     StreamingResponse,
 )
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from .. import __version__
+from .. import costs as costing
 from ..config import Settings, resource_path
+from ..motion_writer import MAX_HINT_CHARS
 from ..planning import Plan, plan_new_video, plan_run
 from . import accounts as accounts_store
 from . import editing, store
@@ -144,6 +146,13 @@ class RunAction(BaseModel):
     accept_factcheck: bool = False
     #: Animation model of the clips (``clip_models``); None = the default one. Only for animate and clips.
     model: str | None = None
+    confirmed: bool = False
+
+
+class MotionRequest(BaseModel):
+    """Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are."""
+
+    hint: str | None = Field(default=None, max_length=MAX_HINT_CHARS)
     confirmed: bool = False
 
 
@@ -566,6 +575,23 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if (plan.paid or body.accept_factcheck) and not body.confirmed:
             return _needs_confirmation(plan)
         return _start(action_args(body, run_dir), action_label(body), run, run_dir)
+
+    @app.post("/api/runs/{run}/scenes/{index}/motion", response_model=JobView)
+    def rewrite_motion(run: str, index: int, body: MotionRequest) -> Response | JobView:
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings = _settings()
+        if not 0 <= index < len(editing.read_script(run_dir).get("scenes") or []):
+            raise HTTPException(422, f"Scène {index} inconnue")
+        plan = Plan(action="motion")
+        plan.add("motion", f"Mouvement de la scène {index} (Claude)", costing.estimate_motion(settings, 1), count=1)
+        if not body.confirmed:
+            return _needs_confirmation(plan)
+        args = ["regenerate", str(run_dir), "motion", "--scene", str(index), "--propose"]
+        hint = " ".join((body.hint or "").split())
+        if hint:
+            args.append(f"--hint={hint}")
+        return _start(args, f"Réécrire le mouvement (scène {index})", run, run_dir)
 
     @app.get("/api/jobs", response_model=list[JobView])
     def jobs(run: str | None = None) -> list[JobView]:

@@ -39,7 +39,7 @@ Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et pla
 Modules principaux :
 - `llm` : client unique pour l'API Claude
 - `script_generator` : Claude → script structuré en scènes (`script_models` : schéma, personnages, plans, règles du récit en 5 temps)
-- `motion_writer` : `regenerate <run> motion` : Claude écrit `shot.motion` des scènes qui n'en ont pas (un appel pour toutes, règles de `script_models.motion_problems`, rien écrit tant qu'une scène échoue) ; ni image ni clip, rien payé ici
+- `motion_writer` : `regenerate <run> motion` : Claude écrit `shot.motion` des scènes qui n'en ont pas (un appel pour toutes, règles de `script_models.motion_problems`, rien écrit tant qu'une scène échoue) ; ni image ni clip, rien payé ici ; `--hint` (300 caractères au plus) et `--propose` (renvoie la proposition sans rien enregistrer, utilisé par `POST /api/runs/{run}/scenes/{index}/motion`, confirmé)
 - `fact_checker` : vérification des affirmations avec recherche web
 - `voice_generator` : ElevenLabs (Eleven v4, script lu en une seule prise puis découpé par scène grâce au minutage des caractères) + fallback edge-tts (une piste par scène)
 - `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs

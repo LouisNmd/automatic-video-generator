@@ -968,6 +968,30 @@
         "title": "Media",
         "type": "object"
       },
+      "MotionRequest": {
+        "description": "Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          }
+        },
+        "title": "MotionRequest",
+        "type": "object"
+      },
       "NewVideo": {
         "properties": {
           "confirmed": {
@@ -4049,6 +4073,64 @@
           }
         },
         "summary": "Publish"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/motion": {
+      "post": {
+        "operationId": "rewrite_motion_api_runs__run__scenes__index__motion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rewrite Motion"
       }
     },
     "/api/runs/{run}/script": {

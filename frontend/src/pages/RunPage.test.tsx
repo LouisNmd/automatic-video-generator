@@ -317,3 +317,23 @@ test("the image and the animation of a scene are two blocks: an animation edit s
   expect(scriptPut().scenes[0].shot?.frame).toBe("the king eats");
   expect(scriptPut().scenes[0]).not.toHaveProperty("image_prompt");
 });
+
+test("rewriting an animation asks first and the proposal only changes the draft until it is saved", async () => {
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.type(await screen.findByLabelText(/Consigne pour Claude/), "plus de foule");
+  await userEvent.click(screen.getAllByRole("button", { name: "Réécrire l'animation avec Claude" })[0]);
+
+  await waitFor(() =>
+    expect(
+      (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some(
+        ([url]) => String(url).endsWith("/scenes/0/motion"),
+      ),
+    ).toBe(true),
+  );
+  const sent = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([url]) =>
+    String(url).endsWith("/scenes/0/motion"),
+  );
+  expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ hint: "plus de foule", confirmed: false });
+  expect(scriptPut()).toBeUndefined();
+});
