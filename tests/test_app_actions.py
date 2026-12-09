@@ -243,3 +243,24 @@ def test_plans_follow_the_cache_rules(real_run: tuple[Path, Settings]) -> None:
     voice = plan_run(run, settings, "resume")
     assert voice.items[0].step == "voice" and "toute la prise" in voice.items[0].label
     assert any("une seule prise" in note for note in voice.notes)
+
+
+def test_clip_selection_is_saved_shown_and_cleared(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    count = len(http.get(f"/api/runs/{run.name}").json()["scenes"])
+    assert count >= 3
+
+    saved = http.put(f"/api/runs/{run.name}/clips/selection", json={"scenes": [0, 2]})
+    assert saved.status_code == 200 and "items" in saved.json()
+    scenes = http.get(f"/api/runs/{run.name}").json()["scenes"]
+    assert [s["selected"] for s in scenes] == [i in (0, 2) for i in range(count)]
+
+    assert http.put(f"/api/runs/{run.name}/clips/selection", json={"scenes": None}).status_code == 200
+    assert all(s["selected"] for s in http.get(f"/api/runs/{run.name}").json()["scenes"])
+
+
+def test_clip_selection_refuses_unknown_scenes(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    assert http.put(f"/api/runs/{run.name}/clips/selection", json={"scenes": [99]}).status_code == 422

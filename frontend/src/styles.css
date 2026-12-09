@@ -188,3 +188,6 @@ textarea.invalid { border-color: var(--err); }
 .voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.8rem; }
 .voice-card audio { width: 100%; margin: 0.4rem 0; }
 .platform-results { list-style: none; padding: 0; }
+
+.selection-bar { display: grid; gap: 0.4rem; }
+.scene-select { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }

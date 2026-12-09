@@ -349,6 +349,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/clips/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Clip Selection
+         * @description Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost.
+         */
+        put: operations["set_clip_selection_api_runs__run__clips_selection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/files/{path}": {
         parameters: {
             query?: never;
@@ -802,6 +822,14 @@ export interface components {
             verdict: string;
             /** Verdict Label */
             verdict_label: string;
+        };
+        /**
+         * ClipSelection
+         * @description Scenes to animate from now on (``clips/index.json``); None = every scene.
+         */
+        ClipSelection: {
+            /** Scenes */
+            scenes?: number[] | null;
         };
         /** ClipView */
         ClipView: {
@@ -1317,6 +1345,11 @@ export interface components {
             index: number;
             /** Prompt */
             prompt?: string | null;
+            /**
+             * Selected
+             * @default true
+             */
+            selected: boolean;
             shot?: components["schemas"]["ShotView"] | null;
             /** Start */
             start?: number | null;
@@ -2175,6 +2208,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_clip_selection_api_runs__run__clips_selection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
                 };
             };
             /** @description Validation Error */

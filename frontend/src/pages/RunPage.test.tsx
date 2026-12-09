@@ -33,6 +33,7 @@ const detail: RunDetail = {
       claims: [],
       image: { path: "visuals/scene_00.png", version: "b" },
       image_kind: "manual",
+      selected: true,
       prompt: "a prompt",
       start: 0,
       duration: 2,
@@ -138,4 +139,17 @@ test("redoing the voice warns that the whole take is redone, with its cost", asy
   const dialog = await screen.findByRole("dialog", { name: "Refaire la voix" });
   expect(dialog.textContent).toContain("c'est toute la voix qui sera refaite");
   expect(dialog.textContent).toContain("812 caractères");
+});
+
+test("\"Aucune\" keeps the scene whose clip is running selected, and starts nothing paid", async () => {
+  render(<RunPage id="20261208_roi" />);
+  const none = await screen.findByRole("button", { name: "Aucune" });
+  await userEvent.click(none);
+  await waitFor(() => {
+    const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls;
+    const put = calls.find(([, init]) => init?.method === "PUT");
+    expect(put?.[0]).toBe("/api/runs/20261208_roi/clips/selection");
+    expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ scenes: [0] });
+  });
+  expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).endsWith("/jobs"))).toBe(false);
 });

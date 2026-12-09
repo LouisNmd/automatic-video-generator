@@ -140,16 +140,25 @@ interface SceneActions {
   reload: () => void;
 }
 
+/** The "animate this scene" checkbox of a scene card. */
+interface SceneSelect {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}
+
 function SceneCard({
   run,
   scene,
   onPlay,
   actions,
+  select,
 }: {
   run: string;
   scene: SceneView;
   onPlay: (t: number) => void;
   actions?: SceneActions;
+  select?: SceneSelect;
 }) {
   const clip = scene.clip;
   const [editing, setEditing] = useState(false);
@@ -173,6 +182,19 @@ function SceneCard({
       <div className="scene-body">
         <header>
           <strong>Scène {scene.index}</strong>
+          {select ? (
+            <label className="scene-select small">
+              <input
+                type="checkbox"
+                checked={select.checked}
+                disabled={select.disabled}
+                onChange={(e) => select.onChange(e.target.checked)}
+              />
+              Animer cette scène
+              {scene.clip?.status === "pending" ? <span className="muted"> (en cours chez le fournisseur)</span> : null}
+              {select.checked ? null : <span className="muted"> (image fixe)</span>}
+            </label>
+          ) : null}
           {scene.beat ? <span className="pill">{BEAT_LABELS[scene.beat] ?? scene.beat}</span> : null}
           {scene.start !== null && scene.start !== undefined ? (
             <button className="link" onClick={() => onPlay(scene.start ?? 0)}>
@@ -315,6 +337,32 @@ export function RunPage({ id }: { id: string }) {
   const play = (t: number) => seek.current?.(t);
   const busy = jobRunning || !!detail.locked;
 
+  // The clip selection: which scenes "Animer" and "Assembler" pay for and animate.
+  const scenesList = detail.scenes ?? [];
+  const chosen = scenesList.filter((s) => s.selected).map((s) => s.index);
+  const noClip = scenesList.filter((s) => s.clip?.status === "missing").map((s) => s.index);
+  const pendingScenes = scenesList.filter((s) => s.clip?.status === "pending").map((s) => s.index);
+  const sceneWord = (n: number) => `${n} scène${n > 1 ? "s" : ""}`;
+
+  /** Saves the selection (null = every scene). A scene whose clip is running stays selected. */
+  const selectScenes = async (scenes: number[] | null) => {
+    setActionError(null);
+    const body = scenes === null ? null : [...new Set([...scenes, ...pendingScenes])].sort((a, b) => a - b);
+    try {
+      await api<Plan>(`/api/runs/${encodeURIComponent(id)}/clips/selection`, json("PUT", { scenes: body }));
+      load();
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
+  const selectOne = (index: number, checked: boolean) => {
+    const current = new Set(chosen);
+    if (checked) current.add(index);
+    else current.delete(index);
+    void selectScenes(current.size === scenesList.length ? null : [...current]);
+  };
+
   const runAction = async (body: RunActionBody, title: string, warning?: string) => {
     setActionError(null);
     try {
@@ -384,8 +432,11 @@ export function RunPage({ id }: { id: string }) {
           <button className="primary" disabled={busy} onClick={() => runAction({ action: "resume" }, "Reprendre")}>
             Reprendre
           </button>
-          <button disabled={busy} onClick={() => runAction({ action: "animate" }, "Animer les images clés")}>
-            Animer
+          <button
+            disabled={busy || chosen.length === 0}
+            onClick={() => runAction({ action: "animate" }, `Animer ${sceneWord(chosen.length)}`)}
+          >
+            Animer {sceneWord(chosen.length)}
           </button>
           <button disabled={busy} onClick={() => runAction({ action: "assemble" }, "Assembler la vidéo")}>
             Assembler
@@ -393,8 +444,8 @@ export function RunPage({ id }: { id: string }) {
           {busy && !jobId ? <span className="muted small">Une autre commande travaille sur ce run.</span> : null}
         </div>
         <p className="small muted">
-          Reprendre applique vos corrections (seul ce qui a changé est refait) ; Animer fait les clips manquants (payant) ;
-          Assembler anime si besoin puis monte la vidéo.
+          Reprendre applique vos corrections (seul ce qui a changé est refait) ; Animer fait les clips des scènes cochées (payant) ;
+          Assembler anime les scènes cochées si besoin puis monte la vidéo : les autres restent des images fixes.
         </p>
         {actionError ? <p className="error small">{actionError}</p> : null}
         <SavedNotice saved={saved} />
@@ -551,11 +602,44 @@ export function RunPage({ id }: { id: string }) {
         </section>
       ) : null}
 
+      <section className="card selection-bar">
+        <div className="actions">
+          <span>
+            Animées : <strong>{sceneWord(chosen.length)} sur {scenesList.length}</strong>
+          </span>
+          <button disabled={busy} onClick={() => void selectScenes(null)}>
+            Toutes
+          </button>
+          <button disabled={busy} onClick={() => void selectScenes([])}>
+            Aucune
+          </button>
+          <button disabled={busy || noClip.length === 0} onClick={() => void selectScenes(noClip)}>
+            Seulement les scènes sans clip
+          </button>
+        </div>
+        {detail.clips_estimate ? (
+          <p className="small muted">
+            Sélection : {detail.clips_estimate.seconds} s de clip, ≈ {formatUsd(detail.clips_estimate.dollars)} (clips déjà faits compris).
+          </p>
+        ) : null}
+      </section>
+
       <section className="card">
         <h3>Scènes</h3>
         <div className="scenes">
-          {(detail.scenes ?? []).map((scene) => (
-            <SceneCard key={scene.index} run={detail.id} scene={scene} onPlay={play} actions={sceneActions} />
+          {scenesList.map((scene) => (
+            <SceneCard
+              key={scene.index}
+              run={detail.id}
+              scene={scene}
+              onPlay={play}
+              actions={sceneActions}
+              select={{
+                checked: scene.selected,
+                disabled: busy || scene.clip?.status === "pending",
+                onChange: (checked) => selectOne(scene.index, checked),
+              }}
+            />
           ))}
         </div>
       </section>

@@ -145,6 +145,12 @@ class RunAction(BaseModel):
     confirmed: bool = False
 
 
+class ClipSelection(BaseModel):
+    """Scenes to animate from now on (``clips/index.json``); None = every scene."""
+
+    scenes: list[int] | None = None
+
+
 class PublishRequest(BaseModel):
     platforms: list[Literal["youtube", "tiktok", "instagram"]]
     #: Publish again on platforms where the video already is.
@@ -570,6 +576,20 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return plan_run(run_dir, _settings(), "resume")
+
+    @app.put("/api/runs/{run}/clips/selection", response_model=Plan)
+    def set_clip_selection(run: str, body: ClipSelection) -> Plan:
+        """Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost."""
+        from ..clips import ClipGenerator
+        from ..run_state import CLIPS_DIR
+
+        run_dir = _editable(run)
+        try:
+            count = len(editing.read_script(run_dir).get("scenes") or [])
+            ClipGenerator.set_selection(run_dir / CLIPS_DIR, body.scenes, count)
+            return plan_run(run_dir, _settings(), "animate")
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     @app.delete("/api/runs/{run}/images/cast/{name}", response_model=Plan)
     def redraw_character(run: str, name: str, confirmed: bool = False) -> Response | Plan:
