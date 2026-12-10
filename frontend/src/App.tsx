@@ -10,12 +10,13 @@ import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "settings" | "new" | "voices" | { run: string };
+type Page = "runs" | "costs" | "settings" | "new" | "voices" | { run: string; stage?: string };
 
 const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/nouvelle": "new", "#/voix": "voices" };
 export const pageFromHash = (hash = window.location.hash): Page => {
-  const match = /^#\/run\/(.+)$/.exec(hash);
-  if (match) return { run: decodeURIComponent(match[1]) };
+  // #/run/<id> or #/run/<id>/<étape> (the stage the run page shows).
+  const match = /^#\/run\/([^/]+)(?:\/([a-z]+))?$/.exec(hash);
+  if (match) return { run: decodeURIComponent(match[1]), stage: match[2] };
   return HASHES[hash] ?? "runs";
 };
 
@@ -71,7 +72,7 @@ export function App() {
         {page === "costs" ? <CostsPage /> : null}
         {page === "new" ? <NewVideoPage /> : null}
         {page === "voices" ? <VoicesPage /> : null}
-        {typeof page === "object" ? <RunPage key={page.run} id={page.run} /> : null}
+        {typeof page === "object" ? <RunPage key={page.run} id={page.run} stage={page.stage} /> : null}
         {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>
     </div>

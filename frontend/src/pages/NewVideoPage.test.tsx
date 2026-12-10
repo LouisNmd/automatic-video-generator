@@ -72,3 +72,8 @@ test("choosing another suggestion replaces both fields", async () => {
   await userEvent.click(await screen.findByRole("button", { name: /Le roi/ }));
   expect((screen.getByLabelText(/Angle \/ contexte/) as HTMLTextAreaElement).value).not.toContain("ancien");
 });
+
+test("the new video page says that only the script is written, then every stage is validated", () => {
+  renderPage();
+  expect(screen.getByText(/Seul le script est écrit/)).toBeTruthy();
+});
