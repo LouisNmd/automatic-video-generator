@@ -323,21 +323,24 @@ class CaptionsConfig(BaseModel):
 
 
 class PunchInConfig(BaseModel):
-    """A quick zoom at the start of every scene but the first: the cut is felt, the image does not move in time."""
+    """A tighter framing from the first frame of every scene but the first: the cut is felt.
+
+    The framing is kept for the whole scene (the camera never turns back), and the scene's move goes on from it.
+    """
 
     enabled: bool = True
-    #: Zoom at the very first frame of the scene (0.08 = 8 %), back to normal scale after ``frames`` (ease-out).
+    #: Extra zoom of the framing (0.08 = 8 %).
     zoom: float = 0.08
-    frames: int = 5
 
 
 class ImpactConfig(BaseModel):
-    """A brief zoom when the key word of a scene is spoken."""
+    """The key word of a scene is spoken: the camera pushes forward and stays there (no way back)."""
 
     enabled: bool = True
-    zoom: float = 0.05
-    frames_in: int = 4
-    frames_out: int = 6
+    #: Forward push (0.04 = 4 %). On a scene that moves out, the recoil pauses instead.
+    zoom: float = 0.04
+    #: Frames the push (or the pause) takes at least; longer when ``max_zoom_step`` needs it.
+    frames: int = 12
 
 
 class FlashConfig(BaseModel):
@@ -373,6 +376,8 @@ class AssemblerConfig(BaseModel):
     ken_burns: bool = True
     #: Extra zoom reached at the end of a scene (0.18 = 18 %; short scenes need a visible motion).
     ken_burns_zoom: float = 0.18
+    #: The zoom never changes by more than this between two frames of a scene (0.006 = 0.6 %): no jerk.
+    max_zoom_step: float = 0.006
     #: Sequence of camera moves of the still images, repeated (deterministic: the same run gives the same edit).
     ken_burns_moves: list[Literal["in", "out", "left", "right"]] = Field(
         default_factory=lambda: ["in", "out", "left", "right"]  # type: ignore[arg-type]
