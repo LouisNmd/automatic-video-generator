@@ -156,3 +156,60 @@ test("the button opens the editor in place of the reading, and saving comes back
   await waitFor(() => expect(saves).toBe(1));
   expect(await screen.findByLabelText("Scène 0 du script")).toBeTruthy();
 });
+
+const review = {
+  summary: "Un roi renonce au trône pour une Américaine.",
+  clear: false,
+  rewritten: true,
+  outdated: false,
+  missed: ["Il aime une divorcée."],
+  issues: [{ scene: 1, kind: "who", kind_label: "qui est-ce ?", explanation: "Qui est « il » ?", suggestion: "Nomme le roi." }],
+};
+
+test("the Script stage shows what the viewer must understand and the reading, with points linked to scenes", async () => {
+  current = detail("to_validate", {
+    essentials: [{ fact: "Le roi abdique.", scenes: [0] }],
+    review,
+  } as Partial<RunDetail>);
+  open();
+  expect(await screen.findByText("Ce que le spectateur doit comprendre")).toBeTruthy();
+  expect(screen.getByText("Le roi abdique.")).toBeTruthy();
+  const box = screen.getByLabelText("Relecture du script");
+  expect(within(box).getByText("Un roi renonce au trône pour une Américaine.")).toBeTruthy();
+  expect(within(box).getByText(/Réécrit automatiquement/)).toBeTruthy();
+  expect(within(box).getByText(/Qui est « il » \?/)).toBeTruthy();
+  expect(within(box).getByText(/Pas comprise à l'écoute : Il aime une divorcée\./)).toBeTruthy();
+  expect(within(screen.getByLabelText("Scène 1 du script")).getByText("qui est-ce ?")).toBeTruthy();
+  expect(within(box).queryByText("Le texte a changé depuis la relecture.")).toBeNull();
+});
+
+test("an outdated reading says so", async () => {
+  current = detail("to_validate", { review: { ...review, outdated: true } } as Partial<RunDetail>);
+  open();
+  expect(await screen.findByText("Le texte a changé depuis la relecture.")).toBeTruthy();
+});
+
+test("« Relire » asks for the cost, then starts the reading only once confirmed", async () => {
+  current = detail("to_validate", { review: { ...review, outdated: true } } as Partial<RunDetail>);
+  const bodies: unknown[] = [];
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(url), "http://localhost").pathname;
+    if (path.endsWith("/script/review")) {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      if (!body.confirmed) {
+        return new Response(
+          JSON.stringify({ detail: "Cette action est payante.", plan: { action: "review", items: [], usd_low: 0.02, usd_high: 0.02, notes: [], paid: true } }),
+          { status: 409 },
+        );
+      }
+      return new Response(JSON.stringify({ id: "j1", status: "running", events: [], command: ["review"], label: "Relire le script" }), { status: 200 });
+    }
+    return base(url, init);
+  }) as typeof fetch;
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Relire" }));
+  await userEvent.click(await screen.findByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
+  await waitFor(() => expect(bodies).toEqual([{ confirmed: false }, { confirmed: true }]));
+});

@@ -114,6 +114,19 @@ class Scene(BaseModel):
     motion_prompt: Annotated[str | None, SkipJsonSchema()] = None
 
 
+class Essential(BaseModel):
+    """One thing the viewer must have understood by the end, and the scenes whose voice says it."""
+
+    fact: str = Field(
+        description="Une information que le spectateur doit avoir comprise, en une phrase simple (français)."
+    )
+    scenes: list[int] = Field(description="Numéros (à partir de 0) des scènes dont la voix dit cette information.")
+
+
+#: How many essentials a script written by Claude must plan.
+ESSENTIALS_COUNT = (4, 7)
+
+
 class Script(BaseModel):
     title: str = Field(description="Titre court et émotionnel, terminé par un seul emoji (ex : 'Il a tout quitté 😨').")
     hook: str = Field(description="Phrase d'accroche très courte, reprise au début de la première scène.")
@@ -127,6 +140,14 @@ class Script(BaseModel):
         )
     )
     cast: list[Character] = Field(description=f"Les personnages récurrents, de 1 à {MAX_CAST}, le principal d'abord.")
+    # Before ``scenes`` on purpose: the order of the fields guides the model, which plans before it writes.
+    essentials: list[Essential] = Field(
+        default_factory=list,
+        description=(
+            "4 à 7 informations indispensables pour comprendre l'histoire (qui, où/quand, l'enjeu, le retournement, "
+            "l'issue, pourquoi c'est surprenant), écrites AVANT les scènes."
+        ),
+    )
     scenes: list[Scene] = Field(description="Scènes dans l'ordre de lecture.")
     description: str = Field(description="Légende de publication (1 à 2 phrases, sans hashtags).")
     hashtags: list[str] = Field(description="3 à 6 hashtags pertinents, sans le caractère #.")
@@ -203,6 +224,8 @@ def validate_script(script: Script, settings: Settings, *, require_motion: bool 
             problems.append(f"scène {i} : personnages absents de cast : {', '.join(unknown)}")
 
     problems += _beat_problems(script)
+    if require_motion:
+        problems += essentials_problems(script)
 
     if script.scenes:
         hook = first_sentence(script.scenes[0].text)
@@ -211,6 +234,24 @@ def validate_script(script: Script, settings: Settings, *, require_motion: bool 
             problems.append(f"le hook (première phrase) fait {hook_words} mots, maximum {project.max_hook_words}")
         if _YEAR.search(hook):
             problems.append("le hook ne doit pas commencer par une date : ouvre sur l'image la plus étrange")
+    return problems
+
+
+def essentials_problems(script: Script) -> list[str]:
+    """The plan of the story: 4 to 7 pieces of information, each said by at least one existing scene."""
+    problems: list[str] = []
+    low, high = ESSENTIALS_COUNT
+    if not low <= len(script.essentials) <= high:
+        problems.append(f"{len(script.essentials)} informations dans essentials au lieu de {low} à {high}")
+    for n, essential in enumerate(script.essentials, start=1):
+        if not essential.scenes:
+            problems.append(f"essentials : l'information {n} n'est dite par aucune scène (scenes vide)")
+            continue
+        unknown = [i for i in essential.scenes if not 0 <= i < len(script.scenes)]
+        if unknown:
+            problems.append(
+                f"essentials : l'information {n} renvoie à des scènes inexistantes : {', '.join(map(str, unknown))}"
+            )
     return problems
 
 

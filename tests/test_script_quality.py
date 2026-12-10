@@ -13,6 +13,7 @@ from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.pipeline import FactCheckBlocked, Pipeline
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Script, validate_script
+from video_pipeline.script_review import Review
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -92,7 +93,9 @@ class FakeLLM:
         self.answers = answers
         self.prompts: list[str] = []
 
-    def parse(self, system: str, user: str, schema: type, **_: Any) -> Any:
+    def parse(self, system: str, user: Any, schema: type, **_: Any) -> Any:
+        if schema is Review:  # the reading of the script: not what these tests are about
+            return Review(summary="Clair.", issues=[], clear=True)
         self.prompts.append(user)
         return self.answers.pop(0)
 

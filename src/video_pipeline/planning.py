@@ -95,10 +95,17 @@ def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: 
     plan.add("factcheck", label, estimate, count=count)
 
 
+def _add_review(plan: Plan, settings: Settings) -> None:
+    """The reading that follows a written script (and its possible rewrite), when it is switched on."""
+    if settings.review.enabled:
+        plan.add("review", "Relecture du script (Claude)", costs.estimate_review(settings))
+
+
 def plan_new_video(settings: Settings) -> Plan:
     """Cost of ``generate`` (the « Nouvelle vidéo » button): the script only, since stages are validated one by one."""
     plan = Plan(action="generate")
     plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    _add_review(plan, settings)
     plan.notes.append(
         "Les étapes suivantes (vérification, voix, personnages, images) se lancent une à une, après validation."
     )
@@ -114,6 +121,7 @@ def _plan_whole_run(settings: Settings) -> Plan:
     scenes = round(sum(settings.project.scene_count) / 2)
     words = round(sum(settings.project.target_duration_seconds) / 2 * settings.project.words_per_second)
     plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    _add_review(plan, settings)
     if settings.factcheck.enabled:
         plan.add(
             "factcheck", "Vérification des faits (Claude + recherche web)", costs.estimate_claude(settings, "factcheck")
@@ -303,4 +311,5 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
         return plan
     if stage == "script":
         plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+        _add_review(plan, settings)
     return plan

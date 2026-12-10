@@ -19,6 +19,13 @@ llm:
   # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
   max_tokens: 16000
 
+# Relecture « spectateur naïf » : un second appel lit les seuls textes lus, comme le ferait quelqu'un qui découvre
+# l'histoire, et signale ce qui reste flou (qui, lien, mot inconnu, chute). ~0,02 $ par passage.
+review:
+  enabled: true
+  model: "claude-sonnet-5-5"  # pas plus faible que le modèle du script : un relecteur faible rate les problèmes
+  auto_rewrite: true          # une seule réécriture ciblée à la génération (jamais après une modification à la main)
+
 factcheck:
   enabled: true
   model: "claude-sonnet-5-5"

@@ -606,6 +606,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Script
+         * @description Read the script as a viewer who knows nothing: ~0,02 $, nothing is rewritten, no stage is invalidated.
+         */
+        post: operations["review_script_api_runs__run__script_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/stages/{stage}/run": {
         parameters: {
             query?: never;
@@ -1111,6 +1131,16 @@ export interface components {
             model: string;
         };
         /**
+         * EssentialView
+         * @description One piece of information the viewer must understand, and the scenes (0-based) that say it.
+         */
+        EssentialView: {
+            /** Fact */
+            fact: string;
+            /** Scenes */
+            scenes?: number[];
+        };
+        /**
          * FactcheckFix
          * @description The correction of a contested scene: its spoken text and the claims to check again.
          */
@@ -1424,6 +1454,57 @@ export interface components {
             /** Platforms */
             platforms: ("youtube" | "tiktok" | "instagram")[];
         };
+        /** ReviewIssueView */
+        ReviewIssueView: {
+            /** Explanation */
+            explanation: string;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /** Scene */
+            scene: number;
+            /** Suggestion */
+            suggestion: string;
+        };
+        /**
+         * ReviewRequest
+         * @description Reads the script as a viewer would (one Claude call). Paid, so confirmed like every paid action.
+         */
+        ReviewRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
+        /**
+         * ReviewView
+         * @description The last « naive viewer » reading of the script (``review.json``).
+         */
+        ReviewView: {
+            /**
+             * Clear
+             * @default false
+             */
+            clear: boolean;
+            /** Issues */
+            issues?: components["schemas"]["ReviewIssueView"][];
+            /** Missed */
+            missed?: string[];
+            /**
+             * Outdated
+             * @default false
+             */
+            outdated: boolean;
+            /**
+             * Rewritten
+             * @default false
+             */
+            rewritten: boolean;
+            /** Summary */
+            summary: string;
+        };
         /**
          * RunAction
          * @description A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first).
@@ -1473,6 +1554,8 @@ export interface components {
             description?: string | null;
             /** Duration */
             duration?: number | null;
+            /** Essentials */
+            essentials?: components["schemas"]["EssentialView"][];
             factcheck?: components["schemas"]["FactcheckView"] | null;
             final?: components["schemas"]["Media"] | null;
             /** Hashtags */
@@ -1502,6 +1585,7 @@ export interface components {
             problems?: string[];
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
+            review?: components["schemas"]["ReviewView"] | null;
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];
             script_check?: components["schemas"]["ScriptCheck"] | null;
@@ -3079,6 +3163,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_script_api_runs__run__script_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

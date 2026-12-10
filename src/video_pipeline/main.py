@@ -115,6 +115,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Valider la vérification alors que des affirmations sont jugées fausses (maintenir le texte)",
     )
 
+    rev = sub.add_parser("review", help="Relire le script comme un spectateur qui découvre l'histoire (~0,02 $)")
+    rev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+
     pub = sub.add_parser("publish", help="Publier la vidéo assemblée (après confirmation)")
     pub.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     pub.add_argument(
@@ -231,6 +234,8 @@ def run_command(
     if args.command == "validate":
         states = pipeline.validate(args.run_dir, args.stage, accept_factcheck=args.accept_factcheck)
         return {"stages": [view.model_dump() for view in states]}
+    if args.command == "review":
+        return pipeline.review(args.run_dir)
     if args.command == "regenerate":
         if args.step == "motion":
             if args.model:

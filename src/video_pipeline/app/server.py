@@ -190,6 +190,12 @@ class StageResult(BaseModel):
     job: JobView | None = None
 
 
+class ReviewRequest(BaseModel):
+    """Reads the script as a viewer would (one Claude call). Paid, so confirmed like every paid action."""
+
+    confirmed: bool = False
+
+
 class MotionRequest(BaseModel):
     """Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are."""
 
@@ -661,6 +667,24 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if (plan.paid or body.accept_factcheck) and not body.confirmed:
             return _needs_confirmation(plan)
         return _start(action_args(body, run_dir), action_label(body), run, run_dir)
+
+    @app.post("/api/runs/{run}/script/review", response_model=JobView)
+    def review_script(run: str, body: ReviewRequest) -> Response | JobView:
+        """Read the script as a viewer who knows nothing: ~0,02 $, nothing is rewritten, no stage is invalidated."""
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings = _settings()
+        if not settings.review.enabled:
+            raise HTTPException(422, "La relecture est désactivée dans les réglages (Relecture du script).")
+        try:
+            editing.read_script(run_dir)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        plan = Plan(action="review")
+        plan.add("review", "Relecture du script (Claude)", costing.estimate_review(settings, rewrite=False), count=1)
+        if not body.confirmed:
+            return _needs_confirmation(plan)
+        return _start(["review", str(run_dir)], "Relire le script", run, run_dir)
 
     @app.post("/api/runs/{run}/scenes/{index}/motion", response_model=JobView)
     def rewrite_motion(run: str, index: int, body: MotionRequest) -> Response | JobView:

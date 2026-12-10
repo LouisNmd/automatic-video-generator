@@ -196,6 +196,16 @@ class FactCheckConfig(BaseModel):
     block_on_false: bool = True
 
 
+class ReviewConfig(BaseModel):
+    """The « naive viewer » reading of a script, right after it is written."""
+
+    enabled: bool = True
+    #: Not a weaker model than the author's: a weaker reader misses what the author got wrong.
+    model: str = "claude-sonnet-5-5"
+    #: Rewrite once, only the points the reader found, when the script is generated (never after a hand edit).
+    auto_rewrite: bool = True
+
+
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     #: Eleven v4: the most natural and expressive ElevenLabs model (September 2026).
@@ -429,6 +439,7 @@ class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
+    review: ReviewConfig = Field(default_factory=ReviewConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
     clips: ClipsConfig = Field(default_factory=ClipsConfig)

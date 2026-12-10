@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Script compréhensible à la première écoute** (#80) : le prompt gagne une section « Clarté », prioritaire sur le rythme, et le script porte un plan `essentials` (4 à 7 informations que le spectateur doit comprendre, avec leurs scènes). Un lecteur qui ne connaît pas le sujet relit ensuite les seuls textes lus (qui est « elle » ? quel lien manque ? quel mot est inconnu ?), une réécriture ciblée est faite au plus une fois, puis le script est relu. À l'étape Script, une boîte « Relecture » montre le résumé et les points reliés aux scènes, avec un bouton « Relire » (≈ 0,02 $, coût confirmé) ; les remarques ne bloquent jamais la validation. Réglages `review.*`, commande `video-gen review`, script d'évaluation `scripts/eval_scripts.py`, suggestions de thèmes à fil unique.
+
 ## 0.4.3 — décembre 2026
 
 - **« Valider et continuer » n'anime plus toutes les scènes** (#77) : valider les images clés (« Valider et choisir les scènes à animer ») ouvre l'étape Animation sans rien lancer ni payer, avec aucune scène cochée. Vous cochez les scènes, choisissez le modèle, puis « Animer N scènes · ~X $ » (confirmation du coût). Zéro scène est un choix valide : « Continuer sans animation » monte la vidéo avec les images fixes. Aucune règle du moteur ne change : en CLI, `animate` sans sélection anime toujours toutes les scènes.

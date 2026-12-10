@@ -549,6 +549,22 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
     }
   };
 
+  const reviewScript = async () => {
+    setActionError(null);
+    try {
+      const job = await withConfirmation(ask, "Relire le script", (confirmed) =>
+        api<JobView>(`/api/runs/${encodeURIComponent(id)}/script/review`, json("POST", { confirmed })),
+      );
+      if (job) {
+        setJobId(job.id);
+        setJobRunning(true);
+        setSaved(null);
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
   const rewriteMotion = async (scene: number, hint: string) => {
     setActionError(null);
     try {
@@ -992,7 +1008,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             }}
           />
         ) : (
-          <ScriptReader detail={detail} busy={busy} onEdit={() => setEditingTexts(true)} />
+          <ScriptReader detail={detail} busy={busy} onEdit={() => setEditingTexts(true)} onReview={reviewScript} />
         )}
       </section>
 

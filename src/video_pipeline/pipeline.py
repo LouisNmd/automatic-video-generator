@@ -31,6 +31,7 @@ from .run_lock import run_lock
 from .run_state import Publication, RunState
 from .script_generator import ScriptGenerator
 from .script_models import Script
+from .script_review import ScriptReviewer
 from .timeline import Timeline
 from .utils import create_run_directory
 from .visuals import KeyframeGenerator, load_script
@@ -59,6 +60,7 @@ class Pipeline:
         self._script_gen: ScriptGenerator | None = None
         self._fact_checker: FactChecker | None = None
         self._motion_writer: MotionWriter | None = None
+        self._reviewer: ScriptReviewer | None = None
         self.voice_gen = VoiceGenerator(settings)
         self.visuals = KeyframeGenerator(settings)
         self.clips = ClipGenerator(settings)
@@ -71,6 +73,12 @@ class Pipeline:
         if self._script_gen is None:
             self._script_gen = ScriptGenerator(self.settings)
         return self._script_gen
+
+    @property
+    def reviewer(self) -> ScriptReviewer:
+        if self._reviewer is None:
+            self._reviewer = ScriptReviewer(self.settings)
+        return self._reviewer
 
     @property
     def motion_writer(self) -> MotionWriter:
@@ -316,6 +324,27 @@ class Pipeline:
             "à la prochaine animation, sur demande explicite."
         )
         return run_dir
+
+    def review(self, run_dir: Path) -> dict[str, Any]:
+        """Read the script as a viewer who knows nothing (one Claude call) and save ``review.json``.
+
+        Nothing is rewritten here: the targeted rewrite only happens when a script is generated. After a
+        hand edit, the person corrects. The reading is not part of any stage fingerprint: reading again never
+        makes a validated stage « à revalider ».
+        """
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "review"):
+            raw = self._load_script(run_dir)
+            events.step("review", "started")
+            try:
+                with costs.context(run_dir, "script"):
+                    record = self.reviewer.record(raw, run_dir)
+            except Exception as e:
+                events.step("review", "failed", error=str(e))
+                raise
+            detail = f"{len(record.review.issues)} point(s) flou(s)" if record.has_findings else "rien à signaler"
+            events.step("review", "done", detail=detail)
+            return record.model_dump()
 
     def publish(
         self,

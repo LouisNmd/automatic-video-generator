@@ -424,6 +424,20 @@ def estimate_motion(settings: Settings, scenes: int) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}, {scenes} scène(s)")
 
 
+def estimate_review(settings: Settings, rewrite: bool = True) -> Estimate:
+    """The naive-viewer reading (one call), and, when a script is generated, a possible targeted rewrite.
+
+    Low: one reading. High: two readings and one rewrite (the rewrite sends the script back, so it is priced
+    like a script call). ``rewrite=False`` is the « Relire » button: one reading, never a rewrite.
+    """
+    model = settings.review.model
+    one = claude_usd(settings, model, {"input_tokens": 3_000, "output_tokens": 1_000})
+    high = one
+    if rewrite and settings.review.auto_rewrite:
+        high = 2 * one + claude_usd(settings, settings.llm.model, {"input_tokens": 9_000, "output_tokens": 5_000})
+    return Estimate(usd_low=round(one, 3), usd_high=round(high, 3), detail=f"Claude {model}")
+
+
 def estimate_claude(settings: Settings, kind: Literal["script", "factcheck", "suggest"]) -> Estimate:
     """A range: the prompt is roughly known, the answer length is not (up to ``llm.max_tokens``)."""
     if kind == "suggest":

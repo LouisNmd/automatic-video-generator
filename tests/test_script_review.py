@@ -1,0 +1,409 @@
+"""Clarity of the script: the plan of the story (``essentials``) and the « naive viewer » reading (ticket #80).
+
+No network: Claude is replaced by fakes that record what they were sent.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from video_pipeline import costs
+from video_pipeline import run_state as rs
+from video_pipeline.app import run_detail
+from video_pipeline.app.server import AppContext
+from video_pipeline.config import Settings
+from video_pipeline.llm import LLMClient
+from video_pipeline.pipeline import Pipeline
+from video_pipeline.planning import plan_new_video
+from video_pipeline.script_generator import ScriptGenerator
+from video_pipeline.script_models import ESSENTIALS_COUNT, Script, validate_script
+from video_pipeline.script_review import (
+    Review,
+    ReviewIssue,
+    ReviewRecord,
+    ScriptReviewer,
+    spoken_texts,
+    texts_hash,
+)
+
+from .test_app_actions import app  # noqa: F401
+from .test_app_api import keychain, support  # noqa: F401
+from .test_run_page import full_run
+
+EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
+
+
+def _generated() -> dict[str, Any]:
+    """The example, as a script just written by Claude: every scene has a motion."""
+    data = copy.deepcopy(EXAMPLE)
+    for scene in data["scenes"]:
+        scene["shot"]["motion"] = "The king lifts his pen, holds it still, and his eyes close slowly."
+    return data
+
+
+def _script(**changes: Any) -> Script:
+    data = _generated()
+    data.update(changes)
+    return Script.model_validate(data)
+
+
+def _problem(script: Script) -> list[str]:
+    return [p for p in validate_script(script, Settings(), require_motion=True) if "essentials" in p]
+
+
+# ------------------------------------------------------------------ essentials
+
+
+def test_a_script_without_essentials_stays_valid_unless_just_written() -> None:
+    old = copy.deepcopy(EXAMPLE)
+    del old["essentials"]
+    script = Script.model_validate(old)
+    assert script.essentials == []
+    assert validate_script(script, Settings()) == []
+    assert any("essentials" in p for p in validate_script(script, Settings(), require_motion=True))
+
+
+def test_the_example_plan_is_valid_for_a_script_just_written() -> None:
+    assert _problem(_script()) == []
+
+
+def test_essentials_need_four_to_seven_informations() -> None:
+    low, high = ESSENTIALS_COUNT
+    essentials = _generated()["essentials"]
+    assert any("essentials" in p for p in _problem(_script(essentials=essentials[: low - 1])))
+    too_many = [*essentials, *essentials][: high + 1]
+    assert any("essentials" in p for p in _problem(_script(essentials=too_many)))
+    assert _problem(_script(essentials=essentials[:low])) == []
+
+
+def test_an_information_must_point_to_an_existing_scene() -> None:
+    essentials = copy.deepcopy(_generated()["essentials"])
+    essentials[0]["scenes"] = []
+    assert any("aucune scène" in p for p in _problem(_script(essentials=essentials)))
+    essentials[0]["scenes"] = [99]
+    assert any("inexistantes : 99" in p for p in _problem(_script(essentials=essentials)))
+
+
+def test_essentials_come_before_scenes_in_the_schema_given_to_claude() -> None:
+    fields = list(Script.model_json_schema()["properties"])
+    assert fields.index("essentials") < fields.index("scenes")
+
+
+# ------------------------------------------------------------------ the reviewer
+
+
+class SpyLLM:
+    def __init__(self, review: Review | None = None) -> None:
+        self.review = review or Review(summary="Un roi renonce au trône par amour.", issues=[], clear=True)
+        self.calls: list[tuple[str, Any, type, dict[str, Any]]] = []
+
+    def parse(self, system: str, user: Any, schema: type, **kwargs: Any) -> Any:
+        self.calls.append((system, user, schema, kwargs))
+        return self.review.model_copy(deep=True)
+
+
+def test_the_reviewer_sees_only_the_spoken_texts_then_the_plan() -> None:
+    script = _generated()
+    script["scenes"][1]["text"] = "[sighs] Angleterre, janvier 1936. Edward VIII devient roi."
+    llm = SpyLLM()
+    ScriptReviewer(Settings(), llm).review(script)  # type: ignore[arg-type]
+    (_, user, schema, kwargs) = llm.calls[0]
+    assert schema is Review and kwargs["model"] == Settings().review.model
+    first, second = user[0]["text"], user[1]["text"]
+    assert "Scène 1 : Angleterre, janvier 1936. Edward VIII devient roi." in first
+    assert "[sighs]" not in first
+    everything = first + second
+    for hidden in (
+        script["title"],
+        script["setting"],
+        "Close-up",
+        script["scenes"][0]["shot"]["action"],
+    ):
+        assert hidden not in first, hidden
+    assert "Edward VIII renonce au trône" in second and "Edward VIII renonce au trône" not in first
+    assert "Sujet" not in everything
+
+
+def test_without_a_plan_only_the_texts_are_sent() -> None:
+    script = _generated()
+    del script["essentials"]
+    llm = SpyLLM()
+    ScriptReviewer(Settings(), llm).review(script)  # type: ignore[arg-type]
+    assert len(llm.calls[0][1]) == 1
+
+
+def test_a_reading_is_sanitised() -> None:
+    review = Review(
+        summary="s",
+        issues=[ReviewIssue(scene=99, kind="who", explanation="e", suggestion="s")],
+        clear=True,
+        missed_essentials=[1, 1, 42],
+    )
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert result.issues == [] and result.missed_essentials == [1]
+    assert result.clear is False, "a missed piece of the plan is a finding"
+
+
+def test_texts_hash_follows_the_spoken_texts_only() -> None:
+    a = _generated()
+    b = copy.deepcopy(a)
+    b["scenes"][0]["shot"]["frame"] = "Another frame"
+    b["title"] = "Autre titre 😨"
+    assert texts_hash(a) == texts_hash(b)
+    b["scenes"][3]["text"] = "Une autre phrase."
+    assert texts_hash(a) != texts_hash(b)
+    assert spoken_texts({"scenes": [{"text": "[sighs] Bonjour  toi."}]}) == ["Bonjour toi."]
+
+
+# ------------------------------------------------------------------ generation with a reading
+
+
+class WritingLLM:
+    """Answers scripts and readings in order; records every call."""
+
+    def __init__(self, scripts: list[Script], reviews: list[Review | Exception]) -> None:
+        self.scripts = scripts
+        self.reviews = reviews
+        self.calls: list[str] = []
+
+    def parse(self, system: str, user: Any, schema: type, **_: Any) -> Any:
+        if schema is Review:
+            self.calls.append("review")
+            answer = self.reviews.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        self.calls.append("script" if "Voici le script" not in str(user) else "rewrite")
+        return self.scripts.pop(0)
+
+
+CLEAR = Review(summary="Clair.", issues=[], clear=True)
+UNCLEAR = Review(
+    summary="Un roi s'en va.",
+    issues=[ReviewIssue(scene=3, kind="who", explanation="Qui est elle ?", suggestion="Nomme Wallis.")],
+    clear=False,
+)
+
+
+def _generate(tmp_path: Path, llm: WritingLLM, settings: Settings | None = None) -> dict[str, Any]:
+    generator = ScriptGenerator(settings or Settings(), llm=llm)  # type: ignore[arg-type]
+    return generator.generate("Edward VIII", tmp_path / "script.json")
+
+
+def _record(tmp_path: Path) -> ReviewRecord:
+    record = ReviewRecord.load(tmp_path / rs.REVIEW)
+    assert record is not None
+    return record
+
+
+def test_a_clear_script_is_not_rewritten(tmp_path: Path) -> None:
+    llm = WritingLLM([_script()], [CLEAR])
+    _generate(tmp_path, llm)
+    assert llm.calls == ["script", "review"]
+    record = _record(tmp_path)
+    assert record.rewritten is False and record.review.clear
+
+
+def test_an_unclear_script_is_rewritten_once_and_read_again(tmp_path: Path) -> None:
+    rewritten = _generated()
+    rewritten["scenes"][3]["text"] = "Elle s'appelle Wallis Simpson. Américaine, divorcée."
+    llm = WritingLLM([_script(), Script.model_validate(rewritten)], [UNCLEAR, CLEAR])
+    data = _generate(tmp_path, llm)
+    assert llm.calls == ["script", "review", "rewrite", "review"], "exactly one rewrite, then the final reading"
+    assert data["scenes"][3]["text"].startswith("Elle s'appelle Wallis")
+    record = _record(tmp_path)
+    assert record.rewritten is True and record.review.clear
+    assert record.texts_hash == texts_hash(data)
+
+
+def test_the_rewrite_is_never_repeated_even_if_the_second_reading_still_finds_points(tmp_path: Path) -> None:
+    llm = WritingLLM([_script(), _script()], [UNCLEAR, UNCLEAR])
+    _generate(tmp_path, llm)
+    assert llm.calls.count("rewrite") == 1 and llm.calls.count("review") == 2
+    assert _record(tmp_path).review.issues, "the remaining points are shown, not hidden"
+
+
+def test_the_rewrite_prompt_carries_the_points_and_the_script(tmp_path: Path) -> None:
+    prompts: list[str] = []
+
+    class Recorder(WritingLLM):
+        def parse(self, system: str, user: Any, schema: type, **kw: Any) -> Any:
+            prompts.append(str(user))
+            return super().parse(system, user, schema, **kw)
+
+    _generate(tmp_path, Recorder([_script(), _script()], [UNCLEAR, CLEAR]))
+    rewrite = next(p for p in prompts if "Voici le script" in p)
+    assert "Qui est elle ?" in rewrite and "Nomme Wallis." in rewrite and "UNIQUEMENT" in rewrite
+
+
+def test_an_invalid_rewrite_keeps_the_original(tmp_path: Path) -> None:
+    broken = Script.model_validate({**_generated(), "scenes": _generated()["scenes"][:2]})
+    llm = WritingLLM([_script(), broken], [UNCLEAR, UNCLEAR])
+    data = _generate(tmp_path, llm)
+    assert len(data["scenes"]) == len(EXAMPLE["scenes"])
+    assert _record(tmp_path).rewritten is False
+
+
+def test_a_failing_reading_never_blocks_the_script(tmp_path: Path) -> None:
+    (tmp_path / rs.REVIEW).write_text("{}", encoding="utf-8")  # the reading of a previous script
+    llm = WritingLLM([_script()], [RuntimeError("réseau coupé")])
+    data = _generate(tmp_path, llm)
+    assert len(data["scenes"]) == len(EXAMPLE["scenes"]) and (tmp_path / "script.json").exists()
+    assert not (tmp_path / rs.REVIEW).exists(), "an old reading would describe another script"
+
+
+def test_the_reading_can_be_switched_off(tmp_path: Path) -> None:
+    settings = Settings()
+    settings.review.enabled = False
+    llm = WritingLLM([_script()], [])
+    _generate(tmp_path, llm, settings)
+    assert llm.calls == ["script"] and not (tmp_path / rs.REVIEW).exists()
+
+
+def test_without_auto_rewrite_the_reading_is_only_recorded(tmp_path: Path) -> None:
+    settings = Settings()
+    settings.review.auto_rewrite = False
+    llm = WritingLLM([_script()], [UNCLEAR])
+    _generate(tmp_path, llm, settings)
+    assert llm.calls == ["script", "review"] and _record(tmp_path).rewritten is False
+
+
+# ------------------------------------------------------------------ the review command
+
+
+def _fake_parse_client(settings: Settings, review: Review) -> LLMClient:
+    settings.anthropic_api_key = "k"
+    client = LLMClient(settings)
+    response = SimpleNamespace(
+        id="msg_9",
+        stop_reason="end_turn",
+        parsed_output=review,
+        usage=SimpleNamespace(input_tokens=3000, output_tokens=500, server_tool_use=None),
+    )
+    client._client = SimpleNamespace(messages=SimpleNamespace(parse=lambda **kwargs: response))  # type: ignore[assignment]
+    return client
+
+
+def test_review_command_saves_the_reading_and_records_its_cost(tmp_path: Path) -> None:
+    run = tmp_path / "20261208_run"
+    run.mkdir()
+    (run / rs.SCRIPT).write_text(json.dumps(_generated()), encoding="utf-8")
+    settings = Settings()
+    pipeline = Pipeline(settings)
+    pipeline._reviewer = ScriptReviewer(settings, _fake_parse_client(settings, UNCLEAR))
+    result = pipeline.review(run)
+    assert result["review"]["issues"][0]["scene"] == 3
+    assert ReviewRecord.load(run / rs.REVIEW) is not None
+    entries = [json.loads(line) for line in (run / costs.COSTS).read_text(encoding="utf-8").splitlines()]
+    assert [(e["step"], e["service"]) for e in entries] == [("script", "claude")]
+    assert (run / rs.SCRIPT).read_text(encoding="utf-8") == json.dumps(_generated()), "nothing is rewritten"
+
+
+def test_plans_include_the_reading_when_switched_on() -> None:
+    settings = Settings()
+    assert any(item.step == "review" for item in plan_new_video(settings).items)
+    settings.review.enabled = False
+    assert not any(item.step == "review" for item in plan_new_video(settings).items)
+
+
+# ------------------------------------------------------------------ the app
+
+
+def _with_reading(run: Path, review: Review, rewritten: bool = False) -> None:
+    script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    script["essentials"] = [
+        {"fact": "Le roi abdique.", "scenes": [0]},
+        {"fact": "Il aime une divorcée.", "scenes": [1]},
+    ]
+    (run / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
+    ReviewRecord(review=review, texts_hash=texts_hash(script), rewritten=rewritten).save(run / rs.REVIEW)
+
+
+def test_the_run_page_exposes_the_plan_and_the_reading(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    _with_reading(
+        run,
+        Review(
+            summary="Un roi part.",
+            issues=[ReviewIssue(scene=1, kind="unknown_word", explanation="e", suggestion="s")],
+            clear=False,
+            missed_essentials=[1],
+        ),
+        rewritten=True,
+    )
+    detail = http.get(f"/api/runs/{run.name}").json()
+    assert detail["essentials"] == [
+        {"fact": "Le roi abdique.", "scenes": [0]},
+        {"fact": "Il aime une divorcée.", "scenes": [1]},
+    ]
+    review = detail["review"]
+    assert review["summary"] == "Un roi part." and review["rewritten"] is True and review["outdated"] is False
+    assert review["issues"][0]["scene"] == 1 and review["issues"][0]["kind_label"] == "mot inconnu"
+    assert review["missed"] == ["Il aime une divorcée."]
+
+
+def test_the_reading_is_outdated_after_a_hand_edit_but_never_invalidates_the_script(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    _with_reading(run, CLEAR)
+    http.post(f"/api/runs/{run.name}/stages/script/validate", json={"accept_factcheck": True})
+    stages = {s["stage"]: s["status"] for s in http.get(f"/api/runs/{run.name}").json()["stages"]}
+    assert stages["script"] == "validated"
+    # Reading again (or deleting the reading) changes nothing for the stage.
+    ReviewRecord(review=UNCLEAR, texts_hash="other").save(run / rs.REVIEW)
+    after = http.get(f"/api/runs/{run.name}").json()
+    assert {s["stage"]: s["status"] for s in after["stages"]}["script"] == "validated"
+    assert after["review"]["outdated"] is True
+
+
+def test_a_run_without_reading_has_none(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    detail = http.get(f"/api/runs/{run.name}").json()
+    assert detail["review"] is None and detail["essentials"] == []
+
+
+def test_reading_again_is_paid_so_it_asks_first(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    first = http.post(f"/api/runs/{run.name}/script/review", json={})
+    assert first.status_code == 409
+    plan = first.json()["plan"]
+    assert plan["paid"] is True and plan["items"][0]["step"] == "review"
+    assert ctx.jobs.running_for(run.name) is None
+    started = http.post(f"/api/runs/{run.name}/script/review", json={"confirmed": True})
+    assert started.status_code == 200, started.text
+    assert started.json()["command"][:2] == ["review", str(run)]
+    ctx.jobs.wait(started.json()["id"], timeout=20)
+
+
+def test_reading_is_refused_when_switched_off(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    assert http.put("/api/settings", json={"values": {"review": {"enabled": False}}}).status_code == 200
+    response = http.post(f"/api/runs/{run.name}/script/review", json={"confirmed": True})
+    assert response.status_code == 422 and "désactivée" in response.json()["detail"]
+
+
+def test_build_detail_never_fails_on_a_broken_reading(tmp_path: Path) -> None:
+    run = tmp_path / "20261208_run"
+    run.mkdir()
+    (run / rs.SCRIPT).write_text(json.dumps(_generated()), encoding="utf-8")
+    (run / rs.REVIEW).write_text("not json", encoding="utf-8")
+    assert run_detail.build_detail(run, Settings()).review is None
+
+
+def test_the_settings_form_knows_the_new_section() -> None:
+    from video_pipeline.app import settings_form
+
+    assert "review" in settings_form.SECTIONS
+    assert {"review.enabled", "review.model", "review.auto_rewrite"} <= set(settings_form.LABELS)

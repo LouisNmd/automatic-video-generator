@@ -146,6 +146,35 @@ class FactcheckView(BaseModel):
     recheck_usd: float | None = None
 
 
+class EssentialView(BaseModel):
+    """One piece of information the viewer must understand, and the scenes (0-based) that say it."""
+
+    fact: str
+    scenes: list[int] = Field(default_factory=list)
+
+
+class ReviewIssueView(BaseModel):
+    scene: int
+    kind: str
+    kind_label: str
+    explanation: str
+    suggestion: str
+
+
+class ReviewView(BaseModel):
+    """The last « naive viewer » reading of the script (``review.json``)."""
+
+    summary: str
+    issues: list[ReviewIssueView] = Field(default_factory=list)
+    #: Planned information the reader did not get from the voice alone.
+    missed: list[str] = Field(default_factory=list)
+    clear: bool = False
+    #: The script was rewritten once after a first reading.
+    rewritten: bool = False
+    #: A spoken text changed since the reading: it says nothing about the script as it is now.
+    outdated: bool = False
+
+
 class RunDetail(BaseModel):
     id: str
     topic: str = ""
@@ -174,6 +203,10 @@ class RunDetail(BaseModel):
     #: Rules of a good short that the script does not meet, and its estimated spoken duration (same function as
     #: ``POST /api/runs/{run}/script/check``, no network). None without a readable script.
     script_check: ScriptCheck | None = None
+    #: What the viewer must have understood (written by Claude before the scenes); empty for an older script.
+    essentials: list[EssentialView] = Field(default_factory=list)
+    #: The last reading of the script as a viewer; None before any reading (older runs, reading switched off).
+    review: ReviewView | None = None
     #: "elevenlabs" or "edge-tts" (fallback): the engine really used.
     voice_engine: str | None = None
     voice: Media | None = None
@@ -254,6 +287,37 @@ def _scripted(script: dict[str, Any]) -> Script | None:
         return None
 
 
+def _review_view(run_dir: Path, script: dict[str, Any]) -> ReviewView | None:
+    """``review.json`` as the page shows it; never raises (the page must open whatever the files look like)."""
+    from ..script_review import KIND_LABELS, ReviewRecord, texts_hash
+
+    record = ReviewRecord.load(run_dir / rs.REVIEW)
+    if record is None:
+        return None
+    facts = [str(e.get("fact", "")) for e in script.get("essentials") or [] if isinstance(e, dict)]
+    try:
+        outdated = record.texts_hash != texts_hash(script)
+    except Exception:
+        outdated = True
+    return ReviewView(
+        summary=record.review.summary,
+        issues=[
+            ReviewIssueView(
+                scene=i.scene,
+                kind=i.kind,
+                kind_label=KIND_LABELS.get(i.kind, i.kind),
+                explanation=i.explanation,
+                suggestion=i.suggestion,
+            )
+            for i in record.review.issues
+        ],
+        missed=[facts[i] for i in record.review.missed_essentials if i < len(facts)],
+        clear=record.review.clear,
+        rewritten=record.rewritten,
+        outdated=outdated,
+    )
+
+
 def build_detail(run_dir: Path, settings: Settings, running: str | None = None) -> RunDetail:
     problems: list[str] = []
     detail = RunDetail(
@@ -289,6 +353,13 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             detail.script_check = check_script(script, settings)
         except Exception as e:  # the page must open whatever the script looks like
             problems.append(f"vérification du script impossible : {e}")
+    detail.essentials = [
+        EssentialView(fact=str(e.get("fact", "")), scenes=[i for i in e.get("scenes", []) if isinstance(i, int)])
+        for e in script.get("essentials") or []
+        if isinstance(e, dict)
+    ]
+    if script:
+        detail.review = _review_view(run_dir, script)
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
     detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]
