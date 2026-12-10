@@ -24,6 +24,7 @@ from ..fact_checker import VERDICT_LABELS
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
 from ..script_models import Script
+from ..validation import StageState, stage_states
 from ..visuals import CAST_DIR, CREDITS, load_script, scene_image
 from ..visuals import INDEX as VISUALS_INDEX
 from ..visuals.images import sha256
@@ -149,6 +150,8 @@ class RunDetail(BaseModel):
     setting: str | None = None
     palette: str | None = None
     steps: dict[str, StepSummary] = Field(default_factory=dict)
+    #: The validation stages, in order, with their state (the app's stepper).
+    stages: list[StageState] = Field(default_factory=list)
     published: list[PublicationSummary] = Field(default_factory=list)
     locked: bool = False
     cost_usd: float | None = None
@@ -236,7 +239,7 @@ def _scripted(script: dict[str, Any]) -> Script | None:
         return None
 
 
-def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
+def build_detail(run_dir: Path, settings: Settings, running: str | None = None) -> RunDetail:
     problems: list[str] = []
     detail = RunDetail(
         id=run_dir.name,
@@ -247,6 +250,10 @@ def build_detail(run_dir: Path, settings: Settings) -> RunDetail:
         voice=media(run_dir, run_dir / rs.VOICE),
         final=media(run_dir, run_dir / rs.FINAL),
     )
+    try:
+        detail.stages = stage_states(run_dir, settings, running)
+    except (OSError, ValueError) as e:
+        problems.append(f"états des étapes indisponibles : {e}")
     try:
         state = rs.RunState.load(run_dir)
         detail.topic, detail.created_at = state.topic, state.created_at

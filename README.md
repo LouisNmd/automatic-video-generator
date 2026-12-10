@@ -241,6 +241,16 @@ Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 
 Puis il s’arrête pour validation.
 
+**Valider étape par étape.** Pour ne payer la voix et les images qu'après avoir accepté le script, avancez d'une étape à la fois :
+
+```bash
+video-gen generate "Sujet" --until script        # le script seul
+video-gen validate output/<run> script           # vous l'avez relu
+video-gen resume output/<run> --until factcheck  # puis la vérification des faits…
+```
+
+Les étapes, dans l'ordre : `script`, `factcheck` (vérification), `voice` (voix et sous-titres), `cast` (personnages), `keyframes` (images clés), puis `clips` (animation, payante, par `animate`), `assemble` (montage) et `publish`. `--until` s'arrête **après** l'étape demandée et ne change aucune clé de cache ; sans `--until`, rien ne change (tout est enchaîné jusqu'à la pause avant l'animation). `validate RUN ETAPE` enregistre votre validation dans le manifeste ; elle refuse si une étape précédente n'est pas validée ou si l'étape n'est pas faite (`--accept-factcheck` pour maintenir un texte dont des affirmations sont jugées fausses). Une étape validée repasse **« à revalider »** seulement si ses fichiers ont changé (image déposée à la main, texte modifié) ou si un `resume` la referait ; rouvrir ou revalider une étape sans rien changer n'invalide rien. `video-gen status --json` donne l'état de chaque étape (`stages`).
+
 ### 2. Validation et corrections
 
 **Vérification des faits.** Juste après le script, chaque affirmation est vérifiée sur le web et classée *confirmé*, *douteux*, *faux* ou *non vérifié* (détails et sources dans `factcheck.md`). Si une affirmation est jugée fausse, le pipeline s'arrête **avant** la voix : corrigez `script.json` puis `video-gen resume`, ou, si vous maintenez le texte, `video-gen resume output/<run> --accept-factcheck`. La vérification n'est relancée que si le texte ou les affirmations changent.
@@ -260,7 +270,7 @@ video-gen regenerate output/<run> factcheck           # relancer la vérificatio
 
 - **Après une erreur** (quota, réseau…) : corrigez puis `video-gen resume output/<run>`. Ce qui a déjà réussi est réutilisé.
 - **Voir l'état d'un run** : `video-gen status output/<run>` (`--json` pour l'état complet : étapes, publications, liste de validation, coût estimé des clips).
-- **Un run à la fois** : chaque commande qui modifie un run (`generate`, `resume`, `regenerate`, `animate`, `assemble`, `publish`) prend un verrou (`run.lock` dans le dossier du run). Une deuxième commande lancée sur le même run pendant ce temps s'arrête aussitôt (« Ce run est déjà en cours de traitement ») : aucune tâche payante n'est créée deux fois. Le verrou est libéré à la fin de la commande, même après une erreur ou un arrêt brutal.
+- **Un run à la fois** : chaque commande qui modifie un run (`generate`, `resume`, `regenerate`, `animate`, `assemble`, `validate`, `publish`) prend un verrou (`run.lock` dans le dossier du run). Une deuxième commande lancée sur le même run pendant ce temps s'arrête aussitôt (« Ce run est déjà en cours de traitement ») : aucune tâche payante n'est créée deux fois. Le verrou est libéré à la fin de la commande, même après une erreur ou un arrêt brutal.
 
 ### 3. Assembler la vidéo finale
 

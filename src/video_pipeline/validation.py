@@ -1,0 +1,331 @@
+"""Human validation, one stage at a time: what is done, what is validated, what must be checked again.
+
+The stages are the ones the person looks at (:data:`run_state.STAGES`): script, fact-check, voice,
+characters, key frames, animation, assembly, publication. Each stage is validated by the person, and
+validating a stage is what allows the next one to run.
+
+No API is called here. A stage has a **fingerprint** (a hash of its own files: script, take key,
+character images…), and a validation records the fingerprint of the stage and of the stages it
+depends on. A validated stage is ``stale`` (« à revalider ») only when one of these changed since the
+validation, or when the cache rules of the engine would redo it (a changed text, a changed shot…).
+Reopening a stage, reading it, or validating it again without any change moves nothing: the
+fingerprints are the same.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from . import run_state as rs
+from .config import Settings
+from .fact_checker import FactCheckReport, script_hash
+from .run_state import STAGES, RunState, Validation
+from .visuals import CAST_DIR, KeyframeGenerator, scene_image
+from .voice_generator import TAKE_DATA, VoiceGenerator, compose_take
+
+StageStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale"]
+
+#: Stages the person validates (publication is confirmed on its own).
+VALIDATABLE = tuple(stage for stage in STAGES if stage != "publish")
+
+LABELS: dict[str, str] = {
+    "script": "Script",
+    "factcheck": "Vérification",
+    "voice": "Voix",
+    "cast": "Personnages",
+    "keyframes": "Images clés",
+    "clips": "Animation",
+    "assemble": "Montage",
+    "publish": "Publication",
+}
+
+#: Stages whose output depends on another stage's output: the dependency's fingerprint is recorded at
+#: validation, and a change makes the stage stale. The script itself is not a dependency: its title or
+#: hashtags do not change any image, voice or clip; what changes them is caught by the cache rules.
+DEPENDS: dict[str, tuple[str, ...]] = {
+    "keyframes": ("cast",),
+    "clips": ("voice", "keyframes"),
+    "assemble": ("voice", "keyframes", "clips"),
+}
+
+#: Engine steps (``manifest.json``) behind each stage, to report a failure.
+ENGINE_STEPS: dict[str, tuple[str, ...]] = {
+    "script": ("script",),
+    "factcheck": ("factcheck",),
+    "voice": ("voice", "captions"),
+    "cast": ("visuals",),
+    "keyframes": ("visuals",),
+    "clips": ("clips",),
+    "assemble": ("assemble",),
+}
+
+#: Stage → the job that makes it: ``resume --until`` for the assets, then the paid or final commands.
+UNTIL_STAGES = ("script", "factcheck", "voice", "cast", "keyframes")
+
+
+class StageState(BaseModel):
+    stage: str
+    label: str
+    status: StageStatus
+    validated_at: str | None = None
+    #: Summary of the stage (the engine's own detail, e.g. "8 scènes").
+    detail: str | None = None
+    #: Why a validated stage must be checked again (French), when ``status`` is ``stale``.
+    stale_reason: str | None = None
+    error: str | None = None
+
+
+def next_stage(stage: str) -> str | None:
+    index = STAGES.index(stage)
+    return STAGES[index + 1] if index + 1 < len(STAGES) else None
+
+
+def job_args(stage: str, run_dir: Path) -> list[str] | None:
+    """Arguments of the engine command that makes ``stage`` (None: nothing to run, e.g. publication)."""
+    if stage in UNTIL_STAGES:
+        return ["resume", str(run_dir), "--until", stage]
+    if stage == "clips":
+        return ["animate", str(run_dir)]
+    if stage == "assemble":
+        return ["assemble", str(run_dir)]
+    return None
+
+
+# ----------------------------------------------------------------------- files
+
+
+def _json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
+def _raw_script(run_dir: Path) -> dict[str, Any] | None:
+    raw = _json(run_dir / rs.SCRIPT)
+    return raw if isinstance(raw, dict) else None
+
+
+def _report(run_dir: Path) -> FactCheckReport | None:
+    path = run_dir / rs.FACTCHECK
+    if not path.exists():
+        return None
+    try:
+        return FactCheckReport.load(path)
+    except (OSError, ValueError):
+        return None
+
+
+def _ran(run_dir: Path, step: str) -> bool:
+    """True when the engine recorded the step as done (used for the steps that can be switched off)."""
+    try:
+        return RunState.load(run_dir).steps[step].status == "done"
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _digest(*parts: object) -> str:
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _cast_ids(raw: dict[str, Any]) -> list[str]:
+    return [str(member["id"]) for member in raw.get("cast", []) if isinstance(member, dict) and "id" in member]
+
+
+def _cast_image(visuals: Path, member_id: str) -> Path | None:
+    matches = sorted((visuals / CAST_DIR).glob(f"{member_id}.*")) if (visuals / CAST_DIR).is_dir() else []
+    return matches[0] if matches else None
+
+
+# ----------------------------------------------------------------- fingerprints
+
+
+def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
+    """Hash of what the stage produced, or None when the stage is not done. Reads files only."""
+    visuals = run_dir / rs.VISUALS_DIR
+    if stage == "script":
+        raw = _raw_script(run_dir)
+        return None if raw is None else _digest("script", raw)
+    if stage == "factcheck":
+        if not settings.factcheck.enabled:
+            return _digest("désactivé") if _ran(run_dir, "factcheck") else None
+        report = _report(run_dir)
+        return None if report is None else _digest("factcheck", report.script_hash, report.accepted_by_user)
+    if stage == "voice":
+        if not (run_dir / rs.VOICE).exists():
+            return None
+        cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+        key = cached.get("key") if isinstance(cached, dict) else None
+        return _digest("take", key) if key else _digest("file", _sha(run_dir / rs.VOICE))
+    if stage == "cast":
+        raw = _raw_script(run_dir)
+        if raw is None:
+            return None
+        images = {cid: _cast_image(visuals, cid) for cid in _cast_ids(raw)}
+        if not images or any(path is None for path in images.values()):
+            return None
+        return _digest("cast", [(cid, _sha(path)) for cid, path in images.items() if path is not None])
+    if stage == "keyframes":
+        raw = _raw_script(run_dir)
+        if raw is None:
+            return None
+        frames = [scene_image(visuals, i) for i in range(len(raw.get("scenes", [])))]
+        if not frames or any(frame is None for frame in frames):
+            return None
+        return _digest("keyframes", [_sha(frame) for frame in frames if frame is not None])
+    if stage == "clips":
+        if not settings.clips.enabled:
+            return _digest("désactivés") if _ran(run_dir, "clips") else None
+        index = run_dir / rs.CLIPS_DIR / "index.json"
+        return _sha(index) if index.exists() else None
+    if stage == "assemble":
+        final = run_dir / rs.FINAL
+        if not final.exists():
+            return None
+        info = final.stat()
+        return _digest("final", info.st_size, info.st_mtime_ns)
+    return None  # publish: no output of its own
+
+
+def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dict[str, str]:
+    """Stages the engine's cache rules would redo now (French reason), without calling any API."""
+    reasons: dict[str, str] = {}
+    if settings.factcheck.enabled:
+        report = _report(run_dir)
+        if report is None or report.script_hash != script_hash(raw):
+            reasons["factcheck"] = "le texte ou une affirmation a changé : à vérifier de nouveau"
+    texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
+    if settings.use_elevenlabs and settings.elevenlabs_api_key and texts:
+        generator = VoiceGenerator(settings)
+        key = generator._take_key(compose_take(texts, generator.direction))
+        cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+        if not isinstance(cached, dict) or cached.get("key") != key:
+            reasons["voice"] = "le texte a changé : toute la voix est à refaire"
+    try:
+        cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR, None)
+    except ValueError:
+        cast, drawn = [], []
+    if cast:
+        reasons["cast"] = f"personnage(s) à redessiner : {', '.join(cast)}"
+    if drawn:
+        reasons["keyframes"] = f"images clés à refaire : scènes {', '.join(map(str, drawn))}"
+    return reasons
+
+
+# ---------------------------------------------------------------------- states
+
+
+def _stale_reason(stage: str, validation: Validation, fps: dict[str, str | None], redo: dict[str, str]) -> str | None:
+    if stage in redo:
+        return redo[stage]
+    if fps.get(stage) != validation.fingerprint:
+        return f"{LABELS[stage]} modifié depuis la validation"
+    for dep in DEPENDS.get(stage, ()):
+        if fps.get(dep) != validation.inputs.get(dep):
+            return f"{LABELS[dep]} a changé depuis la validation de cette étape"
+    return None
+
+
+def stage_states(run_dir: Path, settings: Settings, running: str | None = None) -> list[StageState]:
+    """State of every stage of the run, in order (the app's stepper and ``status --json``).
+
+    Args:
+        running: the stage a task is making right now, if the caller knows it.
+    """
+    state = RunState.load(run_dir)
+    raw = _raw_script(run_dir)
+    fps = {stage: fingerprint(run_dir, settings, stage) for stage in STAGES}
+    redo = _redo_reasons(run_dir, settings, raw) if raw is not None else {}
+    states: list[StageState] = []
+    chain_ok = True  # every earlier stage is validated
+    for stage in STAGES:
+        validation = state.validations.get(stage)
+        engine = [state.steps[name] for name in ENGINE_STEPS.get(stage, ()) if name in state.steps]
+        failed = [record for record in engine if record.status == "failed"]
+        view = StageState(
+            stage=stage,
+            label=LABELS[stage],
+            status="ready",
+            validated_at=validation.at if validation else None,
+            detail=engine[0].detail if engine else None,
+        )
+        if stage == "publish":
+            view.status = "validated" if state.published else ("ready" if chain_ok else "locked")
+            view.detail = ", ".join(state.published) or None
+            states.append(view)
+            continue
+        if running == stage:
+            view.status = "running"
+        elif fps[stage] is None:
+            if failed:
+                view.status, view.error = "failed", failed[-1].error
+            else:
+                view.status = "ready" if chain_ok else "locked"
+        elif validation is None:
+            view.status = "to_validate"
+        else:
+            reason = _stale_reason(stage, validation, fps, redo)
+            if reason:
+                view.status, view.stale_reason = "stale", reason
+            else:
+                view.status = "validated"
+        chain_ok = chain_ok and view.status == "validated"
+        states.append(view)
+    return states
+
+
+# ------------------------------------------------------------------ validation
+
+
+def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck: bool = False) -> list[StageState]:
+    """Validate ``stage`` (after every earlier stage was validated) and return the states.
+
+    Raises:
+        ValueError: with a French message when the stage cannot be validated yet.
+    """
+    if stage == "publish":
+        raise ValueError("La publication ne se valide pas : elle se fait par « Publier » (confirmation).")
+    if stage not in VALIDATABLE:
+        raise ValueError(f"Étape inconnue : {stage}")
+    states = {view.stage: view for view in stage_states(run_dir, settings)}
+    for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
+        if states[earlier].status != "validated":
+            raise ValueError(f"Validez d'abord « {LABELS[earlier]} » : cette étape n'est pas validée.")
+    target = states[stage]
+    if target.status == "ready":
+        raise ValueError(f"« {target.label} » n'est pas encore faite : lancez-la d'abord.")
+    if target.status == "running":
+        raise ValueError(f"« {target.label} » est en cours : attendez la fin de la tâche.")
+    if target.status == "failed":
+        raise ValueError(f"« {target.label} » a échoué ({target.error}) : relancez-la avant de la valider.")
+
+    if stage == "factcheck" and settings.factcheck.enabled:
+        report = _report(run_dir)
+        if report is not None and report.false_claims and settings.factcheck.block_on_false:
+            if not accept_factcheck:
+                raise ValueError(
+                    "Affirmations jugées fausses : corrigez le script (« Corriger le script »), ou maintenez "
+                    "le texte en confirmant qu'il est juste."
+                )
+            report.accepted_by_user = True
+            report.save(run_dir / rs.FACTCHECK)
+            (run_dir / rs.FACTCHECK_REPORT).write_text(report.to_markdown(), encoding="utf-8")
+
+    # Fingerprints are read after any write above, so the validation matches what is on disk.
+    fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
+    run = RunState.load(run_dir)
+    run.validations[stage] = Validation(
+        fingerprint=fps[stage] or "",
+        inputs={dep: fps[dep] or "" for dep in DEPENDS.get(stage, ())},
+    )
+    run.save(run_dir)
+    return stage_states(run_dir, settings)

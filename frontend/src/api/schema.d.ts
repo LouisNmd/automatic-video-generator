@@ -583,6 +583,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/stages/{stage}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Stage
+         * @description Make (or make again) ``stage``, once every earlier stage is validated. Paid ones need ``confirmed``.
+         */
+        post: operations["run_stage_api_runs__run__stages__stage__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/stages/{stage}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Stage Route
+         * @description Validate ``stage``; with ``continue``, start the next stage (after its confirmation, if paid).
+         *
+         *     A paid next stage is refused with its plan (409) before anything is validated, so a refusal never
+         *     leaves a half-done step.
+         */
+        post: operations["validate_stage_route_api_runs__run__stages__stage__validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -1395,6 +1438,8 @@ export interface components {
             scenes?: components["schemas"]["SceneView"][];
             /** Setting */
             setting?: string | null;
+            /** Stages */
+            stages?: components["schemas"]["StageState"][];
             /** Steps */
             steps?: {
                 [key: string]: components["schemas"]["StepSummary"];
@@ -1668,6 +1713,68 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** StageResult */
+        StageResult: {
+            job?: components["schemas"]["JobView"] | null;
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+        };
+        /**
+         * StageRun
+         * @description Make (or make again) one stage. Paid ones need ``confirmed``.
+         */
+        StageRun: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Model */
+            model?: string | null;
+        };
+        /** StageState */
+        StageState: {
+            /** Detail */
+            detail?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Label */
+            label: string;
+            /** Stage */
+            stage: string;
+            /** Stale Reason */
+            stale_reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale";
+            /** Validated At */
+            validated_at?: string | null;
+        };
+        /**
+         * StageValidate
+         * @description Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first).
+         */
+        StageValidate: {
+            /**
+             * Accept Factcheck
+             * @default false
+             */
+            accept_factcheck: boolean;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Continue
+             * @default false
+             */
+            continue: boolean;
+            /** Model */
+            model?: string | null;
         };
         /** StepSummary */
         StepSummary: {
@@ -2643,6 +2750,7 @@ export interface operations {
                 step?: string | null;
                 scenes?: string | null;
                 model?: string | null;
+                stage?: string | null;
             };
             header?: never;
             path: {
@@ -2864,6 +2972,78 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_stage_api_runs__run__stages__stage__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_stage_route_api_runs__run__stages__stage__validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageValidate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageResult"];
                 };
             };
             /** @description Validation Error */
