@@ -6,6 +6,7 @@ No network: Claude, ElevenLabs and Gemini are replaced as in test_pipeline.py.
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +14,10 @@ import pytest
 
 from video_pipeline import run_state as rs
 from video_pipeline.config import Settings
-from video_pipeline.fact_checker import FactCheckReport, script_hash
+from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.main import build_parser, run_command
 from video_pipeline.pipeline import Pipeline
+from video_pipeline.run_lock import RunLockedError, run_lock
 from video_pipeline.timeline import WordTiming
 from video_pipeline.validation import fingerprint, stage_states, validate_stage
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
@@ -243,3 +245,78 @@ def test_plan_of_one_stage_counts_only_that_stage(pipe: tuple[Pipeline, dict[str
     assert [item.step for item in plan.items] == ["visuals"]
     assert plan.items[0].count == 3, "the three key frames, not the voice nor the characters again"
     assert plan_stage(run_dir, settings, "assemble").items == []
+
+
+@requires_ffmpeg
+@pytest.mark.parametrize(
+    ("until", "voices", "images"),
+    [("script", 0, []), ("factcheck", 0, []), ("voice", 3, []), ("cast", 3, ["roi"])],
+)
+def test_until_calls_nothing_beyond_the_stage(
+    pipe: tuple[Pipeline, dict[str, list[Any]]], until: str, voices: int, images: list[str]
+) -> None:
+    pipeline, calls = pipe
+    pipeline.generate_assets("sujet", until=until)
+    assert len(calls["tts"]) == voices
+    assert calls["images"] == images
+
+
+@requires_ffmpeg
+def test_until_keyframes_draws_every_image(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, calls = pipe
+    run_dir = pipeline.generate_assets("sujet", until="keyframes")
+    assert len(calls["images"]) == 4, "one character sheet and three key frames"
+    assert not (run_dir / rs.FINAL).exists(), "the clips and the final video are never made by --until"
+    assert not (run_dir / "clips").exists()
+
+
+@requires_ffmpeg
+def test_a_stage_not_made_yet_cannot_be_validated(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="script")
+    validate_stage(run_dir, pipeline.settings, "script")
+    with pytest.raises(ValueError, match="pas encore faite"):
+        validate_stage(run_dir, pipeline.settings, "factcheck")
+
+
+@requires_ffmpeg
+def test_false_claims_need_the_explicit_acceptance(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    settings = pipeline.settings
+    run_dir = pipeline.generate_assets("sujet", until="voice")
+    settings.factcheck.enabled = True
+    raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    claim = ClaimCheck(
+        scene=0, claim="Une date", verdict="false", explanation="Faux.", correction="", source_numbers=[]
+    )
+    FactCheckReport(script_hash=script_hash(raw), checks=[claim], sources=[]).save(run_dir / rs.FACTCHECK)
+    validate_stage(run_dir, settings, "script")
+    with pytest.raises(ValueError, match="Affirmations jugées fausses"):
+        validate_stage(run_dir, settings, "factcheck")
+    assert "factcheck" not in rs.RunState.load(run_dir).validations
+    validate_stage(run_dir, settings, "factcheck", accept_factcheck=True)
+    assert FactCheckReport.load(run_dir / rs.FACTCHECK).accepted_by_user is True
+    assert statuses(run_dir, settings)["factcheck"] == "validated"
+
+
+@requires_ffmpeg
+def test_validate_takes_the_run_lock(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="script")
+    errors: list[BaseException] = []
+
+    def other_command() -> None:
+        try:
+            pipeline.validate(run_dir, "script")
+        except RunLockedError as e:
+            errors.append(e)
+
+    # The lock is re-entrant within a thread, so the competing command runs in another one.
+    with run_lock(run_dir, "other"):
+        thread = threading.Thread(target=other_command)
+        thread.start()
+        thread.join()
+    assert len(errors) == 1
+    assert "script" not in rs.RunState.load(run_dir).validations
+    pipeline.validate(run_dir, "script")
+    assert "script" in rs.RunState.load(run_dir).validations
