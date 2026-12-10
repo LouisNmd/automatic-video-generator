@@ -45,6 +45,7 @@ from ..config import Settings, resource_path
 from ..motion_writer import MAX_HINT_CHARS
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
+from ..run_state import check_brief
 from ..validation import LABELS, VALIDATABLE, StageState, job_args, next_stage, stage_states, validate_stage
 from . import accounts as accounts_store
 from . import editing, store
@@ -131,6 +132,8 @@ class Health(BaseModel):
 
 class NewVideo(BaseModel):
     topic: str
+    #: Angle or context for the script (optional).
+    brief: str = ""
     confirmed: bool = False
 
 
@@ -561,12 +564,19 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         topic = body.topic.strip()
         if not topic:
             raise HTTPException(422, "Indiquez un sujet")
+        try:
+            brief = check_brief(body.brief)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
         require_workdir()
         plan = plan_new_video(_settings())
         if plan.paid and not body.confirmed:
             return _needs_confirmation(plan)
         # Only the script now: the other stages are validated one by one in the run page.
-        return _start(["generate", topic, "--until", "script"], f"Nouvelle vidéo : {topic}")
+        args = ["generate", topic, "--until", "script"]
+        if brief:
+            args += ["--brief", brief]
+        return _start(args, f"Nouvelle vidéo : {topic}")
 
     @app.post("/api/suggest", response_model=JobView)
     def suggest(body: SuggestRequest) -> JobView:

@@ -994,6 +994,11 @@
       },
       "NewVideo": {
         "properties": {
+          "brief": {
+            "default": "",
+            "title": "Brief",
+            "type": "string"
+          },
           "confirmed": {
             "default": false,
             "title": "Confirmed",
@@ -1415,6 +1420,11 @@
       },
       "RunDetail": {
         "properties": {
+          "brief": {
+            "default": "",
+            "title": "Brief",
+            "type": "string"
+          },
           "caption": {
             "anyOf": [
               {

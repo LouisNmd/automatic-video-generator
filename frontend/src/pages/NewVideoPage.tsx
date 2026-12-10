@@ -24,6 +24,7 @@ export function NewVideoPage() {
   const [themes, setThemes] = useState<Theme[]>([]);
   const [suggesting, setSuggesting] = useState(false);
   const [topic, setTopic] = useState("");
+  const [brief, setBrief] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<JobView | null>(null);
   const ask = useConfirm();
@@ -49,6 +50,12 @@ export function NewVideoPage() {
     };
   }, [job]);
 
+  /** A suggestion fills the topic and the angle; both stay editable. */
+  const chooseTheme = (t: Theme) => {
+    setTopic(t.title ?? "");
+    setBrief([t.hook ? `Accroche proposée : ${t.hook}` : "", t.angle ? `Angle : ${t.angle}` : ""].filter(Boolean).join("\n"));
+  };
+
   const suggest = async () => {
     setSuggesting(true);
     setError(null);
@@ -68,7 +75,7 @@ export function NewVideoPage() {
     setError(null);
     try {
       const started = await withConfirmation(ask, "Créer la vidéo", (confirmed) =>
-        api<JobView>("/api/runs", json("POST", { topic, confirmed })),
+        api<JobView>("/api/runs", json("POST", { topic, brief, confirmed })),
       );
       if (started) setJob(started);
     } catch (e) {
@@ -100,7 +107,7 @@ export function NewVideoPage() {
         <ul className="themes">
           {themes.map((t, i) => (
             <li key={i}>
-              <button className={topic === t.title ? "theme theme-chosen" : "theme"} onClick={() => setTopic(t.title ?? "")}>
+              <button className={topic === t.title ? "theme theme-chosen" : "theme"} onClick={() => chooseTheme(t)}>
                 <strong>{t.title}</strong>
                 <span className="small">{t.hook}</span>
                 <span className="small muted">{t.angle}</span>
@@ -115,6 +122,11 @@ export function NewVideoPage() {
           Choisissez un thème ci-dessus ou écrivez votre sujet
           <textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={2} />
         </label>
+        <label>
+          Angle / contexte (facultatif)
+          <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={3} maxLength={1000} />
+        </label>
+        <p className="small muted">Précisez ce qui rend ce fait surprenant ; Claude s'en servira pour écrire le script.</p>
         <div className="actions">
           <button className="primary" disabled={!topic.trim() || !!job} onClick={create}>
             Créer la vidéo
