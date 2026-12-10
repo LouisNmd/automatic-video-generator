@@ -44,9 +44,14 @@ class ThemeSuggester:
             "et avoir un fort potentiel de hook."
         )
 
-    @staticmethod
-    def _user_prompt(count: int, seed: str | None) -> str:
-        prompt = f"Propose {count} thèmes originaux de faits historiques insolites."
+    def _user_prompt(self, count: int, seed: str | None) -> str:
+        low, high = self.settings.project.target_duration_seconds
+        prompt = (
+            f"Propose {count} thèmes originaux de faits historiques insolites.\n"
+            f"Chaque histoire doit avoir UN seul fil et pouvoir se raconter clairement en {low} à {high} secondes "
+            "(environ une scène par information, sans épisodes annexes) : évite les affaires à rebondissements "
+            "multiples (procès, commissions, polémiques qui s'enchaînent) qu'il faudrait résumer."
+        )
         if seed:
             prompt += f"\nInspire-toi de cette direction : {seed}"
         return prompt

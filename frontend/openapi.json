@@ -701,6 +701,27 @@
         "title": "DefaultClipModel",
         "type": "object"
       },
+      "EssentialView": {
+        "description": "One piece of information the viewer must understand, and the scenes (0-based) that say it.",
+        "properties": {
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "title": "EssentialView",
+        "type": "object"
+      },
       "FactcheckFix": {
         "description": "The correction of a contested scene: its spoken text and the claims to check again.",
         "properties": {
@@ -1422,6 +1443,94 @@
         "title": "PublishRequest",
         "type": "object"
       },
+      "ReviewIssueView": {
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "suggestion": {
+            "title": "Suggestion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene",
+          "kind",
+          "kind_label",
+          "explanation",
+          "suggestion"
+        ],
+        "title": "ReviewIssueView",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "description": "Reads the script as a viewer would (one Claude call). Paid, so confirmed like every paid action.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "ReviewRequest",
+        "type": "object"
+      },
+      "ReviewView": {
+        "description": "The last « naive viewer » reading of the script (``review.json``).",
+        "properties": {
+          "clear": {
+            "default": false,
+            "title": "Clear",
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIssueView"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "missed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missed",
+            "type": "array"
+          },
+          "outdated": {
+            "default": false,
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "rewritten": {
+            "default": false,
+            "title": "Rewritten",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "ReviewView",
+        "type": "object"
+      },
       "RunAction": {
         "description": "A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first).",
         "properties": {
@@ -1582,6 +1691,13 @@
             ],
             "title": "Duration"
           },
+          "essentials": {
+            "items": {
+              "$ref": "#/components/schemas/EssentialView"
+            },
+            "title": "Essentials",
+            "type": "array"
+          },
           "factcheck": {
             "anyOf": [
               {
@@ -1659,6 +1775,16 @@
             },
             "title": "Published",
             "type": "array"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "scenes": {
             "items": {
@@ -4733,6 +4859,56 @@
           }
         },
         "summary": "Original Script"
+      }
+    },
+    "/api/runs/{run}/script/review": {
+      "post": {
+        "description": "Read the script as a viewer who knows nothing: ~0,02 $, nothing is rewritten, no stage is invalidated.",
+        "operationId": "review_script_api_runs__run__script_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Script"
       }
     },
     "/api/runs/{run}/stages/{stage}/run": {

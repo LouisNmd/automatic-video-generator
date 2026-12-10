@@ -11,10 +11,13 @@ export function ScriptReader({
   detail,
   busy,
   onEdit,
+  onReview,
 }: {
   detail: RunDetail;
   busy: boolean;
   onEdit: () => void;
+  /** Reads the script again (paid: the page confirms the cost first). */
+  onReview?: () => void;
 }) {
   const scenes = detail.scenes ?? [];
   const cast = detail.cast ?? [];
@@ -24,6 +27,11 @@ export function ScriptReader({
   const check = detail.script_check;
   const [low, high] = detail.target_duration ?? [];
   const target = low !== undefined && high !== undefined ? `cible ${low}-${high} s` : null;
+  const review = detail.review;
+  const essentials = detail.essentials ?? [];
+  const issuesOf = (index: number) => (review?.issues ?? []).filter((issue) => issue.scene === index);
+  const goTo = (index: number) =>
+    document.getElementById(`script-scene-${index}`)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   const overLimit = (index: number) =>
     counts[index] > (index === 0 ? detail.max_hook_words || Infinity : detail.max_scene_words || Infinity);
 
@@ -56,6 +64,68 @@ export function ScriptReader({
         </ul>
       ) : null}
 
+      <section className="script-review" aria-label="Relecture du script">
+        <h4>Relecture</h4>
+        {review ? (
+          <>
+            <p className="small">{review.summary}</p>
+            {review.outdated ? <p className="warn small">Le texte a changé depuis la relecture.</p> : null}
+            {review.rewritten ? (
+              <p className="small muted">Réécrit automatiquement après une première relecture.</p>
+            ) : null}
+            {review.clear && !(review.issues ?? []).length && !(review.missed ?? []).length ? (
+              <p className="small">Aucun point à corriger.</p>
+            ) : null}
+            {(review.issues ?? []).length ? (
+              <ul className="warn small" aria-label="Points de la relecture">
+                {(review.issues ?? []).map((issue) => (
+                  <li key={`${issue.scene}-${issue.kind}-${issue.explanation}`}>
+                    <button className="link" onClick={() => goTo(issue.scene)}>
+                      Scène {issue.scene}
+                    </button>{" "}
+                    <span className="pill">{issue.kind_label}</span> {issue.explanation}
+                    {issue.suggestion ? <span className="muted"> Piste : {issue.suggestion}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {(review.missed ?? []).length ? (
+              <ul className="warn small" aria-label="Informations non comprises">
+                {(review.missed ?? []).map((fact) => (
+                  <li key={fact}>Pas comprise à l'écoute : {fact}</li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <p className="small muted">Pas de relecture pour ce script.</p>
+        )}
+        {onReview ? (
+          <button disabled={busy} onClick={onReview}>
+            Relire
+          </button>
+        ) : null}
+        <p className="small muted">Ces remarques sont des avertissements : elles ne bloquent pas la validation.</p>
+      </section>
+
+      {essentials.length ? (
+        <>
+          <h4>Ce que le spectateur doit comprendre</h4>
+          <ul className="script-essentials">
+            {essentials.map((item) => (
+              <li key={item.fact} className="small">
+                {item.fact}{" "}
+                {(item.scenes ?? []).map((index) => (
+                  <button key={index} className="link" onClick={() => goTo(index)}>
+                    Scène {index}
+                  </button>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
       {cast.length ? (
         <>
           <h4>Personnages</h4>
@@ -74,7 +144,12 @@ export function ScriptReader({
       <h4>Scènes</h4>
       <ol className="script-scenes">
         {scenes.map((scene, i) => (
-          <li key={scene.index} className="script-scene" aria-label={`Scène ${scene.index} du script`}>
+          <li
+            key={scene.index}
+            id={`script-scene-${scene.index}`}
+            className="script-scene"
+            aria-label={`Scène ${scene.index} du script`}
+          >
             <p className="small">
               <strong>Scène {scene.index}</strong>
               {scene.beat ? <span className="pill">{BEAT_LABELS[scene.beat] ?? scene.beat}</span> : null}
@@ -83,6 +158,11 @@ export function ScriptReader({
                 {counts[i]} mots{overLimit(i) ? " : trop long" : ""}
               </span>
             </p>
+            {issuesOf(i).map((issue) => (
+              <span key={issue.explanation} className="pill warn">
+                {issue.kind_label}
+              </span>
+            ))}
             <p className="spoken">{spokenText(scene.text)}</p>
             {(scene.shot?.characters ?? []).length ? (
               <p className="small muted">

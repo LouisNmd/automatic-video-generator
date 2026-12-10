@@ -22,6 +22,10 @@ SECTIONS: dict[str, tuple[str, str]] = {
     "general": ("Général", "Voix ElevenLabs utilisée et niveau des journaux."),
     "project": ("Projet et rythme", "Règles du format court : durée, nombre de scènes, longueur des phrases."),
     "llm": ("Claude", "Modèles pour les scripts et les suggestions de thèmes."),
+    "review": (
+        "Relecture du script",
+        "Un second lecteur découvre l'histoire comme un spectateur et signale ce qui reste flou.",
+    ),
     "factcheck": ("Vérification des faits", "Recherche web avant la voix ; une affirmation fausse bloque le run."),
     "voice": ("Voix", "Modèle, débit et expressivité. Changer un réglage de voix refait toute la prise."),
     "visuals": ("Images", "Style et taille des images clés (Gemini). Changer le style ou la taille redessine tout."),
@@ -50,6 +54,12 @@ LABELS: dict[str, tuple[str, str]] = {
     "llm.model": ("Modèle des scripts", ""),
     "llm.suggest_model": ("Modèle des suggestions", ""),
     "llm.max_tokens": ("Longueur maximale d'une réponse (tokens)", ""),
+    "review.enabled": ("Relire le script", "Un appel de plus (~0,02 $) après l'écriture."),
+    "review.model": ("Modèle de relecture", "Un modèle plus faible que celui du script rate les problèmes de clarté."),
+    "review.auto_rewrite": (
+        "Réécrire les points flous",
+        "Une seule réécriture ciblée à la génération du script, jamais après une modification à la main.",
+    ),
     "factcheck.enabled": ("Vérifier les faits", ""),
     "factcheck.model": ("Modèle de vérification", ""),
     "factcheck.max_searches": ("Recherches web maximum par script", "10 $ pour 1 000 recherches."),

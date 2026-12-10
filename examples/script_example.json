@@ -29,6 +29,48 @@
       "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace"
     }
   ],
+  "essentials": [
+    {
+      "fact": "Edward VIII renonce au trône d'Angleterre en 1936.",
+      "scenes": [
+        0,
+        8
+      ]
+    },
+    {
+      "fact": "Il est amoureux de Wallis Simpson, une Américaine divorcée.",
+      "scenes": [
+        2,
+        3
+      ]
+    },
+    {
+      "fact": "Le roi est aussi le chef de l'Église, qui refuse de remarier un divorcé.",
+      "scenes": [
+        4,
+        5
+      ]
+    },
+    {
+      "fact": "Le gouvernement refuse ce mariage.",
+      "scenes": [
+        6
+      ]
+    },
+    {
+      "fact": "Le roi doit choisir entre Wallis et le trône.",
+      "scenes": [
+        7
+      ]
+    },
+    {
+      "fact": "Son frère règne, puis sa nièce Élisabeth hérite du trône.",
+      "scenes": [
+        11,
+        12
+      ]
+    }
+  ],
   "scenes": [
     {
       "text": "Un roi pose sa plume. Il vient de renoncer à tout un empire.",

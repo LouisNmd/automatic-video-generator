@@ -8,6 +8,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 ## Fonctionnalités
 
 - Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés) : récit en 5 temps (hook, contexte, enjeux, bascule, chute), titre terminé par un emoji, distribution des personnages et un plan dessiné par scène
+- Script compréhensible à la première écoute : un plan « ce que le spectateur doit comprendre », puis une relecture par un lecteur qui ne connaît pas le sujet (qui est « elle » ? quel lien manque ? quel mot est inconnu ?) avec une réécriture ciblée automatique, une seule fois ; la relecture ne bloque jamais (`review.*`, bouton « Relire » dans l'app)
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs Eleven v4, avec une voix française native choisie dans la bibliothèque ElevenLabs (`video-gen voices`). Le script entier est lu d'une seule prise, avec une intonation continue, et le minutage de chaque mot sert aux sous-titres. Repli gratuit sur edge-tts
 - Visuels : chaque personnage est dessiné une fois (image de référence), puis chaque scène reçoit son image clé, générée par Gemini avec les références des personnages visibles pour garder les mêmes visages d'un plan à l'autre ; planche contact HTML pour valider avant l'animation
@@ -138,9 +139,14 @@ Trois réglages font la différence entre une voix « IA » et une voix de conte
 
 Eleven v4 n'a pas de réglage de vitesse : `voice.speed` (ex. 1.05) est alors appliqué par ffmpeg sans changer la hauteur de la voix. Pour revenir à l'ancien modèle : `elevenlabs_model: "eleven_multilingual_v2"` (la direction est alors ignorée).
 
+### Évaluer le prompt du script
+
+`scripts/eval_scripts.py` génère le script de cinq sujets (dont « Le chien brun ») avec le prompt actuel (`--prompt new`) ou un ancien (`--prompt old --old-prompt FICHIER`, par exemple `git show main~1:prompts/script_system.txt > ancien.txt`), les fait relire sans réécriture, et écrit un rapport Markdown. Coût d'environ 0,50 $ avec vos clés ; à lancer à la main, jamais en CI.
+
 ### Coût indicatif
 
 - Claude : script + suggestions, quelques centimes par vidéo.
+- Relecture du script : un appel Claude sur les seuls textes lus, environ 0,02 $ ; avec réécriture ciblée et seconde relecture, environ 0,05 $. Désactivable (`review.enabled: false`) ou sans réécriture (`review.auto_rewrite: false`). Le bouton « Relire » (étape Script) refait une relecture seule, après confirmation du coût.
 - Vérification des faits : jusqu'à 8 recherches web (10 $ / 1 000 recherches) + les tokens des pages lues, soit environ 0,10-0,20 $ par vidéo. Désactivable (`factcheck.enabled: false`).
 - Images (Gemini `gemini-3.1-flash-image`, ~0,067 $ l'image en 1K) : une par personnage (1 à 4) et une par scène (10 à 16), soit 12 à 20 images, environ 0,80 à 1,35 $ par vidéo, plus les images redessinées. Une image n'est refaite que si son plan, le look d'un de ses personnages ou le modèle change.
 - Clips MAGI-2 : 0,08 $ par seconde de vidéo générée, son coupé. Chaque scène demande un clip de 4 s minimum (durée de la scène + 0,3 s, arrondie à la seconde supérieure) : pour 13 scènes de 3 à 4 s, environ 55 à 60 s, soit **~4,50 à 5 $ par vidéo**, plus les clips refaits. Même prix chez WaveSpeedAI et chez Sand AI. Le coût exact est affiché avant de lancer la génération. Limites d'un compte WaveSpeedAI neuf : 5 créations par minute et 2 clips à la fois (les suivants attendent dans sa file) ; une recharge les relève. Sand AI annonce 5 générations simultanées et 20 requêtes par minute.

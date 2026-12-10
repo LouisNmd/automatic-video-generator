@@ -8,9 +8,11 @@ from typing import Any
 
 from loguru import logger
 
+from . import run_state as rs
 from .config import Settings, resource_path
 from .llm import LLMClient
 from .script_models import MAX_CAST, Script, estimated_duration, validate_script
+from .script_review import Review, ScriptReviewer
 
 
 class ScriptGenerator:
@@ -20,6 +22,7 @@ class ScriptGenerator:
         self.settings = settings
         self.llm = llm or LLMClient(settings)
         self.attempts = attempts
+        self.reviewer = ScriptReviewer(settings, self.llm)
 
     def generate(self, topic: str, output_path: Path, brief: str = "") -> dict[str, Any]:
         """Generate a script that passes :func:`validate_script` and save it as JSON.
@@ -49,8 +52,10 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
+        script = self._review_and_rewrite(script, problems, output_path.parent, system, user)
+
         # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
-        data = script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
+        data = self._dump(script)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info(
@@ -58,6 +63,63 @@ class ScriptGenerator:
             f"~{estimated_duration(script, self.settings):.0f}s estimées)"
         )
         return data
+
+    def _review_and_rewrite(self, script: Script, problems: list[str], run_dir: Path, system: str, user: str) -> Script:
+        """The naive-viewer reading, at most one targeted rewrite, then the final reading (saved in review.json).
+
+        The reading never blocks the writing: when it fails, the script is kept and a warning says so. The
+        rewrite is never repeated (no loop) and is dropped when it breaks more rules than the original.
+        """
+        review_path = run_dir / rs.REVIEW
+        if not self.settings.review.enabled:
+            review_path.unlink(missing_ok=True)  # a reading of a previous script says nothing about this one
+            return script
+        try:
+            record = self.reviewer.record(self._dump(script), run_dir)
+            if self.settings.review.auto_rewrite and record.has_findings:
+                logger.info("La relecture signale des points flous : une réécriture ciblée, une seule fois")
+                rewritten = self._rewrite(script, record.review, system, user)
+                if rewritten is not None and len(validate_script(rewritten, self.settings, require_motion=True)) <= len(
+                    problems
+                ):
+                    script = rewritten
+                    self.reviewer.record(self._dump(script), run_dir, rewritten=True)
+                else:
+                    logger.warning("La réécriture ciblée est refusée (règles non respectées) : script d'origine gardé")
+                    self.reviewer.record(self._dump(script), run_dir)
+        except Exception as e:
+            review_path.unlink(missing_ok=True)
+            logger.warning(f"Relecture impossible, script enregistré sans relecture : {e}")
+        return script
+
+    def _rewrite(self, script: Script, review: Review, system: str, user: str) -> Script | None:
+        """One Claude call that fixes only the points found by the reader. ``None`` when it fails."""
+        points = [
+            f"- scène {issue.scene} ({issue.kind}) : {issue.explanation} Proposition : {issue.suggestion}"
+            for issue in review.issues
+        ]
+        missed = [
+            f"- information du plan non comprise : {script.essentials[i].fact}"
+            for i in review.missed_essentials
+            if i < len(script.essentials)
+        ]
+        prompt = (
+            f"{user}\n\nVoici le script que tu as écrit :\n"
+            f"{json.dumps(self._dump(script), ensure_ascii=False, indent=2)}\n\n"
+            "Un spectateur qui découvrait la vidéo sans rien savoir du sujet, en n'entendant que la voix, "
+            f"a compris ceci : {review.summary}\n\nIl signale ces points :\n" + "\n".join(points + missed) + "\n\n"
+            "Corrige UNIQUEMENT ces points : garde le reste du script tel quel (scènes, plans, personnages), "
+            "respecte toutes les règles et les limites de mots, et renvoie le script complet."
+        )
+        try:
+            return self.llm.parse(system, prompt, Script)
+        except Exception as e:
+            logger.warning(f"Réécriture ciblée impossible : {e}")
+            return None
+
+    @staticmethod
+    def _dump(script: Script) -> dict[str, Any]:
+        return script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
 
     def _user_prompt(self, topic: str, brief: str = "") -> str:
         low, high = self.settings.project.target_duration_seconds
