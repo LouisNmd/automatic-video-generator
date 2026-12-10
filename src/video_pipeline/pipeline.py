@@ -87,16 +87,22 @@ class Pipeline:
 
     # ------------------------------------------------------------------ commands
 
-    def generate_assets(self, topic: str, until: str | None = None) -> Path:
+    def generate_assets(self, topic: str, until: str | None = None, brief: str = "") -> Path:
         """Create a run for ``topic``, generate its assets, then pause for validation.
 
         Args:
             until: stop after this stage (see :data:`validation.UNTIL_STAGES`); None = everything up to the pause.
+            brief: angle or context to follow, kept in the manifest and used at every script (re)generation. The
+                run folder is named from ``topic`` only.
+
+        Raises:
+            ValueError: if ``brief`` is too long.
         """
+        brief = rs.check_brief(brief)
         with events.listening(self.on_event):
             run_dir = create_run_directory(self.settings.output_dir, topic)
             with run_lock(run_dir, "generate"):
-                RunState(topic=topic).save(run_dir)
+                RunState(topic=topic, brief=brief).save(run_dir)
                 events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
                 self.resume(run_dir, until=until)
@@ -400,7 +406,10 @@ class Pipeline:
         """Return a human-readable summary of a run."""
         run_dir = run_dir.resolve()
         state = RunState.load(run_dir)
-        lines = [f"Run    : {run_dir}", f"Sujet  : {state.topic}", ""]
+        lines = [f"Run    : {run_dir}", f"Sujet  : {state.topic}"]
+        if state.brief:
+            lines.append(f"Angle  : {state.brief}")
+        lines.append("")
         for name in rs.STEPS:
             record = state.steps.get(name)
             if record is None:
@@ -428,7 +437,7 @@ class Pipeline:
             run_dir,
             state,
             "script",
-            lambda: self.script_gen.generate(state.topic, path),
+            lambda: self.script_gen.generate(state.topic, path, brief=state.brief),
             lambda script: f"{len(script['scenes'])} scènes",
         )
 

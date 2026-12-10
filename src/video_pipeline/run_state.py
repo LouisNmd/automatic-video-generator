@@ -69,8 +69,25 @@ class Publication(BaseModel):
     status: str = ""
 
 
+#: Longest context accepted with a topic (characters): it goes into every script prompt.
+BRIEF_MAX_LENGTH = 1000
+
+
+def check_brief(brief: str) -> str:
+    """Strip ``brief`` and refuse one that is too long (French message)."""
+    brief = brief.strip()
+    if len(brief) > BRIEF_MAX_LENGTH:
+        raise ValueError(
+            f"L'angle ou le contexte est trop long ({len(brief)} caractères) : "
+            f"{BRIEF_MAX_LENGTH} caractères au maximum. Raccourcissez-le."
+        )
+    return brief
+
+
 class RunState(BaseModel):
     topic: str
+    #: Free context given with the topic (angle to follow); reused at every script (re)generation.
+    brief: str = ""
     created_at: str = Field(default_factory=_now)
     steps: dict[str, StepRecord] = Field(default_factory=lambda: {name: StepRecord() for name in STEPS})
     published: dict[str, Publication] = Field(default_factory=dict)

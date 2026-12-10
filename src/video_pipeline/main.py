@@ -39,6 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     gen = sub.add_parser("generate", help="Créer un run et générer les assets (script, voix, images clés, sous-titres)")
     gen.add_argument("topic", help="Sujet du fait historique insolite")
+    gen.add_argument("--brief", default="", help="Angle ou contexte à suivre pour le script (facultatif)")
     gen.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
 
     res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
@@ -224,7 +225,7 @@ def run_command(
         raise RuntimeError(FFMPEG_HELP)
     pipeline = Pipeline(settings, on_event=on_event)
     if args.command == "generate":
-        return pipeline.generate_assets(args.topic, until=args.until)
+        return pipeline.generate_assets(args.topic, until=args.until, brief=args.brief)
     if args.command == "resume":
         return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck, until=args.until)
     if args.command == "validate":

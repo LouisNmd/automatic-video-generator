@@ -991,6 +991,11 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             </p>
             <p className="small">{detail.description}</p>
             <p className="small muted">{(detail.hashtags ?? []).map((h) => `#${h}`).join(" ")}</p>
+            {detail.brief ? (
+              <p className="small muted brief">
+                Angle demandé : <span className="brief-text">{detail.brief}</span>
+              </p>
+            ) : null}
             <p className="small muted">
               Ambiance : {detail.setting ?? "non renseignée"} · palette {detail.palette === "cold" ? "froide" : "chaude"}
             </p>

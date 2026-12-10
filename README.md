@@ -39,7 +39,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 **Faire une vidéo de bout en bout dans l'app** :
 
-- **+ Nouvelle vidéo** : thèmes suggérés (nombre et orientation facultatifs) ou sujet libre, puis « Créer la vidéo ». **Seul le script est écrit** (quelques centimes) ; la page de la vidéo s'ouvre sur l'étape Script.
+- **+ Nouvelle vidéo** : thèmes suggérés (nombre et orientation facultatifs) ou sujet libre, puis « Créer la vidéo ». Choisir une suggestion remplit le **sujet** et le champ **« Angle / contexte »** (accroche et angle proposés), tous deux modifiables ; le champ sert aussi avec un sujet libre. **Seul le script est écrit** (quelques centimes) ; la page de la vidéo s'ouvre sur l'étape Script, qui affiche l'angle demandé.
 - **Une étape à la fois.** En haut de la page, une barre de huit étapes : Script, Vérification, Voix, Personnages, Images clés, Animation, Montage, Publication. Chacune affiche son état en toutes lettres (validée, à valider, à revalider, en cours, en échec, prête, verrouillée). Une étape verrouillée ne s'ouvre pas ; les autres se consultent à tout moment, et l'adresse garde l'étape affichée. **« Valider et continuer »** valide l'étape affichée et lance la suivante, avec la confirmation du coût si elle est payante (annuler ne valide rien). « Lancer » / « Relancer » fait ou refait une étape sans la valider. Si la vérification des faits trouve une affirmation fausse, « Maintenir le texte et continuer » ou « Corriger le script ». Une étape déjà validée peut être modifiée (un bandeau le rappelle, et l'app demande confirmation avant d'enregistrer si des étapes suivantes sont validées) : seules les étapes dont le résultat change vraiment passent « à revalider », avec la raison. Consulter ou rouvrir une étape ne change rien. Dans une fenêtre étroite, seule l'étape affichée garde son libellé.
 - Sur la page d'une vidéo, sous « Autres actions » : **Reprendre** (applique vos corrections ; seul ce qui a changé est refait), **Animer** (clips manquants), **Assembler** (anime si besoin, puis monte `final.mp4`). Par scène : refaire l'image, refaire le clip, refaire la voix (**toute la prise est refaite**, la voix étant lue d'un seul tenant), modifier le texte, l'image de départ (cadrage, caméra, lumière, personnages), l'animation (ce qui se passe pendant la scène) et les prompts complets, en deux blocs : modifier l'image refait l'image clé et son clip, modifier l'animation ne refait que le clip, **remplacer l'image par glisser-déposer** (une image déposée à la main gagne toujours). Par personnage : modifier le look, remplacer l'image, **redessiner** (avec tous les plans où il apparaît). Titre, description et hashtags modifiables. Chaque correction est vérifiée en direct (règles du format, durée estimée) et l'app dit ce que le prochain « Reprendre » refera.
 - **Toute action payante passe par une confirmation** qui détaille ce qui sera refait et son coût estimé (grille tarifaire des réglages). Les suggestions de thèmes (Claude Haiku, moins d'un centime) partent sans confirmation.
@@ -228,7 +228,10 @@ video-gen suggest --json
 
 ```bash
 video-gen generate "Sujet du fait insolite"
+video-gen generate "Sujet" --brief "Angle : insister sur le sandwich"   # angle ou contexte (facultatif)
 ```
+
+`--brief` (1 000 caractères au plus) donne à Claude une piste à suivre pour écrire le script. Elle est enregistrée dans le run (`manifest.json`) et reprise à chaque `regenerate script`. Ce n'est pas un fait : il passe ensuite par la vérification. Une accroche proposée n'est qu'une inspiration, les règles du format (12 mots, pas de date) restent prioritaires. Le nom du dossier du run ne dépend que du sujet.
 
 Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 - `manifest.json` (état de chaque étape)

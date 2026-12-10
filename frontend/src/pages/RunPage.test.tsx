@@ -8,6 +8,7 @@ import { RunPage } from "./RunPage";
 const detail: RunDetail = {
   id: "20261208_roi",
   topic: "Le roi",
+  brief: "",
   created_at: "2026-12-08T10:00:00",
   title: "Le roi 👑",
   description: "d",
@@ -337,4 +338,16 @@ test("rewriting an animation asks first and the proposal only changes the draft 
   );
   expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ hint: "plus de foule", confirmed: false });
   expect(scriptPut()).toBeUndefined();
+});
+
+test("the angle asked with the topic is shown, only when there is one", async () => {
+  currentDetail = { ...detail, brief: "Angle : le sandwich" };
+  const first = render(<RunPage id="20261208_roi" />);
+  expect(await screen.findByText("Angle : le sandwich")).toBeTruthy();
+  expect(screen.getByText(/Angle demandé/)).toBeTruthy();
+  first.unmount();
+  currentDetail = { ...detail, brief: "" };
+  render(<RunPage id="20261208_roi" />);
+  await screen.findByRole("heading", { name: "Le roi 👑" });
+  expect(screen.queryByText(/Angle demandé/)).toBeNull();
 });

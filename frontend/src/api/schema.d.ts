@@ -1214,6 +1214,11 @@ export interface components {
         /** NewVideo */
         NewVideo: {
             /**
+             * Brief
+             * @default
+             */
+            brief: string;
+            /**
              * Confirmed
              * @default false
              */
@@ -1400,6 +1405,11 @@ export interface components {
         };
         /** RunDetail */
         RunDetail: {
+            /**
+             * Brief
+             * @default
+             */
+            brief: string;
             /** Caption */
             caption?: string | null;
             /** Cast */
