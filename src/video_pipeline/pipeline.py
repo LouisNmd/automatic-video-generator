@@ -24,6 +24,7 @@ from .captions import CaptionsGenerator
 from .clip_models import ClipModel, get_model
 from .clips import ClipGenerator
 from .config import Settings, data_path
+from .effects import AssemblyOptions, build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .review import clips_estimate, validation_checklist
@@ -207,6 +208,9 @@ class Pipeline:
 
         music = data_path(self.settings.assembler.music_path)
         output = run_dir / rs.FINAL
+        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), AssemblyOptions.load(run_dir))
+        for warning in edit.warnings:
+            logger.warning(f"Montage : {warning}")
         self._run_step(
             run_dir,
             state,
@@ -219,6 +223,7 @@ class Pipeline:
                 output,
                 music if music.exists() else None,
                 clips,
+                edit,
             ),
             lambda _: f"{timeline.duration:.1f}s",
         )
@@ -569,13 +574,22 @@ class Pipeline:
             lambda paths: f"{sum(p is not None for p in paths)}/{len(paths)} clips",
         )
 
+    @staticmethod
+    def _raw_scenes(run_dir: Path) -> list[dict[str, Any]]:
+        """The scenes of ``script.json`` as written (tolerant: none when the file is missing or broken)."""
+        try:
+            scenes = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("scenes", [])
+        except (OSError, ValueError, AttributeError):
+            return []
+        return [scene for scene in scenes if isinstance(scene, dict)]
+
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
         return self._run_step(
             run_dir,
             state,
             "captions",
-            lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS),
+            lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS, self._raw_scenes(run_dir)),
             lambda _: f"{len(timeline.words)} mots",
         )
 

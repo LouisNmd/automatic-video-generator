@@ -88,6 +88,8 @@ class SceneView(BaseModel):
     beat: str | None = None
     shot: ShotView | None = None
     claims: list[str] = Field(default_factory=list)
+    #: The key word of the scene, if it has one (coloured in the captions, underlined by a zoom and a sound).
+    emphasis: str | None = None
     image: Media | None = None
     #: "generated", "manual" (dropped by hand) or "missing".
     image_kind: str = "missing"
@@ -414,6 +416,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             beat=raw.get("beat"),
             shot=_shot_view(shot) if isinstance(shot, dict) else None,
             claims=[str(c) for c in raw.get("claims") or []],
+            emphasis=raw.get("emphasis") or None,
             image=media(run_dir, image),
             image_kind=_kind(image, entry),
             prompt=entry.get("prompt") or None,

@@ -94,6 +94,8 @@ captions:
   margin_v: 650                 # au-dessus des boutons TikTok/Reels
   words_per_group: 2
   max_chars_per_group: 16
+  emphasis_color: "&H2D5AFF&"   # mot clé de la scène (script.json > emphasis), avant d'être dit : orange vif
+  emphasis_scale: 135           # taille du mot clé quand il est dit (%)
 
 assembler:
   ken_burns: true
@@ -103,6 +105,31 @@ assembler:
   voice_volume: 1.0
   fps: 30
   resolution: "1080x1920"
+  # Montage nerveux (ticket #82). Aucun effet ne décale une image par rapport à la voix :
+  # la durée totale et l'instant de chaque coupe sont les mêmes avec ou sans effets.
+  ken_burns_moves: [in, out, left, right]   # mouvements de caméra, un par scène à tour de rôle
+  punch_in:                  # petit zoom qui retombe à chaque coupe (sauf la première image)
+    enabled: true
+    zoom: 0.08
+    frames: 5
+  impact:                    # zoom bref sur le mot clé de la scène
+    enabled: true
+    zoom: 0.05
+    frames_in: 4
+    frames_out: 6
+  flash:                     # flash blanc, choisi par vidéo à l'étape Montage (assembly.json)
+    frames: 4
+  sfx:                       # whoosh aux coupes, impact sur le mot clé, riser avant le retournement
+    enabled: true            # assets/sfx/*.wav, remplaçables dans <données>/assets/sfx/
+    whoosh_volume: 0.35
+    impact_volume: 0.5
+    riser_volume: 0.3
+    riser_seconds: 1.5
+  ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
+    enabled: true
+    threshold: 0.05
+    ratio: 8.0
+    release: 400
 
 publish:
   platforms: ["youtube", "tiktok", "instagram"]

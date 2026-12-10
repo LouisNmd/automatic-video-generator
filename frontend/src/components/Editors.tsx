@@ -106,6 +106,8 @@ function startOf(stored: string | null | undefined, generated: string | null | u
 /** The fields of one scene the editor changes. */
 interface SceneDraft {
   text: string;
+  /** Mot clé de la scène (facultatif). */
+  emphasis: string;
   /** Image de départ : ce que l'on voit à la première image. */
   frame: string;
   /** Animation : ce qui se passe pendant la scène. */
@@ -137,6 +139,7 @@ export interface TextsValue {
 function draftOf(scene: SceneView): SceneDraft {
   return {
     text: scene.text,
+    emphasis: scene.emphasis ?? "",
     frame: scene.shot?.frame ?? "",
     shotMotion: scene.shot?.motion ?? "",
     camera: scene.shot?.camera ?? "static",
@@ -206,6 +209,8 @@ export function TextsEditor({
       return {
         index: scene.index,
         text: draft.text,
+        // Only a changed key word is sent ("" removes it).
+        ...(draft.emphasis.trim() !== (scene.emphasis ?? "") ? { emphasis: draft.emphasis.trim() } : {}),
         shot: scene.shot
           ? {
               frame: draft.frame,
@@ -290,6 +295,13 @@ export function TextsEditor({
               Texte lu
               <textarea value={draft.text} onChange={(e) => change(i, { text: e.target.value })} rows={2} />
             </label>
+            <label>
+              Mot clé (facultatif, 3 mots au plus, tel qu'écrit dans le texte)
+              <input value={draft.emphasis} onChange={(e) => change(i, { emphasis: e.target.value })} />
+            </label>
+            <p className="small muted">
+              Il s'affiche d'une autre couleur dans les sous-titres, avec un bref zoom et un son d'impact.
+            </p>
             <p className="small">
               <button className="small" disabled={disabled} onClick={() => restoreText(i)}>
                 Revenir au texte d'origine

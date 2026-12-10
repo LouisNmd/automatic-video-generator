@@ -42,6 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import __version__
 from .. import costs as costing
 from ..config import Settings, resource_path
+from ..effects import AssemblyOptions
 from ..motion_writer import MAX_HINT_CHARS
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
@@ -201,6 +202,24 @@ class MotionRequest(BaseModel):
 
     hint: str | None = Field(default=None, max_length=MAX_HINT_CHARS)
     confirmed: bool = False
+
+
+class AssemblyView(BaseModel):
+    """The choices of the Montage stage for a video, and what they start from."""
+
+    #: Scenes (0-based) that open with a white flash; empty by default.
+    flash_scenes: list[int] = []
+    #: Sound design for this video; None = the global setting (``sfx_default``).
+    sfx: bool | None = None
+    sfx_default: bool = True
+    #: The first scene of the turn: the one proposed for the flash.
+    turn_scene: int | None = None
+    scenes: int = 0
+
+
+class AssemblyChoice(BaseModel):
+    flash_scenes: list[int] = []
+    sfx: bool | None = None
 
 
 class ClipSelection(BaseModel):
@@ -937,6 +956,47 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return plan_run(run_dir, _settings(), "animate")
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+
+    def _assembly_view(run_dir: Path) -> AssemblyView:
+        options = AssemblyOptions.load(run_dir)
+        try:
+            scenes = editing.read_script(run_dir).get("scenes") or []
+        except ValueError:
+            scenes = []
+        turn = next((i for i, s in enumerate(scenes) if isinstance(s, dict) and s.get("beat") == "turn"), None)
+        return AssemblyView(
+            flash_scenes=options.flash_scenes,
+            sfx=options.sfx,
+            sfx_default=_settings().assembler.sfx.enabled,
+            turn_scene=turn,
+            scenes=len(scenes),
+        )
+
+    @app.get("/api/runs/{run}/assembly", response_model=AssemblyView)
+    def get_assembly(run: str) -> AssemblyView:
+        return _assembly_view(_run(run))
+
+    @app.put("/api/runs/{run}/assembly", response_model=AssemblyView)
+    def set_assembly(run: str, body: AssemblyChoice) -> AssemblyView:
+        """Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »
+        applies them, and the stage Montage becomes « to redo »."""
+        run_dir = _editable(run)
+        try:
+            count = len(editing.read_script(run_dir).get("scenes") or [])
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        unknown = sorted({n for n in body.flash_scenes if not 0 <= n < count})
+        if unknown:
+            raise HTTPException(
+                422, f"Scène(s) inconnue(s) pour le flash : {', '.join(map(str, unknown))} (la vidéo en a {count})."
+            )
+        options = AssemblyOptions(flash_scenes=sorted(set(body.flash_scenes)), sfx=body.sfx)
+        try:
+            with run_lock(run_dir, "assembly"):
+                options.save(run_dir)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        return _assembly_view(run_dir)
 
     @app.get("/api/clips/models", response_model=list[ClipModelView])
     def clip_models() -> list[ClipModelView]:

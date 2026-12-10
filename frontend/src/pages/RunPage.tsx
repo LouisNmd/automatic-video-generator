@@ -14,6 +14,7 @@ import {
   type StageState,
 } from "../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../components/Confirm";
+import { AssemblyEffects } from "../components/AssemblyEffects";
 import { FactcheckPanel } from "../components/FactcheckPanel";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
@@ -797,6 +798,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       </section>
 
       <section className={panel("card", "assemble")}>
+        {(stages.length === 0 || current === "assemble") && <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={busy} />}
         <h3>Liste de validation</h3>
         <ul className="checklist">
           {(detail.checklist ?? []).map((item) => (

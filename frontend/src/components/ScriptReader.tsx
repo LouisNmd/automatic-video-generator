@@ -2,6 +2,22 @@ import type { RunDetail } from "../api/client";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
 import { spokenText, spokenWords } from "./Editors";
 
+/** The text of a scene with its key word picked out (case and accents do not matter: the same rule as the edit). */
+function highlighted(text: string, emphasis: string | null | undefined) {
+  const key = (emphasis ?? "").trim();
+  if (!key) return text;
+  const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const at = plain(text).indexOf(plain(key));
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="emphasis">{text.slice(at, at + key.length)}</mark>
+      {text.slice(at + key.length)}
+    </>
+  );
+}
+
 /**
  * The whole script, readable without a click: the text the voice reads, the story beats, the cast, the claims
  * to be checked and, folded, the shot of each scene. The warnings are the engine's (``script_check``): the
@@ -163,7 +179,7 @@ export function ScriptReader({
                 {issue.kind_label}
               </span>
             ))}
-            <p className="spoken">{spokenText(scene.text)}</p>
+            <p className="spoken">{highlighted(spokenText(scene.text), scene.emphasis)}</p>
             {(scene.shot?.characters ?? []).length ? (
               <p className="small muted">
                 Avec : {(scene.shot?.characters ?? []).map((id) => names.get(id) ?? id).join(", ")}

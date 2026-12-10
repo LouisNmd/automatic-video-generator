@@ -8,10 +8,12 @@ the TTS engine, so no transcription (Whisper) is needed.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
 
 from .config import CaptionsConfig, Settings
+from .effects import key_words
 from .timeline import Timeline, WordTiming
 
 # Punctuation that ends a caption group (the next word starts a new group).
@@ -26,8 +28,12 @@ class CaptionsGenerator:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def generate(self, timeline: Timeline, output_path: Path) -> Path:
-        content = build_ass(timeline.words, self.settings.captions, self.settings.assembler.size)
+    def generate(self, timeline: Timeline, output_path: Path, scenes: list[dict[str, Any]] | None = None) -> Path:
+        """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart."""
+        emphasized, _warnings = key_words(scenes or [], timeline)
+        content = build_ass(
+            timeline.words, self.settings.captions, self.settings.assembler.size, set(emphasized.values())
+        )
         output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
         return output_path
@@ -51,8 +57,18 @@ def group_words(words: list[WordTiming], max_words: int, max_chars: int) -> list
     return groups
 
 
-def build_ass(words: list[WordTiming], config: CaptionsConfig, size: tuple[int, int]) -> str:
-    """Return the full ASS document for ``words``."""
+def build_ass(
+    words: list[WordTiming],
+    config: CaptionsConfig,
+    size: tuple[int, int],
+    emphasized: set[int] | None = None,
+) -> str:
+    """Return the full ASS document for ``words``.
+
+    ``emphasized``: indexes in ``words`` of the key words of the scenes: they get their own colour and size.
+    """
+    emphasized = emphasized or set()
+    position = {id(word): n for n, word in enumerate(words)}
     events: list[str] = []
     groups = group_words(words, config.words_per_group, config.max_chars_per_group)
     for g, group in enumerate(groups):
@@ -63,7 +79,9 @@ def build_ass(words: list[WordTiming], config: CaptionsConfig, size: tuple[int, 
             end = group[i + 1].start if i + 1 < len(group) else group_end
             if end <= start:
                 continue
-            text = " ".join(_highlight(w.text, config) if j == i else _clean(w.text) for j, w in enumerate(group))
+            text = " ".join(
+                _word(w.text, config, current=j == i, key=position[id(w)] in emphasized) for j, w in enumerate(group)
+            )
             # The first word of a group "pops" in.
             if i == 0:
                 text = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" + text
@@ -75,6 +93,18 @@ def _clean(word: str) -> str:
     text = word.strip().rstrip(_STRIPPED).upper()
     # "{", "}" and "\" have a meaning in ASS: drop them from spoken text.
     return text.replace("\\", "").replace("{", "").replace("}", "")
+
+
+def _word(word: str, config: CaptionsConfig, *, current: bool, key: bool) -> str:
+    """One word of a group: the key word keeps its own colour and size, and « pops » when it is spoken."""
+    if not key:
+        return _highlight(word, config) if current else _clean(word)
+    scale = config.emphasis_scale
+    pop = rf"{{\c{config.emphasis_color}\fscx{scale - 25}\fscy{scale - 25}\t(0,90,\fscx{scale}\fscy{scale})}}"
+    # Before it is spoken it already shows its colour at the normal size; spoken, it grows with a small pop.
+    if current:
+        return f"{pop}{_clean(word)}{{\r}}"
+    return rf"{{\c{config.emphasis_color}}}{_clean(word)}{{\r}}"
 
 
 def _highlight(word: str, config: CaptionsConfig) -> str:

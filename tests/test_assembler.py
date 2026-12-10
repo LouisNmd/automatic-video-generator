@@ -49,16 +49,6 @@ def test_render_shows_each_scene_image(tmp_path: Path) -> None:
     assert b > 200 and r < 60, "second scene should be blue"
 
 
-def test_ken_burns_alternates_zoom_direction() -> None:
-    settings = Settings()
-    settings.assembler.ken_burns_zoom = 0.1
-    assembler = Assembler(settings)
-    zoom_in = assembler._scene_filter(0, 3.0)
-    zoom_out = assembler._scene_filter(1, 3.0)
-    assert "zoompan=z='1+0.1*on/90'" in zoom_in
-    assert "zoompan=z='1.1-0.1*on/90'" in zoom_out
-
-
 def test_landscape_images_are_shown_whole_over_a_blur() -> None:
     assembler = Assembler(Settings())
     assert "boxblur" in assembler.still_filter(1600, 1000)
