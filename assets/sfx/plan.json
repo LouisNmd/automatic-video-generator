@@ -1,0 +1,67 @@
+[
+  {
+    "file": "whoosh/whoosh_01.wav",
+    "kind": "whoosh",
+    "title": "Whoosh #4 (fouet d'une longue corde)",
+    "source": "BigSoundBank (Joseph Sardin), son n° 1796",
+    "url": "https://bigsoundbank.com/whoosh-4-s1796.html",
+    "license": "CC0-1.0",
+    "original": "bigsoundbank_1796.wav",
+    "trim": [
+      0.0,
+      0.6
+    ]
+  },
+  {
+    "file": "whoosh/whoosh_02.wav",
+    "kind": "whoosh",
+    "title": "Whoosh #3",
+    "source": "BigSoundBank (Joseph Sardin), son n° 1795",
+    "url": "https://bigsoundbank.com/whoosh-3-s1795.html",
+    "license": "CC0-1.0",
+    "original": "bigsoundbank_1795.wav",
+    "trim": [
+      0.0,
+      0.6
+    ]
+  },
+  {
+    "file": "whoosh/whoosh_03.wav",
+    "kind": "whoosh",
+    "title": "Whoosh #8",
+    "source": "BigSoundBank (Joseph Sardin), son n° 1801",
+    "url": "https://bigsoundbank.com/whoosh-8-s1801.html",
+    "license": "CC0-1.0",
+    "original": "bigsoundbank_1801.wav",
+    "trim": [
+      0.0,
+      0.6
+    ]
+  },
+  {
+    "file": "impact/impact_01.wav",
+    "kind": "impact",
+    "title": "Explosion #2 (1 s)",
+    "source": "BigSoundBank (Joseph Sardin), son n° 1808",
+    "url": "https://bigsoundbank.com/explosion-2-s1808.html",
+    "license": "CC0-1.0",
+    "original": "bigsoundbank_1808.wav",
+    "trim": [
+      0.0,
+      0.6
+    ]
+  },
+  {
+    "file": "impact/impact_02.wav",
+    "kind": "impact",
+    "title": "Explosion far away #2 (1 s, lointaine)",
+    "source": "BigSoundBank (Joseph Sardin), son n° 1806",
+    "url": "https://bigsoundbank.com/explosion-far-away-2-s1806.html",
+    "license": "CC0-1.0",
+    "original": "bigsoundbank_1806.wav",
+    "trim": [
+      0.0,
+      0.6
+    ]
+  }
+]

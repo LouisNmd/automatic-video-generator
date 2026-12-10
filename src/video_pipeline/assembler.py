@@ -10,7 +10,7 @@ from loguru import logger
 
 from .camera import CameraPlan, plan_camera, x_expression, y_expression, zoom_expression
 from .config import Settings, resource_path
-from .effects import RISER_FILE_SECONDS, SFX_KINDS, Effects, SceneEffects, sfx_path
+from .effects import Effects, SceneEffects
 from .tools import ffmpeg, ffprobe
 from .utils import escape_filter_path, probe_duration
 
@@ -280,19 +280,11 @@ class Assembler:
 
     @staticmethod
     def _sound_files(effects: Effects | None) -> dict[str, Path]:
-        """The sound files needed by the sounds of ``effects`` (kind → file); a missing file drops its sounds."""
-        if effects is None:
-            return {}
-        wanted = {sound.kind for sound in effects.sounds}
+        """The distinct sound files used by the sounds of ``effects`` (in order of first use)."""
         files: dict[str, Path] = {}
-        for kind in SFX_KINDS:
-            if kind not in wanted:
-                continue
-            path = sfx_path(kind)
-            if path is None:
-                logger.warning(f"Son « {kind} » introuvable (assets/sfx/{kind}.wav) : ces sons sont ignorés")
-            else:
-                files[kind] = path
+        for sound in effects.sounds if effects is not None else []:
+            if sound.file is not None:
+                files.setdefault(str(sound.file), sound.file)
         return files
 
     def _sound_filters(
@@ -305,22 +297,20 @@ class Assembler:
         volumes = {"whoosh": cfg.whoosh_volume, "impact": cfg.impact_volume, "riser": cfg.riser_volume}
         filters: list[str] = []
         placed: list[str] = []
-        for offset, (kind, _path) in enumerate(sound_files.items()):
-            sounds = [sound for sound in effects.sounds if sound.kind == kind]
+        for offset, key in enumerate(sound_files):
+            sounds = [sound for sound in effects.sounds if sound.file is not None and str(sound.file) == key]
             source = f"{first_input + offset}:a"
-            labels = [f"{kind}{n}" for n in range(len(sounds))]
+            labels = [f"f{offset}s{n}" for n in range(len(sounds))]
             if len(sounds) == 1:
                 filters.append(f"[{source}]anull[{labels[0]}_raw]")
             else:
                 outputs = "".join(f"[{label}_raw]" for label in labels)
                 filters.append(f"[{source}]asplit={len(sounds)}{outputs}")
             for label, sound in zip(labels, sounds, strict=True):
-                cut = ""
-                if kind == "riser" and sound.length < RISER_FILE_SECONDS:
-                    # Shortened: keep the end of the riser, which must still finish on the cut.
-                    cut = f"atrim=start={RISER_FILE_SECONDS - sound.length:.3f},asetpts=PTS-STARTPTS,"
+                # A shortened riser keeps the part of it that ends on its peak, which must still land on the cut.
+                cut = f"atrim=start={sound.skip:.3f},asetpts=PTS-STARTPTS," if sound.skip > 0.0005 else ""
                 delay = round(max(0.0, sound.start) * 1000)
-                filters.append(f"[{label}_raw]{cut}adelay={delay}:all=1,volume={volumes[kind]}[{label}]")
+                filters.append(f"[{label}_raw]{cut}adelay={delay}:all=1,volume={volumes[sound.kind]}[{label}]")
                 placed.append(f"[{label}]")
         if len(placed) == 1:
             filters.append(f"{placed[0]}anull[sfx]")

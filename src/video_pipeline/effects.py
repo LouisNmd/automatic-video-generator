@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import unicodedata
+import wave
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -22,9 +23,11 @@ from .timeline import Timeline, WordTiming
 
 SoundKind = Literal["whoosh", "impact", "riser"]
 SFX_KINDS: tuple[SoundKind, ...] = ("whoosh", "impact", "riser")
-#: Length of the shipped sounds (seconds): a whoosh is centred on the cut, an impact starts on its word.
-WHOOSH_SECONDS = 0.5
-RISER_FILE_SECONDS = 1.5
+#: Where the « hit » of a sound is in its file when the sources do not say (seconds, or a share of its length):
+#: a whoosh peaks in its middle (centred on the cut), an impact on its first instant, a riser at its very end.
+DEFAULT_PEAK: dict[str, float] = {"whoosh": 0.5, "impact": 0.0, "riser": 1.0}
+SFX_EXTENSIONS = (".wav", ".mp3", ".ogg", ".flac", ".m4a")
+SOURCES_FILE = "sources.json"
 #: A key word is a word or a short group.
 EMPHASIS_MAX_WORDS = 3
 
@@ -97,8 +100,11 @@ class Sound:
     kind: SoundKind
     #: Where the sound starts in the video, in seconds.
     start: float
-    #: For a riser: how long its end is kept (the riser is cut at its beginning when the scene before is short).
+    #: For a riser: how long it is kept up to its peak (it is cut at its beginning when the scene before is short).
     length: float = 0.0
+    #: The sound file chosen for this sound (a variant of its kind), and how much of its beginning is skipped.
+    file: Path | None = None
+    skip: float = 0.0
 
 
 @dataclass
@@ -123,12 +129,77 @@ def sfx_enabled(settings: Settings, options: AssemblyOptions | None) -> bool:
     return settings.assembler.sfx.enabled
 
 
-def sfx_path(kind: SoundKind) -> Path | None:
-    """The sound file: the user's own in the data folder wins over the one shipped with the app."""
-    for candidate in (data_path(f"assets/sfx/{kind}.wav"), resource_path(f"assets/sfx/{kind}.wav")):
-        if candidate.exists():
-            return candidate
-    return None
+@dataclass(frozen=True)
+class SfxFile:
+    """One variant of a sound: its file, its real length and the instant of its « hit » (seconds from its start)."""
+
+    kind: SoundKind
+    path: Path
+    name: str
+    duration: float
+    peak: float
+
+
+def _file_duration(path: Path) -> float:
+    """Real length of a sound file. WAV is read directly; another format goes through ffprobe."""
+    if path.suffix.lower() == ".wav":
+        try:
+            with wave.open(str(path), "rb") as handle:
+                return handle.getnframes() / float(handle.getframerate())
+        except (wave.Error, EOFError, OSError):
+            pass
+    from .utils import probe_duration
+
+    return probe_duration(path)
+
+
+def _sources() -> dict[str, dict[str, Any]]:
+    """The notes of the shipped sounds (``assets/sfx/sources.json``) by file name; tolerant: missing = empty."""
+    try:
+        entries = json.loads(resource_path(f"assets/sfx/{SOURCES_FILE}").read_text(encoding="utf-8"))
+        return {str(entry["file"]): entry for entry in entries}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def _folder_files(folder: Path) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SFX_EXTENSIONS)
+
+
+def sfx_variants(kind: SoundKind) -> list[SfxFile]:
+    """The variants of a sound, in a fixed order (by file name).
+
+    The user's own sounds replace the ones of the app: files in ``<data>/assets/sfx/<kind>/`` replace **all** the
+    variants of the app, and the former single ``<data>/assets/sfx/<kind>.wav`` is accepted as one variant.
+    """
+    user, shipped = data_path("assets/sfx"), resource_path("assets/sfx")
+    candidates: list[list[Path]] = [
+        _folder_files(user / kind),
+        [user / f"{kind}.wav"] if (user / f"{kind}.wav").is_file() else [],
+        _folder_files(shipped / kind),
+        [shipped / f"{kind}.wav"] if (shipped / f"{kind}.wav").is_file() else [],
+    ]
+    paths = next((files for files in candidates if files), [])
+    notes = _sources()  # the notes of the app's own files (by name); the user's files have none
+    variants: list[SfxFile] = []
+    for path in paths:
+        name = f"{kind}/{path.name}" if path.parent.name == kind else path.name
+        duration = _file_duration(path)
+        note = notes.get(name, {}) if path.resolve().is_relative_to(shipped.resolve()) else {}
+        peak = (
+            float(note["peak_seconds"])
+            if "peak_seconds" in note
+            else DEFAULT_PEAK[kind] * (duration if kind != "impact" else 1.0)
+        )
+        variants.append(SfxFile(kind, path, name, duration, min(max(peak, 0.0), duration)))
+    return variants
+
+
+def sfx_signature() -> list[list[str | int]]:
+    """Which sound files an edit would use (names and sizes): part of the fingerprint of the Montage stage."""
+    return [[variant.name, variant.path.stat().st_size] for kind in SFX_KINDS for variant in sfx_variants(kind)]
 
 
 def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[int, int], list[str]]:
@@ -173,15 +244,36 @@ def build_effects(
 
     if not sfx_enabled(settings, options):
         return effects
+    banks: dict[SoundKind, list[SfxFile]] = {kind: sfx_variants(kind) for kind in SFX_KINDS}
+    for kind, variants in banks.items():
+        if not variants:
+            effects.warnings.append(f"aucun son « {kind} » dans assets/sfx : ces sons sont ignorés")
+
+    def pick(kind: SoundKind, n: int) -> SfxFile | None:
+        """Variant number ``n`` of ``kind``: the same every time for the same video, never twice in a row."""
+        variants = banks[kind]
+        return variants[n % len(variants)] if variants else None
+
+    def add(kind: SoundKind, n: int, anchor: float, length: float = 0.0) -> None:
+        chosen = pick(kind, n)
+        if chosen is None:
+            return
+        if kind == "riser":
+            # Ends on its peak at ``anchor``; cut at its beginning when the scene before is shorter than the riser.
+            kept = min(length, chosen.peak)
+            effects.sounds.append(Sound(kind, anchor - kept, kept, chosen.path, chosen.peak - kept))
+        else:
+            effects.sounds.append(Sound(kind, max(0.0, anchor - chosen.peak), 0.0, chosen.path, 0.0))
+
     for index in range(1, count):
-        effects.sounds.append(Sound("whoosh", max(0.0, starts[index] - WHOOSH_SECONDS / 2)))
-    for word_index in key.values():
-        effects.sounds.append(Sound("impact", words[word_index].start))
-    for index in range(count):
-        if effects.scenes[index].flash:
-            effects.sounds.append(Sound("impact", starts[index]))
+        add("whoosh", index - 1, starts[index])
+    impacts = [words[word_index].start for word_index in key.values()]
+    impacts += [starts[index] for index in range(count) if effects.scenes[index].flash]
+    for n, instant in enumerate(sorted(impacts)):
+        add("impact", n, instant)
     turn = next((i for i, scene in enumerate(scenes[:count]) if scene.get("beat") == "turn"), None)
     if turn is not None and turn >= 1:
-        length = min(cfg.sfx.riser_seconds, RISER_FILE_SECONDS, durations[turn - 1])
-        effects.sounds.append(Sound("riser", starts[turn] - length, length))
+        riser = pick("riser", turn)
+        wanted = min(cfg.sfx.riser_seconds, durations[turn - 1])
+        add("riser", turn, starts[turn], wanted if riser is not None else 0.0)
     return effects
