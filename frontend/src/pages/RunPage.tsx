@@ -9,11 +9,14 @@ import {
   type RunDetail,
   type SceneView,
   type ScriptSaved,
+  type StageResult,
+  type StageState,
 } from "../api/client";
-import { useConfirm, withConfirmation } from "../components/Confirm";
+import { useConfirm, useConfirmText, withConfirmation } from "../components/Confirm";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { PublishDialog } from "../components/PublishDialog";
+import { STAGE_STATUS_TEXT, Stepper } from "../components/Stepper";
 import { StepBadges } from "../components/StepBadges";
 import { PLATFORM_LABELS, STEP_LABELS, formatDate, formatUsd } from "../format";
 import { activeIndex, clock, flattenWords } from "../timeline";
@@ -161,6 +164,10 @@ interface SceneActions {
   run: (body: RunActionBody, title: string, warning?: string) => void;
   saved: (saved: ScriptSaved) => void;
   reload: () => void;
+  /** Asked before replacing a key frame when its stage is validated (false cancels). */
+  guard: () => Promise<boolean>;
+  /** Opens the texts editor (script stage) for this scene. */
+  editTexts: (scene: number) => void;
 }
 
 /** The "animate this scene" checkbox of a scene card. */
@@ -196,7 +203,12 @@ function SceneCard({
     <article className="scene" aria-label={`Scène ${scene.index}`}>
       <div className="scene-media">
         {actions ? (
-          <ImageDrop url={`/api/runs/${encodeURIComponent(run)}/images/scene/${scene.index}`} disabled={actions.busy} onDone={actions.reload}>
+          <ImageDrop
+            url={`/api/runs/${encodeURIComponent(run)}/images/scene/${scene.index}`}
+            disabled={actions.busy}
+            onDone={actions.reload}
+            beforeSave={actions.guard}
+          >
             {image}
           </ImageDrop>
         ) : (
@@ -295,6 +307,9 @@ function SceneCard({
             >
               Refaire le clip
             </button>
+            <button disabled={actions.busy} onClick={() => actions.editTexts(scene.index)}>
+              Modifier les textes de cette scène
+            </button>
             <button
               disabled={actions.busy}
               onClick={() =>
@@ -314,7 +329,7 @@ function SceneCard({
   );
 }
 
-export function RunPage({ id }: { id: string }) {
+export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ticked, toggle] = useChecklist(id);
@@ -330,6 +345,7 @@ export function RunPage({ id }: { id: string }) {
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
   const [publishing, setPublishing] = useState(false);
   const ask = useConfirm();
+  const askText = useConfirmText();
   const [models, setModels] = useState<ClipModelView[]>([]);
   const [pickedModel, setPickedModel] = useState<string | null>(null);
   const [plans, setPlans] = useState<{ key: string; plan: Plan | null } | null>(null);
@@ -362,6 +378,34 @@ export function RunPage({ id }: { id: string }) {
     );
   }, [id, modelId, detail]);
   const plan = plans && plans.key === planKey ? plans.plan : null;
+
+  // The validation stages: the one shown is the one picked, else the first one not validated yet.
+  const [picked, setPicked] = useState<string | null>(stage ?? null);
+  const [nextPlan, setNextPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
+  const stages: StageState[] = detail?.stages ?? [];
+  const firstOpen = stages.find((s) => s.status !== "validated")?.stage ?? stages[stages.length - 1]?.stage ?? null;
+  const current = picked && stages.some((s) => s.stage === picked) ? picked : firstOpen;
+  const currentIndex = stages.findIndex((s) => s.stage === current);
+  const currentState = currentIndex >= 0 ? stages[currentIndex] : null;
+  const nextStage = currentIndex >= 0 ? (stages[currentIndex + 1]?.stage ?? null) : null;
+  const nextKey = `${nextStage}|${modelId ?? ""}|${detail?.version ?? ""}`;
+  useEffect(() => {
+    // What the next stage would pay, shown on « Valider et continuer » before the click.
+    if (!nextStage || nextStage === "publish") return;
+    const key = `${nextStage}|${modelId ?? ""}|${detail?.version ?? ""}`;
+    const model = modelId ? `&model=${encodeURIComponent(modelId)}` : "";
+    api<Plan>(`/api/runs/${encodeURIComponent(id)}/plan?stage=${encodeURIComponent(nextStage)}${model}`).then(
+      (p) => setNextPlan({ key, plan: p }),
+      () => setNextPlan({ key, plan: null }),
+    );
+  }, [id, nextStage, modelId, detail?.version]);
+  const nextCost = nextPlan && nextPlan.key === nextKey ? nextPlan.plan : null;
+  useEffect(() => {
+    // The stage shown is kept in the address, so that reloading or going back shows the same one.
+    if (!current || stages.length === 0) return;
+    const hash = `#/run/${encodeURIComponent(id)}/${current}`;
+    if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
+  }, [id, current, stages.length]);
 
   const load = useCallback(
     () =>
@@ -447,6 +491,56 @@ export function RunPage({ id }: { id: string }) {
     }
   };
 
+  const labelOf = (name: string | null) => stages.find((s) => s.stage === name)?.label ?? name ?? "";
+
+  /** Validates the stage shown; with a next stage, it is started at once (its cost confirmed first). */
+  const validateCurrent = async (acceptFactcheck = false) => {
+    if (!current || !currentState) return;
+    const title = nextStage
+      ? `Valider « ${currentState.label} » et lancer « ${labelOf(nextStage)} »`
+      : `Valider « ${currentState.label} »`;
+    setActionError(null);
+    try {
+      const result = await withConfirmation(
+        ask,
+        title,
+        (confirmed) =>
+          api<StageResult>(
+            `/api/runs/${encodeURIComponent(id)}/stages/${current}/validate`,
+            json("POST", { continue: nextStage !== null, accept_factcheck: acceptFactcheck, model: modelId, confirmed }),
+          ),
+        acceptFactcheck ? "Les affirmations jugées fausses resteront dans la vidéo." : undefined,
+      );
+      if (result) {
+        if (result.job) {
+          setJobId(result.job.id);
+          setJobRunning(true);
+        }
+        setPicked(nextStage ?? current);
+        load();
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
+  /** Makes (or makes again) a stage whose earlier stages are validated. */
+  const runStage = async (stage: string) => {
+    setActionError(null);
+    try {
+      const job = await withConfirmation(ask, `Lancer « ${labelOf(stage)} »`, (confirmed) =>
+        api<JobView>(`/api/runs/${encodeURIComponent(id)}/stages/${stage}/run`, json("POST", { model: modelId, confirmed })),
+      );
+      if (job) {
+        setJobId(job.id);
+        setJobRunning(true);
+        setSaved(null);
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
   const runAction = async (body: RunActionBody, title: string, warning?: string) => {
     setActionError(null);
     try {
@@ -508,13 +602,39 @@ export function RunPage({ id }: { id: string }) {
     load();
   };
 
+  /**
+   * Before saving a change to a stage that is already validated, while a later one is validated too: says what
+   * will happen. Only the engine decides which stages become « à revalider ».
+   */
+  const guardEdit = (stageName: string) => async () => {
+    const index = stages.findIndex((s) => s.stage === stageName);
+    if (index < 0 || stages[index].status !== "validated") return true;
+    if (!stages.slice(index + 1).some((s) => s.status === "validated")) return true;
+    return askText(
+      "Enregistrer ?",
+      "Les étapes suivantes qui dépendent de ce changement passeront à revalider.",
+      "Enregistrer",
+    );
+  };
+
   const sceneActions: SceneActions = {
+    guard: guardEdit("keyframes"),
+    editTexts: () => {
+      setPicked("script");
+      setEditingTexts(true);
+    },
     busy,
     castIds: (detail.cast ?? []).map((c) => c.id),
     run: (body, title, warning) => void runAction(body, title, warning),
     saved: onSaved,
     reload: load,
   };
+
+  /** A stage's panel is shown when it is the stage picked (all of them when the run has no stages yet). */
+  const panel = (base: string, ...names: string[]) =>
+    stages.length === 0 || names.includes(current ?? "") ? base : `${base} stage-closed`;
+  const canValidate = currentState !== null && current !== "publish" && ["to_validate", "stale"].includes(currentState.status);
+  const canRun = currentState !== null && current !== "publish" && ["ready", "failed", "stale"].includes(currentState.status);
 
   return (
     <article className="run-page">
@@ -531,7 +651,55 @@ export function RunPage({ id }: { id: string }) {
         <button onClick={() => api("/api/app/open", json("POST", { run: detail.id }))}>Ouvrir dans le Finder</button>
       </header>
 
-      <section className="card actions-bar">
+      <section className="card actions-bar" aria-label="Étape en cours">
+        {stages.length ? (
+          <Stepper stages={stages} current={current} onSelect={setPicked} />
+        ) : (
+          <StepBadges steps={detail.steps ?? {}} />
+        )}
+        {currentState ? (
+          <div className="stage-head">
+            <h3>
+              {currentIndex + 1}. {currentState.label}{" "}
+              <span className={`pill stage-${currentState.status}`}>
+                {STAGE_STATUS_TEXT[currentState.status] ?? currentState.status}
+              </span>
+            </h3>
+            {currentState.status === "stale" ? <p className="warn small">À revalider : {currentState.stale_reason}</p> : null}
+            {currentState.status === "validated" ? (
+              <p className="small muted">
+                Cette étape est validée. Si vous la modifiez, les étapes suivantes concernées devront être revalidées.
+              </p>
+            ) : null}
+            {currentState.status === "locked" ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
+            {currentState.error ? <p className="error small">{currentState.error}</p> : null}
+            <div className="actions">
+              {canValidate ? (
+                <button className="primary" disabled={busy} onClick={() => void validateCurrent(false)}>
+                  {nextStage ? "Valider et continuer" : "Valider"}
+                  {nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : ""}
+                </button>
+              ) : null}
+              {canValidate && current === "factcheck" && (detail.factcheck?.false_count ?? 0) > 0 ? (
+                <>
+                  <button disabled={busy} onClick={() => void validateCurrent(true)}>
+                    Maintenir le texte et continuer
+                  </button>
+                  <button disabled={busy} onClick={() => setPicked("script")}>
+                    Corriger le script
+                  </button>
+                </>
+              ) : null}
+              {canRun && current ? (
+                <button disabled={busy} onClick={() => void runStage(current)}>
+                  {currentState.status === "ready" ? "Lancer" : "Relancer"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        <details className="advanced">
+          <summary className="small">Autres actions</summary>
         <div className="actions">
           <button className="primary" disabled={busy} onClick={() => runAction({ action: "resume" }, "Reprendre")}>
             Reprendre
@@ -551,6 +719,7 @@ export function RunPage({ id }: { id: string }) {
           Reprendre applique vos corrections (seul ce qui a changé est refait) ; Animer fait les clips des scènes cochées (payant) ;
           Assembler anime les scènes cochées si besoin puis monte la vidéo : les autres restent des images fixes.
         </p>
+              </details>
         {actionError ? <p className="error small">{actionError}</p> : null}
         <SavedNotice saved={saved} />
       </section>
@@ -595,7 +764,6 @@ export function RunPage({ id }: { id: string }) {
           ) : null}
           {detail.locked ? <span className="pill pill-busy">tâche en cours</span> : null}
         </p>
-        <StepBadges steps={detail.steps ?? {}} />
         <ul className="step-details">
           {Object.entries(detail.steps ?? {})
             .filter(([, s]) => s.detail || s.error)
@@ -613,7 +781,7 @@ export function RunPage({ id }: { id: string }) {
         ))}
       </section>
 
-      <section className="card">
+      <section className={panel("card", "assemble")}>
         <h3>Liste de validation</h3>
         <ul className="checklist">
           {(detail.checklist ?? []).map((item) => (
@@ -634,7 +802,7 @@ export function RunPage({ id }: { id: string }) {
       </section>
 
       {detail.factcheck ? (
-        <section className="card">
+        <section className={panel("card", "factcheck")}>
           <h3>
             Vérification des faits{" "}
             {detail.factcheck.false_count ? <span className="pill pill-error">{detail.factcheck.false_count} fausse(s)</span> : null}
@@ -663,13 +831,13 @@ export function RunPage({ id }: { id: string }) {
         </section>
       ) : null}
 
-      <section className="card">
+      <section className={panel("card", "voice")}>
         <h3>Voix</h3>
         <VoicePlayer run={detail.id} detail={detail} seekRef={seek} />
       </section>
 
       {(detail.cast ?? []).length ? (
-        <section className="card">
+        <section className={panel("card", "cast")}>
           <h3>Personnages</h3>
           <div className="cast">
             {(detail.cast ?? []).map((c) => (
@@ -685,6 +853,7 @@ export function RunPage({ id }: { id: string }) {
                       run={detail.id}
                       value={c}
                       disabled={busy}
+                      beforeSave={guardEdit("cast")}
                       onCancel={() => setEditingLook(null)}
                       onSaved={(result) => {
                         setEditingLook(null);
@@ -701,7 +870,11 @@ export function RunPage({ id }: { id: string }) {
                       </button>
                     </div>
                   )}
-                  <ImageDrop url={`/api/runs/${encodeURIComponent(detail.id)}/images/cast/${encodeURIComponent(c.id)}`} disabled={busy} onDone={load}>
+                  <ImageDrop url={`/api/runs/${encodeURIComponent(detail.id)}/images/cast/${encodeURIComponent(c.id)}`}
+                    disabled={busy}
+                    onDone={load}
+                    beforeSave={guardEdit("cast")}
+                  >
                     {null}
                   </ImageDrop>
                 </figcaption>
@@ -711,7 +884,7 @@ export function RunPage({ id }: { id: string }) {
         </section>
       ) : null}
 
-      <section className="card selection-bar">
+      <section className={panel("card selection-bar", "clips")}>
         <div className="actions">
           <label>
             Modèle d'animation{" "}
@@ -761,7 +934,7 @@ export function RunPage({ id }: { id: string }) {
         ) : null}
       </section>
 
-      <section className="card">
+      <section className={panel("card", "keyframes", "clips")}>
         <h3>Scènes</h3>
         <div className="scenes">
           {scenesList.map((scene) => (
@@ -772,17 +945,21 @@ export function RunPage({ id }: { id: string }) {
               onPlay={play}
               actions={sceneActions}
               animation={animation}
-              select={{
-                checked: scene.selected,
-                disabled: busy || scene.clip?.status === "pending",
-                onChange: (checked) => selectOne(scene.index, checked),
-              }}
+              select={
+                stages.length === 0 || current === "clips"
+                  ? {
+                      checked: scene.selected,
+                      disabled: busy || scene.clip?.status === "pending",
+                      onChange: (checked) => selectOne(scene.index, checked),
+                    }
+                  : undefined
+              }
             />
           ))}
         </div>
       </section>
 
-      <section className="card">
+      <section className={panel("card", "script")}>
         <h3>Textes</h3>
         {editingTexts ? (
           <TextsEditor
@@ -800,6 +977,7 @@ export function RunPage({ id }: { id: string }) {
             onRewrite={(scene, hint) => void rewriteMotion(scene, hint)}
             proposal={proposal}
             disabled={busy}
+            beforeSave={guardEdit("script")}
             onCancel={() => setEditingTexts(false)}
             onSaved={(result) => {
               setEditingTexts(false);
@@ -824,7 +1002,7 @@ export function RunPage({ id }: { id: string }) {
       </section>
 
       {detail.final ? (
-        <section className="card">
+        <section className={panel("card", "assemble", "publish")}>
           <h3>Vidéo finale</h3>
           <video className="final" src={mediaUrl(detail.id, detail.final)} controls preload="metadata" />
           <div className="actions">

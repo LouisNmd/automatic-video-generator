@@ -4,7 +4,11 @@ import { formatEur, formatUsd } from "../format";
 
 interface Request {
   title: string;
-  plan: Plan;
+  /** Null for a question without a cost (« Enregistrer ? »). */
+  plan: Plan | null;
+  /** The sentence of a question without a cost. */
+  message?: string;
+  confirmLabel?: string;
   /** Extra warning shown above the plan (e.g. "keeping false claims"). */
   warning?: string;
   resolve: (ok: boolean) => void;
@@ -12,13 +16,22 @@ interface Request {
 
 type Ask = (title: string, plan: Plan, warning?: string) => Promise<boolean>;
 
+/** A yes/no question without a cost. */
+type AskText = (title: string, message: string, confirmLabel?: string) => Promise<boolean>;
+
 const ConfirmContext = createContext<Ask>(async () => false);
+const TextContext = createContext<AskText>(async () => false);
 
 /** Shows what an action will redo and its estimated cost, and waits for an explicit yes. */
 export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: ReactNode; usdToEur?: number }) {
   const [request, setRequest] = useState<Request | null>(null);
   const ask = useCallback<Ask>(
     (title, plan, warning) => new Promise<boolean>((resolve) => setRequest({ title, plan, warning, resolve })),
+    [],
+  );
+  const askText = useCallback<AskText>(
+    (title, message, confirmLabel) =>
+      new Promise<boolean>((resolve) => setRequest({ title, plan: null, message, confirmLabel, resolve })),
     [],
   );
   const close = (ok: boolean) => {
@@ -32,7 +45,21 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
       : formatUsd(plan?.usd_high ?? 0);
   return (
     <ConfirmContext.Provider value={ask}>
-      {children}
+      <TextContext.Provider value={askText}>{children}</TextContext.Provider>
+      {request && !plan ? (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
+            <h3>{request.title}</h3>
+            <p>{request.message}</p>
+            <div className="actions end">
+              <button onClick={() => close(false)}>Annuler</button>
+              <button className="primary" onClick={() => close(true)} autoFocus>
+                {request.confirmLabel ?? "Confirmer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {request && plan ? (
         <div className="modal-backdrop">
           <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
@@ -80,6 +107,7 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
 }
 
 export const useConfirm = () => useContext(ConfirmContext);
+export const useConfirmText = () => useContext(TextContext);
 
 /**
  * Sends an action unconfirmed; if the server answers that it is paid (409 with its plan), asks the user and

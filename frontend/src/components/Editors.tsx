@@ -73,6 +73,8 @@ interface EditorProps<T> {
   onSaved: (saved: ScriptSaved) => void;
   onCancel: () => void;
   disabled?: boolean;
+  /** Asked before saving; false cancels the save (the stage being edited is already validated). */
+  beforeSave?: () => Promise<boolean>;
 }
 
 /** The prompt field of a scene patch: nothing when unchanged, "" to give back the generated prompt. */
@@ -154,6 +156,7 @@ export function TextsEditor({
   onSaved,
   onCancel,
   disabled,
+  beforeSave,
 }: EditorProps<TextsValue> & {
   /** Price of the animation model per second, as shown ("0,0800 $/s"); empty when unknown. */
   clipPrice?: string;
@@ -231,8 +234,12 @@ export function TextsEditor({
     );
   };
 
-  const save = () =>
-    api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) => setError(e.message));
+  const save = async () => {
+    if (beforeSave && !(await beforeSave())) return;
+    await api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) =>
+      setError(e.message),
+    );
+  };
 
   return (
     <div className="editor texts">
@@ -411,12 +418,16 @@ export function TextsEditor({
   );
 }
 
-export function LookEditor({ run, value, onSaved, onCancel, disabled }: EditorProps<CastView>) {
+export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave }: EditorProps<CastView>) {
   const [look, setLook] = useState(value.look ?? "");
   const [error, setError] = useState<string | null>(null);
   const patch: ScriptPatch = { scenes: [], cast: [{ id: value.id, look }] };
-  const save = () =>
-    api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) => setError(e.message));
+  const save = async () => {
+    if (beforeSave && !(await beforeSave())) return;
+    await api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) =>
+      setError(e.message),
+    );
+  };
   return (
     <div className="editor">
       <label>
@@ -441,11 +452,14 @@ export function ImageDrop({
   url,
   disabled,
   onDone,
+  beforeSave,
   children,
 }: {
   url: string;
   disabled?: boolean;
   onDone: () => void;
+  /** Asked before replacing the image; false cancels (the stage is already validated). */
+  beforeSave?: () => Promise<boolean>;
   children: React.ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -454,6 +468,7 @@ export function ImageDrop({
   const send = async (file: File | undefined) => {
     if (!file || disabled) return;
     setError(null);
+    if (beforeSave && !(await beforeSave())) return;
     try {
       await api(url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
       onDone();
