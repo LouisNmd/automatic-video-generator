@@ -18,6 +18,7 @@ const detail: RunDetail = {
   steps: { voice: { status: "done", detail: "edge-tts, 6.0s" }, visuals: { status: "failed", error: "refusé" } },
   published: [],
   locked: false,
+  own_duration: false,
   cost_usd: 0.52,
   version: "v1",
   duration: 6,

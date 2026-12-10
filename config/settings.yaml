@@ -3,8 +3,11 @@
 project:
   name: "Faits Historiques Insolites"
   language: "fr"
+  # Durée habituelle d'une vidéo. Une vidéo peut avoir la sienne (20 à 90 s, 40 s d'écart au plus) : champ « Durée
+  # visée » de Nouvelle vidéo, `--duration 50-70` en CLI ; son nombre de scènes suit alors sa durée (3 à 4 s par scène).
   target_duration_seconds: [35, 50]
-  scene_count: [10, 16]  # une image toutes les ~3 s
+  # Nombre de scènes des vidéos qui n'ont pas leur propre durée (une image toutes les ~3 s).
+  scene_count: [10, 16]
   words_per_second: 2.9  # débit de la voix (à 1.1x), pour estimer la durée d'un script
   max_scene_words: 18    # une scène = une ou deux phrases courtes
   max_hook_words: 12     # le hook doit passer en ~3 s

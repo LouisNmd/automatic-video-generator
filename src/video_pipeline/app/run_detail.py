@@ -19,7 +19,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from .. import run_state as rs
-from ..config import Settings
+from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
@@ -153,6 +153,16 @@ class EssentialView(BaseModel):
     scenes: list[int] = Field(default_factory=list)
 
 
+class FitView(BaseModel):
+    """Claude's judgement of the subject against the duration asked (``Script.fit``)."""
+
+    needed_seconds: list[int]
+    verdict: str
+    reason: str
+    #: The suggested duration, rounded to multiples of 5 s inside the allowed bounds (what « Réécrire en X s » uses).
+    suggested: list[int]
+
+
 class ReviewIssueView(BaseModel):
     scene: int
     kind: str
@@ -196,7 +206,12 @@ class RunDetail(BaseModel):
     #: Changes when any index of the run changes (the front reloads media then).
     version: str = ""
     duration: float | None = None
+    #: The duration aimed at [min, max] (the video's own one, else the settings').
     target_duration: list[int] = Field(default_factory=list)
+    #: True when this video has its own duration (chosen at creation or by « Réécrire en X s »).
+    own_duration: bool = False
+    #: The judgement of the subject against that duration, written with the script; None for an older script.
+    fit: FitView | None = None
     #: Longest scene and hook, in spoken words (the limits of ``validate_script``), to highlight the scenes over them.
     max_scene_words: int = 0
     max_hook_words: int = 0
@@ -287,6 +302,21 @@ def _scripted(script: dict[str, Any]) -> Script | None:
         return None
 
 
+def _fit_view(raw: object) -> FitView | None:
+    """The ``fit`` of a script, tolerant: anything unreadable is simply « no judgement »."""
+    if not isinstance(raw, dict):
+        return None
+    needed = raw.get("needed_seconds")
+    if not (isinstance(needed, list) and len(needed) == 2 and all(isinstance(n, int) for n in needed)):
+        return None
+    return FitView(
+        needed_seconds=needed,
+        verdict=str(raw.get("verdict", "ok")),
+        reason=str(raw.get("reason", "")),
+        suggested=list(round_duration(needed)),
+    )
+
+
 def _review_view(run_dir: Path, script: dict[str, Any]) -> ReviewView | None:
     """``review.json`` as the page shows it; never raises (the page must open whatever the files look like)."""
     from ..script_review import KIND_LABELS, ReviewRecord, texts_hash
@@ -320,12 +350,14 @@ def _review_view(run_dir: Path, script: dict[str, Any]) -> ReviewView | None:
 
 def build_detail(run_dir: Path, settings: Settings, running: str | None = None) -> RunDetail:
     problems: list[str] = []
+    own_duration = rs.settings_of_run(run_dir, settings).project.target_duration_seconds
+    settings = rs.settings_of_run(run_dir, settings)
     detail = RunDetail(
         id=run_dir.name,
         locked=is_locked(run_dir),
         cost_usd=run_total(run_dir),
         version=run_version(run_dir),
-        target_duration=list(settings.project.target_duration_seconds),
+        target_duration=list(own_duration),
         max_scene_words=settings.project.max_scene_words,
         max_hook_words=settings.project.max_hook_words,
         voice=media(run_dir, run_dir / rs.VOICE),
@@ -339,6 +371,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         state = rs.RunState.load(run_dir)
         detail.topic, detail.created_at = state.topic, state.created_at
         detail.brief = state.brief
+        detail.own_duration = state.target_duration is not None
         detail.steps = {name: StepSummary(**record.model_dump()) for name, record in state.steps.items()}
         detail.published = [PublicationSummary(**p.model_dump()) for p in state.published.values()]
     except (OSError, ValueError) as e:
@@ -353,6 +386,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             detail.script_check = check_script(script, settings)
         except Exception as e:  # the page must open whatever the script looks like
             problems.append(f"vérification du script impossible : {e}")
+    detail.fit = _fit_view(script.get("fit"))
     detail.essentials = [
         EssentialView(fact=str(e.get("fact", "")), scenes=[i for i in e.get("scenes", []) if isinstance(i, int)])
         for e in script.get("essentials") or []

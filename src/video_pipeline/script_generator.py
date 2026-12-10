@@ -9,7 +9,7 @@ from typing import Any
 from loguru import logger
 
 from . import run_state as rs
-from .config import Settings, resource_path
+from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
 from .script_models import MAX_CAST, Script, estimated_duration, validate_script
 from .script_review import Review, ScriptReviewer
@@ -24,15 +24,19 @@ class ScriptGenerator:
         self.attempts = attempts
         self.reviewer = ScriptReviewer(settings, self.llm)
 
-    def generate(self, topic: str, output_path: Path, brief: str = "") -> dict[str, Any]:
+    def generate(
+        self, topic: str, output_path: Path, brief: str = "", duration: tuple[int, int] | None = None
+    ) -> dict[str, Any]:
         """Generate a script that passes :func:`validate_script` and save it as JSON.
 
         When a draft breaks a rule (number of scenes, length…), Claude is asked
-        again with the list of problems.
+        again with the list of problems. ``duration`` is the duration of this video when it has its own: it
+        replaces the settings' one, and the number of scenes follows it.
         """
+        settings = with_duration(self.settings, duration)
         logger.info(f"Generating script for topic: {topic}")
         system = self._load_system_prompt()
-        user = self._user_prompt(topic, brief)
+        user = self._user_prompt(topic, brief, settings)
         problems: list[str] = []
         script: Script | None = None
 
@@ -43,7 +47,7 @@ class ScriptGenerator:
                     problems
                 )
             script = self.llm.parse(system, prompt, Script)
-            problems = validate_script(script, self.settings, require_motion=True)
+            problems = validate_script(script, settings, require_motion=True)
             if not problems:
                 break
             logger.warning(f"Script refusé (essai {attempt}/{self.attempts}) : {'; '.join(problems)}")
@@ -52,7 +56,7 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
-        script = self._review_and_rewrite(script, problems, output_path.parent, system, user)
+        script = self._review_and_rewrite(script, problems, output_path.parent, system, user, settings)
 
         # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
         data = self._dump(script)
@@ -60,11 +64,13 @@ class ScriptGenerator:
         output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info(
             f"Script saved to {output_path} ({len(script.scenes)} scènes, "
-            f"~{estimated_duration(script, self.settings):.0f}s estimées)"
+            f"~{estimated_duration(script, settings):.0f}s estimées)"
         )
         return data
 
-    def _review_and_rewrite(self, script: Script, problems: list[str], run_dir: Path, system: str, user: str) -> Script:
+    def _review_and_rewrite(
+        self, script: Script, problems: list[str], run_dir: Path, system: str, user: str, settings: Settings
+    ) -> Script:
         """The naive-viewer reading, at most one targeted rewrite, then the final reading (saved in review.json).
 
         The reading never blocks the writing: when it fails, the script is kept and a warning says so. The
@@ -79,7 +85,7 @@ class ScriptGenerator:
             if self.settings.review.auto_rewrite and record.has_findings:
                 logger.info("La relecture signale des points flous : une réécriture ciblée, une seule fois")
                 rewritten = self._rewrite(script, record.review, system, user)
-                if rewritten is not None and len(validate_script(rewritten, self.settings, require_motion=True)) <= len(
+                if rewritten is not None and len(validate_script(rewritten, settings, require_motion=True)) <= len(
                     problems
                 ):
                     script = rewritten
@@ -121,10 +127,11 @@ class ScriptGenerator:
     def _dump(script: Script) -> dict[str, Any]:
         return script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
 
-    def _user_prompt(self, topic: str, brief: str = "") -> str:
-        low, high = self.settings.project.target_duration_seconds
-        min_scenes, max_scenes = self.settings.project.scene_count
-        rate = self.settings.project.words_per_second
+    def _user_prompt(self, topic: str, brief: str = "", settings: Settings | None = None) -> str:
+        settings = settings or self.settings
+        low, high = settings.project.target_duration_seconds
+        min_scenes, max_scenes = settings.project.scene_count
+        rate = settings.project.words_per_second
         # The brief comes from a theme suggestion that nobody checked: an idea to keep, never a fact.
         angle = (
             "Angle à suivre (piste proposée, pas un fait vérifié : la vérification des faits passe après) :\n"
@@ -140,8 +147,8 @@ class ScriptGenerator:
             f"Contraintes : {min_scenes} à {max_scenes} scènes ; "
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
             f"(voix-off de {low} à {high} secondes) ; "
-            f"{self.settings.project.max_scene_words} mots maximum par scène ; "
-            f"le hook (première phrase) fait {self.settings.project.max_hook_words} mots maximum, sans date ; "
+            f"{settings.project.max_scene_words} mots maximum par scène ; "
+            f"le hook (première phrase) fait {settings.project.max_hook_words} mots maximum, sans date ; "
             f"1 à {MAX_CAST} personnages dans cast ; les beats suivent l'ordre hook, context, stakes, turn, payoff."
         )
 

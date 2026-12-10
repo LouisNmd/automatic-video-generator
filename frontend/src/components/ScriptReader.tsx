@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { RunDetail } from "../api/client";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
 import { spokenText, spokenWords } from "./Editors";
@@ -12,13 +13,17 @@ export function ScriptReader({
   busy,
   onEdit,
   onReview,
+  onRewriteDuration,
 }: {
   detail: RunDetail;
   busy: boolean;
   onEdit: () => void;
   /** Reads the script again (paid: the page confirms the cost first). */
   onReview?: () => void;
+  /** Writes the script again for another duration (paid: the page confirms the plan first). */
+  onRewriteDuration?: (duration: [number, number]) => void;
 }) {
+  const [kept, setKept] = useState(false); // « Garder ce script »: a display choice, nothing is sent
   const scenes = detail.scenes ?? [];
   const cast = detail.cast ?? [];
   const names = new Map(cast.map((c) => [c.id, c.name || c.id]));
@@ -28,6 +33,11 @@ export function ScriptReader({
   const [low, high] = detail.target_duration ?? [];
   const target = low !== undefined && high !== undefined ? `cible ${low}-${high} s` : null;
   const review = detail.review;
+  const fit = detail.fit;
+  const off = check?.duration_off ?? null;
+  const verdict = fit?.verdict && fit.verdict !== "ok" ? fit.verdict : off;
+  const suggested = fit?.suggested?.length === 2 ? (fit.suggested as [number, number]) : null;
+  const wanted = `${low}-${high} s`;
   const essentials = detail.essentials ?? [];
   const issuesOf = (index: number) => (review?.issues ?? []).filter((issue) => issue.scene === index);
   const goTo = (index: number) =>
@@ -54,6 +64,38 @@ export function ScriptReader({
           {busy ? <p className="small muted">Une tâche est en cours sur cette vidéo.</p> : null}
         </div>
       </div>
+
+      <section className="script-duration" aria-label="Durée du script">
+        {verdict && !kept ? (
+          <div className="warn small">
+            <p>
+              {fit && fit.verdict !== "ok" && suggested ? (
+                <>
+                  Ce sujet demanderait <strong>{suggested[0]}-{suggested[1]} s</strong> pour être clair (durée visée :{" "}
+                  {wanted}). {fit.reason}
+                </>
+              ) : (
+                <>
+                  Le script est {verdict === "too_long" ? "plus long" : "plus court"} que la durée visée ({wanted}) de
+                  plus de 15 % : ~{Math.round(check?.duration ?? 0)} s.
+                </>
+              )}
+            </p>
+            {suggested && onRewriteDuration ? (
+              <button disabled={busy} onClick={() => onRewriteDuration(suggested)}>
+                Réécrire en {suggested[0]}-{suggested[1]} s
+              </button>
+            ) : null}{" "}
+            <button onClick={() => setKept(true)}>Garder ce script</button>
+          </div>
+        ) : (
+          <p className="small muted">
+            Durée visée {wanted}
+            {detail.own_duration ? " (propre à cette vidéo)" : ""}
+            {check?.valid && check.duration != null ? ` · script ~${Math.round(check.duration)} s` : ""}
+          </p>
+        )}
+      </section>
 
       {check && !check.valid ? <p className="error small">{check.error}</p> : null}
       {check?.valid && (check.problems ?? []).length ? (

@@ -10,13 +10,13 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from .. import run_state as rs
 from ..config import Settings
-from ..script_models import Camera, estimated_duration, validate_script
+from ..script_models import Camera, duration_offset, estimated_duration, validate_script
 from ..visuals import CAST_DIR, load_script
 from .store import write_json_atomic
 
@@ -97,6 +97,9 @@ class ScriptCheck(BaseModel):
     problems: list[str] = Field(default_factory=list)
     #: Spoken duration estimated from the number of words.
     duration: float | None = None
+    #: ``too_long`` / ``too_short`` when the script is more than 15 % outside the duration aimed at: a strong
+    #: warning, not a blocking error.
+    duration_off: Literal["too_long", "too_short"] | None = None
 
 
 def read_script(run_dir: Path) -> dict[str, Any]:
@@ -177,6 +180,7 @@ def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
         valid=True,
         problems=validate_script(script, settings) + long_prompts,
         duration=round(estimated_duration(script, settings), 1),
+        duration_off=duration_offset(script, settings),
     )
 
 
