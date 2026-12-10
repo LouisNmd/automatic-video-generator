@@ -172,12 +172,13 @@ def _graph(settings: Settings, effects: Effects | None = None, music: bool = Fal
 
 def test_no_punch_in_on_the_first_scene_but_on_every_other_one() -> None:
     chains = _graph(_settings()).split(";")
-    assert "zoompan" not in chains[0], "the hook starts on a sharp image"
-    assert all("pow(1-on/5,2)" in chain for chain in chains[1:5])
+    assert "crop=w=iw/" not in chains[0], "the hook starts on a sharp, normal framing"
+    assert all("crop=w=iw/1.08000" in chain for chain in chains[1:5]), "a tighter framing from the cut on"
 
 
 def test_punch_in_can_be_switched_off() -> None:
-    assert "zoompan" not in _graph(_settings(punch=False))
+    graph = _graph(_settings(punch=False))
+    assert "zoompan" not in graph and "crop=w=iw/" not in graph
 
 
 def test_the_camera_moves_follow_a_fixed_sequence_and_are_deterministic() -> None:
@@ -186,29 +187,30 @@ def test_the_camera_moves_follow_a_fixed_sequence_and_are_deterministic() -> Non
     assembler = Assembler(settings)
     chains = [assembler._scene_filter(i, 3.0) for i in range(5)]
     assert chains == [assembler._scene_filter(i, 3.0) for i in range(5)]
-    assert "z='1+0.18*(1-pow(1-on/90,2))'" in chains[0], "in: ease-out zoom"
-    assert "z='1+0.18*(1-(1-pow(1-on/90,2)))'" in chains[1], "out"
-    assert "x='(iw-iw/zoom)*(1-(1-pow(1-on/90,2)))'" in chains[2], "left"
-    assert "x='(iw-iw/zoom)*(1-pow(1-on/90,2))'" in chains[3], "right"
+    assert "x='iw/2-(iw/zoom/2)'" in chains[0] and "x='iw/2-(iw/zoom/2)'" in chains[1], "in and out stay centred"
+    assert "x='iw*" in chains[2] and "x='iw*" in chains[3] and chains[2] != chains[3], "left and right pan"
     assert chains[4] == chains[0], "the sequence starts again"
+    assert [assembler._camera(i, 3.0, None, True).move for i in range(5)] == ["in", "out", "left", "right", "in"]
     settings.assembler.ken_burns_moves = ["out"]
-    assert "1+0.18*(1-(1-pow" in Assembler(settings)._scene_filter(0, 3.0)
+    assert Assembler(settings)._camera(0, 3.0, None, True).move == "out"
 
 
-def test_the_impact_is_a_short_zoom_at_the_frame_of_the_key_word() -> None:
+def test_the_impact_is_a_push_that_starts_at_the_frame_of_the_key_word() -> None:
     effects = Effects(scenes=[SceneEffects(), SceneEffects(impact_frame=8, flash=True)])
     assembler = Assembler(_settings())
     chain = assembler._scene_filter(1, 1.0, effects.scenes[1])
-    assert "between(on,8,17)" in chain and "(on-8)/4" in chain and "(18-on)/6" in chain
+    assert "(on-8)/" in chain and chain.count("zoompan") == 1
     assert chain.count("fade=type=in:start_frame=0:nb_frames=4:color=white") == 1
-    assert "between(on" not in assembler._scene_filter(1, 1.0, SceneEffects())
-    assert "between(on" not in Assembler(_settings(impact=False))._scene_filter(1, 1.0, effects.scenes[1])
+    assert "(on-" not in assembler._scene_filter(1, 1.0, SceneEffects())
+    assert "(on-" not in Assembler(_settings(impact=False))._scene_filter(1, 1.0, effects.scenes[1])
 
 
-def test_a_clip_gets_the_punch_in_after_fitting_and_no_camera_move() -> None:
+def test_a_clip_gets_the_framing_after_fitting_and_a_push_on_a_big_canvas() -> None:
     chain = Assembler(Settings())._clip_filter(1.0, 1.0, 2, SceneEffects(flash=True))
-    assert chain.index("trim=duration") < chain.index("zoompan") < chain.index("fade=type=in")
-    assert chain.count("zoompan") == 1
+    assert chain.index("trim=duration") < chain.index("crop=w=iw/1.08000") < chain.index("fade=type=in")
+    assert "zoompan" not in chain, "a fixed framing is a plain crop: nothing moves, nothing shakes"
+    pushed = Assembler(Settings())._clip_filter(1.0, 1.0, 2, SceneEffects(impact_frame=10))
+    assert pushed.count("zoompan") == 1 and "scale=2160:3840" in pushed
     assert "zoompan" not in Assembler(Settings())._clip_filter(1.0, 1.0, 0)
 
 

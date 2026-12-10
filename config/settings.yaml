@@ -111,15 +111,16 @@ assembler:
   # Montage nerveux (ticket #82). Aucun effet ne décale une image par rapport à la voix :
   # la durée totale et l'instant de chaque coupe sont les mêmes avec ou sans effets.
   ken_burns_moves: [in, out, left, right]   # mouvements de caméra, un par scène à tour de rôle
-  punch_in:                  # petit zoom qui retombe à chaque coupe (sauf la première image)
+  # Règle : dans une scène, le zoom va toujours dans le même sens et ne varie jamais de plus de
+  # max_zoom_step entre deux images (les anciennes clés punch_in.frames, impact.frames_in/out sont ignorées).
+  max_zoom_step: 0.006       # 0,6 % par image au plus
+  punch_in:                  # cadrage plus serré dès la coupe (sauf la première scène), gardé toute la scène
     enabled: true
     zoom: 0.08
-    frames: 5
-  impact:                    # zoom bref sur le mot clé de la scène
+  impact:                    # poussée en avant sur le mot clé, qui reste ; l'inverse sur une scène « out » : le recul fait une pause
     enabled: true
-    zoom: 0.05
-    frames_in: 4
-    frames_out: 6
+    zoom: 0.04
+    frames: 12               # au moins ; plus si max_zoom_step l'exige
   flash:                     # flash blanc, choisi par vidéo à l'étape Montage (assembly.json)
     frames: 4
   sfx:                       # whoosh aux coupes, impact sur le mot clé, riser avant le retournement

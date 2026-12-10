@@ -8,6 +8,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from .camera import CameraPlan, plan_camera, x_expression, y_expression, zoom_expression
 from .config import Settings, resource_path
 from .effects import RISER_FILE_SECONDS, SFX_KINDS, Effects, SceneEffects, sfx_path
 from .tools import ffmpeg, ffprobe
@@ -204,23 +205,13 @@ class Assembler:
 
     # ------------------------------------------------------------------ video, inside each scene
 
-    def _pulse_terms(self, index: int, fx: SceneEffects | None) -> str | None:
-        """Zoom added on top of the scene's own motion (to be read as ``1+terms``): the punch-in of the cut, then
-        the impact of the key word. ``on`` is the frame of the scene, so nothing here depends on other scenes."""
+    def _camera(self, index: int, duration: float, fx: SceneEffects | None, ken_burns: bool) -> CameraPlan:
+        """The zoom of one scene (see ``camera.py``): one way only, at a bounded speed."""
         cfg = self.settings.assembler
-        terms: list[str] = []
-        punch = cfg.punch_in
-        if punch.enabled and index > 0 and punch.frames > 0 and punch.zoom > 0:
-            # Starts at +zoom and goes back to the normal scale, fast then damped (ease-out).
-            terms.append(f"if(lt(on,{punch.frames}),{punch.zoom}*pow(1-on/{punch.frames},2),0)")
-        impact = cfg.impact
-        if impact.enabled and fx is not None and fx.impact_frame is not None and impact.zoom > 0:
-            k, up, down = fx.impact_frame, max(1, impact.frames_in), max(1, impact.frames_out)
-            terms.append(
-                f"if(between(on,{k},{k + up + down - 1}),"
-                f"{impact.zoom}*if(lt(on,{k + up}),(on-{k})/{up},({k + up + down}-on)/{down}),0)"
-            )
-        return "+".join(terms) or None
+        moves = cfg.ken_burns_moves or ["in"]
+        move = moves[index % len(moves)] if ken_burns else None
+        frames = max(1, round(duration * cfg.fps))
+        return plan_camera(self.settings, index, frames, move, fx.impact_frame if fx is not None else None)
 
     def _flash(self, fx: SceneEffects | None) -> str:
         """White frames fading out at the start of the scene (inside it: its length never changes)."""
@@ -228,62 +219,56 @@ class Assembler:
             return ""
         return f",fade=type=in:start_frame=0:nb_frames={self.settings.assembler.flash.frames}:color=white"
 
-    def _zoompan(self, z: str, x: str, y: str) -> str:
+    def _zoompan(self, plan: CameraPlan) -> str:
         cfg = self.settings.assembler
         width, height = cfg.size
+        z, x, y = zoom_expression(plan), x_expression(plan), y_expression()
         return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={cfg.fps}"
+
+    def _static_zoom(self, plan: CameraPlan) -> str:
+        """A fixed tighter framing (the punch-in alone): a plain crop, nothing moves so nothing can shake."""
+        if plan.punch <= 0:
+            return ""
+        width, height = self.settings.assembler.size
+        z = plan.static_zoom
+        return f",crop=w=iw/{z:.5f}:h=ih/{z:.5f}:x=(iw-ow)/2:y=(ih-oh)/2,scale={width}:{height}:flags=lanczos,setsar=1"
 
     def _scene_filter(self, index: int, duration: float, fx: SceneEffects | None = None) -> str:
         """Video filter chain for one still image."""
         cfg = self.settings.assembler
         width, height = cfg.size
-        pulses = self._pulse_terms(index, fx)
-        centred = ("iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)")
-        if not cfg.ken_burns:
-            plain = (
+        plan = self._camera(index, duration, fx, cfg.ken_burns)
+        if not plan.moves:
+            fitted = (
                 f"scale={width}:{height}:force_original_aspect_ratio=increase,"
                 f"crop={width}:{height},setsar=1,fps={cfg.fps}"
             )
-            if pulses:
-                plain += "," + self._zoompan(f"1+{pulses}", *centred) + ",setsar=1"
-            return f"{plain}{self._flash(fx)},format=yuv420p"
-        # Ken Burns on the 2x still (zoompan rounds positions to whole pixels: a larger canvas keeps the motion
-        # smooth). The camera move follows a fixed sequence (in, out, left, right…) and is strongest at the start
-        # of the scene (ease-out). The cut's pulses multiply it, so there is no jump at the join.
-        frames = max(1, round(duration * cfg.fps))
-        zoom = cfg.ken_burns_zoom
-        moves = cfg.ken_burns_moves or ["in"]
-        move = moves[index % len(moves)]
-        eased = f"(1-pow(1-on/{frames},2))"
-        x, y = centred
-        if move == "in":
-            base = f"1+{zoom}*{eased}"
-        elif move == "out":
-            base = f"1+{zoom}*(1-{eased})"
-        else:
-            # A light pan at a fixed zoom, from one edge to the other without leaving the image.
-            base = f"1+{zoom * 0.6:.4f}"
-            span = "(iw-iw/zoom)"
-            x = f"{span}*{eased}" if move == "right" else f"{span}*(1-{eased})"
-        z = f"({base})*(1+{pulses})" if pulses else base
-        return f"scale={2 * width}:{2 * height},{self._zoompan(z, x, y)},setsar=1{self._flash(fx)},format=yuv420p"
+            return f"{fitted}{self._static_zoom(plan)}{self._flash(fx)},format=yuv420p"
+        # zoompan rounds positions to whole pixels: it works on a 2x canvas so the motion stays smooth.
+        canvas = (
+            f"scale={2 * width}:{2 * height}:force_original_aspect_ratio=increase,"
+            f"crop={2 * width}:{2 * height},setsar=1"
+        )
+        return f"{canvas},{self._zoompan(plan)},setsar=1{self._flash(fx)},format=yuv420p"
 
     def _clip_filter(
         self, duration: float, clip_duration: float, index: int = 0, fx: SceneEffects | None = None
     ) -> str:
         """Video filter chain for one clip: fill the screen, fit the scene's duration.
 
-        A clip longer than its scene is cut; a shorter one is slowed down (to
-        ``clips.min_speed`` at most), then its last frame is held. The cut's punch-in and the key-word impact are
-        applied after this fitting; a clip gets no Ken Burns.
+        A clip longer than its scene is cut; a shorter one is slowed down (to ``clips.min_speed`` at most), then
+        its last frame is held. The cut's framing and the key-word push are applied after this fitting; a clip gets
+        no Ken Burns. The push is drawn on a 2x canvas (no shaking); the framing alone is a plain crop.
         """
         cfg = self.settings.assembler
         width, height = cfg.size
         stretch = min(max(1.0, duration / max(clip_duration, 0.01)), 1 / self.settings.clips.min_speed)
-        pulses = self._pulse_terms(index, fx)
+        plan = self._camera(index, duration, fx, ken_burns=False)
         motion = ""
-        if pulses:
-            motion = "," + self._zoompan(f"1+{pulses}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)") + ",setsar=1"
+        if plan.moves:
+            motion = f",scale={2 * width}:{2 * height}:flags=bicubic,{self._zoompan(plan)},setsar=1"
+        else:
+            motion = self._static_zoom(plan)
         return (
             f"setpts={stretch:.4f}*(PTS-STARTPTS),"
             f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,"

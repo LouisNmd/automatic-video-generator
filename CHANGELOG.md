@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Caméra du montage sans demi-tour ni à-coup** (#89) : dans une scène, le zoom va toujours dans le même sens (il avance pour `in`, `left`, `right` et sans Ken Burns, il recule pour `out`) et ne varie jamais de plus de `assembler.max_zoom_step` (0,6 %) par image. Le punch-in devient un cadrage plus serré gardé toute la scène ; le mot clé pousse la caméra en avant et la poussée reste (sur une scène qui recule, le recul fait une pause) ; le Ken Burns démarre en douceur ; les zooms des clips et des scènes sans Ken Burns passent par un canevas 2× (plus de tremblement). Les réglages `punch_in.frames` et `impact.frames_in/frames_out` disparaissent (`impact.frames` les remplace) : un `settings.yaml` ancien reste valide.
+
 ## 0.5.0 — décembre 2026
 
 - **Relances d'attention et mots clés écrits par Claude** (#83) : le prompt demande un mot de relance toutes les 3 ou 4 scènes (jamais dans l'accroche, au plus une question), des mots de liaison toujours vrais (« Pourtant » seulement s'il contredit la scène d'avant), une boucle ouverte avant le retournement et un mot clé par scène (vide pour environ une scène sur trois, recopié exactement dans le texte). `emphasis` devient visible de Claude. Un script généré sans relance dans stakes et turn, avec le même mot de liaison deux fois ou un mot clé invalide est refusé et redemandé ; la relecture signale les mots de liaison faux (« lien manquant »). `scripts/eval_scripts.py` compte relances, questions et mots clés.
