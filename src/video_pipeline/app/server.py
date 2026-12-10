@@ -46,7 +46,16 @@ from ..motion_writer import MAX_HINT_CHARS
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import check_brief
-from ..validation import LABELS, VALIDATABLE, StageState, job_args, next_stage, stage_states, validate_stage
+from ..validation import (
+    LABELS,
+    VALIDATABLE,
+    StageState,
+    job_args,
+    next_stage,
+    revalidate_after_edit,
+    stage_states,
+    validate_stage,
+)
 from . import accounts as accounts_store
 from . import editing, store
 from . import keys as keystore
@@ -286,6 +295,22 @@ class VoiceTest(BaseModel):
 
 class VoiceChoice(BaseModel):
     voice_id: str
+
+
+class FactcheckFix(BaseModel):
+    """The correction of a contested scene: its spoken text and the claims to check again."""
+
+    text: str
+    claims: list[str]
+
+
+class FactcheckFixed(BaseModel):
+    check: editing.ScriptCheck
+    stages: list[StageState]
+    #: What checking the modified scenes again costs (nothing is paid here).
+    plan: Plan
+    #: French warnings (e.g. the text changed but not the claims).
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ScriptSaved(BaseModel):
@@ -783,6 +808,54 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             check=check,
             plan=plan_run(run_dir, settings, "resume"),
             clip_plan=plan_run(run_dir, settings, "animate"),
+        )
+
+    @app.put("/api/runs/{run}/scenes/{index}/factcheck-fix", response_model=FactcheckFixed)
+    def fix_contested_scene(run: str, index: int, body: FactcheckFix) -> FactcheckFixed:
+        """Correct the text and claims of a scene the fact-check contested, without leaving the stage.
+
+        Same save path as ``PUT /script``; the stage « Script » stays validated when it was, the stage
+        « Vérification » becomes stale (to be checked again, with a confirmation).
+        """
+        from ..fact_checker import FactCheckReport
+        from ..run_state import FACTCHECK
+
+        run_dir = _editable(run)
+        settings = _settings()
+        try:
+            report = FactCheckReport.load(run_dir / FACTCHECK)
+        except (OSError, ValueError) as e:
+            raise HTTPException(422, "Pas de vérification des faits à corriger pour cette vidéo.") from e
+        if not any(c.scene == index and c.verdict != "confirmed" for c in report.checks):
+            raise HTTPException(422, f"La scène {index + 1} n'a aucune affirmation fausse, douteuse ou non vérifiée.")
+        raw_before = editing.read_script(run_dir)
+        before = (raw_before.get("scenes") or [{}] * (index + 1))[index] if index >= 0 else {}
+        try:
+            raw = editing.apply_patch(
+                raw_before,
+                editing.ScriptPatch(scenes=[editing.ScenePatch(index=index, text=body.text, claims=body.claims)]),
+            )
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        check = editing.check_script(raw, settings)
+        if not check.valid:
+            raise HTTPException(422, check.error or "Script invalide")
+        warnings = []
+        if before.get("text", "").strip() != body.text.strip() and before.get("claims") == raw["scenes"][index].get(
+            "claims"
+        ):
+            warnings.append(
+                "Le texte a changé mais pas les affirmations : la vérification portera sur les anciennes affirmations."
+            )
+        try:
+            with run_lock(run_dir, "factcheck-fix"):
+                editing.keep_original(run_dir)
+                editing.save_script(run_dir, raw)
+                states = revalidate_after_edit(run_dir, settings, "script")
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        return FactcheckFixed(
+            check=check, stages=states, plan=plan_stage(run_dir, settings, "factcheck"), warnings=warnings
         )
 
     @app.get("/api/runs/{run}/script/original")

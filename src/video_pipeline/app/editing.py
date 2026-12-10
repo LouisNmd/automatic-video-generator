@@ -44,6 +44,30 @@ class ScenePatch(BaseModel):
     shot: ShotPatch | None = None
     image_prompt: str | None = None
     motion_prompt: str | None = None
+    #: Claims to be fact-checked (None = unchanged). Changed from the fact-check stage only.
+    claims: list[str] | None = None
+
+
+#: At most this many claims per scene, each at most this long (characters).
+MAX_CLAIMS = 5
+MAX_CLAIM_CHARS = 300
+
+
+def check_claims(claims: list[str]) -> list[str]:
+    """The claims, stripped, if they follow the rules.
+
+    Raises:
+        ValueError: with a French message.
+    """
+    cleaned = [claim.strip() for claim in claims]
+    if len(cleaned) > MAX_CLAIMS:
+        raise ValueError(f"Une scène a {MAX_CLAIMS} affirmations au plus (il y en a {len(cleaned)}).")
+    if any(not claim for claim in cleaned):
+        raise ValueError("Une affirmation ne peut pas être vide : retirez la ligne ou écrivez l'affirmation.")
+    too_long = [claim for claim in cleaned if len(claim) > MAX_CLAIM_CHARS]
+    if too_long:
+        raise ValueError(f"Une affirmation fait plus de {MAX_CLAIM_CHARS} caractères : raccourcissez-la.")
+    return cleaned
 
 
 class CastPatch(BaseModel):
@@ -113,6 +137,8 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             if "frame" in update:
                 shot.pop("action", None)  # ancien champ d'un script de l'ancien format, remplacé par frame
             shot.update(update)
+        if change.claims is not None:
+            scene["claims"] = check_claims(change.claims)
         if change.image_prompt is not None:
             scene["image_prompt"] = change.image_prompt.strip() or None
         if change.motion_prompt is not None:

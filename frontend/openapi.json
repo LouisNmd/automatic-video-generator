@@ -701,12 +701,72 @@
         "title": "DefaultClipModel",
         "type": "object"
       },
+      "FactcheckFix": {
+        "description": "The correction of a contested scene: its spoken text and the claims to check again.",
+        "properties": {
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "claims"
+        ],
+        "title": "FactcheckFix",
+        "type": "object"
+      },
+      "FactcheckFixed": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/ScriptCheck"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "check",
+          "stages",
+          "plan"
+        ],
+        "title": "FactcheckFixed",
+        "type": "object"
+      },
       "FactcheckView": {
         "properties": {
           "accepted_by_user": {
             "default": false,
             "title": "Accepted By User",
             "type": "boolean"
+          },
+          "changed_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changed Scenes",
+            "type": "array"
           },
           "checks": {
             "items": {
@@ -720,6 +780,13 @@
             "title": "Doubtful Count",
             "type": "integer"
           },
+          "editable_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Editable Scenes",
+            "type": "array"
+          },
           "false_count": {
             "default": 0,
             "title": "False Count",
@@ -729,6 +796,17 @@
             "default": false,
             "title": "Outdated",
             "type": "boolean"
+          },
+          "recheck_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recheck Usd"
           }
         },
         "required": [
@@ -1781,6 +1859,20 @@
       "ScenePatch": {
         "description": "A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt.",
         "properties": {
+          "claims": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claims"
+          },
           "image_prompt": {
             "anyOf": [
               {
@@ -4385,6 +4477,65 @@
           }
         },
         "summary": "Publish"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/factcheck-fix": {
+      "put": {
+        "description": "Correct the text and claims of a scene the fact-check contested, without leaving the stage.\n\nSame save path as ``PUT /script``; the stage « Script » stays validated when it was, the stage\n« Vérification » becomes stale (to be checked again, with a confirmation).",
+        "operationId": "fix_contested_scene_api_runs__run__scenes__index__factcheck_fix_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactcheckFix"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactcheckFixed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fix Contested Scene"
       }
     },
     "/api/runs/{run}/scenes/{index}/motion": {

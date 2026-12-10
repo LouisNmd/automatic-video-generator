@@ -138,6 +138,12 @@ class FactcheckView(BaseModel):
     outdated: bool = False
     false_count: int = 0
     doubtful_count: int = 0
+    #: Scenes (0-based) with a false, doubtful or unverified claim: the ones the small editor may correct.
+    editable_scenes: list[int] = Field(default_factory=list)
+    #: Scenes whose text or claims changed since the check (no network): they are checked again on demand.
+    changed_scenes: list[int] = Field(default_factory=list)
+    #: Highest estimate (USD) of checking the changed scenes again; None when there is nothing to check.
+    recheck_usd: float | None = None
 
 
 class RunDetail(BaseModel):
@@ -388,7 +394,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
 
     report = _json(run_dir / rs.FACTCHECK, problems)
     if isinstance(report, dict) and isinstance(report.get("checks"), list):
-        from ..fact_checker import script_hash
+        from ..fact_checker import FactCheckReport, changed_scenes, script_hash
 
         sources = [s for s in report.get("sources") or [] if isinstance(s, dict)]
         checks = []
@@ -413,12 +419,29 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             outdated = bool(script) and report.get("script_hash") != script_hash(script)
         except Exception:
             outdated = False
+        changed: list[int] = []
+        try:
+            if outdated:
+                changed = changed_scenes(script, FactCheckReport.model_validate(report))
+        except Exception:
+            changed = []
+        recheck_usd: float | None = None
+        if changed:
+            try:
+                from ..planning import plan_stage
+
+                recheck_usd = plan_stage(run_dir, settings, "factcheck").usd_high
+            except Exception:
+                recheck_usd = None
         detail.factcheck = FactcheckView(
             checks=checks,
             accepted_by_user=bool(report.get("accepted_by_user")),
             outdated=outdated,
             false_count=sum(c.verdict == "false" for c in checks),
             doubtful_count=sum(c.verdict == "doubtful" for c in checks),
+            editable_scenes=sorted({c.scene for c in checks if c.verdict != "confirmed"}),
+            changed_scenes=changed,
+            recheck_usd=recheck_usd,
         )
 
     detail.checklist = validation_checklist(run_dir, settings)

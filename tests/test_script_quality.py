@@ -128,7 +128,7 @@ class FakeChecker:
         self.verdict = verdict
         self.calls = 0
 
-    def check(self, script: dict[str, Any]) -> FactCheckReport:
+    def check(self, script: dict[str, Any], previous: FactCheckReport | None = None) -> FactCheckReport:
         self.calls += 1
         return _report(script, self.verdict)
 
@@ -173,3 +173,24 @@ def test_editing_the_text_triggers_a_new_check(tmp_path: Path) -> None:
     edited["scenes"][0]["text"] = "Autre texte."
     pipe._step_factcheck(run_dir, state, edited, force=False, accept=False)
     assert checker.calls == 2
+
+
+def test_a_new_check_gets_the_previous_report_unless_forced(tmp_path: Path) -> None:
+    """Editing a scene checks only that scene (previous report given); ``regenerate factcheck`` checks all."""
+    pipe, run_dir = _run_with_script(tmp_path)
+    seen: list[FactCheckReport | None] = []
+
+    class Spy(FakeChecker):
+        def check(self, script: dict[str, Any], previous: FactCheckReport | None = None) -> FactCheckReport:
+            seen.append(previous)
+            return super().check(script, previous)
+
+    pipe._fact_checker = Spy("confirmed")  # type: ignore[assignment]
+    state = rs.RunState.load(run_dir)
+    pipe._step_factcheck(run_dir, state, EXAMPLE, force=False, accept=False)
+    edited = json.loads(json.dumps(EXAMPLE))
+    edited["scenes"][0]["text"] = "Autre texte."
+    pipe._step_factcheck(run_dir, state, edited, force=False, accept=False)
+    edited["scenes"][0]["text"] = "Encore un autre texte."
+    pipe._step_factcheck(run_dir, state, edited, force=True, accept=False)
+    assert seen[0] is None and seen[1] is not None and seen[2] is None

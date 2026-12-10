@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Corriger sur place une scène contestée** (#74) : à l'étape Vérification, une scène dont une affirmation est fausse, douteuse ou non vérifiée se corrige dans la carte (texte lu et affirmations, avec « Reprendre la correction »), sans repasser par la vue « Textes ». Le script reste validé ; la vérification ne refait que les scènes modifiées (verdicts et sources des autres conservés, sources fusionnées et renumérotées) avec un coût proportionnel, confirmé avant envoi. « Revérifier les scènes modifiées (N) » les relance ; `regenerate … factcheck` refait toujours tout.
+
 ## 0.4.1 — décembre 2026
 
 - **Étape Script lisible** (#71) : à l'étape Script, le script s'affiche en entier sans clic : durée estimée et nombre de mots comparés à la cible, avertissements sur les règles du format, personnages, et pour chaque scène son temps du récit, le texte lu, ses personnages, les affirmations à vérifier et, replié, son plan (image de départ, animation, caméra, lumière). « Modifier le script » est en haut. La page d'une vidéo s'ouvre aussi quand `script.json` est abîmé.

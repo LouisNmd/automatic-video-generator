@@ -451,9 +451,11 @@ class Pipeline:
         path = run_dir / rs.FACTCHECK
         report = FactCheckReport.load(path) if path.exists() else None
         if force or report is None or report.script_hash != script_hash(script):
-            # Only a changed text or claim triggers a new (paid) web search.
+            # Only a changed text or claim triggers a new (paid) web search, and only for the scenes that changed.
+            # A forced check (``regenerate factcheck``) is complete: the way out when a full check is wanted.
+            previous = None if force else report
             report = self._run_step(
-                run_dir, state, "factcheck", lambda: self.fact_checker.check(script), lambda _: "vérifié"
+                run_dir, state, "factcheck", lambda: self.fact_checker.check(script, previous), lambda _: "vérifié"
             )
             assert report is not None
         if accept:

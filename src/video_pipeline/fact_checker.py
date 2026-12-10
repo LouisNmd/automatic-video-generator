@@ -53,6 +53,9 @@ class FactCheckReport(BaseModel):
     sources: list[dict[str, str]]
     #: Set by the user (``--accept-factcheck``) to go on despite false claims.
     accepted_by_user: bool = False
+    #: Fingerprint of each scene's (text, claims) when it was checked. An older report without it has every
+    #: scene checked again (no migration).
+    scene_hashes: dict[int, str] = Field(default_factory=dict)
 
     @property
     def false_claims(self) -> list[ClaimCheck]:
@@ -89,15 +92,112 @@ def script_hash(script: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
+def scene_hash(scene: dict[str, Any]) -> str:
+    """Fingerprint of what is fact-checked in one scene (its text and claims)."""
+    content = (scene.get("text", ""), scene.get("claims", []))
+    return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def scene_hashes(script: dict[str, Any]) -> dict[int, str]:
+    return {i: scene_hash(scene) for i, scene in enumerate(script.get("scenes", []))}
+
+
+def changed_scenes(script: dict[str, Any], report: FactCheckReport | None) -> list[int]:
+    """Scenes whose text or claims differ from what ``report`` checked (all of them without a usable report).
+
+    No network: this is what a new check would send, and what the app shows as « modifiée ».
+    """
+    scenes = script.get("scenes", [])
+    if report is None or not report.scene_hashes:
+        return list(range(len(scenes)))
+    return [i for i, scene in enumerate(scenes) if report.scene_hashes.get(i) != scene_hash(scene)]
+
+
 class FactChecker:
     def __init__(self, settings: Settings, llm: LLMClient | None = None) -> None:
         self.settings = settings
         self.llm = llm or LLMClient(settings)
 
-    def check(self, script: dict[str, Any]) -> FactCheckReport:
+    def check(self, script: dict[str, Any], previous: FactCheckReport | None = None) -> FactCheckReport:
+        """Check the claims of ``script``; with ``previous``, only the scenes that changed since it.
+
+        The verdicts of the other scenes are kept as they are (a new web search does not always say the same
+        thing), the sources are merged and renumbered, and the user's acceptance is withdrawn as soon as a
+        scene is checked again: it was about the old text.
+        """
+        if previous is not None and previous.scene_hashes:
+            targets = changed_scenes(script, previous)
+            if not targets:
+                # Nothing to ask. A scene removed by hand only drops its verdicts.
+                if previous.script_hash == script_hash(script):
+                    return previous
+                return self._merge(script, previous, [], [], [])
+        else:
+            previous, targets = None, list(range(len(script.get("scenes", []))))
+        new_checks, new_sources = self._ask(script, targets)
+        if previous is None:
+            report = FactCheckReport(
+                script_hash=script_hash(script),
+                checks=new_checks,
+                sources=new_sources,
+                scene_hashes=scene_hashes(script),
+            )
+        else:
+            report = self._merge(script, previous, targets, new_checks, new_sources)
+        logger.info(
+            f"Faits : {len(report.checks)} vérifiés, {len(report.false_claims)} faux, "
+            f"{len(report.doubtful_claims)} douteux ou non vérifiés"
+        )
+        return report
+
+    @staticmethod
+    def _merge(
+        script: dict[str, Any],
+        previous: FactCheckReport,
+        targets: list[int],
+        new_checks: list[ClaimCheck],
+        new_sources: list[dict[str, str]],
+    ) -> FactCheckReport:
+        """Previous verdicts of the unchanged scenes + new ones, with one numbered, de-duplicated source list."""
+        count = len(script.get("scenes", []))
+        merged: list[dict[str, str]] = []
+        numbers: dict[str, int] = {}
+
+        def renumber(check: ClaimCheck, origin: list[dict[str, str]]) -> ClaimCheck:
+            picked: list[int] = []
+            for n in check.source_numbers:
+                if not 1 <= n <= len(origin):
+                    continue
+                source = origin[n - 1]
+                key = source.get("url") or source.get("title", "")
+                if key not in numbers:
+                    merged.append(source)
+                    numbers[key] = len(merged)
+                if numbers[key] not in picked:
+                    picked.append(numbers[key])
+            return check.model_copy(update={"source_numbers": picked})
+
+        kept = [c for c in previous.checks if c.scene < count and c.scene not in targets]
+        fresh = [c for c in new_checks if c.scene in targets]
+        checks = [renumber(c, previous.sources) for c in kept] + [renumber(c, new_sources) for c in fresh]
+        for source in new_sources:  # the sources found now are all kept, even if no check points to them
+            key = source.get("url") or source.get("title", "")
+            if key not in numbers:
+                merged.append(source)
+                numbers[key] = len(merged)
+        return FactCheckReport(
+            script_hash=script_hash(script),
+            checks=sorted(checks, key=lambda c: c.scene),
+            sources=merged,
+            accepted_by_user=previous.accepted_by_user and not targets,
+            scene_hashes=scene_hashes(script),
+        )
+
+    def _ask(self, script: dict[str, Any], scenes: list[int]) -> tuple[list[ClaimCheck], list[dict[str, str]]]:
+        """The two Claude calls (web research, then structured report) for ``scenes`` only."""
         cfg = self.settings.factcheck
-        claims_text = self._claims_text(script)
-        logger.info("Vérification des faits avec recherche web")
+        claims_text = self._claims_text(script, scenes)
+        logger.info(f"Vérification des faits avec recherche web ({len(scenes)} scène(s))")
 
         research, sources = self.llm.research(
             "Tu es un vérificateur de faits rigoureux, spécialiste d'histoire. "
@@ -117,17 +217,15 @@ class FactChecker:
             FactCheckResult,
             model=cfg.model,
         )
-        report = FactCheckReport(script_hash=script_hash(script), checks=result.checks, sources=sources)
-        logger.info(
-            f"Faits : {len(report.checks)} vérifiés, {len(report.false_claims)} faux, "
-            f"{len(report.doubtful_claims)} douteux ou non vérifiés"
-        )
-        return report
+        return result.checks, sources
 
     @staticmethod
-    def _claims_text(script: dict[str, Any]) -> str:
+    def _claims_text(script: dict[str, Any], only: list[int] | None = None) -> str:
+        """The claims sent to Claude, under their original scene number (``only``: those scenes)."""
         lines = []
         for i, scene in enumerate(script.get("scenes", [])):
+            if only is not None and i not in only:
+                continue
             claims = scene.get("claims") or [scene.get("text", "")]
             lines.append(f"Scène {i} (texte : « {scene.get('text', '')} ») :")
             lines += [f"  - {claim}" for claim in claims]

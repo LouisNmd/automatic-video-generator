@@ -515,6 +515,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/factcheck-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Fix Contested Scene
+         * @description Correct the text and claims of a scene the fact-check contested, without leaving the stage.
+         *
+         *     Same save path as ``PUT /script``; the stage « Script » stays validated when it was, the stage
+         *     « Vérification » becomes stale (to be checked again, with a confirmation).
+         */
+        put: operations["fix_contested_scene_api_runs__run__scenes__index__factcheck_fix_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/motion": {
         parameters: {
             query?: never;
@@ -1087,6 +1110,25 @@ export interface components {
             /** Model */
             model: string;
         };
+        /**
+         * FactcheckFix
+         * @description The correction of a contested scene: its spoken text and the claims to check again.
+         */
+        FactcheckFix: {
+            /** Claims */
+            claims: string[];
+            /** Text */
+            text: string;
+        };
+        /** FactcheckFixed */
+        FactcheckFixed: {
+            check: components["schemas"]["ScriptCheck"];
+            plan: components["schemas"]["Plan"];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+            /** Warnings */
+            warnings?: string[];
+        };
         /** FactcheckView */
         FactcheckView: {
             /**
@@ -1094,6 +1136,8 @@ export interface components {
              * @default false
              */
             accepted_by_user: boolean;
+            /** Changed Scenes */
+            changed_scenes?: number[];
             /** Checks */
             checks: components["schemas"]["ClaimView"][];
             /**
@@ -1101,6 +1145,8 @@ export interface components {
              * @default 0
              */
             doubtful_count: number;
+            /** Editable Scenes */
+            editable_scenes?: number[];
             /**
              * False Count
              * @default 0
@@ -1111,6 +1157,8 @@ export interface components {
              * @default false
              */
             outdated: boolean;
+            /** Recheck Usd */
+            recheck_usd?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1527,6 +1575,8 @@ export interface components {
          * @description A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt.
          */
         ScenePatch: {
+            /** Claims */
+            claims?: string[] | null;
             /** Image Prompt */
             image_prompt?: string | null;
             /** Index */
@@ -2854,6 +2904,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fix_contested_scene_api_runs__run__scenes__index__factcheck_fix_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactcheckFix"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactcheckFixed"];
                 };
             };
             /** @description Validation Error */
