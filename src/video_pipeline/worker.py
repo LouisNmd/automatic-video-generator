@@ -120,6 +120,9 @@ def run_worker(argv: list[str], settings_json: Path | None = None) -> int:
     logger.remove(sink)
 
     final: dict[str, Any] = {"type": "result", "at": events.timestamp(), "ok": True, "command": args.command}
+    if getattr(args, "until", None):
+        # The stage this run stopped after, so the app knows what was just made.
+        final["until"] = args.until
     if isinstance(result, Path):
         final |= {"run": result.parent.name if result.is_file() else result.name, "path": str(result)}
     elif result is not None:

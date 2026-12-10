@@ -17,6 +17,7 @@ from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
+from .validation import UNTIL_STAGES, VALIDATABLE
 
 #: Commands that change a run (they take its lock and need ffmpeg).
 MODEL_HELP = (
@@ -26,6 +27,11 @@ MODEL_HELP = (
 
 RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "publish")
 
+UNTIL_HELP = (
+    "S'arrêter après cette étape (" + ", ".join(UNTIL_STAGES) + ") : rien n'est calculé ni payé au-delà. "
+    "Sans cette option, tout va jusqu'à la pause avant l'animation"
+)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="video-gen", description="Pipeline de génération de vidéos faceless")
@@ -33,6 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     gen = sub.add_parser("generate", help="Créer un run et générer les assets (script, voix, images clés, sous-titres)")
     gen.add_argument("topic", help="Sujet du fait historique insolite")
+    gen.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
 
     res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
     res.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -41,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Continuer même si la vérification des faits a trouvé des affirmations fausses",
     )
+    res.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
 
     reg = sub.add_parser("regenerate", help="Forcer la régénération d'une étape, éventuellement pour certaines scènes")
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -96,6 +104,15 @@ def build_parser() -> argparse.ArgumentParser:
     asm = sub.add_parser("assemble", help="Animer les images clés si besoin, puis assembler la vidéo finale")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
+
+    val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
+    val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    val.add_argument("stage", choices=VALIDATABLE, help="Étape à valider")
+    val.add_argument(
+        "--accept-factcheck",
+        action="store_true",
+        help="Valider la vérification alors que des affirmations sont jugées fausses (maintenir le texte)",
+    )
 
     pub = sub.add_parser("publish", help="Publier la vidéo assemblée (après confirmation)")
     pub.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -171,6 +188,10 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result)
         elif args.command == "check":
             print(result)
+        elif args.command == "validate":
+            for view in result["stages"]:
+                note = f" — {view['stale_reason']}" if view.get("stale_reason") else ""
+                print(f"  {view['label']:<13} {view['status']}{note}")
     except Exception as e:
         logger.opt(exception=settings.log_level.upper() == "DEBUG").error(f"Échec : {e}")
         sys.exit(1)
@@ -203,9 +224,12 @@ def run_command(
         raise RuntimeError(FFMPEG_HELP)
     pipeline = Pipeline(settings, on_event=on_event)
     if args.command == "generate":
-        return pipeline.generate_assets(args.topic)
+        return pipeline.generate_assets(args.topic, until=args.until)
     if args.command == "resume":
-        return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck)
+        return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck, until=args.until)
+    if args.command == "validate":
+        states = pipeline.validate(args.run_dir, args.stage, accept_factcheck=args.accept_factcheck)
+        return {"stages": [view.model_dump() for view in states]}
     if args.command == "regenerate":
         if args.step == "motion":
             if args.model:

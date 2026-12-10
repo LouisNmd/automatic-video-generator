@@ -1580,6 +1580,13 @@
             ],
             "title": "Setting"
           },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
           "steps": {
             "additionalProperties": {
               "$ref": "#/components/schemas/StepSummary"
@@ -2391,6 +2398,164 @@
           "url"
         ],
         "title": "SourceView",
+        "type": "object"
+      },
+      "StageResult": {
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages"
+        ],
+        "title": "StageResult",
+        "type": "object"
+      },
+      "StageRun": {
+        "description": "Make (or make again) one stage. Paid ones need ``confirmed``.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "title": "StageRun",
+        "type": "object"
+      },
+      "StageState": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stale_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Reason"
+          },
+          "status": {
+            "enum": [
+              "locked",
+              "ready",
+              "running",
+              "failed",
+              "to_validate",
+              "validated",
+              "stale"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "validated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated At"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "status"
+        ],
+        "title": "StageState",
+        "type": "object"
+      },
+      "StageValidate": {
+        "description": "Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first).",
+        "properties": {
+          "accept_factcheck": {
+            "default": false,
+            "title": "Accept Factcheck",
+            "type": "boolean"
+          },
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "continue": {
+            "default": false,
+            "title": "Continue",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "title": "StageValidate",
         "type": "object"
       },
       "StepSummary": {
@@ -4062,6 +4227,22 @@
               ],
               "title": "Model"
             }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
           }
         ],
         "responses": {
@@ -4371,6 +4552,124 @@
           }
         },
         "summary": "Original Script"
+      }
+    },
+    "/api/runs/{run}/stages/{stage}/run": {
+      "post": {
+        "description": "Make (or make again) ``stage``, once every earlier stage is validated. Paid ones need ``confirmed``.",
+        "operationId": "run_stage_api_runs__run__stages__stage__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "stage",
+            "required": true,
+            "schema": {
+              "title": "Stage",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Stage"
+      }
+    },
+    "/api/runs/{run}/stages/{stage}/validate": {
+      "post": {
+        "description": "Validate ``stage``; with ``continue``, start the next stage (after its confirmation, if paid).\n\nA paid next stage is refused with its plan (409) before anything is validated, so a refusal never\nleaves a half-done step.",
+        "operationId": "validate_stage_route_api_runs__run__stages__stage__validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "stage",
+            "required": true,
+            "schema": {
+              "title": "Stage",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageValidate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Stage Route"
       }
     },
     "/api/settings": {

@@ -17,6 +17,11 @@ from pydantic import BaseModel, Field
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips", "assemble")
 StepStatus = Literal["pending", "done", "failed"]
 
+#: Human validation stages, in order (app stepper, ``validate`` command). Not the same as :data:`STEPS`:
+#: ``captions`` belongs to ``voice``, ``visuals`` is split into ``cast`` and ``keyframes``, and ``publish``
+#: has no validation of its own (the confirmed publication is the validation).
+STAGES = ("script", "factcheck", "voice", "cast", "keyframes", "clips", "assemble", "publish")
+
 # Fixed file names inside a run folder.
 MANIFEST = "manifest.json"
 SCRIPT = "script.json"
@@ -44,6 +49,18 @@ class StepRecord(BaseModel):
     detail: str | None = None
 
 
+class Validation(BaseModel):
+    """A stage the user validated: what it looked like at that moment.
+
+    ``fingerprint`` identifies the stage's own output, ``inputs`` the fingerprints of the stages it
+    depends on. A stage becomes « à revalider » only when one of them differs from what was validated.
+    """
+
+    at: str = Field(default_factory=_now)
+    fingerprint: str
+    inputs: dict[str, str] = Field(default_factory=dict)
+
+
 class Publication(BaseModel):
     platform: str
     at: str = Field(default_factory=_now)
@@ -57,6 +74,8 @@ class RunState(BaseModel):
     created_at: str = Field(default_factory=_now)
     steps: dict[str, StepRecord] = Field(default_factory=lambda: {name: StepRecord() for name in STEPS})
     published: dict[str, Publication] = Field(default_factory=dict)
+    #: Validated stages (``STAGES``). A run without validations is simply « nothing validated yet ».
+    validations: dict[str, Validation] = Field(default_factory=dict)
 
     def model_post_init(self, __context: object) -> None:
         # Runs created by an older version may miss newer steps.

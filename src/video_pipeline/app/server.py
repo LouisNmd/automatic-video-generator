@@ -37,13 +37,15 @@ from fastapi.responses import (
     RedirectResponse,
     StreamingResponse,
 )
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import __version__
 from .. import costs as costing
 from ..config import Settings, resource_path
 from ..motion_writer import MAX_HINT_CHARS
-from ..planning import Plan, plan_new_video, plan_run
+from ..planning import Plan, plan_new_video, plan_run, plan_stage
+from ..run_lock import RunLockedError, run_lock
+from ..validation import LABELS, VALIDATABLE, StageState, job_args, next_stage, stage_states, validate_stage
 from . import accounts as accounts_store
 from . import editing, store
 from . import keys as keystore
@@ -147,6 +149,32 @@ class RunAction(BaseModel):
     #: Animation model of the clips (``clip_models``); None = the default one. Only for animate and clips.
     model: str | None = None
     confirmed: bool = False
+
+
+class StageValidate(BaseModel):
+    """Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    continue_: bool = Field(default=False, alias="continue")
+    #: Keep the text although the fact-check found false claims (the person confirms it is right).
+    accept_factcheck: bool = False
+    #: Animation model when the next stage is the animation.
+    model: str | None = None
+    confirmed: bool = False
+
+
+class StageRun(BaseModel):
+    """Make (or make again) one stage. Paid ones need ``confirmed``."""
+
+    model: str | None = None
+    confirmed: bool = False
+
+
+class StageResult(BaseModel):
+    stages: list[StageState]
+    #: The task started for the next stage, if any.
+    job: JobView | None = None
 
 
 class MotionRequest(BaseModel):
@@ -474,7 +502,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.get("/api/runs/{run}", response_model=RunDetail)
     def run_detail(run: str) -> RunDetail:
-        return build_detail(_run(run), _settings())
+        return build_detail(_run(run), _settings(), _running_stage(run))
 
     @app.get("/api/runs/{run}/events", include_in_schema=False)
     async def run_events(run: str, request: Request) -> StreamingResponse:
@@ -537,7 +565,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         plan = plan_new_video(_settings())
         if plan.paid and not body.confirmed:
             return _needs_confirmation(plan)
-        return _start(["generate", topic], f"Nouvelle vidéo : {topic}")
+        # Only the script now: the other stages are validated one by one in the run page.
+        return _start(["generate", topic, "--until", "script"], f"Nouvelle vidéo : {topic}")
 
     @app.post("/api/suggest", response_model=JobView)
     def suggest(body: SuggestRequest) -> JobView:
@@ -554,7 +583,14 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         step: str | None = None,
         scenes: str | None = None,
         model: str | None = None,
+        stage: str | None = None,
     ) -> Plan:
+        if stage is not None:
+            # The cost of one validation stage (« Valider et continuer »), not of the whole run.
+            try:
+                return plan_stage(_run(run), _settings(), stage, model)
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
         chosen = [int(n) for n in scenes.split(",") if n.strip().isdigit()] if scenes else None
         try:
             return plan_run(_run(run), _settings(), action, step, chosen, model)
@@ -592,6 +628,78 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if hint:
             args.append(f"--hint={hint}")
         return _start(args, f"Réécrire le mouvement (scène {index})", run, run_dir)
+
+    def _running_stage(run: str) -> str | None:
+        """The validation stage a task of this run is making, from its command line."""
+        job = ctx.jobs.running_for(run)
+        if job is None or not job.command:
+            return None
+        command = job.command
+        if command[0] in ("resume", "generate") and "--until" in command:
+            return command[command.index("--until") + 1]
+        return {"animate": "clips", "assemble": "assemble"}.get(command[0])
+
+    def _stage_args(stage: str, run_dir: Path, model: str | None) -> list[str]:
+        args = job_args(stage, run_dir)
+        if args is None:
+            raise HTTPException(422, f"« {LABELS[stage]} » ne se lance pas ici.")
+        if stage == "clips" and model:
+            args += ["--model", model]
+        return args
+
+    @app.post("/api/runs/{run}/stages/{stage}/validate", response_model=StageResult)
+    def validate_stage_route(run: str, stage: str, body: StageValidate) -> Response | StageResult:
+        """Validate ``stage``; with ``continue``, start the next stage (after its confirmation, if paid).
+
+        A paid next stage is refused with its plan (409) before anything is validated, so a refusal never
+        leaves a half-done step.
+        """
+        run_dir = _run(run)
+        if stage not in VALIDATABLE:
+            raise HTTPException(422, f"Étape inconnue ou sans validation : {stage}")
+        _busy(run, run_dir)
+        settings = _settings()
+        following = next_stage(stage) if body.continue_ else None
+        if following is not None and job_args(following, run_dir) is not None:
+            if following == "clips":
+                _check_clip_key(settings, body.model)
+            try:
+                plan = plan_stage(run_dir, settings, following, body.model)
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
+            if plan.paid and not body.confirmed:
+                return _needs_confirmation(plan)
+        try:
+            with run_lock(run_dir, "validate"):
+                states = validate_stage(run_dir, settings, stage, body.accept_factcheck)
+        except (ValueError, RunLockedError) as e:
+            raise HTTPException(409, str(e)) from e
+        job = None
+        if following is not None and job_args(following, run_dir) is not None:
+            job = _start(_stage_args(following, run_dir, body.model), f"Lancer : {LABELS[following]}", run, run_dir)
+        return StageResult(stages=states, job=job)
+
+    @app.post("/api/runs/{run}/stages/{stage}/run", response_model=JobView)
+    def run_stage(run: str, stage: str, body: StageRun) -> Response | JobView:
+        """Make (or make again) ``stage``, once every earlier stage is validated. Paid ones need ``confirmed``."""
+        run_dir = _run(run)
+        if stage not in VALIDATABLE:
+            raise HTTPException(422, f"Étape inconnue ou sans lancement : {stage}")
+        _busy(run, run_dir)
+        settings = _settings()
+        states = {view.stage: view for view in stage_states(run_dir, settings)}
+        for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
+            if states[earlier].status != "validated":
+                raise HTTPException(409, f"Validez d'abord « {LABELS[earlier]} ».")
+        if stage == "clips":
+            _check_clip_key(settings, body.model)
+        try:
+            plan = plan_stage(run_dir, settings, stage, body.model)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if plan.paid and not body.confirmed:
+            return _needs_confirmation(plan)
+        return _start(_stage_args(stage, run_dir, body.model), f"Lancer : {LABELS[stage]}", run, run_dir)
 
     @app.get("/api/jobs", response_model=list[JobView])
     def jobs(run: str | None = None) -> list[JobView]:

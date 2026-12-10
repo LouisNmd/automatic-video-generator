@@ -75,7 +75,20 @@ def _load(path: Path) -> Any:
 
 
 def plan_new_video(settings: Settings) -> Plan:
-    """Rough cost of ``generate``: the script does not exist yet, so the counts are typical values."""
+    """Cost of ``generate`` (the « Nouvelle vidéo » button): the script only, since stages are validated one by one."""
+    plan = Plan(action="generate")
+    plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    plan.notes.append(
+        "Les étapes suivantes (vérification, voix, personnages, images) se lancent une à une, après validation."
+    )
+    return plan
+
+
+def _plan_whole_run(settings: Settings) -> Plan:
+    """Rough cost of a whole run, from the script to the images: used when a new script rewrites everything.
+
+    The script does not exist yet, so the counts are typical values.
+    """
     plan = Plan(action="generate")
     scenes = round(sum(settings.project.scene_count) / 2)
     words = round(sum(settings.project.target_duration_seconds) / 2 * settings.project.words_per_second)
@@ -118,7 +131,7 @@ def plan_run(
     rewrite = "script" in force or not isinstance(raw, dict)
     if rewrite:
         plan.add("script", "Nouveau script complet (Claude)", costs.estimate_claude(settings, "script"))
-        rest = plan_new_video(settings)
+        rest = _plan_whole_run(settings)
         for item in rest.items[1:]:
             plan.items.append(item)
             plan.usd_low += item.usd_low
@@ -226,4 +239,51 @@ def plan_run(
             )
     if not plan.items:
         plan.notes.append("Rien de payant à refaire.")
+    return plan
+
+
+def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | None = None) -> Plan:
+    """What making ``stage`` would cost, for the « Valider et continuer » confirmation.
+
+    Only the stage's own work is counted: the earlier stages are validated, so they have nothing left to do.
+    ``publish`` and ``assemble`` are free (publication has its own confirmation).
+    """
+    plan = Plan(action=f"stage {stage}")
+    if stage == "clips":
+        animate = plan_run(run_dir, settings, "animate", clip_model=clip_model)
+        for item in animate.items:
+            if item.step == "clips":
+                plan.items.append(item)
+                plan.usd_low = round(plan.usd_low + item.usd_low, 4)
+                plan.usd_high = round(plan.usd_high + item.usd_high, 4)
+        plan.notes.extend(note for note in animate.notes if "clip" in note.lower() or "scène" in note.lower())
+        return plan
+    if stage in ("factcheck", "voice"):
+        resume = plan_run(run_dir, settings, "resume")
+        for item in resume.items:
+            if item.step == stage:
+                plan.items.append(item)
+                plan.usd_low = round(plan.usd_low + item.usd_low, 4)
+                plan.usd_high = round(plan.usd_high + item.usd_high, 4)
+        plan.notes.extend(note for note in resume.notes if "voix" in note.lower() or "prise" in note.lower())
+        return plan
+    if stage in ("cast", "keyframes"):
+        raw = _load(run_dir / rs.SCRIPT)
+        if not isinstance(raw, dict):
+            return plan
+        cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR)
+        if stage == "cast" and cast:
+            plan.add(
+                "visuals", f"Personnages : {', '.join(cast)}", costs.estimate_images(settings, len(cast)), len(cast)
+            )
+        if stage == "keyframes" and drawn:
+            plan.add(
+                "visuals",
+                f"Images clés des scènes {_scenes_text(drawn)}",
+                costs.estimate_images(settings, len(drawn)),
+                len(drawn),
+            )
+        return plan
+    if stage == "script":
+        plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
     return plan

@@ -17,7 +17,7 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
-from . import costs, events
+from . import costs, events, validation
 from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
@@ -87,15 +87,19 @@ class Pipeline:
 
     # ------------------------------------------------------------------ commands
 
-    def generate_assets(self, topic: str) -> Path:
-        """Create a run for ``topic``, generate every asset, then pause for validation."""
+    def generate_assets(self, topic: str, until: str | None = None) -> Path:
+        """Create a run for ``topic``, generate its assets, then pause for validation.
+
+        Args:
+            until: stop after this stage (see :data:`validation.UNTIL_STAGES`); None = everything up to the pause.
+        """
         with events.listening(self.on_event):
             run_dir = create_run_directory(self.settings.output_dir, topic)
             with run_lock(run_dir, "generate"):
                 RunState(topic=topic).save(run_dir)
                 events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
-                self.resume(run_dir)
+                self.resume(run_dir, until=until)
         return run_dir
 
     def resume(
@@ -104,6 +108,7 @@ class Pipeline:
         force: dict[str, set[int] | None] | None = None,
         accept_factcheck: bool = False,
         clip_model: str | None = None,
+        until: str | None = None,
     ) -> Path:
         """Bring every asset of ``run_dir`` up to date, then pause for validation.
 
@@ -111,16 +116,26 @@ class Pipeline:
             force: step name → scene indexes to redo (``None`` = every scene).
             accept_factcheck: go on even if the fact-check found false claims.
             clip_model: animation model for the clips made by this call (the default one when None).
+            until: stop right after this validation stage (``script``, ``factcheck``, ``voice``, ``cast``,
+                ``keyframes``). Nothing after it is computed nor paid for. The app validates one stage at a time.
         """
+        if until is not None and until not in validation.UNTIL_STAGES:
+            raise ValueError(f"--until attend une étape parmi : {', '.join(validation.UNTIL_STAGES)}")
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "resume"):
-            return self._resume(run_dir, force or {}, accept_factcheck, get_model(self.settings, clip_model))
+            return self._resume(run_dir, force or {}, accept_factcheck, get_model(self.settings, clip_model), until)
 
     def _resume(
-        self, run_dir: Path, force: dict[str, set[int] | None], accept_factcheck: bool, clip_model: ClipModel
+        self,
+        run_dir: Path,
+        force: dict[str, set[int] | None],
+        accept_factcheck: bool,
+        clip_model: ClipModel,
+        until: str | None = None,
     ) -> Path:
-        timeline, visuals = self._refresh(run_dir, force, accept_factcheck)
+        timeline, visuals = self._refresh(run_dir, force, accept_factcheck, until)
         if "clips" in force:
+            assert timeline is not None  # no until here: the whole refresh ran
             # Clips are paid: they are only made when asked (animate, assemble, regenerate clips).
             # With --scene, only those scenes are generated, even if others have no clip yet, and they
             # join the selection of the run: asking for a clip means it must be used in the video.
@@ -131,6 +146,12 @@ class Pipeline:
             self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, scenes, only, clip_model)
             logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}")
             return run_dir
+        if until is not None:
+            logger.success(
+                f"Étape « {until} » faite. Validez-la dans l'application, ou : video-gen validate {run_dir} {until}"
+            )
+            return run_dir
+        assert timeline is not None
         logger.success("Assets prêts. Validez-les avant l'animation et l'assemblage.")
         self._print_validation_checklist(run_dir, timeline)
         return run_dir
@@ -152,7 +173,7 @@ class Pipeline:
         run_dir = run_dir.resolve()
         model = get_model(self.settings, clip_model)
         with events.listening(self.on_event), run_lock(run_dir, "animate"):
-            timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
+            timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
             if scenes is not None or select_all:
                 ClipGenerator.set_selection(run_dir / rs.CLIPS_DIR, scenes, len(visuals))
             self._step_clips(run_dir, RunState.load(run_dir), timeline, visuals, set(), None, model)
@@ -166,7 +187,7 @@ class Pipeline:
             return self._assemble(run_dir, accept_factcheck)
 
     def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:
-        timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
+        timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
         state = RunState.load(run_dir)
         clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
@@ -190,15 +211,38 @@ class Pipeline:
         logger.success(f"Vidéo finale prête : {output}")
         return output
 
+    def _full_refresh(self, run_dir: Path, accept_factcheck: bool) -> tuple[Timeline, list[Path]]:
+        timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
+        assert timeline is not None
+        return timeline, visuals
+
     def _refresh(
-        self, run_dir: Path, force: dict[str, set[int] | None], accept_factcheck: bool = False
-    ) -> tuple[Timeline, list[Path]]:
-        """Run every asset step; each one only redoes what changed or is forced."""
+        self,
+        run_dir: Path,
+        force: dict[str, set[int] | None],
+        accept_factcheck: bool = False,
+        until: str | None = None,
+    ) -> tuple[Timeline | None, list[Path]]:
+        """Run every asset step; each one only redoes what changed or is forced.
+
+        With ``until``, the steps after that stage are not run at all (their timeline or images are None or empty).
+        """
         state = RunState.load(run_dir)
         script = self._step_script(run_dir, state, "script" in force)
+        if until == "script":
+            return None, []
         self._step_factcheck(run_dir, state, script, "factcheck" in force, accept_factcheck)
+        if until == "factcheck":
+            return None, []
         texts = [scene["text"] for scene in script["scenes"]]
         timeline = self._step_voice(run_dir, state, texts, self._scenes(force, "voice", len(texts)))
+        if until == "voice":
+            self._step_captions(run_dir, state, timeline)
+            return timeline, []
+        if until == "cast":
+            self._step_visuals(run_dir, state, script, set(), cast_only=True)
+            self._step_captions(run_dir, state, timeline)
+            return timeline, []
         visuals = self._step_visuals(run_dir, state, script, self._scenes(force, "visuals", len(texts)))
         self._step_captions(run_dir, state, timeline)
         return timeline, visuals
@@ -323,6 +367,14 @@ class Pipeline:
             raise RuntimeError("Publication incomplète — " + " ; ".join(errors))
         return results
 
+    def validate(self, run_dir: Path, stage: str, accept_factcheck: bool = False) -> list[validation.StageState]:
+        """Mark ``stage`` as validated by the person (see :mod:`.validation`), under the run lock."""
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "validate"):
+            states = validation.validate_stage(run_dir, self.settings, stage, accept_factcheck)
+        logger.success(f"Étape « {validation.LABELS[stage]} » validée.")
+        return states
+
     def status_data(self, run_dir: Path) -> dict[str, Any]:
         """Full state of a run, as plain data (``video-gen status --json``).
 
@@ -341,6 +393,7 @@ class Pipeline:
             "files": {name: (run_dir / name).exists() for name in (rs.SCRIPT, rs.VOICE, rs.CAPTIONS, rs.FINAL)},
             "checklist": [item.model_dump() for item in validation_checklist(run_dir, self.settings)],
             "clips_estimate": estimate.model_dump() if estimate else None,
+            "stages": [view.model_dump() for view in validation.stage_states(run_dir, self.settings)],
         }
 
     def status(self, run_dir: Path) -> str:
@@ -430,7 +483,21 @@ class Pipeline:
 
         return self._run_step(run_dir, state, "voice", run, lambda t: f"{t.voice_engine}, {t.duration:.1f}s")
 
-    def _step_visuals(self, run_dir: Path, state: RunState, script: dict[str, Any], force: set[int]) -> list[Path]:
+    def _step_visuals(
+        self, run_dir: Path, state: RunState, script: dict[str, Any], force: set[int], cast_only: bool = False
+    ) -> list[Path]:
+        if cast_only:
+            # Only the characters: the step stays « pending » until the key frames are drawn too.
+            events.step("visuals", "started")
+            try:
+                with costs.context(run_dir, "visuals"):
+                    self.visuals.generate(script, run_dir / rs.VISUALS_DIR, force, cast_only=True)
+            except Exception as e:
+                self._record(run_dir, state, "visuals", "failed", error=str(e))
+                logger.error(f"Étape visuals en échec. Corrigez puis lancez : video-gen resume {run_dir}")
+                raise
+            self._record(run_dir, state, "visuals", "pending", detail="personnages seuls, images clés à dessiner")
+            return []
         return self._run_step(
             run_dir,
             state,

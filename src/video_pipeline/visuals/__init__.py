@@ -85,13 +85,17 @@ class KeyframeGenerator:
         self.settings = settings
         self.ai = ai or GeminiImageGenerator(settings)
 
-    def generate(self, raw_script: dict[str, Any], output_dir: Path, force: set[int] | None = None) -> list[Path]:
+    def generate(
+        self, raw_script: dict[str, Any], output_dir: Path, force: set[int] | None = None, cast_only: bool = False
+    ) -> list[Path]:
         """Make sure every character and every scene has its image, and return the key frames in order.
 
         Args:
             raw_script: content of ``script.json``.
             output_dir: the run's ``visuals`` folder.
             force: scene indexes whose key frame must be drawn again.
+            cast_only: draw the characters only (the « Personnages » stage of the app); no key frame is
+                drawn or paid for, and the list returned is empty.
 
         Raises:
             ValueError: if the script is not in the cartoon format.
@@ -116,6 +120,12 @@ class KeyframeGenerator:
             cast_jobs[member.id] = (prompt, key)
         for member_id, error in self._run(output_dir, index.cast, cast_jobs, lambda _: [], CAST_DIR).items():
             errors.append(f"personnage {member_id} ({error})")
+        if cast_only:
+            self.save_index(output_dir, index)
+            logger.info(f"Personnages : {len(cast_jobs)} généré(s), {len(script.cast) - len(cast_jobs)} inchangé(s)")
+            if errors:
+                raise RuntimeError("Personnages non générés : " + " ; ".join(errors) + ". Relancez resume.")
+            return []
 
         # 2. Then one key frame per scene, with its characters' images as references.
         scene_jobs: dict[str, tuple[str, str]] = {}

@@ -1,0 +1,245 @@
+"""Validation stage by stage: states, stale detection, ``--until`` and the ``validate`` command.
+
+No network: Claude, ElevenLabs and Gemini are replaced as in test_pipeline.py.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from video_pipeline import run_state as rs
+from video_pipeline.config import Settings
+from video_pipeline.fact_checker import FactCheckReport, script_hash
+from video_pipeline.main import build_parser, run_command
+from video_pipeline.pipeline import Pipeline
+from video_pipeline.timeline import WordTiming
+from video_pipeline.validation import fingerprint, stage_states, validate_stage
+from video_pipeline.visuals.ai_image import GeminiImageGenerator
+from video_pipeline.voice_generator import VoiceGenerator
+
+from .conftest import make_color_image, make_tone, requires_ffmpeg
+from .test_pipeline import SCRIPT, FakeScriptGen
+
+ORDER = ["script", "factcheck", "voice", "cast", "keyframes", "clips", "assemble", "publish"]
+
+
+def statuses(run_dir: Path, settings: Settings) -> dict[str, str]:
+    return {view.stage: view.status for view in stage_states(run_dir, settings)}
+
+
+def reasons(run_dir: Path, settings: Settings) -> dict[str, str | None]:
+    return {view.stage: view.stale_reason for view in stage_states(run_dir, settings)}
+
+
+@pytest.fixture
+def pipe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline, dict[str, list[Any]]]:
+    calls: dict[str, list[Any]] = {"tts": [], "images": []}
+
+    def fake_tts(self: VoiceGenerator, text: str, path: Path) -> list[WordTiming]:
+        calls["tts"].append(text)
+        make_tone(path, 0.6)
+        return [WordTiming(text=w, start=i * 0.1, end=i * 0.1 + 0.09) for i, w in enumerate(text.split())]
+
+    def fake_image(self: GeminiImageGenerator, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
+        calls["images"].append(target.name.replace(".new.png", ""))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        return make_color_image(target, ["red", "green", "blue", "white"][len(calls["images"]) % 4], "360x640")
+
+    monkeypatch.setattr(VoiceGenerator, "_edge_tts", fake_tts)
+    monkeypatch.setattr(GeminiImageGenerator, "generate", fake_image)
+    settings = Settings()
+    settings.use_elevenlabs = False
+    settings.factcheck.enabled = False
+    settings.gemini_api_key = "k"
+    settings.clips.enabled = False
+    settings.output_dir = tmp_path / "output"
+    settings.assembler.ken_burns = False
+    settings.assembler.music_path = str(tmp_path / "no-music.mp3")
+    pipeline = Pipeline(settings)
+    pipeline._script_gen = FakeScriptGen()  # type: ignore[assignment]
+    return pipeline, calls
+
+
+def _validate_in_order(settings: Settings, run_dir: Path, stages: list[str]) -> None:
+    for stage in stages:
+        validate_stage(run_dir, settings, stage)
+
+
+@requires_ffmpeg
+def test_new_run_starts_at_the_script(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, calls = pipe
+    run_dir = pipeline.generate_assets("sujet", until="script")
+    assert calls["tts"] == [] and calls["images"] == []
+    got = statuses(run_dir, pipeline.settings)
+    assert got["script"] == "to_validate"
+    assert got["voice"] == "locked"  # earlier stage not validated: nothing to do yet
+    assert got["cast"] == "locked"
+
+
+@requires_ffmpeg
+def test_until_stops_before_the_next_paid_stage(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, calls = pipe
+    run_dir = pipeline.generate_assets("sujet", until="cast")
+    assert len(calls["tts"]) == 3, "the voice is made up to the stage asked"
+    assert calls["images"] == ["roi"], "only the character sheet, no key frame"
+    assert not (run_dir / rs.VISUALS_DIR / "scene_00.png").exists()
+    state = rs.RunState.load(run_dir)
+    assert state.steps["visuals"].status == "pending"
+    assert "personnages seuls" in (state.steps["visuals"].detail or "")
+
+
+@requires_ffmpeg
+def test_validation_needs_the_earlier_stages(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="voice")
+    with pytest.raises(ValueError, match="Validez d'abord « Script »"):
+        validate_stage(run_dir, pipeline.settings, "voice")
+    with pytest.raises(ValueError, match="ne se valide pas"):
+        validate_stage(run_dir, pipeline.settings, "publish")
+
+
+@requires_ffmpeg
+def test_revalidating_without_change_moves_nothing(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet")
+    settings = pipeline.settings
+    _validate_in_order(settings, run_dir, ["script", "factcheck", "voice", "cast", "keyframes"])
+    before = statuses(run_dir, settings)
+    assert before["keyframes"] == "validated"
+    # Reopen and validate again, several times, with nothing changed.
+    for _ in range(2):
+        validate_stage(run_dir, settings, "cast")
+        validate_stage(run_dir, settings, "keyframes")
+    assert statuses(run_dir, settings) == before
+
+
+@requires_ffmpeg
+def test_changed_frame_makes_only_the_key_frames_stale(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet")
+    settings = pipeline.settings
+    _validate_in_order(settings, run_dir, ["script", "factcheck", "voice", "cast", "keyframes"])
+
+    script = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    script["scenes"][1]["shot"]["frame"] = "the king stands in a new doorway"
+    (run_dir / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
+
+    got = statuses(run_dir, settings)
+    assert got["keyframes"] == "stale"
+    assert got["voice"] == "validated", "a frame does not change the voice"
+    assert got["cast"] == "validated"
+    assert reasons(run_dir, settings)["keyframes"] == "images clés à refaire : scènes 1"
+
+
+@requires_ffmpeg
+def test_replaced_character_makes_the_key_frames_stale(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet")
+    settings = pipeline.settings
+    _validate_in_order(settings, run_dir, ["script", "factcheck", "voice", "cast", "keyframes"])
+
+    make_color_image(run_dir / "visuals" / "cast" / "roi.jpg", "blue", "360x640")
+    got = statuses(run_dir, settings)
+    assert got["cast"] == "stale"
+    assert got["keyframes"] == "stale"
+    assert "Personnages modifié" in (reasons(run_dir, settings)["cast"] or "")
+
+
+@requires_ffmpeg
+def test_text_change_makes_fact_check_stale(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    settings = pipeline.settings
+    # Made with the fact-check off (no web search in tests), then switched on with a report written by hand.
+    run_dir = pipeline.generate_assets("sujet", until="voice")
+    settings.factcheck.enabled = True
+    raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    FactCheckReport(script_hash=script_hash(raw), checks=[], sources=[]).save(run_dir / rs.FACTCHECK)
+    _validate_in_order(settings, run_dir, ["script", "factcheck"])
+    assert statuses(run_dir, settings)["factcheck"] == "validated"
+
+    raw["scenes"][0]["text"] = "Une autre première phrase, avec un chiffre : 1700."
+    (run_dir / rs.SCRIPT).write_text(json.dumps(raw), encoding="utf-8")
+    got = statuses(run_dir, settings)
+    assert got["factcheck"] == "stale"
+    assert got["script"] == "stale", "the script itself changed, so it must be checked again"
+
+
+@requires_ffmpeg
+def test_text_change_makes_the_voice_stale_with_elevenlabs_cache(
+    pipe: tuple[Pipeline, dict[str, list[Any]]],
+) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="voice")
+    settings = pipeline.settings
+    # Simulate a take made by ElevenLabs: the cache key of the take is what the engine checks.
+    settings.use_elevenlabs = True
+    settings.elevenlabs_api_key = "k"
+    generator = VoiceGenerator(settings)
+    from video_pipeline.voice_generator import TAKE_DATA, compose_take
+
+    texts = [scene["text"] for scene in SCRIPT["scenes"]]
+    key = generator._take_key(compose_take(texts, generator.direction))
+    (run_dir / rs.VOICE_DIR / TAKE_DATA).write_text(json.dumps({"key": key}), encoding="utf-8")
+
+    _validate_in_order(settings, run_dir, ["script", "factcheck", "voice"])
+    assert statuses(run_dir, settings)["voice"] == "validated"
+
+    raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    raw["scenes"][1]["text"] = "Deuxième scène réécrite."
+    (run_dir / rs.SCRIPT).write_text(json.dumps(raw), encoding="utf-8")
+    got = statuses(run_dir, settings)
+    assert got["voice"] == "stale"
+    assert "toute la voix" in (reasons(run_dir, settings)["voice"] or "")
+
+
+@requires_ffmpeg
+def test_title_change_does_not_touch_the_images_or_the_voice(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet")
+    settings = pipeline.settings
+    _validate_in_order(settings, run_dir, ["script", "factcheck", "voice", "cast", "keyframes"])
+    raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    raw["hashtags"] = ["autre"]
+    (run_dir / rs.SCRIPT).write_text(json.dumps(raw), encoding="utf-8")
+    got = statuses(run_dir, settings)
+    assert got["script"] == "stale"
+    assert got["voice"] == "validated" and got["cast"] == "validated" and got["keyframes"] == "validated"
+
+
+@requires_ffmpeg
+def test_disabled_steps_are_done_only_once_run(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="script")
+    settings = pipeline.settings
+    assert fingerprint(run_dir, settings, "clips") is None
+    assert statuses(run_dir, settings)["clips"] == "locked"
+
+
+@requires_ffmpeg
+def test_cli_validate_and_status_json(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="script")
+    args = build_parser().parse_args(["validate", str(run_dir), "script"])
+    result = run_command(args, pipeline.settings, confirm=lambda *_: False)
+    assert {view["stage"]: view["status"] for view in result["stages"]}["script"] == "validated"
+
+    data = pipeline.status_data(run_dir)
+    assert [view["stage"] for view in data["stages"]] == ORDER
+    assert data["stages"][0]["status"] == "validated"
+
+
+@requires_ffmpeg
+def test_plan_of_one_stage_counts_only_that_stage(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
+    from video_pipeline.planning import plan_stage
+
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet", until="cast")
+    settings = pipeline.settings
+    plan = plan_stage(run_dir, settings, "keyframes")
+    assert [item.step for item in plan.items] == ["visuals"]
+    assert plan.items[0].count == 3, "the three key frames, not the voice nor the characters again"
+    assert plan_stage(run_dir, settings, "assemble").items == []
