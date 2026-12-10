@@ -21,7 +21,7 @@ class ScriptGenerator:
         self.llm = llm or LLMClient(settings)
         self.attempts = attempts
 
-    def generate(self, topic: str, output_path: Path) -> dict[str, Any]:
+    def generate(self, topic: str, output_path: Path, brief: str = "") -> dict[str, Any]:
         """Generate a script that passes :func:`validate_script` and save it as JSON.
 
         When a draft breaks a rule (number of scenes, length…), Claude is asked
@@ -29,7 +29,7 @@ class ScriptGenerator:
         """
         logger.info(f"Generating script for topic: {topic}")
         system = self._load_system_prompt()
-        user = self._user_prompt(topic)
+        user = self._user_prompt(topic, brief)
         problems: list[str] = []
         script: Script | None = None
 
@@ -59,12 +59,22 @@ class ScriptGenerator:
         )
         return data
 
-    def _user_prompt(self, topic: str) -> str:
+    def _user_prompt(self, topic: str, brief: str = "") -> str:
         low, high = self.settings.project.target_duration_seconds
         min_scenes, max_scenes = self.settings.project.scene_count
         rate = self.settings.project.words_per_second
+        # The brief comes from a theme suggestion that nobody checked: an idea to keep, never a fact.
+        angle = (
+            "Angle à suivre (piste proposée, pas un fait vérifié : la vérification des faits passe après) :\n"
+            f"{brief.strip()}\n"
+            "Garde cette idée et cet angle. Une accroche proposée n'est qu'une inspiration : écris ta propre "
+            "accroche, en respectant les contraintes ci-dessous, qui restent prioritaires.\n\n"
+            if brief.strip()
+            else ""
+        )
         return (
             f"Sujet : {topic}\n\n"
+            f"{angle}"
             f"Contraintes : {min_scenes} à {max_scenes} scènes ; "
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
             f"(voix-off de {low} à {high} secondes) ; "

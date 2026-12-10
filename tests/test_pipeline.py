@@ -54,7 +54,7 @@ class FakeScriptGen:
     def __init__(self) -> None:
         self.calls = 0
 
-    def generate(self, topic: str, output_path: Path) -> dict[str, Any]:
+    def generate(self, topic: str, output_path: Path, brief: str = "") -> dict[str, Any]:
         self.calls += 1
         output_path.write_text(json.dumps(SCRIPT), encoding="utf-8")
         return json.loads(json.dumps(SCRIPT))
