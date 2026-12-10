@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, computed_field
 
 from . import costs
 from . import run_state as rs
-from .config import Settings
+from .config import Settings, with_duration
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
 from .script_models import MAX_CAST
@@ -101,6 +101,25 @@ def _add_review(plan: Plan, settings: Settings) -> None:
         plan.add("review", "Relecture du script (Claude)", costs.estimate_review(settings))
 
 
+def _add_duration_impact(plan: Plan, settings: Settings) -> None:
+    """What a video of this duration costs after the script: scenes, key frames and, if animated, the clips."""
+    from .clip_models import get_model
+
+    low, high = settings.project.target_duration_seconds
+    min_scenes, max_scenes = settings.project.scene_count
+    scenes = round((min_scenes + max_scenes) / 2)
+    clip_model = get_model(settings)
+    clips = costs.estimate_clips(settings, scenes * 4, clip_model.price_per_second)
+    plan.notes.append(
+        f"Durée {low}-{high} s : environ {scenes} scènes ({min_scenes} à {max_scenes}), soit "
+        f"~{costs.estimate_images(settings, scenes).usd_high:.2f} $ d'images clés."
+    )
+    plan.notes.append(
+        f"Si vous animez toutes les scènes : environ {scenes * 4} s de clips, ~{clips.usd_high:.2f} $ "
+        f"(modèle {clip_model.id}, non compris dans le total ci-dessus)."
+    )
+
+
 def plan_new_video(settings: Settings) -> Plan:
     """Cost of ``generate`` (the « Nouvelle vidéo » button): the script only, since stages are validated one by one."""
     plan = Plan(action="generate")
@@ -142,11 +161,14 @@ def plan_run(
     step: str | None = None,
     scenes: list[int] | None = None,
     clip_model: str | None = None,
+    duration: tuple[int, int] | list[int] | None = None,
 ) -> Plan:
     """What ``action`` (``resume``, ``regenerate STEP --scene…``, ``animate``, ``assemble``) would redo on this run.
 
-    ``clip_model``: the animation model of the clips (the default one when None).
+    ``clip_model``: the animation model of the clips (the default one when None). ``duration``: the new duration
+    of a rewritten script; the plan then shows what a longer or shorter video costs afterwards.
     """
+    settings = with_duration(rs.settings_of_run(run_dir, settings), duration)
     if action == "generate":
         return plan_new_video(settings)
     plan = Plan(action=action if action != "regenerate" else f"regenerate {step}")
@@ -166,6 +188,8 @@ def plan_run(
             plan.usd_low += item.usd_low
             plan.usd_high += item.usd_high
         plan.notes.append("Nouveau script : tout ce qui suit sera refait (montant maximal estimé).")
+        if duration is not None:
+            _add_duration_impact(plan, settings)
         if action in ("animate", "assemble"):
             plan.notes.append("Les clips seront aussi refaits, après les images.")
         return plan

@@ -14,6 +14,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from .config import Settings, with_duration
+
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips", "assemble")
 StepStatus = Literal["pending", "done", "failed"]
 
@@ -86,8 +88,31 @@ def check_brief(brief: str) -> str:
     return brief
 
 
+def effective_duration(state: RunState | None, settings: Settings) -> tuple[int, int]:
+    """The duration aimed at for a run: its own when it has one, else the settings' (the only place that decides)."""
+    if state is not None and state.target_duration is not None:
+        return state.target_duration
+    low, high = settings.project.target_duration_seconds
+    return low, high
+
+
+def run_settings(state: RunState | None, settings: Settings) -> Settings:
+    """``settings`` with the duration (and the scene count that follows it) of this run, if it has its own."""
+    return with_duration(settings, state.target_duration if state is not None else None)
+
+
+def settings_of_run(run_dir: Path, settings: Settings) -> Settings:
+    """``run_settings`` of the manifest of ``run_dir``; the settings as they are when it is missing or unreadable."""
+    try:
+        return run_settings(RunState.load(run_dir), settings)
+    except (OSError, ValueError):
+        return settings
+
+
 class RunState(BaseModel):
     topic: str
+    #: Duration of this video [min, max] in seconds; None = the one of the settings (``project``).
+    target_duration: tuple[int, int] | None = None
     #: Free context given with the topic (angle to follow); reused at every script (re)generation.
     brief: str = ""
     created_at: str = Field(default_factory=_now)

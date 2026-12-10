@@ -908,6 +908,41 @@
         "title": "FactcheckView",
         "type": "object"
       },
+      "FitView": {
+        "description": "Claude's judgement of the subject against the duration asked (``Script.fit``).",
+        "properties": {
+          "needed_seconds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Needed Seconds",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "suggested": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Suggested",
+            "type": "array"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "needed_seconds",
+          "verdict",
+          "reason",
+          "suggested"
+        ],
+        "title": "FitView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1174,6 +1209,20 @@
             "default": false,
             "title": "Confirmed",
             "type": "boolean"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
           },
           "topic": {
             "title": "Topic",
@@ -1626,6 +1675,20 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "duration": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
           "model": {
             "anyOf": [
               {
@@ -1790,6 +1853,16 @@
               }
             ]
           },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hashtags": {
             "items": {
               "type": "string"
@@ -1822,6 +1895,11 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "own_duration": {
+            "default": false,
+            "title": "Own Duration",
+            "type": "boolean"
           },
           "palette": {
             "anyOf": [
@@ -2312,6 +2390,21 @@
               }
             ],
             "title": "Duration"
+          },
+          "duration_off": {
+            "anyOf": [
+              {
+                "enum": [
+                  "too_long",
+                  "too_short"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Off"
           },
           "error": {
             "anyOf": [

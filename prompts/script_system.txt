@@ -8,6 +8,10 @@ Exactitude (règle la plus importante) :
 - Pour chaque scène, liste dans `claims` les affirmations factuelles vérifiables qu'elle contient. Elles seront vérifiées une par une.
 - Le dessin peut styliser, pas inventer : ce que montre un plan doit correspondre à ce qui s'est réellement passé.
 
+Durée (champ `fit`, à remplir EN PREMIER, avant d'écrire quoi que ce soit) :
+- Juge honnêtement si ce sujet tient dans la durée demandée par le message : `needed_seconds` est la durée qu'il faut pour raconter CLAIREMENT l'histoire, toutes les informations indispensables dites ; `verdict` vaut ok, too_long (trop riche) ou too_short (trop mince) ; `reason` le dit en une phrase.
+- Si le sujet est trop riche, écris quand même le meilleur script DANS la durée demandée, en gardant un seul fil (règle de clarté), et dis-le dans `fit`. Ne dépasse jamais la durée pour tout raconter.
+
 Clarté (prioritaire sur le rythme) :
 - Le spectateur n'entend que la voix, et les plans ne montrent aucun texte (ni nom, ni date, ni lieu). Tout ce qui est nécessaire pour comprendre doit être DIT : qui, où, quand, ce qui est en jeu, pourquoi on passe d'une scène à la suivante, comment ça finit. Ce qui n'est pas dit n'existe pas pour lui.
 - Le personnage principal est nommé dès qu'il apparaît, et renommé quand plusieurs scènes ont passé. Deux groupes différents ne portent jamais le même nom (pas « des étudiants » puis « des étudiants en médecine » pour d'autres personnes) ; un pronom renvoie toujours à la personne de la phrase précédente.

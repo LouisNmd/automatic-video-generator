@@ -239,6 +239,8 @@ video-gen generate "Sujet du fait insolite"
 video-gen generate "Sujet" --brief "Angle : insister sur le sandwich"   # angle ou contexte (facultatif)
 ```
 
+`--duration MIN-MAX` (en secondes, de 20 à 90, 40 s d'écart au plus ; ex. `--duration 50-70`) donne à cette vidéo sa propre durée, enregistrée dans le run, avec un nombre de scènes qui la suit (une scène de 3 à 4 s). Sans elle, `project.target_duration_seconds` et `project.scene_count` s'appliquent. `video-gen regenerate RUN script --duration 70-80` réécrit le script pour une autre durée. Dans l'app, le champ « Durée visée » de Nouvelle vidéo fait de même ; les suggestions affichent « ~45 s » et un badge « plus long / plus court que votre durée », et l'étape Script propose « Réécrire en X s » quand le sujet ne tient pas (confirmation du coût, avec le nombre de scènes et le coût des images et des clips que cette durée entraîne).
+
 `--brief` (1 000 caractères au plus) donne à Claude une piste à suivre pour écrire le script. Elle est enregistrée dans le run (`manifest.json`) et reprise à chaque `regenerate script`. Ce n'est pas un fait : il passe ensuite par la vérification. Une accroche proposée n'est qu'une inspiration, les règles du format (12 mots, pas de date) restent prioritaires. Le nom du dossier du run ne dépend que du sujet.
 
 Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :

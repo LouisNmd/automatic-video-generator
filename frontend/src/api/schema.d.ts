@@ -1247,6 +1247,20 @@ export interface components {
             /** Recheck Usd */
             recheck_usd?: number | null;
         };
+        /**
+         * FitView
+         * @description Claude's judgement of the subject against the duration asked (``Script.fit``).
+         */
+        FitView: {
+            /** Needed Seconds */
+            needed_seconds: number[];
+            /** Reason */
+            reason: string;
+            /** Suggested */
+            suggested: number[];
+            /** Verdict */
+            verdict: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1358,6 +1372,8 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Duration */
+            duration?: number[] | null;
             /** Topic */
             topic: string;
         };
@@ -1582,6 +1598,8 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Duration */
+            duration?: number[] | null;
             /** Model */
             model?: string | null;
             /** Scenes */
@@ -1615,6 +1633,7 @@ export interface components {
             essentials?: components["schemas"]["EssentialView"][];
             factcheck?: components["schemas"]["FactcheckView"] | null;
             final?: components["schemas"]["Media"] | null;
+            fit?: components["schemas"]["FitView"] | null;
             /** Hashtags */
             hashtags?: string[];
             /** Id */
@@ -1636,6 +1655,11 @@ export interface components {
             max_scene_words: number;
             /** Missing */
             missing?: string[];
+            /**
+             * Own Duration
+             * @default false
+             */
+            own_duration: boolean;
             /** Palette */
             palette?: string | null;
             /** Problems */
@@ -1776,6 +1800,8 @@ export interface components {
         ScriptCheck: {
             /** Duration */
             duration?: number | null;
+            /** Duration Off */
+            duration_off?: ("too_long" | "too_short") | null;
             /** Error */
             error?: string | null;
             /** Problems */

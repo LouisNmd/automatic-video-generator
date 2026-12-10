@@ -601,3 +601,64 @@ def load_app_settings(path: str | Path | None = None) -> Settings:
 def settings_to_json(settings: Settings) -> dict[str, Any]:
     """What the app may store in ``settings.json``: everything but the secrets."""
     return settings.model_dump(mode="json", exclude=set(SECRET_FIELDS))
+
+
+#: Duration a video may be given (seconds): bounds of the minimum and the maximum, and widest gap between them.
+DURATION_BOUNDS = (20, 90)
+DURATION_MAX_SPREAD = 40
+
+
+def check_duration(low: int, high: int) -> tuple[int, int]:
+    """Validate a per-video duration ``[low, high]`` in seconds (French message on error)."""
+    lo_bound, hi_bound = DURATION_BOUNDS
+    if low > high:
+        raise ValueError(f"Durée visée incorrecte : le minimum ({low} s) dépasse le maximum ({high} s).")
+    if low < lo_bound or high > hi_bound:
+        raise ValueError(f"Durée visée de {low}-{high} s refusée : elle doit rester entre {lo_bound} et {hi_bound} s.")
+    if high - low > DURATION_MAX_SPREAD:
+        raise ValueError(
+            f"Durée visée de {low}-{high} s refusée : l'écart entre le minimum et le maximum "
+            f"ne peut pas dépasser {DURATION_MAX_SPREAD} s."
+        )
+    return low, high
+
+
+def parse_duration(text: str) -> tuple[int, int]:
+    """Read ``"50-70"`` (the CLI's ``--duration``) and validate it."""
+    parts = text.strip().replace("–", "-").split("-")
+    try:
+        low, high = (int(part) for part in parts)
+    except ValueError as e:
+        raise ValueError(
+            f"Durée visée « {text} » illisible : écrivez deux nombres de secondes, par exemple 50-70."
+        ) from e
+    return check_duration(low, high)
+
+
+def scene_count_for(duration: tuple[int, int]) -> list[int]:
+    """Number of scenes that goes with a duration: a scene lasts 3 to 4 seconds."""
+    low, high = duration
+    return [round(low / 4), round(high / 3)]
+
+
+def with_duration(settings: Settings, duration: tuple[int, int] | list[int] | None) -> Settings:
+    """Settings for a video that has its own duration (the scene count follows it); unchanged when ``None``."""
+    if duration is None:
+        return settings
+    low, high = duration
+    project = settings.project.model_copy(
+        update={"target_duration_seconds": [low, high], "scene_count": scene_count_for((low, high))}
+    )
+    return settings.model_copy(update={"project": project})
+
+
+def round_duration(seconds: tuple[int, int] | list[int]) -> tuple[int, int]:
+    """A suggested duration rounded to multiples of 5 s and brought back inside the allowed bounds."""
+    low, high = seconds
+    low, high = int(5 * round(low / 5)), int(5 * round(high / 5))
+    lo_bound, hi_bound = DURATION_BOUNDS
+    low = max(lo_bound, min(low, hi_bound - 5))
+    high = min(hi_bound, max(high, low + 5))
+    if high - low > DURATION_MAX_SPREAD:
+        high = low + DURATION_MAX_SPREAD
+    return low, high
