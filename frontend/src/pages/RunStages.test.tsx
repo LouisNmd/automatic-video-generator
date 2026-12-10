@@ -75,7 +75,7 @@ function fakeFetch(paidStages: string[] = []) {
     }
     if (path.endsWith("/script") && init?.method === "PUT") {
       saves += 1;
-      return new Response(JSON.stringify({ check: { valid: true, problems: [], duration: null, error: null }, plan: null }), {
+      return new Response(JSON.stringify({ check: { valid: true, problems: [], duration: null, error: null }, plan: { action: "resume", items: [], usd_low: 0, usd_high: 0, notes: [], paid: false } }), {
         status: 200,
       });
     }
