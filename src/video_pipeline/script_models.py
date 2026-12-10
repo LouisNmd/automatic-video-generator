@@ -113,8 +113,15 @@ class Scene(BaseModel):
     #: Prompt of the clip written by the user; replaces the one built from the shot (silence rule kept).
     motion_prompt: Annotated[str | None, SkipJsonSchema()] = None
     #: Key word of the scene (a word or a group of 3 at most, as written in ``text``): coloured in the captions and
-    #: underlined by a brief zoom and a sound. Hidden from the schema given to Claude for now; set by hand.
-    emphasis: Annotated[str | None, SkipJsonSchema()] = None
+    #: underlined by a brief zoom and a sound. Written by Claude (null for about one scene in three) or by hand.
+    emphasis: str | None = Field(
+        default=None,
+        description=(
+            "Un mot (ou un groupe de 3 mots au plus) de `text`, le plus fort de la scène : un chiffre, un nom "
+            "propre, un mot de relance, un mot d'émotion. Recopié exactement comme dans `text`. "
+            "null pour environ une scène sur trois."
+        ),
+    )
 
 
 class Essential(BaseModel):
@@ -272,7 +279,10 @@ def validate_script(
 
     problems += _beat_problems(script)
     if require_motion:
+        from .rhythm import rhythm_problems  # lazy: effects → motion_writer → this module
+
         problems += essentials_problems(script)
+        problems += rhythm_problems(script)
 
     if script.scenes:
         hook = first_sentence(script.scenes[0].text)

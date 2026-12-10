@@ -19,7 +19,9 @@ from pathlib import Path
 
 from video_pipeline.config import load_settings
 from video_pipeline.llm import LLMClient
+from video_pipeline.rhythm import connectors_in, rhythm_problems
 from video_pipeline.script_generator import ScriptGenerator
+from video_pipeline.script_models import Script
 from video_pipeline.script_review import ScriptReviewer, spoken_texts
 
 SUBJECTS = [
@@ -29,6 +31,23 @@ SUBJECTS = [
     "La peste noire à Marseille",
     "L'incendie de la bibliothèque d'Alexandrie",
 ]
+
+
+def _rhythm_report(script: object) -> list[str]:
+    """Relances, key words and connectors flagged (ticket #83), to judge by eye that the pacing really improved."""
+    parsed = Script.model_validate(script)
+    texts = [scene.text for scene in parsed.scenes]
+    relances = {index: connectors_in(text) for index, text in enumerate(texts) if connectors_in(text)}
+    keys = {index: scene.emphasis for index, scene in enumerate(parsed.scenes) if scene.emphasis}
+    questions = [index for index, text in enumerate(texts) if "?" in text]
+    lines = ["", f"Relances : {sum(len(v) for v in relances.values())} (scènes {', '.join(map(str, relances)) or '-'})"]
+    lines.append(f"Questions : {len(questions)} (scènes {', '.join(map(str, questions)) or '-'})")
+    lines.append(
+        f"Mots clés : {len(keys)}/{len(texts)} : " + (", ".join(f"{i} « {w} »" for i, w in keys.items()) or "-")
+    )
+    flagged = rhythm_problems(parsed)
+    lines += [f"- rythme : {problem}" for problem in flagged] or ["- rythme : aucun point"]
+    return lines
 
 
 def main() -> int:
@@ -66,6 +85,7 @@ def main() -> int:
         lines += [f"{i}. {text}" for i, text in enumerate(spoken_texts(script))]
         lines += ["", f"Points relevés : {len(review.issues)}"]
         lines += [f"- scène {issue.scene} ({issue.kind}) : {issue.explanation}" for issue in review.issues]
+        lines += _rhythm_report(script)
         lines.append("")
     args.out.write_text("\n".join(lines), encoding="utf-8")
     print(f"Rapport écrit dans {args.out}")

@@ -31,8 +31,8 @@ ALL = ["script", "factcheck", "voice", "cast", "keyframes", "clips"]
 # ------------------------------------------------------------------ the key word of a scene
 
 
-def test_emphasis_is_hidden_from_the_schema_given_to_claude() -> None:
-    assert "emphasis" not in Scene.model_json_schema()["properties"]
+def test_emphasis_is_in_the_schema_given_to_claude() -> None:
+    assert "emphasis" in Scene.model_json_schema()["properties"]
     assert "emphasis" in Scene.model_fields
     assert Scene.model_validate({**_scene(), "emphasis": "soudain"}).emphasis == "soudain"
 
@@ -72,6 +72,9 @@ def test_the_api_refuses_a_missing_key_word_and_shows_the_saved_one(app: tuple[T
 
 def test_a_script_with_a_key_word_still_loads_and_old_ones_have_none() -> None:
     data = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
+    assert Script.model_validate(data).scenes[0].emphasis == "plume"
+    for scene in data["scenes"]:
+        scene.pop("emphasis", None)  # a script saved before the key word existed
     assert Script.model_validate(data).scenes[0].emphasis is None
 
 
