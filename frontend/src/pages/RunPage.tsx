@@ -565,6 +565,25 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
     }
   };
 
+  const rewriteForDuration = async ([low, high]: [number, number]) => {
+    setActionError(null);
+    try {
+      const job = await withConfirmation(ask, `Réécrire le script en ${low}-${high} s`, (confirmed) =>
+        api<JobView>(
+          `/api/runs/${encodeURIComponent(id)}/jobs`,
+          json("POST", { action: "regenerate", step: "script", duration: [low, high], confirmed }),
+        ),
+      );
+      if (job) {
+        setJobId(job.id);
+        setJobRunning(true);
+        setSaved(null);
+      }
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  };
+
   const rewriteMotion = async (scene: number, hint: string) => {
     setActionError(null);
     try {
@@ -1008,7 +1027,9 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             }}
           />
         ) : (
-          <ScriptReader detail={detail} busy={busy} onEdit={() => setEditingTexts(true)} onReview={reviewScript} />
+          <ScriptReader detail={detail} busy={busy} onEdit={() => setEditingTexts(true)} onReview={reviewScript}
+            onRewriteDuration={rewriteForDuration}
+          />
         )}
       </section>
 

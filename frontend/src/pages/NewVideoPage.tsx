@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, json, type JobView } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { JobPanel } from "../components/JobPanel";
@@ -7,6 +7,24 @@ interface Theme {
   title?: string;
   hook?: string;
   angle?: string;
+  estimated_seconds?: number;
+}
+
+const DEFAULT_DURATION: [number, number] = [35, 50];
+
+/** The duration that suits a story of ``seconds``: a window around it, in multiples of 5 s, inside 20-90 s. */
+export function suggestedDuration(seconds: number): [number, number] {
+  const low = Math.max(20, 5 * Math.round((seconds - 8) / 5));
+  const high = Math.min(90, Math.max(low + 5, 5 * Math.round((seconds + 8) / 5)));
+  return [low, Math.min(high, low + 40)];
+}
+
+/** « plus long » / « plus court » when an estimate is more than 20 % outside the duration aimed at. */
+export function durationBadge(seconds: number | undefined, [low, high]: [number, number]): string | null {
+  if (!seconds) return null;
+  if (seconds > high * 1.2) return "plus long que votre durée";
+  if (seconds < low * 0.8) return "plus court que votre durée";
+  return null;
 }
 
 /** Waits for a task to end (themes are a short task) and returns it. */
@@ -28,6 +46,26 @@ export function NewVideoPage() {
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<JobView | null>(null);
   const ask = useConfirm();
+  // The duration aimed at: the usual one from the settings, until the user types or a suggestion adjusts it.
+  const [usual, setUsual] = useState<[number, number]>(DEFAULT_DURATION);
+  const [low, setLow] = useState(String(DEFAULT_DURATION[0]));
+  const [high, setHigh] = useState(String(DEFAULT_DURATION[1]));
+  const [durationNote, setDurationNote] = useState<string | null>(null);
+  // A duration typed by hand is never overwritten by a later click on a suggestion.
+  const typed = useRef(false);
+
+  useEffect(() => {
+    api<{ values?: { project?: { target_duration_seconds?: number[] } } }>("/api/settings/form")
+      .then((form) => {
+        const range = form.values?.project?.target_duration_seconds;
+        if (range && range.length === 2 && !typed.current) {
+          setUsual([range[0], range[1]]);
+          setLow(String(range[0]));
+          setHigh(String(range[1]));
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   // As soon as the new run exists, its page shows the rest of the progress.
   useEffect(() => {
@@ -54,6 +92,24 @@ export function NewVideoPage() {
   const chooseTheme = (t: Theme) => {
     setTopic(t.title ?? "");
     setBrief([t.hook ? `Accroche proposée : ${t.hook}` : "", t.angle ? `Angle : ${t.angle}` : ""].filter(Boolean).join("\n"));
+    setDurationNote(null);
+    if (!typed.current) {
+      if (t.estimated_seconds && durationBadge(t.estimated_seconds, usual)) {
+        const [a, b] = suggestedDuration(t.estimated_seconds);
+        setLow(String(a));
+        setHigh(String(b));
+        setDurationNote(`Durée ajustée à ce sujet (~${t.estimated_seconds} s), modifiable.`);
+      } else {
+        setLow(String(usual[0]));
+        setHigh(String(usual[1]));
+      }
+    }
+  };
+
+  const durationValue = (): [number, number] | null => {
+    const a = Number(low);
+    const b = Number(high);
+    return Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0 ? [a, b] : null;
   };
 
   const suggest = async () => {
@@ -75,7 +131,7 @@ export function NewVideoPage() {
     setError(null);
     try {
       const started = await withConfirmation(ask, "Créer la vidéo", (confirmed) =>
-        api<JobView>("/api/runs", json("POST", { topic, brief, confirmed })),
+        api<JobView>("/api/runs", json("POST", { topic, brief, duration: durationValue(), confirmed })),
       );
       if (started) setJob(started);
     } catch (e) {
@@ -111,6 +167,14 @@ export function NewVideoPage() {
                 <strong>{t.title}</strong>
                 <span className="small">{t.hook}</span>
                 <span className="small muted">{t.angle}</span>
+                {t.estimated_seconds ? (
+                  <span className="small muted">
+                    ~{t.estimated_seconds} s
+                    {durationBadge(t.estimated_seconds, durationValue() ?? usual) ? (
+                      <span className="pill warn">{durationBadge(t.estimated_seconds, durationValue() ?? usual)}</span>
+                    ) : null}
+                  </span>
+                ) : null}
               </button>
             </li>
           ))}
@@ -126,6 +190,40 @@ export function NewVideoPage() {
           Angle / contexte (facultatif)
           <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={3} maxLength={1000} />
         </label>
+        <div className="row">
+          <label>
+            Durée visée : minimum (s)
+            <input
+              type="number"
+              min={20}
+              max={90}
+              value={low}
+              onChange={(e) => {
+                typed.current = true;
+                setDurationNote(null);
+                setLow(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            maximum (s)
+            <input
+              type="number"
+              min={20}
+              max={90}
+              value={high}
+              onChange={(e) => {
+                typed.current = true;
+                setDurationNote(null);
+                setHigh(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+        <p className="small muted">
+          Laissez tel quel pour la durée habituelle ({usual[0]}-{usual[1]} s). De 20 à 90 s, 40 s d'écart au plus.
+        </p>
+        {durationNote ? <p className="small">{durationNote}</p> : null}
         <p className="small muted">Précisez ce qui rend ce fait surprenant ; Claude s'en servira pour écrire le script.</p>
         <div className="actions">
           <button className="primary" disabled={!topic.trim() || !!job} onClick={create}>

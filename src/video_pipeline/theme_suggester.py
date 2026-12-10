@@ -13,6 +13,13 @@ class Theme(BaseModel):
     title: str = Field(description="Titre court et accrocheur.")
     hook: str = Field(description="Phrase d'accroche d'une ligne.")
     angle: str = Field(description="L'angle surprenant, en une phrase.")
+    estimated_seconds: int = Field(
+        default=0,
+        description=(
+            "Durée en secondes qu'il faudrait pour raconter CLAIREMENT cette histoire, toutes les informations "
+            "indispensables dites (entre 20 et 90)."
+        ),
+    )
 
 
 class ThemeList(BaseModel):
@@ -50,7 +57,9 @@ class ThemeSuggester:
             f"Propose {count} thèmes originaux de faits historiques insolites.\n"
             f"Chaque histoire doit avoir UN seul fil et pouvoir se raconter clairement en {low} à {high} secondes "
             "(environ une scène par information, sans épisodes annexes) : évite les affaires à rebondissements "
-            "multiples (procès, commissions, polémiques qui s'enchaînent) qu'il faudrait résumer."
+            "multiples (procès, commissions, polémiques qui s'enchaînent) qu'il faudrait résumer. "
+            "Pour chaque thème, estime honnêtement dans `estimated_seconds` la durée qu'il faudrait pour le raconter "
+            f"clairement : propose des sujets qui s'en approchent ({low} à {high} s)."
         )
         if seed:
             prompt += f"\nInspire-toi de cette direction : {seed}"

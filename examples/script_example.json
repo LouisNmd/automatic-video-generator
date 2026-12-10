@@ -1,4 +1,12 @@
 {
+  "fit": {
+    "needed_seconds": [
+      40,
+      50
+    ],
+    "verdict": "ok",
+    "reason": "Une seule histoire, un seul fil : elle tient dans la durée demandée."
+  },
   "title": "Il a perdu sa couronne par amour 👑",
   "hook": "Un roi pose sa plume.",
   "setting": "England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets",

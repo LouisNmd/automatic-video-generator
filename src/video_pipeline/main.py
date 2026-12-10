@@ -12,7 +12,7 @@ from typing import Any
 from loguru import logger
 
 from . import events
-from .config import Settings, load_settings
+from .config import Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .publishing import PLATFORMS, PostContent, get_publisher
@@ -33,6 +33,17 @@ UNTIL_HELP = (
 )
 
 
+DURATION_HELP = "Durée visée de cette vidéo en secondes, « min-max » (20 à 90 s, 40 s d'écart au plus), ex : 50-70"
+
+
+def _duration(text: str) -> tuple[int, int]:
+    """argparse type for ``--duration``: the French error of :func:`config.parse_duration` is shown as is."""
+    try:
+        return parse_duration(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="video-gen", description="Pipeline de génération de vidéos faceless")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -41,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("topic", help="Sujet du fait historique insolite")
     gen.add_argument("--brief", default="", help="Angle ou contexte à suivre pour le script (facultatif)")
     gen.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
+    gen.add_argument("--duration", default=None, type=_duration, help=DURATION_HELP)
 
     res = sub.add_parser("resume", help="Reprendre un run (après une erreur ou une modification de script.json)")
     res.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -59,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Étape à refaire (motion : écrit le mouvement des scènes, sans image ni clip)",
     )
     reg.add_argument("--model", default=None, help=MODEL_HELP)
+    reg.add_argument("--duration", default=None, type=_duration, help=DURATION_HELP + " Étape script seulement.")
     reg.add_argument(
         "-s",
         "--scene",
@@ -228,7 +241,7 @@ def run_command(
         raise RuntimeError(FFMPEG_HELP)
     pipeline = Pipeline(settings, on_event=on_event)
     if args.command == "generate":
-        return pipeline.generate_assets(args.topic, until=args.until, brief=args.brief)
+        return pipeline.generate_assets(args.topic, until=args.until, brief=args.brief, duration=args.duration)
     if args.command == "resume":
         return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck, until=args.until)
     if args.command == "validate":
@@ -253,12 +266,15 @@ def run_command(
             raise ValueError("--force, --hint et --propose ne s'appliquent qu'à l'étape motion")
         if args.step == "script" and args.scenes:
             raise ValueError("--scene ne s'applique pas à l'étape script (elle est toujours refaite en entier)")
+        if args.duration and args.step != "script":
+            raise ValueError("--duration ne s'applique qu'à l'étape script")
         if args.model and args.step != "clips":
             raise ValueError("--model ne s'applique qu'à l'étape clips")
         return pipeline.resume(
             args.run_dir,
             force={args.step: set(args.scenes) if args.scenes else None},
             clip_model=args.model,
+            duration=args.duration,
         )
     if args.command == "animate":
         return pipeline.animate(

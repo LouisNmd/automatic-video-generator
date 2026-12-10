@@ -213,3 +213,67 @@ test("« Relire » asks for the cost, then starts the reading only once confirme
   await userEvent.click(await screen.findByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
   await waitFor(() => expect(bodies).toEqual([{ confirmed: false }, { confirmed: true }]));
 });
+
+const fit = (verdict: string) => ({
+  needed_seconds: [68, 82],
+  verdict,
+  reason: "Trois affaires s'enchaînent.",
+  suggested: [70, 80],
+});
+
+test("a script that fits shows one discreet line and no warning box", async () => {
+  current = detail("to_validate", { fit: fit("ok") } as Partial<RunDetail>);
+  open();
+  const box = await screen.findByLabelText("Durée du script");
+  expect(box.textContent).toContain("Durée visée 35-50 s");
+  expect(box.textContent).toContain("script ~42 s");
+  expect(within(box).queryByRole("button")).toBeNull();
+});
+
+test("a subject too long for the duration warns, suggests another one, and keeps the script on request", async () => {
+  current = detail("to_validate", { fit: fit("too_long") } as Partial<RunDetail>);
+  open();
+  const box = await screen.findByLabelText("Durée du script");
+  expect(box.textContent).toContain("70-80 s");
+  expect(box.textContent).toContain("Trois affaires s'enchaînent.");
+  expect(within(box).getByRole("button", { name: "Réécrire en 70-80 s" })).toBeTruthy();
+  await userEvent.click(within(box).getByRole("button", { name: "Garder ce script" }));
+  expect(within(screen.getByLabelText("Durée du script")).queryByRole("button")).toBeNull();
+});
+
+test("a script more than 15 % off the duration is flagged even without a judgement", async () => {
+  current = detail("to_validate", {
+    script_check: { valid: true, problems: [], duration: 100, duration_off: "too_long" },
+  } as Partial<RunDetail>);
+  open();
+  const box = await screen.findByLabelText("Durée du script");
+  expect(box.textContent).toContain("plus long que la durée visée");
+});
+
+test("« Réécrire en X s » asks for the plan, then starts the rewrite with the duration", async () => {
+  current = detail("to_validate", { fit: fit("too_long") } as Partial<RunDetail>);
+  const bodies: Record<string, unknown>[] = [];
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(url), "http://localhost").pathname;
+    if (path.endsWith("/jobs") && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      bodies.push(body);
+      if (!body.confirmed) {
+        return new Response(
+          JSON.stringify({ detail: "x", plan: { action: "regenerate script", items: [], usd_low: 0.1, usd_high: 0.1, notes: ["Durée 70-80 s : environ 21 scènes"], paid: true } }),
+          { status: 409 },
+        );
+      }
+      return new Response(JSON.stringify({ id: "j1", status: "running", events: [], command: [], label: "Nouveau script" }), { status: 200 });
+    }
+    return base(url, init);
+  }) as typeof fetch;
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Réécrire en 70-80 s" }));
+  expect(await screen.findByText(/Durée 70-80 s : environ 21 scènes/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
+  await waitFor(() => expect(bodies).toHaveLength(2));
+  expect(bodies[0]).toMatchObject({ action: "regenerate", step: "script", duration: [70, 80], confirmed: false });
+  expect(bodies[1]).toMatchObject({ confirmed: true });
+});

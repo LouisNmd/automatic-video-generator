@@ -23,7 +23,7 @@ from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .clip_models import ClipModel, get_model
 from .clips import ClipGenerator
-from .config import Settings, data_path
+from .config import Settings, check_duration, data_path
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .review import clips_estimate, validation_checklist
@@ -95,22 +95,32 @@ class Pipeline:
 
     # ------------------------------------------------------------------ commands
 
-    def generate_assets(self, topic: str, until: str | None = None, brief: str = "") -> Path:
+    def generate_assets(
+        self,
+        topic: str,
+        until: str | None = None,
+        brief: str = "",
+        duration: tuple[int, int] | None = None,
+    ) -> Path:
         """Create a run for ``topic``, generate its assets, then pause for validation.
 
         Args:
             until: stop after this stage (see :data:`validation.UNTIL_STAGES`); None = everything up to the pause.
+            duration: duration of this video [min, max] in seconds (20-90), kept in the manifest; None = the
+                settings' one.
             brief: angle or context to follow, kept in the manifest and used at every script (re)generation. The
                 run folder is named from ``topic`` only.
 
         Raises:
-            ValueError: if ``brief`` is too long.
+            ValueError: if ``brief`` is too long or ``duration`` is outside the allowed bounds.
         """
         brief = rs.check_brief(brief)
+        if duration is not None:
+            duration = check_duration(*duration)
         with events.listening(self.on_event):
             run_dir = create_run_directory(self.settings.output_dir, topic)
             with run_lock(run_dir, "generate"):
-                RunState(topic=topic, brief=brief).save(run_dir)
+                RunState(topic=topic, brief=brief, target_duration=duration).save(run_dir)
                 events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
                 self.resume(run_dir, until=until)
@@ -123,6 +133,7 @@ class Pipeline:
         accept_factcheck: bool = False,
         clip_model: str | None = None,
         until: str | None = None,
+        duration: tuple[int, int] | None = None,
     ) -> Path:
         """Bring every asset of ``run_dir`` up to date, then pause for validation.
 
@@ -132,11 +143,21 @@ class Pipeline:
             clip_model: animation model for the clips made by this call (the default one when None).
             until: stop right after this validation stage (``script``, ``factcheck``, ``voice``, ``cast``,
                 ``keyframes``). Nothing after it is computed nor paid for. The app validates one stage at a time.
+            duration: new duration of this video [min, max] (20-90 s), stored in the manifest; only with a script
+                that is written again (``force`` has ``script``).
         """
         if until is not None and until not in validation.UNTIL_STAGES:
             raise ValueError(f"--until attend une étape parmi : {', '.join(validation.UNTIL_STAGES)}")
         run_dir = run_dir.resolve()
+        if duration is not None:
+            duration = check_duration(*duration)
+            if "script" not in (force or {}):
+                raise ValueError("Une nouvelle durée ne s'applique qu'à un script réécrit (étape script).")
         with events.listening(self.on_event), run_lock(run_dir, "resume"):
+            if duration is not None:
+                state = RunState.load(run_dir)
+                state.target_duration = duration
+                state.save(run_dir)
             return self._resume(run_dir, force or {}, accept_factcheck, get_model(self.settings, clip_model), until)
 
     def _resume(
@@ -455,6 +476,11 @@ class Pipeline:
 
     # --------------------------------------------------------------------- steps
 
+    @staticmethod
+    def _own_duration(state: RunState) -> dict[str, Any]:
+        """``duration=`` for the generator, only when the video has its own (the settings' one otherwise)."""
+        return {} if state.target_duration is None else {"duration": state.target_duration}
+
     def _step_script(self, run_dir: Path, state: RunState, force: bool) -> dict[str, Any]:
         path = run_dir / rs.SCRIPT
         if path.exists() and not force:
@@ -466,7 +492,7 @@ class Pipeline:
             run_dir,
             state,
             "script",
-            lambda: self.script_gen.generate(state.topic, path, brief=state.brief),
+            lambda: self.script_gen.generate(state.topic, path, brief=state.brief, **self._own_duration(state)),
             lambda script: f"{len(script['scenes'])} scènes",
         )
 

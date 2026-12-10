@@ -41,11 +41,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import __version__
 from .. import costs as costing
-from ..config import Settings, resource_path
+from ..config import Settings, check_duration, resource_path
 from ..motion_writer import MAX_HINT_CHARS
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, check_brief
+from ..run_state import settings_of_run as rs_settings
 from ..validation import (
     LABELS,
     MANUAL_START,
@@ -142,6 +143,8 @@ class Health(BaseModel):
 
 class NewVideo(BaseModel):
     topic: str
+    #: Duration aimed at [min, max] in seconds (20-90); None = the settings' one.
+    duration: list[int] | None = None
     #: Angle or context for the script (optional).
     brief: str = ""
     confirmed: bool = False
@@ -159,6 +162,8 @@ class RunAction(BaseModel):
     step: Literal["script", "factcheck", "voice", "visuals", "captions", "clips"] | None = None
     scenes: list[int] | None = None
     accept_factcheck: bool = False
+    #: New duration [min, max] of a rewritten script (step script only); kept in the video's manifest.
+    duration: list[int] | None = None
     #: Animation model of the clips (``clip_models``); None = the default one. Only for animate and clips.
     model: str | None = None
     confirmed: bool = False
@@ -348,15 +353,32 @@ def action_label(body: RunAction) -> str:
     return label + (" en maintenant le texte" if body.accept_factcheck else "")
 
 
+def _checked_duration(duration: list[int] | None) -> tuple[int, int] | None:
+    """A duration of the request, checked with the bounds of the engine (422 with its French message)."""
+    if duration is None:
+        return None
+    if len(duration) != 2:
+        raise HTTPException(422, "La durée visée se donne en deux nombres : minimum et maximum, en secondes.")
+    try:
+        return check_duration(duration[0], duration[1])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
 def action_args(body: RunAction, run_dir: Path) -> list[str]:
     if body.model and not (body.action == "animate" or (body.action == "regenerate" and body.step == "clips")):
         raise HTTPException(422, "Le modèle d'animation ne s'applique qu'aux clips")
+    duration = _checked_duration(body.duration)
+    if duration is not None and not (body.action == "regenerate" and body.step == "script"):
+        raise HTTPException(422, "Une durée ne s'applique qu'à un nouveau script")
     if body.action == "regenerate":
         if body.step is None:
             raise HTTPException(422, "Indiquez l'étape à refaire")
         if body.step == "script" and body.scenes:
             raise HTTPException(422, "Le script est toujours refait en entier")
         args = ["regenerate", str(run_dir), body.step]
+        if duration is not None:
+            args += ["--duration", f"{duration[0]}-{duration[1]}"]
         for scene in sorted(set(body.scenes or [])):
             args += ["--scene", str(scene)]
         return args + (["--model", body.model] if body.model else [])
@@ -614,12 +636,15 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             brief = check_brief(body.brief)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+        duration = _checked_duration(body.duration)
         require_workdir()
         plan = plan_new_video(_settings())
         if plan.paid and not body.confirmed:
             return _needs_confirmation(plan)
         # Only the script now: the other stages are validated one by one in the run page.
         args = ["generate", topic, "--until", "script"]
+        if duration is not None and list(duration) != list(_settings().project.target_duration_seconds):
+            args += ["--duration", f"{duration[0]}-{duration[1]}"]
         if brief:
             args += ["--brief", brief]
         return _start(args, f"Nouvelle vidéo : {topic}")
@@ -658,8 +683,9 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _run(run)
         _busy(run, run_dir)
         settings = _settings()
+        duration = _checked_duration(body.duration)
         try:
-            plan = plan_run(run_dir, settings, body.action, body.step, body.scenes, body.model)
+            plan = plan_run(run_dir, settings, body.action, body.step, body.scenes, body.model, duration)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if any(item.step == "clips" for item in plan.items):
@@ -839,12 +865,12 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raw = editing.apply_patch(editing.read_script(_run(run)), patch)
         except ValueError as e:
             return editing.ScriptCheck(valid=False, error=str(e))
-        return editing.check_script(raw, _settings())
+        return editing.check_script(raw, rs_settings(_run(run), _settings()))
 
     @app.put("/api/runs/{run}/script", response_model=ScriptSaved)
     def save_script(run: str, patch: editing.ScriptPatch) -> ScriptSaved:
         run_dir = _editable(run)
-        settings = _settings()
+        settings = rs_settings(run_dir, _settings())
         try:
             raw = editing.apply_patch(editing.read_script(run_dir), patch)
         except ValueError as e:
@@ -871,7 +897,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         from ..run_state import FACTCHECK
 
         run_dir = _editable(run)
-        settings = _settings()
+        settings = rs_settings(run_dir, _settings())
         try:
             report = FactCheckReport.load(run_dir / FACTCHECK)
         except (OSError, ValueError) as e:

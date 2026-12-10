@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Durée par vidéo et sujet qui ne tient pas dans la durée** (#81) : la durée visée reste un réglage par défaut (35-50 s), mais une vidéo peut avoir la sienne (20 à 90 s, 40 s d'écart au plus) : champ « Durée visée » de Nouvelle vidéo, `--duration 50-70` en CLI ; le nombre de scènes suit alors la durée. Les suggestions de thèmes donnent une durée estimée (« ~45 s ») et un badge quand elle sort de la durée voulue de plus de 20 %. Le script juge d'abord si le sujet tient (`fit`) ; à l'étape Script, un encadré « Durée » avertit et propose « Réécrire en 70-80 s » (coût, scènes et images annoncés avant) ou « Garder ce script ». Un script à plus de 15 % hors durée est signalé fortement.
 - **Script compréhensible à la première écoute** (#80) : le prompt gagne une section « Clarté », prioritaire sur le rythme, et le script porte un plan `essentials` (4 à 7 informations que le spectateur doit comprendre, avec leurs scènes). Un lecteur qui ne connaît pas le sujet relit ensuite les seuls textes lus (qui est « elle » ? quel lien manque ? quel mot est inconnu ?), une réécriture ciblée est faite au plus une fois, puis le script est relu. À l'étape Script, une boîte « Relecture » montre le résumé et les points reliés aux scènes, avec un bouton « Relire » (≈ 0,02 $, coût confirmé) ; les remarques ne bloquent jamais la validation. Réglages `review.*`, commande `video-gen review`, script d'évaluation `scripts/eval_scripts.py`, suggestions de thèmes à fil unique.
 
 ## 0.4.3 — décembre 2026

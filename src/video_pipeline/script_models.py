@@ -17,7 +17,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
-from .config import Settings
+from .config import Settings, with_duration
 
 #: Story beats, in order. Every scene belongs to one; the video goes through them in this order.
 Beat = Literal["hook", "context", "stakes", "turn", "payoff"]
@@ -127,7 +127,31 @@ class Essential(BaseModel):
 ESSENTIALS_COUNT = (4, 7)
 
 
+class DurationFit(BaseModel):
+    """Claude's honest judgement: does this subject fit in the duration asked? (written before the script)."""
+
+    needed_seconds: tuple[int, int] = Field(
+        description=(
+            "Durée qu'il faut pour raconter CLAIREMENT cette histoire, toutes les informations indispensables dites."
+        )
+    )
+    verdict: Literal["ok", "too_long", "too_short"] = Field(description="Ce sujet par rapport à la durée demandée.")
+    reason: str = Field(description="En une phrase, en français : pourquoi.")
+
+
+#: A script this far (fraction) outside the duration asked is flagged strongly in the app.
+DURATION_TOLERANCE = 0.15
+
+
 class Script(BaseModel):
+    # First on purpose: the model judges the subject before it writes anything (and before ``essentials``).
+    fit: DurationFit | None = Field(
+        default=None,
+        description=(
+            "Jugement honnête : ce sujet tient-il dans la durée demandée ? Si le sujet est trop riche, écris quand "
+            "même le meilleur script DANS la durée demandée, avec un seul fil, et dis-le ici."
+        ),
+    )
     title: str = Field(description="Titre court et émotionnel, terminé par un seul emoji (ex : 'Il a tout quitté 😨').")
     hook: str = Field(description="Phrase d'accroche très courte, reprise au début de la première scène.")
     setting: str = Field(
@@ -180,13 +204,33 @@ def first_sentence(text: str) -> str:
     return re.split(r"[.!?…]", text.strip(), maxsplit=1)[0]
 
 
-def validate_script(script: Script, settings: Settings, *, require_motion: bool = False) -> list[str]:
+def duration_offset(script: Script, settings: Settings) -> Literal["too_long", "too_short"] | None:
+    """``too_long`` / ``too_short`` when the script is more than 15 % outside the duration aimed at."""
+    low, high = settings.project.target_duration_seconds
+    duration = estimated_duration(script, settings)
+    if duration > high * (1 + DURATION_TOLERANCE):
+        return "too_long"
+    if duration < low * (1 - DURATION_TOLERANCE):
+        return "too_short"
+    return None
+
+
+def validate_script(
+    script: Script,
+    settings: Settings,
+    *,
+    require_motion: bool = False,
+    duration: tuple[int, int] | None = None,
+) -> list[str]:
     """Return the list of problems (in French), empty when the script is fine.
+
+    ``duration``: the duration of the video when it has its own (else the settings' one).
 
     ``require_motion`` is set for a script just written by Claude: scripts of the previous format have no
     motion, and the editor must keep accepting them.
     """
     problems: list[str] = []
+    settings = with_duration(settings, duration)  # a video with its own duration: its scene count follows
     project = settings.project
     low, high = project.target_duration_seconds
     min_scenes, max_scenes = project.scene_count
@@ -194,11 +238,11 @@ def validate_script(script: Script, settings: Settings, *, require_motion: bool 
     if not min_scenes <= len(script.scenes) <= max_scenes:
         problems.append(f"{len(script.scenes)} scènes au lieu de {min_scenes} à {max_scenes}")
 
-    duration = estimated_duration(script, settings)
-    if not low <= duration <= high:
+    spoken = estimated_duration(script, settings)
+    if not low <= spoken <= high:
         target_words = (round(low * project.words_per_second), round(high * project.words_per_second))
         problems.append(
-            f"{word_count(script)} mots au total, soit ~{duration:.0f}s de voix-off ; "
+            f"{word_count(script)} mots au total, soit ~{spoken:.0f}s de voix-off ; "
             f"il en faut entre {target_words[0]} et {target_words[1]} pour {low}-{high}s"
         )
 
