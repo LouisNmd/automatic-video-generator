@@ -22,6 +22,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from . import run_state as rs
+from .clips import ClipsIndex
 from .config import Settings
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .run_state import STAGES, RunState, Validation
@@ -85,6 +86,11 @@ def next_stage(stage: str) -> str | None:
     return STAGES[index + 1] if index + 1 < len(STAGES) else None
 
 
+#: Stages that « Valider et continuer » never starts: they need choices before anything is paid (the scenes
+#: to animate and the model), so they only start from their own « run » route, after a confirmation.
+MANUAL_START = frozenset({"clips"})
+
+
 def job_args(stage: str, run_dir: Path) -> list[str] | None:
     """Arguments of the engine command that makes ``stage`` (None: nothing to run, e.g. publication)."""
     if stage in UNTIL_STAGES:
@@ -127,6 +133,17 @@ def _ran(run_dir: Path, step: str) -> bool:
         return RunState.load(run_dir).steps[step].status == "done"
     except (OSError, ValueError, KeyError):
         return False
+
+
+def _selection_made(run_dir: Path) -> bool:
+    """True when every scene chosen for animation has its clip (an empty selection has nothing to make)."""
+    try:
+        index = ClipsIndex.model_validate_json((run_dir / rs.CLIPS_DIR / "index.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True  # unreadable index: the fingerprint changes anyway, do not hide the stage
+    return all(
+        index.scenes.get(str(i)) is not None and index.scenes[str(i)].status != "pending" for i in index.selected or []
+    )
 
 
 def _sha(path: Path) -> str:
@@ -186,7 +203,11 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
         if not settings.clips.enabled:
             return _digest("désactivés") if _ran(run_dir, "clips") else None
         index = run_dir / rs.CLIPS_DIR / "index.json"
-        return _sha(index) if index.exists() else None
+        if not index.exists():
+            return None
+        if not _selection_made(run_dir):
+            return None  # a chosen scene has no clip yet: the animation is still to do
+        return _sha(index)
     if stage == "assemble":
         final = run_dir / rs.FINAL
         if not final.exists():

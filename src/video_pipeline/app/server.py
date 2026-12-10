@@ -45,9 +45,10 @@ from ..config import Settings, resource_path
 from ..motion_writer import MAX_HINT_CHARS
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
-from ..run_state import check_brief
+from ..run_state import CLIPS_DIR, check_brief
 from ..validation import (
     LABELS,
+    MANUAL_START,
     VALIDATABLE,
     StageState,
     job_args,
@@ -429,6 +430,20 @@ def validation_messages(error: ValidationError) -> list[str]:
 # ----------------------------------------------------------------------------- app
 
 
+def _start_with_no_scene_chosen(run_dir: Path) -> None:
+    """Once the key frames are validated, the app starts the animation with no scene chosen.
+
+    The engine's rule stays ``None`` = every scene (CLI, agents); only the app writes the explicit empty list,
+    so that nothing is animated, and paid, before the user ticked the scenes. A choice already made is kept.
+    """
+    from ..clips import ClipGenerator
+
+    clips = run_dir / CLIPS_DIR
+    if ClipGenerator.selection(clips) is None:
+        count = len(editing.read_script(run_dir).get("scenes") or [])
+        ClipGenerator.set_selection(clips, [], count)
+
+
 def create_app(ctx: AppContext | None = None) -> FastAPI:
     ctx = ctx or AppContext()
     app = FastAPI(title="Video Generator", version=__version__, docs_url=None, redoc_url=None)
@@ -695,6 +710,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         _busy(run, run_dir)
         settings = _settings()
         following = next_stage(stage) if body.continue_ else None
+        if following in MANUAL_START:
+            following = None  # never started from here: the stage needs choices before it can be paid
         if following is not None and job_args(following, run_dir) is not None:
             if following == "clips":
                 _check_clip_key(settings, body.model)
@@ -707,6 +724,9 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         try:
             with run_lock(run_dir, "validate"):
                 states = validate_stage(run_dir, settings, stage, body.accept_factcheck)
+                if stage == "keyframes":
+                    _start_with_no_scene_chosen(run_dir)
+                    states = stage_states(run_dir, settings)
         except (ValueError, RunLockedError) as e:
             raise HTTPException(409, str(e)) from e
         job = None
@@ -727,6 +747,12 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             if states[earlier].status != "validated":
                 raise HTTPException(409, f"Validez d'abord « {LABELS[earlier]} ».")
         if stage == "clips":
+            from ..clips import ClipGenerator
+
+            if ClipGenerator.selection(run_dir / CLIPS_DIR) == []:
+                raise HTTPException(
+                    422, "Aucune scène à animer : cochez au moins une scène, ou validez l'étape sans animation."
+                )
             _check_clip_key(settings, body.model)
         try:
             plan = plan_stage(run_dir, settings, stage, body.model)
@@ -879,7 +905,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def set_clip_selection(run: str, body: ClipSelection) -> Plan:
         """Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost."""
         from ..clips import ClipGenerator
-        from ..run_state import CLIPS_DIR
 
         run_dir = _editable(run)
         try:
