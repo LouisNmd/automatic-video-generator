@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.4.2 — décembre 2026
 
 - **Corriger sur place une scène contestée** (#74) : à l'étape Vérification, une scène dont une affirmation est fausse, douteuse ou non vérifiée se corrige dans la carte (texte lu et affirmations, avec « Reprendre la correction »), sans repasser par la vue « Textes ». Le script reste validé ; la vérification ne refait que les scènes modifiées (verdicts et sources des autres conservés, sources fusionnées et renumérotées) avec un coût proportionnel, confirmé avant envoi. « Revérifier les scènes modifiées (N) » les relance ; `regenerate … factcheck` refait toujours tout.
 
