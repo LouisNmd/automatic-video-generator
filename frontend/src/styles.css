@@ -251,3 +251,7 @@ textarea.invalid { border-color: var(--err); }
 .script-scene .spoken { font-size: 1.15rem; line-height: 1.45; margin: 0.25rem 0; }
 .script-scene .claims { margin: 0.25rem 0 0.25rem 1.1rem; }
 .shot-plan summary { cursor: pointer; }
+.claim-scene h4 { margin: 0.8rem 0 0.2rem; }
+.fix-editor { border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; margin: 0.4rem 0; }
+.fix-editor textarea, .fix-editor input { width: 100%; box-sizing: border-box; }
+.fix-claim { display: flex; gap: 0.4rem; margin: 0.25rem 0; }

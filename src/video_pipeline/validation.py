@@ -23,7 +23,7 @@ from pydantic import BaseModel
 
 from . import run_state as rs
 from .config import Settings
-from .fact_checker import FactCheckReport, script_hash
+from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
 from .voice_generator import TAKE_DATA, VoiceGenerator, compose_take
@@ -196,13 +196,25 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     return None  # publish: no output of its own
 
 
+def _scenes_modified(scenes: list[int]) -> str:
+    """« scène 3 modifiée », « scènes 3 et 5 modifiées », « scènes 1, 3 et 5 modifiées »."""
+    names = [str(i + 1) for i in scenes]  # shown 1-based, like the rest of the app
+    if len(names) == 1:
+        return f"scène {names[0]} modifiée"
+    return f"scènes {', '.join(names[:-1])} et {names[-1]} modifiées"
+
+
 def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dict[str, str]:
     """Stages the engine's cache rules would redo now (French reason), without calling any API."""
     reasons: dict[str, str] = {}
     if settings.factcheck.enabled:
         report = _report(run_dir)
         if report is None or report.script_hash != script_hash(raw):
-            reasons["factcheck"] = "le texte ou une affirmation a changé : à vérifier de nouveau"
+            changed = changed_scenes(raw, report) if report is not None and report.scene_hashes else []
+            if changed and len(changed) < len(raw.get("scenes", [])):
+                reasons["factcheck"] = f"{_scenes_modified(changed)} : à revérifier"
+            else:
+                reasons["factcheck"] = "le texte ou une affirmation a changé : à vérifier de nouveau"
     texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
     if settings.use_elevenlabs and settings.elevenlabs_api_key and texts:
         generator = VoiceGenerator(settings)
@@ -328,4 +340,24 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
         inputs={dep: fps[dep] or "" for dep in DEPENDS.get(stage, ())},
     )
     run.save(run_dir)
+    return stage_states(run_dir, settings)
+
+
+def revalidate_after_edit(run_dir: Path, settings: Settings, stage: str) -> list[StageState]:
+    """Record ``stage`` as validated again, with its current fingerprint, if it was validated before the edit.
+
+    Reserved to the fact-check fix (a correction made from the Vérification stage must not send the user
+    back to validate the script again): none of the checks of :func:`validate_stage` apply, because the
+    user is validating the very text they just wrote. A stage that was not validated stays as it is.
+    """
+    if stage not in VALIDATABLE:
+        raise ValueError(f"Étape inconnue : {stage}")
+    run = RunState.load(run_dir)
+    if stage in run.validations:
+        fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
+        run.validations[stage] = Validation(
+            fingerprint=fps[stage] or "",
+            inputs={dep: fps[dep] or "" for dep in DEPENDS.get(stage, ())},
+        )
+        run.save(run_dir)
     return stage_states(run_dir, settings)

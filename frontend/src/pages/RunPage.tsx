@@ -4,6 +4,7 @@ import {
   json,
   mediaUrl,
   type ClipModelView,
+  type FactcheckFixed,
   type JobView,
   type Plan,
   type RunDetail,
@@ -13,6 +14,7 @@ import {
   type StageState,
 } from "../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../components/Confirm";
+import { FactcheckPanel } from "../components/FactcheckPanel";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { PublishDialog } from "../components/PublishDialog";
@@ -322,6 +324,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const seek = useRef<((t: number) => void) | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saved, setSaved] = useState<ScriptSaved | null>(null);
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
@@ -583,6 +586,11 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
     }
   };
 
+  const onFactcheckFixed = (result: FactcheckFixed) => {
+    setNotice((result.warnings ?? []).join(" ") || null);
+    load();
+  };
+
   const onSaved = (result: ScriptSaved) => {
     setSaved(result);
     load();
@@ -707,6 +715,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         </p>
               </details>
         {actionError ? <p className="error small">{actionError}</p> : null}
+        {notice ? <p className="warn small">{notice}</p> : null}
         <SavedNotice saved={saved} />
       </section>
 
@@ -798,22 +807,14 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             <p className="small warn">Affirmations fausses maintenues par vous (--accept-factcheck).</p>
           ) : null}
           {detail.factcheck.outdated ? <p className="small muted">Le script a changé depuis : la vérification sera refaite au prochain « Reprendre ».</p> : null}
-          <ul className="claims">
-            {detail.factcheck.checks.map((c, i) => (
-              <li key={i} className={`claim claim-${c.verdict}`}>
-                <span className="pill">{c.verdict_label}</span> <strong>Scène {c.scene}</strong> : {c.claim}
-                <div className="small">{c.explanation}</div>
-                {c.correction ? <div className="small">Correction proposée : {c.correction}</div> : null}
-                {(c.sources ?? []).map((s) => (
-                  <div key={s.url} className="small">
-                    <a href={s.url} target="_blank" rel="noreferrer">
-                      {s.title}
-                    </a>
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <FactcheckPanel
+            run={detail.id}
+            detail={detail}
+            busy={busy}
+            beforeSave={guardEdit("factcheck")}
+            saved={onFactcheckFixed}
+            recheck={() => void runStage("factcheck")}
+          />
         </section>
       ) : null}
 

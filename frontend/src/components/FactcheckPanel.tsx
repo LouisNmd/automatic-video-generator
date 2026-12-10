@@ -1,0 +1,185 @@
+import { useState } from "react";
+import { api, json, type FactcheckFixed, type RunDetail } from "../api/client";
+import { formatUsd } from "../format";
+import { spokenWords } from "./Editors";
+
+interface Props {
+  run: string;
+  detail: RunDetail;
+  /** Another task is running on this run: nothing can be edited. */
+  busy: boolean;
+  /** Asked before saving (the page warns when stages after the check are validated); false cancels. */
+  beforeSave: () => Promise<boolean>;
+  /** After a save: the page reloads the run and shows the warnings. */
+  saved: (result: FactcheckFixed) => void;
+  /** Starts the check of the modified scenes (paid: the page asks for the confirmation). */
+  recheck: () => void;
+}
+
+/** One contested scene: its text and claims, corrected in place, without leaving the Vérification stage. */
+function SceneFix({
+  run,
+  index,
+  detail,
+  proposals,
+  beforeSave,
+  saved,
+  onClose,
+}: {
+  run: string;
+  index: number;
+  detail: RunDetail;
+  proposals: { claim: string; correction: string }[];
+  beforeSave: () => Promise<boolean>;
+  saved: (result: FactcheckFixed) => void;
+  onClose: () => void;
+}) {
+  const scene = (detail.scenes ?? []).find((s) => s.index === index);
+  const [text, setText] = useState(scene?.text ?? "");
+  const [claims, setClaims] = useState<string[]>(
+    (scene?.claims ?? []).length ? [...(scene?.claims ?? [])] : [scene?.text ?? ""],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const limit = index === 0 ? detail.max_hook_words : detail.max_scene_words;
+  const words = spokenWords(text).length;
+
+  const save = async () => {
+    setError(null);
+    if (!(await beforeSave())) return;
+    setWorking(true);
+    try {
+      const result = await api<FactcheckFixed>(
+        `/api/runs/${encodeURIComponent(run)}/scenes/${index}/factcheck-fix`,
+        json("PUT", { text, claims: claims.map((c) => c.trim()).filter(Boolean) }),
+      );
+      saved(result);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <div className="fix-editor">
+      <label>
+        Texte dit à voix haute
+        <textarea aria-label={`Texte de la scène ${index + 1}`} value={text} rows={3} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <p className={`small ${limit && words > limit ? "warn" : "muted"}`}>
+        {words} mot{words > 1 ? "s" : ""}
+        {limit ? ` (${limit} au plus)` : ""}
+      </p>
+      <p className="small">Affirmations à vérifier (5 au plus) :</p>
+      {claims.map((claim, i) => (
+        <div key={i} className="fix-claim">
+          <input
+            aria-label={`Affirmation ${i + 1} de la scène ${index + 1}`}
+            value={claim}
+            onChange={(e) => setClaims(claims.map((c, j) => (j === i ? e.target.value : c)))}
+          />
+          <button type="button" aria-label={`Retirer l'affirmation ${i + 1}`} onClick={() => setClaims(claims.filter((_, j) => j !== i))}>
+            Retirer
+          </button>
+        </div>
+      ))}
+      <div className="row">
+        <button type="button" disabled={claims.length >= 5} onClick={() => setClaims([...claims, ""])}>
+          Ajouter une affirmation
+        </button>
+        {proposals.map(({ claim, correction }) => (
+          <button
+            key={claim}
+            type="button"
+            aria-label={`Reprendre la correction : ${claim}`}
+            onClick={() => setClaims([...claims.filter((c) => c.trim()), correction])}
+          >
+            Reprendre la correction
+          </button>
+        ))}
+      </div>
+      {error ? <p className="error small">{error}</p> : null}
+      <div className="row">
+        <button className="primary" disabled={working || !text.trim()} onClick={() => void save()}>
+          Enregistrer
+        </button>
+        <button disabled={working} onClick={onClose}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The fact-check of a run, grouped by scene, with the small editor of the contested scenes. */
+export function FactcheckPanel({ run, detail, busy, beforeSave, saved, recheck }: Props) {
+  const fc = detail.factcheck;
+  const [open, setOpen] = useState<number | null>(null);
+  if (!fc) return null;
+  const editable = new Set(fc.editable_scenes ?? []);
+  const changed = new Set(fc.changed_scenes ?? []);
+  const scenes = [...new Set(fc.checks.map((c) => c.scene))].sort((a, b) => a - b);
+
+  return (
+    <>
+      {changed.size ? (
+        <p>
+          <button className="primary" disabled={busy} onClick={recheck}>
+            Revérifier les scènes modifiées ({changed.size})
+            {fc.recheck_usd ? ` · ~${formatUsd(fc.recheck_usd)}` : ""}
+          </button>
+        </p>
+      ) : null}
+      {scenes.map((scene) => {
+        const checks = fc.checks.filter((c) => c.scene === scene);
+        return (
+          <div key={scene} className="claim-scene">
+            <h4>
+              Scène {scene + 1}{" "}
+              {changed.has(scene) ? <span className="pill pill-busy">modifiée, à revérifier</span> : null}
+            </h4>
+            {editable.has(scene) && open !== scene ? (
+              <p className="small">
+                {(detail.scenes ?? []).find((s) => s.index === scene)?.text}{" "}
+                <button disabled={busy} onClick={() => setOpen(scene)}>
+                  Corriger cette scène
+                </button>
+              </p>
+            ) : null}
+            {open === scene ? (
+              <SceneFix
+                run={run}
+                index={scene}
+                detail={detail}
+                proposals={checks
+                  .filter((c) => c.verdict !== "confirmed" && c.correction)
+                  .map((c) => ({ claim: c.claim, correction: c.correction ?? "" }))}
+                beforeSave={beforeSave}
+                saved={saved}
+                onClose={() => setOpen(null)}
+              />
+            ) : null}
+            <ul className="claims">
+              {checks.map((c, i) => (
+                <li key={i} className={`claim claim-${c.verdict}`}>
+                  <span className="pill">{c.verdict_label}</span> {c.claim}
+                  <div className="small">{c.explanation}</div>
+                  {c.correction ? <div className="small">Correction proposée : {c.correction}</div> : null}
+                  {(c.sources ?? []).map((s) => (
+                    <div key={s.url} className="small">
+                      <a href={s.url} target="_blank" rel="noreferrer">
+                        {s.title}
+                      </a>
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </>
+  );
+}

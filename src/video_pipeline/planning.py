@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, computed_field
 from . import costs
 from . import run_state as rs
 from .config import Settings
-from .fact_checker import script_hash
+from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
 from .script_models import MAX_CAST
 from .visuals import KeyframeGenerator, load_script, scene_image
@@ -72,6 +72,27 @@ def _load(path: Path) -> Any:
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
     except (OSError, ValueError):
         return None
+
+
+def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: Any, full: bool) -> None:
+    """The fact-check line: only the scenes changed since the last check are searched again (not when forced)."""
+    total = len(raw.get("scenes", [])) or 1
+    previous: FactCheckReport | None = None
+    if not full and isinstance(report, dict):
+        try:
+            previous = FactCheckReport.model_validate(report)
+        except ValueError:
+            previous = None
+    count = total if previous is None or not previous.scene_hashes else len(changed_scenes(raw, previous))
+    estimate = costs.estimate_claude(settings, "factcheck")
+    label = "Vérification des faits (Claude + recherche web)"
+    if count < total:
+        share = count / total
+        estimate = estimate.model_copy(
+            update={"usd_low": round(estimate.usd_low * share, 4), "usd_high": round(estimate.usd_high * share, 4)}
+        )
+        label += f" : {count} scène(s) sur {total}"
+    plan.add("factcheck", label, estimate, count=count)
 
 
 def plan_new_video(settings: Settings) -> Plan:
@@ -148,11 +169,7 @@ def plan_run(
         report = _load(run_dir / rs.FACTCHECK)
         stale = not isinstance(report, dict) or report.get("script_hash") != script_hash(raw)
         if "factcheck" in force or stale:
-            plan.add(
-                "factcheck",
-                "Vérification des faits (Claude + recherche web)",
-                costs.estimate_claude(settings, "factcheck"),
-            )
+            _add_factcheck(plan, settings, raw, report, full="factcheck" in force)
 
     # Voice: one take, redone entirely when anything changed.
     voice_changes = "voice" in force
