@@ -312,6 +312,9 @@ class CaptionsConfig(BaseModel):
     fonts_dir: str = "assets/fonts"
     highlight_color: str = "&H00FFFF&"
     highlight_scale: int = 115
+    #: The key word of a scene (``Scene.emphasis``): its own colour (ASS ``&HBBGGRR&``, an orange-red) and size.
+    emphasis_color: str = "&H2D5AFF&"
+    emphasis_scale: int = 135
     outline: int = 6
     #: Distance from the bottom edge; keeps captions above the platforms' buttons.
     margin_v: int = 650
@@ -319,10 +322,66 @@ class CaptionsConfig(BaseModel):
     max_chars_per_group: int = 16
 
 
+class PunchInConfig(BaseModel):
+    """A quick zoom at the start of every scene but the first: the cut is felt, the image does not move in time."""
+
+    enabled: bool = True
+    #: Zoom at the very first frame of the scene (0.08 = 8 %), back to normal scale after ``frames`` (ease-out).
+    zoom: float = 0.08
+    frames: int = 5
+
+
+class ImpactConfig(BaseModel):
+    """A brief zoom when the key word of a scene is spoken."""
+
+    enabled: bool = True
+    zoom: float = 0.05
+    frames_in: int = 4
+    frames_out: int = 6
+
+
+class FlashConfig(BaseModel):
+    """White flash at the start of the scenes chosen in the Montage stage (``assembly.json``)."""
+
+    #: Frames of the fade from white; inside the start of the scene, its length never changes.
+    frames: int = 4
+
+
+class SfxConfig(BaseModel):
+    """Sound design: whoosh on the cuts, impact on key words and flashes, riser before the turn."""
+
+    enabled: bool = True
+    whoosh_volume: float = 0.35
+    impact_volume: float = 0.5
+    riser_volume: float = 0.3
+    #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
+    riser_seconds: float = 1.5
+
+
+class DuckingConfig(BaseModel):
+    """The music goes down under the voice and comes back in the silences (sidechain compression)."""
+
+    enabled: bool = True
+    #: Linear level of the voice from which the music is compressed (0 to 1).
+    threshold: float = 0.05
+    ratio: float = 8.0
+    #: Milliseconds the music takes to come back after the voice.
+    release: int = 400
+
+
 class AssemblerConfig(BaseModel):
     ken_burns: bool = True
     #: Extra zoom reached at the end of a scene (0.18 = 18 %; short scenes need a visible motion).
     ken_burns_zoom: float = 0.18
+    #: Sequence of camera moves of the still images, repeated (deterministic: the same run gives the same edit).
+    ken_burns_moves: list[Literal["in", "out", "left", "right"]] = Field(
+        default_factory=lambda: ["in", "out", "left", "right"]  # type: ignore[arg-type]
+    )
+    punch_in: PunchInConfig = Field(default_factory=PunchInConfig)
+    impact: ImpactConfig = Field(default_factory=ImpactConfig)
+    flash: FlashConfig = Field(default_factory=FlashConfig)
+    sfx: SfxConfig = Field(default_factory=SfxConfig)
+    ducking: DuckingConfig = Field(default_factory=DuckingConfig)
     #: Optional background music, looped if shorter than the video.
     music_path: str = "assets/music/background.mp3"
     music_volume: float = 0.15

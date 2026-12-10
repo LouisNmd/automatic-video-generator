@@ -1,0 +1,108 @@
+import { useEffect, useState } from "react";
+import { api, json, type SceneView } from "../api/client";
+
+interface Assembly {
+  flash_scenes: number[];
+  sfx: boolean | null;
+  sfx_default: boolean;
+  turn_scene: number | null;
+  scenes: number;
+}
+
+/** A tolerant reading of the answer: a missing field means « nothing chosen » (the page never breaks on it). */
+function normalised(loaded: Partial<Assembly>): Assembly {
+  return {
+    flash_scenes: Array.isArray(loaded.flash_scenes) ? loaded.flash_scenes : [],
+    sfx: loaded.sfx ?? null,
+    sfx_default: loaded.sfx_default ?? true,
+    turn_scene: loaded.turn_scene ?? null,
+    scenes: loaded.scenes ?? 0,
+  };
+}
+
+/**
+ * The choices of the edit for this video, saved at once (free: nothing is made, the next « Assembler » applies
+ * them): the white flash on chosen scenes (off by default) and the sound design.
+ */
+export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes: SceneView[]; disabled: boolean }) {
+  const [state, setState] = useState<Assembly | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const url = `/api/runs/${encodeURIComponent(run)}/assembly`;
+
+  useEffect(() => {
+    api<Assembly>(url).then((loaded) => setState(normalised(loaded)), (e: Error) => setError(e.message));
+  }, [url]);
+
+  if (!state) return error ? <p className="error small">{error}</p> : null;
+
+  const save = (flash: number[], sfx: boolean | null) => {
+    setError(null);
+    api<Assembly>(url, json("PUT", { flash_scenes: flash, sfx })).then(
+      (next) => {
+        setState(normalised(next));
+        setSaved(true);
+      },
+      (e: Error) => setError(e.message),
+    );
+  };
+
+  const flashOn = state.flash_scenes.length > 0;
+  const sound = state.sfx ?? state.sfx_default;
+  const toggleFlash = (on: boolean) => {
+    // The first scene of the turn is proposed; the list below changes it.
+    const first = state.turn_scene ?? (scenes.length > 1 ? 1 : 0);
+    save(on ? [first] : [], state.sfx);
+  };
+  const toggleScene = (index: number) => {
+    const next = state.flash_scenes.includes(index)
+      ? state.flash_scenes.filter((n) => n !== index)
+      : [...state.flash_scenes, index];
+    save(next, state.sfx);
+  };
+
+  return (
+    <div className="assembly-effects" aria-label="Effets du montage">
+      <h4>Effets</h4>
+      <p className="small muted">
+        Le zoom rapide à chaque coupe et le mot clé sont toujours là. Aucun effet ne décale l'image par rapport à la voix.
+      </p>
+      <label>
+        <input type="checkbox" checked={flashOn} disabled={disabled} onChange={(e) => toggleFlash(e.target.checked)} /> Flash
+        blanc
+      </label>
+      {flashOn ? (
+        <ul className="flash-scenes" aria-label="Scènes avec un flash">
+          {scenes.map((scene) => (
+            <li key={scene.index}>
+              <label className="small">
+                <input
+                  type="checkbox"
+                  checked={state.flash_scenes.includes(scene.index)}
+                  disabled={disabled}
+                  onChange={() => toggleScene(scene.index)}
+                />{" "}
+                Scène {scene.index} : {scene.text}
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <label>
+        <input
+          type="checkbox"
+          checked={sound}
+          disabled={disabled}
+          onChange={(e) => save(state.flash_scenes, e.target.checked)}
+        />{" "}
+        Habillage sonore
+      </label>
+      <p className="small muted">
+        Whoosh sur les coupes, impact sur le mot clé et sur le flash, montée avant le retournement.
+        {state.sfx === null ? " (réglage général)" : " (choix pour cette vidéo)"}
+      </p>
+      {saved ? <p className="small">Choix enregistrés : ils s'appliquent au prochain « Assembler ».</p> : null}
+      {error ? <p className="error small">{error}</p> : null}
+    </div>
+  );
+}

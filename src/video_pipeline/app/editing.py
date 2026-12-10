@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .. import run_state as rs
 from ..config import Settings
+from ..effects import emphasis_problem
 from ..script_models import Camera, duration_offset, estimated_duration, validate_script
 from ..visuals import CAST_DIR, load_script
 from .store import write_json_atomic
@@ -46,6 +47,8 @@ class ScenePatch(BaseModel):
     motion_prompt: str | None = None
     #: Claims to be fact-checked (None = unchanged). Changed from the fact-check stage only.
     claims: list[str] | None = None
+    #: Key word of the scene (a word or a group of 3 at most, as written in the text); ``""`` removes it.
+    emphasis: str | None = None
 
 
 #: At most this many claims per scene, each at most this long (characters).
@@ -142,6 +145,12 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             shot.update(update)
         if change.claims is not None:
             scene["claims"] = check_claims(change.claims)
+        if change.emphasis is not None:
+            word = " ".join(change.emphasis.split())
+            problem = emphasis_problem(str(scene.get("text", "")), word)
+            if problem:
+                raise ValueError(f"Scène {change.index + 1} : {problem}.")
+            scene["emphasis"] = word or None
         if change.image_prompt is not None:
             scene["image_prompt"] = change.image_prompt.strip() or None
         if change.motion_prompt is not None:

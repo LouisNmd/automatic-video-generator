@@ -112,6 +112,9 @@ class Scene(BaseModel):
     image_prompt: Annotated[str | None, SkipJsonSchema()] = None
     #: Prompt of the clip written by the user; replaces the one built from the shot (silence rule kept).
     motion_prompt: Annotated[str | None, SkipJsonSchema()] = None
+    #: Key word of the scene (a word or a group of 3 at most, as written in ``text``): coloured in the captions and
+    #: underlined by a brief zoom and a sound. Hidden from the schema given to Claude for now; set by hand.
+    emphasis: Annotated[str | None, SkipJsonSchema()] = None
 
 
 class Essential(BaseModel):

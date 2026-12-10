@@ -214,6 +214,45 @@ test("« Relire » asks for the cost, then starts the reading only once confirme
   await waitFor(() => expect(bodies).toEqual([{ confirmed: false }, { confirmed: true }]));
 });
 
+test("the key word of a scene is picked out in the script", async () => {
+  current = detail("to_validate", {
+    scenes: [
+      scene(0, "Le roi perd tout. Soudain, tout bascule.", "hook", { emphasis: "soudain" }),
+      scene(1, "Il perd tout.", "turn"),
+    ],
+  } as Partial<RunDetail>);
+  open();
+  const first = await screen.findByLabelText("Scène 0 du script");
+  const mark = first.querySelector("mark.emphasis");
+  expect(mark?.textContent).toBe("Soudain");
+  expect(screen.getByLabelText("Scène 1 du script").querySelector("mark")).toBeNull();
+});
+
+test("the editor has a « Mot clé » field per scene, sent only when it changed", async () => {
+  current = detail("to_validate", {
+    scenes: [scene(0, "Le roi perd tout. Soudain, tout bascule.", "hook", { emphasis: "soudain" }), scene(1, "Il perd tout.", "turn")],
+  } as Partial<RunDetail>);
+  const patches: { scenes: Record<string, unknown>[] }[] = [];
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(url), "http://localhost").pathname;
+    if (path.endsWith("/script") && init?.method === "PUT") patches.push(JSON.parse(String(init.body)));
+    return base(url, init);
+  }) as typeof fetch;
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
+  const fields = (await screen.findAllByLabelText(/Mot clé \(facultatif/)) as HTMLInputElement[];
+  expect(fields).toHaveLength(2);
+  expect(fields[0].value).toBe("soudain");
+  expect(fields[1].value).toBe("");
+  await userEvent.type(fields[1], "tout");
+  await userEvent.click(await screen.findByRole("button", { name: "Enregistrer les textes" }));
+  await waitFor(() => expect(patches).toHaveLength(1));
+  const [first, second] = patches[0].scenes;
+  expect("emphasis" in first).toBe(false);
+  expect(second.emphasis).toBe("tout");
+});
+
 const fit = (verdict: string) => ({
   needed_seconds: [68, 82],
   verdict,

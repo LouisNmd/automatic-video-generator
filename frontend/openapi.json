@@ -103,6 +103,78 @@
         "title": "AppInfo",
         "type": "object"
       },
+      "AssemblyChoice": {
+        "properties": {
+          "flash_scenes": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Flash Scenes",
+            "type": "array"
+          },
+          "sfx": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sfx"
+          }
+        },
+        "title": "AssemblyChoice",
+        "type": "object"
+      },
+      "AssemblyView": {
+        "description": "The choices of the Montage stage for a video, and what they start from.",
+        "properties": {
+          "flash_scenes": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Flash Scenes",
+            "type": "array"
+          },
+          "scenes": {
+            "default": 0,
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "sfx": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sfx"
+          },
+          "sfx_default": {
+            "default": true,
+            "title": "Sfx Default",
+            "type": "boolean"
+          },
+          "turn_scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Scene"
+          }
+        },
+        "title": "AssemblyView",
+        "type": "object"
+      },
       "CastPatch": {
         "properties": {
           "id": {
@@ -2077,6 +2149,17 @@
             ],
             "title": "Claims"
           },
+          "emphasis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emphasis"
+          },
           "image_prompt": {
             "anyOf": [
               {
@@ -2164,6 +2247,17 @@
               }
             ],
             "title": "Duration"
+          },
+          "emphasis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emphasis"
           },
           "image": {
             "anyOf": [
@@ -4212,6 +4306,93 @@
           }
         },
         "summary": "Run Detail"
+      }
+    },
+    "/api/runs/{run}/assembly": {
+      "get": {
+        "operationId": "get_assembly_api_runs__run__assembly_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssemblyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Assembly"
+      },
+      "put": {
+        "description": "Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
+        "operationId": "set_assembly_api_runs__run__assembly_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssemblyChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssemblyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Assembly"
       }
     },
     "/api/runs/{run}/clips/selection": {

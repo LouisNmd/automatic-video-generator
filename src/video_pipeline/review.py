@@ -6,6 +6,7 @@ them. Both read the same functions, so they never disagree.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .clip_models import ClipModel, get_model
 from .config import Settings
+from .effects import key_words
 from .timeline import Timeline
 from .visuals import CONTACT_SHEET
 
@@ -89,7 +91,7 @@ def clips_estimate(
 def validation_checklist(run_dir: Path, settings: Settings) -> list[ChecklistItem]:
     """The checks to make before the paid clips and the assembly (same list in the CLI and the app)."""
     low, high = settings.project.target_duration_seconds
-    return [
+    items = [
         ChecklistItem(
             id="script", label="script.json → exactitude des faits + hook (voir factcheck.md)", file=rs.SCRIPT
         ),
@@ -103,3 +105,18 @@ def validation_checklist(run_dir: Path, settings: Settings) -> list[ChecklistIte
         ChecklistItem(id="captions", label="captions.ass → lisibilité et synchronisation", file=rs.CAPTIONS),
         ChecklistItem(id="duration", label=f"Durée totale cible : {low}-{high} secondes"),
     ]
+    items += _emphasis_items(run_dir)
+    return items
+
+
+def _emphasis_items(run_dir: Path) -> list[ChecklistItem]:
+    """One item per scene whose key word cannot be found in what the voice says (no effect is made for it)."""
+    timeline = load_timeline(run_dir)
+    if timeline is None:
+        return []
+    try:
+        scenes = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("scenes", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    _found, warnings = key_words([scene for scene in scenes if isinstance(scene, dict)], timeline)
+    return [ChecklistItem(id=f"emphasis-{n}", label=warning, file=rs.SCRIPT) for n, warning in enumerate(warnings)]

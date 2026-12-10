@@ -38,6 +38,7 @@ VISUALS_DIR = "visuals"
 CLIPS_DIR = "clips"
 CAPTIONS = "captions.ass"
 FINAL = "final.mp4"
+ASSEMBLY = "assembly.json"  # the choices of the Montage stage (flash scenes, sound design)
 
 
 def _now() -> str:

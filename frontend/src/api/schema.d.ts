@@ -383,6 +383,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/assembly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Assembly */
+        get: operations["get_assembly_api_runs__run__assembly_get"];
+        /**
+         * Set Assembly
+         * @description Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »
+         *     applies them, and the stage Montage becomes « to redo ».
+         */
+        put: operations["set_assembly_api_runs__run__assembly_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/clips/selection": {
         parameters: {
             query?: never;
@@ -887,6 +909,41 @@ export interface components {
             version: string;
             /** Workdir */
             workdir: string | null;
+        };
+        /** AssemblyChoice */
+        AssemblyChoice: {
+            /**
+             * Flash Scenes
+             * @default []
+             */
+            flash_scenes: number[];
+            /** Sfx */
+            sfx?: boolean | null;
+        };
+        /**
+         * AssemblyView
+         * @description The choices of the Montage stage for a video, and what they start from.
+         */
+        AssemblyView: {
+            /**
+             * Flash Scenes
+             * @default []
+             */
+            flash_scenes: number[];
+            /**
+             * Scenes
+             * @default 0
+             */
+            scenes: number;
+            /** Sfx */
+            sfx?: boolean | null;
+            /**
+             * Sfx Default
+             * @default true
+             */
+            sfx_default: boolean;
+            /** Turn Scene */
+            turn_scene?: number | null;
         };
         /** CastPatch */
         CastPatch: {
@@ -1685,6 +1742,8 @@ export interface components {
         ScenePatch: {
             /** Claims */
             claims?: string[] | null;
+            /** Emphasis */
+            emphasis?: string | null;
             /** Image Prompt */
             image_prompt?: string | null;
             /** Index */
@@ -1704,6 +1763,8 @@ export interface components {
             clip?: components["schemas"]["ClipView"];
             /** Duration */
             duration?: number | null;
+            /** Emphasis */
+            emphasis?: string | null;
             image?: components["schemas"]["Media"] | null;
             /**
              * Image Kind
@@ -2740,6 +2801,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_assembly_api_runs__run__assembly_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssemblyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_assembly_api_runs__run__assembly_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssemblyChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssemblyView"];
                 };
             };
             /** @description Validation Error */

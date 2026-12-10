@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .clips import ClipsIndex
 from .config import Settings
+from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
@@ -213,8 +214,16 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
         if not final.exists():
             return None
         info = final.stat()
-        return _digest("final", info.st_size, info.st_mtime_ns)
+        # The choices of the Montage stage and the settings of the edit are part of it: changing them makes the
+        # video « to redo » (the next « Assembler » applies them).
+        return _digest("final", info.st_size, info.st_mtime_ns, _edit_choices(run_dir, settings))
     return None  # publish: no output of its own
+
+
+def _edit_choices(run_dir: Path, settings: Settings) -> str:
+    """What the edit of the final video depends on besides the images and the voice (hashed)."""
+    options = AssemblyOptions.load(run_dir)
+    return _digest("edit", options.model_dump(), settings.assembler.model_dump(), settings.captions.model_dump())
 
 
 def _scenes_modified(scenes: list[int]) -> str:
