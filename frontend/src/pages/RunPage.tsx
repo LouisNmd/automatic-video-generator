@@ -668,10 +668,14 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             {currentState.status === "locked" ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
             {currentState.error ? <p className="error small">{currentState.error}</p> : null}
             <div className="actions">
-              {canValidate ? (
+              {canValidate && current !== "clips" ? (
                 <button className="primary" disabled={busy} onClick={() => void validateCurrent(false)}>
-                  {nextStage ? "Valider et continuer" : "Valider"}
-                  {nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : ""}
+                  {nextStage === "clips"
+                    ? "Valider et choisir les scènes à animer"
+                    : nextStage
+                      ? "Valider et continuer"
+                      : "Valider"}
+                  {nextStage !== "clips" && nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : ""}
                 </button>
               ) : null}
               {canValidate && current === "factcheck" && (detail.factcheck?.false_count ?? 0) > 0 ? (
@@ -684,7 +688,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                   </button>
                 </>
               ) : null}
-              {canRun && current ? (
+              {canRun && current && current !== "clips" ? (
                 <button disabled={busy} onClick={() => void runStage(current)}>
                   {currentState.status === "ready" ? "Lancer" : "Relancer"}
                 </button>
@@ -871,6 +875,31 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         </section>
       ) : null}
 
+      <section className={panel("card", "keyframes", "clips")}>
+        <h3>Scènes</h3>
+        <div className="scenes">
+          {scenesList.map((scene) => (
+            <SceneCard
+              key={scene.index}
+              run={detail.id}
+              scene={scene}
+              onPlay={play}
+              actions={sceneActions}
+              animation={animation}
+              select={
+                stages.length === 0 || current === "clips"
+                  ? {
+                      checked: scene.selected,
+                      disabled: busy || scene.clip?.status === "pending",
+                      onChange: (checked) => selectOne(scene.index, checked),
+                    }
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+      </section>
+
       <section className={panel("card selection-bar", "clips")}>
         <div className="actions">
           <label>
@@ -912,38 +941,29 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         </div>
         {plan ? (
           <p className="small muted">
-            Sélection avec {model?.label} : ≈ {formatUsd(plan.usd_high)} (les clips déjà faits sont gardés, non refaits).
+            {sceneWord(chosen.length)} · Sélection avec {model?.label} : ≈ {formatUsd(plan.usd_high)} (les clips déjà faits sont
+            gardés, non refaits).
           </p>
         ) : detail.clips_estimate ? (
           <p className="small muted">
             Sélection : {detail.clips_estimate.seconds} s de clip, ≈ {formatUsd(detail.clips_estimate.dollars)} (clips déjà faits compris).
           </p>
         ) : null}
-      </section>
-
-      <section className={panel("card", "keyframes", "clips")}>
-        <h3>Scènes</h3>
-        <div className="scenes">
-          {scenesList.map((scene) => (
-            <SceneCard
-              key={scene.index}
-              run={detail.id}
-              scene={scene}
-              onPlay={play}
-              actions={sceneActions}
-              animation={animation}
-              select={
-                stages.length === 0 || current === "clips"
-                  ? {
-                      checked: scene.selected,
-                      disabled: busy || scene.clip?.status === "pending",
-                      onChange: (checked) => selectOne(scene.index, checked),
-                    }
-                  : undefined
-              }
-            />
-          ))}
-        </div>
+        {currentState ? (
+          <div className="actions">
+            {canRun && chosen.length > 0 ? (
+              <button className="primary" disabled={busy || !model?.key_set} onClick={() => void runStage("clips")}>
+                Animer {sceneWord(chosen.length)}
+                {plan ? ` · ~${formatUsd(plan.usd_high)}` : ""}
+              </button>
+            ) : null}
+            {canValidate ? (
+              <button className="primary" disabled={busy} onClick={() => void validateCurrent(false)}>
+                {chosen.length === 0 ? "Continuer sans animation" : "Valider et continuer"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <section className={panel("card", "script")}>

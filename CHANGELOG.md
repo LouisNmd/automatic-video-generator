@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.4.3 — décembre 2026
+
+- **« Valider et continuer » n'anime plus toutes les scènes** (#77) : valider les images clés (« Valider et choisir les scènes à animer ») ouvre l'étape Animation sans rien lancer ni payer, avec aucune scène cochée. Vous cochez les scènes, choisissez le modèle, puis « Animer N scènes · ~X $ » (confirmation du coût). Zéro scène est un choix valide : « Continuer sans animation » monte la vidéo avec les images fixes. Aucune règle du moteur ne change : en CLI, `animate` sans sélection anime toujours toutes les scènes.
+
 ## 0.4.2 — décembre 2026
 
 - **Corriger sur place une scène contestée** (#74) : à l'étape Vérification, une scène dont une affirmation est fausse, douteuse ou non vérifiée se corrige dans la carte (texte lu et affirmations, avec « Reprendre la correction »), sans repasser par la vue « Textes ». Le script reste validé ; la vérification ne refait que les scènes modifiées (verdicts et sources des autres conservés, sources fusionnées et renumérotées) avec un coût proportionnel, confirmé avant envoi. « Revérifier les scènes modifiées (N) » les relance ; `regenerate … factcheck` refait toujours tout.
