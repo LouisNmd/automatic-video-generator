@@ -91,7 +91,8 @@
         "camera": "static",
         "light": "grey winter window light"
       },
-      "claims": []
+      "claims": [],
+      "emphasis": "plume"
     },
     {
       "text": "Angleterre, janvier 1936. Edward VIII devient roi.",
@@ -106,7 +107,8 @@
       },
       "claims": [
         "Edward VIII devient roi du Royaume-Uni en janvier 1936."
-      ]
+      ],
+      "emphasis": "Edward VIII"
     },
     {
       "text": "Il a quarante et un ans, et il est fou amoureux.",
@@ -121,7 +123,8 @@
       },
       "claims": [
         "Edward VIII a 41 ans lorsqu'il devient roi."
-      ]
+      ],
+      "emphasis": null
     },
     {
       "text": "Elle s'appelle Wallis Simpson. Américaine. Divorcée une fois, et encore mariée.",
@@ -138,7 +141,8 @@
         "Wallis Simpson est américaine.",
         "Wallis Simpson a déjà divorcé une fois.",
         "En 1936, Wallis Simpson est encore mariée à son deuxième mari."
-      ]
+      ],
+      "emphasis": "Wallis Simpson"
     },
     {
       "text": "Problème : le roi est aussi le chef de l'Église d'Angleterre.",
@@ -153,7 +157,8 @@
       },
       "claims": [
         "Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre."
-      ]
+      ],
+      "emphasis": "Problème"
     },
     {
       "text": "Et l'Église refuse de remarier un divorcé dont l'ex est encore vivant.",
@@ -166,7 +171,8 @@
       },
       "claims": [
         "En 1936, l'Église d'Angleterre refuse de remarier une personne divorcée dont l'ancien conjoint est vivant."
-      ]
+      ],
+      "emphasis": null
     },
     {
       "text": "Le Premier ministre est clair : le gouvernement n'acceptera jamais ce mariage.",
@@ -182,7 +188,8 @@
       },
       "claims": [
         "Le Premier ministre Stanley Baldwin fait savoir au roi que le gouvernement n'acceptera pas ce mariage."
-      ]
+      ],
+      "emphasis": null
     },
     {
       "text": "Le roi doit choisir. Wallis… ou le trône.",
@@ -195,7 +202,8 @@
         "camera": "crash_zoom",
         "light": "firelight from below"
       },
-      "claims": []
+      "claims": [],
+      "emphasis": "trône"
     },
     {
       "text": "Le 10 décembre 1936, il signe son abdication.",
@@ -210,7 +218,8 @@
       },
       "claims": [
         "Edward VIII signe l'acte d'abdication le 10 décembre 1936."
-      ]
+      ],
+      "emphasis": "abdication"
     },
     {
       "text": "Le lendemain, à la radio, il dit ne pas pouvoir régner sans la femme qu'il aime.",
@@ -225,7 +234,8 @@
       },
       "claims": [
         "Le 11 décembre 1936, dans un discours radiodiffusé, Edward déclare ne pas pouvoir assumer sa charge sans l'aide et le soutien de la femme qu'il aime."
-      ]
+      ],
+      "emphasis": null
     },
     {
       "text": "Il n'aura régné que trois cent vingt-six jours.",
@@ -238,7 +248,8 @@
       },
       "claims": [
         "Le règne d'Edward VIII a duré 326 jours."
-      ]
+      ],
+      "emphasis": null
     },
     {
       "text": "Son frère devient roi. Et sa nièce de dix ans, Élisabeth, héritière du trône.",
@@ -254,7 +265,8 @@
       "claims": [
         "Le frère d'Edward VIII devient roi sous le nom de George VI.",
         "La princesse Élisabeth, âgée de dix ans, devient l'héritière du trône."
-      ]
+      ],
+      "emphasis": "Élisabeth"
     },
     {
       "text": "Une plume posée par amour a offert le trône à Élisabeth II.",
@@ -267,7 +279,8 @@
       },
       "claims": [
         "L'abdication d'Edward VIII a conduit sa nièce Élisabeth à devenir la reine Élisabeth II."
-      ]
+      ],
+      "emphasis": "Élisabeth II"
     }
   ],
   "description": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.",

@@ -35,6 +35,11 @@ Rythme :
 - Chaque scène dure 3 à 5 secondes : une phrase courte, deux au maximum, 18 mots maximum. Un nouveau plan à chaque scène : le montage doit couper souvent.
 - Phrases courtes, verbes d'action, au présent de narration (« Six hommes arrivent à cheval. »). Pas de subordonnées qui s'allongent, pas de remplissage, pas de redite inutile d'une scène à l'autre (rappeler un nom ou un lien de cause n'est pas une redite).
 - Chaque scène apporte une information ou un rebondissement nouveau, relié à la précédente, avec une tension qui monte jusqu'à la chute. Pas de conclusion qui traîne ni d'appel à s'abonner.
+- Relances d'attention : toutes les 3 ou 4 scènes, une scène commence par un mot de relance qui fait repartir l'attention (« Et là… », « Sauf que… », « Problème : », « Résultat : », « Du coup… », « Mais voilà. »). Jamais dans le hook, une seule par scène, et au plus UNE question de relance dans toute la vidéo (le hook mis à part). Varie les mots de liaison : le même mot de relance ne revient pas deux fois.
+- Un mot de relance dit toujours vrai : il annonce exactement le lien qui existe avec la scène d'avant. « Pourtant » et « Mais » exigent qu'une chose précédente soit contredite (mauvais : « Il signe l'accord. Pourtant, il part. » ; bon : « Une loi interdisait ces expériences. Pourtant, elle les autorise en secret. ») ; « Du coup » exige une cause dite avant. Sans lien réel, écris la phrase sans mot de relance.
+- Juste avant la première scène `turn`, laisse une boucle ouverte, une seule par vidéo : une phrase qui promet sans révéler (« Mais personne ne sait ce qui l'attend derrière cette porte. »). Elle doit rester vraie et être refermée par le `turn`.
+- Les mots de relance comptent dans la limite de mots de la scène : une relance ne rallonge jamais une scène au-delà de la limite.
+- `emphasis` : un seul mot par scène (un groupe de 3 mots au plus), recopié EXACTEMENT comme il est écrit dans `text` : le mot le plus fort, un chiffre, un nom propre, un mot de relance, un mot d'émotion. Mets `null` pour environ une scène sur trois : un mot mis en avant partout ne met plus rien en avant.
 
 Écriture pour la voix :
 - La première scène commence par le hook.

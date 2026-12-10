@@ -1,0 +1,165 @@
+"""Attention relances, truthful connectors and key words of a script written by Claude (ticket #83)."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+from video_pipeline.config import Settings
+from video_pipeline.rhythm import connectors_in, emphasis_problems, rhythm_problems
+from video_pipeline.script_generator import ScriptGenerator
+from video_pipeline.script_models import Scene, Script, validate_script
+from video_pipeline.script_review import SYSTEM
+
+EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
+PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")
+
+
+def _script(texts: dict[int, str] | None = None, emphasis: dict[int, str | None] | None = None) -> Script:
+    data = copy.deepcopy(EXAMPLE)
+    for scene in data["scenes"]:
+        scene["emphasis"] = None
+    for index, text in (texts or {}).items():
+        data["scenes"][index]["text"] = text
+    for index, word in (emphasis or {}).items():
+        data["scenes"][index]["emphasis"] = word
+    return Script.model_validate(data)
+
+
+def _generated(script: Script) -> list[str]:
+    """Problems of the rhythm only, as for a script just written by Claude."""
+    return rhythm_problems(script)
+
+
+# ------------------------------------------------------------------ connectors
+
+
+def test_connectors_are_found_at_the_start_of_a_sentence() -> None:
+    assert connectors_in("Et là… tout bascule.") == ["et la"]
+    assert connectors_in("Problème : le roi est aussi chef de l'Église.") == ["probleme"]
+    assert connectors_in("Il part. Sauf que personne ne le suit.") == ["sauf que"]
+    assert connectors_in("Pourtant, la loi existait.") == ["pourtant"]
+    assert connectors_in("Alors il décide de partir. Mais voilà : rien ne marche.") == ["alors", "mais voila"]
+
+
+def test_a_word_inside_a_sentence_is_not_a_connector() -> None:
+    assert connectors_in("Il part alors que la nuit tombe, mais personne ne le voit.") == []
+    assert connectors_in("Or, selon la loi, rien ne bouge.") == ["or"]
+    assert connectors_in("Orange est une ville.") == []
+
+
+def test_the_example_has_its_relances() -> None:
+    assert _generated(_script()) == []
+
+
+def test_a_script_without_any_relance_in_the_story_is_flagged() -> None:
+    plain = {
+        4: "Le roi est aussi le chef de l'Église d'Angleterre.",
+    }
+    problems = _generated(_script(plain))
+    assert any("aucune relance" in problem for problem in problems)
+
+
+def test_the_same_connector_twice_is_flagged_with_both_scenes() -> None:
+    problems = _generated(_script({5: "Problème : l'Église refuse de remarier un divorcé."}))
+    assert any(
+        "« probleme » est déjà utilisé en scène 4" in problem and problem.startswith("scène 5") for problem in problems
+    )
+
+
+def test_varied_connectors_are_accepted() -> None:
+    assert _generated(_script({5: "Sauf que l'Église refuse de remarier un divorcé."})) == []
+
+
+def test_the_rhythm_only_blocks_scripts_written_by_claude() -> None:
+    script = _script({4: "Le roi est aussi le chef de l'Église d'Angleterre."})
+    assert validate_script(script, Settings()) == []  # a script edited by hand is never blocked
+    generated = validate_script(script, Settings(), require_motion=True)
+    assert any("aucune relance" in problem for problem in generated)
+
+
+# ------------------------------------------------------------------ key words
+
+
+def test_a_key_word_must_be_written_in_the_scene() -> None:
+    problems = emphasis_problems(_script(emphasis={0: "couronne"}))
+    assert problems == ["scène 0 : le mot clé « couronne » n'est pas dans le texte de la scène"]
+
+
+def test_a_key_word_is_compared_without_case_accent_or_punctuation() -> None:
+    assert emphasis_problems(_script(emphasis={1: "angleterre", 11: "ELISABETH"})) == []
+
+
+def test_a_key_word_is_three_words_at_most() -> None:
+    problems = emphasis_problems(
+        _script({1: "Angleterre, janvier 1936. Edward VIII devient roi."}, {1: "janvier 1936 Edward VIII"})
+    )
+    assert problems == ["scène 1 : le mot clé fait 4 mots, 3 au plus"]
+
+
+def test_a_key_word_in_nearly_every_scene_is_flagged() -> None:
+    script = _script()
+    for scene in script.scenes:
+        scene.emphasis = scene.text.split()[0].strip(".,:…")
+    problems = emphasis_problems(script)
+    assert problems and "une scène sur trois" in problems[-1]
+
+
+def test_a_scene_without_key_word_is_fine() -> None:
+    assert emphasis_problems(_script()) == []
+
+
+def test_the_key_word_is_asked_of_claude_in_the_schema() -> None:
+    field = Scene.model_json_schema()["properties"]["emphasis"]
+    assert "Recopié exactement comme dans `text`" in field["description"]
+    assert "Un mot (ou un groupe de 3 mots au plus)" in field["description"]
+
+
+# ------------------------------------------------------------------ prompts
+
+
+def test_the_prompt_asks_for_relances_connectors_open_loop_and_key_words() -> None:
+    assert "toutes les 3 ou 4 scènes" in PROMPT
+    assert "Jamais dans le hook" in PROMPT
+    assert "au plus UNE question de relance" in PROMPT
+    assert "Un mot de relance dit toujours vrai" in PROMPT
+    assert "Il signe l'accord. Pourtant, il part." in PROMPT
+    assert "une seule par vidéo" in PROMPT
+    assert "comptent dans la limite de mots" in PROMPT
+    assert "`emphasis`" in PROMPT and "environ une scène sur trois" in PROMPT
+
+
+def test_the_reviewer_flags_connectors_that_oppose_nothing() -> None:
+    assert "missing_link" in SYSTEM and "« Pourtant » ne s'oppose à rien" in SYSTEM
+
+
+# ------------------------------------------------------------------ generation loop
+
+
+class _LLM:
+    def __init__(self, answers: list[Script]) -> None:
+        self.answers = answers
+        self.prompts: list[str] = []
+
+    def parse(self, system: str, content: Any, schema: Any, **kwargs: Any) -> Script:
+        self.prompts.append(content if isinstance(content, str) else json.dumps(content, default=str))
+        return self.answers.pop(0)
+
+
+def _with_motion(script: Script) -> Script:
+    for scene in script.scenes:
+        scene.shot.motion = "The king lifts his pen, holds it still, and his eyes close slowly."
+    return script
+
+
+def test_the_generator_asks_again_when_the_relances_are_missing(tmp_path: Path) -> None:
+    bad = _with_motion(_script({4: "Le roi est aussi le chef de l'Église d'Angleterre."}))
+    good = _with_motion(_script())
+    llm = _LLM([bad, good])
+    settings = Settings()
+    settings.review.enabled = False
+    ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
+    assert len(llm.prompts) == 2
+    assert "aucune relance" in llm.prompts[1]
