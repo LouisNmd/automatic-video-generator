@@ -1,7 +1,10 @@
 # Journal des versions
 
-## Non publié
+## 0.4.0 — décembre 2026
 
+- **Validation étape par étape** (#61, #62) : la page d'une vidéo devient une barre de huit étapes (script, vérification, voix, personnages, images clés, animation, montage, publication). « Valider et continuer » valide l'étape affichée et lance la suivante, avec le coût estimé et la confirmation si elle est payante : un script rejeté ne coûte plus la voix ni les images. Une étape déjà validée repasse « à revalider » seulement si son résultat change vraiment, avec la raison. En CLI : `--until` sur `generate` et `resume`, et la commande `validate`.
+- **Angle de la suggestion transmis au script** (#67) : choisir un thème proposé remplit un champ « Angle / contexte » (accroche et angle), modifiable, enregistré dans le run et repris à chaque génération du script (`--brief` en CLI). Claude le suit comme une piste, pas comme un fait vérifié, et garde sa propre accroche.
+- **Publication d'une release depuis GitHub** (#63) : case « Publier une release » dans Actions › Release › Run workflow (depuis `main`), notes générées, cache pip et ffmpeg (signature GPG toujours vérifiée).
 - **L'app s'ouvre sous macOS 12 Monterey** (elle exigeait macOS 13 sans raison technique). Tous ses composants (Python python.org, paquets compilés, ffmpeg evermeet.cx) fonctionnent dès macOS 12 ou avant ; la construction échoue désormais si un binaire embarqué exige un macOS plus récent que celui annoncé. Le front vise le WebKit de Safari 15 (couleurs `color-mix()` remplacées par leurs équivalents `rgba()`). README : ouverture de l'app selon la version de macOS.
 - **Textes regroupés** : une seule vue « Textes » (titre, publication, ambiance, toutes les scènes) avec un seul enregistrement ; le compteur de mots ignore les balises audio ; l'enregistrement indique aussi les clips à refaire à la prochaine animation.
 - **Prompts modifiables** : le prompt de l'image clé et celui du mouvement de chaque scène se modifient dans l'app, à partir du prompt généré (un texte vide le rend). Les personnages restent envoyés comme références. « Revenir au texte d'origine » retrouve le texte d'avant la première modification.
