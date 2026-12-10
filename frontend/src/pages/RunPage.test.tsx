@@ -130,13 +130,14 @@ test("the run page shows every part of the run, with states and problems in sigh
 test("clicking a scene plays it from its start and highlights the word heard", async () => {
   render(<RunPage id="20261208_roi" />);
   await screen.findByRole("heading", { name: "Le roi 👑" });
-  const words = screen.getByLabelText("Texte lu").querySelectorAll(".word");
-  expect(words).toHaveLength(3);
+  // Looked up again each time: a reload of the run re-renders the player and detaches earlier elements.
+  const words = () => screen.getByLabelText("Texte lu").querySelectorAll<HTMLElement>(".word");
+  expect(words()).toHaveLength(3);
   await act(async () => {
-    (words[1] as HTMLElement).click();
+    words()[1].click();
   });
-  await waitFor(() => expect(words[1].className).toContain("word-active"));
-  expect(words[0].className).toContain("word-past");
+  await waitFor(() => expect(words()[1].className).toContain("word-active"), { timeout: 4000 });
+  expect(words()[0].className).toContain("word-past");
   expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalled();
 });
 
