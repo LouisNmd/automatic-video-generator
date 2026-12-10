@@ -42,3 +42,148 @@ def test_estimate_words_covers_the_scene() -> None:
     words = estimate_words("un deux trois", 5.0, 3.0)
     assert words[0].start == 5.0
     assert round(words[-1].end, 6) == 8.0
+
+
+# ------------------------------------------------------------------ ticket #92: no control character in an ASS line
+
+import subprocess  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+from video_pipeline.captions import CaptionsGenerator, _check_event, _word  # noqa: E402
+from video_pipeline.config import Settings  # noqa: E402
+from video_pipeline.timeline import SceneTiming, Timeline  # noqa: E402
+
+from .conftest import make_color_image, requires_ffmpeg  # noqa: E402
+
+
+def _no_control(text: str) -> bool:
+    return not any(ord(c) < 32 or ord(c) == 127 for c in text)
+
+
+@pytest.mark.parametrize(("current", "key"), [(True, True), (False, True), (True, False), (False, False)])
+def test_every_variant_of_a_word_is_free_of_control_characters(current: bool, key: bool) -> None:
+    text = _word("lettre", CaptionsConfig(), current=current, key=key)
+    assert _no_control(text), repr(text)
+    if current or key:
+        assert text.endswith(r"{\r}"), "the style is reset after the word (backslash + r, not a carriage return)"
+    assert "LETTRE" in text
+
+
+def test_a_key_word_in_the_middle_of_a_group_keeps_one_line_and_the_words_after_it() -> None:
+    config = CaptionsConfig(words_per_group=3, max_chars_per_group=30)
+    ass = build_ass(_words("le", "roi", "abdique"), config, (1080, 1920), emphasized={1})
+    lines = [line for line in ass.split("\n") if line.startswith("Dialogue:")]
+    assert len(lines) == 3 and _no_control(ass.replace("\n", ""))
+    assert "\r" not in ass
+    for line in lines:
+        assert line.count("{") == line.count("}"), line
+        assert "ABDIQUE" in line and "LE" in line, "the words after the key word are still there"
+    assert lines[0].count(r"{\r}") == 2, "the highlighted word and the key word are each reset"
+    assert lines[1].count(r"{\r}") == 1, "the key word being spoken is reset once"
+
+
+def test_the_guard_refuses_a_line_with_a_control_character() -> None:
+    with pytest.raises(ValueError, match=r"U\+000D"):
+        _check_event("Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{\\c&H0&}MOT{\r}")
+    with pytest.raises(ValueError, match="caractère de contrôle"):
+        _check_event("Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,A\x08B")
+    _check_event(r"Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{\c&H0&}MOT{\r}")
+
+
+def test_a_control_character_in_the_spoken_text_is_dropped_not_fatal() -> None:
+    ass = build_ass(_words("mot\x08\x0c"), CaptionsConfig(), (1080, 1920))
+    assert "MOT" in ass and _no_control(ass.replace("\n", ""))
+
+
+def test_assembling_rebuilds_captions_from_the_script_and_the_timeline(tmp_path: Path) -> None:
+    """A run made with the bug is corrected by the next assembly: captions.ass is never reused as it is."""
+    from video_pipeline import run_state as rs
+    from video_pipeline.pipeline import Pipeline
+
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / rs.CAPTIONS).write_text(
+        "Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{\\c&H2D5AFF&LETTRE{\r\n", "utf-8"
+    )
+    timeline = Timeline(
+        voice_engine="test",
+        scenes=[
+            SceneTiming(index=0, text="une lettre", audio_path="", start=0, duration=1, words=_words("une", "lettre"))
+        ],
+    )
+    pipeline = Pipeline(Settings())
+    state = rs.RunState(topic="t")
+    pipeline._step_captions(run, state, timeline)
+    assert "\r" not in (run / rs.CAPTIONS).read_text(encoding="utf-8")
+
+
+@requires_ffmpeg
+def test_libass_still_shows_the_words_after_a_key_word(tmp_path: Path) -> None:
+    """Rendered for real: the key word being spoken must not hide the other words of its group.
+
+    (With the carriage-return bug, the libass of the CI machine did not show the symptom of the ticket: this test
+    is a non-regression check on a real render, the unit tests above are the ones that catch the bug.)
+    """
+    config = CaptionsConfig(words_per_group=3, max_chars_per_group=40, margin_v=300)
+    words = [
+        WordTiming(text="ALPHA", start=0.0, end=0.9),
+        WordTiming(text="BRAVO", start=1.0, end=1.9),
+        WordTiming(text="CHARLIE", start=2.0, end=2.9),
+    ]
+    widths = {}
+    for name, emphasized in (("plain", set()), ("key", {0})):
+        ass = tmp_path / f"{name}.ass"
+        ass.write_text(build_ass(words, config, (360, 640), emphasized), encoding="utf-8")
+        image = make_color_image(tmp_path / "bg.png", "black", "360x640")
+        raw = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-loop",
+                "1",
+                "-t",
+                "1",
+                "-i",
+                str(image),
+                "-vf",
+                f"ass=filename={ass}:fontsdir=assets/fonts",
+                "-ss",
+                "0.5",
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+        ).stdout
+        columns = [x for x in range(360) if any(raw[y * 360 + x] > 60 for y in range(640))]
+        widths[name] = (max(columns) - min(columns)) if columns else 0
+    assert widths["plain"] > 100
+    assert widths["key"] >= 0.8 * widths["plain"], f"words after the key word vanished: {widths}"
+
+
+def test_generator_writes_a_clean_file(tmp_path: Path) -> None:
+    timeline = Timeline(
+        voice_engine="test",
+        scenes=[
+            SceneTiming(
+                index=0,
+                text="une lettre arrive",
+                audio_path="",
+                start=0,
+                duration=2,
+                words=_words("une", "lettre", "arrive"),
+            )
+        ],
+    )
+    out = CaptionsGenerator(Settings()).generate(
+        timeline, tmp_path / "c.ass", [{"text": "une lettre arrive", "emphasis": "lettre"}]
+    )
+    assert "\r" not in out.read_text(encoding="utf-8")

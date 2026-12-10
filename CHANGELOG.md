@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Sous-titres : plus de « { » collé au mot clé** (#92) : la balise ASS `\r` (retour au style) du mot clé prononcé était écrite dans une chaîne Python non brute, donc devenait un retour chariot qui coupait la ligne `Dialogue:`. Corrigé ; `build_ass` refuse désormais toute ligne d'événement contenant un caractère de contrôle (message en français), et les caractères de contrôle du texte lu sont retirés. `captions.ass` est reconstruit à chaque montage : relancez simplement le montage d'une vidéo existante pour la corriger (gratuit).
+
 ## 0.5.1 — décembre 2026
 
 - **Caméra du montage sans demi-tour ni à-coup** (#89) : dans une scène, le zoom va toujours dans le même sens (il avance pour `in`, `left`, `right` et sans Ken Burns, il recule pour `out`) et ne varie jamais de plus de `assembler.max_zoom_step` (0,6 %) par image. Le punch-in devient un cadrage plus serré gardé toute la scène ; le mot clé pousse la caméra en avant et la poussée reste (sur une scène qui recule, le recul fait une pause) ; le Ken Burns démarre en douceur ; les zooms des clips et des scènes sans Ken Burns passent par un canevas 2× (plus de tremblement). Les réglages `punch_in.frames` et `impact.frames_in/frames_out` disparaissent (`impact.frames` les remplace) : un `settings.yaml` ancien reste valide.
