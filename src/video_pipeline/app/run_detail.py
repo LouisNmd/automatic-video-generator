@@ -31,6 +31,7 @@ from ..visuals.images import sha256
 from ..visuals.models import MANUAL
 from ..visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
 from .costs_report import run_total
+from .editing import ScriptCheck, check_script
 from .runs import PublicationSummary, StepSummary
 
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
@@ -161,6 +162,12 @@ class RunDetail(BaseModel):
     version: str = ""
     duration: float | None = None
     target_duration: list[int] = Field(default_factory=list)
+    #: Longest scene and hook, in spoken words (the limits of ``validate_script``), to highlight the scenes over them.
+    max_scene_words: int = 0
+    max_hook_words: int = 0
+    #: Rules of a good short that the script does not meet, and its estimated spoken duration (same function as
+    #: ``POST /api/runs/{run}/script/check``, no network). None without a readable script.
+    script_check: ScriptCheck | None = None
     #: "elevenlabs" or "edge-tts" (fallback): the engine really used.
     voice_engine: str | None = None
     voice: Media | None = None
@@ -249,12 +256,14 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         cost_usd=run_total(run_dir),
         version=run_version(run_dir),
         target_duration=list(settings.project.target_duration_seconds),
+        max_scene_words=settings.project.max_scene_words,
+        max_hook_words=settings.project.max_hook_words,
         voice=media(run_dir, run_dir / rs.VOICE),
         final=media(run_dir, run_dir / rs.FINAL),
     )
     try:
         detail.stages = stage_states(run_dir, settings, running)
-    except (OSError, ValueError) as e:
+    except Exception as e:  # a hand-broken script.json must not stop the page from opening
         problems.append(f"états des étapes indisponibles : {e}")
     try:
         state = rs.RunState.load(run_dir)
@@ -269,6 +278,11 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     if not isinstance(script, dict):
         script = {}
         detail.missing.append("Pas encore de script")
+    if script:
+        try:
+            detail.script_check = check_script(script, settings)
+        except Exception as e:  # the page must open whatever the script looks like
+            problems.append(f"vérification du script impossible : {e}")
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
     detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]

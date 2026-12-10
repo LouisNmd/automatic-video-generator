@@ -243,3 +243,11 @@ textarea.invalid { border-color: var(--err); }
     display: none;
   }
 }
+
+/* Script stage: the whole script, readable */
+.script-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.script-scenes, .script-cast { list-style: none; padding: 0; margin: 0; }
+.script-scene { border-top: 1px solid var(--line); padding: 0.6rem 0; }
+.script-scene .spoken { font-size: 1.15rem; line-height: 1.45; margin: 0.25rem 0; }
+.script-scene .claims { margin: 0.25rem 0 0.25rem 1.1rem; }
+.shot-plan summary { cursor: pointer; }

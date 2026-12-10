@@ -123,7 +123,7 @@ test("the stepper shows the eight stages, locked ones cannot be opened, and the 
   expect(screen.getByRole("button", { name: "1. Script : à valider" }).getAttribute("aria-current")).toBe("step");
   expect((screen.getByRole("button", { name: "3. Voix : verrouillée" }) as HTMLButtonElement).disabled).toBe(true);
   expect(panelOf("Voix").className).toContain("stage-closed");
-  expect(panelOf("Textes").className).not.toContain("stage-closed");
+  expect(panelOf("Script").className).not.toContain("stage-closed");
 });
 
 test("clicking a stage opens its panel and the address keeps the stage", async () => {
@@ -262,7 +262,7 @@ test("a validated stage says that changing it will make the next ones to be chec
 });
 
 async function openTextsEditor() {
-  await userEvent.click(await screen.findByRole("button", { name: /Modifier les textes \(titre/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   return screen.findByRole("button", { name: "Enregistrer les textes" });
 }
 

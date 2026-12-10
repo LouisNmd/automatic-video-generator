@@ -20,22 +20,8 @@ import { STAGE_STATUS_TEXT, Stepper } from "../components/Stepper";
 import { StepBadges } from "../components/StepBadges";
 import { PLATFORM_LABELS, STEP_LABELS, formatDate, formatUsd } from "../format";
 import { activeIndex, clock, flattenWords } from "../timeline";
-
-export const BEAT_LABELS: Record<string, string> = {
-  hook: "Accroche",
-  context: "Contexte",
-  stakes: "Enjeux",
-  turn: "Bascule",
-  payoff: "Chute",
-};
-
-const CAMERA_LABELS: Record<string, string> = {
-  static: "plan fixe",
-  slow_push_in: "lente avancée",
-  slow_pull_out: "lent recul",
-  slow_pan: "lent panoramique",
-  crash_zoom: "zoom brusque",
-};
+import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
+import { ScriptReader } from "../components/ScriptReader";
 
 const IMAGE_KINDS: Record<string, string> = {
   generated: "générée",
@@ -960,7 +946,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       </section>
 
       <section className={panel("card", "script")}>
-        <h3>Textes</h3>
+        <h3>Script</h3>
         {editingTexts ? (
           <TextsEditor
             run={detail.id}
@@ -985,24 +971,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             }}
           />
         ) : (
-          <>
-            <p>
-              <strong>{detail.title}</strong>
-            </p>
-            <p className="small">{detail.description}</p>
-            <p className="small muted">{(detail.hashtags ?? []).map((h) => `#${h}`).join(" ")}</p>
-            {detail.brief ? (
-              <p className="small muted brief">
-                Angle demandé : <span className="brief-text">{detail.brief}</span>
-              </p>
-            ) : null}
-            <p className="small muted">
-              Ambiance : {detail.setting ?? "non renseignée"} · palette {detail.palette === "cold" ? "froide" : "chaude"}
-            </p>
-            <button disabled={busy} onClick={() => setEditingTexts(true)}>
-              Modifier les textes (titre, ambiance, scènes)
-            </button>
-          </>
+          <ScriptReader detail={detail} busy={busy} onEdit={() => setEditingTexts(true)} />
         )}
       </section>
 

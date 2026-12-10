@@ -1436,6 +1436,16 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /**
+             * Max Hook Words
+             * @default 0
+             */
+            max_hook_words: number;
+            /**
+             * Max Scene Words
+             * @default 0
+             */
+            max_scene_words: number;
             /** Missing */
             missing?: string[];
             /** Palette */
@@ -1446,6 +1456,7 @@ export interface components {
             published?: components["schemas"]["PublicationSummary"][];
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];
+            script_check?: components["schemas"]["ScriptCheck"] | null;
             /** Setting */
             setting?: string | null;
             /** Stages */
