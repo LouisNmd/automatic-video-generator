@@ -8,6 +8,8 @@ import { RunPage } from "./RunPage";
 const detail: RunDetail = {
   id: "20261208_roi",
   topic: "Le roi",
+  max_scene_words: 18,
+  max_hook_words: 12,
   brief: "",
   created_at: "2026-12-08T10:00:00",
   title: "Le roi 👑",
@@ -122,7 +124,7 @@ test("the run page shows every part of the run, with states and problems in sigh
   expect(screen.getByText("déposée à la main")).toBeTruthy();
   expect(screen.getByText("Pas encore dessiné")).toBeTruthy();
   expect(screen.getByText("clip en cours chez le fournisseur")).toBeTruthy();
-  expect(screen.getByText(/Accroche/)).toBeTruthy();
+  expect(screen.getAllByText(/Accroche/).length).toBeGreaterThan(0);
   expect(screen.getByText("6.0 s").className).toBe("error"); // far below the 35-50 s target
   const image = screen.getByAltText("Image clé de la scène 0");
   expect(image.getAttribute("src")).toBe("/api/runs/20261208_roi/files/visuals/scene_00.png?v=b");
@@ -263,7 +265,7 @@ const scriptPut = () =>
 
 test("the texts are edited together: a prompt is sent only when changed", async () => {
   render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   const image = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
   expect(image.value).toBe("Generated image prompt.");
 
@@ -273,7 +275,7 @@ test("the texts are edited together: a prompt is sent only when changed", async 
   expect(scriptPut().scenes[0]).not.toHaveProperty("motion_prompt");
   expect(scriptPut().setting).toBe("");
 
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   const edited = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
   await userEvent.clear(edited);
   await userEvent.type(edited, "A quiet study.");
@@ -285,7 +287,7 @@ test("the texts are edited together: a prompt is sent only when changed", async 
 test("the word count leaves out audio tags, and the mood (setting, palette) is saved with the texts", async () => {
   currentDetail = { ...detail, scenes: [{ ...(detail.scenes ?? [])[0], text: "Le roi [sighs] mange [laughs]." }] };
   render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   expect(await screen.findByText("Scène 0 · 3 mots")).toBeTruthy();
 
   await userEvent.type(screen.getByLabelText(/Époque et lieu/), "France, 1789");
@@ -297,7 +299,7 @@ test("the word count leaves out audio tags, and the mood (setting, palette) is s
 
 test("the text of one scene can be given back to the original script", async () => {
   render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   await userEvent.click(await screen.findByRole("button", { name: "Revenir au texte d'origine" }));
   await waitFor(() => expect((screen.getByRole("textbox", { name: "Texte lu" }) as HTMLTextAreaElement).value).toBe("Texte d'origine."));
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
@@ -306,7 +308,7 @@ test("the text of one scene can be given back to the original script", async () 
 
 test("the image and the animation of a scene are two blocks: an animation edit sends only the motion", async () => {
   render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   expect(await screen.findByText("1. Image de départ")).toBeTruthy();
   expect(screen.getByText("2. Animation")).toBeTruthy();
   expect(await screen.findByText(/0,0800 \$\/s, à l'animation/)).toBeTruthy();
@@ -322,7 +324,7 @@ test("the image and the animation of a scene are two blocks: an animation edit s
 
 test("rewriting an animation asks first and the proposal only changes the draft until it is saved", async () => {
   render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes (titre, ambiance, scènes)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   await userEvent.type(await screen.findByLabelText(/Consigne pour Claude/), "plus de foule");
   await userEvent.click(screen.getAllByRole("button", { name: "Réécrire l'animation avec Claude" })[0]);
 

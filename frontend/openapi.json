@@ -1540,6 +1540,16 @@
             "title": "Locked",
             "type": "boolean"
           },
+          "max_hook_words": {
+            "default": 0,
+            "title": "Max Hook Words",
+            "type": "integer"
+          },
+          "max_scene_words": {
+            "default": 0,
+            "title": "Max Scene Words",
+            "type": "integer"
+          },
           "missing": {
             "items": {
               "type": "string"
@@ -1578,6 +1588,16 @@
             },
             "title": "Scenes",
             "type": "array"
+          },
+          "script_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "setting": {
             "anyOf": [

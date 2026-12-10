@@ -88,9 +88,14 @@ function promptChange(
   return { [field]: draft === (generated ?? "") ? "" : draft };
 }
 
+/** The text the voice reads: audio tags such as [sighs] are directions, not spoken. */
+export function spokenText(text: string): string {
+  return text.replace(/\s*\[[^\]]*\]/g, "").trim();
+}
+
 /** Words the voice reads in a text: audio tags such as [sighs] are directions, not words. */
 export function spokenWords(text: string): string[] {
-  return text.replace(/\s*\[[^\]]*\]/g, "").split(/\s+/).filter(Boolean);
+  return spokenText(text).split(/\s+/).filter(Boolean);
 }
 
 /** What the editor starts from for a prompt: the one the user wrote, else the generated one. */
