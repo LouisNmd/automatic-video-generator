@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.4.1 — décembre 2026
+
+- **Étape Script lisible** (#71) : à l'étape Script, le script s'affiche en entier sans clic : durée estimée et nombre de mots comparés à la cible, avertissements sur les règles du format, personnages, et pour chaque scène son temps du récit, le texte lu, ses personnages, les affirmations à vérifier et, replié, son plan (image de départ, animation, caméra, lumière). « Modifier le script » est en haut. La page d'une vidéo s'ouvre aussi quand `script.json` est abîmé.
+
 ## 0.4.0 — décembre 2026
 
 - **Validation étape par étape** (#61, #62) : la page d'une vidéo devient une barre de huit étapes (script, vérification, voix, personnages, images clés, animation, montage, publication). « Valider et continuer » valide l'étape affichée et lance la suivante, avec le coût estimé et la confirmation si elle est payante : un script rejeté ne coûte plus la voix ni les images. Une étape déjà validée repasse « à revalider » seulement si son résultat change vraiment, avec la raison. En CLI : `--until` sur `generate` et `resume`, et la commande `validate`.
