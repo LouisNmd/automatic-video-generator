@@ -1,18 +1,29 @@
 name: Release (app Mac)
 
-# Builds "Video Generator.app" for Intel Macs and publishes it as a zip in the GitHub Release.
+# Builds "Video Generator.app" for Intel Macs and publishes it as a zip in a GitHub Release.
 # - on a tag v* (e.g. v0.3.0): build, smoke test, Release with the zip;
-# - by hand (Actions › Release › Run workflow), e.g. to test a PR: build and smoke test, the zip
-#   is kept as a workflow artifact only.
+# - by hand (Actions › Release › Run workflow) without the « Publier une release » box: build and
+#   smoke test, the zip is kept as a workflow artifact only (to test a PR);
+# - by hand with the box ticked, from main: same build, then a Release vX.Y.Z is created on the built
+#   commit (tag created by GitHub, no git push), with the zip attached and generated notes.
 # macos-15-intel is GitHub's last Intel runner (announced end of life: August 2027); see README for plan B.
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publier une release GitHub (version lue dans le code, zip attaché)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   # Static Intel builds of ffmpeg/ffprobe (with libass) by evermeet.cx, checked with their GPG signature.
@@ -25,10 +36,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # First step on purpose: a wrong branch, a wrong tag or an existing version fails in a minute,
+      # before the build. The version comes from the code, without installing the package.
+      - name: Décider de la publication et vérifier la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_PUSH: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          RELEASE_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/video_pipeline/__init__.py)
+          if [ -z "$VERSION" ]; then
+            echo "Version introuvable dans src/video_pipeline/__init__.py"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [ "$TAG_PUSH" = "true" ]; then
+            if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+              echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version $VERSION"; exit 1
+            fi
+            echo "PUBLISH=true" >> "$GITHUB_ENV"
+          elif [ "$RELEASE_REQUESTED" = "true" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "Une release se publie depuis main (branche actuelle : $GITHUB_REF_NAME)."; exit 1
+            fi
+            REMOTE_TAG=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+            if [ -n "$REMOTE_TAG" ] || gh release view "v$VERSION" >/dev/null 2>&1; then
+              echo "La version $VERSION existe déjà : augmentez __version__ dans une PR avant de publier."; exit 1
+            fi
+            echo "PUBLISH=true" >> "$GITHUB_ENV"
+          else
+            echo "PUBLISH=false" >> "$GITHUB_ENV"
+            echo "Build seul (pas de release) : version $VERSION"
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
           architecture: x64
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
       - uses: actions/setup-node@v4
         with:
@@ -42,23 +88,47 @@ jobs:
           npm ci
           npm run build
 
+      # Only the downloads are cached (zips and their signatures). The signature and the libass test
+      # run at every build, so a cached file that no longer checks out is replaced once.
+      - name: Cache ffmpeg et ffprobe (zips et signatures)
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/download/ffmpeg.zip
+            build/download/ffmpeg.zip.sig
+            build/download/ffprobe.zip
+            build/download/ffprobe.zip.sig
+            build/download/evermeet.asc
+          key: evermeet-${{ runner.os }}-${{ runner.arch }}-${{ env.FFMPEG_VERSION }}-${{ env.EVERMEET_KEY_FINGERPRINT }}
+
       - name: ffmpeg and ffprobe (evermeet.cx, signature checked)
         run: |
           set -euo pipefail
           command -v gpg >/dev/null || brew install gnupg   # CI runner only, never on the user's Mac
           mkdir -p build/ffmpeg build/download
           cd build/download
-          curl -fsSL -o evermeet.asc https://evermeet.cx/ffmpeg/0x1A660874.asc
+          # Téléchargement seulement si le fichier est absent (ou vide) : sinon on vérifie le cache.
+          fetch() { [ -s "$2" ] || curl -fsSL -o "$2" "$1"; }
+          fetch https://evermeet.cx/ffmpeg/0x1A660874.asc evermeet.asc
           gpg --batch --import evermeet.asc
           gpg --batch --with-colons --fingerprint | grep -q "fpr:::::::::${EVERMEET_KEY_FINGERPRINT}:" \
             || { echo "Empreinte de clé inattendue"; exit 1; }
+          # La signature est faite par une sous-clé : la clé principale est le dernier champ de VALIDSIG.
+          verify() {
+            gpg --batch --status-fd 1 --verify "$1.zip.sig" "$1.zip" > "$1.gpg-status" 2>/dev/null || true
+            grep -q "^\[GNUPG:\] VALIDSIG .* ${EVERMEET_KEY_FINGERPRINT}\$" "$1.gpg-status"
+          }
           for tool in ffmpeg ffprobe; do
-            curl -fsSL -o "$tool.zip" "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip"
-            curl -fsSL -o "$tool.zip.sig" "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip.sig"
-            # La signature est faite par une sous-clé : la clé principale est le dernier champ de VALIDSIG.
-            gpg --batch --status-fd 1 --verify "$tool.zip.sig" "$tool.zip" > "$tool.gpg-status"
-            grep -q "^\[GNUPG:\] VALIDSIG .* ${EVERMEET_KEY_FINGERPRINT}\$" "$tool.gpg-status" \
-              || { echo "Signature de $tool non valide ou non émise par la clé evermeet.cx"; exit 1; }
+            fetch "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip.sig" "$tool.zip.sig"
+            fetch "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip" "$tool.zip"
+            if ! verify "$tool"; then
+              echo "Signature de $tool non valide (fichier en cache ?) : nouveau téléchargement"
+              rm -f "$tool.zip" "$tool.zip.sig"
+              fetch "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip.sig" "$tool.zip.sig"
+              fetch "https://evermeet.cx/ffmpeg/$tool-${FFMPEG_VERSION}.zip" "$tool.zip"
+              verify "$tool" || { echo "Signature de $tool non valide ou non émise par la clé evermeet.cx"; exit 1; }
+            fi
+            echo "Signature de $tool vérifiée"
             shasum -a 256 "$tool.zip"
             unzip -o -q "$tool.zip" -d ../ffmpeg
           done
@@ -83,8 +153,6 @@ jobs:
 
       - name: Zip
         run: |
-          VERSION=$(python -c "import video_pipeline; print(video_pipeline.__version__)")
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           ditto -c -k --keepParent "dist/Video Generator.app" "dist/Video-Generator-$VERSION-mac-intel.zip"
 
       - uses: actions/upload-artifact@v4
@@ -92,14 +160,19 @@ jobs:
           name: Video-Generator-mac-intel
           path: dist/Video-Generator-*-mac-intel.zip
 
+      # Runs only after the build and the smoke test succeeded: never a Release without its zip.
       - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version $VERSION"; exit 1
-          fi
-          gh release create "$GITHUB_REF_NAME" "dist/Video-Generator-$VERSION-mac-intel.zip" \
+          set -euo pipefail
+          INSTALL="Application Mac (Intel). Installation : téléchargez le zip, ouvrez-le, glissez l'app dans Applications. Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" --jq .body > generated-notes.md
+          { printf '%s\n\n' "$INSTALL"; cat generated-notes.md; } > release-notes.md
+          gh release create "v$VERSION" "dist/Video-Generator-$VERSION-mac-intel.zip" \
+            --target "$GITHUB_SHA" \
             --title "Video Generator $VERSION" \
-            --notes "Application Mac (Intel). Installation : téléchargez le zip, ouvrez-le, glissez l'app dans Applications. Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »."
+            --notes-file release-notes.md \
+            --latest

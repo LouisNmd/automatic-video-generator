@@ -385,7 +385,15 @@ Chaque appel facturable est enregistré : script, vérification des faits et sug
 
 ## Construire l'application
 
-Le workflow `.github/workflows/release.yml` tourne sur `macos-15-intel` : sur un tag `v*` (version de `src/video_pipeline/__init__.py`), il compile le front, télécharge ffmpeg/ffprobe d'evermeet.cx (signature GPG vérifiée), construit l'app avec PyInstaller (`packaging/video_generator.spec`), la signe « ad hoc », lance le test de fumée (`packaging/smoke_test.py` : pas de `.env` ni de `settings.yaml` dans l'app, serveur qui répond, outils trouvés sans `PATH`, mode worker), puis publie le zip dans la Release. Lancé à la main (Actions › Release › Run workflow), il produit seulement le zip en artefact.
+Le workflow `.github/workflows/release.yml` tourne sur `macos-15-intel` (version lue dans `src/video_pipeline/__init__.py`). Il compile le front, télécharge ffmpeg/ffprobe d'evermeet.cx (signature GPG vérifiée à chaque build), construit l'app avec PyInstaller (`packaging/video_generator.spec`), la signe « ad hoc », lance le test de fumée (`packaging/smoke_test.py` : pas de `.env` ni de `settings.yaml` dans l'app, serveur qui répond, outils trouvés sans `PATH`, mode worker), puis publie le zip dans une Release. Trois façons de le lancer :
+
+- **Tag `v*`** (version identique au tag) : build, test de fumée, Release avec le zip.
+- **Actions › Release (app Mac) › Run workflow, case « Publier une release » décochée** : build et test de fumée seulement, le zip reste un artefact temporaire. C'est ce qu'il faut pour tester une PR.
+- **Même chose, case cochée, depuis `main`** : la version est vérifiée avant le build (échec en une minute si la branche n'est pas `main` ou si `vX.Y.Z` existe déjà). Après le build et le test, la release `vX.Y.Z` est créée sur le commit construit (GitHub crée le tag, rien n'est poussé), avec le zip et les notes générées par GitHub.
+
+Procédure pour publier une version : 1) une PR augmente `__version__` et renomme « Non publié » en « X.Y.Z — date » dans `CHANGELOG.md` ; 2) après le merge, Actions › Release (app Mac) › Run workflow sur `main`, case « Publier une release » cochée.
+
+Cache : ffmpeg/ffprobe (zips et signatures) et les paquets pip sont mis en cache. Un cache inutilisé pendant 7 jours est effacé par GitHub, et un cache créé lors d'un build lancé depuis un tag n'est pas réutilisable par les autres builds. Dans ces cas, le workflow retélécharge simplement, toujours avec vérification de la signature.
 
 **Plan B** : `macos-15-intel` est le dernier runner Intel de GitHub et doit disparaître en **août 2027**. Ensuite : construire sur un runner Apple Silicon avec un Python x86_64 lancé sous Rosetta (`arch -x86_64`), ou lancer les mêmes étapes une fois sur le Mac Intel lui-même (Python 3.15 de python.org, Node depuis nodejs.org, sans Homebrew).
 
