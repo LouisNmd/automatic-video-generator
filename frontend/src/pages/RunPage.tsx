@@ -12,7 +12,7 @@ import {
   type StageResult,
   type StageState,
 } from "../api/client";
-import { useConfirm, withConfirmation } from "../components/Confirm";
+import { useConfirm, useConfirmText, withConfirmation } from "../components/Confirm";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { PublishDialog } from "../components/PublishDialog";
@@ -164,6 +164,10 @@ interface SceneActions {
   run: (body: RunActionBody, title: string, warning?: string) => void;
   saved: (saved: ScriptSaved) => void;
   reload: () => void;
+  /** Asked before replacing a key frame when its stage is validated (false cancels). */
+  guard: () => Promise<boolean>;
+  /** Opens the texts editor (script stage) for this scene. */
+  editTexts: (scene: number) => void;
 }
 
 /** The "animate this scene" checkbox of a scene card. */
@@ -199,7 +203,12 @@ function SceneCard({
     <article className="scene" aria-label={`Scène ${scene.index}`}>
       <div className="scene-media">
         {actions ? (
-          <ImageDrop url={`/api/runs/${encodeURIComponent(run)}/images/scene/${scene.index}`} disabled={actions.busy} onDone={actions.reload}>
+          <ImageDrop
+            url={`/api/runs/${encodeURIComponent(run)}/images/scene/${scene.index}`}
+            disabled={actions.busy}
+            onDone={actions.reload}
+            beforeSave={actions.guard}
+          >
             {image}
           </ImageDrop>
         ) : (
@@ -298,6 +307,9 @@ function SceneCard({
             >
               Refaire le clip
             </button>
+            <button disabled={actions.busy} onClick={() => actions.editTexts(scene.index)}>
+              Modifier les textes de cette scène
+            </button>
             <button
               disabled={actions.busy}
               onClick={() =>
@@ -333,6 +345,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
   const [publishing, setPublishing] = useState(false);
   const ask = useConfirm();
+  const askText = useConfirmText();
   const [models, setModels] = useState<ClipModelView[]>([]);
   const [pickedModel, setPickedModel] = useState<string | null>(null);
   const [plans, setPlans] = useState<{ key: string; plan: Plan | null } | null>(null);
@@ -589,7 +602,27 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
     load();
   };
 
+  /**
+   * Before saving a change to a stage that is already validated, while a later one is validated too: says what
+   * will happen. Only the engine decides which stages become « à revalider ».
+   */
+  const guardEdit = (stageName: string) => async () => {
+    const index = stages.findIndex((s) => s.stage === stageName);
+    if (index < 0 || stages[index].status !== "validated") return true;
+    if (!stages.slice(index + 1).some((s) => s.status === "validated")) return true;
+    return askText(
+      "Enregistrer ?",
+      "Les étapes suivantes qui dépendent de ce changement passeront à revalider.",
+      "Enregistrer",
+    );
+  };
+
   const sceneActions: SceneActions = {
+    guard: guardEdit("keyframes"),
+    editTexts: () => {
+      setPicked("script");
+      setEditingTexts(true);
+    },
     busy,
     castIds: (detail.cast ?? []).map((c) => c.id),
     run: (body, title, warning) => void runAction(body, title, warning),
@@ -820,6 +853,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                       run={detail.id}
                       value={c}
                       disabled={busy}
+                      beforeSave={guardEdit("cast")}
                       onCancel={() => setEditingLook(null)}
                       onSaved={(result) => {
                         setEditingLook(null);
@@ -836,7 +870,11 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                       </button>
                     </div>
                   )}
-                  <ImageDrop url={`/api/runs/${encodeURIComponent(detail.id)}/images/cast/${encodeURIComponent(c.id)}`} disabled={busy} onDone={load}>
+                  <ImageDrop url={`/api/runs/${encodeURIComponent(detail.id)}/images/cast/${encodeURIComponent(c.id)}`}
+                    disabled={busy}
+                    onDone={load}
+                    beforeSave={guardEdit("cast")}
+                  >
                     {null}
                   </ImageDrop>
                 </figcaption>
@@ -896,7 +934,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         ) : null}
       </section>
 
-      <section className={panel("card", "keyframes")}>
+      <section className={panel("card", "keyframes", "clips")}>
         <h3>Scènes</h3>
         <div className="scenes">
           {scenesList.map((scene) => (
@@ -907,11 +945,15 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
               onPlay={play}
               actions={sceneActions}
               animation={animation}
-              select={{
-                checked: scene.selected,
-                disabled: busy || scene.clip?.status === "pending",
-                onChange: (checked) => selectOne(scene.index, checked),
-              }}
+              select={
+                stages.length === 0 || current === "clips"
+                  ? {
+                      checked: scene.selected,
+                      disabled: busy || scene.clip?.status === "pending",
+                      onChange: (checked) => selectOne(scene.index, checked),
+                    }
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -935,6 +977,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             onRewrite={(scene, hint) => void rewriteMotion(scene, hint)}
             proposal={proposal}
             disabled={busy}
+            beforeSave={guardEdit("script")}
             onCancel={() => setEditingTexts(false)}
             onSaved={(result) => {
               setEditingTexts(false);

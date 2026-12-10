@@ -45,6 +45,7 @@ export function Stepper({
               </span>
               <span className="step-label">{stage.label}</span>
               <span className="step-state">{text}</span>
+              {stage.status === "running" && stage.detail ? <span className="step-progress small">{stage.detail}</span> : null}
             </button>
           </li>
         );

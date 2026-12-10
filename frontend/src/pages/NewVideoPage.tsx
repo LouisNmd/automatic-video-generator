@@ -121,8 +121,8 @@ export function NewVideoPage() {
           </button>
         </div>
         <p className="small muted">
-          Script, vérification des faits, voix, personnages et images clés ; puis la vidéo s'arrête pour votre validation.
-          Les clips (payants) ne sont faits qu'après.
+          Seul le script est écrit. Vous le relisez, puis vous validez chaque étape (vérification des faits, voix,
+          personnages, images clés, animation, montage) ; chacune ne se lance qu'après votre accord, avec son coût.
         </p>
       </section>
       {error ? <p className="error">{error}</p> : null}

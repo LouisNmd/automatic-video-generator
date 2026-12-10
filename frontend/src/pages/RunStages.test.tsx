@@ -51,10 +51,12 @@ const models: ClipModelView[] = [];
 
 let current: RunDetail;
 let bodies: Record<string, unknown>[];
+let saves = 0;
 
 /** Fake engine: the next stage is paid when ``paidStage`` says so; validation answers like the server does. */
 function fakeFetch(paidStages: string[] = []) {
   bodies = [];
+  saves = 0;
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const target = new URL(String(url), "http://localhost");
     const path = target.pathname;
@@ -67,6 +69,15 @@ function fakeFetch(paidStages: string[] = []) {
         JSON.stringify({ action: `stage ${planned}`, items: usd ? [{ step: planned, label: "Voix", count: 0, usd_low: usd, usd_high: usd }] : [], usd_low: usd, usd_high: usd, notes: [], paid: usd > 0 }),
         { status: 200 },
       );
+    }
+    if (path.endsWith("/script/check")) {
+      return new Response(JSON.stringify({ valid: true, problems: [], duration: null, error: null }), { status: 200 });
+    }
+    if (path.endsWith("/script") && init?.method === "PUT") {
+      saves += 1;
+      return new Response(JSON.stringify({ check: { valid: true, problems: [], duration: null, error: null }, plan: null }), {
+        status: 200,
+      });
     }
     const validate = path.match(/\/stages\/([a-z]+)\/validate$/);
     if (validate && init?.method === "POST") {
@@ -213,4 +224,104 @@ test("with false claims, the fact-check can be kept as it is, sending accept_fac
   await userEvent.click(screen.getByRole("button", { name: "Maintenir le texte et continuer" }));
   await waitFor(() => expect(bodies).toHaveLength(1));
   expect(bodies[0]).toMatchObject({ accept_factcheck: true, confirmed: false });
+});
+
+const withStatuses = (statuses: Record<string, StageState["status"]>): StageState[] =>
+  baseStages.map((s) => ({ ...s, status: statuses[s.stage] ?? s.status }));
+
+test("the run opens on the first stage not validated yet, and the address wins when it names a stage", async () => {
+  current = detail(withStatuses({ script: "validated", factcheck: "validated", voice: "to_validate" }));
+  fakeFetch();
+  const first = render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  await screen.findByRole("list", { name: "Étapes de la vidéo" });
+  expect(screen.getByRole("button", { name: "3. Voix : à valider" }).getAttribute("aria-current")).toBe("step");
+  first.unmount();
+
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" stage="factcheck" />
+    </ConfirmProvider>,
+  );
+  await screen.findByRole("list", { name: "Étapes de la vidéo" });
+  expect(screen.getByRole("button", { name: "2. Vérification : validée" }).getAttribute("aria-current")).toBe("step");
+});
+
+test("a validated stage says that changing it will make the next ones to be checked again", async () => {
+  current = detail(withStatuses({ script: "validated", factcheck: "to_validate" }));
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" stage="script" />
+    </ConfirmProvider>,
+  );
+  expect(await screen.findByText(/Cette étape est validée\. Si vous la modifiez/)).toBeTruthy();
+});
+
+async function openTextsEditor() {
+  await userEvent.click(await screen.findByRole("button", { name: /Modifier les textes \(titre/ }));
+  return screen.findByRole("button", { name: "Enregistrer les textes" });
+}
+
+test("saving a change to a validated stage asks first when a later stage is validated", async () => {
+  current = detail(withStatuses({ script: "validated", factcheck: "validated", voice: "to_validate" }));
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" stage="script" />
+    </ConfirmProvider>,
+  );
+  const save = await openTextsEditor();
+  await userEvent.click(save);
+  const dialog = await screen.findByRole("dialog", { name: "Enregistrer ?" });
+  expect(dialog.textContent).toContain("passeront à revalider");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+  expect(saves).toBe(0);
+
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
+  await userEvent.click(within(await screen.findByRole("dialog", { name: "Enregistrer ?" })).getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(saves).toBe(1));
+});
+
+test("saving needs no question when no later stage is validated, or when the stage is not validated", async () => {
+  current = detail(withStatuses({ script: "validated", factcheck: "to_validate" }));
+  fakeFetch();
+  const first = render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" stage="script" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await openTextsEditor());
+  await waitFor(() => expect(saves).toBe(1));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  first.unmount();
+
+  current = detail(withStatuses({ script: "to_validate" }));
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" stage="script" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await openTextsEditor());
+  await waitFor(() => expect(saves).toBe(1));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the key frames stage links to the texts of a scene, which opens the script stage", async () => {
+  current = detail(withStatuses({ script: "validated", factcheck: "validated", voice: "validated", cast: "validated", keyframes: "to_validate" }), {
+    scenes: [{ index: 0, text: "Une phrase.", shot: { frame: "f", motion: "m", camera: "wide", light: "day", characters: [] } }] as unknown as RunDetail["scenes"],
+  });
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes de cette scène" }));
+  expect(screen.getByRole("button", { name: "1. Script : validée" }).getAttribute("aria-current")).toBe("step");
+  expect(await screen.findByRole("button", { name: "Enregistrer les textes" })).toBeTruthy();
 });
