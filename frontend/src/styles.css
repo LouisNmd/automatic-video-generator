@@ -191,3 +191,40 @@ textarea.invalid { border-color: var(--err); }
 
 .selection-bar { display: grid; gap: 0.4rem; }
 .scene-select { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
+
+/* Validation stages (run page): one stage's panel is shown at a time. Plain CSS only (Safari 15). */
+.stepper {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+.step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 6.5rem;
+  text-align: left;
+}
+.step-item[aria-current="step"] {
+  font-weight: 700;
+  border-bottom: 3px solid currentColor;
+}
+.step-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.step-num {
+  font-weight: 600;
+}
+.step-state {
+  font-size: 0.8em;
+}
+.stage-closed {
+  display: none;
+}
+.advanced summary {
+  cursor: pointer;
+}
