@@ -98,4 +98,3 @@ def emphasis_problems(script: Script) -> list[str]:
             f"{chosen} scènes sur {len(script.scenes)} ont un mot clé : laisse `emphasis` vide pour une scène sur trois"
         )
     return problems
-
