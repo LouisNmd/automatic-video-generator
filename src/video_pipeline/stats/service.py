@@ -168,8 +168,10 @@ def _youtube(
     if not video_id:
         return _ambiguous(entry, candidates)
     url = found.url if found else entry.url or f"https://www.youtube.com/shorts/{video_id}"
-    values = api.metrics(video_id, _start(run_dir, state, found), now.date().isoformat())
-    return _ok(entry, video_id, url, values, now, "youtube")
+    start, end = _start(run_dir, state, found), now.date().isoformat()
+    values = api.metrics(video_id, start, end)
+    done = _ok(entry, video_id, url, values, now, "youtube")
+    return done.model_copy(update={"retention": api.retention(video_id, start, end)})
 
 
 def _instagram(

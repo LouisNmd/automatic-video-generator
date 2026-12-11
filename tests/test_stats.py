@@ -124,7 +124,10 @@ def test_matching_by_the_link_recorded_with_the_mark(tmp_path: Path) -> None:
     assert not any(url.endswith("/playlistItems") for url, _ in session.calls), "no search: the link is enough"
     assert entry.metrics["views"] == 1200 and entry.metrics["averageViewDuration"] == 14.5
     assert entry.metrics["shares"] is None, "a metric the API did not give is unavailable, not an error"
-    assert [p["filters"] for u, p in session.calls if u.endswith("/reports")] == ["video==abcdefghijk"]
+    reports = [p for u, p in session.calls if u.endswith("/reports")]
+    assert {p["filters"] for p in reports} == {"video==abcdefghijk"}
+    assert [p["metrics"] for p in reports].count("audienceWatchRatio") == 1, "the single retention try (#104)"
+    assert len(reports) == 2
 
 
 def test_matching_by_title_among_recent_videos(tmp_path: Path) -> None:

@@ -18,10 +18,12 @@ import requests
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from ..review import load_timeline
 from ..run_lock import RunLockedError
-from ..run_state import RunState
+from ..run_state import SCRIPT, RunState
 from ..stats import google_auth, service
 from ..stats.models import METRICS, PLATFORMS, PlatformStats, RunStats
+from ..stats.reach import average_seconds, reached_scene
 from . import keys as keystore
 from .runs import list_runs
 
@@ -69,9 +71,33 @@ class PlatformResult(PlatformStats):
     shown: list[str] = Field(default_factory=list)
 
 
+class SceneMark(BaseModel):
+    """One scene on the frieze: where it sits in the voice-over and which beat of the story it is."""
+
+    index: int
+    beat: str = ""
+    start: float
+    duration: float
+
+
+class ReachView(BaseModel):
+    """The scene during which the average viewer stops (the projection of the average watch time)."""
+
+    scene: int
+    beat: str = ""
+    seconds: float
+    #: Share of the video watched on average, in percent (above 100 when viewers watch in a loop).
+    percent: float
+    through: bool = False
+
+
 class RunResults(BaseModel):
     run: str
     title: str = ""
+    #: The scenes of the video, for the frieze (empty without ``timeline.json``).
+    scenes: list[SceneMark] = Field(default_factory=list)
+    duration: float = 0.0
+    reach: dict[str, ReachView] = Field(default_factory=dict)
     platforms: dict[str, PlatformResult] = {}
     #: Platforms the run was marked as published on and that are measured (TikTok is not).
     measured: list[str] = []
@@ -111,7 +137,43 @@ def run_results(run_dir: Path, name: str) -> RunResults:
     stats = RunStats.load(run_dir)
     measured = [p for p in PLATFORMS if p in state.published]
     shown = {p: _result(p, stats.platforms.get(p) or PlatformStats()) for p in measured}
-    return RunResults(run=name, platforms=shown, measured=measured)
+    timeline = load_timeline(run_dir)
+    beats = _beats(run_dir)
+    marks = [
+        SceneMark(
+            index=s.index, beat=beats[s.index] if s.index < len(beats) else "", start=s.start, duration=s.duration
+        )
+        for s in (timeline.scenes if timeline else [])
+    ]
+    reach: dict[str, ReachView] = {}
+    for platform, entry in shown.items():
+        found = (
+            reached_scene(average_seconds(platform, entry.metrics), timeline, beats) if entry.status == "ok" else None
+        )
+        if found is not None:
+            reach[platform] = ReachView(
+                scene=found.scene,
+                beat=found.beat,
+                seconds=round(found.seconds, 1),
+                percent=round(found.ratio * 100, 1),
+                through=found.through,
+            )
+    return RunResults(
+        run=name,
+        scenes=marks,
+        duration=timeline.duration if timeline else 0.0,
+        reach=reach,
+        platforms=shown,
+        measured=measured,
+    )
+
+
+def _beats(run_dir: Path) -> list[str]:
+    try:
+        scenes = json.loads((run_dir / SCRIPT).read_text(encoding="utf-8")).get("scenes", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [str(s.get("beat") or "") if isinstance(s, dict) else "" for s in scenes]
 
 
 def register(
