@@ -16,7 +16,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - Clips animés : après validation des images clés, chaque image devient la première image d'un clip muet de 4 à 6 s généré par MAGI-2, via WaveSpeedAI (ou Sand AI directement) ; les tâches en cours sont reprises sans être payées deux fois
 - Assemblage FFmpeg : chaque clip est calé exactement sur le temps de sa scène (coupé, ou légèrement ralenti puis figé), sous-titres incrustés, musique de fond ; sans clips, les images clés sont animées en Ken Burns
 - Pause de validation humaine obligatoire
-- Publication YouTube Shorts / TikTok / Instagram Reels après confirmation explicite
+- Publication assistée YouTube Shorts / TikTok / Instagram Reels : textes à copier, page d'envoi ouverte, vous publiez vous-même
 - Application Mac sans terminal (voir « Application Mac » et CHANGELOG.md) ; configuration .env + YAML pour le CLI
 
 ## Application Mac (sans terminal)
@@ -51,9 +51,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - **Vérification des faits bloquante** : la page affiche, scène par scène, les affirmations fausses avec leurs sources et propose « J'ai corrigé, reprendre » ou « Maintenir le texte » (avec confirmation). **Corriger sur place** : sur une scène contestée, « Corriger cette scène » ouvre un petit éditeur (texte lu et affirmations à vérifier ; « Reprendre la correction » copie la correction proposée dans l'affirmation, jamais dans le texte lu). Le script reste validé ; la vérification passe « à revérifier » et « Revérifier les scènes modifiées (N) » ne refait (et ne facture) que ces scènes, avec confirmation.
 - Quitter l'app pendant une tâche demande confirmation, puis arrête la tâche.
 
-**Publier** : depuis la page d'une vidéo assemblée, « Publier… » ouvre la fenêtre de publication : aperçu de la vidéo, titre, **légende complète telle qu'elle sera publiée** (description, hashtags, mention IA), plateformes à cocher (celles de `publish.platforms` cochées par défaut, celles déjà publiées avec leur lien et une case « Republier » explicite) et avertissements (YouTube verrouillé en privé sans audit, TikTok en brouillon, jeton Instagram expiré ou proche de l'expiration, compte non connecté). **Rien n'est jamais publié sans le clic sur « Publier maintenant ».** Le résultat s'affiche par plateforme ; un échec sur l'une n'empêche pas les autres.
-
-**Comptes** (Réglages › Comptes de publication) : YouTube — importez le fichier client OAuth « Application de bureau », puis « Connecter » (le navigateur s'ouvre sur l'autorisation Google) ; TikTok — clé et secret dans Clés API, puis « Connecter » ; Instagram — identifiant et jeton dans Clés API, avec un rappel 7 jours avant les 60 jours de validité du jeton. Jetons et fichier client sont rangés dans `~/Library/Application Support/Video Generator/secrets/`, jamais dans le dossier de travail.
+**Publier** : la page d'une vidéo assemblée propose, pour chaque plateforme, les textes à copier, la page d'envoi à ouvrir, un rappel à cocher et « Marquer comme publiée » (voir « Publier une vidéo »). L'app ne publie rien elle-même.
 
 **Voix** (menu Voix) : recherche dans la bibliothèque ElevenLabs (voix masculines ou féminines, mot-clé, nombre) avec écoute de l'extrait de chaque voix, « Ajouter à mon compte », « Tester avec mes réglages » (extrait lu dans l'app, ~200 caractères facturés, confirmé), « Utiliser cette voix ». La voix par défaut (« Adam ») est américaine et sonne plat en français.
 
@@ -113,7 +111,7 @@ Copiez `.env.example` vers `.env`, remplissez-le, puis vérifiez avec `video-gen
 | `WAVESPEED_API_KEY` | Clé WaveSpeedAI ([clés](https://wavespeed.ai/accesskey)), facturée à la seconde de vidéo ; elle ne fonctionne qu'après une première recharge | Oui pour les clips avec `clips.provider: wavespeed` (défaut), sinon `clips.enabled: false` |
 | `SAND_API_KEY` | Clé de la plateforme Sand AI ([console](https://platform.sand.ai/)) ; recharges pas encore ouvertes en décembre 2026 | Seulement avec `clips.provider: sandai` |
 | `LOG_LEVEL` | `DEBUG`, `INFO`… | Non |
-| `VIDEO_GEN_DATA` | Dossier de travail (runs `output/`, `logs/`, musique, jetons `secrets/`, `.env` et `config/settings.yaml` personnels). Défaut : la racine du dépôt | Non |
+| `VIDEO_GEN_DATA` | Dossier de travail (runs `output/`, `logs/`, musique, `.env` et `config/settings.yaml` personnels). Défaut : la racine du dépôt | Non |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | Chemin de `ffmpeg` / `ffprobe` (fichier ou dossier) s'ils ne sont ni à côté de `video-gen` ni dans le `PATH` | Non |
 
 **Ressources et données.** Les fichiers fournis avec le code (prompts, polices, `config/settings.yaml` par défaut) restent dans le dépôt ; les données (runs, journaux, musique de fond, jetons de publication) vont dans le dossier de travail (`VIDEO_GEN_DATA`, la racine du dépôt par défaut : rien ne change si vous ne définissez pas cette variable). Un `config/settings.yaml` ou un `.env` placé dans le dossier de travail est prioritaire. `.env` et `settings.yaml` sont relus à chaque commande.
@@ -219,8 +217,8 @@ Modèles d'animation disponibles (`--model`, prix relevés sur la page WaveSpeed
 ### Police et musique
 
 - La police Montserrat ExtraBold (licence OFL) est fournie dans `assets/fonts/` et chargée directement par FFmpeg : pas besoin de l'installer sur le Mac. Pour en changer, déposez le fichier .ttf dans ce dossier et modifiez `captions.font`.
-- **Musique de fond** : un petit catalogue de musiques **CC0** (libres de droits, sans mention obligatoire) est livré dans `assets/music/` (`catalog.json`, licences dans `LICENSES.md`). Elle se choisit **par vidéo** à l'étape Montage (liste par ambiance, bouton ▶ pour écouter, « Aucune musique ») ou en ligne de commande : `video-gen assemble <run> --music <identifiant|mine|none>`. Sans choix, la musique par défaut est `assembler.music_default` (identifiant, `mine`, `none`) ; si ce réglage est vide, c'est « Ma musique » quand le fichier existe, sinon aucune musique. Un identifiant qui n'existe plus donne la musique par défaut avec un avertissement, jamais une erreur.
-- **Ma musique** : le fichier `assembler.music_path` (par défaut `assets/music/background.mp3`, ou importé dans les réglages) apparaît dans la liste sous « Ma musique » dès qu'il existe.
+- **Musique de fond** : un petit catalogue de musiques **CC0** (libres de droits, sans mention obligatoire) est livré dans `assets/music/` (`catalog.json`, licences dans `LICENSES.md`). **Instrumental uniquement** : chaque morceau porte `vocals: false`, un morceau avec paroles (ou sans ce champ) est ignoré avec un avertissement, car des paroles chantées concurrencent la voix. Elle se choisit **par vidéo** à l'étape Montage (liste par ambiance, bouton ▶ pour écouter, « Aucune musique ») ou en ligne de commande : `video-gen assemble <run> --music <identifiant|mine|none>`. Sans choix, la musique par défaut est `assembler.music_default` (identifiant, `mine`, `none`) ; si ce réglage est vide, c'est « Ma musique » quand le fichier existe, sinon aucune musique. Un identifiant qui n'existe plus donne la musique par défaut avec un avertissement, jamais une erreur.
+- **Ma musique** : le fichier `assembler.music_path` (par défaut `assets/music/background.mp3`, ou importé dans les réglages) apparaît dans la liste sous « Ma musique » dès qu'il existe. Prenez une musique instrumentale (l'app le rappelle, sans rien bloquer) : l'app ne peut pas savoir si elle a des paroles.
 - Le montage ajoute un fondu d'entrée (0,5 s) et un fondu de sortie (1,5 s, sur la fin de la vidéo), la musique reprend à `start_seconds` si le catalogue en donne un, elle est bouclée si elle est plus courte que la vidéo et baisse sous la voix. Elle ne change jamais la durée ni les coupes. `assembler.music_credit: true` ajoute « Musique : titre – artiste (CC0) » aux crédits et à la légende (désactivé : le CC0 n'exige rien).
 - **Ajouter des musiques** : voir `assets/music/A_TELECHARGER.md` (télécharger à la main, vérifier « CC0 » sur la page du morceau, puis `python scripts/prepare_music.py` : coupe, normalise à -20 LUFS, MP3 128 kbit/s).
 
@@ -288,7 +286,7 @@ video-gen regenerate output/<run> factcheck           # relancer la vérificatio
 
 - **Après une erreur** (quota, réseau…) : corrigez puis `video-gen resume output/<run>`. Ce qui a déjà réussi est réutilisé.
 - **Voir l'état d'un run** : `video-gen status output/<run>` (`--json` pour l'état complet : étapes, publications, liste de validation, coût estimé des clips).
-- **Un run à la fois** : chaque commande qui modifie un run (`generate`, `resume`, `regenerate`, `animate`, `assemble`, `validate`, `publish`) prend un verrou (`run.lock` dans le dossier du run). Une deuxième commande lancée sur le même run pendant ce temps s'arrête aussitôt (« Ce run est déjà en cours de traitement ») : aucune tâche payante n'est créée deux fois. Le verrou est libéré à la fin de la commande, même après une erreur ou un arrêt brutal.
+- **Un run à la fois** : chaque commande qui modifie un run (`generate`, `resume`, `regenerate`, `animate`, `assemble`, `validate`) prend un verrou (`run.lock` dans le dossier du run). Une deuxième commande lancée sur le même run pendant ce temps s'arrête aussitôt (« Ce run est déjà en cours de traitement ») : aucune tâche payante n'est créée deux fois. Le verrou est libéré à la fin de la commande, même après une erreur ou un arrêt brutal.
 
 ### 3. Assembler la vidéo finale
 
@@ -300,43 +298,22 @@ video-gen assemble output/<run>
 
 ### 4. Publier
 
-```bash
-video-gen publish output/<run>                     # plateformes de publish.platforms
-video-gen publish output/<run> -p tiktok -p instagram
-```
+La publication est **assistée** : l'application ne publie rien elle-même. Voir « Publier une vidéo » ci-dessous.
 
-La commande affiche la vidéo, le titre et la légende (description + hashtags + mention des illustrations générées par IA) et demande une confirmation explicite (`--yes` pour l'éviter). Une plateforme déjà publiée pour ce run est ignorée (`--force` pour republier) ; l'échec d'une plateforme n'empêche pas les autres. Les résultats sont visibles avec `video-gen status`.
+## Publier une vidéo
 
-## Publication : mise en place (une fois)
+Depuis la page d'une vidéo assemblée, la section « Publier à la main » montre une carte par plateforme (YouTube Shorts, TikTok, Instagram Reels) :
 
-Les API de publication sont gratuites, mais chaque plateforme impose des démarches. **Points importants avant de commencer :**
+- **Copier** : titre, description ou légende (hashtags et mention IA compris), avec la longueur et la limite de la plateforme (vérifiées le 11 décembre 2026 : YouTube 100 caractères pour le titre et 5 000 pour la description, TikTok 2 200, Instagram 2 200 et 30 hashtags). Un texte trop long donne un avertissement, jamais un blocage. Sur YouTube, `#Shorts` est ajouté à la description.
+- **Afficher dans le Finder** : montre `final.mp4` pour le glisser dans la page d'envoi.
+- **Ouvrir la page d'envoi** : YouTube Studio, TikTok Studio ou Instagram dans votre navigateur.
+- Un petit **rappel** à cocher (jamais bloquant) : déclaration de contenu généré par IA (« Altered content » sur YouTube, « Contenu généré par l'IA » sur TikTok, « Info IA » sur Instagram), format vertical, couverture, visibilité « Public », et sur YouTube « non conçue pour les enfants ». Les libellés exacts des options changent : vérifiez-les dans la plateforme.
+- **Marquer comme publiée** (avec le lien de la publication, facultatif, vérifié selon le domaine : youtube.com ou youtu.be, tiktok.com, instagram.com, en https) puis **Annuler** en cas d'erreur de clic. L'étape Publication est validée dès qu'une plateforme est marquée.
+- **Couverture** : l'app propose l'image clé où un personnage est en gros plan (sinon l'accroche), l'exporte en 1080×1920 (`cover.png`) et vous laisse en choisir une autre.
 
-- **YouTube verrouille en privé, définitivement et sans appel, toute vidéo envoyée par un projet API qui n'a pas passé l'audit de conformité YouTube.** Tant que l'audit n'est pas accordé, `publish.youtube.privacy` reste `private` et il vaut mieux retirer `youtube` de `publish.platforms` pour publier sur YouTube à la main (app ou YouTube Studio).
-- **TikTok** : la vidéo arrive en **brouillon** dans la boîte de réception TikTok ; vous finalisez la publication dans l'app (son, couverture, mention « contenu généré par IA »). Ce mode évite l'audit « Direct Post », sans lequel les posts seraient privés.
-- **Instagram** : il faut un compte professionnel (Créateur ou Entreprise) **relié à une Page Facebook**.
+Pourquoi pas d'envoi par API : YouTube verrouille en privé, sans appel, les vidéos envoyées par un projet API non audité ; TikTok refuse en revue les applications à usage personnel ; Instagram exige un compte professionnel relié à une Page et un jeton à renouveler tous les 60 jours. L'envoi à la main prend une minute et ne casse jamais.
 
-### YouTube
-
-1. [Google Cloud Console](https://console.cloud.google.com/) : créez un projet et activez **YouTube Data API v3**.
-2. Écran de consentement OAuth : type « Externe », ajoutez votre compte Google comme utilisateur test.
-3. Identifiants → Créer un ID client OAuth → **Application de bureau**. Téléchargez le JSON. Dans l'app : Réglages › Comptes › « Importer le fichier client… » (CLI : déposez-le dans `secrets/youtube_client_secret.json`).
-4. « Connecter » dans l'app (CLI : `video-gen auth youtube`), ce qui ouvre le navigateur. En mode « test », Google fait expirer l'autorisation après 7 jours : relancez la commande si l'envoi échoue pour cette raison.
-5. Pour publier en public par l'API : remplissez le [formulaire d'audit YouTube API](https://support.google.com/youtube/contact/yt_api_form), puis passez `privacy` à `public` une fois l'audit accordé.
-
-### TikTok
-
-1. [TikTok for Developers](https://developers.tiktok.com/) : créez une app, ajoutez **Login Kit** (plateforme Desktop, URI de redirection `http://localhost:3455/callback/`) et **Content Posting API** ; scopes `user.info.basic` et `video.upload`.
-2. Faites valider l'app par TikTok, ou testez d'abord en **Sandbox** en ajoutant votre compte comme utilisateur cible.
-3. Saisissez la clé et le secret dans Réglages › Clés API (CLI : `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` dans `.env`), puis « Connecter » (CLI : `video-gen auth tiktok`). Le jeton est rafraîchi automatiquement.
-
-### Instagram
-
-1. Passez le compte en compte professionnel et reliez-le à une Page Facebook.
-2. [Meta for Developers](https://developers.facebook.com/) : créez une app de type Business avec le produit Instagram (connexion Facebook Login for Business) et les autorisations `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Pour votre propre compte, l'examen de l'app (App Review) n'est pas nécessaire.
-3. Avec l'Explorateur de l'API Graph, générez un jeton, échangez-le contre un jeton longue durée (60 jours), et récupérez l'ID du compte Instagram (`/me/accounts?fields=instagram_business_account`).
-4. Saisissez l'identifiant et le jeton dans Réglages › Clés API (CLI : `INSTAGRAM_USER_ID` et `INSTAGRAM_ACCESS_TOKEN` dans `.env`). L'app vous rappelle de renouveler le jeton 7 jours avant ses 60 jours.
-
-Les jetons sont stockés dans `~/Library/Application Support/Video Generator/secrets/` pour l'app, dans `secrets/` (ignoré par git) pour le CLI.
+Si vous aviez connecté des comptes avant cette version, l'app ne supprime rien : les jetons restent dans `~/Library/Application Support/Video Generator/secrets/` (ou `secrets/` du dossier de travail) et, pour les clés TikTok et Instagram, dans le trousseau macOS (Trousseau d'accès, entrées « Video Generator »). Vous pouvez les supprimer à la main.
 
 ## Guide de validation humaine
 

@@ -293,9 +293,20 @@ test("the word count leaves out audio tags, and the mood (setting, palette) is s
 
   await userEvent.type(screen.getByLabelText(/Époque et lieu/), "France, 1789");
   await userEvent.selectOptions(screen.getByLabelText("Palette"), "cold");
+  await userEvent.selectOptions(screen.getByLabelText("Émotion visée"), "awe");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
   await waitFor(() => expect(scriptPut()?.setting).toBe("France, 1789"));
   expect(scriptPut().palette).toBe("cold");
+  expect(scriptPut().emotion).toBe("awe");
+});
+
+test("an older script without an emotion is saved without touching it", async () => {
+  render(<RunPage id="20261208_roi" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
+  expect((await screen.findByLabelText("Émotion visée")) as HTMLSelectElement).toHaveProperty("value", "");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
+  await waitFor(() => expect(scriptPut()).toBeTruthy());
+  expect(scriptPut()).not.toHaveProperty("emotion");
 });
 
 test("the text of one scene can be given back to the original script", async () => {

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { api, json, type JobView } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
+import { EMOTION_LABELS } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 
 interface Theme {
   title?: string;
   hook?: string;
   angle?: string;
+  emotion?: string;
   estimated_seconds?: number;
 }
 
@@ -91,7 +93,15 @@ export function NewVideoPage() {
   /** A suggestion fills the topic and the angle; both stay editable. */
   const chooseTheme = (t: Theme) => {
     setTopic(t.title ?? "");
-    setBrief([t.hook ? `Accroche proposée : ${t.hook}` : "", t.angle ? `Angle : ${t.angle}` : ""].filter(Boolean).join("\n"));
+    setBrief(
+      [
+        t.hook ? `Accroche proposée : ${t.hook}` : "",
+        t.angle ? `Angle : ${t.angle}` : "",
+        t.emotion && EMOTION_LABELS[t.emotion] ? `Émotion visée : ${EMOTION_LABELS[t.emotion].toLowerCase()}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
     setDurationNote(null);
     if (!typed.current) {
       if (t.estimated_seconds && durationBadge(t.estimated_seconds, usual)) {
@@ -167,6 +177,9 @@ export function NewVideoPage() {
                 <strong>{t.title}</strong>
                 <span className="small">{t.hook}</span>
                 <span className="small muted">{t.angle}</span>
+                {t.emotion && EMOTION_LABELS[t.emotion] ? (
+                  <span className="pill">{EMOTION_LABELS[t.emotion]}</span>
+                ) : null}
                 {t.estimated_seconds ? (
                   <span className="small muted">
                     ~{t.estimated_seconds} s

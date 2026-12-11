@@ -226,7 +226,7 @@ def test_cli_validate_and_status_json(pipe: tuple[Pipeline, dict[str, list[Any]]
     pipeline, _ = pipe
     run_dir = pipeline.generate_assets("sujet", until="script")
     args = build_parser().parse_args(["validate", str(run_dir), "script"])
-    result = run_command(args, pipeline.settings, confirm=lambda *_: False)
+    result = run_command(args, pipeline.settings)
     assert {view["stage"]: view["status"] for view in result["stages"]}["script"] == "validated"
 
     data = pipeline.status_data(run_dir)

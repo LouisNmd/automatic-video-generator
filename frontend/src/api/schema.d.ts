@@ -4,77 +4,6 @@
  */
 
 export interface paths {
-    "/api/accounts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Accounts */
-        get: operations["accounts_api_accounts_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/accounts/youtube/client": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Youtube Client */
-        put: operations["youtube_client_api_accounts_youtube_client_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/accounts/{platform}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Disconnect */
-        delete: operations["disconnect_api_accounts__platform__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/accounts/{platform}/connect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Connect
-         * @description OAuth flow in a worker task: the browser opens on the platform's consent page.
-         */
-        post: operations["connect_api_accounts__platform__connect_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/app": {
         parameters: {
             query?: never;
@@ -137,6 +66,29 @@ export interface paths {
         put?: never;
         /** Pick Workdir */
         post: operations["pick_workdir_api_app_workdir_pick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clipboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clipboard
+         * @description Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).
+         *
+         *     ``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.
+         *     Outside macOS (CI, ``--browser``) the copy is left to the browser.
+         */
+        post: operations["clipboard_api_clipboard_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -372,6 +324,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/open-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Url
+         * @description Open a page in the default browser: only the upload pages and the links recorded for a publication.
+         */
+        post: operations["open_url_api_open_url_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/new": {
         parameters: {
             query?: never;
@@ -459,6 +431,26 @@ export interface paths {
          * @description Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost.
          */
         put: operations["set_clip_selection_api_runs__run__clips_selection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Cover
+         * @description Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local.
+         */
+        put: operations["choose_cover_api_runs__run__cover_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -564,14 +556,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Publish Preview */
-        get: operations["publish_preview_api_runs__run__publish_get"];
+        /**
+         * Publish Kit
+         * @description The texts to paste, the page to open and the reminders of each platform, and the cover proposed.
+         */
+        get: operations["publish_kit_api_runs__run__publish_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/published/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         /**
-         * Publish
-         * @description Publish after the explicit click: without ``confirmed``, nothing is ever sent.
+         * Mark Published Route
+         * @description « Marquer comme publiée », with the link of the post when Louis pastes it (checked against the domain).
          */
-        post: operations["publish_api_runs__run__publish_post"];
+        post: operations["mark_published_route_api_runs__run__published__platform__post"];
+        /**
+         * Unmark Published Route
+         * @description « Annuler » : retire la marque (une erreur de clic).
+         */
+        delete: operations["unmark_published_route_api_runs__run__published__platform__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal File
+         * @description Show the video (or the cover) in the Finder (``open -R``), to drag it into the upload page.
+         */
+        post: operations["reveal_file_api_runs__run__reveal_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -910,27 +945,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** Account */
-        Account: {
-            /**
-             * Can Connect
-             * @default false
-             */
-            can_connect: boolean;
-            /** Connected */
-            connected: boolean;
-            /**
-             * Detail
-             * @default
-             */
-            detail: string;
-            /** Label */
-            label: string;
-            /** Platform */
-            platform: string;
-            /** Warning */
-            warning?: string | null;
-        };
         /** AddVoice */
         AddVoice: {
             /** Public Owner Id */
@@ -994,6 +1008,11 @@ export interface components {
             sfx_default: boolean;
             /** Turn Scene */
             turn_scene?: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** CastPatch */
         CastPatch: {
@@ -1138,6 +1157,13 @@ export interface components {
             status: string;
             /** Task Id */
             task_id?: string | null;
+            /** Warning */
+            warning?: string | null;
+        };
+        /** ClipboardText */
+        ClipboardText: {
+            /** Text */
+            text: string;
         };
         /**
          * ClipsEstimate
@@ -1232,10 +1258,54 @@ export interface components {
             /** Usd To Eur */
             usd_to_eur: number;
         };
+        /** CoverCandidate */
+        CoverCandidate: {
+            image?: components["schemas"]["Media"] | null;
+            /** Scene */
+            scene: number;
+            /** Text */
+            text: string;
+        };
+        /** CoverChoice */
+        CoverChoice: {
+            /** Scene */
+            scene: number;
+        };
+        /**
+         * CoverView
+         * @description The cover proposed with the video (ticket #118): a key frame, exported at 1080x1920 on request.
+         */
+        CoverView: {
+            /** Candidates */
+            candidates?: components["schemas"]["CoverCandidate"][];
+            /** Default Scene */
+            default_scene?: number | null;
+            exported?: components["schemas"]["Media"] | null;
+            /** Scene */
+            scene?: number | null;
+        };
         /** DefaultClipModel */
         DefaultClipModel: {
             /** Model */
             model: string;
+        };
+        /** Done */
+        Done: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Done
+             * @default true
+             */
+            done: boolean;
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
         };
         /**
          * EssentialView
@@ -1387,6 +1457,19 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** KitTextView */
+        KitTextView: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Length */
+            length: number;
+            /** Limit */
+            limit?: number | null;
+            /** Text */
+            text: string;
+        };
         /**
          * Media
          * @description A file of the run: path relative to the run folder, and a version that changes with the file.
@@ -1458,6 +1541,13 @@ export interface components {
             /** Run */
             run?: string | null;
         };
+        /** OpenUrl */
+        OpenUrl: {
+            /** Run */
+            run?: string | null;
+            /** Url */
+            url: string;
+        };
         /** PickedFolder */
         PickedFolder: {
             /** Path */
@@ -1522,20 +1612,21 @@ export interface components {
              */
             usd_low: number;
         };
-        /** PlatformState */
-        PlatformState: {
-            /** Default */
-            default: boolean;
+        /** PlatformKitView */
+        PlatformKitView: {
             /** Label */
             label: string;
             /** Platform */
             platform: string;
-            /** Published At */
-            published_at?: string | null;
-            /** Published Url */
-            published_url?: string | null;
-            /** Ready */
-            ready: boolean;
+            published?: components["schemas"]["PublicationSummary"] | null;
+            /** Reminders */
+            reminders?: components["schemas"]["ReminderView"][];
+            /** Texts */
+            texts?: components["schemas"]["KitTextView"][];
+            /** Upload Hint */
+            upload_hint: string;
+            /** Upload Url */
+            upload_url: string;
             /** Warnings */
             warnings?: string[];
         };
@@ -1546,6 +1637,11 @@ export interface components {
              * @default
              */
             at: string;
+            /**
+             * Method
+             * @default
+             */
+            method: string;
             /** Platform */
             platform: string;
             /**
@@ -1559,24 +1655,13 @@ export interface components {
              */
             url: string;
         };
-        /** PublishPreview */
-        PublishPreview: {
+        /** PublishKit */
+        PublishKit: {
             /** Blocker */
             blocker?: string | null;
-            /**
-             * Caption
-             * @default
-             */
-            caption: string;
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /** Hashtags */
-            hashtags?: string[];
+            cover?: components["schemas"]["CoverView"];
             /** Platforms */
-            platforms?: components["schemas"]["PlatformState"][];
+            platforms?: components["schemas"]["PlatformKitView"][];
             /** Ready */
             ready: boolean;
             /** Run */
@@ -1588,20 +1673,32 @@ export interface components {
             title: string;
             video?: components["schemas"]["Media"] | null;
         };
-        /** PublishRequest */
-        PublishRequest: {
+        /**
+         * PublishedMark
+         * @description « Marquer comme publiée »: the optional link of the publication (checked against the platform's domain).
+         */
+        PublishedMark: {
             /**
-             * Confirmed
-             * @default false
+             * Url
+             * @default
              */
-            confirmed: boolean;
+            url: string;
+        };
+        /** ReminderView */
+        ReminderView: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** RevealRequest */
+        RevealRequest: {
             /**
-             * Force
-             * @default false
+             * File
+             * @default final
+             * @enum {string}
              */
-            force: boolean;
-            /** Platforms */
-            platforms: ("youtube" | "tiktok" | "instagram")[];
+            file: "final" | "cover";
         };
         /** ReviewIssueView */
         ReviewIssueView: {
@@ -1705,6 +1802,8 @@ export interface components {
             description?: string | null;
             /** Duration */
             duration?: number | null;
+            /** Emotion */
+            emotion?: string | null;
             /** Essentials */
             essentials?: components["schemas"]["EssentialView"][];
             factcheck?: components["schemas"]["FactcheckView"] | null;
@@ -1742,6 +1841,8 @@ export interface components {
             problems?: string[];
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
+            /** Reading Warnings */
+            reading_warnings?: string[];
             review?: components["schemas"]["ReviewView"] | null;
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];
@@ -1894,6 +1995,8 @@ export interface components {
             cast?: components["schemas"]["CastPatch"][];
             /** Description */
             description?: string | null;
+            /** Emotion */
+            emotion?: string | null;
             /** Hashtags */
             hashtags?: string[] | null;
             /** Palette */
@@ -2234,108 +2337,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    accounts_api_accounts_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Account"][];
-                };
-            };
-        };
-    };
-    youtube_client_api_accounts_youtube_client_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Account"][];
-                };
-            };
-        };
-    };
-    disconnect_api_accounts__platform__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                platform: "youtube" | "tiktok";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Account"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    connect_api_accounts__platform__connect_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                platform: "youtube" | "tiktok";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     app_info_api_app_get: {
         parameters: {
             query?: never;
@@ -2440,6 +2441,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickedFolder"];
+                };
+            };
+        };
+    };
+    clipboard_api_clipboard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipboardText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2837,6 +2871,39 @@ export interface operations {
             };
         };
     };
+    open_url_api_open_url_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenUrl"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     plan_new_api_plan_new_get: {
         parameters: {
             query?: never;
@@ -3042,6 +3109,41 @@ export interface operations {
             };
         };
     };
+    choose_cover_api_runs__run__cover_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_file_api_runs__run__files__path__get: {
         parameters: {
             query?: {
@@ -3215,7 +3317,7 @@ export interface operations {
             };
         };
     };
-    publish_preview_api_runs__run__publish_get: {
+    publish_kit_api_runs__run__publish_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3232,7 +3334,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublishPreview"];
+                    "application/json": components["schemas"]["PublishKit"];
                 };
             };
             /** @description Validation Error */
@@ -3246,7 +3348,75 @@ export interface operations {
             };
         };
     };
-    publish_api_runs__run__publish_post: {
+    mark_published_route_api_runs__run__published__platform__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                platform: "youtube" | "tiktok" | "instagram";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishedMark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unmark_published_route_api_runs__run__published__platform__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                platform: "youtube" | "tiktok" | "instagram";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reveal_file_api_runs__run__reveal_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3257,7 +3427,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PublishRequest"];
+                "application/json": components["schemas"]["RevealRequest"];
             };
         };
         responses: {
@@ -3267,7 +3437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobView"];
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description Validation Error */

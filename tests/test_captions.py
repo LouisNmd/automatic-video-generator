@@ -187,3 +187,56 @@ def test_generator_writes_a_clean_file(tmp_path: Path) -> None:
         timeline, tmp_path / "c.ass", [{"text": "une lettre arrive", "emphasis": "lettre"}]
     )
     assert "\r" not in out.read_text(encoding="utf-8")
+
+
+def _timeline(words: list[WordTiming], split: int | None = None):  # type: ignore[no-untyped-def]
+    from video_pipeline.timeline import SceneTiming, Timeline
+
+    parts = [words] if split is None else [words[:split], words[split:]]
+    scenes = [
+        SceneTiming(
+            index=i, text=" ".join(w.text for w in part), audio_path="x", start=part[0].start, duration=1.0, words=part
+        )
+        for i, part in enumerate(parts)
+    ]
+    return Timeline(voice_engine="t", scenes=scenes)
+
+
+def test_reading_speed_flags_a_fast_group_with_its_scene() -> None:
+    from video_pipeline.captions import reading_speed
+
+    slow = [WordTiming(text="Le", start=0.0, end=0.5), WordTiming(text="roi", start=0.5, end=1.0)]
+    # 17 characters shown in 0.4 s: far above 20 characters per second.
+    fast = [
+        WordTiming(text="Constantinople", start=1.0, end=1.2),
+        WordTiming(text="abdique.", start=1.2, end=1.4),
+    ]
+    issues = reading_speed(_timeline(slow + fast, split=2), CaptionsConfig(words_per_group=2, max_chars_per_group=30))
+    assert [i.scene for i in issues] == [1]
+    assert issues[0].text == "CONSTANTINOPLE ABDIQUE" and issues[0].cps > 20
+    assert "scène 2" in issues[0].message and "CONSTANTINOPLE ABDIQUE" in issues[0].message
+
+
+def test_reading_speed_accepts_a_slow_group_and_respects_the_limit() -> None:
+    from video_pipeline.captions import reading_speed
+
+    words = [WordTiming(text="Le", start=0.0, end=0.4), WordTiming(text="roi", start=0.4, end=1.0)]
+    assert reading_speed(_timeline(words), CaptionsConfig()) == []
+    # 5 characters in 1.0 s = 5 cps: flagged only with a stricter limit.
+    assert reading_speed(_timeline(words), CaptionsConfig(max_cps=4))
+
+
+def test_reading_speed_ignores_audio_tags() -> None:
+    from video_pipeline.captions import reading_speed
+
+    words = [
+        WordTiming(text="[whispering]", start=0.0, end=0.05),
+        WordTiming(text="Salut", start=0.05, end=1.0),
+    ]
+    assert reading_speed(_timeline(words), CaptionsConfig()) == []
+
+
+def test_captions_file_is_unchanged_by_the_reading_check() -> None:
+    config = CaptionsConfig(words_per_group=2, max_chars_per_group=16)
+    words = _words("Le", "roi", "fou")
+    assert build_ass(words, config, (1080, 1920)) == build_ass(words, CaptionsConfig(max_cps=1), (1080, 1920))

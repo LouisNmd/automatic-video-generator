@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..run_lock import is_locked
 from .keys import KEY_NAMES, worker_environment
-from .store import settings_path, support_dir
+from .store import settings_path
 
 
 def worker_argv(*args: str, settings_json: Path | None = None) -> list[str]:
@@ -46,8 +46,6 @@ def worker_env(workdir: Path, keys: dict[str, str] | None = None) -> dict[str, s
     env |= {
         "VIDEO_GEN_APP": "1",
         "VIDEO_GEN_DATA": str(workdir),
-        # OAuth tokens and the YouTube client file stay out of the working folder.
-        "VIDEO_GEN_SECRETS": str(support_dir() / "secrets"),
         "PYTHONUNBUFFERED": "1",
     }
     env |= worker_environment() if keys is None else keys
