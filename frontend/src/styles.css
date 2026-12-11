@@ -257,6 +257,7 @@ textarea.invalid { border-color: var(--err); }
 .fix-claim { display: flex; gap: 0.4rem; margin: 0.25rem 0; }
 
 mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
+.warning { color: var(--warn, #8a5a00); }
 .assembly-effects { margin-bottom: 1rem; }
 .music-picker { border: 0; padding: 0; margin: 0.6rem 0; }
 .music-picker h5 { margin: 0.5rem 0 0.2rem; }
@@ -267,3 +268,10 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 /* Sous-titres trop rapides (#106) */
 .reading-warning { border-left: 3px solid #d98e04; padding: 0.25rem 0.75rem; margin: 0.5rem 0; }
 .reading-warning ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+/* Publication assistée (#121) */
+.publish-kit .platform-kits { display: grid; gap: 1rem; }
+.platform-kit .kit-text-head { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.platform-kit .reminders { list-style: none; padding: 0; margin: 0.5rem 0; }
+.cover-list { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.cover-choice { display: flex; flex-direction: column; align-items: center; padding: 0.25rem; border: 2px solid transparent; background: none; cursor: pointer; }
+.cover-choice.selected { border-color: var(--accent, #3b6cf6); }

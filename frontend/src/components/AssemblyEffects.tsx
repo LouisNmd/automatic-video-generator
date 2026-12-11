@@ -7,6 +7,7 @@ interface Assembly {
   sfx: boolean | null;
   sfx_default: boolean;
   music: string | null;
+  warnings: string[];
   music_default: string;
   turn_scene: number | null;
   scenes: number;
@@ -20,6 +21,7 @@ function normalised(loaded: Partial<Assembly>): Assembly {
     sfx_default: loaded.sfx_default ?? true,
     music: loaded.music ?? null,
     music_default: loaded.music_default ?? "none",
+    warnings: Array.isArray(loaded.warnings) ? loaded.warnings : [],
     turn_scene: loaded.turn_scene ?? null,
     scenes: loaded.scenes ?? 0,
   };
@@ -78,6 +80,11 @@ export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes
         <input type="checkbox" checked={flashOn} disabled={disabled} onChange={(e) => toggleFlash(e.target.checked)} /> Flash
         blanc
       </label>
+      {state.warnings.map((warning) => (
+        <p key={warning} className="warning small" role="status">
+          {warning}
+        </p>
+      ))}
       {flashOn ? (
         <ul className="flash-scenes" aria-label="Scènes avec un flash">
           {scenes.map((scene) => (

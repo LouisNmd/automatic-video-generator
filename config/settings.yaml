@@ -147,22 +147,6 @@ assembler:
     ratio: 8.0
     release: 400
 
-publish:
-  platforms: ["youtube", "tiktok", "instagram"]
-  secrets_dir: "secrets"  # jetons OAuth (ignoré par git)
-  youtube:
-    client_secrets: "secrets/youtube_client_secret.json"
-    # Tant que le projet Google n'a pas passé l'audit YouTube, toute vidéo envoyée
-    # par l'API est verrouillée en privé définitivement (voir README).
-    privacy: "private"
-    category_id: "27"   # Éducation
-    contains_synthetic_media: true  # voix générée par IA
-  tiktok:
-    redirect_port: 3455  # http://localhost:3455/callback/ à déclarer dans l'app TikTok
-  instagram:
-    api_version: "v26.0"
-    share_to_feed: true
-
 # Grille tarifaire du suivi des coûts (relevée le 8 décembre 2026 sur les pages de tarifs officielles).
 # Aucune API ne renvoie de prix : chaque appel est enregistré avec la quantité facturée qu'elle renvoie
 # (tokens, caractères, images, secondes) × ces tarifs, dans costs.jsonl (run) ou à la racine des données.
