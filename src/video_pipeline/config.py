@@ -197,6 +197,15 @@ class ReviewConfig(BaseModel):
     auto_rewrite: bool = True
 
 
+class MusicConfig(BaseModel):
+    """Music generated with Eleven Music on the « Voix et sons » page (#153)."""
+
+    #: ``music_v2_5`` (default), ``music_v2`` or ``music_v1`` as fallbacks.
+    model: str = "music_v2_5"
+    #: Length asked for a trial, in seconds (15 to 90: a video lasts 20 to 90 s and the montage loops a shorter music).
+    default_seconds: int = Field(default=60, ge=15, le=90)
+
+
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     #: Eleven v4: the most natural and expressive ElevenLabs model (September 2026).
@@ -497,6 +506,11 @@ class PricingConfig(BaseModel):
     elevenlabs_sfx_per_minute: float = 0.12
     elevenlabs_sfx_price_source: str = "https://elevenlabs.io/pricing/api"
     elevenlabs_sfx_price_date: str = "2026-12-11"
+    #: Eleven Music, USD per minute (https://elevenlabs.io/pricing/api, read on ``elevenlabs_music_price_date``).
+    #: How the call is billed (length asked or measured, rounding) is unknown: to confirm at the first real call.
+    elevenlabs_music_per_minute: float = 0.15
+    elevenlabs_music_price_source: str = "https://elevenlabs.io/pricing/api"
+    elevenlabs_music_price_date: str = "2026-12-11"
     #: Gemini image models, USD per generated image by ``visuals.image_size`` (https://ai.google.dev/gemini-api/docs/pricing).
     gemini_image_by_size: dict[str, float] = Field(
         default_factory=lambda: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}
@@ -517,6 +531,7 @@ class Settings(BaseModel):
     factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     review: ReviewConfig = Field(default_factory=ReviewConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
+    music: MusicConfig = Field(default_factory=MusicConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
     clips: ClipsConfig = Field(default_factory=ClipsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)

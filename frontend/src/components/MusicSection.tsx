@@ -1,0 +1,154 @@
+import { useEffect, useState } from "react";
+import { api, json, type JobView, type MusicLibrary } from "../api/client";
+import { useConfirm, withConfirmation } from "./Confirm";
+import { finished } from "../waitJob";
+
+const FREE = "Libre";
+
+/** Instrumental music generated with Eleven Music: listen, keep the good ones in the music folder. */
+export function MusicSection() {
+  const [library, setLibrary] = useState<MusicLibrary | null>(null);
+  const [mood, setMood] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [seconds, setSeconds] = useState(60);
+  const [title, setTitle] = useState("");
+  const [trial, setTrial] = useState<{ name: string; url: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ask = useConfirm();
+
+  useEffect(() => {
+    api<MusicLibrary>("/api/music/generated").then(
+      (loaded) => {
+        const first = Object.keys(loaded.prompts)[0] ?? "";
+        setLibrary(loaded);
+        setMood(first);
+        setPrompt(loaded.prompts[first] ?? "");
+        setSeconds(loaded.default_seconds);
+      },
+      (e: Error) => setError(e.message),
+    );
+  }, []);
+
+  if (!library) return error ? <p className="error">{error}</p> : null;
+
+  const chooseMood = (next: string) => {
+    setMood(next);
+    if (next !== FREE) setPrompt(library.prompts[next] ?? "");
+  };
+
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  const generate = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const job = await withConfirmation(ask, "Générer une musique", (confirmed) =>
+        api<JobView>("/api/music/generated/generate", json("POST", { prompt, seconds, confirmed })),
+      );
+      if (!job) return;
+      const done = await finished(job.id);
+      const sample = (done.result as { sample?: string } | null)?.sample;
+      if (done.status !== "done" || !sample) throw new Error(done.error?.message ?? "Génération impossible");
+      setTrial({ name: sample, url: `/api/music/generated/samples/${encodeURIComponent(sample)}?t=${Date.now()}` });
+      setTitle(`${mood === FREE ? "Musique" : mood} ${today()}`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const keep = async () => {
+    if (!trial) return;
+    setError(null);
+    try {
+      setLibrary(await api<MusicLibrary>("/api/music/generated/keep", json("POST", { sample: trial.name, title })));
+      setTrial(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const remove = async (name: string) => {
+    setError(null);
+    try {
+      setLibrary(await api<MusicLibrary>("/api/music/generated/remove", json("POST", { name })));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <section className="card music-section" aria-label="Musiques">
+      <h3>Musiques</h3>
+      <p className="small muted">{library.licence}</p>
+      <p className="small muted">
+        {library.folder
+          ? `Les musiques gardées vont dans ${library.folder} : elles apparaissent au Montage de chaque vidéo.`
+          : `Aucun dossier de musiques n'est réglé : au premier « Garder », l'app crée ${library.create_folder} et l'enregistre dans les réglages du Montage.`}{" "}
+        Environ 0,15 $ la minute.
+      </p>
+      {library.unavailable ? <p className="banner warn">{library.unavailable}</p> : null}
+      <div className="row">
+        <label>
+          Ambiance
+          <select value={mood} onChange={(e) => chooseMood(e.target.value)}>
+            {Object.keys(library.prompts).map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+            <option value={FREE}>{FREE}</option>
+          </select>
+        </label>
+        <label>
+          Durée (s)
+          <input
+            type="number"
+            min={library.min_seconds}
+            max={library.max_seconds}
+            step={5}
+            value={seconds}
+            onChange={(e) => setSeconds(Number(e.target.value))}
+          />
+        </label>
+      </div>
+      <label>
+        Description de la musique (en anglais de préférence, sans nom d'artiste)
+        <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      </label>
+      <div className="actions">
+        <button className="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => void generate()}>
+          {busy ? "Génération…" : trial ? "Une autre version" : "Générer"}
+        </button>
+      </div>
+      {trial ? (
+        <div>
+          <audio controls autoPlay src={trial.url} aria-label="Essai de musique" />
+          <label>
+            Titre
+            <input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <button disabled={busy || !title.trim()} onClick={() => void keep()}>
+            Garder cette musique
+          </button>
+        </div>
+      ) : null}
+      {error ? <p className="error">{error}</p> : null}
+      <h4>Musiques gardées</h4>
+      {library.musics.length === 0 ? <p className="empty small">Aucune musique générée gardée.</p> : null}
+      <ul className="music-kept">
+        {library.musics.map((music) => (
+          <li key={music.name}>
+            <strong>{music.title}</strong> <span className="muted small">({Math.round(music.seconds)} s)</span>{" "}
+            <audio controls preload="none" src={music.listen_url} aria-label={`Écouter ${music.title}`} />{" "}
+            <button className="small" onClick={() => void remove(music.name)}>
+              Retirer
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

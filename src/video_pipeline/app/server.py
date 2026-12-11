@@ -494,6 +494,53 @@ class SfxLibrary(BaseModel):
     model: str
 
 
+class MusicGenerate(BaseModel):
+    prompt: str
+    #: Seconds of the music, 15 to 90 (a video lasts 20 to 90 s; the montage loops a shorter music).
+    seconds: int = Field(ge=15, le=90)
+    model: str | None = None
+    confirmed: bool = False
+
+
+class MusicKeep(BaseModel):
+    sample: str
+    title: str
+
+
+class MusicRemove(BaseModel):
+    name: str
+
+
+class GeneratedMusicView(BaseModel):
+    id: str
+    name: str
+    title: str
+    seconds: float
+    prompt: str = ""
+    listen_url: str
+
+
+class MusicLibrary(BaseModel):
+    """The musics generated and kept, and what the page needs to generate more."""
+
+    #: Where the musics are kept; empty when no folder is set yet (the app then creates ``create_folder``).
+    folder: str
+    #: Folder the app creates and writes in the settings at the first « Garder » when ``folder`` is empty.
+    create_folder: str = ""
+    musics: list[GeneratedMusicView]
+    #: Subscription tier of the ElevenLabs account, empty when it could not be read.
+    tier: str = ""
+    #: The account is free: Eleven Music is not offered by API (the page says so instead of failing).
+    unavailable: str = ""
+    licence: str
+    prompts: dict[str, str]
+    default_seconds: int
+    min_seconds: int
+    max_seconds: int
+    model: str
+    models: list[str]
+
+
 class VoiceChoice(BaseModel):
     voice_id: str
 
@@ -1553,6 +1600,101 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except FileNotFoundError as e:
             raise HTTPException(404, str(e)) from e
         return sfx_library()
+
+    # ------------------------------------------------------------- generated music (#153)
+
+    @app.get("/api/music/generated", response_model=MusicLibrary)
+    def music_library() -> MusicLibrary:
+        from .. import balances, music_generator
+
+        settings = _settings()
+        key = keystore.get_key("ELEVENLABS_API_KEY")
+        tier = balances.elevenlabs_tier(balances_api.new_session(), key, timeout=4.0) if key else ""
+        folder = music_generator.music_folder(settings)
+        return MusicLibrary(
+            folder=str(folder) if folder else "",
+            create_folder="" if folder else str(music_generator.default_folder()),
+            musics=[
+                GeneratedMusicView(
+                    id=m.id,
+                    name=m.name,
+                    title=m.title,
+                    seconds=m.seconds,
+                    prompt=m.prompt,
+                    listen_url=f"/api/music/{quote(m.id, safe='')}/audio",
+                )
+                for m in music_generator.list_kept(settings)
+            ],
+            tier=tier,
+            unavailable=music_generator.NO_FREE_TIER if tier == music_generator.FREE_TIER else "",
+            licence=music_generator.LICENCE_NOTE,
+            prompts=music_generator.PROMPTS,
+            default_seconds=settings.music.default_seconds,
+            min_seconds=music_generator.MIN_SECONDS,
+            max_seconds=music_generator.MAX_SECONDS,
+            model=settings.music.model,
+            models=list(music_generator.MODELS),
+        )
+
+    @app.post("/api/music/generated/generate", response_model=JobView)
+    def music_generate(body: MusicGenerate) -> Response | JobView:
+        from .. import music_generator
+        from ..costs import estimate_music
+
+        settings = _voice_settings()
+        try:
+            music_generator.check_request(body.seconds, body.prompt, body.model)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if any(job.command[:1] == ["music"] for job in ctx.jobs.running()):
+            raise HTTPException(409, "Une musique est déjà en cours de génération : attendez la fin.")
+        if not body.confirmed:
+            plan = Plan(action="génération d'une musique")
+            plan.add(
+                "music",
+                f"Musique instrumentale de {body.seconds} s avec Eleven Music",
+                estimate_music(settings, body.seconds, body.model),
+            )
+            return _needs_confirmation(plan)
+        args = ["music", "--generate", body.prompt.strip(), "--seconds", str(body.seconds), "--yes"]
+        if body.model:
+            args += ["--model", body.model]
+        return _start(args, "Générer une musique")
+
+    @app.get("/api/music/generated/samples/{name}")
+    def music_sample(name: str) -> FileResponse:
+        folder = (require_workdir() / "output" / "musiques").resolve()
+        target = (folder / name).resolve()
+        if "/" in name or not name.endswith(".mp3") or not target.is_relative_to(folder) or not target.is_file():
+            raise HTTPException(404, "Essai introuvable")
+        return FileResponse(target, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/music/generated/keep", response_model=MusicLibrary)
+    def music_keep(body: MusicKeep) -> MusicLibrary:
+        from .. import music_generator
+
+        settings = _settings()
+        try:
+            missing = music_generator.music_folder(settings) is None
+            folder = music_generator.default_folder() if missing else None
+            music_generator.keep_music(settings, body.sample, body.title, folder)
+            if folder is not None:  # written only once a music is really there: the app chose this folder
+                _merge_settings({"assembler.music_folder": str(folder)})
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e)) from e
+        except (ValueError, RuntimeError, OSError) as e:
+            raise HTTPException(422, str(e)) from e
+        return music_library()
+
+    @app.post("/api/music/generated/remove", response_model=MusicLibrary)
+    def music_remove(body: MusicRemove) -> MusicLibrary:
+        from .. import music_generator
+
+        try:
+            music_generator.remove_music(_settings(), body.name)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e)) from e
+        return music_library()
 
     @app.get("/api/voices/samples/{name}")
     def voice_sample(name: str) -> FileResponse:

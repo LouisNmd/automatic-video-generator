@@ -64,7 +64,7 @@ export function App() {
           Résultats
         </a>
         <a href="#/voix" aria-current={page === "voices" ? "page" : undefined}>
-          Voix et bruitages
+          Voix et sons
         </a>
         <a href="#/reglages" aria-current={page === "settings" ? "page" : undefined}>
           Réglages

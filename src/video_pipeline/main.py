@@ -178,6 +178,14 @@ def build_parser() -> argparse.ArgumentParser:
     sfx.add_argument("--model", help="Modèle (défaut : voice.sfx_model)")
     sfx.add_argument("--yes", action="store_true", help="Ne pas demander confirmation (appel facturé)")
 
+    mus = sub.add_parser(
+        "music", help="Générer une musique instrumentale avec Eleven Music (payant, ~0,15 $ la minute)"
+    )
+    mus.add_argument("--generate", metavar="PROMPT", required=True, help="Description de la musique (en anglais)")
+    mus.add_argument("--seconds", type=int, help="Durée en secondes, 15 à 90 (défaut : music.default_seconds)")
+    mus.add_argument("--model", help="Modèle (défaut : music.model)")
+    mus.add_argument("--yes", action="store_true", help="Ne pas demander confirmation (appel facturé)")
+
     sug = sub.add_parser("suggest", help="Suggérer des thèmes de faits historiques insolites")
     sug.add_argument("-n", "--count", type=int, default=10, help="Nombre de thèmes à suggérer (défaut: 10)")
     sug.add_argument("-s", "--seed", type=str, default=None, help="Direction ou mot-clé pour orienter les suggestions")
@@ -236,6 +244,8 @@ def run_command(
         return _voices(settings, args)
     if args.command == "sfx":
         return _sfx(settings, args)
+    if args.command == "music":
+        return _music(settings, args)
 
     from .tools import FFMPEG_HELP, missing_tools
 
@@ -332,6 +342,23 @@ def _sfx(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
     path = sfx_generator.generate_sfx(settings, prompt, seconds, kind, args.model)
     print(f"Essai : {path}")
     return {"sample": path.name, "kind": kind}
+
+
+def _music(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
+    from . import costs, music_generator
+
+    seconds = args.seconds or settings.music.default_seconds
+    music_generator.check_request(seconds, args.generate, args.model)
+    estimate = costs.estimate_music(settings, seconds, args.model)
+    print(f"Génération d'une musique instrumentale : environ {estimate.usd_high:.2f} $ ({estimate.detail}).")
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise ValueError("Appel facturé : ajoutez --yes pour confirmer.")
+        if input("Continuer ? [o/N] ").strip().lower() not in ("o", "oui", "y", "yes"):
+            raise ValueError("Génération annulée.")
+    path = music_generator.generate_music(settings, args.generate, seconds, args.model)
+    print(f"Essai : {path}")
+    return {"sample": path.name}
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:

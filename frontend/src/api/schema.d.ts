@@ -380,6 +380,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/music/generated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Music Library */
+        get: operations["music_library_api_music_generated_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/generated/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Music Generate */
+        post: operations["music_generate_api_music_generated_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/generated/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Music Keep */
+        post: operations["music_keep_api_music_generated_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/generated/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Music Remove */
+        post: operations["music_remove_api_music_generated_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/generated/samples/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Music Sample */
+        get: operations["music_sample_api_music_generated_samples__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/music/{track_id}/audio": {
         parameters: {
             query?: never;
@@ -1939,6 +2024,24 @@ export interface components {
             music: components["schemas"]["FolderStateView"];
             sfx: components["schemas"]["FolderStateView"];
         };
+        /** GeneratedMusicView */
+        GeneratedMusicView: {
+            /** Id */
+            id: string;
+            /** Listen Url */
+            listen_url: string;
+            /** Name */
+            name: string;
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
+            /** Seconds */
+            seconds: number;
+            /** Title */
+            title: string;
+        };
         /**
          * GroupView
          * @description The videos that share one value of a variant (#105).
@@ -2116,6 +2219,73 @@ export interface components {
             confirmed: boolean;
             /** Hint */
             hint?: string | null;
+        };
+        /** MusicGenerate */
+        MusicGenerate: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Model */
+            model?: string | null;
+            /** Prompt */
+            prompt: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /** MusicKeep */
+        MusicKeep: {
+            /** Sample */
+            sample: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * MusicLibrary
+         * @description The musics generated and kept, and what the page needs to generate more.
+         */
+        MusicLibrary: {
+            /**
+             * Create Folder
+             * @default
+             */
+            create_folder: string;
+            /** Default Seconds */
+            default_seconds: number;
+            /** Folder */
+            folder: string;
+            /** Licence */
+            licence: string;
+            /** Max Seconds */
+            max_seconds: number;
+            /** Min Seconds */
+            min_seconds: number;
+            /** Model */
+            model: string;
+            /** Models */
+            models: string[];
+            /** Musics */
+            musics: components["schemas"]["GeneratedMusicView"][];
+            /** Prompts */
+            prompts: {
+                [key: string]: string;
+            };
+            /**
+             * Tier
+             * @default
+             */
+            tier: string;
+            /**
+             * Unavailable
+             * @default
+             */
+            unavailable: string;
+        };
+        /** MusicRemove */
+        MusicRemove: {
+            /** Name */
+            name: string;
         };
         /**
          * MusicView
@@ -3911,6 +4081,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MusicView"][];
+                };
+            };
+        };
+    };
+    music_library_api_music_generated_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicLibrary"];
+                };
+            };
+        };
+    };
+    music_generate_api_music_generated_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicGenerate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_keep_api_music_generated_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicKeep"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicLibrary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_remove_api_music_generated_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicRemove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicLibrary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_sample_api_music_generated_samples__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
