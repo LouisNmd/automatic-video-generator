@@ -95,20 +95,6 @@ def data_path(path: str | Path) -> Path:
     return path if path.is_absolute() else data_root() / path
 
 
-def secrets_path(settings: Settings, name: str | Path) -> Path:
-    """Where publishing secrets live (OAuth tokens, YouTube client file).
-
-    ``VIDEO_GEN_SECRETS`` when set (the app: ``~/Library/Application Support/Video Generator/secrets``,
-    kept out of the working folder), else ``publish.secrets_dir`` in the data folder. ``name`` keeps only
-    its file name under ``VIDEO_GEN_SECRETS``.
-    """
-    forced = os.getenv("VIDEO_GEN_SECRETS", "").strip()
-    if forced:
-        return Path(forced).expanduser() / Path(name).name
-    path = Path(name)
-    return path if path.is_absolute() else data_path(settings.publish.secrets_dir) / path
-
-
 #: ``.env`` file read by the last :func:`load_settings` call (None if none was found, or in app mode).
 ENV_FILE: Path | None = None
 #: Values this process put in the environment from ``.env`` (so a later reload can refresh them).
@@ -320,6 +306,8 @@ class CaptionsConfig(BaseModel):
     margin_v: int = 650
     words_per_group: int = 2
     max_chars_per_group: int = 16
+    #: Reading speed (characters per second) above which a caption group is reported (a warning, never a block).
+    max_cps: float = Field(default=20.0, gt=0)
 
 
 class PunchInConfig(BaseModel):
@@ -409,35 +397,6 @@ class AssemblerConfig(BaseModel):
         return int(width), int(height)
 
 
-class YouTubeConfig(BaseModel):
-    #: OAuth client of type "Desktop app" downloaded from Google Cloud Console.
-    client_secrets: str = "secrets/youtube_client_secret.json"
-    #: "private" until the API project has passed YouTube's audit (see README).
-    privacy: str = "private"
-    category_id: str = "27"  # Education
-    #: Declares altered or synthetic content (AI voice-over).
-    contains_synthetic_media: bool = True
-
-
-class TikTokConfig(BaseModel):
-    #: Port of the local redirect URI http://localhost:<port>/callback/ (to register in the TikTok app).
-    redirect_port: int = 3455
-
-
-class InstagramConfig(BaseModel):
-    api_version: str = "v26.0"
-    share_to_feed: bool = True
-
-
-class PublishConfig(BaseModel):
-    platforms: list[str] = Field(default_factory=lambda: ["youtube", "tiktok", "instagram"])
-    #: OAuth tokens are stored here (git-ignored).
-    secrets_dir: str = "secrets"
-    youtube: YouTubeConfig = Field(default_factory=YouTubeConfig)
-    tiktok: TikTokConfig = Field(default_factory=TikTokConfig)
-    instagram: InstagramConfig = Field(default_factory=InstagramConfig)
-
-
 class ClaudePrice(BaseModel):
     """USD per million tokens. Above ``long_prompt_threshold`` prompt tokens, the ``long_*`` prices apply."""
 
@@ -517,7 +476,6 @@ class Settings(BaseModel):
     clips: ClipsConfig = Field(default_factory=ClipsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
-    publish: PublishConfig = Field(default_factory=PublishConfig)
     pricing: PricingConfig = Field(default_factory=PricingConfig)
 
     # From environment (read when Settings() is instantiated)
@@ -528,16 +486,12 @@ class Settings(BaseModel):
     gemini_api_key: str = _env("GEMINI_API_KEY")
     sand_api_key: str = _env("SAND_API_KEY")
     wavespeed_api_key: str = _env("WAVESPEED_API_KEY")
-    tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
-    tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
-    instagram_user_id: str = _env("INSTAGRAM_USER_ID")
-    instagram_access_token: str = _env("INSTAGRAM_ACCESS_TOKEN")
     output_dir: Path = _env_path("OUTPUT_DIR", "output")
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
     log_level: str = _env("LOG_LEVEL", "INFO")
 
 
-#: Settings fields that hold secrets (and the Instagram account id kept with its token): read from the
+#: Settings fields that hold secrets: read from the
 #: environment only, never from or to a settings file. The app keeps them in the macOS keychain.
 SECRET_FIELDS = (
     "anthropic_api_key",
@@ -545,10 +499,6 @@ SECRET_FIELDS = (
     "gemini_api_key",
     "sand_api_key",
     "wavespeed_api_key",
-    "tiktok_client_key",
-    "tiktok_client_secret",
-    "instagram_user_id",
-    "instagram_access_token",
 )
 
 

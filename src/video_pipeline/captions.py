@@ -7,6 +7,8 @@ the TTS engine, so no transcription (Whisper) is needed.
 
 from __future__ import annotations
 
+import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +38,8 @@ class CaptionsGenerator:
         )
         output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
+        for issue in reading_speed(timeline, self.settings.captions):
+            logger.warning(f"Sous-titres : {issue.message}")
         return output_path
 
 
@@ -55,6 +59,62 @@ def group_words(words: list[WordTiming], max_words: int, max_chars: int) -> list
     if current:
         groups.append(current)
     return groups
+
+
+_AUDIO_TAG = re.compile(r"^\[[^\]]*\]$")
+
+
+@dataclass(frozen=True)
+class ReadingSpeedIssue:
+    """A caption group that stays on screen too briefly for its length (never blocking)."""
+
+    scene: int
+    group: int
+    text: str
+    chars: int
+    seconds: float
+    cps: float
+    limit: float
+
+    @property
+    def message(self) -> str:
+        return (
+            f"scène {self.scene + 1}, groupe « {self.text} » : {self.cps:.0f} caractères par seconde "
+            f"(limite {self.limit:g}), difficile à lire. Allongez la phrase ou raccourcissez-la."
+        )
+
+
+def group_cps(chars: int, seconds: float) -> float:
+    """Characters per second of a group (infinite for a group that has no time on screen)."""
+    return chars / seconds if seconds > 0 else float("inf")
+
+
+def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpeedIssue]:
+    """Groups of words read faster than ``config.max_cps``, from the real timings (same groups as the ASS file).
+
+    A group is on screen from its first word to the start of the next group (or its last word's end), the
+    duration :func:`build_ass` uses. Audio tags and the punctuation that is not displayed do not count.
+    """
+    scene_of: dict[int, int] = {}
+    words: list[WordTiming] = []
+    for scene in timeline.scenes:
+        for word in scene.words:
+            if _AUDIO_TAG.match(word.text.strip()):
+                continue
+            scene_of[id(word)] = scene.index
+            words.append(word)
+    groups = group_words(words, config.words_per_group, config.max_chars_per_group)
+    issues: list[ReadingSpeedIssue] = []
+    for g, group in enumerate(groups):
+        end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
+        shown = " ".join(_clean(w.text) for w in group if _clean(w.text))
+        seconds = end - group[0].start
+        cps = group_cps(len(shown), seconds)
+        if shown and cps > config.max_cps:
+            issues.append(
+                ReadingSpeedIssue(scene_of[id(group[0])], g, shown, len(shown), round(seconds, 2), cps, config.max_cps)
+            )
+    return issues
 
 
 def build_ass(

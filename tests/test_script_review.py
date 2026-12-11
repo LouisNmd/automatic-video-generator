@@ -24,6 +24,7 @@ from video_pipeline.planning import plan_new_video
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import ESSENTIALS_COUNT, Script, validate_script
 from video_pipeline.script_review import (
+    KIND_LABELS,
     Review,
     ReviewIssue,
     ReviewRecord,
@@ -133,6 +134,7 @@ def test_the_reviewer_sees_only_the_spoken_texts_then_the_plan() -> None:
 def test_without_a_plan_only_the_texts_are_sent() -> None:
     script = _generated()
     del script["essentials"]
+    del script["title"]
     llm = SpyLLM()
     ScriptReviewer(Settings(), llm).review(script)  # type: ignore[arg-type]
     assert len(llm.calls[0][1]) == 1
@@ -150,12 +152,14 @@ def test_a_reading_is_sanitised() -> None:
     assert result.clear is False, "a missed piece of the plan is a finding"
 
 
-def test_texts_hash_follows_the_spoken_texts_only() -> None:
+def test_texts_hash_follows_the_spoken_texts_and_the_title() -> None:
     a = _generated()
     b = copy.deepcopy(a)
     b["scenes"][0]["shot"]["frame"] = "Another frame"
-    b["title"] = "Autre titre 😨"
     assert texts_hash(a) == texts_hash(b)
+    b["title"] = "Autre titre 😨"
+    assert texts_hash(a) != texts_hash(b), "a new title has to be read again"
+    b["title"] = a["title"]
     b["scenes"][3]["text"] = "Une autre phrase."
     assert texts_hash(a) != texts_hash(b)
     assert spoken_texts({"scenes": [{"text": "[sighs] Bonjour  toi."}]}) == ["Bonjour toi."]
@@ -476,3 +480,26 @@ def test_a_failed_hook_test_triggers_the_targeted_rewrite(tmp_path: Path) -> Non
     llm = WritingLLM([_script(), Script.model_validate(rewritten)], [bad, CLEAR])
     _generate(tmp_path, llm)
     assert llm.calls == ["script", "review", "rewrite", "review"]
+
+
+def test_the_title_is_sent_last_and_the_reviewer_is_asked_about_honesty() -> None:
+    script = _generated()
+    llm = SpyLLM()
+    ScriptReviewer(Settings(), llm).review(script)  # type: ignore[arg-type]
+    (system, user, _, _) = llm.calls[0]
+    assert script["title"] not in user[0]["text"], "the title is never mixed with the spoken texts"
+    assert script["title"] in user[-1]["text"] and "Titre affiché" in user[-1]["text"]
+    assert "misleading" in system and "partie 2" in system
+
+
+def test_a_misleading_title_is_a_finding_like_the_others() -> None:
+    review = Review(
+        summary="s",
+        issues=[
+            ReviewIssue(scene=0, kind="misleading", explanation="Le titre dit 39 jours, la voix 20.", suggestion="x")
+        ],
+        clear=True,
+    )
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert [i.kind for i in result.issues] == ["misleading"] and result.clear is False
+    assert KIND_LABELS["misleading"] == "titre ou accroche trompeur"

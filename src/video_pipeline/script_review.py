@@ -24,7 +24,15 @@ from .motion_writer import write_json_atomic
 from .script_models import spoken_words
 
 IssueKind = Literal[
-    "who", "missing_link", "unknown_word", "hook_payoff", "hook_question", "hook_silent", "hook_untrue", "other"
+    "who",
+    "missing_link",
+    "unknown_word",
+    "hook_payoff",
+    "hook_question",
+    "hook_silent",
+    "hook_untrue",
+    "misleading",
+    "other",
 ]
 
 KIND_LABELS: dict[str, str] = {
@@ -35,6 +43,7 @@ KIND_LABELS: dict[str, str] = {
     "hook_question": "accroche : pas une seule question",
     "hook_silent": "accroche incompréhensible sans le son",
     "hook_untrue": "accroche inexacte",
+    "misleading": "titre ou accroche trompeur",
     "other": "autre",
 }
 
@@ -48,7 +57,9 @@ class ReviewIssue(BaseModel):
             "hook_payoff : l'accroche ou la chute ne se rattache pas au récit ; "
             "hook_question : l'accroche n'ouvre pas UNE seule question (aucune, plusieurs, ou elle y répond déjà) ; "
             "hook_silent : l'accroche ne se comprend pas lue seule, sans le son ; "
-            "hook_untrue : l'accroche dit autre chose que ce que le récit raconte ; other : tout autre flou."
+            "hook_untrue : l'accroche dit autre chose que ce que le récit raconte ; "
+            "misleading : le titre affirme ce que la voix ne dit pas, ou l'accroche promet ou exagère ce que la suite "
+            "contredit ; other : tout autre flou."
         )
     )
     explanation: str = Field(description="Ce qu'un spectateur ne comprend pas, en une phrase.")
@@ -140,8 +151,10 @@ def spoken_texts(script: dict[str, Any]) -> list[str]:
 
 
 def texts_hash(script: dict[str, Any]) -> str:
-    """Fingerprint of what the reviewer read: a change of any spoken text makes the reading outdated."""
-    return hashlib.sha256(json.dumps(spoken_texts(script), ensure_ascii=False).encode("utf-8")).hexdigest()
+    """Fingerprint of what the reviewer read: a change of a spoken text or of the title makes the reading outdated."""
+    title = str(script.get("title", "")).strip()
+    read: list[str] = [*spoken_texts(script), *([f"titre : {title}"] if title else [])]
+    return hashlib.sha256(json.dumps(read, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 SYSTEM = (
@@ -163,6 +176,12 @@ SYSTEM = (
     "réponse donnée tout de suite : non) ; 2) lue seule, comme un sous-titre, se comprend-elle sans le ton de la "
     "voix ni image ? ; 3) le récit qui suit la confirme-t-il telle qu'elle est dite, sans exagération ni "
     "contradiction ? Tu ne vérifies pas les faits eux-mêmes : seulement l'accord entre l'accroche et le récit.\n\n"
+    "Honnêteté : si le titre de la vidéo t'est donné après les scènes, il affirme peut-être plus que ce que la voix "
+    "dit. Signale en « misleading » (scène 0) un titre qui affirme un fait que la voix ne dit pas ou dit autrement, "
+    "ou qui promet plus que la vidéo ne tient. Signale aussi en « misleading » (scène de l'accroche) une accroche "
+    "qui exagère ce que la suite contredit, qui promet une chose que la vidéo ne donne pas, qui annonce une suite "
+    "(« partie 2 ») ou qui présente comme un fait ce que le récit dit être une légende. Ne juge pas l'exactitude "
+    "des faits : seulement ce que la voix dit et ce que le titre et l'accroche en promettent.\n\n"
     "Réponds d'abord au résumé de l'histoire telle que tu l'as comprise, puis aux problèmes. Si une liste "
     "d'informations est fournie après les scènes, elle vient du plan de l'auteur : tu ne l'avais pas. Indique "
     "seulement celles que tu n'avais PAS comprises en n'écoutant que la voix."
@@ -216,6 +235,14 @@ class ScriptReviewer:
                         "et aux problèmes, puis indique dans missed_essentials celles que tu n'avais PAS "
                         "comprises :\n" + "\n".join(f"{i} : {fact}" for i, fact in enumerate(essentials))
                     ),
+                }
+            )
+        title = str(script.get("title", "")).strip()
+        if title:
+            blocks.append(
+                {
+                    "type": "text",
+                    "text": f"Titre affiché avec la vidéo : « {title} ». Dis si la voix le justifie (voir « Honnêteté »).",  # noqa: E501
                 }
             )
         review = self.llm.parse(SYSTEM, blocks, Review, model=self.settings.review.model)
