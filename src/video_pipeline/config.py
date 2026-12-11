@@ -27,7 +27,9 @@ from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from . import user_folders
 
 SETTINGS_FILE = "config/settings.yaml"
 
@@ -366,6 +368,15 @@ class SfxConfig(BaseModel):
     max_per_video: int = Field(default=8, ge=0)
     #: ``all``: a whoosh on every cut; ``beats``: only where the beat changes between two scenes (event boundaries).
     whoosh_on: Literal["beats", "all"] = "all"
+    #: The user's own sounds: a folder with sub-folders ``whoosh/``, ``impact/``, ``riser/`` (absolute, ``~`` accepted).
+    #: A type with at least one sound there replaces every variant of the app for that type. Empty = none. The
+    #: folder is checked when used (an external disk may be unplugged), never when saved.
+    folder: str = ""
+
+    @field_validator("folder")
+    @classmethod
+    def _folder_is_absolute(cls, value: str) -> str:
+        return user_folders.check_absolute(value)
 
 
 class DuckingConfig(BaseModel):
@@ -400,6 +411,9 @@ class AssemblerConfig(BaseModel):
     #: Music of the videos that do not choose one: a catalogue id, ``"mine"`` (``music_path``), ``"none"``, or ``""``
     #: (``music_path`` if the file exists, else no music).
     music_default: str = ""
+    #: Folder of the user's own music (absolute, ``~`` accepted), referenced and never copied: each file is offered as
+    #: ``user:<file name>`` under « Ma musique ». Empty = none.
+    music_folder: str = ""
     #: Fade-in at the start and fade-out over the last seconds of the video (seconds).
     music_fade_in: float = 0.5
     music_fade_out: float = 1.5
@@ -408,6 +422,11 @@ class AssemblerConfig(BaseModel):
     voice_volume: float = 1.0
     fps: int = 30
     resolution: str = "1080x1920"
+
+    @field_validator("music_folder")
+    @classmethod
+    def _music_folder_is_absolute(cls, value: str) -> str:
+        return user_folders.check_absolute(value)
 
     @property
     def size(self) -> tuple[int, int]:

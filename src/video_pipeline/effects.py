@@ -17,6 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from . import run_state as rs
+from . import user_folders
 from .config import Settings, data_path, resource_path
 from .motion_writer import write_json_atomic
 from .timeline import Timeline, WordTiming
@@ -197,19 +198,36 @@ def _sources() -> dict[str, dict[str, Any]]:
 
 
 def _folder_files(folder: Path) -> list[Path]:
-    if not folder.is_dir():
-        return []
-    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SFX_EXTENSIONS)
+    """The sounds of a folder; one that cannot be read (missing, refused by macOS) gives none, never an error."""
+    return user_folders.listing(folder, SFX_EXTENSIONS)[0]
 
 
-def sfx_variants(kind: SoundKind) -> list[SfxFile]:
+#: A sound of the user longer than this is warned about: its hit would be badly placed (no peak is known).
+MAX_USER_SFX_SECONDS = 4.0
+
+
+def sfx_folder(settings: Settings) -> Path | None:
+    """The folder of sounds of the settings (``assembler.sfx.folder``), or None."""
+    return user_folders.expand(settings.assembler.sfx.folder)
+
+
+def _is_shipped(path: Path) -> bool:
+    try:
+        return path.resolve().is_relative_to(resource_path("assets/sfx").resolve())
+    except OSError:
+        return False
+
+
+def sfx_variants(kind: SoundKind, folder: Path | None = None) -> list[SfxFile]:
     """The variants of a sound, in a fixed order (by file name).
 
-    The user's own sounds replace the ones of the app: files in ``<data>/assets/sfx/<kind>/`` replace **all** the
-    variants of the app, and the former single ``<data>/assets/sfx/<kind>.wav`` is accepted as one variant.
+    The user's own sounds replace the ones of the app, per type: the first of these that holds a file wins and
+    replaces **all** the variants of the app: ``<folder>/<kind>/`` (the folder of the settings), then
+    ``<data>/assets/sfx/<kind>/``, then the former single ``<data>/assets/sfx/<kind>.wav``, then the app's own.
     """
     user, shipped = data_path("assets/sfx"), resource_path("assets/sfx")
     candidates: list[list[Path]] = [
+        _folder_files(folder / kind) if folder is not None else [],
         _folder_files(user / kind),
         [user / f"{kind}.wav"] if (user / f"{kind}.wav").is_file() else [],
         _folder_files(shipped / kind),
@@ -221,7 +239,7 @@ def sfx_variants(kind: SoundKind) -> list[SfxFile]:
     for path in paths:
         name = f"{kind}/{path.name}" if path.parent.name == kind else path.name
         duration = _file_duration(path)
-        note = notes.get(name, {}) if path.resolve().is_relative_to(shipped.resolve()) else {}
+        note = notes.get(name, {}) if _is_shipped(path) else {}
         peak = (
             float(note["peak_seconds"])
             if "peak_seconds" in note
@@ -231,9 +249,37 @@ def sfx_variants(kind: SoundKind) -> list[SfxFile]:
     return variants
 
 
-def sfx_signature() -> list[list[str | int]]:
-    """Which sound files an edit would use (names and sizes): part of the fingerprint of the Montage stage."""
-    return [[variant.name, variant.path.stat().st_size] for kind in SFX_KINDS for variant in sfx_variants(kind)]
+def sfx_signature(folder: Path | None = None) -> list[list[str | int]]:
+    """Which sound files an edit would use: part of the fingerprint of the Montage stage.
+
+    The app's own files count by name and size (as before); a file of the user also by place and modification time,
+    so that replacing a file, or the folder, makes the edit stale.
+    """
+    rows: list[list[str | int]] = []
+    for kind in SFX_KINDS:
+        for variant in sfx_variants(kind, folder):
+            stat = variant.path.stat()
+            row: list[str | int] = [variant.name, stat.st_size]
+            if not _is_shipped(variant.path):
+                row += [str(variant.path.parent), stat.st_mtime_ns]
+            rows.append(row)
+    return rows
+
+
+def sfx_folder_warnings(settings: Settings) -> list[str]:
+    """What is wrong with the folder of sounds of the settings (empty when none is set or all is well)."""
+    folder = sfx_folder(settings)
+    if folder is None:
+        return []
+    problem = user_folders.listing(folder, ())[1]
+    if problem == user_folders.NO_ACCESS:
+        return [f"{problem} Les sons de l'app sont utilisés."]
+    if problem:
+        return [f"le dossier de bruitages {folder} est introuvable : les sons de l'app sont utilisés"]
+    for kind in SFX_KINDS:
+        if user_folders.listing(folder / kind, SFX_EXTENSIONS)[1] == user_folders.NO_ACCESS:
+            return [f"{user_folders.NO_ACCESS} Les sons de l'app sont utilisés."]
+    return []
 
 
 def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[int, int], list[str]]:
@@ -295,10 +341,17 @@ def build_effects(
 
     if not sfx_enabled(settings, options):
         return effects
-    banks: dict[SoundKind, list[SfxFile]] = {kind: sfx_variants(kind) for kind in SFX_KINDS}
+    effects.warnings += sfx_folder_warnings(settings)
+    banks: dict[SoundKind, list[SfxFile]] = {kind: sfx_variants(kind, sfx_folder(settings)) for kind in SFX_KINDS}
     for kind, variants in banks.items():
         if not variants:
             effects.warnings.append(f"aucun son « {kind} » dans assets/sfx : ces sons sont ignorés")
+        for variant in variants:
+            if variant.duration > MAX_USER_SFX_SECONDS and not _is_shipped(variant.path):
+                effects.warnings.append(
+                    f"le son perso {variant.path.name} dure {variant.duration:.1f} s : le coup risque d'être mal "
+                    f"placé (au-delà de {MAX_USER_SFX_SECONDS:g} s)"
+                )
 
     def pick(kind: SoundKind, n: int) -> SfxFile | None:
         """Variant number ``n`` of ``kind``: the same every time for the same video, never twice in a row."""

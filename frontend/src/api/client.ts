@@ -28,6 +28,7 @@ export type ClipModelView = Schemas["ClipModelView"];
 export type Media = Schemas["Media"];
 export type CostEntry = Schemas["CostEntry"];
 export type MonthlyCosts = Schemas["MonthlyCosts"];
+export type FoldersState = Schemas["FoldersView"];
 export type RunResults = Schemas["RunResults"];
 export type PlatformResult = Schemas["PlatformResult"];
 export type ResultsList = Schemas["ResultsList"];
