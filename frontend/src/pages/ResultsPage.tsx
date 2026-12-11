@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type ResultsList } from "../api/client";
+import { VariantComparison } from "../components/VariantComparison";
 import { METRIC_LABELS, metricText } from "../statsLabels";
 
 /** Every published video with its last reading (files only: this page uses no network). */
@@ -21,6 +22,7 @@ export function ResultsPage() {
       </p>
       {error ? <p className="error">{error}</p> : null}
       {list && list.runs.length === 0 ? <p className="muted">Aucune vidéo publiée à mesurer pour l'instant.</p> : null}
+      {list ? <VariantComparison list={list} /> : null}
       {list?.runs.map((run) => (
         <section className="card" key={run.run}>
           <h3>

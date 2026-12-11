@@ -176,3 +176,35 @@ def test_the_page_of_an_unknown_run_is_a_404(env: Env) -> None:
     _workdir(env)
     assert http.get("/api/runs/inconnu/stats").status_code == 404
     assert PlatformStats().status == "not_fetched" and stats_api.LABELS["youtube"]
+
+
+def test_the_results_list_groups_videos_by_recorded_variant(env: Env) -> None:
+    http, _, _ = env
+    output = _workdir(env)
+    run = _published(output, "20261201_a", youtube="https://youtu.be/abcdefghijk")
+    state = RunState.load(run)
+    state.variants = {"title": "yes", "hook": "question"}
+    state.save(run)
+    _published(output, "20261202_b", youtube="https://youtu.be/bbbbbbbbbbb")  # published, no log
+    for name in ("20261201_a", "20261202_b"):
+        RunStats(
+            platforms={"youtube": PlatformStats(status="ok", metrics={"averageViewDuration": 12.0, "views": 5})}
+        ).save(output / name)
+    body = http.get("/api/stats/results").json()
+    assert body["min_videos"] == 5 and body["unrecorded"] == 1
+    title = next(c for c in body["comparisons"] if c["key"] == "title")
+    group = title["groups"][0]
+    assert group["label"] == "avec titre" and group["videos"] == 1 and group["measured"] == {"youtube": 1}
+    assert group["means"] == {}, "one video is not enough to show an average"
+    assert any(m["name"] == "reels_skip_rate" for m in body["compared"])
+
+
+def test_a_new_assembly_records_the_variants_in_the_manifest(tmp_path: Path) -> None:
+    from video_pipeline.config import Settings
+    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.run_state import RunState
+
+    RunState(topic="x").save(tmp_path)
+    (tmp_path / "script.json").write_text(json.dumps({"scenes": [{"text": "Combien ? Beaucoup."}]}), encoding="utf-8")
+    Pipeline(Settings())._record_variants(tmp_path)
+    assert RunState.load(tmp_path).variants["hook"] == "question"

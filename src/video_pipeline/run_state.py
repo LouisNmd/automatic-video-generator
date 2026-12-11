@@ -122,6 +122,9 @@ class RunState(BaseModel):
     published: dict[str, Publication] = Field(default_factory=dict)
     #: Validated stages (``STAGES``). A run without validations is simply « nothing validated yet ».
     validations: dict[str, Validation] = Field(default_factory=dict)
+    #: The variants of the video as it was assembled (hook type, emotion, music…), recorded without typing (#105).
+    #: Empty for a video assembled before this log existed.
+    variants: dict[str, str] = Field(default_factory=dict)
 
     def model_post_init(self, __context: object) -> None:
         # Runs created by an older version may miss newer steps.

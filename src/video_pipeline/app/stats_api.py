@@ -24,6 +24,8 @@ from ..run_state import SCRIPT, RunState
 from ..stats import google_auth, service
 from ..stats.models import METRICS, PLATFORMS, PlatformStats, RunStats
 from ..stats.reach import average_seconds, reached_scene
+from ..stats.variants import COMPARED, MIN_VIDEOS, VALUE_LABELS, compare
+from ..stats.variants import LABELS as VARIANT_LABELS
 from . import keys as keystore
 from .runs import list_runs
 
@@ -103,8 +105,40 @@ class RunResults(BaseModel):
     measured: list[str] = []
 
 
+class GroupView(BaseModel):
+    """The videos that share one value of a variant (#105)."""
+
+    value: str
+    label: str
+    videos: int
+    #: Videos with a reading, by platform.
+    measured: dict[str, int] = Field(default_factory=dict)
+    #: Averages by platform then metric (French label); only for a platform with enough videos.
+    means: dict[str, dict[str, float]] = Field(default_factory=dict)
+
+
+class ComparisonView(BaseModel):
+    key: str
+    label: str
+    groups: list[GroupView] = Field(default_factory=list)
+
+
+class MetricName(BaseModel):
+    platform: str
+    name: str
+    label: str
+
+
 class ResultsList(BaseModel):
     runs: list[RunResults] = []
+    #: Videos grouped by variant (hook type, music, title on screen…), with the number of videos of each group.
+    comparisons: list[ComparisonView] = Field(default_factory=list)
+    #: The metrics that are compared, in order.
+    compared: list[MetricName] = Field(default_factory=list)
+    #: Videos with a reading needed in a group before its averages are shown.
+    min_videos: int = MIN_VIDEOS
+    #: Published videos whose variants were not recorded (assembled before the log).
+    unrecorded: int = 0
 
 
 LABELS = {"youtube": "YouTube Shorts", "instagram": "Instagram Reels"}
@@ -297,11 +331,40 @@ def register(
     def all_results() -> ResultsList:
         """Every published video with its last reading (files only, no network)."""
         runs: list[RunResults] = []
+        logged: list[tuple[dict[str, str], RunStats]] = []
         for summary in list_runs(output()):
             if not summary.published:
                 continue
-            result = run_results(output() / summary.id, summary.id)
+            run_dir = output() / summary.id
+            result = run_results(run_dir, summary.id)
             if result.measured:
                 result.title = summary.title or summary.topic
                 runs.append(result)
-        return ResultsList(runs=runs)
+                try:
+                    variants = RunState.load(run_dir).variants
+                except (OSError, ValueError):
+                    variants = {}
+                logged.append((variants, RunStats.load(run_dir)))
+        comparisons, unrecorded = compare(logged)
+        return ResultsList(
+            runs=runs,
+            comparisons=[
+                ComparisonView(
+                    key=c.key,
+                    label=VARIANT_LABELS[c.key],
+                    groups=[
+                        GroupView(
+                            value=g.value,
+                            label=VALUE_LABELS[c.key].get(g.value, g.value),
+                            videos=g.videos,
+                            measured=g.measured,
+                            means=g.means,
+                        )
+                        for g in c.groups
+                    ],
+                )
+                for c in comparisons
+            ],
+            compared=[MetricName(platform=p, name=n, label=lab) for p, items in COMPARED.items() for n, lab in items],
+            unrecorded=unrecorded,
+        )

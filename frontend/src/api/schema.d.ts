@@ -1411,6 +1411,15 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /** ComparisonView */
+        ComparisonView: {
+            /** Groups */
+            groups?: components["schemas"]["GroupView"][];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /**
          * Connection
          * @description What the Réglages screen shows for one platform.
@@ -1626,6 +1635,28 @@ export interface components {
             /** Verdict */
             verdict: string;
         };
+        /**
+         * GroupView
+         * @description The videos that share one value of a variant (#105).
+         */
+        GroupView: {
+            /** Label */
+            label: string;
+            /** Means */
+            means?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Measured */
+            measured?: {
+                [key: string]: number;
+            };
+            /** Value */
+            value: string;
+            /** Videos */
+            videos: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1724,6 +1755,15 @@ export interface components {
             path: string;
             /** Version */
             version: string;
+        };
+        /** MetricName */
+        MetricName: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Platform */
+            platform: string;
         };
         /**
          * MotionRequest
@@ -2036,11 +2076,25 @@ export interface components {
         };
         /** ResultsList */
         ResultsList: {
+            /** Compared */
+            compared?: components["schemas"]["MetricName"][];
+            /** Comparisons */
+            comparisons?: components["schemas"]["ComparisonView"][];
+            /**
+             * Min Videos
+             * @default 5
+             */
+            min_videos: number;
             /**
              * Runs
              * @default []
              */
             runs: components["schemas"]["RunResults"][];
+            /**
+             * Unrecorded
+             * @default 0
+             */
+            unrecorded: number;
         };
         /** RevealRequest */
         RevealRequest: {
