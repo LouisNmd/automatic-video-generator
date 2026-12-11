@@ -1897,6 +1897,16 @@
             "title": "Metrics",
             "type": "object"
           },
+          "retention": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Retention",
+            "type": "array"
+          },
           "shown": {
             "items": {
               "type": "string"
@@ -2030,6 +2040,80 @@
           }
         },
         "title": "PublishedMark",
+        "type": "object"
+      },
+      "QualityWarningView": {
+        "description": "One warning of the « Qualité » panel (#120): never blocking, with the row of the registry that sources it.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "url": {
+            "default": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "rule",
+          "message"
+        ],
+        "title": "QualityWarningView",
+        "type": "object"
+      },
+      "ReachView": {
+        "description": "The scene during which the average viewer stops (the projection of the average watch time).",
+        "properties": {
+          "beat": {
+            "default": "",
+            "title": "Beat",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "through": {
+            "default": false,
+            "title": "Through",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scene",
+          "seconds",
+          "percent"
+        ],
+        "title": "ReachView",
         "type": "object"
       },
       "RefreshRequest": {
@@ -2487,6 +2571,13 @@
             "title": "Published",
             "type": "array"
           },
+          "quality": {
+            "items": {
+              "$ref": "#/components/schemas/QualityWarningView"
+            },
+            "title": "Quality",
+            "type": "array"
+          },
           "reading_warnings": {
             "items": {
               "type": "string"
@@ -2604,6 +2695,11 @@
       },
       "RunResults": {
         "properties": {
+          "duration": {
+            "default": 0.0,
+            "title": "Duration",
+            "type": "number"
+          },
           "measured": {
             "default": [],
             "items": {
@@ -2620,9 +2716,23 @@
             "title": "Platforms",
             "type": "object"
           },
+          "reach": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReachView"
+            },
+            "title": "Reach",
+            "type": "object"
+          },
           "run": {
             "title": "Run",
             "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneMark"
+            },
+            "title": "Scenes",
+            "type": "array"
           },
           "title": {
             "default": "",
@@ -2732,6 +2842,35 @@
           "id"
         ],
         "title": "RunSummary",
+        "type": "object"
+      },
+      "SceneMark": {
+        "description": "One scene on the frieze: where it sits in the voice-over and which beat of the story it is.",
+        "properties": {
+          "beat": {
+            "default": "",
+            "title": "Beat",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "start",
+          "duration"
+        ],
+        "title": "SceneMark",
         "type": "object"
       },
       "ScenePatch": {

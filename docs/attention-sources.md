@@ -11,7 +11,7 @@ renvois sont des lignes qui commencent par `;;` : elles sont retirées avant l'e
 renvoi existe ici.
 
 Niveaux de preuve : **A** méta-analyse · **B** étude isolée ou de laboratoire · **C** donnée de plateforme ou d'industrie ·
-**Hypothèse** : aucune étude trouvée, règle gardée par choix éditorial et à tester sur nos propres vidéos.
+**Norme** : exigence d’une norme publique (sécurité), pas une étude d’attention · **Hypothèse** : aucune étude trouvée, règle gardée par choix éditorial et à tester sur nos propres vidéos.
 
 | Renvoi | Règle actuelle | Niveau | Source | Limite |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ Niveaux de preuve : **A** méta-analyse · **B** étude isolée ou de laboratoir
 | R14 | Rythme `varied` (test) : scènes courtes dans la montée, une plus longue avant la chute | Hypothèse | Cutting et al. 2010 : la durée des plans des films populaires se corrèle à celle de leurs voisins ([Psychological Science](https://www.psychologicalscience.org/journals/psychological-science/0956797610361679/)) | Corrélation, pas une preuve ; aucune étude ne fixe un rythme optimal pour les vidéos courtes |
 | R13 | Pas de détail décoratif permanent ; un plafond de bruitages par vidéo (`assembler.sfx.max_per_video`) | A | Détails séduisants : Sundararajan & Adesope 2020, méta-analyse de 58 études ([WSU](https://news.wsu.edu/press-release/2020/03/19/seductive-details-inhibit-learning)) | Le plafond (8) est une hypothèse de réglage, pas un chiffre de l'étude |
 | R12 | Émotion visée (awe, surprise, tension), pas de colère fabriquée | B | Berger & Milkman 2012, articles du New York Times puis expériences ([PDF](https://faculty.wharton.upenn.edu/wp-content/uploads/2011/11/Virality.pdf)) | Étude sur des articles, pas sur des vidéos courtes ; à confirmer avec le journal d'expériences (#105). Le garde-fou « pas de colère fabriquée » est un choix éthique, pas un résultat de l'étude |
+| R15 | Pas plus de 3 flashs par seconde dans la vidéo (le montage retire les flashs en trop) | Norme | W3C, WCAG 2.1, critère 2.3.1 « Three Flashes or Below Threshold » ([W3C](https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html)) | Sécurité pour les personnes photosensibles : pas une règle d'attention |
 
 Ajouter une règle d'attention = ajouter sa ligne ici dans la même PR. Un chiffre qui n'est pas dans ce tableau n'entre
 pas dans un prompt.

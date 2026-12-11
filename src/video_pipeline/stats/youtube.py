@@ -91,6 +91,22 @@ class YouTubeStats:
             },
         )
 
+    def retention(self, video_id: str, start: str, end: str) -> list[list[float]]:
+        """The retention curve if the API gives one for this video (documented without mention of Shorts, so it
+        is a single try that nothing depends on): empty on any refusal or empty answer, never an error."""
+        status, body = self._get(
+            ANALYTICS_API,
+            {
+                "ids": "channel==MINE",
+                "startDate": start,
+                "endDate": end,
+                "metrics": "audienceWatchRatio",
+                "dimensions": "elapsedVideoTimeRatio",
+                "filters": f"video=={video_id}",
+            },
+        )
+        return _curve(body) if status == 200 else []
+
     def metrics(self, video_id: str, start: str, end: str) -> dict[str, float | None]:
         """Every metric asked for; one the API does not give (absent, renamed, refused) is None, never an error."""
         status, body = self._query(video_id, YOUTUBE_METRICS, start, end)
@@ -104,6 +120,19 @@ class YouTubeStats:
             single_status, single = self._query(video_id, (name,), start, end)
             result[name] = _read(single, (name,))[name] if single_status == 200 else None
         return result
+
+
+def _curve(body: dict[str, Any]) -> list[list[float]]:
+    """``[[elapsedVideoTimeRatio, audienceWatchRatio], …]`` from an Analytics answer; empty when there is none."""
+    headers = [str(h.get("name")) for h in body.get("columnHeaders") or [] if isinstance(h, dict)]
+    if "elapsedVideoTimeRatio" not in headers or "audienceWatchRatio" not in headers:
+        return []
+    x, y = headers.index("elapsedVideoTimeRatio"), headers.index("audienceWatchRatio")
+    points: list[list[float]] = []
+    for row in body.get("rows") or []:
+        if isinstance(row, list) and len(row) > max(x, y) and all(isinstance(row[i], int | float) for i in (x, y)):
+            points.append([float(row[x]), float(row[y])])
+    return points
 
 
 def _read(body: dict[str, Any], names: tuple[str, ...]) -> dict[str, float | None]:

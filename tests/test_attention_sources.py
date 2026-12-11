@@ -37,7 +37,7 @@ def test_every_registry_row_has_a_level_and_a_source() -> None:
     for row in rows:
         cells = [c.strip() for c in row.strip("|").split("|")]
         assert len(cells) == 5 and all(cells), row
-        assert cells[2] in {"A", "B", "C", "A/B", "Théorie + B", "Hypothèse"}
+        assert cells[2] in {"A", "B", "C", "A/B", "Théorie + B", "Hypothèse", "Norme"}
 
 
 def test_no_unsourced_attention_figure_in_the_prompts() -> None:
