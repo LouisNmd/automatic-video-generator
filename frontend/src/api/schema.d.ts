@@ -163,6 +163,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/costs/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Costs Monthly
+         * @description Spend per month and service over a calendar year, in euros (local files only, no network).
+         */
+        get: operations["costs_monthly_api_costs_monthly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1765,6 +1785,41 @@ export interface components {
             /** Platform */
             platform: string;
         };
+        /** MonthService */
+        MonthService: {
+            /** Eur */
+            eur: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Usd */
+            usd: number;
+        };
+        /** MonthTotal */
+        MonthTotal: {
+            /** By Service */
+            by_service: components["schemas"]["MonthService"][];
+            /** Month */
+            month: string;
+            /** Total Eur */
+            total_eur: number;
+            /** Total Usd */
+            total_usd: number;
+        };
+        /** MonthlyCosts */
+        MonthlyCosts: {
+            /** Months */
+            months: components["schemas"]["MonthTotal"][];
+            /** Target Eur */
+            target_eur: number;
+            /** Usd To Eur */
+            usd_to_eur: number;
+            /** Year */
+            year: number;
+            /** Years Available */
+            years_available: number[];
+        };
         /**
          * MotionRequest
          * @description Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are.
@@ -3067,6 +3122,37 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    costs_monthly_api_costs_monthly_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyCosts"];
                 };
             };
             /** @description Validation Error */
