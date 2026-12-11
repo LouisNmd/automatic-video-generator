@@ -124,7 +124,7 @@ assembler:
   flash:                     # flash blanc, choisi par vidéo à l'étape Montage (assembly.json)
     frames: 4
   sfx:                       # whoosh aux coupes, impact sur le mot clé, riser avant le retournement
-    enabled: true            # assets/sfx/*.wav, remplaçables dans <données>/assets/sfx/
+    enabled: true            # assets/sfx/<type>/*.wav (variantes), remplaçables dans <données>/assets/sfx/<type>/
     whoosh_volume: 0.35
     impact_volume: 0.5
     riser_volume: 0.3

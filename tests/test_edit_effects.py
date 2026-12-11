@@ -232,7 +232,7 @@ def test_sounds_are_added_to_the_same_command() -> None:
         Path("o.mp4"),
         effects=effects,
     )
-    assert sum(1 for part in cmd if part.endswith(("whoosh.wav", "impact.wav", "riser.wav"))) == 3
+    assert sum(1 for part in cmd if part.endswith("synth_01.wav")) == 3
     graph = cmd[cmd.index("-filter_complex") + 1]
     assert graph.count("adelay=") == len(effects.sounds)
     assert "amix=inputs=2:duration=first:normalize=0[aout]" in graph, "voice + sound design"
