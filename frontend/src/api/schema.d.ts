@@ -976,6 +976,8 @@ export interface components {
             music?: string | null;
             /** Sfx */
             sfx?: boolean | null;
+            /** Title */
+            title?: boolean | null;
         };
         /**
          * AssemblyView
@@ -1006,6 +1008,11 @@ export interface components {
              * @default true
              */
             sfx_default: boolean;
+            /**
+             * Title
+             * @default false
+             */
+            title: boolean;
             /** Turn Scene */
             turn_scene?: number | null;
             /**

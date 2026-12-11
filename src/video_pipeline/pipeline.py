@@ -593,6 +593,17 @@ class Pipeline:
         return [scene for scene in scenes if isinstance(scene, dict)]
 
     @staticmethod
+    def _screen_title(run_dir: Path) -> str | None:
+        """The title to write on the hook when the Montage stage asks for it (#115), else None."""
+        if not AssemblyOptions.load(run_dir).title:
+            return None
+        try:
+            title = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("title")
+        except (OSError, ValueError, AttributeError):
+            return None
+        return title if isinstance(title, str) else None
+
+    @staticmethod
     def _essential_scenes(run_dir: Path) -> set[int]:
         """The scenes that say an essential piece of information (tolerant: none when the script has no essentials)."""
         try:
@@ -609,11 +620,12 @@ class Pipeline:
 
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
+        title = self._screen_title(run_dir)
         return self._run_step(
             run_dir,
             state,
             "captions",
-            lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS, self._raw_scenes(run_dir)),
+            lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS, self._raw_scenes(run_dir), title),
             lambda _: f"{len(timeline.words)} mots",
         )
 

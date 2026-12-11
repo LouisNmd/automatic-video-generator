@@ -90,6 +90,17 @@
               }
             ],
             "title": "Sfx"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "title": "AssemblyChoice",
@@ -141,6 +152,11 @@
           "sfx_default": {
             "default": true,
             "title": "Sfx Default",
+            "type": "boolean"
+          },
+          "title": {
+            "default": false,
+            "title": "Title",
             "type": "boolean"
           },
           "turn_scene": {
