@@ -659,6 +659,31 @@
         "title": "ClipsEstimate",
         "type": "object"
       },
+      "ComparisonView": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupView"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "ComparisonView",
+        "type": "object"
+      },
       "Connection": {
         "description": "What the Réglages screen shows for one platform.",
         "properties": {
@@ -1161,6 +1186,47 @@
         "title": "FitView",
         "type": "object"
       },
+      "GroupView": {
+        "description": "The videos that share one value of a variant (#105).",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "means": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "title": "Means",
+            "type": "object"
+          },
+          "measured": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Measured",
+            "type": "object"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "videos"
+        ],
+        "title": "GroupView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1429,6 +1495,29 @@
           "version"
         ],
         "title": "Media",
+        "type": "object"
+      },
+      "MetricName": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "name",
+          "label"
+        ],
+        "title": "MetricName",
         "type": "object"
       },
       "MotionRequest": {
@@ -1974,6 +2063,25 @@
       },
       "ResultsList": {
         "properties": {
+          "compared": {
+            "items": {
+              "$ref": "#/components/schemas/MetricName"
+            },
+            "title": "Compared",
+            "type": "array"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonView"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "min_videos": {
+            "default": 5,
+            "title": "Min Videos",
+            "type": "integer"
+          },
           "runs": {
             "default": [],
             "items": {
@@ -1981,6 +2089,11 @@
             },
             "title": "Runs",
             "type": "array"
+          },
+          "unrecorded": {
+            "default": 0,
+            "title": "Unrecorded",
+            "type": "integer"
           }
         },
         "title": "ResultsList",
