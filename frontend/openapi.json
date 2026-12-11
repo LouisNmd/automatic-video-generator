@@ -1,50 +1,6 @@
 {
   "components": {
     "schemas": {
-      "Account": {
-        "properties": {
-          "can_connect": {
-            "default": false,
-            "title": "Can Connect",
-            "type": "boolean"
-          },
-          "connected": {
-            "title": "Connected",
-            "type": "boolean"
-          },
-          "detail": {
-            "default": "",
-            "title": "Detail",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "platform": {
-            "title": "Platform",
-            "type": "string"
-          },
-          "warning": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warning"
-          }
-        },
-        "required": [
-          "platform",
-          "label",
-          "connected"
-        ],
-        "title": "Account",
-        "type": "object"
-      },
       "AddVoice": {
         "properties": {
           "public_owner_id": {
@@ -568,6 +524,20 @@
         "title": "ClipView",
         "type": "object"
       },
+      "ClipboardText": {
+        "properties": {
+          "text": {
+            "maxLength": 20000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ClipboardText",
+        "type": "object"
+      },
       "ClipsEstimate": {
         "description": "Clips that ``assemble`` / ``animate`` would ask for: number, seconds and price (USD).",
         "properties": {
@@ -795,6 +765,93 @@
         "title": "CostsReport",
         "type": "object"
       },
+      "CoverCandidate": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene",
+          "text"
+        ],
+        "title": "CoverCandidate",
+        "type": "object"
+      },
+      "CoverChoice": {
+        "properties": {
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene"
+        ],
+        "title": "CoverChoice",
+        "type": "object"
+      },
+      "CoverView": {
+        "description": "The cover proposed with the video (ticket #118): a key frame, exported at 1080x1920 on request.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CoverCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "default_scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Scene"
+          },
+          "exported": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          }
+        },
+        "title": "CoverView",
+        "type": "object"
+      },
       "DefaultClipModel": {
         "properties": {
           "model": {
@@ -806,6 +863,27 @@
           "model"
         ],
         "title": "DefaultClipModel",
+        "type": "object"
+      },
+      "Done": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "done": {
+            "default": true,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "Done",
         "type": "object"
       },
       "EssentialView": {
@@ -1190,6 +1268,45 @@
         "title": "KeyValue",
         "type": "object"
       },
+      "KitTextView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "length": {
+            "title": "Length",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "text",
+          "length"
+        ],
+        "title": "KitTextView",
+        "type": "object"
+      },
       "Media": {
         "description": "A file of the run: path relative to the run folder, and a version that changes with the file.",
         "properties": {
@@ -1331,6 +1448,31 @@
         "title": "OpenRequest",
         "type": "object"
       },
+      "OpenUrl": {
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "OpenUrl",
+        "type": "object"
+      },
       "PickedFolder": {
         "properties": {
           "path": {
@@ -1459,12 +1601,8 @@
         "title": "PlanItem",
         "type": "object"
       },
-      "PlatformState": {
+      "PlatformKitView": {
         "properties": {
-          "default": {
-            "title": "Default",
-            "type": "boolean"
-          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1473,31 +1611,37 @@
             "title": "Platform",
             "type": "string"
           },
-          "published_at": {
+          "published": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PublicationSummary"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Published At"
+            ]
           },
-          "published_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published Url"
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderView"
+            },
+            "title": "Reminders",
+            "type": "array"
           },
-          "ready": {
-            "title": "Ready",
-            "type": "boolean"
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/KitTextView"
+            },
+            "title": "Texts",
+            "type": "array"
+          },
+          "upload_hint": {
+            "title": "Upload Hint",
+            "type": "string"
+          },
+          "upload_url": {
+            "title": "Upload Url",
+            "type": "string"
           },
           "warnings": {
             "items": {
@@ -1510,10 +1654,10 @@
         "required": [
           "platform",
           "label",
-          "default",
-          "ready"
+          "upload_url",
+          "upload_hint"
         ],
-        "title": "PlatformState",
+        "title": "PlatformKitView",
         "type": "object"
       },
       "PublicationSummary": {
@@ -1521,6 +1665,11 @@
           "at": {
             "default": "",
             "title": "At",
+            "type": "string"
+          },
+          "method": {
+            "default": "",
+            "title": "Method",
             "type": "string"
           },
           "platform": {
@@ -1544,7 +1693,7 @@
         "title": "PublicationSummary",
         "type": "object"
       },
-      "PublishPreview": {
+      "PublishKit": {
         "properties": {
           "blocker": {
             "anyOf": [
@@ -1557,26 +1706,12 @@
             ],
             "title": "Blocker"
           },
-          "caption": {
-            "default": "",
-            "title": "Caption",
-            "type": "string"
-          },
-          "description": {
-            "default": "",
-            "title": "Description",
-            "type": "string"
-          },
-          "hashtags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Hashtags",
-            "type": "array"
+          "cover": {
+            "$ref": "#/components/schemas/CoverView"
           },
           "platforms": {
             "items": {
-              "$ref": "#/components/schemas/PlatformState"
+              "$ref": "#/components/schemas/PlatformKitView"
             },
             "title": "Platforms",
             "type": "array"
@@ -1609,38 +1744,52 @@
           "run",
           "ready"
         ],
-        "title": "PublishPreview",
+        "title": "PublishKit",
         "type": "object"
       },
-      "PublishRequest": {
+      "PublishedMark": {
+        "description": "« Marquer comme publiée »: the optional link of the publication (checked against the platform's domain).",
         "properties": {
-          "confirmed": {
-            "default": false,
-            "title": "Confirmed",
-            "type": "boolean"
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "title": "PublishedMark",
+        "type": "object"
+      },
+      "ReminderView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
           },
-          "force": {
-            "default": false,
-            "title": "Force",
-            "type": "boolean"
-          },
-          "platforms": {
-            "items": {
-              "enum": [
-                "youtube",
-                "tiktok",
-                "instagram"
-              ],
-              "type": "string"
-            },
-            "title": "Platforms",
-            "type": "array"
+          "text": {
+            "title": "Text",
+            "type": "string"
           }
         },
         "required": [
-          "platforms"
+          "id",
+          "text"
         ],
-        "title": "PublishRequest",
+        "title": "ReminderView",
+        "type": "object"
+      },
+      "RevealRequest": {
+        "properties": {
+          "file": {
+            "default": "final",
+            "enum": [
+              "final",
+              "cover"
+            ],
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "title": "RevealRequest",
         "type": "object"
       },
       "ReviewIssueView": {
@@ -3453,141 +3602,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/accounts": {
-      "get": {
-        "operationId": "accounts_api_accounts_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Account"
-                  },
-                  "title": "Response Accounts Api Accounts Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Accounts"
-      }
-    },
-    "/api/accounts/youtube/client": {
-      "put": {
-        "operationId": "youtube_client_api_accounts_youtube_client_put",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Account"
-                  },
-                  "title": "Response Youtube Client Api Accounts Youtube Client Put",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Youtube Client"
-      }
-    },
-    "/api/accounts/{platform}": {
-      "delete": {
-        "operationId": "disconnect_api_accounts__platform__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "platform",
-            "required": true,
-            "schema": {
-              "enum": [
-                "youtube",
-                "tiktok"
-              ],
-              "title": "Platform",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Account"
-                  },
-                  "title": "Response Disconnect Api Accounts  Platform  Delete",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Disconnect"
-      }
-    },
-    "/api/accounts/{platform}/connect": {
-      "post": {
-        "description": "OAuth flow in a worker task: the browser opens on the platform's consent page.",
-        "operationId": "connect_api_accounts__platform__connect_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "platform",
-            "required": true,
-            "schema": {
-              "enum": [
-                "youtube",
-                "tiktok"
-              ],
-              "title": "Platform",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Connect"
-      }
-    },
     "/api/app": {
       "get": {
         "operationId": "app_info_api_app_get",
@@ -3702,6 +3716,45 @@
           }
         },
         "summary": "Pick Workdir"
+      }
+    },
+    "/api/clipboard": {
+      "post": {
+        "description": "Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).\n\n``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.\nOutside macOS (CI, ``--browser``) the copy is left to the browser.",
+        "operationId": "clipboard_api_clipboard_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipboardText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clipboard"
       }
     },
     "/api/clips/default-model": {
@@ -4333,6 +4386,45 @@
         "summary": "Music Audio"
       }
     },
+    "/api/open-url": {
+      "post": {
+        "description": "Open a page in the default browser: only the upload pages and the links recorded for a publication.",
+        "operationId": "open_url_api_open_url_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenUrl"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Url"
+      }
+    },
     "/api/plan/new": {
       "get": {
         "operationId": "plan_new_api_plan_new_get",
@@ -4583,6 +4675,56 @@
           }
         },
         "summary": "Set Clip Selection"
+      }
+    },
+    "/api/runs/{run}/cover": {
+      "put": {
+        "description": "Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local.",
+        "operationId": "choose_cover_api_runs__run__cover_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishKit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Cover"
       }
     },
     "/api/runs/{run}/files/{path}": {
@@ -4934,7 +5076,8 @@
     },
     "/api/runs/{run}/publish": {
       "get": {
-        "operationId": "publish_preview_api_runs__run__publish_get",
+        "description": "The texts to paste, the page to open and the reminders of each platform, and the cover proposed.",
+        "operationId": "publish_kit_api_runs__run__publish_get",
         "parameters": [
           {
             "in": "path",
@@ -4951,7 +5094,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublishPreview"
+                  "$ref": "#/components/schemas/PublishKit"
                 }
               }
             },
@@ -4968,11 +5111,129 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Publish Preview"
+        "summary": "Publish Kit"
+      }
+    },
+    "/api/runs/{run}/published/{platform}": {
+      "delete": {
+        "description": "« Annuler » : retire la marque (une erreur de clic).",
+        "operationId": "unmark_published_route_api_runs__run__published__platform__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishKit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unmark Published Route"
       },
       "post": {
-        "description": "Publish after the explicit click: without ``confirmed``, nothing is ever sent.",
-        "operationId": "publish_api_runs__run__publish_post",
+        "description": "« Marquer comme publiée », with the link of the post when Louis pastes it (checked against the domain).",
+        "operationId": "mark_published_route_api_runs__run__published__platform__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishedMark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishKit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Published Route"
+      }
+    },
+    "/api/runs/{run}/reveal": {
+      "post": {
+        "description": "Show the video (or the cover) in the Finder (``open -R``), to drag it into the upload page.",
+        "operationId": "reveal_file_api_runs__run__reveal_post",
         "parameters": [
           {
             "in": "path",
@@ -4988,7 +5249,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PublishRequest"
+                "$ref": "#/components/schemas/RevealRequest"
               }
             }
           },
@@ -4999,7 +5260,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobView"
+                  "$ref": "#/components/schemas/Done"
                 }
               }
             },
@@ -5016,7 +5277,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Publish"
+        "summary": "Reveal File"
       }
     },
     "/api/runs/{run}/scenes/{index}/factcheck-fix": {

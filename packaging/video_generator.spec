@@ -28,10 +28,9 @@ datas = [
     (str(ROOT / "packaging/THIRD_PARTY.md"), "."),
 ]
 datas += collect_data_files("certifi")
-datas += collect_data_files("googleapiclient")  # discovery documents (YouTube)
 datas += collect_data_files("edge_tts")
 for package in ("automatic-video-generator", "fastapi", "uvicorn", "keyring", "pywebview", "anthropic", "elevenlabs",
-                "google-api-python-client", "edge-tts", "pydantic"):
+                "edge-tts", "pydantic"):
     datas += copy_metadata(package)
 
 binaries = [
