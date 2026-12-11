@@ -109,6 +109,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "captions.margin_v": ("Distance au bas de l'image", ""),
     "captions.words_per_group": ("Mots par groupe", ""),
     "captions.max_chars_per_group": ("Caractères maximum par groupe", ""),
+    "captions.max_cps": (
+        "Vitesse de lecture maximale (car./s)",
+        "Au-dessus, un groupe de mots est signalé (jamais bloquant) : lire vite fait perdre le sens.",
+    ),
     "assembler.ken_burns": ("Effet Ken Burns", ""),
     "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
     "assembler.music_path": ("Musique de fond", "Importez-la ci-dessous (dossier de travail)."),

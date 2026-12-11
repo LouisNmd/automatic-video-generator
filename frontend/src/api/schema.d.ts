@@ -1837,6 +1837,8 @@ export interface components {
             problems?: string[];
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
+            /** Reading Warnings */
+            reading_warnings?: string[];
             review?: components["schemas"]["ReviewView"] | null;
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];

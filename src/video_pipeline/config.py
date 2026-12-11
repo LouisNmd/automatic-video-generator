@@ -306,6 +306,8 @@ class CaptionsConfig(BaseModel):
     margin_v: int = 650
     words_per_group: int = 2
     max_chars_per_group: int = 16
+    #: Reading speed (characters per second) above which a caption group is reported (a warning, never a block).
+    max_cps: float = Field(default=20.0, gt=0)
 
 
 class PunchInConfig(BaseModel):

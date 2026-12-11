@@ -816,6 +816,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       </section>
 
       <section className={panel("card", "assemble")}>
+        {(stages.length === 0 || current === "assemble") && <ReadingWarnings lines={detail.reading_warnings ?? []} />}
         {(stages.length === 0 || current === "assemble") && <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={busy} />}
         <h3>Liste de validation</h3>
         <ul className="checklist">
@@ -861,6 +862,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       <section className={panel("card", "voice")}>
         <h3>Voix</h3>
         <VoicePlayer run={detail.id} detail={detail} seekRef={seek} />
+        <ReadingWarnings lines={detail.reading_warnings ?? []} />
       </section>
 
       {(detail.cast ?? []).length ? (
@@ -1042,5 +1044,20 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         </section>
       ) : null}
     </article>
+  );
+}
+
+/** Caption groups that go by too fast to be read (never blocking): the scene and the words in question. */
+function ReadingWarnings({ lines }: { lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div className="reading-warning small" role="status">
+      <strong>Sous-titres trop rapides à lire :</strong>
+      <ul>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
