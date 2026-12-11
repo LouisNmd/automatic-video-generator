@@ -138,3 +138,5 @@ Après génération des assets, le pipeline s’arrête et demande de vérifier 
 5. Durée totale (cible 35-50s)
 
 Voir le guide de validation dans README.md.
+
+- `voice.beat_pauses` (#117, test, désactivé) : `VoiceGenerator.take_text(texts, beats)` compose la prise avec une ligne vide aux changements de `beat` (`compose_take`, `scene_beats`) ; planning, validation et pipeline passent les beats du script. Clé de prise inchangée tant que l'option est coupée.

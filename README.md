@@ -430,3 +430,5 @@ Licences : ffmpeg/ffprobe sont sous GPL v3 (voir `packaging/THIRD_PARTY.md`, cop
 ## Licence
 
 MIT
+
+**Respiration entre les temps du récit (test).** `voice.beat_pauses: true` met une ligne vide entre deux temps du récit dans la prise unique, pour une pause un peu plus longue aux frontières d'événements (études : PMC3821069). Désactivé par défaut ; à écouter, Eleven v4 peut ignorer cette ponctuation. Le changer refait la voix (nouvelle clé de prise).

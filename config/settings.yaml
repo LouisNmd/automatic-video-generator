@@ -47,6 +47,7 @@ voice:
   speed: 1.0         # 0.7 à 1.2 ; en v4, appliquée après coup par ffmpeg (ex. 1.05 pour plus de rythme)
   stability: 0.4     # plus bas = plus expressif, plus haut = plus régulier (et plus plat)
   similarity_boost: 0.75
+  beat_pauses: false       # [hypothèse] ligne vide entre deux temps du récit (pause plus longue) ; entre dans la clé de la prise
 
 visuals:
   # Images clés dessinées par Gemini : une par personnage, une par scène (~0,07 $ l'image en 1K).

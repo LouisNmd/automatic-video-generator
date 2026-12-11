@@ -29,7 +29,7 @@ from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .music import resolve_music
 from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
-from .voice_generator import TAKE_DATA, VoiceGenerator, compose_take
+from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 
 StageStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale"]
 
@@ -259,7 +259,7 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
     texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
     if settings.use_elevenlabs and settings.elevenlabs_api_key and texts:
         generator = VoiceGenerator(settings)
-        key = generator._take_key(compose_take(texts, generator.direction))
+        key = generator._take_key(generator.take_text(texts, scene_beats(raw.get("scenes", []))))
         cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
         if not isinstance(cached, dict) or cached.get("key") != key:
             reasons["voice"] = "le texte a changé : toute la voix est à refaire"
