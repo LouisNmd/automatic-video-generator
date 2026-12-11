@@ -10,6 +10,10 @@ Seule la licence **CC0** est acceptée (pas de CC BY, pas de Pixabay, pas de You
 **sur la page de chaque morceau**, pas seulement sur la page de l'artiste : la page d'artiste de HoliznaCC0 sur
 Free Music Archive ne l'affiche pas morceau par morceau.
 
+## Règle : instrumental uniquement
+
+Un morceau **avec paroles** est refusé (des paroles chantées concurrencent la voix et gênent la compréhension, voir `docs/attention-sources.md`). Écoutez chaque morceau en entier avant de mettre `vocals_verified` à `true` dans `plan.json` : sans cela, `prepare_music.py` l'ignore. Le catalogue porte `vocals: false` pour chaque morceau ; une entrée avec `vocals: true` ou sans ce champ n'est pas proposée.
+
 ## Morceaux proposés (HoliznaCC0, Free Music Archive)
 
 Voir `plan.json` : identifiants, humeur proposée, durée d'origine. Les humeurs sont des **suppositions d'après les
@@ -21,7 +25,7 @@ autres albums de l'artiste.
 
 1. Ouvrir la page du morceau, vérifier « CC0 » et noter l'adresse exacte de la page.
 2. Télécharger le MP3 dans `assets/music/_originaux/` (dossier ignoré par git), sous le nom `original` de `plan.json`.
-3. Dans `plan.json`, mettre l'adresse de la page dans `url` et `license_verified` à `true`.
+3. Dans `plan.json`, mettre l'adresse de la page dans `url`, `license_verified` à `true`, et `vocals_verified` à `true` après écoute (aucune voix chantée).
 4. `python scripts/prepare_music.py --list`, puis `python scripts/prepare_music.py` : coupe à 2 min 30 maximum,
    normalise à -20 LUFS, encode en MP3 128 kbit/s, réécrit `catalog.json` et `LICENSES.md`.
 5. Écouter les morceaux dans l'étape Montage, choisir la musique par défaut (`assembler.music_default`).

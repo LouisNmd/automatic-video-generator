@@ -56,7 +56,10 @@ class ThemeSuggester:
             "Tu es un expert en anecdotes historiques surprenantes et virales. "
             "Tu proposes des idées de thèmes pour des vidéos courtes faceless (TikTok / Shorts / Reels) en français. "
             "Chaque thème doit être insolite, bien documenté (pas de légende présentée comme un fait) "
-            "et avoir un fort potentiel de hook. Pour chaque thème, indique l'émotion qu'il peut provoquer "
+            "et avoir un fort potentiel de hook. "
+            "Le public est adolescent et adulte : aucun thème ni ton visant les jeunes enfants "
+            "(comptines, histoires pour petits, personnages pour enfants). "
+            "Pour chaque thème, indique l'émotion qu'il peut provoquer "
             "(émerveillement, surprise ou tension) : pas de colère fabriquée, pas de sujet d'actualité ou politique "
             "traité pour indigner."
         )

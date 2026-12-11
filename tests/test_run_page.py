@@ -218,3 +218,20 @@ def test_run_names_are_plain_folder_names(name: str) -> None:
     from video_pipeline.app.runs import valid_run_name
 
     assert not valid_run_name(name)
+
+
+def test_run_detail_reports_captions_read_too_fast(tmp_path: Path) -> None:
+    """#106: the Voix and Montage stages list the caption groups that stay on screen too briefly."""
+    from video_pipeline.app.run_detail import build_detail
+    from video_pipeline.config import Settings
+
+    run = full_run(tmp_path / "output")
+    timeline = json.loads((run / rs.TIMELINE).read_text(encoding="utf-8"))
+    scene = timeline["scenes"][0]
+    scene["words"] = [
+        {"text": "Constantinople", "start": 0.0, "end": 0.2},
+        {"text": "abdique.", "start": 0.2, "end": 0.4},
+    ]
+    (run / rs.TIMELINE).write_text(json.dumps(timeline), encoding="utf-8")
+    detail = build_detail(run, Settings())
+    assert any("scène 1" in line and "CONSTANTINOPLE" in line for line in detail.reading_warnings)

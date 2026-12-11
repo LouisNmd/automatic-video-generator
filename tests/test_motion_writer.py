@@ -153,4 +153,4 @@ def test_a_hint_is_length_limited_on_the_command_line(tmp_path: Path) -> None:
         ["regenerate", str(run), "motion", "--scene", "0", "--hint", "x" * (MAX_HINT_CHARS + 1)]
     )
     with pytest.raises(ValueError, match="300 au plus"):
-        run_command(args, _Settings(), confirm=lambda *_: False)
+        run_command(args, _Settings())
