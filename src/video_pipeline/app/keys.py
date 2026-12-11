@@ -55,10 +55,6 @@ KEYS: tuple[KeySpec, ...] = (
         "https://wavespeed.ai/accesskey",
     ),
     KeySpec("SAND_API_KEY", "Sand AI", "Clips animés MAGI-2 (autre fournisseur)", "https://platform.sand.ai/"),
-    KeySpec("TIKTOK_CLIENT_KEY", "TikTok : clé client", "Publication TikTok", "https://developers.tiktok.com/"),
-    KeySpec("TIKTOK_CLIENT_SECRET", "TikTok : secret client", "Publication TikTok", "https://developers.tiktok.com/"),
-    KeySpec("INSTAGRAM_USER_ID", "Instagram : identifiant du compte", "Publication Instagram"),
-    KeySpec("INSTAGRAM_ACCESS_TOKEN", "Instagram : jeton d'accès", "Publication Instagram (valable 60 jours)"),
 )
 KEY_NAMES = tuple(spec.name for spec in KEYS)
 

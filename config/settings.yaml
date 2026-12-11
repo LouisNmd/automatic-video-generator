@@ -103,6 +103,10 @@ captions:
   margin_v: 650                 # au-dessus des boutons TikTok/Reels
   words_per_group: 2
   max_chars_per_group: 16
+  # Au-dessus de ce nombre de caractères par seconde, un groupe de mots est signalé (avertissement, jamais bloquant).
+  # Source : la compréhension baisse de 12 à 20 puis 28 car./s et les lecteurs sautent des mots (Liao et al. 2021,
+  # Szarkowska et al. 2024) ; beaucoup regardent sans le son. 20 est la valeur usuelle du sous-titrage.
+  max_cps: 20
   emphasis_color: "&H2D5AFF&"   # mot clé de la scène (script.json > emphasis), avant d'être dit : orange vif
   emphasis_scale: 135           # taille du mot clé quand il est dit (%)
 
@@ -147,22 +151,6 @@ assembler:
     threshold: 0.05
     ratio: 8.0
     release: 400
-
-publish:
-  platforms: ["youtube", "tiktok", "instagram"]
-  secrets_dir: "secrets"  # jetons OAuth (ignoré par git)
-  youtube:
-    client_secrets: "secrets/youtube_client_secret.json"
-    # Tant que le projet Google n'a pas passé l'audit YouTube, toute vidéo envoyée
-    # par l'API est verrouillée en privé définitivement (voir README).
-    privacy: "private"
-    category_id: "27"   # Éducation
-    contains_synthetic_media: true  # voix générée par IA
-  tiktok:
-    redirect_port: 3455  # http://localhost:3455/callback/ à déclarer dans l'app TikTok
-  instagram:
-    api_version: "v26.0"
-    share_to_feed: true
 
 # Grille tarifaire du suivi des coûts (relevée le 8 décembre 2026 sur les pages de tarifs officielles).
 # Aucune API ne renvoie de prix : chaque appel est enregistré avec la quantité facturée qu'elle renvoie
