@@ -128,12 +128,12 @@ def test_the_normal_flash_choice_is_left_alone() -> None:
 
 def test_removed_flashes_change_neither_the_cuts_nor_the_duration() -> None:
     timeline = _timeline([0.3] * 8)
-    crowded = build_effects(_settings(), timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(8))))
+    crowded = build_effects(_settings(), timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(1, 8))))
     plain = build_effects(_settings(), timeline, _scenes(), AssemblyOptions())
     assert len(crowded.scenes) == len(plain.scenes) == 8
     starts = [i * 0.3 for i in range(8)]
     on = [starts[i] for i, e in enumerate(crowded.scenes) if e.flash]
-    assert on[:3] == starts[:3] and len(on) < 8
+    assert on[:3] == starts[1:4] and len(on) < 7  # scene 0 never takes a flash (#110)
     assert all(len([x for x in on if 0 <= x - first <= 1.0]) <= 3 for first in on)
     assert any("flash retiré" in w for w in crowded.warnings)
     assert [s.start for s in crowded.sounds if s.kind == "whoosh"] == [

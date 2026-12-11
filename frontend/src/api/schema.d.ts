@@ -1157,6 +1157,8 @@ export interface components {
             status: string;
             /** Task Id */
             task_id?: string | null;
+            /** Warning */
+            warning?: string | null;
         };
         /** ClipboardText */
         ClipboardText: {

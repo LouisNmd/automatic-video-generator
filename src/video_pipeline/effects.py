@@ -270,7 +270,10 @@ def build_effects(
     for index, word_index in key.items():
         frame = round((words[word_index].start - starts[index]) * cfg.fps)
         effects.scenes[index].impact_frame = max(0, frame)
-    flashes, flash_warnings = limit_flashes(options.flash_scenes, starts)
+    if 0 in options.flash_scenes:
+        # The opening has no fade-in, not even a white one: the first image must be readable at once (#110).
+        effects.warnings.append("pas de flash en scène 0 : la première image doit être lisible tout de suite")
+    flashes, flash_warnings = limit_flashes([i for i in options.flash_scenes if 0 < i < count], starts)
     effects.warnings += flash_warnings
     for index in flashes:
         effects.scenes[index].flash = True

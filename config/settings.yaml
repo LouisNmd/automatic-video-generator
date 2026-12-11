@@ -87,6 +87,11 @@ clips:
   poll_interval: 10      # secondes entre deux vérifications d'un clip
   timeout_minutes: 20    # au-delà, la tâche continue et la commande suivante la reprend
   price_per_second: 0.08 # pour le coût affiché avant génération (USD)
+  # Avertissement (jamais bloquant) si le clip du hook bouge à peine dans sa première seconde : différence moyenne
+  # entre images successives (gris 0-255, image réduite à 64x36). 0 = pas d'avertissement. Valeur de départ à
+  # ajuster sur de vrais clips (fixe = 0, petit objet lent = 0,2, image très animée > 2). [R1] le début d'un
+  # mouvement capte l'attention (Abrams & Christ 2003), niveau B ; le transfert au dessin animé est une hypothèse.
+  hook_min_motion: 0.1
 
 captions:
   font: "Montserrat"
