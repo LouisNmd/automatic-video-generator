@@ -211,6 +211,9 @@ class VoiceConfig(BaseModel):
     #: Lower = more expressive and varied, higher = steadier (and flatter).
     stability: float = 0.4
     similarity_boost: float = 0.75
+    #: A blank line between two beats of the story (a slightly longer breath at an event boundary, #117, a test).
+    #: Part of the take's cache key; ElevenLabs may or may not honour it.
+    beat_pauses: bool = False
 
 
 #: Drawing style shared by every image (from the "Cartoon History" format). Keep it the same from one

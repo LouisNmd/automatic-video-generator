@@ -58,10 +58,26 @@ class Alignment:
         return Alignment(self.characters, [t / factor for t in self.starts], [t / factor for t in self.ends])
 
 
-def compose_take(texts: list[str], direction: str = "") -> str:
-    """Text of the single take: the direction tag, then one scene per line."""
-    body = "\n".join(text.strip() for text in texts)
+def compose_take(texts: list[str], direction: str = "", beats: list[str | None] | None = None) -> str:
+    """Text of the single take: the direction tag, then one scene per line.
+
+    With ``beats`` (one per scene), a blank line replaces the line break where the beat changes: a slightly longer
+    breath between two parts of the story. A missing beat never adds a pause. The scene texts are untouched, so
+    ``split_take`` still finds each of them.
+    """
+    stripped = [text.strip() for text in texts]
+    body = ""
+    for i, text in enumerate(stripped):
+        body += text
+        if i + 1 < len(stripped):
+            changes = beats is not None and bool(beats[i]) and bool(beats[i + 1]) and beats[i] != beats[i + 1]
+            body += "\n\n" if changes else "\n"
     return f"{direction.strip()} {body}" if direction.strip() else body
+
+
+def scene_beats(scenes: list[Any]) -> list[str | None]:
+    """The beat of each scene of a ``script.json`` (None when absent or broken)."""
+    return [str(s["beat"]) if isinstance(s, dict) and s.get("beat") else None for s in scenes]
 
 
 def _without_tags(alignment: Alignment) -> Alignment:
@@ -151,7 +167,12 @@ class VoiceGenerator:
         self.settings = settings
 
     def generate(
-        self, texts: list[str], scenes_dir: Path, output_path: Path, force: set[int] | None = None
+        self,
+        texts: list[str],
+        scenes_dir: Path,
+        output_path: Path,
+        force: set[int] | None = None,
+        beats: list[str | None] | None = None,
     ) -> Timeline:
         """Voice ``texts`` into ``output_path`` and return the timings of every scene and word.
 
@@ -166,7 +187,7 @@ class VoiceGenerator:
         if self.settings.use_elevenlabs:
             if self.settings.elevenlabs_api_key:
                 try:
-                    timeline = self._single_take(texts, scenes_dir, output_path, bool(force))
+                    timeline = self._single_take(texts, scenes_dir, output_path, bool(force), beats)
                     logger.info(f"Voix ElevenLabs ({self.settings.voice.elevenlabs_model}, {timeline.duration:.1f}s)")
                     return timeline
                 except Exception as e:
@@ -188,6 +209,11 @@ class VoiceGenerator:
         voice = self.settings.voice
         return voice.direction if expressive_model(voice.elevenlabs_model) else ""
 
+    def take_text(self, texts: list[str], beats: list[str | None] | None = None) -> str:
+        """The text sent as one take: the pauses between beats only when ``voice.beat_pauses`` is on."""
+        on = self.settings.voice.beat_pauses
+        return compose_take(texts, self.direction, beats if on else None)
+
     def _take_key(self, text: str) -> str:
         voice = self.settings.voice
         params = [
@@ -198,11 +224,15 @@ class VoiceGenerator:
             voice.similarity_boost,
             voice.speed,
         ]
+        if voice.beat_pauses:
+            params.append("beat_pauses")  # only when on, so the keys of existing takes do not change
         raw = json.dumps(["elevenlabs-take", params, text], ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def _single_take(self, texts: list[str], scenes_dir: Path, output_path: Path, force: bool) -> Timeline:
-        text = compose_take(texts, self.direction)
+    def _single_take(
+        self, texts: list[str], scenes_dir: Path, output_path: Path, force: bool, beats: list[str | None] | None = None
+    ) -> Timeline:
+        text = self.take_text(texts, beats)
         key = self._take_key(text)
         audio = scenes_dir / TAKE
         data_path = scenes_dir / TAKE_DATA

@@ -37,7 +37,7 @@ from .script_review import ScriptReviewer
 from .timeline import Timeline
 from .utils import create_run_directory
 from .visuals import KeyframeGenerator, load_script
-from .voice_generator import VoiceGenerator
+from .voice_generator import VoiceGenerator, scene_beats
 
 T = TypeVar("T")
 
@@ -305,7 +305,9 @@ class Pipeline:
         if until == "factcheck":
             return None, []
         texts = [scene["text"] for scene in script["scenes"]]
-        timeline = self._step_voice(run_dir, state, texts, self._scenes(force, "voice", len(texts)))
+        timeline = self._step_voice(
+            run_dir, state, texts, self._scenes(force, "voice", len(texts)), scene_beats(script["scenes"])
+        )
         if until == "voice":
             self._step_captions(run_dir, state, timeline)
             return timeline, []
@@ -520,9 +522,16 @@ class Pipeline:
         self._record(run_dir, state, "factcheck", "done", detail=detail)
         return report
 
-    def _step_voice(self, run_dir: Path, state: RunState, texts: list[str], force: set[int]) -> Timeline:
+    def _step_voice(
+        self,
+        run_dir: Path,
+        state: RunState,
+        texts: list[str],
+        force: set[int],
+        beats: list[str | None] | None = None,
+    ) -> Timeline:
         def run() -> Timeline:
-            timeline = self.voice_gen.generate(texts, run_dir / rs.VOICE_DIR, run_dir / rs.VOICE, force)
+            timeline = self.voice_gen.generate(texts, run_dir / rs.VOICE_DIR, run_dir / rs.VOICE, force, beats)
             timeline.save(run_dir / rs.TIMELINE)
             return timeline
 

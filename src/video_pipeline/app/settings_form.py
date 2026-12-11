@@ -74,6 +74,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "voice.direction": ("Direction de jeu", "Balise lue par v3/v4, jamais prononcée."),
     "voice.scene_pause": ("Pause entre scènes (edge-tts)", "En secondes."),
     "voice.speed": ("Vitesse", "1.0 = normale (0.7 à 1.2)."),
+    "voice.beat_pauses": (
+        "Respiration entre les temps du récit (test)",
+        "Une ligne vide entre deux temps du récit (pause plus longue). À écouter : la voix peut l'ignorer.",
+    ),
     "voice.stability": ("Stabilité", "Plus bas = plus expressif, plus haut = plus régulier."),
     "voice.similarity_boost": ("Fidélité à la voix", ""),
     "visuals.model": ("Modèle d'image", ""),

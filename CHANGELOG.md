@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Micro-pauses de voix aux frontières du récit (test)** (#117) : réglage `voice.beat_pauses` (désactivé par défaut) ; dans la prise unique, une ligne vide remplace le retour à la ligne là où le `beat` change. Le texte de chaque scène n'est pas touché (la découpe `split_take` reste juste, même avec un silence plus long) ; le réglage entre dans la clé de cache de la prise sans changer celle des prises existantes. À écouter sur un vrai run : Eleven v4 peut ignorer cette ponctuation.
 - **Rythme des scènes (test)** (#116) : réglage `project.pacing` (`regular` par défaut, inchangé ; `varied` : scènes courtes dans la montée de stakes, une plus longue juste avant la chute). En `varied`, un script écrit par Claude dont la scène d'avant la chute n'est pas plus longue que la montée est refusé ; le prompt rappelle qu'une scène plus courte que `clips.min_duration` coûte autant qu'un clip minimal. Source R14 (hypothèse) au registre.
 - **Sobriété des bruitages** (#112) : plafond `assembler.sfx.max_per_video` (8 par défaut) ; au-delà, on garde dans l'ordre le riser, les impacts des mots clés des informations essentielles, les autres impacts, puis les whooshs ; un avertissement dit combien de sons sont retirés. Le prompt interdit les éléments décoratifs permanents dans le cadre. Source R13 au registre.
 - **Whoosh aux frontières du récit** (#111) : nouveau réglage `assembler.sfx.whoosh_on` (« À chaque coupe », par défaut, ou « Seulement quand le temps du récit change »). Les coupes et les autres sons ne bougent pas.
