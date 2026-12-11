@@ -20,12 +20,12 @@ const track = (id: string, mood: string, title: string) => ({
 });
 let tracks: ReturnType<typeof track>[] = [];
 let saved: Record<string, unknown>[];
-let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; turn_scene: number | null; scenes: number };
+let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number };
 
 beforeEach(() => {
   saved = [];
   tracks = [];
-  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", turn_scene: 2, scenes: 3 };
+  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3 };
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (String(url) === "/api/music") return new Response(JSON.stringify(tracks), { status: 200 });
     if (init?.method === "PUT") {
@@ -151,4 +151,16 @@ describe("music", () => {
     expect(await screen.findByText("Aucune musique disponible.")).toBeTruthy();
     expect(screen.getByLabelText("Aucune musique")).toBeTruthy();
   });
+});
+
+test("the warning about removed flashes is shown next to the flash choice", async () => {
+  current.warnings = ["flashs retirés en scènes 4, 5 : pas plus de 3 flashs par seconde"];
+  open();
+  expect(await screen.findByText(/pas plus de 3 flashs par seconde/)).toBeTruthy();
+});
+
+test("no warning, no warning text", async () => {
+  open();
+  await screen.findByLabelText(/Flash\s+blanc/);
+  expect(screen.queryByText(/flashs par seconde/)).toBeNull();
 });
