@@ -221,20 +221,34 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     return None  # publish: no output of its own
 
 
+#: Settings of the on-screen title: in the fingerprint only when the title is shown.
+TITLE_FIELDS = {"title_seconds", "title_font_size", "title_margin_v"}
+
+
 def _edit_choices(run_dir: Path, settings: Settings) -> str:
     """What the edit of the final video depends on besides the images and the voice (hashed)."""
     options = AssemblyOptions.load(run_dir)
     # The music that would actually play (a removed track or a replaced own file changes the video too).
     music = resolve_music(settings, options.music)
     music_file = (music.id, music.path.stat().st_size if music.path and music.path.exists() else 0)
-    return _digest(
+    parts: list[object] = [
         "edit",
         options.model_dump(),
         settings.assembler.model_dump(),
-        settings.captions.model_dump(),
+        settings.captions.model_dump(exclude=TITLE_FIELDS),
         sfx_signature(),
         music_file,
-    )
+    ]
+    if options.title:
+        # Only when shown: the fingerprint of a video that does not use it must not change (#115).
+        parts += [_screen_title(run_dir), settings.captions.model_dump(include=TITLE_FIELDS)]
+    return _digest(*parts)
+
+
+def _screen_title(run_dir: Path) -> str:
+    raw = _json(run_dir / rs.SCRIPT)
+    title = raw.get("title") if isinstance(raw, dict) else None
+    return title if isinstance(title, str) else ""
 
 
 def _scenes_modified(scenes: list[int]) -> str:

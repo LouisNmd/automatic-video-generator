@@ -430,3 +430,5 @@ Licences : ffmpeg/ffprobe sont sous GPL v3 (voir `packaging/THIRD_PARTY.md`, cop
 ## Licence
 
 MIT
+
+**Titre à l'écran (test).** À l'étape Montage, la case « Titre à l'écran pendant l'accroche » affiche le titre court (sans emoji) 2 secondes en haut de la vidéo, pour ceux qui regardent sans le son (69 % en public, Verizon / Publicis 2019). Attention : répéter ce que dit la voix peut nuire (principe de redondance, Mayer) ; seule la mesure tranchera. Désactivée par défaut.

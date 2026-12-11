@@ -226,6 +226,8 @@ class AssemblyView(BaseModel):
     #: The first scene of the turn: the one proposed for the flash.
     turn_scene: int | None = None
     scenes: int = 0
+    #: The short title written at the top during the hook (a test, off by default).
+    title: bool = False
 
 
 class AssemblyChoice(BaseModel):
@@ -233,6 +235,8 @@ class AssemblyChoice(BaseModel):
     sfx: bool | None = None
     #: Absent = the music choice is left as it is.
     music: str | None = None
+    #: Absent = the title choice is left as it is.
+    title: bool | None = None
 
 
 class MusicView(BaseModel):
@@ -1018,6 +1022,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             music_default=resolve_music(_settings(), None).id,
             turn_scene=turn,
             scenes=len(scenes),
+            title=options.title,
         )
 
     @app.get("/api/runs/{run}/assembly", response_model=AssemblyView)
@@ -1042,7 +1047,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             with run_lock(run_dir, "assembly"):
                 # Read under the lock: a field the request does not mention keeps its value.
                 music = body.music if "music" in body.model_fields_set else AssemblyOptions.load(run_dir).music
-                options = AssemblyOptions(flash_scenes=sorted(set(body.flash_scenes)), sfx=body.sfx, music=music)
+                previous = AssemblyOptions.load(run_dir)
+                title = previous.title if body.title is None else body.title
+                options = AssemblyOptions(
+                    flash_scenes=sorted(set(body.flash_scenes)), sfx=body.sfx, music=music, title=title
+                )
                 options.save(run_dir)
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e

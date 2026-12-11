@@ -7,6 +7,7 @@ the TTS engine, so no transcription (Whisper) is needed.
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -28,11 +29,20 @@ class CaptionsGenerator:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def generate(self, timeline: Timeline, output_path: Path, scenes: list[dict[str, Any]] | None = None) -> Path:
-        """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart."""
+    def generate(
+        self,
+        timeline: Timeline,
+        output_path: Path,
+        scenes: list[dict[str, Any]] | None = None,
+        title: str | None = None,
+    ) -> Path:
+        """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart.
+
+        ``title``: the video's title, written at the top during the hook (None = no title on screen).
+        """
         emphasized, _warnings = key_words(scenes or [], timeline)
         content = build_ass(
-            timeline.words, self.settings.captions, self.settings.assembler.size, set(emphasized.values())
+            timeline.words, self.settings.captions, self.settings.assembler.size, set(emphasized.values()), title
         )
         output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
@@ -62,10 +72,12 @@ def build_ass(
     config: CaptionsConfig,
     size: tuple[int, int],
     emphasized: set[int] | None = None,
+    title: str | None = None,
 ) -> str:
     """Return the full ASS document for ``words``.
 
     ``emphasized``: indexes in ``words`` of the key words of the scenes: they get their own colour and size.
+    ``title``: shown at the top for ``config.title_seconds`` from the first instant, in the platforms' safe area.
     """
     emphasized = emphasized or set()
     position = {id(word): n for n, word in enumerate(words)}
@@ -88,7 +100,29 @@ def build_ass(
             event = f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}"
             _check_event(event)
             events.append(event)
+    shown = printable_title(title or "")
+    if shown:
+        event = f"Dialogue: 1,{format_time(0)},{format_time(config.title_seconds)},Title,,0,0,0,,{shown}"
+        _check_event(event)
+        events.append(event)
     return _header(config, size) + "\n".join(events) + "\n"
+
+
+def printable_title(title: str) -> str:
+    """The title as the caption font can draw it: no emoji or symbol, no ASS control character, one line.
+
+    A title ends with an emoji (``validate_script``); Montserrat has none, libass would draw an empty box.
+    """
+    drawn = unicodedata.normalize("NFC", title)
+    kept = [
+        c
+        for c in drawn
+        if c not in "{}\\\ufe0f"
+        and unicodedata.category(c) not in {"Cs", "Cf", "Cn", "Cc"}
+        # Emoji and pictographs live above U+2000; the symbols of Latin text (° ©) are below and drawn by the font.
+        and not (unicodedata.category(c) in {"So", "Sk"} and ord(c) >= 0x2000)
+    ]
+    return " ".join("".join(kept).split())
 
 
 def _check_event(event: str) -> None:
@@ -146,6 +180,8 @@ def _header(config: CaptionsConfig, size: tuple[int, int]) -> str:
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
         f"Style: Default,{config.font},{config.font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
         f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
+        f"Style: Title,{config.font},{config.title_font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
+        f"-1,0,0,0,100,100,0,0,1,{config.outline},2,8,80,80,{config.title_margin_v},1\n"
         "\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"

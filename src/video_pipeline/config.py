@@ -320,6 +320,11 @@ class CaptionsConfig(BaseModel):
     margin_v: int = 650
     words_per_group: int = 2
     max_chars_per_group: int = 16
+    #: Short title shown at the top during the hook (an option of the Montage stage, off by default, #115).
+    title_seconds: float = 2.0
+    title_font_size: int = 70
+    #: Distance from the top edge: under the status bar and the tabs of the platforms.
+    title_margin_v: int = 260
 
 
 class PunchInConfig(BaseModel):

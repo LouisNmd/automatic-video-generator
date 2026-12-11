@@ -41,6 +41,8 @@ class AssemblyOptions(BaseModel):
     sfx: bool | None = None
     #: Background music: None = the default one, ``"none"`` / ``""`` = none, else a catalogue id or ``"mine"``.
     music: str | None = None
+    #: The short title written at the top during the hook (a test, #115). Off by default.
+    title: bool = False
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:

@@ -152,3 +152,12 @@ describe("music", () => {
     expect(screen.getByLabelText("Aucune musique")).toBeTruthy();
   });
 });
+
+test("the title on screen is off by default and is sent alone when ticked", async () => {
+  open();
+  const box = (await screen.findByLabelText(/Titre à l'écran/)) as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  await userEvent.click(box);
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]).toEqual({ flash_scenes: [], sfx: null, title: true });
+});

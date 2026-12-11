@@ -138,3 +138,5 @@ Après génération des assets, le pipeline s’arrête et demande de vérifier 
 5. Durée totale (cible 35-50s)
 
 Voir le guide de validation dans README.md.
+
+- Titre à l'écran (#115, test) : `AssemblyOptions.title` (`assembly.json`, API `PUT …/assembly` : `title` absent = inchangé). `Pipeline._screen_title` lit le titre du script quand l'option est cochée ; `CaptionsGenerator.generate(..., title)` ajoute un événement ASS `Title` (calque 1, 0 → `captions.title_seconds`, en haut sous la barre d'état) ; `printable_title` retire emoji, symboles et caractères de contrôle ASS. L'empreinte `_edit_choices` n'inclut titre et `captions.title_*` que si l'option est active.
