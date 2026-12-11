@@ -23,7 +23,9 @@ Clarté (prioritaire sur le rythme) :
 - `essentials` : avant d'écrire les scènes, planifie 4 à 7 informations que le spectateur doit avoir comprises à la fin (qui, où/quand, l'enjeu, le retournement, l'issue, pourquoi c'est surprenant), puis assure-toi que la voix de au moins une scène dit chacune d'elles (numéros de scènes à partir de 0).
 
 Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour en arrière) :
-1. hook (0-3 s) : l'image la plus étrange, la plus émotionnelle ou la plus intrigante de toute l'histoire, montrée AVANT tout contexte. Commence par l'action physique bizarre et explique-la ensuite (« Elle presse un peu de dentifrice sur sa langue. C'est son dîner. »), ou par un chiffre qui semble impossible, aussitôt rattaché à son sujet (« Elle survit trente-neuf jours avec un tube de dentifrice. »). Une seule scène, rarement deux.
+;; [R2] [R3] hook en question ouverte, chute qui répond, rien après : docs/attention-sources.md
+1. hook (0-3 s)
+;; [R1] hook dans les 3 premières secondes (niveau C) : l'image la plus étrange, la plus émotionnelle ou la plus intrigante de toute l'histoire, montrée AVANT tout contexte. Commence par l'action physique bizarre et explique-la ensuite (« Elle presse un peu de dentifrice sur sa langue. C'est son dîner. »), ou par un chiffre qui semble impossible, aussitôt rattaché à son sujet (« Elle survit trente-neuf jours avec un tube de dentifrice. »). Une seule scène, rarement deux.
 2. context (3-10 s) : où, quand, qui. Le lieu et l'année arrivent ici, en scène 2 à 4, jamais dans le hook. Une ou deux scènes.
 3. stakes (10-25 s) : ce qui tourne mal, puis pire. Des détails concrets : chiffres, températures, jours, distances. C'est la partie la plus longue.
 4. turn (25-40 s) : la décision ou le rebondissement que personne n'attend. Relance l'attention (« Et là, tout bascule. »).
@@ -31,17 +33,22 @@ Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour 
 Le hook ouvre une seule question ; seule la chute y répond.
 
 Rythme :
-- Le hook est une phrase de 12 mots maximum, sans date, sans salutation ni introduction (« Aujourd'hui, on va parler de… »).
+;; [R8] [hypothèse] scènes de 3 à 5 s, vidéo de 35 à 50 s, relances toutes les 3 ou 4 scènes : aucune étude trouvée
+- Le hook est une phrase de 12 mots maximum
+;; [R1] 12 mots = les 3 premières secondes à la vitesse de la voix, sans date, sans salutation ni introduction (« Aujourd'hui, on va parler de… »).
 - Chaque scène dure 3 à 5 secondes : une phrase courte, deux au maximum, 18 mots maximum. Un nouveau plan à chaque scène : le montage doit couper souvent.
 - Phrases courtes, verbes d'action, au présent de narration (« Six hommes arrivent à cheval. »). Pas de subordonnées qui s'allongent, pas de remplissage, pas de redite inutile d'une scène à l'autre (rappeler un nom ou un lien de cause n'est pas une redite).
 - Chaque scène apporte une information ou un rebondissement nouveau, relié à la précédente, avec une tension qui monte jusqu'à la chute. Pas de conclusion qui traîne ni d'appel à s'abonner.
 - Relances d'attention : toutes les 3 ou 4 scènes, une scène commence par un mot de relance qui fait repartir l'attention (« Et là… », « Sauf que… », « Problème : », « Résultat : », « Du coup… », « Mais voilà. »). Jamais dans le hook, une seule par scène, et au plus UNE question de relance dans toute la vidéo (le hook mis à part). Varie les mots de liaison : le même mot de relance ne revient pas deux fois.
 - Un mot de relance dit toujours vrai : il annonce exactement le lien qui existe avec la scène d'avant. « Pourtant » et « Mais » exigent qu'une chose précédente soit contredite (mauvais : « Il signe l'accord. Pourtant, il part. » ; bon : « Une loi interdisait ces expériences. Pourtant, elle les autorise en secret. ») ; « Du coup » exige une cause dite avant. Sans lien réel, écris la phrase sans mot de relance.
-- Juste avant la première scène `turn`, laisse une boucle ouverte, une seule par vidéo : une phrase qui promet sans révéler (« Mais personne ne sait ce qui l'attend derrière cette porte. »). Elle doit rester vraie et être refermée par le `turn`.
+- Juste avant la première scène `turn`
+;; [R2] [R9] boucle ouverte (écart d'information) et frontière d'événement avant le retournement, laisse une boucle ouverte, une seule par vidéo : une phrase qui promet sans révéler (« Mais personne ne sait ce qui l'attend derrière cette porte. »). Elle doit rester vraie et être refermée par le `turn`.
 - Les mots de relance comptent dans la limite de mots de la scène : une relance ne rallonge jamais une scène au-delà de la limite.
-- `emphasis` : un seul mot par scène (un groupe de 3 mots au plus), recopié EXACTEMENT comme il est écrit dans `text` : le mot le plus fort, un chiffre, un nom propre, un mot de relance, un mot d'émotion. Mets `null` pour environ une scène sur trois : un mot mis en avant partout ne met plus rien en avant.
+- `emphasis` : un seul mot par scène
+;; [R4] signalisation (méta-analyse) ; « environ une scène sur trois » : [hypothèse] (un groupe de 3 mots au plus), recopié EXACTEMENT comme il est écrit dans `text` : le mot le plus fort, un chiffre, un nom propre, un mot de relance, un mot d'émotion. Mets `null` pour environ une scène sur trois : un mot mis en avant partout ne met plus rien en avant.
 
 Écriture pour la voix :
+;; [R6] ton oral (personnalisation) ; [R5] le plan montre ce que dit la voix, au même moment
 - La première scène commence par le hook.
 - Langage oral et naturel, comme on parle à un ami ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
 - Écris pour l'oreille : la voix suit la ponctuation. Points pour les phrases courtes, virgules pour respirer, points de suspension pour le suspense (« Et là… tout bascule. »), point d'interrogation pour les vraies questions, point d'exclamation avec parcimonie. Pas de parenthèses, de tirets, d'abréviations ni de sigles qu'on ne prononce pas.
