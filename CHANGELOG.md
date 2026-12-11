@@ -2,7 +2,7 @@
 
 ## Non publié
 
-- **Bruitages à variantes, prêts pour de vrais enregistrements CC0** (#93) : les sons sont rangés par type (`assets/sfx/whoosh/`, `impact/`, `riser/`), plusieurs variantes alternent dans une même vidéo (déterministe, jamais deux fois de suite), et chaque son est placé d'après sa durée réelle et l'instant de son « coup » (le whoosh sur la coupe, le riser qui culmine sur le retournement). `assets/sfx/sources.json` et `LICENSES.md` tracent la source et la licence de chaque fichier ; `scripts/prepare_sfx.py` prépare les originaux (découpe, fondus, mono 44,1 kHz, niveau commun) et écrit un fichier d'écoute des variantes. Un dossier `<données>/assets/sfx/<type>/` remplace toutes les variantes de l'app. **Les vrais enregistrements ne sont pas encore ajoutés** : les sons synthétiques servent de repli, la liste des fichiers à télécharger est dans `assets/sfx/A_TELECHARGER.md`.
+- **Sous-titres : plus de « { » collé au mot clé** (#92) : la balise ASS `\r` (retour au style) du mot clé prononcé était écrite dans une chaîne Python non brute, donc devenait un retour chariot qui coupait la ligne `Dialogue:`. Corrigé ; `build_ass` refuse désormais toute ligne d'événement contenant un caractère de contrôle (message en français), et les caractères de contrôle du texte lu sont retirés. `captions.ass` est reconstruit à chaque montage : relancez simplement le montage d'une vidéo existante pour la corriger (gratuit).
 
 ## 0.5.1 — décembre 2026
 
