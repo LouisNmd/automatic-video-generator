@@ -1979,6 +1979,25 @@ export interface components {
             url: string;
         };
         /**
+         * QualityWarningView
+         * @description One warning of the « Qualité » panel (#120): never blocking, with the row of the registry that sources it.
+         */
+        QualityWarningView: {
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
+            /** Scene */
+            scene?: number | null;
+            /** Stage */
+            stage: string;
+            /**
+             * Url
+             * @default https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md
+             */
+            url: string;
+        };
+        /**
          * ReachView
          * @description The scene during which the average viewer stops (the projection of the average watch time).
          */
@@ -2173,6 +2192,8 @@ export interface components {
             problems?: string[];
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
+            /** Quality */
+            quality?: components["schemas"]["QualityWarningView"][];
             /** Reading Warnings */
             reading_warnings?: string[];
             review?: components["schemas"]["ReviewView"] | null;
