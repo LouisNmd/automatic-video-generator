@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Musiques libres de droits au choix** (#94) : catalogue de musiques CC0 dans `assets/music/` (`catalog.json`, `LICENSES.md`, `scripts/prepare_music.py`), choix par vidéo à l'étape Montage (liste par ambiance, écoute ▶, « Aucune musique »), `video-gen assemble --music`, réglage `assembler.music_default`, « Ma musique » (`assembler.music_path`) dans la liste. Fondus d'entrée et de sortie, début de lecture `start_seconds`, mention facultative `assembler.music_credit`. Le choix fait partie de l'empreinte de l'étape Montage. **Le catalogue est livré vide** : les morceaux sont à télécharger à la main (`assets/music/A_TELECHARGER.md`).
+
 ## 0.5.1 — décembre 2026
 
 - **Caméra du montage sans demi-tour ni à-coup** (#89) : dans une scène, le zoom va toujours dans le même sens (il avance pour `in`, `left`, `right` et sans Ken Burns, il recule pour `out`) et ne varie jamais de plus de `assembler.max_zoom_step` (0,6 %) par image. Le punch-in devient un cadrage plus serré gardé toute la scène ; le mot clé pousse la caméra en avant et la poussée reste (sur une scène qui recule, le recul fait une pause) ; le Ken Burns démarre en douceur ; les zooms des clips et des scènes sans Ken Burns passent par un canevas 2× (plus de tremblement). Les réglages `punch_in.frames` et `impact.frames_in/frames_out` disparaissent (`impact.frames` les remplace) : un `settings.yaml` ancien reste valide.

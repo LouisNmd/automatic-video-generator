@@ -118,6 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     asm = sub.add_parser("assemble", help="Animer les images clés si besoin, puis assembler la vidéo finale")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
+    asm.add_argument("--music", help="Musique de cette vidéo : un identifiant du catalogue, « mine » ou « none »")
 
     val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
     val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -285,7 +286,7 @@ def run_command(
             clip_model=args.model,
         )
     if args.command == "assemble":
-        return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck)
+        return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
     if args.command == "publish":
         platforms = args.platforms or settings.publish.platforms
         if "youtube" in platforms and settings.publish.youtube.privacy == "private":

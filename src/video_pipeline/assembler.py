@@ -31,6 +31,7 @@ class Assembler:
         music_path: Path | None = None,
         clips: list[Path | None] | None = None,
         effects: Effects | None = None,
+        music_start: float = 0.0,
     ) -> Path:
         """Build the final MP4.
 
@@ -40,7 +41,7 @@ class Assembler:
             voice_path: voice-over audio.
             captions_path: ASS subtitles burnt into the video.
             output_path: where to write the MP4.
-            music_path: optional background music (looped if too short).
+            music_path: optional background music (looped if too short), starting at ``music_start`` seconds.
             clips: animated clip of each scene (None for a scene shown as a still).
             effects: key-word impacts, flashes and sounds (:func:`effects.build_effects`); None = only the cuts'
                 punch-in. No effect changes the duration of a scene nor the instant of a cut.
@@ -63,7 +64,7 @@ class Assembler:
                 sources.append(self.prepare_still(visual, stills_dir / f"still_{i:02d}.jpg"))
                 clip_durations.append(None)
         cmd = self.build_command(
-            sources, durations, voice_path, captions_path, output_path, music_path, clip_durations, effects
+            sources, durations, voice_path, captions_path, output_path, music_path, clip_durations, effects, music_start
         )
         logger.info("Starting FFmpeg assembly")
         logger.debug(f"FFmpeg command: {' '.join(cmd)}")
@@ -85,6 +86,7 @@ class Assembler:
         music_path: Path | None = None,
         clip_durations: list[float | None] | None = None,
         effects: Effects | None = None,
+        music_start: float = 0.0,
     ) -> list[str]:
         """Return the full FFmpeg command line (exposed for tests).
 
@@ -104,7 +106,10 @@ class Assembler:
             # and concat would show it for the whole video.
             cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{duration:.3f}", "-i", str(visual)]
         if has_music:
-            cmd += ["-stream_loop", "-1", "-i", str(music_path)]
+            cmd += ["-stream_loop", "-1"]
+            if music_start > 0:
+                cmd += ["-ss", f"{music_start:.3f}"]
+            cmd += ["-i", str(music_path)]
         sound_files = self._sound_files(effects)
         for path in sound_files.values():
             cmd += ["-i", str(path)]
@@ -368,7 +373,15 @@ class Assembler:
         else:
             filters.append(f"[0:a]volume={voice_volume}[voice]")
         if has_music:
-            filters.append(f"[{n + 1}:a]volume={music_volume}[music_raw]")
+            # A short fade-in, and a fade-out over the last seconds so the music does not stop dead.
+            total = sum(durations)
+            fade_in, fade_out = cfg.music_fade_in, min(cfg.music_fade_out, total)
+            fades = ""
+            if fade_in > 0:
+                fades += f",afade=t=in:st=0:d={fade_in:g}"
+            if fade_out > 0:
+                fades += f",afade=t=out:st={max(0.0, total - fade_out):.3f}:d={fade_out:g}"
+            filters.append(f"[{n + 1}:a]volume={music_volume}{fades}[music_raw]")
             if ducking:
                 # The voice drives the compressor: the music goes down while it speaks and comes back after.
                 duck = cfg.ducking

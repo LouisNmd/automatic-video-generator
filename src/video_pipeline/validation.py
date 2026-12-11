@@ -26,6 +26,7 @@ from .clips import ClipsIndex
 from .config import Settings
 from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
+from .music import resolve_music
 from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
 from .voice_generator import TAKE_DATA, VoiceGenerator, compose_take
@@ -223,7 +224,12 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
 def _edit_choices(run_dir: Path, settings: Settings) -> str:
     """What the edit of the final video depends on besides the images and the voice (hashed)."""
     options = AssemblyOptions.load(run_dir)
-    return _digest("edit", options.model_dump(), settings.assembler.model_dump(), settings.captions.model_dump())
+    # The music that would actually play (a removed track or a replaced own file changes the video too).
+    music = resolve_music(settings, options.music)
+    music_file = (music.id, music.path.stat().st_size if music.path and music.path.exists() else 0)
+    return _digest(
+        "edit", options.model_dump(), settings.assembler.model_dump(), settings.captions.model_dump(), music_file
+    )
 
 
 def _scenes_modified(scenes: list[int]) -> str:

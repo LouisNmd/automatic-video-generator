@@ -36,7 +36,11 @@ class PostContent:
                 "Illustrations et animations générées par IA." if self.ai_clips else "Illustrations générées par IA."
             )
         if self.credits:
-            parts.append("Images : " + " ; ".join(self.credits))
+            music = [c for c in self.credits if c.startswith("Musique : ")]
+            images = [c for c in self.credits if not c.startswith("Musique : ")]
+            if images:
+                parts.append("Images : " + " ; ".join(images))
+            parts.extend(music)
         return "\n\n".join(part for part in parts if part)
 
     @classmethod
@@ -55,7 +59,7 @@ class PostContent:
                 text = line.split(" : ", 1)[-1]
                 ai_images = ai_images or ("générée" in text and "par IA" in text)
                 ai_clips = ai_clips or text.startswith("Animations générées par IA")
-                if "CC BY" in text and text not in credits:
+                if (("CC BY" in text) or text.startswith("Musique : ")) and text not in credits:
                     credits.append(text)
         return cls(
             video_path=video,

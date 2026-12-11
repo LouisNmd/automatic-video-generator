@@ -258,4 +258,8 @@ textarea.invalid { border-color: var(--err); }
 
 mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .assembly-effects { margin-bottom: 1rem; }
+.music-picker { border: 0; padding: 0; margin: 0.6rem 0; }
+.music-picker h5 { margin: 0.5rem 0 0.2rem; }
+.music-tracks { list-style: none; padding-left: 0.6rem; margin: 0; }
+.music-chosen { font-weight: 600; }
 .flash-scenes { list-style: none; padding-left: 1.2rem; margin: 0.3rem 0; }

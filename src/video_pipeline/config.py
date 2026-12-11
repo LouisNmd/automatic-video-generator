@@ -390,6 +390,14 @@ class AssemblerConfig(BaseModel):
     #: Optional background music, looped if shorter than the video.
     music_path: str = "assets/music/background.mp3"
     music_volume: float = 0.15
+    #: Music of the videos that do not choose one: a catalogue id, ``"mine"`` (``music_path``), ``"none"``, or ``""``
+    #: (``music_path`` if the file exists, else no music).
+    music_default: str = ""
+    #: Fade-in at the start and fade-out over the last seconds of the video (seconds).
+    music_fade_in: float = 0.5
+    music_fade_out: float = 1.5
+    #: Add « Musique : titre – artiste (CC0) » to the credits and to the post caption (CC0 asks for no credit).
+    music_credit: bool = False
     voice_volume: float = 1.0
     fps: int = 30
     resolution: str = "1080x1920"

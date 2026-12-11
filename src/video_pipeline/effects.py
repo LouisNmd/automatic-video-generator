@@ -36,6 +36,8 @@ class AssemblyOptions(BaseModel):
     flash_scenes: list[int] = Field(default_factory=list)
     #: Sound design for this video; None = the global setting.
     sfx: bool | None = None
+    #: Background music: None = the default one, ``"none"`` / ``""`` = none, else a catalogue id or ``"mine"``.
+    music: str | None = None
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:

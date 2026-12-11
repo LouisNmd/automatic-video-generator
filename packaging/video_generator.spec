@@ -22,6 +22,7 @@ VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/video_pipeline/__in
 datas = [
     (str(ROOT / "prompts"), "prompts"),
     (str(ROOT / "assets/fonts"), "assets/fonts"),
+    (str(ROOT / "assets/music"), "assets/music"),  # CC0 music catalogue (#94), empty until tracks are added
     (str(ROOT / "assets/sfx"), "assets/sfx"),  # whoosh, impact, riser of the edit (#82)
     (str(ROOT / "frontend/dist"), "frontend/dist"),
     (str(ROOT / "packaging/THIRD_PARTY.md"), "."),

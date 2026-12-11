@@ -9,15 +9,27 @@ const scenes = [
   { index: 2, text: "Tout bascule." },
 ] as unknown as SceneView[];
 
+const track = (id: string, mood: string, title: string) => ({
+  id,
+  title,
+  artist: "Artiste",
+  mood,
+  duration: 125,
+  license: "CC0-1.0",
+  listen_url: `/api/music/${id}/audio`,
+});
+let tracks: ReturnType<typeof track>[] = [];
 let saved: Record<string, unknown>[];
-let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; turn_scene: number | null; scenes: number };
+let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; turn_scene: number | null; scenes: number };
 
 beforeEach(() => {
   saved = [];
-  current = { flash_scenes: [], sfx: null, sfx_default: true, turn_scene: 2, scenes: 3 };
-  globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+  tracks = [];
+  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", turn_scene: 2, scenes: 3 };
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url) === "/api/music") return new Response(JSON.stringify(tracks), { status: 200 });
     if (init?.method === "PUT") {
-      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; sfx: boolean | null };
+      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; sfx: boolean | null; music?: string };
       saved.push(body);
       current = { ...current, ...body };
     }
@@ -69,4 +81,74 @@ test("the sound design follows the general setting until this video chooses", as
 test("the sound design is on when the setting is on", async () => {
   open();
   expect(((await screen.findByLabelText(/Habillage sonore/)) as HTMLInputElement).checked).toBe(true);
+});
+
+describe("music", () => {
+  let played: string[];
+  let paused: number;
+  beforeEach(() => {
+    played = [];
+    paused = 0;
+    tracks = [track("brume", "Mystère", "Brume"), track("orage", "Tension", "Orage"), track("aube", "Mystère", "Aube")];
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+      played.push(this.getAttribute("src") ?? this.src);
+      return Promise.resolve();
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {
+      paused += 1;
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  test("the tracks are grouped by mood, with « Aucune musique » chosen when the default is none", async () => {
+    open();
+    const mystery = await screen.findByRole("group", { name: "Mystère" });
+    expect(within(mystery).getAllByRole("radio")).toHaveLength(2);
+    expect(within(screen.getByRole("group", { name: "Tension" })).getAllByRole("radio")).toHaveLength(1);
+    expect((screen.getByLabelText("Aucune musique") as HTMLInputElement).checked).toBe(true);
+  });
+
+  test("the default track is shown as chosen, and choosing another one saves it for the video", async () => {
+    current.music_default = "orage";
+    open();
+    expect(((await screen.findByLabelText(/^Orage/)) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByLabelText(/^Brume/));
+    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, music: "brume" }]));
+    expect(((await screen.findByLabelText(/^Brume/)) as HTMLInputElement).checked).toBe(true);
+  });
+
+  test("« Aucune musique » is saved as none", async () => {
+    current.music = "brume";
+    open();
+    await userEvent.click(await screen.findByLabelText("Aucune musique"));
+    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, music: "none" }]));
+  });
+
+  test("changing another choice does not send the music", async () => {
+    current.music = "brume";
+    open();
+    await userEvent.click(await screen.findByLabelText(/Habillage sonore/));
+    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: false }]));
+  });
+
+  test("only one track plays at a time, and the same button stops it", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Écouter Brume" }));
+    await waitFor(() => expect(played).toHaveLength(1));
+    expect(played[0]).toContain("/api/music/brume/audio");
+    await userEvent.click(screen.getByRole("button", { name: "Écouter Orage" }));
+    await waitFor(() => expect(played).toHaveLength(2));
+    expect(played[1]).toContain("/api/music/orage/audio");
+    expect(paused).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByRole("button", { name: "Arrêter Brume" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Arrêter Orage" }));
+    expect(screen.getByRole("button", { name: "Écouter Orage" })).toBeTruthy();
+  });
+
+  test("an empty catalogue says so, without error", async () => {
+    tracks = [];
+    open();
+    expect(await screen.findByText("Aucune musique disponible.")).toBeTruthy();
+    expect(screen.getByLabelText("Aucune musique")).toBeTruthy();
+  });
 });

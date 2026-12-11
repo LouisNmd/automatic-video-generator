@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, json, type SceneView } from "../api/client";
+import { MusicPicker } from "./MusicPicker";
 
 interface Assembly {
   flash_scenes: number[];
   sfx: boolean | null;
   sfx_default: boolean;
+  music: string | null;
+  music_default: string;
   turn_scene: number | null;
   scenes: number;
 }
@@ -15,6 +18,8 @@ function normalised(loaded: Partial<Assembly>): Assembly {
     flash_scenes: Array.isArray(loaded.flash_scenes) ? loaded.flash_scenes : [],
     sfx: loaded.sfx ?? null,
     sfx_default: loaded.sfx_default ?? true,
+    music: loaded.music ?? null,
+    music_default: loaded.music_default ?? "none",
     turn_scene: loaded.turn_scene ?? null,
     scenes: loaded.scenes ?? 0,
   };
@@ -36,9 +41,11 @@ export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes
 
   if (!state) return error ? <p className="error small">{error}</p> : null;
 
-  const save = (flash: number[], sfx: boolean | null) => {
+  // `music` is only sent when it changes: a request without it leaves the choice of the video as it is.
+  const save = (flash: number[], sfx: boolean | null, music?: string) => {
     setError(null);
-    api<Assembly>(url, json("PUT", { flash_scenes: flash, sfx })).then(
+    const body = music === undefined ? { flash_scenes: flash, sfx } : { flash_scenes: flash, sfx, music };
+    api<Assembly>(url, json("PUT", body)).then(
       (next) => {
         setState(normalised(next));
         setSaved(true);
@@ -101,6 +108,12 @@ export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes
         Whoosh sur les coupes, impact sur le mot clé et sur le flash, montée avant le retournement.
         {state.sfx === null ? " (réglage général)" : " (choix pour cette vidéo)"}
       </p>
+      <MusicPicker
+        value={state.music}
+        fallback={state.music_default}
+        disabled={disabled}
+        onChoose={(music) => save(state.flash_scenes, state.sfx, music)}
+      />
       {saved ? <p className="small">Choix enregistrés : ils s'appliquent au prochain « Assembler ».</p> : null}
       {error ? <p className="error small">{error}</p> : null}
     </div>

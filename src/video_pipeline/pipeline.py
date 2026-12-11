@@ -23,10 +23,11 @@ from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .clip_models import ClipModel, get_model
 from .clips import ClipGenerator
-from .config import Settings, check_duration, data_path
+from .config import Settings, check_duration
 from .effects import AssemblyOptions, build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
+from .music import MusicChoice, credit_line, resolve_music
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
 from .run_state import Publication, RunState
@@ -216,10 +217,18 @@ class Pipeline:
         logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}. Puis : video-gen assemble {run_dir}")
         return run_dir
 
-    def assemble(self, run_dir: Path, accept_factcheck: bool = False) -> Path:
-        """Apply any pending edit, then assemble the final video."""
+    def assemble(self, run_dir: Path, accept_factcheck: bool = False, music: str | None = None) -> Path:
+        """Apply any pending edit, then assemble the final video.
+
+        ``music`` (CLI ``--music``) is saved as the choice of this video before assembling: a catalogue id,
+        ``"mine"`` or ``"none"``.
+        """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "assemble"):
+            if music is not None:
+                options = AssemblyOptions.load(run_dir)
+                options.music = music.strip() or "none"
+                options.save(run_dir)
             return self._assemble(run_dir, accept_factcheck)
 
     def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:
@@ -227,9 +236,13 @@ class Pipeline:
         state = RunState.load(run_dir)
         clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
-        music = data_path(self.settings.assembler.music_path)
         output = run_dir / rs.FINAL
-        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), AssemblyOptions.load(run_dir))
+        options = AssemblyOptions.load(run_dir)
+        music = resolve_music(self.settings, options.music)
+        if music.warning:
+            logger.warning(f"Musique : {music.warning}")
+        self._write_music_credit(run_dir, music)
+        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), options)
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
         self._run_step(
@@ -242,14 +255,29 @@ class Pipeline:
                 run_dir / rs.VOICE,
                 run_dir / rs.CAPTIONS,
                 output,
-                music if music.exists() else None,
+                music.path,
                 clips,
                 edit,
+                music.start,
             ),
             lambda _: f"{timeline.duration:.1f}s",
         )
         logger.success(f"Vidéo finale prête : {output}")
         return output
+
+    def _write_music_credit(self, run_dir: Path, music: MusicChoice) -> None:
+        """Keep the optional « Musique : … » line of ``credits.txt`` in step with the chosen track."""
+        path = run_dir / "credits.txt"
+        lines = [
+            x
+            for x in (path.read_text(encoding="utf-8").splitlines() if path.exists() else [])
+            if not x.startswith("Musique : ")
+        ]
+        line = credit_line(music) if self.settings.assembler.music_credit else None
+        if line:
+            lines.append(line)
+        if lines or path.exists():
+            path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
     def _full_refresh(self, run_dir: Path, accept_factcheck: bool) -> tuple[Timeline, list[Path]]:
         timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
