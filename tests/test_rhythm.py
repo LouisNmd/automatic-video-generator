@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from video_pipeline.config import Settings
-from video_pipeline.rhythm import connectors_in, emphasis_problems, rhythm_problems
+from video_pipeline.rhythm import (
+    EMPHASIS_MAX_SHARE,
+    connectors_in,
+    emphasis_problems,
+    essential_emphasis_problems,
+    rhythm_problems,
+)
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Scene, Script, validate_script
 from video_pipeline.script_review import SYSTEM
@@ -19,8 +25,9 @@ PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")
 
 def _script(texts: dict[int, str] | None = None, emphasis: dict[int, str | None] | None = None) -> Script:
     data = copy.deepcopy(EXAMPLE)
-    for scene in data["scenes"]:
-        scene["emphasis"] = None
+    if emphasis is not None:  # a choice of key words replaces the example's ones; none keeps them (#108)
+        for scene in data["scenes"]:
+            scene["emphasis"] = None
     for index, text in (texts or {}).items():
         data["scenes"][index]["text"] = text
     for index, word in (emphasis or {}).items():
@@ -51,7 +58,7 @@ def test_a_word_inside_a_sentence_is_not_a_connector() -> None:
 
 
 def test_the_example_has_its_relances() -> None:
-    assert _generated(_script()) == []
+    assert rhythm_problems(Script.model_validate(EXAMPLE)) == []
 
 
 def test_a_script_without_any_relance_in_the_story_is_flagged() -> None:
@@ -163,3 +170,40 @@ def test_the_generator_asks_again_when_the_relances_are_missing(tmp_path: Path) 
     ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
     assert "aucune relance" in llm.prompts[1]
+
+
+# ------------------------------------------------------------------ the key word on the essential (#108)
+
+
+def test_the_shipped_example_puts_a_key_word_on_every_essential() -> None:
+    script = Script.model_validate(EXAMPLE)
+    assert essential_emphasis_problems(script) == []
+    chosen = sum(1 for scene in script.scenes if (scene.emphasis or "").strip())
+    assert chosen <= EMPHASIS_MAX_SHARE * len(script.scenes), "the maximum share of key words is still respected"
+
+
+def test_an_essential_without_any_key_word_is_flagged_with_its_scenes() -> None:
+    script = Script.model_validate(EXAMPLE)
+    for index in script.essentials[3].scenes:  # « Le gouvernement refuse ce mariage » (scene 6)
+        script.scenes[index].emphasis = None
+    problems = essential_emphasis_problems(script)
+    assert len(problems) == 1
+    assert "l'information 4" in problems[0] and "scènes 6" in problems[0] and "mot clé" in problems[0]
+    assert problems[0] in rhythm_problems(script), "reported for a script written by Claude"
+
+
+def test_one_key_word_among_the_scenes_of_an_essential_is_enough() -> None:
+    script = Script.model_validate(EXAMPLE)
+    first = script.essentials[0]  # scenes 0 and 8
+    script.scenes[first.scenes[0]].emphasis = None
+    assert essential_emphasis_problems(script) == []
+
+
+def test_essentials_pointing_to_missing_scenes_are_left_to_the_essentials_check() -> None:
+    script = Script.model_validate(EXAMPLE)
+    script.essentials[0].scenes = [99]
+    assert essential_emphasis_problems(script) == []
+
+
+def test_the_prompt_asks_for_the_key_word_on_the_essential() -> None:
+    assert "au moins une des scènes qui la disent met en `emphasis`" in PROMPT

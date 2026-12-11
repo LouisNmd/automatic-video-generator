@@ -79,6 +79,7 @@ def rhythm_problems(script: Script) -> list[str]:
             "(« Et là… », « Sauf que… », « Problème : ») toutes les 3 ou 4 scènes"
         )
     problems += emphasis_problems(script)
+    problems += essential_emphasis_problems(script)
     return problems
 
 
@@ -97,4 +98,23 @@ def emphasis_problems(script: Script) -> list[str]:
         problems.append(
             f"{chosen} scènes sur {len(script.scenes)} ont un mot clé : laisse `emphasis` vide pour une scène sur trois"
         )
+    return problems
+
+
+def essential_emphasis_problems(script: Script) -> list[str]:
+    """Each essential piece of information must have a key word in at least one scene that says it (#108).
+
+    Signalling the essential is one of the best-supported effects of multimedia learning (Noetel et al. 2022), so
+    ``emphasis`` goes on what matters (the figure, the name, the outcome), not on a random strong word. Scenes that do
+    not exist are left to :func:`~video_pipeline.script_models.essentials_problems`.
+    """
+    problems: list[str] = []
+    for n, essential in enumerate(script.essentials, start=1):
+        carriers = [i for i in essential.scenes if 0 <= i < len(script.scenes)]
+        if carriers and not any((script.scenes[i].emphasis or "").strip() for i in carriers):
+            where = ", ".join(str(i) for i in carriers)
+            problems.append(
+                f"essentials : l'information {n} (« {essential.fact} ») n'a de mot clé dans aucune scène qui la "
+                f"dit (scènes {where}) : mets `emphasis` sur son mot (le chiffre, le nom ou l'issue)"
+            )
     return problems
