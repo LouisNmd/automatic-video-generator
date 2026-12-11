@@ -2190,6 +2190,25 @@
             "title": "Label",
             "type": "string"
           },
+          "live": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Live",
+            "type": "object"
+          },
+          "live_fetched_at": {
+            "default": "",
+            "title": "Live Fetched At",
+            "type": "string"
+          },
           "message": {
             "default": "",
             "title": "Message",
@@ -2209,6 +2228,13 @@
             "title": "Metrics",
             "type": "object"
           },
+          "missing": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "object"
+          },
           "retention": {
             "items": {
               "items": {
@@ -2218,6 +2244,11 @@
             },
             "title": "Retention",
             "type": "array"
+          },
+          "retention_note": {
+            "default": "",
+            "title": "Retention Note",
+            "type": "string"
           },
           "shown": {
             "items": {

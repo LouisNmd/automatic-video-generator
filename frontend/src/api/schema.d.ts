@@ -2105,6 +2105,15 @@ export interface components {
              * @default
              */
             label: string;
+            /** Live */
+            live?: {
+                [key: string]: number | null;
+            };
+            /**
+             * Live Fetched At
+             * @default
+             */
+            live_fetched_at: string;
             /**
              * Message
              * @default
@@ -2114,8 +2123,17 @@ export interface components {
             metrics?: {
                 [key: string]: number | null;
             };
+            /** Missing */
+            missing?: {
+                [key: string]: string;
+            };
             /** Retention */
             retention?: number[][];
+            /**
+             * Retention Note
+             * @default
+             */
+            retention_note: string;
             /** Shown */
             shown?: string[];
             /**

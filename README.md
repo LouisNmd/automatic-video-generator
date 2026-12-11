@@ -417,7 +417,7 @@ MIT
 
 ## Statistiques des vidéos publiées (lecture seule)
 
-L'app relève les chiffres de vos vidéos **par les API de YouTube et d'Instagram** : rien n'est saisi à la main, rien n'est lu en arrière-plan (seulement quand vous cliquez sur « Actualiser » ou ouvrez une vidéo publiée, et jamais deux fois en moins de 15 minutes à l'ouverture). TikTok n'est pas mesuré (son API demande l'approbation de l'app et ne donne que des compteurs). Cela ne coûte rien. La vidéo est retrouvée d'abord par le lien enregistré avec « Marquer comme publiée », sinon parmi les vidéos récentes par le titre ou la légende ; en cas de doute, une liste vous laisse cliquer. Les chiffres sont écrits dans `stats.json` du dossier de la vidéo ; un chiffre que la plateforme ne donne pas s'affiche « indisponible ».
+L'app relève les chiffres de vos vidéos **par les API de YouTube et d'Instagram** : rien n'est saisi à la main, rien n'est lu en arrière-plan (seulement quand vous cliquez sur « Actualiser » ou ouvrez une vidéo publiée, et jamais deux fois en moins de 15 minutes à l'ouverture). TikTok n'est pas mesuré (son API demande l'approbation de l'app et ne donne que des compteurs). Cela ne coûte rien. La vidéo est retrouvée d'abord par le lien enregistré avec « Marquer comme publiée », sinon parmi les vidéos récentes par le titre ou la légende ; en cas de doute, une liste vous laisse cliquer. Les chiffres sont écrits dans `stats.json` du dossier de la vidéo ; un chiffre que la plateforme ne donne pas s'affiche « indisponible » **avec sa raison** (voir ci-dessous).
 
 **YouTube (pas à pas, projet Google en mode « test », sans vérification).**
 1. Allez sur https://console.cloud.google.com/ et créez un projet.
@@ -425,6 +425,8 @@ L'app relève les chiffres de vos vidéos **par les API de YouTube et d'Instagra
 3. « Écran de consentement OAuth » : type **Externe**, laissez le projet en **mode test**, ajoutez **votre adresse Google comme utilisateur test** (vous êtes le seul).
 4. « Identifiants » › « Créer des identifiants » › « ID client OAuth » › type **Application de bureau**. Téléchargez le fichier JSON.
 5. Dans l'app, Réglages › Statistiques : collez le contenu du fichier, « Enregistrer le fichier client », puis « Connecter YouTube (lecture seule) » et autorisez dans le navigateur.
+
+*Délai de YouTube Analytics (48 à 72 h).* Un Short publié hier n'a encore aucun chiffre détaillé (vues engagées, durée et part regardées, abonnés…) : YouTube les publie 48 à 72 h après la mise en ligne. L'app lit donc aussi, à chaque actualisation, les chiffres **en direct** de la YouTube Data API (vues, j'aime, commentaires), affichés à part avec l'heure de lecture, et indique pour chaque chiffre manquant « disponibles vers le JJ/MM ». Le chiffre en direct et le chiffre détaillé peuvent différer légèrement (le détaillé s'arrête au dernier jour traité). Les jours demandés à Analytics sont comptés en heure du Pacifique. Autres raisons affichées : seuil de confidentialité (trop peu de vues), mesure refusée pour ce Short (avec le message de Google), API non activée (« Activez YouTube Analytics API » dans votre projet Google Cloud), quota dépassé (réessayez demain). « Reconnecter YouTube » n'apparaît que si l'autorisation est refusée. « Actualiser » reste manuel.
 
 *Contrepartie du mode test :* l'autorisation expire **7 jours** après le consentement (https://support.google.com/cloud/answer/10311615). L'app affiche alors « Reconnecter YouTube » sur la vidéo et dans les Réglages ; rien d'autre n'est bloqué.
 
