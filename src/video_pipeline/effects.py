@@ -265,8 +265,13 @@ def build_effects(
     timeline: Timeline,
     scenes: list[dict[str, Any]],
     options: AssemblyOptions | None = None,
+    essential_scenes: set[int] | None = None,
 ) -> Effects:
-    """The impacts, flashes and sounds of a video, from the real timings of its scenes."""
+    """The impacts, flashes and sounds of a video, from the real timings of its scenes.
+
+    ``essential_scenes``: the scenes (0-based) that say an essential piece of information (``Script.essentials``);
+    their key-word impact is kept first when ``assembler.sfx.max_per_video`` forces a choice.
+    """
     options = options or AssemblyOptions()
     cfg = settings.assembler
     durations = [scene.duration for scene in timeline.scenes]
@@ -309,17 +314,35 @@ def build_effects(
         else:
             effects.sounds.append(Sound(kind, max(0.0, anchor - chosen.peak), 0.0, chosen.path, 0.0))
 
+    # (priority, instant, sound): the lower the priority number, the more the sound is worth keeping.
+    ranked: list[tuple[int, float, Sound]] = []
+
+    def collect(priority: int, instant: float, kind: SoundKind, n: int, length: float = 0.0) -> None:
+        before = len(effects.sounds)
+        add(kind, n, instant, length)
+        ranked.extend((priority, instant, sound) for sound in effects.sounds[before:])
+        del effects.sounds[before:]
+
+    essential = essential_scenes or set()
     for index in range(1, count):
         if cfg.sfx.whoosh_on == "beats" and not _beat_changes(scenes, index):
             continue
-        add("whoosh", index - 1, starts[index])
-    impacts = [words[word_index].start for word_index in key.values()]
-    impacts += [starts[index] for index in range(count) if effects.scenes[index].flash]
-    for n, instant in enumerate(sorted(impacts)):
-        add("impact", n, instant)
+        collect(4, starts[index], "whoosh", index - 1)
+    impacts = [(2 if index in essential else 3, words[word_index].start) for index, word_index in key.items()]
+    impacts += [(3, starts[index]) for index in range(count) if effects.scenes[index].flash]
+    for n, (priority, instant) in enumerate(sorted(impacts, key=lambda item: item[1])):
+        collect(priority, instant, "impact", n)
     turn = next((i for i, scene in enumerate(scenes[:count]) if scene.get("beat") == "turn"), None)
     if turn is not None and turn >= 1:
         riser = pick("riser", turn)
         wanted = min(cfg.sfx.riser_seconds, durations[turn - 1])
-        add("riser", turn, starts[turn], wanted if riser is not None else 0.0)
+        collect(1, starts[turn], "riser", turn, wanted if riser is not None else 0.0)
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    kept = ranked[: cfg.sfx.max_per_video]
+    if len(ranked) > len(kept):
+        effects.warnings.append(
+            f"{len(ranked) - len(kept)} bruitage(s) retiré(s) : plafond de {cfg.sfx.max_per_video} par vidéo "
+            "(assembler.sfx.max_per_video)"
+        )
+    effects.sounds = [sound for _, _, sound in sorted(kept, key=lambda item: item[1])]
     return effects

@@ -350,6 +350,9 @@ class SfxConfig(BaseModel):
     riser_volume: float = 0.3
     #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
     riser_seconds: float = 1.5
+    #: At most this many sounds in a video (a sound with no role in the story is a « seductive detail », #112).
+    #: Beyond it, kept in order: the riser, the impacts of the essential information, the other impacts, the whooshes.
+    max_per_video: int = Field(default=8, ge=0)
     #: ``all``: a whoosh on every cut; ``beats``: only where the beat changes between two scenes (event boundaries).
     whoosh_on: Literal["beats", "all"] = "all"
 

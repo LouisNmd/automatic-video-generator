@@ -128,8 +128,10 @@ def test_the_normal_flash_choice_is_left_alone() -> None:
 
 def test_removed_flashes_change_neither_the_cuts_nor_the_duration() -> None:
     timeline = _timeline([0.3] * 8)
-    crowded = build_effects(_settings(), timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(1, 8))))
-    plain = build_effects(_settings(), timeline, _scenes(), AssemblyOptions())
+    settings = _settings()
+    settings.assembler.sfx.max_per_video = 99  # the cap of sounds (#112) is not under test here
+    crowded = build_effects(settings, timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(1, 8))))
+    plain = build_effects(settings, timeline, _scenes(), AssemblyOptions())
     assert len(crowded.scenes) == len(plain.scenes) == 8
     starts = [i * 0.3 for i in range(8)]
     on = [starts[i] for i, e in enumerate(crowded.scenes) if e.flash]

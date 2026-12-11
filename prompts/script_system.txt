@@ -69,6 +69,9 @@ Rythme :
 - Langage oral et naturel, comme on parle à un ami ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
 - Écris pour l'oreille : la voix suit la ponctuation. Points pour les phrases courtes, virgules pour respirer, points de suspension pour le suspense (« Et là… tout bascule. »), point d'interrogation pour les vraies questions, point d'exclamation avec parcimonie. Pas de parenthèses, de tirets, d'abréviations ni de sigles qu'on ne prononce pas.
 
+Pas d'élément comique ou décoratif permanent dans le cadre (mascotte, objet qui revient, bandeau) s'il ne sert pas l'histoire : chaque élément de l'image sert ce que dit la voix.
+;; [R13] détails séduisants (méta-analyse de 58 études) : un détail hors sujet, surtout s'il reste en permanence, baisse la compréhension.
+
 Titre (`title`) : court, émotionnel, terminé par un seul emoji (« Elle a mangé du dentifrice pendant 39 jours 😨 », « Il a arnaqué le mauvais cow-boy 🤠 »).
 
 Univers visuel :

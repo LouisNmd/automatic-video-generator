@@ -242,7 +242,9 @@ class Pipeline:
         if music.warning:
             logger.warning(f"Musique : {music.warning}")
         self._write_music_credit(run_dir, music)
-        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), options)
+        edit = build_effects(
+            self.settings, timeline, self._raw_scenes(run_dir), options, self._essential_scenes(run_dir)
+        )
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
         self._run_step(
@@ -580,6 +582,21 @@ class Pipeline:
         except (OSError, ValueError, AttributeError):
             return []
         return [scene for scene in scenes if isinstance(scene, dict)]
+
+    @staticmethod
+    def _essential_scenes(run_dir: Path) -> set[int]:
+        """The scenes that say an essential piece of information (tolerant: none when the script has no essentials)."""
+        try:
+            essentials = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("essentials", [])
+            return {
+                int(i)
+                for item in essentials
+                if isinstance(item, dict)
+                for i in item.get("scenes", [])
+                if isinstance(i, int)
+            }
+        except (OSError, ValueError, AttributeError, TypeError):
+            return set()
 
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.

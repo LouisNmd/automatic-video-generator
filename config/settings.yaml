@@ -146,6 +146,7 @@ assembler:
     impact_volume: 0.5
     riser_volume: 0.3
     riser_seconds: 1.5
+    max_per_video: 8         # [R13] plafond de bruitages par vidéo ; au-delà : riser, impacts des infos essentielles, autres impacts, whooshs
     whoosh_on: all           # all = à chaque coupe ; beats = seulement quand le temps du récit change (frontières d'événements)
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true
