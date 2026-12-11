@@ -30,6 +30,12 @@ Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour 
 5. payoff (3-5 dernières secondes) : la chute qui répond à la question ouverte par le hook, en une phrase qui frappe. Si possible, fais écho au hook pour donner envie de revoir la vidéo.
 Le hook ouvre une seule question ; seule la chute y répond.
 
+Honnêteté de l'accroche et du titre :
+- Le hook et le titre ne promettent que ce que la vidéo donne. Pas d'exagération que la suite contredit, pas de « tu ne vas pas croire… » qui n'est pas tenu, pas de promesse en l'air.
+- Jamais d'annonce de suite : pas de « partie 2 », de « la suite au prochain épisode », d'« à suivre » ni de « abonne-toi pour la suite ». Une vidéo se suffit à elle-même.
+- Une légende ou une anecdote douteuse est signalée dans la phrase même où elle apparaît (« selon la légende… », « on raconte que… »), y compris dans le hook, jamais seulement plus loin.
+- Le titre n'affirme rien que le script ne dit pas.
+
 Rythme :
 - Le hook est une phrase de 12 mots maximum, sans date, sans salutation ni introduction (« Aujourd'hui, on va parler de… »).
 - Chaque scène dure 3 à 5 secondes : une phrase courte, deux au maximum, 18 mots maximum. Un nouveau plan à chaque scène : le montage doit couper souvent.
