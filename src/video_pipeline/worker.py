@@ -10,8 +10,6 @@ messages (``log`` events), then one final event:
   (``kind`` is the exception class, e.g. ``FactCheckBlocked`` or ``RunLockedError``).
 
 Anything the commands print for a person goes to the standard error instead.
-``publish`` requires ``--yes``: the confirmation is made by the app, never
-skipped silently.
 
 With ``--settings-json``, the engine runs in app mode: settings come only
 from that file and API keys only from this process's environment
@@ -96,8 +94,6 @@ def run_worker(argv: list[str], settings_json: Path | None = None) -> int:
         return fail("UsageError", f"Commande invalide pour le worker : {' '.join(argv) or '(vide)'}")
     if args.command == "worker":
         return fail("UsageError", "worker ne peut pas lancer worker")
-    if args.command == "publish" and not args.yes:
-        return fail("ConfirmationRequired", "publish en mode worker exige --yes (confirmation faite par l'application)")
 
     setup_logging(settings.log_level)
 
@@ -107,12 +103,9 @@ def run_worker(argv: list[str], settings_json: Path | None = None) -> int:
 
     sink = logger.add(forward_log, level="INFO", format="{message}")
 
-    def refuse(*_: Any) -> bool:
-        return False
-
     try:
         with events.listening(out), contextlib.redirect_stdout(sys.stderr):
-            result = run_command(args, settings, confirm=refuse, on_event=out)
+            result = run_command(args, settings, on_event=out)
     except Exception as e:
         logger.remove(sink)
         logger.opt(exception=settings.log_level.upper() == "DEBUG").debug(f"worker : {e}")

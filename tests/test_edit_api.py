@@ -118,6 +118,24 @@ def test_assembly_options_are_saved_for_the_video_only(app: tuple[TestClient, Ap
     assert http.get(f"/api/runs/{run.name}/assembly").json()["sfx"] is False
 
 
+def test_the_view_warns_about_flashes_that_would_be_removed(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    url = f"/api/runs/{run.name}/assembly"
+    script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    script["scenes"] = [script["scenes"][i % 3] for i in range(6)]
+    (run / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
+    count = http.get(url).json()["scenes"]
+    assert count == 6 and http.get(url).json()["warnings"] == []
+    timeline = json.loads((run / rs.TIMELINE).read_text(encoding="utf-8"))
+    timeline["scenes"] = [{**timeline["scenes"][i % 3], "index": i, "duration": 0.3} for i in range(6)]
+    (run / rs.TIMELINE).write_text(json.dumps(timeline), encoding="utf-8")
+    saved = http.put(url, json={"flash_scenes": list(range(count))})
+    assert saved.status_code == 200
+    warnings = http.get(url).json()["warnings"]
+    assert warnings and "pas plus de 3 flashs par seconde" in warnings[0]
+
+
 def test_assembly_scene_numbers_are_checked(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
     http, _, workdir = app
     run = full_run(workdir / "output")

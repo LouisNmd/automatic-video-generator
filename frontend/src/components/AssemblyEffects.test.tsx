@@ -20,12 +20,12 @@ const track = (id: string, mood: string, title: string) => ({
 });
 let tracks: ReturnType<typeof track>[] = [];
 let saved: Record<string, unknown>[];
-let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; turn_scene: number | null; scenes: number };
+let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number };
 
 beforeEach(() => {
   saved = [];
   tracks = [];
-  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", turn_scene: 2, scenes: 3 };
+  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3 };
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (String(url) === "/api/music") return new Response(JSON.stringify(tracks), { status: 200 });
     if (init?.method === "PUT") {
@@ -54,9 +54,9 @@ test("ticking the flash proposes the first scene of the turn, and the list chang
   await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2], sfx: null }]));
   const list = await screen.findByLabelText("Scènes avec un flash");
   expect((within(list).getByLabelText(/Scène 2 : Tout bascule/) as HTMLInputElement).checked).toBe(true);
-  expect((within(list).getByLabelText(/Scène 0 : Il part/) as HTMLInputElement).checked).toBe(false);
-  await userEvent.click(within(list).getByLabelText(/Scène 0 : Il part/));
-  await waitFor(() => expect(saved[1]).toEqual({ flash_scenes: [2, 0], sfx: null }));
+  expect((within(list).getByLabelText(/Scène 1 : Il revient/) as HTMLInputElement).checked).toBe(false);
+  await userEvent.click(within(list).getByLabelText(/Scène 1 : Il revient/));
+  await waitFor(() => expect(saved[1]).toEqual({ flash_scenes: [2, 1], sfx: null }));
   expect(await screen.findByText(/s'appliquent au prochain « Assembler »/)).toBeTruthy();
 });
 
@@ -160,4 +160,25 @@ test("the title on screen is off by default and is sent alone when ticked", asyn
   await userEvent.click(box);
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(saved[0]).toEqual({ flash_scenes: [], sfx: null, title: true });
+});
+
+test("the first scene cannot take a flash: the opening has no fade-in", async () => {
+  open();
+  await userEvent.click(await screen.findByLabelText(/Flash\s+blanc/));
+  const list = await screen.findByLabelText("Scènes avec un flash");
+  const first = within(list).getAllByRole("checkbox")[0] as HTMLInputElement;
+  expect(first.disabled).toBe(true);
+  expect(screen.getByText(/pas de flash sur la première image/)).toBeTruthy();
+});
+
+test("the warning about removed flashes is shown next to the flash choice", async () => {
+  current.warnings = ["flashs retirés en scènes 4, 5 : pas plus de 3 flashs par seconde"];
+  open();
+  expect(await screen.findByText(/pas plus de 3 flashs par seconde/)).toBeTruthy();
+});
+
+test("no warning, no warning text", async () => {
+  open();
+  await screen.findByLabelText(/Flash\s+blanc/);
+  expect(screen.queryByText(/flashs par seconde/)).toBeNull();
 });

@@ -11,6 +11,7 @@ project:
   words_per_second: 2.9  # débit de la voix (à 1.1x), pour estimer la durée d'un script
   # Sources des règles d'attention : docs/attention-sources.md (aucun chiffre d'attention sans source).
   max_scene_words: 18    # une scène = une ou deux phrases courtes [R8, hypothèse : aucune étude trouvée]
+  pacing: regular        # [R14, hypothèse] regular | varied (test) : scènes courtes dans la montée de stakes, une plus longue avant la chute
   max_hook_words: 12     # le hook doit passer en ~3 s [R1, niveau C]
   aspect_ratio: "9:16"
 
@@ -47,6 +48,7 @@ voice:
   speed: 1.0         # 0.7 à 1.2 ; en v4, appliquée après coup par ffmpeg (ex. 1.05 pour plus de rythme)
   stability: 0.4     # plus bas = plus expressif, plus haut = plus régulier (et plus plat)
   similarity_boost: 0.75
+  beat_pauses: false       # [hypothèse] ligne vide entre deux temps du récit (pause plus longue) ; entre dans la clé de la prise
 
 visuals:
   # Images clés dessinées par Gemini : une par personnage, une par scène (~0,07 $ l'image en 1K).
@@ -87,6 +89,11 @@ clips:
   poll_interval: 10      # secondes entre deux vérifications d'un clip
   timeout_minutes: 20    # au-delà, la tâche continue et la commande suivante la reprend
   price_per_second: 0.08 # pour le coût affiché avant génération (USD)
+  # Avertissement (jamais bloquant) si le clip du hook bouge à peine dans sa première seconde : différence moyenne
+  # entre images successives (gris 0-255, image réduite à 64x36). 0 = pas d'avertissement. Valeur de départ à
+  # ajuster sur de vrais clips (fixe = 0, petit objet lent = 0,2, image très animée > 2). [R1] le début d'un
+  # mouvement capte l'attention (Abrams & Christ 2003), niveau B ; le transfert au dessin animé est une hypothèse.
+  hook_min_motion: 0.1
 
 captions:
   font: "Montserrat"
@@ -98,6 +105,10 @@ captions:
   margin_v: 650                 # au-dessus des boutons TikTok/Reels
   words_per_group: 2
   max_chars_per_group: 16
+  # Au-dessus de ce nombre de caractères par seconde, un groupe de mots est signalé (avertissement, jamais bloquant).
+  # Source : la compréhension baisse de 12 à 20 puis 28 car./s et les lecteurs sautent des mots (Liao et al. 2021,
+  # Szarkowska et al. 2024) ; beaucoup regardent sans le son. 20 est la valeur usuelle du sous-titrage.
+  max_cps: 20
   emphasis_color: "&H2D5AFF&"   # mot clé de la scène (script.json > emphasis), avant d'être dit : orange vif
   emphasis_scale: 135           # taille du mot clé quand il est dit (%)
 
@@ -137,27 +148,13 @@ assembler:
     impact_volume: 0.5
     riser_volume: 0.3
     riser_seconds: 1.5
+    max_per_video: 8         # [R13] plafond de bruitages par vidéo ; au-delà : riser, impacts des infos essentielles, autres impacts, whooshs
+    whoosh_on: all           # all = à chaque coupe ; beats = seulement quand le temps du récit change (frontières d'événements)
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true
     threshold: 0.05
     ratio: 8.0
     release: 400
-
-publish:
-  platforms: ["youtube", "tiktok", "instagram"]
-  secrets_dir: "secrets"  # jetons OAuth (ignoré par git)
-  youtube:
-    client_secrets: "secrets/youtube_client_secret.json"
-    # Tant que le projet Google n'a pas passé l'audit YouTube, toute vidéo envoyée
-    # par l'API est verrouillée en privé définitivement (voir README).
-    privacy: "private"
-    category_id: "27"   # Éducation
-    contains_synthetic_media: true  # voix générée par IA
-  tiktok:
-    redirect_port: 3455  # http://localhost:3455/callback/ à déclarer dans l'app TikTok
-  instagram:
-    api_version: "v26.0"
-    share_to_feed: true
 
 # Grille tarifaire du suivi des coûts (relevée le 8 décembre 2026 sur les pages de tarifs officielles).
 # Aucune API ne renvoie de prix : chaque appel est enregistré avec la quantité facturée qu'elle renvoie

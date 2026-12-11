@@ -106,6 +106,43 @@ def test_an_impact_is_placed_at_the_start_of_the_key_word() -> None:
     assert [round(s.start, 3) for s in impacts] == [round(start + 0.3, 3)]
 
 
+def test_never_more_than_three_flashes_in_any_second() -> None:
+    from video_pipeline.effects import limit_flashes, scene_starts
+
+    starts = scene_starts([0.3] * 10)
+    kept, warnings = limit_flashes(list(range(10)), starts)
+    for first in kept:
+        assert len([i for i in kept if 0 <= starts[i] - starts[first] <= 1.0]) <= 3
+    assert kept[:3] == [0, 1, 2], "the first flashes of a window are the ones kept"
+    assert len(warnings) == 1 and "pas plus de 3 flashs par seconde" in warnings[0]
+    assert "scènes 4" in warnings[0] or "scène 4" in warnings[0]
+
+
+def test_the_normal_flash_choice_is_left_alone() -> None:
+    from video_pipeline.effects import limit_flashes, scene_starts
+
+    starts = scene_starts([3.0, 3.0, 3.0, 3.0])
+    assert limit_flashes([3, 1, 99, -1], starts) == ([1, 3], [])
+    assert limit_flashes([], starts) == ([], [])
+
+
+def test_removed_flashes_change_neither_the_cuts_nor_the_duration() -> None:
+    timeline = _timeline([0.3] * 8)
+    settings = _settings()
+    settings.assembler.sfx.max_per_video = 99  # the cap of sounds (#112) is not under test here
+    crowded = build_effects(settings, timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(1, 8))))
+    plain = build_effects(settings, timeline, _scenes(), AssemblyOptions())
+    assert len(crowded.scenes) == len(plain.scenes) == 8
+    starts = [i * 0.3 for i in range(8)]
+    on = [starts[i] for i, e in enumerate(crowded.scenes) if e.flash]
+    assert on[:3] == starts[1:4] and len(on) < 7  # scene 0 never takes a flash (#110)
+    assert all(len([x for x in on if 0 <= x - first <= 1.0]) <= 3 for first in on)
+    assert any("flash retiré" in w for w in crowded.warnings)
+    assert [s.start for s in crowded.sounds if s.kind == "whoosh"] == [
+        s.start for s in plain.sounds if s.kind == "whoosh"
+    ]
+
+
 def test_a_missing_key_word_gives_no_impact_and_a_warning() -> None:
     effects = build_effects(_settings(), _timeline(), _scenes({1: "introuvable"}))
     assert effects.scenes[1].impact_frame is None

@@ -28,7 +28,7 @@ from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
 from .script_models import MAX_CAST
 from .visuals import KeyframeGenerator, load_script, scene_image
-from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, compose_take
+from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
 
 Action = Literal["generate", "resume", "regenerate", "animate", "assemble"]
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips")
@@ -207,7 +207,7 @@ def plan_run(
     voice_changes = "voice" in force
     if settings.use_elevenlabs and settings.elevenlabs_api_key:
         generator = VoiceGenerator(settings)
-        take = compose_take(texts, generator.direction)
+        take = generator.take_text(texts, scene_beats(raw.get("scenes", [])))
         cached = _load(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
         if (
             voice_changes
@@ -295,7 +295,7 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
     """What making ``stage`` would cost, for the « Valider et continuer » confirmation.
 
     Only the stage's own work is counted: the earlier stages are validated, so they have nothing left to do.
-    ``publish`` and ``assemble`` are free (publication has its own confirmation).
+    ``publish`` and ``assemble`` are free.
     """
     plan = Plan(action=f"stage {stage}")
     if stage == "clips":

@@ -16,7 +16,7 @@ from ..clip_models import MAGI_ID, catalog
 from ..config import SECRET_FIELDS, Settings, settings_to_json
 
 #: Never shown nor saved through the form.
-HIDDEN = (*SECRET_FIELDS, "output_dir", "temp_dir", "publish.secrets_dir", "publish.youtube.client_secrets")
+HIDDEN = (*SECRET_FIELDS, "output_dir", "temp_dir")
 
 SECTIONS: dict[str, tuple[str, str]] = {
     "general": ("Général", "Voix ElevenLabs utilisée et niveau des journaux."),
@@ -32,7 +32,6 @@ SECTIONS: dict[str, tuple[str, str]] = {
     "clips": ("Clips animés", "MAGI-2 : fournisseur, durées, prix à la seconde."),
     "captions": ("Sous-titres", "Police, taille, couleur du mot prononcé, position."),
     "assembler": ("Montage", "Effet Ken Burns, musique de fond, volumes, résolution."),
-    "publish": ("Publication", "Plateformes par défaut et options de chaque plateforme."),
     "pricing": ("Tarifs", "Grille utilisée pour calculer le coût de chaque appel (page Coûts)."),
 }
 
@@ -50,6 +49,11 @@ LABELS: dict[str, tuple[str, str]] = {
     "project.words_per_second": ("Mots par seconde", "Sert à estimer la durée d'un script avant la voix."),
     "project.max_scene_words": ("Mots maximum par scène", ""),
     "project.max_hook_words": ("Mots maximum de l'accroche", "L'accroche doit tenir en 3 secondes."),
+    "project.pacing": (
+        "Rythme des scènes",
+        "« regular » : scènes de longueur proche (défaut). « varied » (test) : scènes courtes dans la montée, une plus "
+        "longue avant la chute. Un clip dure au moins la durée minimale : une scène plus courte coûte autant.",
+    ),
     "project.aspect_ratio": ("Format", "9:16 pour la vidéo verticale."),
     "llm.model": ("Modèle des scripts", ""),
     "llm.suggest_model": ("Modèle des suggestions", ""),
@@ -70,6 +74,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "voice.direction": ("Direction de jeu", "Balise lue par v3/v4, jamais prononcée."),
     "voice.scene_pause": ("Pause entre scènes (edge-tts)", "En secondes."),
     "voice.speed": ("Vitesse", "1.0 = normale (0.7 à 1.2)."),
+    "voice.beat_pauses": (
+        "Respiration entre les temps du récit (test)",
+        "Une ligne vide entre deux temps du récit (pause plus longue). À écouter : la voix peut l'ignorer.",
+    ),
     "voice.stability": ("Stabilité", "Plus bas = plus expressif, plus haut = plus régulier."),
     "voice.similarity_boost": ("Fidélité à la voix", ""),
     "visuals.model": ("Modèle d'image", ""),
@@ -84,9 +92,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "clips.model": ("Modèle", ""),
     "clips.sandai": ("Sand AI", ""),
     "clips.wavespeed": ("WaveSpeedAI", ""),
-    "publish.youtube": ("YouTube", ""),
-    "publish.tiktok": ("TikTok", ""),
-    "publish.instagram": ("Instagram", ""),
     "clips.sandai.base_url": ("Sand AI : adresse de l'API", ""),
     "clips.sandai.enhance_prompt": ("Sand AI : réécrire le prompt", ""),
     "clips.sandai.requests_per_minute": ("Sand AI : requêtes par minute", ""),
@@ -104,6 +109,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "clips.poll_interval": ("Intervalle de suivi (s)", ""),
     "clips.timeout_minutes": ("Attente maximale d'un clip (min)", "La tâche continue ; elle est reprise ensuite."),
     "clips.price_per_second": ("Prix par seconde (USD)", ""),
+    "clips.hook_min_motion": (
+        "Mouvement minimal du hook",
+        "Sous cette valeur, le clip du hook est signalé comme presque fixe (0 = pas d'avertissement).",
+    ),
     "captions.font": ("Police", ""),
     "captions.font_size": ("Taille", ""),
     "captions.fonts_dir": ("Dossier des polices", ""),
@@ -113,9 +122,16 @@ LABELS: dict[str, tuple[str, str]] = {
     "captions.margin_v": ("Distance au bas de l'image", ""),
     "captions.words_per_group": ("Mots par groupe", ""),
     "captions.max_chars_per_group": ("Caractères maximum par groupe", ""),
+    "captions.max_cps": (
+        "Vitesse de lecture maximale (car./s)",
+        "Au-dessus, un groupe de mots est signalé (jamais bloquant) : lire vite fait perdre le sens.",
+    ),
     "assembler.ken_burns": ("Effet Ken Burns", ""),
     "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
-    "assembler.music_path": ("Musique de fond", "Importez-la ci-dessous (dossier de travail)."),
+    "assembler.music_path": (
+        "Musique de fond",
+        "Importez-la ci-dessous (dossier de travail). Prenez une musique instrumentale : des paroles gênent la voix.",
+    ),
     "assembler.music_volume": (
         "Volume de la musique",
         "La musique baisse sous la voix (voir « Baisse sous la voix »).",
@@ -153,6 +169,14 @@ LABELS: dict[str, tuple[str, str]] = {
         "Habillage sonore",
         "Whoosh sur les coupes, impact sur le mot clé, montée avant le retournement.",
     ),
+    "assembler.sfx.max_per_video": (
+        "Bruitages au maximum",
+        "Un son sans rôle distrait. Au-delà, on garde la montée, puis les impacts des informations essentielles.",
+    ),
+    "assembler.sfx.whoosh_on": (
+        "Whoosh",
+        "Seules les frontières du récit (changement de temps) peuvent porter le son : elles structurent la mémoire.",
+    ),
     "assembler.sfx.whoosh_volume": ("Volume du whoosh", "La voix doit toujours rester devant."),
     "assembler.sfx.impact_volume": ("Volume de l'impact", ""),
     "assembler.sfx.riser_volume": ("Volume de la montée", ""),
@@ -161,13 +185,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.ducking.threshold": ("Seuil de la voix", "Niveau linéaire, de 0 à 1."),
     "assembler.ducking.ratio": ("Force de la baisse", ""),
     "assembler.ducking.release": ("Retour de la musique (ms)", ""),
-    "publish.platforms": ("Plateformes cochées par défaut", "youtube, tiktok, instagram."),
-    "publish.youtube.privacy": ("YouTube : visibilité", "private tant que le projet API n'a pas passé l'audit."),
-    "publish.youtube.category_id": ("YouTube : catégorie", "27 = Éducation."),
-    "publish.youtube.contains_synthetic_media": ("YouTube : contenu généré par IA", ""),
-    "publish.tiktok.redirect_port": ("TikTok : port de retour", "À déclarer dans l'app TikTok."),
-    "publish.instagram.api_version": ("Instagram : version de l'API", ""),
-    "publish.instagram.share_to_feed": ("Instagram : partager dans le fil", ""),
     "pricing.version": ("Date de la grille", "Changez-la quand vous modifiez un prix."),
     "pricing.claude": ("Claude ($ par million de tokens)", ""),
     "pricing.web_search_per_1000": ("Recherche web ($ pour 1 000)", ""),
@@ -180,6 +197,7 @@ LABELS: dict[str, tuple[str, str]] = {
 }
 
 
+WHOOSH_LABELS = {"all": "À chaque coupe", "beats": "Seulement quand le temps du récit change"}
 PROVIDER_LABELS = {"wavespeed": "WaveSpeedAI", "sandai": "Sand AI"}
 
 
@@ -276,7 +294,11 @@ def build_form(current: Settings) -> SettingsForm:
         hidden=list(HIDDEN),
         values=form_values(current),
         defaults=form_values(Settings()),
-        choices={"clips.provider": PROVIDER_LABELS, "clips.model": _model_choices(current)},
+        choices={
+            "clips.provider": PROVIDER_LABELS,
+            "clips.model": _model_choices(current),
+            "assembler.sfx.whoosh_on": WHOOSH_LABELS,
+        },
         show_when=SHOW_WHEN,
         pinned=PINNED,
     )
