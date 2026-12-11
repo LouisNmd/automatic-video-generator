@@ -95,20 +95,6 @@ def data_path(path: str | Path) -> Path:
     return path if path.is_absolute() else data_root() / path
 
 
-def secrets_path(settings: Settings, name: str | Path) -> Path:
-    """Where publishing secrets live (OAuth tokens, YouTube client file).
-
-    ``VIDEO_GEN_SECRETS`` when set (the app: ``~/Library/Application Support/Video Generator/secrets``,
-    kept out of the working folder), else ``publish.secrets_dir`` in the data folder. ``name`` keeps only
-    its file name under ``VIDEO_GEN_SECRETS``.
-    """
-    forced = os.getenv("VIDEO_GEN_SECRETS", "").strip()
-    if forced:
-        return Path(forced).expanduser() / Path(name).name
-    path = Path(name)
-    return path if path.is_absolute() else data_path(settings.publish.secrets_dir) / path
-
-
 #: ``.env`` file read by the last :func:`load_settings` call (None if none was found, or in app mode).
 ENV_FILE: Path | None = None
 #: Values this process put in the environment from ``.env`` (so a later reload can refresh them).
@@ -179,6 +165,9 @@ class ProjectConfig(BaseModel):
     #: The hook (first scene) must land in about 3 seconds.
     max_hook_words: int = 12
     aspect_ratio: str = "9:16"
+    #: ``regular``: scenes of similar length; ``varied``: shorter scenes in the stakes, a longer one just before the
+    #: payoff (a test, #116: the lengths of neighbouring shots of popular films are correlated, no optimum is known).
+    pacing: Literal["regular", "varied"] = "regular"
 
 
 class LLMConfig(BaseModel):
@@ -306,6 +295,9 @@ class ClipsConfig(BaseModel):
     #: Price per generated second (USD): cost shown before generating and recorded per clip
     #: (MAGI-2, same price at WaveSpeedAI and Sand AI, 4 to 30 s; checked on 8 December 2026).
     price_per_second: float = 0.08
+    #: Mean frame-to-frame difference (grey, 0-255) of the hook clip's first second under which the Animation stage
+    #: warns that it hardly moves (#110). 0 switches the warning off. A first guess: adjust it on real clips.
+    hook_min_motion: float = Field(default=0.1, ge=0)
 
 
 class CaptionsConfig(BaseModel):
@@ -323,6 +315,8 @@ class CaptionsConfig(BaseModel):
     margin_v: int = 650
     words_per_group: int = 2
     max_chars_per_group: int = 16
+    #: Reading speed (characters per second) above which a caption group is reported (a warning, never a block).
+    max_cps: float = Field(default=20.0, gt=0)
 
 
 class PunchInConfig(BaseModel):
@@ -362,6 +356,11 @@ class SfxConfig(BaseModel):
     riser_volume: float = 0.3
     #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
     riser_seconds: float = 1.5
+    #: At most this many sounds in a video (a sound with no role in the story is a « seductive detail », #112).
+    #: Beyond it, kept in order: the riser, the impacts of the essential information, the other impacts, the whooshes.
+    max_per_video: int = Field(default=8, ge=0)
+    #: ``all``: a whoosh on every cut; ``beats``: only where the beat changes between two scenes (event boundaries).
+    whoosh_on: Literal["beats", "all"] = "all"
 
 
 class DuckingConfig(BaseModel):
@@ -410,35 +409,6 @@ class AssemblerConfig(BaseModel):
         """Return (width, height) parsed from ``resolution``."""
         width, height = self.resolution.lower().split("x")
         return int(width), int(height)
-
-
-class YouTubeConfig(BaseModel):
-    #: OAuth client of type "Desktop app" downloaded from Google Cloud Console.
-    client_secrets: str = "secrets/youtube_client_secret.json"
-    #: "private" until the API project has passed YouTube's audit (see README).
-    privacy: str = "private"
-    category_id: str = "27"  # Education
-    #: Declares altered or synthetic content (AI voice-over).
-    contains_synthetic_media: bool = True
-
-
-class TikTokConfig(BaseModel):
-    #: Port of the local redirect URI http://localhost:<port>/callback/ (to register in the TikTok app).
-    redirect_port: int = 3455
-
-
-class InstagramConfig(BaseModel):
-    api_version: str = "v26.0"
-    share_to_feed: bool = True
-
-
-class PublishConfig(BaseModel):
-    platforms: list[str] = Field(default_factory=lambda: ["youtube", "tiktok", "instagram"])
-    #: OAuth tokens are stored here (git-ignored).
-    secrets_dir: str = "secrets"
-    youtube: YouTubeConfig = Field(default_factory=YouTubeConfig)
-    tiktok: TikTokConfig = Field(default_factory=TikTokConfig)
-    instagram: InstagramConfig = Field(default_factory=InstagramConfig)
 
 
 class ClaudePrice(BaseModel):
@@ -520,7 +490,6 @@ class Settings(BaseModel):
     clips: ClipsConfig = Field(default_factory=ClipsConfig)
     captions: CaptionsConfig = Field(default_factory=CaptionsConfig)
     assembler: AssemblerConfig = Field(default_factory=AssemblerConfig)
-    publish: PublishConfig = Field(default_factory=PublishConfig)
     pricing: PricingConfig = Field(default_factory=PricingConfig)
 
     # From environment (read when Settings() is instantiated)
@@ -531,16 +500,12 @@ class Settings(BaseModel):
     gemini_api_key: str = _env("GEMINI_API_KEY")
     sand_api_key: str = _env("SAND_API_KEY")
     wavespeed_api_key: str = _env("WAVESPEED_API_KEY")
-    tiktok_client_key: str = _env("TIKTOK_CLIENT_KEY")
-    tiktok_client_secret: str = _env("TIKTOK_CLIENT_SECRET")
-    instagram_user_id: str = _env("INSTAGRAM_USER_ID")
-    instagram_access_token: str = _env("INSTAGRAM_ACCESS_TOKEN")
     output_dir: Path = _env_path("OUTPUT_DIR", "output")
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
     log_level: str = _env("LOG_LEVEL", "INFO")
 
 
-#: Settings fields that hold secrets (and the Instagram account id kept with its token): read from the
+#: Settings fields that hold secrets: read from the
 #: environment only, never from or to a settings file. The app keeps them in the macOS keychain.
 SECRET_FIELDS = (
     "anthropic_api_key",
@@ -548,10 +513,6 @@ SECRET_FIELDS = (
     "gemini_api_key",
     "sand_api_key",
     "wavespeed_api_key",
-    "tiktok_client_key",
-    "tiktok_client_secret",
-    "instagram_user_id",
-    "instagram_access_token",
 )
 
 

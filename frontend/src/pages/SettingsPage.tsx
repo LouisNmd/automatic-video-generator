@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { api, json, type AppInfo } from "../api/client";
-import { AccountsSection } from "./AccountsSection";
 import { InstallSection } from "./InstallSection";
 import { KeysSection } from "./KeysSection";
 import { SettingsFormSection } from "./SettingsFormSection";
@@ -27,7 +26,6 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
       </section>
       <KeysSection onChange={bump} />
       <InstallSection refresh={refresh} />
-      <AccountsSection />
       <SettingsFormSection />
       <p className="muted small">
         Réglages enregistrés dans <code>{info.settings_file}</code> · version {info.version}

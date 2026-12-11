@@ -149,6 +149,15 @@ class ScriptGenerator:
             if brief.strip()
             else ""
         )
+        # [R14] [hypothèse] ``varied`` is a test, never the default.
+        pacing = (
+            "Rythme varié : des scènes courtes (6 à 10 mots) pendant la montée de stakes, puis une scène nettement "
+            "plus longue (14 à 18 mots) juste avant la chute, sans sortir de la durée totale. "
+            f"Une scène de moins de {settings.clips.min_duration} secondes coûte autant à animer qu'une scène de "
+            f"{settings.clips.min_duration} secondes : ne multiplie pas les très courtes.\n"
+            if settings.project.pacing == "varied"
+            else ""
+        )
         return (
             f"Sujet : {topic}\n\n"
             f"{angle}"
@@ -158,6 +167,7 @@ class ScriptGenerator:
             f"{settings.project.max_scene_words} mots maximum par scène ; "
             f"le hook (première phrase) fait {settings.project.max_hook_words} mots maximum, sans date ; "
             f"1 à {MAX_CAST} personnages dans cast ; les beats suivent l'ordre hook, context, stakes, turn, payoff."
+            f"{chr(10) + pacing.rstrip() if pacing else ''}"
         )
 
     @staticmethod

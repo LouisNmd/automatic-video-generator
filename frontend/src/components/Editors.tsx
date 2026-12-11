@@ -126,6 +126,12 @@ const PALETTE_LABELS: Record<string, string> = {
   cold: "froide (neige, nuit, mer, une seule source chaude)",
 };
 
+export const EMOTION_LABELS: Record<string, string> = {
+  awe: "Émerveillement",
+  surprise: "Surprise",
+  tension: "Tension",
+};
+
 /** Everything the texts of a run hold, edited together. */
 export interface TextsValue {
   title: string;
@@ -133,6 +139,8 @@ export interface TextsValue {
   hashtags: string[];
   setting: string;
   palette: string;
+  /** ``awe`` / ``surprise`` / ``tension``, or "" for an older script that has none (#114). */
+  emotion: string;
   scenes: SceneView[];
 }
 
@@ -178,6 +186,7 @@ export function TextsEditor({
   const [hashtags, setHashtags] = useState(value.hashtags.join(" "));
   const [setting, setSetting] = useState(value.setting);
   const [palette, setPalette] = useState(value.palette || "warm");
+  const [emotion, setEmotion] = useState(value.emotion || "");
   const [scenes, setScenes] = useState<SceneDraft[]>(() => value.scenes.map(draftOf));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -203,6 +212,8 @@ export function TextsEditor({
     hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
     setting,
     palette,
+    // Sent only when it changed: an older script without an emotion is left as it is.
+    emotion: emotion !== (value.emotion || "") ? emotion : undefined,
     scenes: value.scenes.map((scene, i) => {
       const draft = scenes[i];
       // A prompt is sent only when it changed; a prompt equal to the generated one gives the generated one back.
@@ -276,6 +287,18 @@ export function TextsEditor({
         Palette
         <select value={palette} onChange={(e) => setPalette(e.target.value)}>
           {Object.entries(PALETTE_LABELS).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label>
+        Émotion visée
+        <select value={emotion} onChange={(e) => setEmotion(e.target.value)}>
+          <option value="">Aucune (ancien script)</option>
+          {Object.entries(EMOTION_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>

@@ -295,7 +295,7 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
     """What making ``stage`` would cost, for the « Valider et continuer » confirmation.
 
     Only the stage's own work is counted: the earlier stages are validated, so they have nothing left to do.
-    ``publish`` and ``assemble`` are free (publication has its own confirmation).
+    ``publish`` and ``assemble`` are free.
     """
     plan = Plan(action=f"stage {stage}")
     if stage == "clips":

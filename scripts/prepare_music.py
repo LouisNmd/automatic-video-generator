@@ -6,7 +6,8 @@ Usage:
     python scripts/prepare_music.py            prepare every verified track whose original is in _originaux/
 
 The originals (``assets/music/_originaux/``, ignored by git) are downloaded by hand from the track pages listed in
-``plan.json``. A track is only prepared when ``license_verified`` is true in ``plan.json``: the person who adds it
+``plan.json``. A track is only prepared when ``license_verified`` and ``vocals_verified`` (no sung words, checked by
+listening) are true in ``plan.json``: the person who adds it
 has read the licence **on the track page** (CC0 only: no CC BY, no « royalty-free » platform licence).
 
 For each track: loudness normalised to -20 LUFS (``loudnorm``), cut to ``max_seconds`` with a fade-out, MP3 stereo
@@ -83,7 +84,8 @@ def licences(catalog: list[dict]) -> str:
         "# Licences des musiques",
         "",
         "Fichier généré par `scripts/prepare_music.py` : ne pas modifier à la main.",
-        "Seules les musiques **CC0** (domaine public) sont acceptées, vérifiées sur la page de chaque morceau.",
+        "Seules les musiques **CC0** (domaine public) et **sans paroles** sont acceptées,",
+        "vérifiées sur la page de chaque morceau et à l'écoute.",
         "",
     ]
     if not catalog:
@@ -110,9 +112,11 @@ def main() -> int:
         for entry in plan:
             have = (ORIGINALS / entry["original"]).exists()
             verified = entry.get("license_verified", False)
+            no_vocals = entry.get("vocals_verified", False)
             print(
                 f"{entry['id']:<22} {entry['mood']:<18} original : {'oui' if have else 'NON'}  "
-                f"licence vérifiée : {'oui' if verified else 'NON'}"
+                f"licence vérifiée : {'oui' if verified else 'NON'}  "
+                f"sans paroles vérifié : {'oui' if no_vocals else 'NON'}"
             )
         return 0
 
@@ -123,6 +127,9 @@ def main() -> int:
         source = ORIGINALS / entry["original"]
         if not entry.get("license_verified", False):
             print(f"- {entry['id']} : licence CC0 pas encore vérifiée sur la page du morceau, ignoré")
+            continue
+        if not entry.get("vocals_verified", False):
+            print(f"- {entry['id']} : absence de paroles pas encore vérifiée à l'écoute (vocals_verified), ignoré")
             continue
         if not source.exists():
             print(f"- {entry['id']} : original absent ({source.name}), ignoré")
@@ -144,6 +151,7 @@ def main() -> int:
                 "processing": f"coupée à {entry.get('max_seconds', 150)} s, fondu de sortie, "
                 f"loudnorm {TARGET_LUFS} LUFS, MP3 {BITRATE}",
                 "start_seconds": float(entry.get("start_seconds", 0)),
+                "vocals": False,  # vocals_verified is required above: only instrumental tracks are prepared
             }
         )
     catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

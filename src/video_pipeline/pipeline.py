@@ -30,7 +30,7 @@ from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .music import MusicChoice, credit_line, resolve_music
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
-from .run_state import Publication, RunState
+from .run_state import RunState
 from .script_generator import ScriptGenerator
 from .script_models import Script
 from .script_review import ScriptReviewer
@@ -242,7 +242,9 @@ class Pipeline:
         if music.warning:
             logger.warning(f"Musique : {music.warning}")
         self._write_music_credit(run_dir, music)
-        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), options)
+        edit = build_effects(
+            self.settings, timeline, self._raw_scenes(run_dir), options, self._essential_scenes(run_dir)
+        )
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
         self._run_step(
@@ -401,62 +403,6 @@ class Pipeline:
             detail = f"{len(record.review.issues)} point(s) flou(s)" if record.has_findings else "rien à signaler"
             events.step("review", "done", detail=detail)
             return record.model_dump()
-
-    def publish(
-        self,
-        run_dir: Path,
-        platforms: list[str],
-        confirm: Callable[[Any, list[str]], bool],
-        force: bool = False,
-    ) -> dict[str, Publication]:
-        """Publish the assembled video, after ``confirm`` returned True.
-
-        Platforms already published for this run are skipped unless ``force``.
-        A failure on one platform does not prevent the others.
-        """
-        run_dir = run_dir.resolve()
-        with events.listening(self.on_event), run_lock(run_dir, "publish"):
-            return self._publish(run_dir, platforms, confirm, force)
-
-    def _publish(
-        self, run_dir: Path, platforms: list[str], confirm: Callable[[Any, list[str]], bool], force: bool
-    ) -> dict[str, Publication]:
-        from .publishing import PostContent, get_publisher
-
-        state = RunState.load(run_dir)
-        if state.steps["assemble"].status != "done":
-            raise RuntimeError(f"La vidéo n'est pas assemblée : lancez video-gen assemble {run_dir}")
-        content = PostContent.from_run(run_dir)
-
-        todo = [p for p in platforms if force or p not in state.published]
-        for skipped in sorted(set(platforms) - set(todo)):
-            logger.warning(
-                f"Déjà publié sur {skipped} ({state.published[skipped].url}) : ignoré (--force pour republier)"
-            )
-        if not todo or not confirm(content, todo):
-            logger.info("Publication annulée")
-            return {}
-
-        results: dict[str, Publication] = {}
-        errors: list[str] = []
-        for platform in todo:
-            events.emit("publish", platform=platform, status="started")
-            try:
-                info = get_publisher(platform, self.settings).publish(content)
-            except Exception as e:
-                logger.error(f"{platform} : échec de la publication ({e})")
-                events.emit("publish", platform=platform, status="failed", error=str(e))
-                errors.append(f"{platform} : {e}")
-                continue
-            publication = Publication(platform=platform, **info)
-            state.published[platform] = publication
-            state.save(run_dir)
-            results[platform] = publication
-            events.emit("publish", platform=platform, status="done", url=publication.url, detail=publication.status)
-            logger.success(f"{platform} : {publication.url or publication.status or publication.id}")
-        if errors:
-            raise RuntimeError("Publication incomplète — " + " ; ".join(errors))
-        return results
 
     def validate(self, run_dir: Path, stage: str, accept_factcheck: bool = False) -> list[validation.StageState]:
         """Mark ``stage`` as validated by the person (see :mod:`.validation`), under the run lock."""
@@ -645,6 +591,21 @@ class Pipeline:
         except (OSError, ValueError, AttributeError):
             return []
         return [scene for scene in scenes if isinstance(scene, dict)]
+
+    @staticmethod
+    def _essential_scenes(run_dir: Path) -> set[int]:
+        """The scenes that say an essential piece of information (tolerant: none when the script has no essentials)."""
+        try:
+            essentials = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("essentials", [])
+            return {
+                int(i)
+                for item in essentials
+                if isinstance(item, dict)
+                for i in item.get("scenes", [])
+                if isinstance(i, int)
+            }
+        except (OSError, ValueError, AttributeError, TypeError):
+            return set()
 
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.

@@ -59,8 +59,6 @@ class AppConfig(BaseModel):
 
     #: Working folder chosen by the user (None until the first launch is done).
     workdir: str | None = None
-    #: When the Instagram token was saved (it is valid 60 days): the app reminds 7 days before.
-    instagram_token_saved_at: str | None = None
 
 
 def load_config() -> AppConfig:
