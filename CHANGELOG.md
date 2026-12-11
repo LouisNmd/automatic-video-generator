@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.6.1 — décembre 2026
 
 - **Statistiques YouTube : chiffres en direct et raison de chaque chiffre manquant** (#147) : en plus de YouTube Analytics (qui publie ses chiffres 48 à 72 h après la mise en ligne), le bloc « Résultats » lit à chaque actualisation les vues, j'aime et commentaires de la YouTube Data API (`videos?part=statistics`, 1 unité de quota, aucune reconnexion) et les montre à part, « en direct ». Chaque chiffre absent affiche sa raison au lieu d'« indisponible » : « disponibles vers le JJ/MM » pour un Short récent, seuil de confidentialité pour un plus ancien, mesure refusée avec le message de Google, « Activez YouTube Analytics API » (avec le lien de la bibliothèque) quand l'API n'est pas activée, quota dépassé, « reconnectez YouTube » seulement quand le jeton est refusé. Les dates demandées à Analytics sont comptées en heure du Pacifique. Même règle pour la courbe de rétention et pour les mesures Instagram (message de Meta).
 
