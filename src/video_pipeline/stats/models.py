@@ -60,6 +60,8 @@ class PlatformStats(BaseModel):
     #: ISO time of the last reading. A metric the platform did not give stays None (« indisponible »).
     fetched_at: str = ""
     metrics: dict[str, float | None] = Field(default_factory=dict)
+    #: Retention curve ``[[elapsed share, watching share], …]`` when YouTube gave one (a single try, #104).
+    retention: list[list[float]] = Field(default_factory=list)
     #: Videos to choose from when the search found none or several.
     candidates: list[Candidate] = Field(default_factory=list)
 

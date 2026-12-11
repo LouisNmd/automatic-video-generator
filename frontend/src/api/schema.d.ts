@@ -1903,6 +1903,8 @@ export interface components {
             metrics?: {
                 [key: string]: number | null;
             };
+            /** Retention */
+            retention?: number[][];
             /** Shown */
             shown?: string[];
             /**
@@ -1994,6 +1996,28 @@ export interface components {
              * @default https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md
              */
             url: string;
+        };
+        /**
+         * ReachView
+         * @description The scene during which the average viewer stops (the projection of the average watch time).
+         */
+        ReachView: {
+            /**
+             * Beat
+             * @default
+             */
+            beat: string;
+            /** Percent */
+            percent: number;
+            /** Scene */
+            scene: number;
+            /** Seconds */
+            seconds: number;
+            /**
+             * Through
+             * @default false
+             */
+            through: boolean;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -2205,6 +2229,11 @@ export interface components {
         /** RunResults */
         RunResults: {
             /**
+             * Duration
+             * @default 0
+             */
+            duration: number;
+            /**
              * Measured
              * @default []
              */
@@ -2216,8 +2245,14 @@ export interface components {
             platforms: {
                 [key: string]: components["schemas"]["PlatformResult"];
             };
+            /** Reach */
+            reach?: {
+                [key: string]: components["schemas"]["ReachView"];
+            };
             /** Run */
             run: string;
+            /** Scenes */
+            scenes?: components["schemas"]["SceneMark"][];
             /**
              * Title
              * @default
@@ -2262,6 +2297,23 @@ export interface components {
              * @default
              */
             topic: string;
+        };
+        /**
+         * SceneMark
+         * @description One scene on the frieze: where it sits in the voice-over and which beat of the story it is.
+         */
+        SceneMark: {
+            /**
+             * Beat
+             * @default
+             */
+            beat: string;
+            /** Duration */
+            duration: number;
+            /** Index */
+            index: number;
+            /** Start */
+            start: number;
         };
         /**
          * ScenePatch
