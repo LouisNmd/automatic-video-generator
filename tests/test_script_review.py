@@ -24,6 +24,7 @@ from video_pipeline.planning import plan_new_video
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import ESSENTIALS_COUNT, Script, validate_script
 from video_pipeline.script_review import (
+    KIND_LABELS,
     Review,
     ReviewIssue,
     ReviewRecord,
@@ -133,6 +134,7 @@ def test_the_reviewer_sees_only_the_spoken_texts_then_the_plan() -> None:
 def test_without_a_plan_only_the_texts_are_sent() -> None:
     script = _generated()
     del script["essentials"]
+    del script["title"]
     llm = SpyLLM()
     ScriptReviewer(Settings(), llm).review(script)  # type: ignore[arg-type]
     assert len(llm.calls[0][1]) == 1
@@ -150,12 +152,14 @@ def test_a_reading_is_sanitised() -> None:
     assert result.clear is False, "a missed piece of the plan is a finding"
 
 
-def test_texts_hash_follows_the_spoken_texts_only() -> None:
+def test_texts_hash_follows_the_spoken_texts_and_the_title() -> None:
     a = _generated()
     b = copy.deepcopy(a)
     b["scenes"][0]["shot"]["frame"] = "Another frame"
-    b["title"] = "Autre titre 😨"
     assert texts_hash(a) == texts_hash(b)
+    b["title"] = "Autre titre 😨"
+    assert texts_hash(a) != texts_hash(b), "a new title has to be read again"
+    b["title"] = a["title"]
     b["scenes"][3]["text"] = "Une autre phrase."
     assert texts_hash(a) != texts_hash(b)
     assert spoken_texts({"scenes": [{"text": "[sighs] Bonjour  toi."}]}) == ["Bonjour toi."]
@@ -407,3 +411,95 @@ def test_the_settings_form_knows_the_new_section() -> None:
 
     assert "review" in settings_form.SECTIONS
     assert {"review.enabled", "review.model", "review.auto_rewrite"} <= set(settings_form.LABELS)
+
+
+# ------------------------------------------------------------------ the scroll test of the hook (#109)
+
+
+def _hook(**problems: str) -> Any:
+    from video_pipeline.script_review import HookCheck, HookReading
+
+    def check(name: str) -> HookCheck:
+        if name in problems:
+            return HookCheck(ok=False, problem=problems[name], suggestion=f"Dire mieux ({name}).")
+        return HookCheck(ok=True)
+
+    return HookReading(
+        single_question=check("single_question"),
+        without_sound=check("without_sound"),
+        true_as_said=check("true_as_said"),
+    )
+
+
+def test_each_negative_answer_of_the_hook_test_becomes_an_issue_of_scene_0() -> None:
+    review = Review(
+        summary="s",
+        issues=[],
+        clear=True,
+        hook=_hook(single_question="Deux questions.", without_sound="Dépend du ton.", true_as_said="Exagéré."),
+    )
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert {i.kind for i in result.issues} == {"hook_question", "hook_silent", "hook_untrue"}
+    assert all(i.scene == 0 for i in result.issues)
+    by_kind = {i.kind: i for i in result.issues}
+    assert by_kind["hook_question"].explanation == "Deux questions."
+    assert by_kind["hook_untrue"].suggestion == "Dire mieux (true_as_said)."
+    assert result.clear is False, "a failed hook test is a finding like any other"
+    assert result.hook is not None and not result.hook.single_question.ok, "the answers are kept"
+
+
+def test_a_good_hook_adds_no_issue_and_an_old_reading_without_hook_still_loads() -> None:
+    good = Review(summary="s", issues=[], clear=True, hook=_hook())
+    assert ScriptReviewer(Settings(), SpyLLM(good)).review(_generated()).issues == []  # type: ignore[arg-type]
+    old = Review.model_validate({"summary": "s", "issues": [], "clear": True})
+    assert old.hook is None
+    assert ScriptReviewer(Settings(), SpyLLM(old)).review(_generated()).clear is True  # type: ignore[arg-type]
+
+
+def test_an_issue_the_reader_already_listed_is_not_repeated() -> None:
+    listed = ReviewIssue(scene=0, kind="hook_silent", explanation="Déjà dit.", suggestion="s")
+    review = Review(summary="s", issues=[listed], clear=False, hook=_hook(without_sound="Dépend du ton."))
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert [i.kind for i in result.issues] == ["hook_silent"] and result.issues[0].explanation == "Déjà dit."
+
+
+def test_the_hook_test_is_in_the_same_call_and_in_the_schema() -> None:
+    from video_pipeline.script_review import SYSTEM
+
+    llm = SpyLLM()
+    ScriptReviewer(Settings(), llm).review(_generated())  # type: ignore[arg-type]
+    assert len(llm.calls) == 1, "no extra call: the questions are part of the existing reading"
+    assert "UNE seule question" in SYSTEM and "sous-titre" in SYSTEM
+    assert "hook" in Review.model_json_schema()["properties"]
+
+
+def test_a_failed_hook_test_triggers_the_targeted_rewrite(tmp_path: Path) -> None:
+    bad = Review(summary="s", issues=[], clear=True, hook=_hook(single_question="Aucune question."))
+    rewritten = _generated()
+    rewritten["scenes"][0]["text"] = "Un roi pose sa plume. Pourquoi renonce-t-il à tout ?"
+    llm = WritingLLM([_script(), Script.model_validate(rewritten)], [bad, CLEAR])
+    _generate(tmp_path, llm)
+    assert llm.calls == ["script", "review", "rewrite", "review"]
+
+
+def test_the_title_is_sent_last_and_the_reviewer_is_asked_about_honesty() -> None:
+    script = _generated()
+    llm = SpyLLM()
+    ScriptReviewer(Settings(), llm).review(script)  # type: ignore[arg-type]
+    (system, user, _, _) = llm.calls[0]
+    assert script["title"] not in user[0]["text"], "the title is never mixed with the spoken texts"
+    assert script["title"] in user[-1]["text"] and "Titre affiché" in user[-1]["text"]
+    assert "misleading" in system and "partie 2" in system
+
+
+def test_a_misleading_title_is_a_finding_like_the_others() -> None:
+    review = Review(
+        summary="s",
+        issues=[
+            ReviewIssue(scene=0, kind="misleading", explanation="Le titre dit 39 jours, la voix 20.", suggestion="x")
+        ],
+        clear=True,
+    )
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert [i.kind for i in result.issues] == ["misleading"] and result.clear is False
+    assert KIND_LABELS["misleading"] == "titre ou accroche trompeur"

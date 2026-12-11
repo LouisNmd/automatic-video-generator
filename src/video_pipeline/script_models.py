@@ -153,6 +153,13 @@ class DurationFit(BaseModel):
 DURATION_TOLERANCE = 0.15
 
 
+#: The emotion a video aims at (#114): high-arousal positive or surprising ones are shared more than sadness
+#: (Berger & Milkman 2012, news articles then experiments: to confirm on our own videos).
+Emotion = Literal["awe", "surprise", "tension"]
+EMOTIONS: tuple[str, ...] = ("awe", "surprise", "tension")
+EMOTION_LABELS: dict[str, str] = {"awe": "Émerveillement", "surprise": "Surprise", "tension": "Tension"}
+
+
 class Script(BaseModel):
     # First on purpose: the model judges the subject before it writes anything (and before ``essentials``).
     fit: DurationFit | None = Field(
@@ -160,6 +167,14 @@ class Script(BaseModel):
         description=(
             "Jugement honnête : ce sujet tient-il dans la durée demandée ? Si le sujet est trop riche, écris quand "
             "même le meilleur script DANS la durée demandée, avec un seul fil, et dis-le ici."
+        ),
+    )
+    # Chosen before anything is written: the hook, the turn and the payoff aim at it. Absent in older scripts.
+    emotion: Emotion | None = Field(
+        default=None,
+        description=(
+            "L'émotion que la vidéo vise, choisie AVANT d'écrire : awe (émerveillement), surprise ou tension. "
+            "La chute la provoque. Jamais de colère fabriquée ni d'indignation, et pas seulement de la tristesse."
         ),
     )
     title: str = Field(description="Titre court et émotionnel, terminé par un seul emoji (ex : 'Il a tout quitté 😨').")
@@ -282,6 +297,8 @@ def validate_script(
         from .rhythm import pacing_problems, rhythm_problems  # lazy: effects → motion_writer → this module
 
         problems += essentials_problems(script)
+        if script.emotion is None:
+            problems.append("emotion absente : choisis awe, surprise ou tension avant d'écrire le script")
         problems += rhythm_problems(script)
         problems += pacing_problems(script, project.pacing)
 

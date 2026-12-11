@@ -19,11 +19,14 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from .. import run_state as rs
+from ..captions import reading_speed
+from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
 from ..script_models import Script
+from ..timeline import Timeline
 from ..validation import StageState, stage_states
 from ..visuals import CAST_DIR, CREDITS, load_script, scene_image
 from ..visuals import INDEX as VISUALS_INDEX
@@ -80,6 +83,8 @@ class ClipView(BaseModel):
     provider: str | None = None
     #: Id of the animation model that made the clip (``clip_models``). Clips made before the catalogue were MAGI-2.
     model: str | None = None
+    #: French warning (never blocking): the hook's clip hardly moves in its first second (#110). Scene 0 only.
+    warning: str | None = None
 
 
 class SceneView(BaseModel):
@@ -199,6 +204,8 @@ class RunDetail(BaseModel):
     #: Time and place of the story, and the palette ("warm" / "cold"), as the script has them.
     setting: str | None = None
     palette: str | None = None
+    #: The emotion the video aims at (``awe`` / ``surprise`` / ``tension``); None for an older script (#114).
+    emotion: str | None = None
     steps: dict[str, StepSummary] = Field(default_factory=dict)
     #: The validation stages, in order, with their state (the app's stepper).
     stages: list[StageState] = Field(default_factory=list)
@@ -220,6 +227,9 @@ class RunDetail(BaseModel):
     #: Rules of a good short that the script does not meet, and its estimated spoken duration (same function as
     #: ``POST /api/runs/{run}/script/check``, no network). None without a readable script.
     script_check: ScriptCheck | None = None
+    #: Caption groups read faster than ``captions.max_cps`` (French lines, never blocking): shown at the Voix and
+    #: Montage stages. Empty without a timeline.
+    reading_warnings: list[str] = Field(default_factory=list)
     #: What the viewer must have understood (written by Claude before the scenes); empty for an older script.
     essentials: list[EssentialView] = Field(default_factory=list)
     #: The last reading of the script as a viewer; None before any reading (older runs, reading switched off).
@@ -401,12 +411,19 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]
     detail.setting = script.get("setting") or None
     detail.palette = script.get("palette") or None
+    detail.emotion = script.get("emotion") or None
 
     timeline = _json(run_dir / rs.TIMELINE, problems) or {}
     timings = {int(s.get("index", i)): s for i, s in enumerate(timeline.get("scenes") or []) if isinstance(s, dict)}
     if timings:
         detail.voice_engine = timeline.get("voice_engine")
         detail.duration = round(sum(float(s.get("duration") or 0) for s in timings.values()), 2)
+        try:
+            detail.reading_warnings = [
+                issue.message for issue in reading_speed(Timeline.model_validate(timeline), settings.captions)
+            ]
+        except Exception as e:  # a hand-broken timeline must not stop the page from opening
+            problems.append(f"vitesse de lecture non calculée : {e}")
     else:
         detail.missing.append("Pas encore de voix (timeline.json)")
     if detail.voice is None and timings:
@@ -485,6 +502,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             provider=clip_entry.get("provider") if clip_entry.get("task_id") else None,
             model=clip_entry.get("model") or ("magi-2" if clip_entry and clip_file else None),
         )
+        if i == 0 and clip_file is not None and status != "pending" and settings.clips.hook_min_motion > 0:
+            scene.clip.warning = hook_motion_warning(clip_file, settings.clips.hook_min_motion)
         detail.scenes.append(scene)
     if script and any(scene.shot is None for scene in detail.scenes):
         problems.append("script.json date d'avant le format dessin animé (pas de plan par scène)")

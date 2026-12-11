@@ -26,6 +26,7 @@ class PublicationSummary(BaseModel):
     at: str = ""
     url: str = ""
     status: str = ""
+    method: str = ""
 
 
 class RunSummary(BaseModel):

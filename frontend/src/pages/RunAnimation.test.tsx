@@ -155,3 +155,13 @@ test("ticking scenes shows « Animer N scènes · ~X $ » and the confirmation c
   expect(sent[0].body).toMatchObject({ model: "wan-3.0", confirmed: false });
   expect(sent[1].body).toMatchObject({ model: "wan-3.0", confirmed: true });
 });
+
+test("a hook clip that hardly moves is flagged, without blocking anything", async () => {
+  current = detail([...beforeClips, validated("keyframes", "Images clés"), stage("clips", "Animation", "to_validate"), ...tail], []);
+  const hook = current.scenes?.[0] as unknown as { clip: Record<string, unknown> };
+  hook.clip = { status: "done", media: { path: "clips/scene_00.mp4", version: "1" }, warning: "Le clip du hook bouge à peine dans sa première seconde." };
+  fakeFetch();
+  show("clips");
+  expect(await screen.findByText(/bouge à peine dans sa première seconde/)).toBeTruthy();
+  expect(screen.getAllByRole("checkbox").length).toBeGreaterThanOrEqual(2);
+});
