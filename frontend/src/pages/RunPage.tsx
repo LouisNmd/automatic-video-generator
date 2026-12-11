@@ -18,10 +18,10 @@ import { AssemblyEffects } from "../components/AssemblyEffects";
 import { FactcheckPanel } from "../components/FactcheckPanel";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
-import { PublishDialog } from "../components/PublishDialog";
+import { PublishKit } from "../components/PublishKit";
 import { STAGE_STATUS_TEXT, Stepper } from "../components/Stepper";
 import { StepBadges } from "../components/StepBadges";
-import { PLATFORM_LABELS, STEP_LABELS, formatDate, formatUsd } from "../format";
+import { STEP_LABELS, formatDate, formatUsd } from "../format";
 import { activeIndex, clock, flattenWords } from "../timeline";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
 import { ScriptReader } from "../components/ScriptReader";
@@ -333,7 +333,6 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
-  const [publishing, setPublishing] = useState(false);
   const ask = useConfirm();
   const askText = useConfirmText();
   const [models, setModels] = useState<ClipModelView[]>([]);
@@ -817,6 +816,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       </section>
 
       <section className={panel("card", "assemble")}>
+        {(stages.length === 0 || current === "assemble") && <ReadingWarnings lines={detail.reading_warnings ?? []} />}
         {(stages.length === 0 || current === "assemble") && <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={busy} />}
         <h3>Liste de validation</h3>
         <ul className="checklist">
@@ -862,6 +862,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       <section className={panel("card", "voice")}>
         <h3>Voix</h3>
         <VoicePlayer run={detail.id} detail={detail} seekRef={seek} />
+        <ReadingWarnings lines={detail.reading_warnings ?? []} />
       </section>
 
       {(detail.cast ?? []).length ? (
@@ -1039,42 +1040,24 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         <section className={panel("card", "assemble", "publish")}>
           <h3>Vidéo finale</h3>
           <video className="final" src={mediaUrl(detail.id, detail.final)} controls preload="metadata" />
-          <div className="actions">
-            <button className="primary" disabled={busy} onClick={() => setPublishing(true)}>
-              Publier…
-            </button>
-          </div>
-          {publishing ? (
-            <PublishDialog
-              run={detail.id}
-              onClose={() => setPublishing(false)}
-              onStarted={(job) => {
-                setPublishing(false);
-                setJobId(job.id);
-                setJobRunning(true);
-              }}
-            />
-          ) : null}
-          <h4>Légende qui sera publiée</h4>
-          <pre className="caption">{detail.caption}</pre>
-          {(detail.published ?? []).length ? (
-            <p className="small">
-              Publiée :{" "}
-              {(detail.published ?? []).map((p) => (
-                <span key={p.platform} className="pill pill-ok">
-                  {p.url ? (
-                    <a href={p.url} target="_blank" rel="noreferrer">
-                      {PLATFORM_LABELS[p.platform] ?? p.platform}
-                    </a>
-                  ) : (
-                    PLATFORM_LABELS[p.platform] ?? p.platform
-                  )}
-                </span>
-              ))}
-            </p>
-          ) : null}
+          <PublishKit run={detail.id} onChange={load} />
         </section>
       ) : null}
     </article>
+  );
+}
+
+/** Caption groups that go by too fast to be read (never blocking): the scene and the words in question. */
+function ReadingWarnings({ lines }: { lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div className="reading-warning small" role="status">
+      <strong>Sous-titres trop rapides à lire :</strong>
+      <ul>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

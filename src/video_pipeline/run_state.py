@@ -71,6 +71,8 @@ class Publication(BaseModel):
     id: str = ""
     url: str = ""
     status: str = ""
+    #: How it was published: ``"manual"`` (posted by hand). Empty for a publication made by the old API upload.
+    method: str = ""
 
 
 #: Longest context accepted with a topic (characters): it goes into every script prompt.

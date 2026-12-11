@@ -35,6 +35,28 @@ CONNECTORS: tuple[str, ...] = (
 #: At most this share of the scenes may carry a key word: a word picked out in every scene picks out nothing.
 EMPHASIS_MAX_SHARE = 0.8
 
+#: Promises of a sequel or of a second part (normalised words). A video that announces a sequel it does not deliver
+#: wastes the viewer's trust (ticket #100); the hook keeps its single question, only the payoff answers it.
+SEQUEL_PHRASES: tuple[str, ...] = (
+    "partie 2",
+    "partie deux",
+    "partie ii",
+    "part 2",
+    "episode 2",
+    "episode suivant",
+    "episode prochain",
+    "prochain episode",
+    "suite au prochain",
+    "suite dans la prochaine",
+    "a suivre",
+    "abonnetoi pour la suite",
+    "abonnezvous pour la suite",
+    "abonne toi pour la suite",
+    "abonnez vous pour la suite",
+    "dans la prochaine video",
+    "dans une prochaine video",
+)
+
 _SENTENCE_START = re.compile(r"(?:^|(?<=[.!?…])\s+)")
 
 
@@ -80,6 +102,23 @@ def rhythm_problems(script: Script) -> list[str]:
         )
     problems += emphasis_problems(script)
     problems += essential_emphasis_problems(script)
+    problems += sequel_problems(script)
+    return problems
+
+
+def sequel_problems(script: Script) -> list[str]:
+    """No « partie 2 » nor « suite au prochain épisode » in what is spoken, nor in the title or the description."""
+    problems: list[str] = []
+    places = [(f"scène {i}", scene.text) for i, scene in enumerate(script.scenes)]
+    places += [("le titre", script.title), ("la description", script.description)]
+    for place, text in places:
+        words = " ".join(normalize(word) for word in text.split() if normalize(word))
+        found = next((phrase for phrase in SEQUEL_PHRASES if f" {phrase} " in f" {words} "), None)
+        if found:
+            problems.append(
+                f"{place} : annonce une suite (« {found} »). Une vidéo se suffit à elle-même : "
+                "supprime l'annonce, la chute répond à l'accroche"
+            )
     return problems
 
 

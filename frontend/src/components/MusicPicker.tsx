@@ -71,6 +71,9 @@ export function MusicPicker({
       {byMood(tracks).map(([mood, items]) => (
         <div key={mood} role="group" aria-label={mood}>
           <h5>{mood}</h5>
+          {items.some((t) => t.id === "mine") ? (
+            <p className="small muted">Prenez une musique instrumentale : des paroles chantées gênent la compréhension de la voix.</p>
+          ) : null}
           <ul className="music-tracks">
             {items.map((track) => (
               <li key={track.id} className={chosen === track.id ? "music-chosen" : undefined}>
