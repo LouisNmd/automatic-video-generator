@@ -27,6 +27,10 @@ export type SceneView = Schemas["SceneView"];
 export type ClipModelView = Schemas["ClipModelView"];
 export type Media = Schemas["Media"];
 export type CostEntry = Schemas["CostEntry"];
+export type RunResults = Schemas["RunResults"];
+export type PlatformResult = Schemas["PlatformResult"];
+export type ResultsList = Schemas["ResultsList"];
+export type StatsConnections = Schemas["StatsConnections"];
 
 /** Error raised for a non-2xx answer, with the server's French message. */
 export class ApiError extends Error {

@@ -19,6 +19,7 @@ import { FactcheckPanel } from "../components/FactcheckPanel";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { PublishKit } from "../components/PublishKit";
+import { ResultsBlock } from "../components/ResultsBlock";
 import { STAGE_STATUS_TEXT, Stepper } from "../components/Stepper";
 import { StepBadges } from "../components/StepBadges";
 import { STEP_LABELS, formatDate, formatUsd } from "../format";
@@ -1047,6 +1048,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
           <h3>Vidéo finale</h3>
           <video className="final" src={mediaUrl(detail.id, detail.final)} controls preload="metadata" />
           <PublishKit run={detail.id} onChange={load} />
+          <ResultsBlock run={detail.id} />
         </section>
       ) : null}
     </article>

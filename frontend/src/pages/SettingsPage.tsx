@@ -3,6 +3,7 @@ import { api, json, type AppInfo } from "../api/client";
 import { InstallSection } from "./InstallSection";
 import { KeysSection } from "./KeysSection";
 import { SettingsFormSection } from "./SettingsFormSection";
+import { StatsSection } from "./StatsSection";
 import { WorkdirPicker } from "./WorkdirPicker";
 
 export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: AppInfo) => void }) {
@@ -25,6 +26,7 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
         <button onClick={() => api("/api/app/open", json("POST", {}))}>Ouvrir dans le Finder</button>
       </section>
       <KeysSection onChange={bump} />
+      <StatsSection />
       <InstallSection refresh={refresh} />
       <SettingsFormSection />
       <p className="muted small">
