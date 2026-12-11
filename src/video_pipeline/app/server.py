@@ -448,6 +448,52 @@ class VoiceTest(BaseModel):
     confirmed: bool = False
 
 
+class SfxGenerate(BaseModel):
+    kind: Literal["whoosh", "impact", "riser"]
+    prompt: str
+    #: Seconds of the sound, 0.5 to 10 (the screen's limit; the API accepts up to 30).
+    duration: float = Field(ge=0.5, le=10.0)
+    confirmed: bool = False
+
+
+class SfxKeep(BaseModel):
+    sample: str
+    kind: Literal["whoosh", "impact", "riser"]
+
+
+class SfxRemove(BaseModel):
+    kind: Literal["whoosh", "impact", "riser"]
+    name: str
+
+
+class SfxSoundView(BaseModel):
+    kind: str
+    name: str
+    seconds: float
+    prompt: str = ""
+    tier: str = ""
+    #: Longer than 4 s: its hit risks being badly placed (warning, never a block).
+    too_long: bool = False
+    listen_url: str
+
+
+class SfxLibrary(BaseModel):
+    """The sounds of the shared folder, and what the page needs to generate more."""
+
+    #: Where the sounds are kept (the folder of the settings, else the working folder's ``assets/sfx``).
+    folder: str
+    sounds: list[SfxSoundView]
+    #: Subscription tier of the ElevenLabs account (``free``, ``starter``…), empty when it could not be read.
+    tier: str = ""
+    #: Licence warning, empty unless the account is free.
+    warning: str = ""
+    prompts: dict[str, str]
+    default_seconds: dict[str, float]
+    min_seconds: float
+    max_seconds: float
+    model: str
+
+
 class VoiceChoice(BaseModel):
     voice_id: str
 
@@ -1411,6 +1457,102 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             plan.add("voice", f"Extrait ElevenLabs de {characters} caractères avec vos réglages", estimate)
             return _needs_confirmation(plan)
         return _start(["voices", "--test", body.voice_id, "--text", text], "Test de voix")
+
+    # ------------------------------------------------------------- generated sound effects (#152)
+
+    @app.get("/api/sfx", response_model=SfxLibrary)
+    def sfx_library() -> SfxLibrary:
+        from .. import balances, sfx_generator
+
+        settings = _settings()
+        key = keystore.get_key("ELEVENLABS_API_KEY")
+        tier = balances.elevenlabs_tier(balances_api.new_session(), key, timeout=4.0) if key else ""
+        return SfxLibrary(
+            folder=str(sfx_generator.shared_folder(settings)),
+            sounds=[
+                SfxSoundView(
+                    kind=s.kind,
+                    name=s.name,
+                    seconds=s.seconds,
+                    prompt=s.prompt,
+                    tier=s.tier,
+                    too_long=s.too_long,
+                    listen_url=f"/api/sfx/kept/{s.kind}/{quote(s.name, safe='')}",
+                )
+                for s in sfx_generator.list_kept(settings)
+            ],
+            tier=tier,
+            warning=sfx_generator.FREE_WARNING if tier == sfx_generator.FREE_TIER else "",
+            prompts=sfx_generator.PROMPTS,
+            default_seconds=sfx_generator.DEFAULT_SECONDS,
+            min_seconds=sfx_generator.MIN_SECONDS,
+            max_seconds=sfx_generator.MAX_SECONDS,
+            model=settings.voice.sfx_model,
+        )
+
+    @app.post("/api/sfx/generate", response_model=JobView)
+    def sfx_generate(body: SfxGenerate) -> Response | JobView:
+        from .. import sfx_generator
+        from ..costs import estimate_sfx
+
+        settings = _voice_settings()
+        try:
+            sfx_generator.check_request(body.kind, body.duration, body.prompt)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not body.confirmed:
+            plan = Plan(action="génération d'un bruitage")
+            plan.add(
+                "sfx",
+                f"Bruitage « {body.kind} » de {body.duration:g} s avec ElevenLabs",
+                estimate_sfx(settings, body.duration),
+            )
+            return _needs_confirmation(plan)
+        return _start(
+            ["sfx", "--generate", body.kind, body.prompt.strip(), "--duration", f"{body.duration:g}", "--yes"],
+            "Générer un bruitage",
+        )
+
+    @app.get("/api/sfx/samples/{name}")
+    def sfx_sample(name: str) -> FileResponse:
+        folder = (require_workdir() / "output" / "sons").resolve()
+        target = (folder / name).resolve()
+        if "/" in name or not name.endswith(".mp3") or not target.is_relative_to(folder) or not target.is_file():
+            raise HTTPException(404, "Essai introuvable")
+        return FileResponse(target, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/sfx/kept/{kind}/{name}")
+    def sfx_kept(kind: str, name: str) -> FileResponse:
+        from .. import sfx_generator
+
+        known = {s.name for s in sfx_generator.list_kept(_settings()) if s.kind == kind}
+        if name not in known:  # the name is compared with the folder's list, never joined to a path
+            raise HTTPException(404, "Son introuvable")
+        return FileResponse(
+            sfx_generator.shared_folder(_settings()) / kind / name, headers={"Cache-Control": "no-store"}
+        )
+
+    @app.post("/api/sfx/keep", response_model=SfxLibrary)
+    def sfx_keep(body: SfxKeep) -> SfxLibrary:
+        from .. import sfx_generator
+
+        try:
+            sfx_generator.keep_sfx(_settings(), body.sample, body.kind)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e)) from e
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(422, str(e)) from e
+        return sfx_library()
+
+    @app.post("/api/sfx/remove", response_model=SfxLibrary)
+    def sfx_remove(body: SfxRemove) -> SfxLibrary:
+        from .. import sfx_generator
+
+        try:
+            sfx_generator.remove_sfx(_settings(), body.kind, body.name)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e)) from e
+        return sfx_library()
 
     @app.get("/api/voices/samples/{name}")
     def voice_sample(name: str) -> FileResponse:

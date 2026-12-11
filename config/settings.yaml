@@ -41,6 +41,8 @@ voice:
   fallback_voice: "fr-FR-HenriNeural"  # edge-tts
   # eleven_v4 : le modèle le plus naturel d'ElevenLabs (le script est lu en une seule prise)
   elevenlabs_model: "eleven_v4"
+  # Bruitages générés sur la page « Voix et bruitages » (eleven_text_to_sound_v2 en repli)
+  sfx_model: "eleven_text_to_sound_v3"
   language: "fr"
   # Direction d'interprétation (balise audio v3/v4, jamais lue à voix haute)
   direction: "[Captivating storyteller, warm and conversational, natural lively pace]"
@@ -181,6 +183,11 @@ pricing:
     eleven_multilingual_v2: 0.08
     eleven_flash_v2_5: 0.04
     eleven_turbo_v2_5: 0.04
+  # Bruitages ElevenLabs : $ la minute générée, copié de https://elevenlabs.io/pricing/api le 11 décembre 2026
+  # (à confirmer au premier appel réel : comparer avec la baisse du solde).
+  elevenlabs_sfx_per_minute: 0.12
+  elevenlabs_sfx_price_source: "https://elevenlabs.io/pricing/api"
+  elevenlabs_sfx_price_date: "2026-12-11"
   gemini_image_by_size: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}  # $ par image générée
   gemini_input_per_million: 0.50        # entrée texte et images
   gemini_text_output_per_million: 3.0   # sortie texte et réflexion
