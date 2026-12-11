@@ -10,7 +10,8 @@
     "max_seconds": 150,
     "license": "CC0-1.0",
     "license_verified": false,
-    "note": "Album « Ocean Memory (lo-fi chill) », 3:54. Humeur proposée à confirmer à l'écoute."
+    "note": "Album « Ocean Memory (lo-fi chill) », 3:54. Humeur proposée à confirmer à l'écoute.",
+    "vocals_verified": false
   },
   {
     "id": "one-night-in-france",
@@ -23,7 +24,8 @@
     "max_seconds": 150,
     "license": "CC0-1.0",
     "license_verified": false,
-    "note": "Album « Public Domain Lofi », 3:14 (l'album est annoncé comme domaine public). Humeur à confirmer."
+    "note": "Album « Public Domain Lofi », 3:14 (l'album est annoncé comme domaine public). Humeur à confirmer.",
+    "vocals_verified": false
   },
   {
     "id": "roof-tops",
@@ -36,7 +38,8 @@
     "max_seconds": 150,
     "license": "CC0-1.0",
     "license_verified": false,
-    "note": "Album « Summer Air (lo-fi) », 3:34. Humeur à confirmer."
+    "note": "Album « Summer Air (lo-fi) », 3:34. Humeur à confirmer.",
+    "vocals_verified": false
   },
   {
     "id": "only-human",
@@ -49,6 +52,7 @@
     "max_seconds": 150,
     "license": "CC0-1.0",
     "license_verified": false,
-    "note": "Album « Phonk Aura Farming ». Vérifier qu'il n'y a pas de voix (musique instrumentale seulement)."
+    "note": "Album « Phonk Aura Farming ». Vérifier qu'il n'y a pas de voix (musique instrumentale seulement).",
+    "vocals_verified": false
   }
 ]
