@@ -204,6 +204,8 @@ class RunDetail(BaseModel):
     #: Time and place of the story, and the palette ("warm" / "cold"), as the script has them.
     setting: str | None = None
     palette: str | None = None
+    #: The emotion the video aims at (``awe`` / ``surprise`` / ``tension``); None for an older script (#114).
+    emotion: str | None = None
     steps: dict[str, StepSummary] = Field(default_factory=dict)
     #: The validation stages, in order, with their state (the app's stepper).
     stages: list[StageState] = Field(default_factory=list)
@@ -409,6 +411,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]
     detail.setting = script.get("setting") or None
     detail.palette = script.get("palette") or None
+    detail.emotion = script.get("emotion") or None
 
     timeline = _json(run_dir / rs.TIMELINE, problems) or {}
     timings = {int(s.get("index", i)): s for i, s in enumerate(timeline.get("scenes") or []) if isinstance(s, dict)}

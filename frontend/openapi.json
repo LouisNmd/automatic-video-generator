@@ -2065,6 +2065,17 @@
             ],
             "title": "Duration"
           },
+          "emotion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emotion"
+          },
           "essentials": {
             "items": {
               "$ref": "#/components/schemas/EssentialView"
@@ -2701,6 +2712,17 @@
               }
             ],
             "title": "Description"
+          },
+          "emotion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emotion"
           },
           "hashtags": {
             "anyOf": [

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .. import run_state as rs
 from ..config import Settings
 from ..effects import emphasis_problem
-from ..script_models import Camera, duration_offset, estimated_duration, validate_script
+from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, validate_script
 from ..visuals import CAST_DIR, load_script
 from .store import write_json_atomic
 
@@ -88,6 +88,8 @@ class ScriptPatch(BaseModel):
     setting: str | None = None
     #: "warm" or "cold": the palette of the whole film (checked when the script is validated).
     palette: str | None = None
+    #: ``awe`` / ``surprise`` / ``tension`` (the emotion aimed at); an empty string clears it (#114).
+    emotion: str | None = None
     scenes: list[ScenePatch] = Field(default_factory=list)
     cast: list[CastPatch] = Field(default_factory=list)
 
@@ -130,6 +132,14 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
         script["setting"] = patch.setting.strip()
     if patch.palette is not None:
         script["palette"] = patch.palette.strip()
+    if patch.emotion is not None:
+        emotion = patch.emotion.strip()
+        if not emotion:
+            script.pop("emotion", None)
+        elif emotion not in EMOTIONS:
+            raise ValueError(f"Émotion inconnue : « {emotion} » (attendu : {', '.join(EMOTIONS)})")
+        else:
+            script["emotion"] = emotion
     scenes = script.get("scenes") or []
     for change in patch.scenes:
         if not 0 <= change.index < len(scenes):

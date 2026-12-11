@@ -1020,6 +1020,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
               hashtags: detail.hashtags ?? [],
               setting: detail.setting ?? "",
               palette: detail.palette ?? "warm",
+              emotion: detail.emotion ?? "",
               scenes: scenesList,
             }}
             castIds={(detail.cast ?? []).map((c) => c.id)}

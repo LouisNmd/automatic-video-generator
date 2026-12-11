@@ -1802,6 +1802,8 @@ export interface components {
             description?: string | null;
             /** Duration */
             duration?: number | null;
+            /** Emotion */
+            emotion?: string | null;
             /** Essentials */
             essentials?: components["schemas"]["EssentialView"][];
             factcheck?: components["schemas"]["FactcheckView"] | null;
@@ -1993,6 +1995,8 @@ export interface components {
             cast?: components["schemas"]["CastPatch"][];
             /** Description */
             description?: string | null;
+            /** Emotion */
+            emotion?: string | null;
             /** Hashtags */
             hashtags?: string[] | null;
             /** Palette */
