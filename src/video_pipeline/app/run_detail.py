@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from .. import run_state as rs
+from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
@@ -80,6 +81,8 @@ class ClipView(BaseModel):
     provider: str | None = None
     #: Id of the animation model that made the clip (``clip_models``). Clips made before the catalogue were MAGI-2.
     model: str | None = None
+    #: French warning (never blocking): the hook's clip hardly moves in its first second (#110). Scene 0 only.
+    warning: str | None = None
 
 
 class SceneView(BaseModel):
@@ -485,6 +488,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             provider=clip_entry.get("provider") if clip_entry.get("task_id") else None,
             model=clip_entry.get("model") or ("magi-2" if clip_entry and clip_file else None),
         )
+        if i == 0 and clip_file is not None and status != "pending" and settings.clips.hook_min_motion > 0:
+            scene.clip.warning = hook_motion_warning(clip_file, settings.clips.hook_min_motion)
         detail.scenes.append(scene)
     if script and any(scene.shot is None for scene in detail.scenes):
         problems.append("script.json date d'avant le format dessin animé (pas de plan par scène)")

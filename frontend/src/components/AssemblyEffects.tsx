@@ -86,10 +86,11 @@ export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes
                 <input
                   type="checkbox"
                   checked={state.flash_scenes.includes(scene.index)}
-                  disabled={disabled}
+                  disabled={disabled || scene.index === 0}
                   onChange={() => toggleScene(scene.index)}
                 />{" "}
                 Scène {scene.index} : {scene.text}
+                {scene.index === 0 ? <span className="muted"> (pas de flash sur la première image)</span> : null}
               </label>
             </li>
           ))}

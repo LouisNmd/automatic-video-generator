@@ -256,6 +256,11 @@ function SceneCard({
           {clip?.task_id && clip.status === "pending" ? <span className="muted"> tâche {clip.task_id}</span> : null}
           {clip?.model ? <span className="muted"> · fait avec {animation?.label(clip.model) ?? clip.model}</span> : null}
         </p>
+        {clip?.warning ? (
+          <p className="small" role="status">
+            <span className="warn">{clip.warning}</span>
+          </p>
+        ) : null}
         {clip?.media ? <video className="clip" src={mediaUrl(run, clip.media)} controls muted preload="none" /> : null}
         {clip?.media && clip.model && animation?.model && clip.model !== animation.model.id && actions ? (
           <p className="small">

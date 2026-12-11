@@ -303,6 +303,9 @@ class ClipsConfig(BaseModel):
     #: Price per generated second (USD): cost shown before generating and recorded per clip
     #: (MAGI-2, same price at WaveSpeedAI and Sand AI, 4 to 30 s; checked on 8 December 2026).
     price_per_second: float = 0.08
+    #: Mean frame-to-frame difference (grey, 0-255) of the hook clip's first second under which the Animation stage
+    #: warns that it hardly moves (#110). 0 switches the warning off. A first guess: adjust it on real clips.
+    hook_min_motion: float = Field(default=0.1, ge=0)
 
 
 class CaptionsConfig(BaseModel):

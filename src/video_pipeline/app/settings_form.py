@@ -104,6 +104,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "clips.poll_interval": ("Intervalle de suivi (s)", ""),
     "clips.timeout_minutes": ("Attente maximale d'un clip (min)", "La tâche continue ; elle est reprise ensuite."),
     "clips.price_per_second": ("Prix par seconde (USD)", ""),
+    "clips.hook_min_motion": (
+        "Mouvement minimal du hook",
+        "Sous cette valeur, le clip du hook est signalé comme presque fixe (0 = pas d'avertissement).",
+    ),
     "captions.font": ("Police", ""),
     "captions.font_size": ("Taille", ""),
     "captions.fonts_dir": ("Dossier des polices", ""),

@@ -241,7 +241,10 @@ def build_effects(
         frame = round((words[word_index].start - starts[index]) * cfg.fps)
         effects.scenes[index].impact_frame = max(0, frame)
     for index in options.flash_scenes:
-        if 0 <= index < count:
+        if index == 0:
+            # The opening has no fade-in, not even a white one: the first image must be readable at once (#110).
+            effects.warnings.append("pas de flash en scène 0 : la première image doit être lisible tout de suite")
+        elif 0 < index < count:
             effects.scenes[index].flash = True
 
     if not sfx_enabled(settings, options):

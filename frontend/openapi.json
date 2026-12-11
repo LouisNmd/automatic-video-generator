@@ -555,6 +555,17 @@
               }
             ],
             "title": "Task Id"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
           }
         },
         "title": "ClipView",
