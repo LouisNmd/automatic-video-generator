@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..config import Settings, load_app_settings, settings_to_json
 
@@ -54,11 +54,21 @@ def write_json_atomic(path: Path, data: Any) -> None:
         raise
 
 
+class EnteredBalance(BaseModel):
+    """A balance typed from a provider's console (Claude, Gemini): the base of an estimate (#125)."""
+
+    usd: float
+    #: ISO time of the reading on the console.
+    at: str
+
+
 class AppConfig(BaseModel):
     """``app.json``: the app's own memory (not engine settings)."""
 
     #: Working folder chosen by the user (None until the first launch is done).
     workdir: str | None = None
+    #: Balances typed from the consoles, by service (``claude``, ``gemini``).
+    balances: dict[str, EnteredBalance] = Field(default_factory=dict)
 
 
 def load_config() -> AppConfig:

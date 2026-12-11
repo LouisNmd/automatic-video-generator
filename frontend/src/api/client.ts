@@ -30,6 +30,7 @@ export type CostEntry = Schemas["CostEntry"];
 export type RunResults = Schemas["RunResults"];
 export type PlatformResult = Schemas["PlatformResult"];
 export type ResultsList = Schemas["ResultsList"];
+export type BalancesView = Schemas["BalancesView"];
 export type StatsConnections = Schemas["StatsConnections"];
 
 /** Error raised for a non-2xx answer, with the server's French message. */

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BalancesBlock } from "../components/BalancesBlock";
 import { api, type CostEntry, type CostsReport } from "../api/client";
 import { STEP_LABELS, formatDate, formatEur, formatUsd } from "../format";
 
@@ -69,6 +70,7 @@ export function CostsPage() {
           Exporter en CSV
         </a>
       </header>
+      <BalancesBlock />
       {error ? <p className="error">{error}</p> : null}
       {data ? (
         <>

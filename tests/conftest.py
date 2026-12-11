@@ -73,3 +73,15 @@ def pixel_at(video: Path, seconds: float, x: int = 540, y: int = 300) -> tuple[i
         check=True,
     ).stdout
     return raw[0], raw[1], raw[2]
+
+
+@pytest.fixture(autouse=True)
+def _no_balance_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The low-balance alert of paid confirmations (#125) reads provider balances: no test may reach the network."""
+    import requests
+
+    class Offline(requests.Session):
+        def get(self, *args: object, **kwargs: object) -> requests.Response:  # type: ignore[override]
+            raise requests.ConnectionError("réseau coupé dans les tests")
+
+    monkeypatch.setattr("video_pipeline.app.balances_api.new_session", lambda: Offline())
