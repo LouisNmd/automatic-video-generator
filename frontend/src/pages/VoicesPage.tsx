@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, json, type JobView, type SettingsForm, type VoiceInfo } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
+import { SfxSection } from "../components/SfxSection";
+import { finished } from "../waitJob";
 
 const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
-
-async function finished(id: string): Promise<JobView> {
-  for (;;) {
-    const job = await api<JobView>(`/api/jobs/${id}`);
-    if (job.status !== "running") return job;
-    await new Promise((resolve) => setTimeout(resolve, 700));
-  }
-}
 
 /** The app's `video-gen voices`: find a native French voice, add it, test it, use it. */
 export function VoicesPage() {
@@ -77,7 +71,7 @@ export function VoicesPage() {
   return (
     <section>
       <header className="page-header">
-        <h2>Voix</h2>
+        <h2>Voix et bruitages</h2>
       </header>
       {current === DEFAULT_VOICE || !current ? (
         <p className="banner">La voix par défaut (« Adam ») est américaine et sonne plat en français : choisissez une voix française native ci-dessous.</p>
@@ -143,6 +137,7 @@ export function VoicesPage() {
           );
         })}
       </div>
+      <SfxSection />
     </section>
   );
 }

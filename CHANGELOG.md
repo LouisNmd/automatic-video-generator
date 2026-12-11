@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Bruitages ElevenLabs gardés dans le dossier commun** (#152) : la page « Voix et bruitages » génère un whoosh, un impact ou un riser (description en anglais préremplie, 0,5 à 10 s), affiche le coût avant l'appel (≈ 0,12 $ la minute), fait écouter l'essai, propose « Une autre variante » (facturée), « Garder » (silences coupés, niveau réglé comme les sons livrés, rangé dans `assets/sfx/<type>/` ou le dossier choisi) et « Retirer » (déplacé dans `_retirés/`, jamais supprimé). Garder un son remplace les sons de l'app pour ce type. Un compte ElevenLabs gratuit déclenche un avertissement de licence, sans bloquer. Nouveau réglage `voice.sfx_model`, commande `video-gen sfx --generate`, coût enregistré à l'étape `sfx`. Le prix (0,12 $/min) reste à confirmer sur le solde au premier appel réel.
+
 ## 0.6.1 — décembre 2026
 
 - **Statistiques YouTube : chiffres en direct et raison de chaque chiffre manquant** (#147) : en plus de YouTube Analytics (qui publie ses chiffres 48 à 72 h après la mise en ligne), le bloc « Résultats » lit à chaque actualisation les vues, j'aime et commentaires de la YouTube Data API (`videos?part=statistics`, 1 unité de quota, aucune reconnexion) et les montre à part, « en direct ». Chaque chiffre absent affiche sa raison au lieu d'« indisponible » : « disponibles vers le JJ/MM » pour un Short récent, seuil de confidentialité pour un plus ancien, mesure refusée avec le message de Google, « Activez YouTube Analytics API » (avec le lien de la bibliothèque) quand l'API n'est pas activée, quota dépassé, « reconnectez YouTube » seulement quand le jeton est refusé. Les dates demandées à Analytics sont comptées en heure du Pacifique. Même règle pour la courbe de rétention et pour les mesures Instagram (message de Meta).

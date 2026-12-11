@@ -20,12 +20,22 @@ from __future__ import annotations
 import argparse
 import array
 import json
-import subprocess
 import sys
 import wave
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from video_pipeline.sfx_audio import (
+    FADE_IN,
+    FADE_OUT,
+    PEAK_DB,
+    peak_db,
+    prepare_file,
+    run_ffmpeg,
+)
 
 SFX = Path(__file__).resolve().parent.parent / "assets" / "sfx"
 ORIGINALS = SFX / "_originaux"
@@ -33,8 +43,6 @@ SOURCES = SFX / "sources.json"
 PLAN = SFX / "plan.json"
 LICENSES = SFX / "LICENSES.md"
 KINDS = ("whoosh", "impact", "riser")
-PEAK_DB = -1.0
-FADE_IN, FADE_OUT = 0.005, 0.03
 #: Lengths the sounds should have (seconds), as in the ticket: the preparation warns when a cut is outside them.
 LENGTHS = {"whoosh": (0.35, 0.65), "impact": (0.25, 0.9), "riser": (1.4, 2.1)}
 
@@ -59,40 +67,8 @@ def measure(path: Path) -> tuple[float, float]:
     return frames / rate, (best_at + window / 2) / rate
 
 
-def _ffmpeg(args: list[str]) -> None:
-    result = subprocess.run(["ffmpeg", "-v", "error", "-y", *args], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg a échoué : {result.stderr.strip()}")
-
-
-def _peak_db(path: Path) -> float:
-    probe = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
-        capture_output=True,
-        text=True,
-    )
-    lines = [line for line in probe.stderr.splitlines() if "max_volume" in line]
-    if not lines:
-        raise RuntimeError(f"niveau illisible : {path.name}")
-    return float(lines[0].split("max_volume:")[1].split("dB")[0])
-
-
-def prepare_file(original: Path, target: Path, trim: list[float] | None) -> None:
-    """Cut, fade, convert and level one original into ``target``."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    start, end = (trim or [0.0, 0.0])[:2]
-    cut = f"atrim=start={start}" + (f":end={end}" if end > start else "") + ",asetpts=PTS-STARTPTS,"
-    length = (end - start) if end > start else None
-    fades = f"afade=t=in:d={FADE_IN}"
-    if length:
-        fades += f",afade=t=out:st={max(0.0, length - FADE_OUT):.3f}:d={FADE_OUT}"
-    temp = target.with_suffix(".tmp.wav")
-    _ffmpeg(["-i", str(original), "-af", cut + fades, "-ar", "44100", "-ac", "1", "-sample_fmt", "s16", str(temp)])
-    gain = PEAK_DB - _peak_db(temp)  # the same loudest sample for every sound: the volumes of the settings decide
-    _ffmpeg(
-        ["-i", str(temp), "-af", f"volume={gain:.2f}dB", "-ar", "44100", "-ac", "1", "-sample_fmt", "s16", str(target)]
-    )
-    temp.unlink()
+_ffmpeg = run_ffmpeg
+_peak_db = peak_db
 
 
 def licences_markdown(entries: list[dict[str, Any]]) -> str:

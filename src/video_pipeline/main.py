@@ -160,6 +160,20 @@ def build_parser() -> argparse.ArgumentParser:
     voc.add_argument("--test", metavar="VOICE_ID", help="Lire un extrait avec cette voix et les réglages actuels")
     voc.add_argument("--text", help="Texte de l'extrait (avec --test)")
 
+    sfx = sub.add_parser("sfx", help="Générer un bruitage avec ElevenLabs (payant, ~0,002 $ la seconde)")
+    sfx.add_argument(
+        "--generate",
+        nargs=2,
+        metavar=("TYPE", "PROMPT"),
+        required=True,
+        help="whoosh, impact ou riser, et la description",
+    )
+    sfx.add_argument(
+        "--duration", type=float, help="Durée en secondes, 0,5 à 10 (défaut : 0,8 whoosh, 1 impact, 3 riser)"
+    )
+    sfx.add_argument("--model", help="Modèle (défaut : voice.sfx_model)")
+    sfx.add_argument("--yes", action="store_true", help="Ne pas demander confirmation (appel facturé)")
+
     sug = sub.add_parser("suggest", help="Suggérer des thèmes de faits historiques insolites")
     sug.add_argument("-n", "--count", type=int, default=10, help="Nombre de thèmes à suggérer (défaut: 10)")
     sug.add_argument("-s", "--seed", type=str, default=None, help="Direction ou mot-clé pour orienter les suggestions")
@@ -216,6 +230,8 @@ def run_command(
         return run()
     if args.command == "voices":
         return _voices(settings, args)
+    if args.command == "sfx":
+        return _sfx(settings, args)
 
     from .tools import FFMPEG_HELP, missing_tools
 
@@ -294,6 +310,24 @@ def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
         print(voices.format_voice(n, voice) + "\n")
     print("Écoutez les extraits, ajoutez une voix avec --add, testez-la avec --test, puis mettez son ID dans .env.")
     return {"voices": found}
+
+
+def _sfx(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
+    from . import costs, sfx_generator
+
+    kind, prompt = args.generate
+    seconds = args.duration or sfx_generator.DEFAULT_SECONDS.get(kind, 1.0)
+    sfx_generator.check_request(kind, seconds, prompt)
+    estimate = costs.estimate_sfx(settings, seconds)
+    print(f"Génération d'un bruitage « {kind} » : environ {estimate.usd_high:.3f} $ ({estimate.detail}).")
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise ValueError("Appel facturé : ajoutez --yes pour confirmer.")
+        if input("Continuer ? [o/N] ").strip().lower() not in ("o", "oui", "y", "yes"):
+            raise ValueError("Génération annulée.")
+    path = sfx_generator.generate_sfx(settings, prompt, seconds, kind, args.model)
+    print(f"Essai : {path}")
+    return {"sample": path.name, "kind": kind}
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:

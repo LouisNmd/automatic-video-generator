@@ -152,6 +152,19 @@ def elevenlabs(session: requests.Session, key: str, timeout: float = TIMEOUT) ->
     )
 
 
+def elevenlabs_tier(session: requests.Session, key: str, timeout: float = TIMEOUT) -> str:
+    """The subscription tier (``free``, ``starter``, ``creator``…) from ``GET /v1/user/subscription``, or an
+    empty string: no key, a refused reading or a network failure never raises (they only mean « unknown »)."""
+    if not key:
+        return ""
+    try:
+        answer = _get(session, ELEVENLABS_URL, timeout, headers={"xi-api-key": key})
+        tier = answer.json().get("tier") if answer.status_code == 200 else ""
+    except (requests.RequestException, ValueError, AttributeError):
+        return ""
+    return tier.strip().lower() if isinstance(tier, str) else ""
+
+
 def wavespeed(session: requests.Session, key: str, timeout: float = TIMEOUT) -> Balance:
     """The USD balance of the account (real)."""
     if not key:

@@ -21,6 +21,7 @@ Recording never makes a step fail (a warning at most) and changes no cache key.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import threading
 from collections.abc import Iterator, Mapping
@@ -307,6 +308,27 @@ def record_elevenlabs(settings: Settings, model: str, headers: Mapping[str, str]
     )
 
 
+def elevenlabs_sfx_usd(settings: Settings, seconds: float) -> float:
+    return seconds * settings.pricing.elevenlabs_sfx_per_minute / 60
+
+
+def record_elevenlabs_sfx(settings: Settings, model: str, headers: Mapping[str, str], seconds: float) -> None:
+    """One generated sound effect: the seconds of the file, and the billed ``character-cost`` when it is given."""
+    lowered = {k.lower(): v for k, v in headers.items()}
+    quantity = {"seconds": round(seconds, 2)}
+    with contextlib.suppress(KeyError, ValueError):
+        quantity["characters"] = float(lowered["character-cost"])
+    with context(step="sfx"):
+        record(
+            "elevenlabs",
+            elevenlabs_sfx_usd(settings, seconds),
+            model=model,
+            quantity=quantity,
+            request_id=lowered.get("request-id"),
+            settings=settings,
+        )
+
+
 def gemini_usd(settings: Settings, usage: Mapping[str, Any], images: int) -> float:
     """Images generated (priced by size) + text/image input and text/thinking output tokens."""
     pricing = settings.pricing
@@ -407,6 +429,14 @@ def estimate_voice(settings: Settings, characters: int) -> Estimate:
     if not settings.use_elevenlabs:
         return Estimate(usd_low=0, usd_high=0, detail="edge-tts (gratuit)")
     return Estimate(usd_low=usd, usd_high=usd, detail=f"{characters} caractères ({model}), toute la prise")
+
+
+def estimate_sfx(settings: Settings, seconds: float) -> Estimate:
+    usd = round(elevenlabs_sfx_usd(settings, seconds), 4)
+    rate = settings.pricing.elevenlabs_sfx_per_minute
+    return Estimate(
+        usd_low=usd, usd_high=usd, detail=f"{seconds:g} s × {rate:g} $ la minute ({settings.voice.sfx_model})"
+    )
 
 
 def estimate_clips(settings: Settings, seconds: int, price: float | None = None) -> Estimate:

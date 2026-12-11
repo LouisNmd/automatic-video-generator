@@ -199,6 +199,8 @@ class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     #: Eleven v4: the most natural and expressive ElevenLabs model (September 2026).
     elevenlabs_model: str = "eleven_v4"
+    #: Model of the sound effects of the « Voix et bruitages » page (``eleven_text_to_sound_v2`` as a fallback).
+    sfx_model: str = "eleven_text_to_sound_v3"
     #: ISO 639-1 code sent to the model (French pronunciation, numbers read in French).
     language: str = "fr"
     #: Delivery direction (audio tag) for Eleven v3/v4, placed before the text, never read aloud.
@@ -471,6 +473,11 @@ class PricingConfig(BaseModel):
             "eleven_turbo_v2_5": 0.04,
         }
     )
+    #: ElevenLabs sound effects, USD per minute generated. Copied from https://elevenlabs.io/pricing/api (read on
+    #: ``elevenlabs_sfx_price_date``, 0.12 $ a minute for every plan): to confirm at the first real call.
+    elevenlabs_sfx_per_minute: float = 0.12
+    elevenlabs_sfx_price_source: str = "https://elevenlabs.io/pricing/api"
+    elevenlabs_sfx_price_date: str = "2026-12-11"
     #: Gemini image models, USD per generated image by ``visuals.image_size`` (https://ai.google.dev/gemini-api/docs/pricing).
     gemini_image_by_size: dict[str, float] = Field(
         default_factory=lambda: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}
