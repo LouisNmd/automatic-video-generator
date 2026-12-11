@@ -3,7 +3,8 @@
 Where the music comes from, in order:
 
 1. the choice of the video (``assembly.json`` > ``music``): ``"none"`` or ``""`` = no music, a catalogue ``id``, or
-   ``"mine"`` (the user's own file, ``assembler.music_path``, when it exists);
+   ``"mine"`` (the user's own file, ``assembler.music_path``, when it exists) or ``"user:<file>"`` (a file of the
+   user's music folder, ``assembler.music_folder``, referenced and never copied, #150);
 2. else the general setting ``assembler.music_default`` (same values; ``""`` = the user's own file if there is one,
    else no music: what the app did before the catalogue existed);
 3. an unknown ``id`` (a track that was removed) gives step 2 with a warning, never an error.
@@ -23,10 +24,13 @@ from pathlib import Path
 from loguru import logger
 from pydantic import BaseModel, ValidationError
 
+from . import user_folders
 from .config import Settings, data_path, resource_path
 
 NONE = "none"
 MINE = "mine"
+#: Prefix of the id of a file of the user's music folder: ``user:<file name>`` (#150).
+USER_PREFIX = "user:"
 CATALOG = "assets/music/catalog.json"
 #: The moods of the catalogue, in the order the app shows them.
 MOODS = ("Mystère", "Tension", "Léger et curieux", "Épique")
@@ -68,6 +72,11 @@ class MusicChoice:
     license: str = ""
     warning: str | None = None
 
+    @property
+    def personal(self) -> bool:
+        """The user's own music (the single file or a file of the folder): not a shipped, level-checked track."""
+        return self.path is not None and (self.id == MINE or self.id.startswith(USER_PREFIX))
+
 
 def load_catalog() -> list[MusicTrack]:
     """The shipped tracks. Tolerant: a missing or damaged file, or an entry whose file is missing, is left out."""
@@ -104,6 +113,76 @@ def user_music(settings: Settings) -> Path | None:
     return path if path.is_file() else None
 
 
+@dataclass(frozen=True)
+class UserTrack:
+    """A file of the user's music folder."""
+
+    name: str
+    path: Path
+
+    @property
+    def id(self) -> str:
+        return f"{USER_PREFIX}{self.name}"
+
+    @property
+    def title(self) -> str:
+        return self.path.stem
+
+
+def user_music_folder(settings: Settings) -> Path | None:
+    return user_folders.expand(settings.assembler.music_folder)
+
+
+def list_user_music(settings: Settings) -> tuple[list[UserTrack], str]:
+    """The files of ``assembler.music_folder`` (not recursive, sorted by name, hidden and unreadable ones left
+    out, at most :data:`user_folders.MUSIC_LIMIT`) and a French note: why there is nothing, or that files were
+    left out. Never raises."""
+    folder = user_music_folder(settings)
+    if folder is None:
+        return [], ""
+    files, problem = user_folders.listing(folder, user_folders.MUSIC_EXTENSIONS)
+    if problem:
+        return [], problem
+    note = ""
+    if len(files) > user_folders.MUSIC_LIMIT:
+        note = (
+            f"Le dossier contient {len(files)} musiques : seules les {user_folders.MUSIC_LIMIT} premières "
+            "(par nom) sont proposées."
+        )
+        files = files[: user_folders.MUSIC_LIMIT]
+    return [UserTrack(p.name, p) for p in files], note
+
+
+_DURATIONS: dict[tuple[str, int, int], float] = {}
+
+
+def track_duration(path: Path) -> float:
+    """Length of a user's file in seconds, 0 when unknown. Cached in memory by (path, size, modification time):
+    opening the Montage page with 200 files never runs ffprobe again for a file that did not change."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return 0.0
+    key = (str(path), stat.st_size, stat.st_mtime_ns)
+    if key not in _DURATIONS:
+        from .utils import probe_duration
+
+        try:
+            _DURATIONS[key] = round(probe_duration(path), 1)
+        except Exception:  # unreadable or not audio: shown without a length, never an error
+            _DURATIONS[key] = 0.0
+    return _DURATIONS[key]
+
+
+def user_track(settings: Settings, ident: str) -> UserTrack | None:
+    """The file named by ``user:<name>``: the name is only compared with the list of the folder, never joined to a
+    path (``../x``, ``/etc/x`` or an unknown name give None)."""
+    if not ident.startswith(USER_PREFIX):
+        return None
+    name = ident[len(USER_PREFIX) :]
+    return next((t for t in list_user_music(settings)[0] if t.name == name), None)
+
+
 def resolve_music(settings: Settings, choice: str | None) -> MusicChoice:
     """The music of a video from its choice (see the module docstring)."""
     warning: str | None = None
@@ -132,6 +211,9 @@ def _with_warning(choice: MusicChoice, warning: str | None) -> MusicChoice:
 
 def _find(settings: Settings, wanted: str) -> MusicChoice | None:
     """The music named ``wanted`` (a catalogue id or ``"mine"``), or None when it does not exist."""
+    if wanted.startswith(USER_PREFIX):
+        own = user_track(settings, wanted)
+        return MusicChoice(own.id, own.path, 0.0, own.title, "", "") if own else None
     if wanted == MINE:
         mine = user_music(settings)
         return MusicChoice(MINE, mine, 0.0, MINE_MOOD, "", "") if mine else None
@@ -145,7 +227,7 @@ def _find(settings: Settings, wanted: str) -> MusicChoice | None:
 
 def credit_line(choice: MusicChoice) -> str | None:
     """The optional credit (``assembler.music_credit``): none for the user's own music or without music."""
-    if choice.path is None or choice.id == MINE:
+    if choice.path is None or choice.personal:
         return None
     return (
         f"Musique : {choice.title} – {choice.artist} ({'CC0' if choice.license.startswith('CC0') else choice.license})"

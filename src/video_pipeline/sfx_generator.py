@@ -25,7 +25,7 @@ import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
-from . import balances, costs, sfx_audio
+from . import balances, costs, effects, sfx_audio
 from .config import Settings, data_path, missing_setting
 from .effects import SFX_EXTENSIONS, SFX_KINDS
 
@@ -41,7 +41,7 @@ PROMPTS = {
 RETIRED = "_retirés"
 SAMPLES = "sons"
 #: A sound longer than this has a badly placed hit (no peak is known for the user's sounds).
-MAX_USER_SFX_SECONDS = 4.0
+MAX_USER_SFX_SECONDS = effects.MAX_USER_SFX_SECONDS
 MODELS = ("eleven_text_to_sound_v3", "eleven_text_to_sound_v2")
 FREE_TIER = "free"
 FREE_WARNING = "Compte ElevenLabs gratuit : ces sons ne sont pas utilisables commercialement."
@@ -56,8 +56,7 @@ def samples_dir(settings: Settings) -> Path:
 def shared_folder(settings: Settings) -> Path:
     """The folder shared by every video: the one of the settings (``assembler.sfx.folder``, #150) when there is
     one, else ``<working folder>/assets/sfx`` (which :func:`effects.sfx_variants` already reads)."""
-    configured = str(getattr(settings.assembler.sfx, "folder", "") or "").strip()
-    return Path(configured).expanduser() if configured else data_path("assets/sfx")
+    return effects.sfx_folder(settings) or data_path("assets/sfx")
 
 
 def check_request(kind: str, seconds: float, prompt: str) -> None:

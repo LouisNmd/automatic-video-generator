@@ -4,6 +4,16 @@ import { api, type Schemas } from "../api/client";
 export type MusicTrack = Schemas["MusicView"];
 
 const NONE = "none";
+const USER_PREFIX = "user:";
+const MIME: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", flac: "audio/flac", ogg: "audio/ogg" };
+
+/** False when the window's WebKit cannot play this file of the user's folder (Safari 15 does not read Ogg Vorbis):
+ * the assembly by ffmpeg still works, only the preview does not. Shipped tracks are MP3. */
+function canListen(track: MusicTrack): boolean {
+  if (!track.id.startsWith(USER_PREFIX)) return true;
+  const mime = MIME[track.id.split(".").pop()?.toLowerCase() ?? ""];
+  return !mime || document.createElement("audio").canPlayType(mime) !== "";
+}
 
 function minutes(seconds: number): string {
   const total = Math.round(seconds);
@@ -86,15 +96,26 @@ export function MusicPicker({
                   type="button"
                   className="small"
                   aria-label={`${playing === track.id ? "Arrêter" : "Écouter"} ${track.title}`}
+                  disabled={!canListen(track)}
+                  title={canListen(track) ? undefined : "Ce format ne se lit pas ici : la musique reste utilisable dans la vidéo."}
                   onClick={() => listen(track)}
                 >
                   {playing === track.id ? "■" : "▶"}
                 </button>
+                {canListen(track) ? null : (
+                  <span className="muted small"> Écoute impossible dans l'app (format non lu), mais la vidéo l'utilisera.</span>
+                )}
               </li>
             ))}
           </ul>
         </div>
       ))}
+      {chosen === "mine" || chosen.startsWith(USER_PREFIX) ? (
+        <p className="small muted">
+          Musique instrumentale conseillée. Une musique du commerce peut être signalée par YouTube (Content ID) : vérifiez
+          ses droits.
+        </p>
+      ) : null}
     </fieldset>
   );
 }

@@ -123,6 +123,12 @@ assembler:
   # Un identifiant du catalogue assets/music/catalog.json, "mine" (music_path), "none" (aucune) ;
   # vide = music_path s'il existe, sinon aucune musique.
   music_default: ""
+  # Dossier de vos musiques (chemin absolu, ~ accepté ; vide = aucun). Les fichiers (mp3, m4a, wav, flac, ogg ;
+  # sans sous-dossiers, 200 au plus) sont référencés, jamais copiés, et proposés au Montage sous « Ma musique »
+  # (identifiant user:<nom du fichier>, utilisable dans music_default et `assemble --music`). Chaque musique perso
+  # est ramenée à -20 LUFS par un gain fixe (sans compression). Musique instrumentale conseillée ; vérifiez les
+  # droits (Content ID).
+  music_folder: ""
   music_fade_in: 0.5   # secondes
   music_fade_out: 1.5  # secondes, sur la fin de la vidéo
   music_credit: false  # ajoute « Musique : titre – artiste (CC0) » aux crédits et à la légende
@@ -151,6 +157,7 @@ assembler:
     riser_volume: 0.3
     riser_seconds: 1.5
     max_per_video: 8         # [R13] plafond de bruitages par vidéo ; au-delà : riser, impacts des infos essentielles, autres impacts, whooshs
+    folder: ""               # votre dossier de bruitages (absolu, ~ accepté) avec des sous-dossiers whoosh/, impact/, riser/ ; un type avec au moins un son remplace ceux de l'app pour ce type
     whoosh_on: all           # all = à chaque coupe ; beats = seulement quand le temps du récit change (frontières d'événements)
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true

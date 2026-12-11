@@ -30,6 +30,7 @@ export type CostEntry = Schemas["CostEntry"];
 export type MonthlyCosts = Schemas["MonthlyCosts"];
 export type SfxLibrary = Schemas["SfxLibrary"];
 export type SfxSound = Schemas["SfxSoundView"];
+export type FoldersState = Schemas["FoldersView"];
 export type RunResults = Schemas["RunResults"];
 export type PlatformResult = Schemas["PlatformResult"];
 export type ResultsList = Schemas["ResultsList"];

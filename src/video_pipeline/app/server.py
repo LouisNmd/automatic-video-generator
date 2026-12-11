@@ -41,12 +41,22 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .. import __version__
+from .. import __version__, user_folders
 from .. import costs as costing
 from ..config import Settings, check_duration, resource_path
 from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..motion_writer import MAX_HINT_CHARS
-from ..music import MINE, MINE_MOOD, load_catalog, resolve_music, track_path, user_music
+from ..music import (
+    MINE,
+    MINE_MOOD,
+    list_user_music,
+    load_catalog,
+    resolve_music,
+    track_duration,
+    track_path,
+    user_music,
+    user_track,
+)
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..publishing.cover import COVER, export_cover
 from ..publishing.kit import allowed_to_open
@@ -111,6 +121,64 @@ class AppInfo(BaseModel):
 
 class WorkdirRequest(BaseModel):
     path: str
+
+
+class PickFolderRequest(BaseModel):
+    #: Folder where the picker opens (a typed path, ``~`` accepted); None = the home folder.
+    start: str | None = None
+
+
+class FolderStateView(BaseModel):
+    defined: bool = False
+    exists: bool = False
+    count: int = 0
+    message: str = ""
+
+
+class FoldersView(BaseModel):
+    sfx: FolderStateView
+    music: FolderStateView
+
+
+def folders_view(settings: Settings) -> FoldersView:
+    """The state of the two folders of the settings, read now (an external disk may have been unplugged)."""
+    from ..effects import SFX_EXTENSIONS, SFX_KINDS, sfx_folder
+
+    sfx = sfx_folder(settings)
+    sounds = FolderStateView()
+    if sfx is not None:
+        _, problem = user_folders.listing(sfx, ())
+        counts = {kind: len(user_folders.listing(sfx / kind, SFX_EXTENSIONS)[0]) for kind in SFX_KINDS}
+        total = sum(counts.values())
+        if problem:
+            sounds = FolderStateView(defined=True, message=problem)
+        elif total == 0:
+            sounds = FolderStateView(
+                defined=True,
+                exists=True,
+                message="Aucun son trouvé : créez des sous-dossiers whoosh, impact et riser avec vos fichiers.",
+            )
+        else:
+            detail = ", ".join(f"{kind} : {n}" for kind, n in counts.items())
+            sounds = FolderStateView(
+                defined=True, exists=True, count=total, message=f"{total} son(s) trouvé(s) ({detail})."
+            )
+    tracks, note = list_user_music(settings)
+    music = FolderStateView()
+    if settings.assembler.music_folder.strip():
+        if tracks:
+            music = FolderStateView(
+                defined=True, exists=True, count=len(tracks), message=note or f"{len(tracks)} musique(s) trouvée(s)."
+            )
+        else:
+            # An unreadable or missing folder explains itself; a readable but empty one says what it needs.
+            missing = note.startswith(("Dossier", "L'app")) if note else False
+            music = FolderStateView(
+                defined=True,
+                exists=not missing,
+                message=note or "Aucune musique trouvée (formats : mp3, m4a, wav, flac, ogg ; sous-dossiers ignorés).",
+            )
+    return FoldersView(sfx=sounds, music=music)
 
 
 class PickedFolder(BaseModel):
@@ -255,6 +323,8 @@ class MusicView(BaseModel):
     duration: float
     license: str = ""
     listen_url: str
+    #: The user's music of the folder: shown under « Ma musique », without credit.
+    personal: bool = False
 
 
 class ClipSelection(BaseModel):
@@ -653,6 +723,16 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         store.save_config(config)
         use_workdir(path.resolve())
         return _info(ctx)
+
+    @app.post("/api/app/pick-folder", response_model=PickedFolder)
+    def pick_any_folder(body: PickFolderRequest | None = None) -> PickedFolder:
+        """The folder chosen in the system picker (for a setting of the form). 501 without a window."""
+        if ctx.pick_folder is None:
+            raise HTTPException(501, "Sélecteur de dossier indisponible : saisissez le chemin.")
+        typed = (body.start if body else None) or ""
+        folder = user_folders.expand(typed)
+        start = str(folder) if folder is not None and folder.is_absolute() and folder.is_dir() else None
+        return PickedFolder(path=ctx.pick_folder(start))
 
     @app.post("/api/app/workdir/pick", response_model=PickedFolder)
     def pick_workdir() -> PickedFolder:
@@ -1176,6 +1256,17 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     listen_url=f"/api/music/{MINE}/audio",
                 )
             )
+        for own in list_user_music(_settings())[0]:
+            views.append(
+                MusicView(
+                    id=own.id,
+                    title=own.title,
+                    mood=MINE_MOOD,
+                    duration=track_duration(own.path),
+                    listen_url=f"/api/music/{quote(own.id, safe='')}/audio",
+                    personal=True,
+                )
+            )
         return views
 
     @app.get("/api/music/{track_id}/audio")
@@ -1184,11 +1275,19 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         is accepted: no path comes from the request."""
         if track_id == MINE:
             path = user_music(_settings())
+        elif track_id.startswith("user:"):
+            own = user_track(_settings(), track_id)  # the name is compared with the folder's list, never joined
+            path = own.path if own else None
         else:
             path = next((track_path(t) for t in load_catalog() if t.id == track_id), None)
         if path is None:
             raise HTTPException(404, "Musique introuvable.")
         return FileResponse(path)
+
+    @app.get("/api/settings/folders", response_model=FoldersView)
+    def settings_folders() -> FoldersView:
+        """State of the user's folders of sounds and music: defined, found, how many usable files, why not."""
+        return folders_view(_settings())
 
     @app.get("/api/clips/models", response_model=list[ClipModelView])
     def clip_models() -> list[ClipModelView]:

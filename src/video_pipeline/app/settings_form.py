@@ -136,6 +136,17 @@ LABELS: dict[str, tuple[str, str]] = {
         "Musique de fond",
         "Importez-la ci-dessous (dossier de travail). Prenez une musique instrumentale : des paroles gênent la voix.",
     ),
+    "assembler.music_folder": (
+        "Dossier de musiques",
+        "Les musiques de ce dossier apparaissent au Montage sous « Ma musique ». Elles ne sont pas copiées : "
+        "si le dossier est déplacé ou le disque débranché, elles ne sont plus trouvées. "
+        "Musique instrumentale conseillée.",
+    ),
+    "assembler.sfx.folder": (
+        "Dossier de bruitages",
+        "Un sous-dossier par type : whoosh, impact, riser. Pour un type sans fichier, les sons de l'app sont "
+        "utilisés. Les fichiers ne sont pas copiés : si le dossier est déplacé, ils ne sont plus trouvés.",
+    ),
     "assembler.music_volume": (
         "Volume de la musique",
         "La musique baisse sous la voix (voir « Baisse sous la voix »).",

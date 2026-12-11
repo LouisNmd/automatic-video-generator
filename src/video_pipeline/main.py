@@ -116,7 +116,11 @@ def build_parser() -> argparse.ArgumentParser:
     asm = sub.add_parser("assemble", help="Animer les images clés si besoin, puis assembler la vidéo finale")
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
-    asm.add_argument("--music", help="Musique de cette vidéo : un identifiant du catalogue, « mine » ou « none »")
+    asm.add_argument(
+        "--music",
+        help="Musique de cette vidéo : un identifiant du catalogue, « mine », « user:<fichier> » (dossier de musiques) "
+        "ou « none »",
+    )
 
     val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
     val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
