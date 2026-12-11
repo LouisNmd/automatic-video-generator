@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "automatic-video-generator"
-version = "0.5.1"
+version = "0.6.0"
 description = "Pipeline semi-automatique de vidéos faceless - faits historiques insolites"
 readme = "README.md"
 requires-python = ">=3.10"

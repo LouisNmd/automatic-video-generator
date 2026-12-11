@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.6.0 — décembre 2026
 
 - **Graphique des dépenses mois par mois** (#131) : page Coûts, année civile en euros, barres empilées par service, ligne de cible (50 € par défaut), mois dépassant la cible en rouge avec son total écrit, mois en cours en gras, navigation ◀ ▶ entre les années, infobulle (détail par service et écart à la cible). Route `GET /api/costs/monthly`.
 - **Soldes restants sur la page Coûts et alerte avant une action payante** (#125) : bloc « Soldes » (ElevenLabs et WaveSpeedAI réels ; Claude et Gemini estimés d'après le solde saisi sur la console moins les coûts enregistrés depuis ; clé Admin Claude facultative pour les dépenses réelles). Barre « utilisé / limite » et remise à zéro pour ElevenLabs, « ≈ N vidéos restantes » après 3 vidéos payées, erreurs par carte, cache de 5 minutes. Les confirmations payantes affichent un avertissement (jamais bloquant) quand le coût prévu dépasse le solde connu. Nouvelle clé facultative `ANTHROPIC_ADMIN_KEY` (trousseau).
