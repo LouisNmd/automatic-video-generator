@@ -156,6 +156,73 @@ def report(
     )
 
 
+class MonthService(BaseModel):
+    key: str
+    label: str
+    eur: float
+    usd: float
+
+
+class MonthTotal(BaseModel):
+    #: ``YYYY-MM``.
+    month: str
+    total_eur: float
+    total_usd: float
+    #: Services of the month in the order of :data:`SERVICE_LABELS` (unknown ones after, by key); empty without spend.
+    by_service: list[MonthService]
+
+
+class MonthlyCosts(BaseModel):
+    year: int
+    #: Years that have recorded spending, oldest first (the current year is always there).
+    years_available: list[int]
+    #: The monthly budget (``pricing.monthly_budget_eur``).
+    target_eur: float
+    usd_to_eur: float
+    #: Always the 12 months of the year, January to December.
+    months: list[MonthTotal]
+
+
+def monthly(workdir: Path, settings: Settings, year: int | None = None, today: date | None = None) -> MonthlyCosts:
+    """Spend per month and service over a calendar year (local time, like « month in progress »; no network).
+
+    The current exchange rate is applied to the whole history, as everywhere on the Coûts page. A year without
+    spending gives 12 empty months, never an error.
+    """
+    today = today or date.today()
+    year = today.year if year is None else year
+    rate = settings.pricing.usd_to_eur
+    per: dict[tuple[int, int], dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for entry in all_entries(workdir):
+        day = _day(entry.at)
+        if day is not None:
+            per[(day.year, day.month)][entry.service] += entry.usd
+    years = sorted({y for (y, _), spend in per.items() if any(spend.values())} | {today.year})
+    order = list(SERVICE_LABELS)
+    months: list[MonthTotal] = []
+    for month in range(1, 13):
+        spend = per.get((year, month), {})
+        keys = sorted(
+            (k for k, v in spend.items() if v), key=lambda k: (order.index(k) if k in order else len(order), k)
+        )
+        months.append(
+            MonthTotal(
+                month=f"{year}-{month:02d}",
+                total_usd=round(sum(spend[k] for k in keys), 4),
+                total_eur=round(sum(spend[k] for k in keys) * rate, 4),
+                by_service=[
+                    MonthService(
+                        key=k, label=SERVICE_LABELS.get(k, k), usd=round(spend[k], 4), eur=round(spend[k] * rate, 4)
+                    )
+                    for k in keys
+                ],
+            )
+        )
+    return MonthlyCosts(
+        year=year, years_available=years, target_eur=settings.pricing.monthly_budget_eur, usd_to_eur=rate, months=months
+    )
+
+
 def to_csv(entries: list[CostEntry], rate: float) -> str:
     """Calls as CSV (semicolon-separated, decimal comma: opens directly in a French Numbers/Excel)."""
     buffer = io.StringIO()

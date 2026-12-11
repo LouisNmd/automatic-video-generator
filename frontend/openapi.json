@@ -1727,6 +1727,104 @@
         "title": "MetricName",
         "type": "object"
       },
+      "MonthService": {
+        "properties": {
+          "eur": {
+            "title": "Eur",
+            "type": "number"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "eur",
+          "usd"
+        ],
+        "title": "MonthService",
+        "type": "object"
+      },
+      "MonthTotal": {
+        "properties": {
+          "by_service": {
+            "items": {
+              "$ref": "#/components/schemas/MonthService"
+            },
+            "title": "By Service",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "total_eur": {
+            "title": "Total Eur",
+            "type": "number"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "total_eur",
+          "total_usd",
+          "by_service"
+        ],
+        "title": "MonthTotal",
+        "type": "object"
+      },
+      "MonthlyCosts": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthTotal"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "target_eur": {
+            "title": "Target Eur",
+            "type": "number"
+          },
+          "usd_to_eur": {
+            "title": "Usd To Eur",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "years_available": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years Available",
+            "type": "array"
+          }
+        },
+        "required": [
+          "year",
+          "years_available",
+          "target_eur",
+          "usd_to_eur",
+          "months"
+        ],
+        "title": "MonthlyCosts",
+        "type": "object"
+      },
       "MotionRequest": {
         "description": "Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are.",
         "properties": {
@@ -4900,6 +4998,53 @@
           }
         },
         "summary": "Costs Csv"
+      }
+    },
+    "/api/costs/monthly": {
+      "get": {
+        "description": "Spend per month and service over a calendar year, in euros (local files only, no network).",
+        "operationId": "costs_monthly_api_costs_monthly_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyCosts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Costs Monthly"
       }
     },
     "/api/health": {

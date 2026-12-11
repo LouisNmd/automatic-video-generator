@@ -68,7 +68,7 @@ from ..validation import (
 )
 from . import balances_api, editing, stats_api, store
 from . import keys as keystore
-from .costs_report import CostsReport, report, to_csv
+from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
 from .health import Check, installation_report
 from .jobs import JobRegistry, JobView, RunBusyError, worker_env
 from .publication import PublishKit, preview
@@ -1435,6 +1435,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         step: str | None = None,
     ) -> CostsReport:
         return report(require_workdir(), _settings(), start=start, end=end, run=run, service=service, step=step)
+
+    @app.get("/api/costs/monthly", response_model=MonthlyCosts)
+    def costs_monthly(year: int | None = None) -> MonthlyCosts:
+        """Spend per month and service over a calendar year, in euros (local files only, no network)."""
+        return monthly(require_workdir(), _settings(), year)
 
     @app.get("/api/costs.csv", response_class=PlainTextResponse)
     def costs_csv(
