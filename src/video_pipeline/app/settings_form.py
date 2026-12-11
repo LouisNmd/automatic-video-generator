@@ -153,6 +153,10 @@ LABELS: dict[str, tuple[str, str]] = {
         "Habillage sonore",
         "Whoosh sur les coupes, impact sur le mot clé, montée avant le retournement.",
     ),
+    "assembler.sfx.whoosh_on": (
+        "Whoosh",
+        "Seules les frontières du récit (changement de temps) peuvent porter le son : elles structurent la mémoire.",
+    ),
     "assembler.sfx.whoosh_volume": ("Volume du whoosh", "La voix doit toujours rester devant."),
     "assembler.sfx.impact_volume": ("Volume de l'impact", ""),
     "assembler.sfx.riser_volume": ("Volume de la montée", ""),
@@ -180,6 +184,7 @@ LABELS: dict[str, tuple[str, str]] = {
 }
 
 
+WHOOSH_LABELS = {"all": "À chaque coupe", "beats": "Seulement quand le temps du récit change"}
 PROVIDER_LABELS = {"wavespeed": "WaveSpeedAI", "sandai": "Sand AI"}
 
 
@@ -276,7 +281,11 @@ def build_form(current: Settings) -> SettingsForm:
         hidden=list(HIDDEN),
         values=form_values(current),
         defaults=form_values(Settings()),
-        choices={"clips.provider": PROVIDER_LABELS, "clips.model": _model_choices(current)},
+        choices={
+            "clips.provider": PROVIDER_LABELS,
+            "clips.model": _model_choices(current),
+            "assembler.sfx.whoosh_on": WHOOSH_LABELS,
+        },
         show_when=SHOW_WHEN,
         pinned=PINNED,
     )

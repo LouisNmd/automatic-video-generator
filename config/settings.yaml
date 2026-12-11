@@ -137,6 +137,7 @@ assembler:
     impact_volume: 0.5
     riser_volume: 0.3
     riser_seconds: 1.5
+    whoosh_on: all           # all = à chaque coupe ; beats = seulement quand le temps du récit change (frontières d'événements)
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true
     threshold: 0.05
