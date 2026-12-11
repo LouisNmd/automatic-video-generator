@@ -72,6 +72,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Balances
+         * @description The balances (cached for five minutes; ``refresh`` reads again). Free: nothing is recorded as a cost.
+         */
+        get: operations["get_balances_api_balances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/balances/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Balance */
+        put: operations["put_balance_api_balances__service__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clipboard": {
         parameters: {
             query?: never;
@@ -1229,6 +1266,83 @@ export interface components {
              */
             warnings: string[];
         };
+        /** BalanceInput */
+        BalanceInput: {
+            /** At */
+            at?: string | null;
+            /** Usd */
+            usd: number;
+        };
+        /** BalanceView */
+        BalanceView: {
+            /**
+             * Can Enter
+             * @default false
+             */
+            can_enter: boolean;
+            /**
+             * Console Url
+             * @default
+             */
+            console_url: string;
+            /** Entered At */
+            entered_at?: string | null;
+            /** Entered Usd */
+            entered_usd?: number | null;
+            /** Eur */
+            eur?: number | null;
+            /** Label */
+            label: string;
+            /** Limit */
+            limit?: number | null;
+            /**
+             * Measured At
+             * @default
+             */
+            measured_at: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Reset At */
+            reset_at?: string | null;
+            /** Service */
+            service: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "real" | "estimated";
+            /** Status */
+            status: string;
+            /**
+             * Unit
+             * @default usd
+             * @enum {string}
+             */
+            unit: "characters" | "usd";
+            /** Used */
+            used?: number | null;
+            /** Value */
+            value?: number | null;
+            /** Videos Left */
+            videos_left?: number | null;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /** BalancesView */
+        BalancesView: {
+            /**
+             * Admin Key Set
+             * @default false
+             */
+            admin_key_set: boolean;
+            /** Balances */
+            balances: components["schemas"]["BalanceView"][];
+            /** Usd To Eur */
+            usd_to_eur: number;
+        };
         /**
          * Candidate
          * @description A recent video of the channel that might be the one of the run.
@@ -1929,6 +2043,8 @@ export interface components {
              * @default 0
              */
             usd_low: number;
+            /** Warnings */
+            warnings?: string[];
         };
         /** PlanItem */
         PlanItem: {
@@ -2975,6 +3091,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickedFolder"];
+                };
+            };
+        };
+    };
+    get_balances_api_balances_get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalancesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_balance_api_balances__service__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BalanceInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalancesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

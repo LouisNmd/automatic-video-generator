@@ -182,6 +182,213 @@
         "title": "AssemblyView",
         "type": "object"
       },
+      "BalanceInput": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "usd": {
+            "minimum": 0.0,
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "usd"
+        ],
+        "title": "BalanceInput",
+        "type": "object"
+      },
+      "BalanceView": {
+        "properties": {
+          "can_enter": {
+            "default": false,
+            "title": "Can Enter",
+            "type": "boolean"
+          },
+          "console_url": {
+            "default": "",
+            "title": "Console Url",
+            "type": "string"
+          },
+          "entered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered At"
+          },
+          "entered_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered Usd"
+          },
+          "eur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eur"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "measured_at": {
+            "default": "",
+            "title": "Measured At",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "reset_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reset At"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "real",
+              "estimated"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "default": "usd",
+            "enum": [
+              "characters",
+              "usd"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "videos_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Videos Left"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "service",
+          "label",
+          "source",
+          "status"
+        ],
+        "title": "BalanceView",
+        "type": "object"
+      },
+      "BalancesView": {
+        "properties": {
+          "admin_key_set": {
+            "default": false,
+            "title": "Admin Key Set",
+            "type": "boolean"
+          },
+          "balances": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceView"
+            },
+            "title": "Balances",
+            "type": "array"
+          },
+          "usd_to_eur": {
+            "title": "Usd To Eur",
+            "type": "number"
+          }
+        },
+        "required": [
+          "balances",
+          "usd_to_eur"
+        ],
+        "title": "BalancesView",
+        "type": "object"
+      },
       "Candidate": {
         "description": "A recent video of the channel that might be the one of the run.",
         "properties": {
@@ -1851,6 +2058,13 @@
             "default": 0.0,
             "title": "Usd Low",
             "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -4371,6 +4585,96 @@
           }
         },
         "summary": "Pick Workdir"
+      }
+    },
+    "/api/balances": {
+      "get": {
+        "description": "The balances (cached for five minutes; ``refresh`` reads again). Free: nothing is recorded as a cost.",
+        "operationId": "get_balances_api_balances_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalancesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Balances"
+      }
+    },
+    "/api/balances/{service}": {
+      "put": {
+        "operationId": "put_balance_api_balances__service__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "title": "Service",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BalanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalancesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Balance"
       }
     },
     "/api/clipboard": {

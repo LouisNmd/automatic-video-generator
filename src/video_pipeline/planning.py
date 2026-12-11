@@ -50,6 +50,8 @@ class Plan(BaseModel):
     usd_high: float = 0.0
     #: Warnings to show with the confirmation (whole voice take, upper bound…).
     notes: list[str] = Field(default_factory=list)
+    #: Low-balance warnings (#125): the known balance of a provider is under the planned cost. Never blocking.
+    warnings: list[str] = Field(default_factory=list)
 
     @computed_field  # type: ignore[prop-decorator]
     @property

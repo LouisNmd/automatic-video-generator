@@ -66,7 +66,7 @@ from ..validation import (
     stage_states,
     validate_stage,
 )
-from . import editing, stats_api, store
+from . import balances_api, editing, stats_api, store
 from . import keys as keystore
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
 from .health import Check, installation_report
@@ -634,6 +634,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return Settings()
 
     stats_api.register(app, lambda run: _run(run), output_dir)
+    balance_book = balances_api.BalanceBook(_settings, current_workdir)
+    balances_api.register(app, balance_book, _settings)
 
     @app.get("/api/runs", response_model=list[RunSummary])
     def runs() -> list[RunSummary]:
@@ -692,6 +694,10 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(409, str(e)) from e
 
     def _needs_confirmation(plan: Plan) -> JSONResponse:
+        # Low-balance alert (#125): from the cache, or one short read; no balance known = no alert, never an error.
+        settings = _settings()
+        needed = set(balances_api.plan_services(plan, settings))
+        plan.warnings = balances_api.low_balance_warnings(plan, settings, balance_book.for_plan(needed))
         return JSONResponse(
             {"detail": "Action payante : confirmez le coût estimé.", "plan": plan.model_dump(mode="json")},
             status_code=409,

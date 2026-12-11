@@ -284,3 +284,8 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; vertical-align: middle; }
 .chart-tooltip { border: 1px solid #ccc; border-radius: 6px; padding: 0.25rem 0.5rem; margin: 0.25rem 0; }
 .chart-tooltip ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.balance-cards { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.5rem; }
+.balance-card { flex: 1 1 14rem; border: 1px solid #ccc; border-radius: 6px; padding: 0.5rem 0.75rem; }
+.balance-card h4 { margin: 0 0 0.25rem; }
+.balance-card progress { width: 100%; }
+.balance-form { margin-top: 0.5rem; }
