@@ -1943,6 +1943,46 @@
         "title": "PublishedMark",
         "type": "object"
       },
+      "QualityWarningView": {
+        "description": "One warning of the « Qualité » panel (#120): never blocking, with the row of the registry that sources it.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "url": {
+            "default": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "rule",
+          "message"
+        ],
+        "title": "QualityWarningView",
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "force": {
@@ -2372,6 +2412,13 @@
               "$ref": "#/components/schemas/PublicationSummary"
             },
             "title": "Published",
+            "type": "array"
+          },
+          "quality": {
+            "items": {
+              "$ref": "#/components/schemas/QualityWarningView"
+            },
+            "title": "Quality",
             "type": "array"
           },
           "reading_warnings": {

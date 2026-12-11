@@ -23,6 +23,7 @@ from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
+from ..quality import SOURCES_URL, QualityWarning, collect
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
 from ..script_models import Script
@@ -192,6 +193,17 @@ class ReviewView(BaseModel):
     outdated: bool = False
 
 
+class QualityWarningView(BaseModel):
+    """One warning of the « Qualité » panel (#120): never blocking, with the row of the registry that sources it."""
+
+    stage: str
+    rule: str
+    message: str
+    scene: int | None = None
+    #: The registry page (``docs/attention-sources.md``), opened in the browser.
+    url: str = SOURCES_URL
+
+
 class RunDetail(BaseModel):
     id: str
     topic: str = ""
@@ -234,6 +246,8 @@ class RunDetail(BaseModel):
     essentials: list[EssentialView] = Field(default_factory=list)
     #: The last reading of the script as a viewer; None before any reading (older runs, reading switched off).
     review: ReviewView | None = None
+    #: The warnings of every existing check, by stage (#120). Never blocking: the person decides.
+    quality: list[QualityWarningView] = Field(default_factory=list)
     #: "elevenlabs" or "edge-tts" (fallback): the engine really used.
     voice_engine: str | None = None
     voice: Media | None = None
@@ -575,8 +589,53 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     if settings.clips.enabled and timings:
         with contextlib.suppress(ValueError):
             detail.clips_estimate = clips_estimate(run_dir, settings)
+    try:
+        detail.quality = _quality(run_dir, settings, detail, script, timeline)
+    except Exception as e:  # the panel must never stop the page from opening
+        problems.append(f"panneau Qualité non calculé : {e}")
     detail.problems = problems
     return detail
+
+
+def _quality(
+    run_dir: Path, settings: Settings, detail: RunDetail, raw: dict[str, Any], timeline: dict[str, Any]
+) -> list[QualityWarningView]:
+    """The « Qualité » panel (#120): what the existing checks say, nothing new, nothing blocking."""
+    from ..effects import AssemblyOptions, build_effects
+    from ..music import resolve_music
+
+    try:
+        script: Script | None = load_script(raw) if raw else None
+    except ValueError:
+        script = None
+    effect_warnings: list[str] = []
+    music_warning: str | None = None
+    if timeline.get("scenes"):
+        options = AssemblyOptions.load(run_dir)
+        music_warning = resolve_music(settings, options.music).warning
+        essential = {
+            i
+            for item in raw.get("essentials") or []
+            if isinstance(item, dict)
+            for i in item.get("scenes") or []
+            if isinstance(i, int)
+        }
+        scenes = [s for s in raw.get("scenes") or [] if isinstance(s, dict)]
+        effect_warnings = build_effects(
+            settings, Timeline.model_validate(timeline), scenes, options, essential
+        ).warnings
+    hook = detail.scenes[0].clip.warning if detail.scenes else None
+    found: list[QualityWarning] = collect(
+        settings,
+        script,
+        detail.review.issues if detail.review else [],
+        detail.reading_warnings,
+        hook,
+        effect_warnings,
+        music_warning,
+        review_outdated=bool(detail.review and detail.review.outdated),
+    )
+    return [QualityWarningView(stage=w.stage, rule=w.rule, message=w.message, scene=w.scene) for w in found]
 
 
 def _kind(image: Path | None, entry: dict[str, Any]) -> str:

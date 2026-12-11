@@ -20,6 +20,7 @@ import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/E
 import { JobPanel } from "../components/JobPanel";
 import { PublishKit } from "../components/PublishKit";
 import { ResultsBlock } from "../components/ResultsBlock";
+import { QualityPanel } from "../components/QualityPanel";
 import { STAGE_STATUS_TEXT, Stepper } from "../components/Stepper";
 import { StepBadges } from "../components/StepBadges";
 import { STEP_LABELS, formatDate, formatUsd } from "../format";
@@ -735,6 +736,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                 </button>
               ) : null}
             </div>
+            <QualityPanel warnings={detail.quality ?? []} stage={current} />
           </div>
         ) : null}
         <details className="advanced">

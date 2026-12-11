@@ -1,0 +1,97 @@
+"""The « Qualité » panel (ticket #120): the warnings of the existing checks, grouped by stage of the stepper.
+
+The app is a validation cockpit: it signals, the person decides. Nothing here blocks « Valider et continuer ». Each
+warning carries the reference (``R3``…) of its row in ``docs/attention-sources.md`` so that the person can read where
+the rule comes from. This module only *collects* what the checks already say; it adds no rule of its own, and it
+calls no network (the checks it reuses are the pure ones, and the review is read from ``review.json``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .config import Settings
+from .script_models import Script
+
+#: The page of the registry that every warning points to (GitHub renders the table; a row has no anchor).
+SOURCES_URL = "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+
+#: Review issue kinds → the rule they check. Everything about the hook is R2 (open question), what misleads is R11.
+_REVIEW_RULES: dict[str, str] = {
+    "hook_payoff": "R2",
+    "hook_question": "R2",
+    "hook_silent": "R1",
+    "hook_untrue": "R11",
+    "misleading": "R11",
+}
+
+
+@dataclass(frozen=True)
+class QualityWarning:
+    """One warning of one check, for one stage."""
+
+    stage: str
+    #: Row of ``docs/attention-sources.md`` (``R3``…).
+    rule: str
+    message: str
+    #: Scene (0-based) it is about, when it is about one.
+    scene: int | None = None
+
+
+def script_warnings(script: Script) -> list[QualityWarning]:
+    """Peak-end (R3), key words on the essentials (R4) and a story that answers itself (R2) in the written script."""
+    from .rhythm import (  # lazy: rhythm → script_models
+        emphasis_problems,
+        essential_emphasis_problems,
+        peak_end_problems,
+        sequel_problems,
+    )
+
+    found: list[QualityWarning] = []
+    for rule, problems in (
+        ("R3", peak_end_problems(script)),
+        ("R4", emphasis_problems(script) + essential_emphasis_problems(script)),
+        ("R2", sequel_problems(script)),
+    ):
+        found += [QualityWarning("script", rule, problem) for problem in problems]
+    return found
+
+
+def collect(
+    settings: Settings,
+    script: Script | None,
+    review_issues: list[Any],
+    reading_warnings: list[str],
+    hook_clip_warning: str | None,
+    effect_warnings: list[str],
+    music_warning: str | None,
+    review_outdated: bool = False,
+) -> list[QualityWarning]:
+    """Every warning of the run, in the order of the stepper. A check without its data gives nothing.
+
+    ``review_issues``: items with ``scene``, ``kind``, ``kind_label``, ``explanation`` (the review of the script as a
+    viewer, #109/#100); an outdated review (a spoken text changed since) says nothing about the script as it is now.
+    """
+    found: list[QualityWarning] = []
+    if script is not None:
+        found += script_warnings(script)
+    if not review_outdated:
+        for issue in review_issues:
+            rule = _REVIEW_RULES.get(issue.kind, "R5")
+            found.append(QualityWarning("script", rule, f"{issue.kind_label} : {issue.explanation}", issue.scene))
+    found += [QualityWarning("voice", "R7", message) for message in reading_warnings]
+    if hook_clip_warning:
+        found.append(QualityWarning("clips", "R1", hook_clip_warning, 0))
+    for message in effect_warnings:
+        found.append(QualityWarning("assemble", _effect_rule(message), message))
+    if music_warning:
+        found.append(QualityWarning("assemble", "R10", music_warning))
+    return found
+
+
+def _effect_rule(message: str) -> str:
+    """Flashes limited for photosensitivity (R15), the hook left without flash (R1), else key words (R4)."""
+    if message.startswith("pas de flash en scène 0"):
+        return "R1"
+    return "R15" if "flash" in message else "R4"
