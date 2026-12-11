@@ -1008,6 +1008,11 @@ export interface components {
             sfx_default: boolean;
             /** Turn Scene */
             turn_scene?: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** CastPatch */
         CastPatch: {

@@ -153,6 +153,14 @@
               }
             ],
             "title": "Turn Scene"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "title": "AssemblyView",

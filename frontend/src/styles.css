@@ -257,6 +257,7 @@ textarea.invalid { border-color: var(--err); }
 .fix-claim { display: flex; gap: 0.4rem; margin: 0.25rem 0; }
 
 mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
+.warning { color: var(--warn, #8a5a00); }
 .assembly-effects { margin-bottom: 1rem; }
 .music-picker { border: 0; padding: 0; margin: 0.6rem 0; }
 .music-picker h5 { margin: 0.5rem 0 0.2rem; }
