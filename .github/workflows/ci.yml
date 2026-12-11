@@ -36,11 +36,16 @@ jobs:
       - name: Démo du montage (rendu sans API)
         run: python scripts/demo_edit.py demo.mp4
 
+      - name: Écoute des variantes de bruitages
+        run: python scripts/prepare_sfx.py --preview variantes.wav
+
       - name: Publier la démo
         uses: actions/upload-artifact@v4
         with:
           name: demo-montage
-          path: demo.mp4
+          path: |
+            demo.mp4
+            variantes.wav
           retention-days: 14
 
   frontend:

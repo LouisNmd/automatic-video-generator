@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .clips import ClipsIndex
 from .config import Settings
-from .effects import AssemblyOptions
+from .effects import AssemblyOptions, sfx_signature
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
@@ -223,7 +223,9 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
 def _edit_choices(run_dir: Path, settings: Settings) -> str:
     """What the edit of the final video depends on besides the images and the voice (hashed)."""
     options = AssemblyOptions.load(run_dir)
-    return _digest("edit", options.model_dump(), settings.assembler.model_dump(), settings.captions.model_dump())
+    return _digest(
+        "edit", options.model_dump(), settings.assembler.model_dump(), settings.captions.model_dump(), sfx_signature()
+    )
 
 
 def _scenes_modified(scenes: list[int]) -> str:

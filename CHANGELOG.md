@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Bruitages à variantes, prêts pour de vrais enregistrements CC0** (#93) : les sons sont rangés par type (`assets/sfx/whoosh/`, `impact/`, `riser/`), plusieurs variantes alternent dans une même vidéo (déterministe, jamais deux fois de suite), et chaque son est placé d'après sa durée réelle et l'instant de son « coup » (le whoosh sur la coupe, le riser qui culmine sur le retournement). `assets/sfx/sources.json` et `LICENSES.md` tracent la source et la licence de chaque fichier ; `scripts/prepare_sfx.py` prépare les originaux (découpe, fondus, mono 44,1 kHz, niveau commun) et écrit un fichier d'écoute des variantes. Un dossier `<données>/assets/sfx/<type>/` remplace toutes les variantes de l'app. **Les vrais enregistrements ne sont pas encore ajoutés** : les sons synthétiques servent de repli, la liste des fichiers à télécharger est dans `assets/sfx/A_TELECHARGER.md`.
+
 ## 0.5.1 — décembre 2026
 
 - **Caméra du montage sans demi-tour ni à-coup** (#89) : dans une scène, le zoom va toujours dans le même sens (il avance pour `in`, `left`, `right` et sans Ken Burns, il recule pour `out`) et ne varie jamais de plus de `assembler.max_zoom_step` (0,6 %) par image. Le punch-in devient un cadrage plus serré gardé toute la scène ; le mot clé pousse la caméra en avant et la poussée reste (sur une scène qui recule, le recul fait une pause) ; le Ken Burns démarre en douceur ; les zooms des clips et des scènes sans Ken Burns passent par un canevas 2× (plus de tremblement). Les réglages `punch_in.frames` et `impact.frames_in/frames_out` disparaissent (`impact.frames` les remplace) : un `settings.yaml` ancien reste valide.

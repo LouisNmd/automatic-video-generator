@@ -1,12 +1,12 @@
-"""Synthesise the three sounds of the sound design with FFmpeg (``assets/sfx/*.wav``, mono, 44.1 kHz).
+"""Synthesise the fallback sounds of the sound design with FFmpeg (``assets/sfx/<type>/synth_01.wav``).
 
-No third-party sound bank, so no licence question: the sounds are made of noise and sine waves, and the same
-command always gives the same files. Run it again after changing a recipe::
+These are only the stand-ins used while no real CC0 recording has been added (ticket #93, see
+``scripts/prepare_sfx.py`` and ``assets/sfx/A_TELECHARGER.md``). No third-party sound bank, so no licence question: the
+sounds are made of noise and sine waves, and the same command always gives the same files::
 
     python scripts/make_sfx.py
 
-The files are committed (a few tens of kilobytes). A file of the same name in ``<data>/assets/sfx/`` replaces the
-one of the app.
+The files are committed (a few tens of kilobytes). Files in ``<data>/assets/sfx/<type>/`` replace the ones of the app.
 """
 
 from __future__ import annotations
@@ -94,14 +94,16 @@ def main() -> int:
         cmd = ["ffmpeg", "-v", "error", "-y"]
         for source in inputs:
             cmd += ["-f", "lavfi", "-i", source]
-        cmd += ["-filter_complex", graph, "-map", "[out]", "-ar", "44100", "-ac", "1", str(OUT / f"{name}.wav")]
+        target = OUT / name / "synth_01.wav"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        cmd += ["-filter_complex", graph, "-map", "[out]", "-ar", "44100", "-ac", "1", str(target)]
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0:
             print(f"{name} : échec de ffmpeg\n{result.stderr}", file=sys.stderr)
             return 1
-        if not normalise(OUT / f"{name}.wav"):
+        if not normalise(target):
             return 1
-        print(f"{name}.wav écrit ({(OUT / f'{name}.wav').stat().st_size // 1024} Ko)")
+        print(f"{name}/synth_01.wav écrit ({target.stat().st_size // 1024} Ko)")
     return 0
 
 
