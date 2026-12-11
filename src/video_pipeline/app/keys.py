@@ -56,6 +56,13 @@ KEYS: tuple[KeySpec, ...] = (
         "Clips animés MAGI-2 (fournisseur par défaut ; la clé ne marche qu'après une première recharge)",
         "https://wavespeed.ai/accesskey",
     ),
+    KeySpec(
+        "ANTHROPIC_ADMIN_KEY",
+        "Claude : clé Admin (facultative)",
+        "Facultatif : lit vos dépenses réelles pour estimer le solde Claude (lecture seule). Il faut une organisation "
+        "Console : un compte individuel ne peut pas créer de clé Admin.",
+        "https://platform.claude.com/settings/admin-keys",
+    ),
     KeySpec("SAND_API_KEY", "Sand AI", "Clips animés MAGI-2 (autre fournisseur)", "https://platform.sand.ai/"),
 )
 KEY_NAMES = tuple(spec.name for spec in KEYS)

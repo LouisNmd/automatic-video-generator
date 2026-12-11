@@ -65,6 +65,11 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
           <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
             <h3>{request.title}</h3>
             {request.warning ? <p className="warn">{request.warning}</p> : null}
+            {(plan.warnings ?? []).map((text) => (
+              <p key={text} className="warn" role="alert">
+                {text}
+              </p>
+            ))}
             {(plan.items ?? []).length ? (
               <table className="totals">
                 <tbody>

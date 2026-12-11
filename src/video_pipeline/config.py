@@ -499,6 +499,8 @@ class Settings(BaseModel):
 
     # From environment (read when Settings() is instantiated)
     anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
+    #: Optional Admin key (``sk-ant-admin…``), only to read the real spend (balances, #125).
+    anthropic_admin_key: str = _env("ANTHROPIC_ADMIN_KEY")
     elevenlabs_api_key: str = _env("ELEVENLABS_API_KEY")
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
@@ -514,6 +516,7 @@ class Settings(BaseModel):
 #: environment only, never from or to a settings file. The app keeps them in the macOS keychain.
 SECRET_FIELDS = (
     "anthropic_api_key",
+    "anthropic_admin_key",
     "elevenlabs_api_key",
     "gemini_api_key",
     "sand_api_key",
