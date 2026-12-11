@@ -7,12 +7,20 @@ from pydantic import BaseModel, Field
 
 from .config import Settings
 from .llm import LLMClient
+from .script_models import Emotion
 
 
 class Theme(BaseModel):
     title: str = Field(description="Titre court et accrocheur.")
     hook: str = Field(description="Phrase d'accroche d'une ligne.")
     angle: str = Field(description="L'angle surprenant, en une phrase.")
+    emotion: Emotion = Field(
+        default="surprise",
+        description=(
+            "L'émotion que cette histoire peut provoquer : awe (émerveillement), surprise ou tension. "
+            "Jamais l'indignation : pas de sujet d'actualité ou politique traité pour mettre en colère."
+        ),
+    )
     estimated_seconds: int = Field(
         default=0,
         description=(
@@ -48,7 +56,12 @@ class ThemeSuggester:
             "Tu es un expert en anecdotes historiques surprenantes et virales. "
             "Tu proposes des idées de thèmes pour des vidéos courtes faceless (TikTok / Shorts / Reels) en français. "
             "Chaque thème doit être insolite, bien documenté (pas de légende présentée comme un fait) "
-            "et avoir un fort potentiel de hook."
+            "et avoir un fort potentiel de hook. "
+            "Le public est adolescent et adulte : aucun thème ni ton visant les jeunes enfants "
+            "(comptines, histoires pour petits, personnages pour enfants). "
+            "Pour chaque thème, indique l'émotion qu'il peut provoquer "
+            "(émerveillement, surprise ou tension) : pas de colère fabriquée, pas de sujet d'actualité ou politique "
+            "traité pour indigner."
         )
 
     def _user_prompt(self, count: int, seed: str | None) -> str:

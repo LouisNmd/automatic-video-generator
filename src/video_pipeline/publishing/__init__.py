@@ -1,27 +1,13 @@
-"""Publishing to YouTube Shorts, TikTok and Instagram Reels."""
+"""Assisted publishing: the texts, the reminders and the marks of a video that Louis posts by hand.
+
+There is no upload by API (YouTube locks videos sent by an unverified project to private, TikTok refuses apps for
+personal use, Instagram needs a professional account): the app prepares everything, opens the platform's page and
+Louis sends the video himself. Nothing here ever contacts a platform.
+"""
 
 from __future__ import annotations
 
-from typing import Any, Protocol
-
-from ..config import Settings
 from .base import PostContent
-from .instagram import InstagramPublisher
-from .tiktok import TikTokPublisher
-from .youtube import YouTubePublisher
+from .kit import PLATFORM_LABELS, PLATFORMS
 
-PLATFORMS = ("youtube", "tiktok", "instagram")
-
-
-class Publisher(Protocol):
-    name: str
-
-    def publish(self, content: PostContent) -> dict[str, str]: ...
-
-
-def get_publisher(name: str, settings: Settings) -> Any:
-    publishers = {"youtube": YouTubePublisher, "tiktok": TikTokPublisher, "instagram": InstagramPublisher}
-    return publishers[name](settings)
-
-
-__all__ = ["PLATFORMS", "PostContent", "Publisher", "get_publisher"]
+__all__ = ["PLATFORMS", "PLATFORM_LABELS", "PostContent"]

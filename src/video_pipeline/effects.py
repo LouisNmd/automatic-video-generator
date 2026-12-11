@@ -125,6 +125,36 @@ def scene_starts(durations: list[float]) -> list[float]:
     return starts
 
 
+#: Photosensitivity safety (WCAG 2.3.1): never more than this many flashes in any one second of the video.
+MAX_FLASHES_PER_SECOND = 3
+
+
+def limit_flashes(flash_scenes: list[int], starts: list[float]) -> tuple[list[int], list[str]]:
+    """The flash scenes kept so that no window of one second holds more than :data:`MAX_FLASHES_PER_SECOND` flashes.
+
+    The first flashes of a window are kept and the extra ones removed (so a run of very short scenes keeps its
+    first three). A flash happens at the start of its scene: only ``starts`` matter, so neither the duration of the
+    video nor a cut moves. Returns the kept scenes and a French warning when some were removed.
+    """
+    wanted = sorted({i for i in flash_scenes if 0 <= i < len(starts)}, key=lambda i: starts[i])
+    kept: list[int] = []
+    removed: list[int] = []
+    for index in wanted:
+        recent = [i for i in kept if starts[index] - starts[i] <= 1.0]
+        if len(recent) >= MAX_FLASHES_PER_SECOND:
+            removed.append(index)
+        else:
+            kept.append(index)
+    if not removed:
+        return sorted(kept), []
+    names = ", ".join(str(i + 1) for i in sorted(removed))
+    plural = len(removed) > 1
+    return sorted(kept), [
+        f"flash retiré{'s' if plural else ''} en scène{'s' if plural else ''} {names} : "
+        f"pas plus de {MAX_FLASHES_PER_SECOND} flashs par seconde (sécurité pour les personnes photosensibles)"
+    ]
+
+
 def sfx_enabled(settings: Settings, options: AssemblyOptions | None) -> bool:
     if options is not None and options.sfx is not None:
         return options.sfx
@@ -222,6 +252,14 @@ def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[in
     return found, warnings
 
 
+def _beat_changes(scenes: list[dict[str, Any]], index: int) -> bool:
+    """Whether scene ``index`` opens a new beat (event boundary); no beat counts as a change."""
+    if index >= len(scenes):
+        return True
+    before, now = scenes[index - 1].get("beat"), scenes[index].get("beat")
+    return not before or not now or before != now
+
+
 def build_effects(
     settings: Settings,
     timeline: Timeline,
@@ -245,9 +283,13 @@ def build_effects(
     for index, word_index in key.items():
         frame = round((words[word_index].start - starts[index]) * cfg.fps)
         effects.scenes[index].impact_frame = max(0, frame)
-    for index in options.flash_scenes:
-        if 0 <= index < count:
-            effects.scenes[index].flash = True
+    if 0 in options.flash_scenes:
+        # The opening has no fade-in, not even a white one: the first image must be readable at once (#110).
+        effects.warnings.append("pas de flash en scène 0 : la première image doit être lisible tout de suite")
+    flashes, flash_warnings = limit_flashes([i for i in options.flash_scenes if 0 < i < count], starts)
+    effects.warnings += flash_warnings
+    for index in flashes:
+        effects.scenes[index].flash = True
 
     if not sfx_enabled(settings, options):
         return effects
@@ -283,6 +325,8 @@ def build_effects(
 
     essential = essential_scenes or set()
     for index in range(1, count):
+        if cfg.sfx.whoosh_on == "beats" and not _beat_changes(scenes, index):
+            continue
         collect(4, starts[index], "whoosh", index - 1)
     impacts = [(2 if index in essential else 3, words[word_index].start) for index, word_index in key.items()]
     impacts += [(3, starts[index]) for index in range(count) if effects.scenes[index].flash]

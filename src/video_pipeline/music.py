@@ -8,6 +8,9 @@ Where the music comes from, in order:
    else no music: what the app did before the catalogue existed);
 3. an unknown ``id`` (a track that was removed) gives step 2 with a warning, never an error.
 
+The catalogue is instrumental only (``vocals`` is required and ``true`` is refused): lyrics hurt verbal
+memory and comprehension, and our videos rely on the voice (#107).
+
 Nothing here touches the duration of a video: the music is mixed under the voice and never sets the length.
 """
 
@@ -48,7 +51,9 @@ class MusicTrack(BaseModel):
     processing: str = ""
     #: Where the music starts in the file (skips a long intro), in seconds.
     start_seconds: float = 0.0
-    instrumental: bool = True
+    #: Whether the track has sung words. Required (an entry without it is left out): lyrics compete with the
+    #: voice-over (ticket #107), so a track with ``vocals: true`` is never offered.
+    vocals: bool
 
 
 @dataclass(frozen=True)
@@ -77,7 +82,12 @@ def load_catalog() -> list[MusicTrack]:
         except ValidationError as error:
             logger.warning(f"Musique ignorée (entrée du catalogue illisible) : {error.errors()[0]['msg']}")
             continue
-        if track_path(track).is_file():
+        if track.vocals:
+            logger.warning(
+                f"Musique « {track.id} » ignorée : elle a des paroles. Seules les musiques instrumentales "
+                "sont acceptées (des paroles chantées gênent la compréhension de la voix)."
+            )
+        elif track_path(track).is_file():
             tracks.append(track)
         else:
             logger.warning(f"Musique « {track.id} » ignorée : fichier {track.file} introuvable dans assets/music")
