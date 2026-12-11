@@ -23,13 +23,18 @@ from .llm import LLMClient
 from .motion_writer import write_json_atomic
 from .script_models import spoken_words
 
-IssueKind = Literal["who", "missing_link", "unknown_word", "hook_payoff", "other"]
+IssueKind = Literal[
+    "who", "missing_link", "unknown_word", "hook_payoff", "hook_question", "hook_silent", "hook_untrue", "other"
+]
 
 KIND_LABELS: dict[str, str] = {
     "who": "personne floue",
     "missing_link": "lien manquant",
     "unknown_word": "mot inconnu",
     "hook_payoff": "chute ou accroche",
+    "hook_question": "accroche : pas une seule question",
+    "hook_silent": "accroche incompréhensible sans le son",
+    "hook_untrue": "accroche inexacte",
     "other": "autre",
 }
 
@@ -40,11 +45,48 @@ class ReviewIssue(BaseModel):
         description=(
             "who : on ne sait pas de qui on parle ; missing_link : un lien de cause ou de suite manque ; "
             "unknown_word : un mot que le grand public ne connaît pas n'est pas expliqué ; "
-            "hook_payoff : l'accroche ou la chute ne se rattache pas au récit ; other : tout autre flou."
+            "hook_payoff : l'accroche ou la chute ne se rattache pas au récit ; "
+            "hook_question : l'accroche n'ouvre pas UNE seule question (aucune, plusieurs, ou elle y répond déjà) ; "
+            "hook_silent : l'accroche ne se comprend pas lue seule, sans le son ; "
+            "hook_untrue : l'accroche dit autre chose que ce que le récit raconte ; other : tout autre flou."
         )
     )
     explanation: str = Field(description="Ce qu'un spectateur ne comprend pas, en une phrase.")
     suggestion: str = Field(description="Ce qu'il faudrait dire pour que ce soit clair, en une phrase.")
+
+
+class HookCheck(BaseModel):
+    """One yes/no question about the hook, with what is wrong and what to say instead when the answer is no."""
+
+    ok: bool = Field(description="true si la réponse à la question est oui.")
+    problem: str = Field(default="", description="Si non : ce qui ne va pas, en une phrase. Sinon vide.")
+    suggestion: str = Field(default="", description="Si non : ce qu'il faudrait dire à la place. Sinon vide.")
+
+
+class HookReading(BaseModel):
+    """The scroll test of the hook (the first sentence of scene 0), answered in the same reading (ticket #109)."""
+
+    single_question: HookCheck = Field(
+        description="L'accroche ouvre-t-elle UNE seule question à laquelle elle ne répond pas elle-même ?"
+    )
+    without_sound: HookCheck = Field(
+        description=(
+            "Lue seule, comme un sous-titre sans le son, l'accroche se comprend-elle (sans s'appuyer sur le ton "
+            "de la voix ni sur une image) ?"
+        )
+    )
+    true_as_said: HookCheck = Field(
+        description=(
+            "Le récit qui suit confirme-t-il l'accroche telle qu'elle est dite (rien d'exagéré ni de contredit) ?"
+        )
+    )
+
+
+HOOK_KINDS: dict[str, str] = {
+    "single_question": "hook_question",
+    "without_sound": "hook_silent",
+    "true_as_said": "hook_untrue",
+}
 
 
 class Review(BaseModel):
@@ -53,6 +95,13 @@ class Review(BaseModel):
     )
     issues: list[ReviewIssue] = Field(description="Les vrais problèmes de compréhension. Liste vide si tout est clair.")
     clear: bool = Field(description="true si un spectateur comprend l'histoire sans effort.")
+    hook: HookReading | None = Field(
+        default=None,
+        description=(
+            "Le test de l'accroche (première phrase de la scène 0) : une seule question, compréhensible sans le "
+            "son, vraie telle qu'elle est dite."
+        ),
+    )
     missed_essentials: list[int] = Field(
         default_factory=list,
         description=(
@@ -108,10 +157,39 @@ SYSTEM = (
     "l'accroche ou qui conclut sans que le récit l'ait raconté. N'invente pas de problème : le style, le rythme et "
     "l'exactitude des faits ne sont pas ton sujet. Pour chaque problème, donne la scène, ce qui n'est pas compris "
     "et ce qu'il faudrait dire.\n\n"
+    "Test de l'accroche (première phrase de la scène 0), à remplir dans `hook` : sur un fil défilant, le "
+    "spectateur décide en quelques secondes, souvent sans le son. Réponds oui ou non, honnêtement : "
+    "1) l'accroche ouvre-t-elle UNE seule question, sans y répondre ? (aucune question, deux questions, ou une "
+    "réponse donnée tout de suite : non) ; 2) lue seule, comme un sous-titre, se comprend-elle sans le ton de la "
+    "voix ni image ? ; 3) le récit qui suit la confirme-t-il telle qu'elle est dite, sans exagération ni "
+    "contradiction ? Tu ne vérifies pas les faits eux-mêmes : seulement l'accord entre l'accroche et le récit.\n\n"
     "Réponds d'abord au résumé de l'histoire telle que tu l'as comprise, puis aux problèmes. Si une liste "
     "d'informations est fournie après les scènes, elle vient du plan de l'auteur : tu ne l'avais pas. Indique "
     "seulement celles que tu n'avais PAS comprises en n'écoutant que la voix."
 )
+
+
+def hook_issues(review: Review) -> None:
+    """Turn a « no » of the hook test into an issue of scene 0 (like any other point of the reading).
+
+    The answer of the reader is kept as it is in ``review.hook``; an issue of the same kind that the reader already
+    listed is not repeated.
+    """
+    if review.hook is None:
+        return
+    already = {issue.kind for issue in review.issues if issue.scene == 0}
+    for field, kind in HOOK_KINDS.items():
+        check: HookCheck = getattr(review.hook, field)
+        if check.ok or kind in already:
+            continue
+        review.issues.append(
+            ReviewIssue(
+                scene=0,
+                kind=kind,  # type: ignore[arg-type]
+                explanation=check.problem.strip() or KIND_LABELS[kind],
+                suggestion=check.suggestion.strip() or "Réécris l'accroche.",
+            )
+        )
 
 
 class ScriptReviewer:
@@ -144,6 +222,7 @@ class ScriptReviewer:
         count = len(scenes)
         review.issues = [issue for issue in review.issues if 0 <= issue.scene < count]
         review.missed_essentials = sorted({i for i in review.missed_essentials if 0 <= i < len(essentials)})
+        hook_issues(review)
         review.clear = review.clear and not review.issues and not review.missed_essentials
         return review
 

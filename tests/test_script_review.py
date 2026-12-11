@@ -407,3 +407,72 @@ def test_the_settings_form_knows_the_new_section() -> None:
 
     assert "review" in settings_form.SECTIONS
     assert {"review.enabled", "review.model", "review.auto_rewrite"} <= set(settings_form.LABELS)
+
+
+# ------------------------------------------------------------------ the scroll test of the hook (#109)
+
+
+def _hook(**problems: str) -> Any:
+    from video_pipeline.script_review import HookCheck, HookReading
+
+    def check(name: str) -> HookCheck:
+        if name in problems:
+            return HookCheck(ok=False, problem=problems[name], suggestion=f"Dire mieux ({name}).")
+        return HookCheck(ok=True)
+
+    return HookReading(
+        single_question=check("single_question"),
+        without_sound=check("without_sound"),
+        true_as_said=check("true_as_said"),
+    )
+
+
+def test_each_negative_answer_of_the_hook_test_becomes_an_issue_of_scene_0() -> None:
+    review = Review(
+        summary="s",
+        issues=[],
+        clear=True,
+        hook=_hook(single_question="Deux questions.", without_sound="Dépend du ton.", true_as_said="Exagéré."),
+    )
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert {i.kind for i in result.issues} == {"hook_question", "hook_silent", "hook_untrue"}
+    assert all(i.scene == 0 for i in result.issues)
+    by_kind = {i.kind: i for i in result.issues}
+    assert by_kind["hook_question"].explanation == "Deux questions."
+    assert by_kind["hook_untrue"].suggestion == "Dire mieux (true_as_said)."
+    assert result.clear is False, "a failed hook test is a finding like any other"
+    assert result.hook is not None and not result.hook.single_question.ok, "the answers are kept"
+
+
+def test_a_good_hook_adds_no_issue_and_an_old_reading_without_hook_still_loads() -> None:
+    good = Review(summary="s", issues=[], clear=True, hook=_hook())
+    assert ScriptReviewer(Settings(), SpyLLM(good)).review(_generated()).issues == []  # type: ignore[arg-type]
+    old = Review.model_validate({"summary": "s", "issues": [], "clear": True})
+    assert old.hook is None
+    assert ScriptReviewer(Settings(), SpyLLM(old)).review(_generated()).clear is True  # type: ignore[arg-type]
+
+
+def test_an_issue_the_reader_already_listed_is_not_repeated() -> None:
+    listed = ReviewIssue(scene=0, kind="hook_silent", explanation="Déjà dit.", suggestion="s")
+    review = Review(summary="s", issues=[listed], clear=False, hook=_hook(without_sound="Dépend du ton."))
+    result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
+    assert [i.kind for i in result.issues] == ["hook_silent"] and result.issues[0].explanation == "Déjà dit."
+
+
+def test_the_hook_test_is_in_the_same_call_and_in_the_schema() -> None:
+    from video_pipeline.script_review import SYSTEM
+
+    llm = SpyLLM()
+    ScriptReviewer(Settings(), llm).review(_generated())  # type: ignore[arg-type]
+    assert len(llm.calls) == 1, "no extra call: the questions are part of the existing reading"
+    assert "UNE seule question" in SYSTEM and "sous-titre" in SYSTEM
+    assert "hook" in Review.model_json_schema()["properties"]
+
+
+def test_a_failed_hook_test_triggers_the_targeted_rewrite(tmp_path: Path) -> None:
+    bad = Review(summary="s", issues=[], clear=True, hook=_hook(single_question="Aucune question."))
+    rewritten = _generated()
+    rewritten["scenes"][0]["text"] = "Un roi pose sa plume. Pourquoi renonce-t-il à tout ?"
+    llm = WritingLLM([_script(), Script.model_validate(rewritten)], [bad, CLEAR])
+    _generate(tmp_path, llm)
+    assert llm.calls == ["script", "review", "rewrite", "review"]
