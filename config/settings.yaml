@@ -5,12 +5,13 @@ project:
   language: "fr"
   # Durée habituelle d'une vidéo. Une vidéo peut avoir la sienne (20 à 90 s, 40 s d'écart au plus) : champ « Durée
   # visée » de Nouvelle vidéo, `--duration 50-70` en CLI ; son nombre de scènes suit alors sa durée (3 à 4 s par scène).
-  target_duration_seconds: [35, 50]
+  target_duration_seconds: [35, 50]  # [R8, hypothèse]
   # Nombre de scènes des vidéos qui n'ont pas leur propre durée (une image toutes les ~3 s).
   scene_count: [10, 16]
   words_per_second: 2.9  # débit de la voix (à 1.1x), pour estimer la durée d'un script
-  max_scene_words: 18    # une scène = une ou deux phrases courtes
-  max_hook_words: 12     # le hook doit passer en ~3 s
+  # Sources des règles d'attention : docs/attention-sources.md (aucun chiffre d'attention sans source).
+  max_scene_words: 18    # une scène = une ou deux phrases courtes [R8, hypothèse : aucune étude trouvée]
+  max_hook_words: 12     # le hook doit passer en ~3 s [R1, niveau C]
   aspect_ratio: "9:16"
 
 llm:
@@ -104,7 +105,7 @@ assembler:
   ken_burns: true
   ken_burns_zoom: 0.18
   music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
-  music_volume: 0.15  # niveau avant la baisse sous la voix (ducking ci-dessous) : la voix reste intelligible
+  music_volume: 0.15  # [R10] niveau avant la baisse sous la voix (ducking ci-dessous) : la voix reste intelligible
   # Musique des vidéos qui n'en choisissent pas (choix par vidéo : étape Montage, ou `assemble --music`).
   # Un identifiant du catalogue assets/music/catalog.json, "mine" (music_path), "none" (aucune) ;
   # vide = music_path s'il existe, sinon aucune musique.
@@ -130,7 +131,7 @@ assembler:
     frames: 12               # au moins ; plus si max_zoom_step l'exige
   flash:                     # flash blanc, choisi par vidéo à l'étape Montage (assembly.json)
     frames: 4
-  sfx:                       # whoosh aux coupes, impact sur le mot clé, riser avant le retournement
+  sfx:                       # [R9] whoosh aux coupes, impact sur le mot clé, riser avant le retournement
     enabled: true            # assets/sfx/<type>/*.wav (variantes), remplaçables dans <données>/assets/sfx/<type>/
     whoosh_volume: 0.35
     impact_volume: 0.5
