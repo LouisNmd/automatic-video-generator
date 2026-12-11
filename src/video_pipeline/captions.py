@@ -85,14 +85,31 @@ def build_ass(
             # The first word of a group "pops" in.
             if i == 0:
                 text = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" + text
-            events.append(f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}")
+            event = f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}"
+            _check_event(event)
+            events.append(event)
     return _header(config, size) + "\n".join(events) + "\n"
+
+
+def _check_event(event: str) -> None:
+    """Refuse an event line holding a control character.
+
+    An ASS tag such as ``\\r`` written in a non-raw Python string becomes a carriage return: it cuts the
+    ``Dialogue:`` line in two, libass shows the dangling ``{`` and drops the rest of the line (ticket #92).
+    """
+    bad = sorted({f"U+{ord(c):04X}" for c in event if ord(c) < 32 or ord(c) == 127})
+    if bad:
+        raise ValueError(
+            f"Sous-titres : caractère de contrôle ({', '.join(bad)}) dans une ligne ASS : {event[:80]!r}. "
+            "Une balise ASS (\\r, \\c, \\t…) a sans doute été écrite dans une chaîne Python non brute."
+        )
 
 
 def _clean(word: str) -> str:
     text = word.strip().rstrip(_STRIPPED).upper()
-    # "{", "}" and "\" have a meaning in ASS: drop them from spoken text.
-    return text.replace("\\", "").replace("{", "").replace("}", "")
+    # "{", "}" and "\" have a meaning in ASS: drop them from spoken text, with any control character.
+    text = text.replace("\\", "").replace("{", "").replace("}", "")
+    return "".join(c for c in text if ord(c) >= 32 and ord(c) != 127)
 
 
 def _word(word: str, config: CaptionsConfig, *, current: bool, key: bool) -> str:
@@ -103,7 +120,7 @@ def _word(word: str, config: CaptionsConfig, *, current: bool, key: bool) -> str
     pop = rf"{{\c{config.emphasis_color}\fscx{scale - 25}\fscy{scale - 25}\t(0,90,\fscx{scale}\fscy{scale})}}"
     # Before it is spoken it already shows its colour at the normal size; spoken, it grows with a small pop.
     if current:
-        return f"{pop}{_clean(word)}{{\r}}"
+        return rf"{pop}{_clean(word)}{{\r}}"
     return rf"{{\c{config.emphasis_color}}}{_clean(word)}{{\r}}"
 
 

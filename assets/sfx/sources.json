@@ -1,0 +1,38 @@
+[
+  {
+    "file": "whoosh/synth_01.wav",
+    "kind": "whoosh",
+    "title": "whoosh synthétique",
+    "source": "scripts/make_sfx.py",
+    "url": "",
+    "license": "synthèse du dépôt",
+    "downloaded": null,
+    "processing": "bruit rose filtré en balayage ; normalisé à -1 dB (scripts/make_sfx.py)",
+    "duration": 0.51,
+    "peak_seconds": 0.25
+  },
+  {
+    "file": "impact/synth_01.wav",
+    "kind": "impact",
+    "title": "impact synthétique",
+    "source": "scripts/make_sfx.py",
+    "url": "",
+    "license": "synthèse du dépôt",
+    "downloaded": null,
+    "processing": "sinus grave descendant et clic de bruit ; normalisé à -1 dB (scripts/make_sfx.py)",
+    "duration": 0.45,
+    "peak_seconds": 0.0
+  },
+  {
+    "file": "riser/synth_01.wav",
+    "kind": "riser",
+    "title": "riser synthétique",
+    "source": "scripts/make_sfx.py",
+    "url": "",
+    "license": "synthèse du dépôt",
+    "downloaded": null,
+    "processing": "sinus montant et bruit qui gonfle ; normalisé à -1 dB (scripts/make_sfx.py)",
+    "duration": 1.5,
+    "peak_seconds": 1.5
+  }
+]

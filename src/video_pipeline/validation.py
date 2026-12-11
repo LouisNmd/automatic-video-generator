@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .clips import ClipsIndex
 from .config import Settings
-from .effects import AssemblyOptions
+from .effects import AssemblyOptions, sfx_signature
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .music import resolve_music
 from .run_state import STAGES, RunState, Validation
@@ -228,7 +228,12 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     music = resolve_music(settings, options.music)
     music_file = (music.id, music.path.stat().st_size if music.path and music.path.exists() else 0)
     return _digest(
-        "edit", options.model_dump(), settings.assembler.model_dump(), settings.captions.model_dump(), music_file
+        "edit",
+        options.model_dump(),
+        settings.assembler.model_dump(),
+        settings.captions.model_dump(),
+        sfx_signature(),
+        music_file,
     )
 
 
