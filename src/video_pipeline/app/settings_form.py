@@ -49,6 +49,11 @@ LABELS: dict[str, tuple[str, str]] = {
     "project.words_per_second": ("Mots par seconde", "Sert à estimer la durée d'un script avant la voix."),
     "project.max_scene_words": ("Mots maximum par scène", ""),
     "project.max_hook_words": ("Mots maximum de l'accroche", "L'accroche doit tenir en 3 secondes."),
+    "project.pacing": (
+        "Rythme des scènes",
+        "« regular » : scènes de longueur proche (défaut). « varied » (test) : scènes courtes dans la montée, une plus "
+        "longue avant la chute. Un clip dure au moins la durée minimale : une scène plus courte coûte autant.",
+    ),
     "project.aspect_ratio": ("Format", "9:16 pour la vidéo verticale."),
     "llm.model": ("Modèle des scripts", ""),
     "llm.suggest_model": ("Modèle des suggestions", ""),

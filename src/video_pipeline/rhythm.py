@@ -187,3 +187,29 @@ def essential_emphasis_problems(script: Script) -> list[str]:
                 f"dit (scènes {where}) : mets `emphasis` sur son mot (le chiffre, le nom ou l'issue)"
             )
     return problems
+
+
+#: In ``varied`` pacing, the scene before the payoff must have at least this many more words than the average
+#: scene of the stakes (a plain « longer » that a script can really show).
+VARIED_MIN_GAP_WORDS = 2
+
+
+def pacing_problems(script: Script, pacing: str) -> list[str]:
+    """What a ``varied`` script must fix (nothing for ``regular``): short stakes, a longer scene before the payoff."""
+    from .script_models import spoken_words  # lazy: this module is imported by script_models' callers
+
+    if pacing != "varied":
+        return []
+    lengths = [len(spoken_words(scene.text)) for scene in script.scenes]
+    stakes = [n for scene, n in zip(script.scenes, lengths, strict=True) if scene.beat == "stakes"]
+    payoff = next((i for i, scene in enumerate(script.scenes) if scene.beat == "payoff"), None)
+    if not stakes or payoff is None or payoff < 1:
+        return []
+    mean = sum(stakes) / len(stakes)
+    if lengths[payoff - 1] < mean + VARIED_MIN_GAP_WORDS:
+        return [
+            f"rythme varié : la scène {payoff - 1} (juste avant la chute) fait {lengths[payoff - 1]} mots ; "
+            f"elle doit être plus longue que la moyenne de la montée de stakes ({mean:.0f} mots) d'au moins "
+            f"{VARIED_MIN_GAP_WORDS} mots"
+        ]
+    return []

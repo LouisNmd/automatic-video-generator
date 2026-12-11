@@ -11,6 +11,7 @@ project:
   words_per_second: 2.9  # débit de la voix (à 1.1x), pour estimer la durée d'un script
   # Sources des règles d'attention : docs/attention-sources.md (aucun chiffre d'attention sans source).
   max_scene_words: 18    # une scène = une ou deux phrases courtes [R8, hypothèse : aucune étude trouvée]
+  pacing: regular        # [R14, hypothèse] regular | varied (test) : scènes courtes dans la montée de stakes, une plus longue avant la chute
   max_hook_words: 12     # le hook doit passer en ~3 s [R1, niveau C]
   aspect_ratio: "9:16"
 

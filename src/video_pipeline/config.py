@@ -165,6 +165,9 @@ class ProjectConfig(BaseModel):
     #: The hook (first scene) must land in about 3 seconds.
     max_hook_words: int = 12
     aspect_ratio: str = "9:16"
+    #: ``regular``: scenes of similar length; ``varied``: shorter scenes in the stakes, a longer one just before the
+    #: payoff (a test, #116: the lengths of neighbouring shots of popular films are correlated, no optimum is known).
+    pacing: Literal["regular", "varied"] = "regular"
 
 
 class LLMConfig(BaseModel):
