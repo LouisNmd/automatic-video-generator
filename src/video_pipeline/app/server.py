@@ -42,13 +42,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import __version__
 from .. import costs as costing
 from ..config import Settings, check_duration, resource_path
-from ..effects import AssemblyOptions
+from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import MINE, MINE_MOOD, load_catalog, resolve_music, track_path, user_music
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
-from ..run_state import CLIPS_DIR, check_brief
+from ..run_state import CLIPS_DIR, TIMELINE, check_brief
 from ..run_state import settings_of_run as rs_settings
+from ..timeline import Timeline
 from ..utils import probe_duration
 from ..validation import (
     LABELS,
@@ -226,6 +227,8 @@ class AssemblyView(BaseModel):
     #: The first scene of the turn: the one proposed for the flash.
     turn_scene: int | None = None
     scenes: int = 0
+    #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
+    warnings: list[str] = []
 
 
 class AssemblyChoice(BaseModel):
@@ -1003,6 +1006,14 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
+    def _assembly_warnings(run_dir: Path, options: AssemblyOptions) -> list[str]:
+        """What the edit would change of the flash choice, from the real timings (none before the voice exists)."""
+        try:
+            timeline = Timeline.load(run_dir / TIMELINE)
+        except (OSError, ValueError):
+            return []
+        return limit_flashes(options.flash_scenes, scene_starts([scene.duration for scene in timeline.scenes]))[1]
+
     def _assembly_view(run_dir: Path) -> AssemblyView:
         options = AssemblyOptions.load(run_dir)
         try:
@@ -1011,6 +1022,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             scenes = []
         turn = next((i for i, s in enumerate(scenes) if isinstance(s, dict) and s.get("beat") == "turn"), None)
         return AssemblyView(
+            warnings=_assembly_warnings(run_dir, options),
             flash_scenes=options.flash_scenes,
             sfx=options.sfx,
             sfx_default=_settings().assembler.sfx.enabled,

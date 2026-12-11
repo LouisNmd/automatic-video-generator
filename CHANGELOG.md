@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Jamais plus de 3 flashs par seconde** (#101) : à l'assemblage, les flashs blancs en trop dans une fenêtre d'une seconde (scènes très courtes toutes cochées) sont retirés, les premiers sont gardés, avec un avertissement en français affiché à l'étape Montage (WCAG 2.3.1). La durée et les coupes ne bougent pas.
 - **Musiques libres de droits au choix** (#94) : catalogue de musiques CC0 dans `assets/music/` (`catalog.json`, `LICENSES.md`, `scripts/prepare_music.py`), choix par vidéo à l'étape Montage (liste par ambiance, écoute ▶, « Aucune musique »), `video-gen assemble --music`, réglage `assembler.music_default`, « Ma musique » (`assembler.music_path`) dans la liste. Fondus d'entrée et de sortie, début de lecture `start_seconds`, mention facultative `assembler.music_credit`. Le choix fait partie de l'empreinte de l'étape Montage. **Le catalogue est livré vide** : les morceaux sont à télécharger à la main (`assets/music/A_TELECHARGER.md`).
 - **Sous-titres : plus de « { » collé au mot clé** (#92) : la balise ASS `\r` (retour au style) du mot clé prononcé était écrite dans une chaîne Python non brute, donc devenait un retour chariot qui coupait la ligne `Dialogue:`. Corrigé ; `build_ass` refuse désormais toute ligne d'événement contenant un caractère de contrôle (message en français), et les caractères de contrôle du texte lu sont retirés. `captions.ass` est reconstruit à chaque montage : relancez simplement le montage d'une vidéo existante pour la corriger (gratuit).
 
