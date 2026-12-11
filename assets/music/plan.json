@@ -1,0 +1,54 @@
+[
+  {
+    "id": "washed-up",
+    "title": "Washed Up",
+    "artist": "HoliznaCC0",
+    "mood": "Mystère",
+    "url": "https://freemusicarchive.org/music/holiznacc0/",
+    "original": "washed-up.mp3",
+    "start_seconds": 0,
+    "max_seconds": 150,
+    "license": "CC0-1.0",
+    "license_verified": false,
+    "note": "Album « Ocean Memory (lo-fi chill) », 3:54. Humeur proposée à confirmer à l'écoute."
+  },
+  {
+    "id": "one-night-in-france",
+    "title": "One Night In France",
+    "artist": "HoliznaCC0",
+    "mood": "Mystère",
+    "url": "https://freemusicarchive.org/music/holiznacc0/",
+    "original": "one-night-in-france.mp3",
+    "start_seconds": 0,
+    "max_seconds": 150,
+    "license": "CC0-1.0",
+    "license_verified": false,
+    "note": "Album « Public Domain Lofi », 3:14 (l'album est annoncé comme domaine public). Humeur à confirmer."
+  },
+  {
+    "id": "roof-tops",
+    "title": "Roof Tops",
+    "artist": "HoliznaCC0",
+    "mood": "Léger et curieux",
+    "url": "https://freemusicarchive.org/music/holiznacc0/",
+    "original": "roof-tops.mp3",
+    "start_seconds": 0,
+    "max_seconds": 150,
+    "license": "CC0-1.0",
+    "license_verified": false,
+    "note": "Album « Summer Air (lo-fi) », 3:34. Humeur à confirmer."
+  },
+  {
+    "id": "only-human",
+    "title": "ONLY HUMAN",
+    "artist": "HoliznaCC0",
+    "mood": "Tension",
+    "url": "https://freemusicarchive.org/music/holiznacc0/",
+    "original": "only-human.mp3",
+    "start_seconds": 0,
+    "max_seconds": 150,
+    "license": "CC0-1.0",
+    "license_verified": false,
+    "note": "Album « Phonk Aura Farming ». Vérifier qu'il n'y a pas de voix (musique instrumentale seulement)."
+  }
+]

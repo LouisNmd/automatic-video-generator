@@ -331,6 +331,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Music
+         * @description The shipped CC0 tracks (grouped by mood in the front) and, when the file exists, « Ma musique ».
+         */
+        get: operations["list_music_api_music_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/{track_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music Audio
+         * @description Listen to a track (read-only, Range supported by ``FileResponse``). Only a catalogue id or ``mine``
+         *     is accepted: no path comes from the request.
+         */
+        get: operations["music_audio_api_music__track_id__audio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/new": {
         parameters: {
             query?: never;
@@ -917,6 +958,8 @@ export interface components {
              * @default []
              */
             flash_scenes: number[];
+            /** Music */
+            music?: string | null;
             /** Sfx */
             sfx?: boolean | null;
         };
@@ -930,6 +973,13 @@ export interface components {
              * @default []
              */
             flash_scenes: number[];
+            /** Music */
+            music?: string | null;
+            /**
+             * Music Default
+             * @default none
+             */
+            music_default: string;
             /**
              * Scenes
              * @default 0
@@ -1359,6 +1409,32 @@ export interface components {
             confirmed: boolean;
             /** Hint */
             hint?: string | null;
+        };
+        /**
+         * MusicView
+         * @description One track of the music list (no file path: the app plays it through ``listen_url``).
+         */
+        MusicView: {
+            /**
+             * Artist
+             * @default
+             */
+            artist: string;
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: string;
+            /**
+             * License
+             * @default
+             */
+            license: string;
+            /** Listen Url */
+            listen_url: string;
+            /** Mood */
+            mood: string;
+            /** Title */
+            title: string;
         };
         /** NewVideo */
         NewVideo: {
@@ -2697,6 +2773,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyState"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_music_api_music_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicView"][];
+                };
+            };
+        };
+    };
+    music_audio_api_music__track_id__audio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

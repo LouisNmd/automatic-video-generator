@@ -116,7 +116,20 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.ken_burns": ("Effet Ken Burns", ""),
     "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
     "assembler.music_path": ("Musique de fond", "Importez-la ci-dessous (dossier de travail)."),
-    "assembler.music_volume": ("Volume de la musique", ""),
+    "assembler.music_volume": (
+        "Volume de la musique",
+        "La musique baisse sous la voix (voir « Baisse sous la voix »).",
+    ),
+    "assembler.music_default": (
+        "Musique par défaut",
+        "Identifiant d'une musique du catalogue, « mine » (votre musique), « none » (aucune) ou vide.",
+    ),
+    "assembler.music_fade_in": ("Fondu d'entrée de la musique (s)", ""),
+    "assembler.music_fade_out": ("Fondu de sortie de la musique (s)", "Sur les dernières secondes de la vidéo."),
+    "assembler.music_credit": (
+        "Citer la musique dans la légende",
+        "Facultatif : la licence CC0 n'exige aucune mention.",
+    ),
     "assembler.voice_volume": ("Volume de la voix", ""),
     "assembler.fps": ("Images par seconde", ""),
     "assembler.resolution": ("Résolution", "1080x1920."),

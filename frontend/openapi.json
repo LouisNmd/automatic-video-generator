@@ -113,6 +113,17 @@
             "title": "Flash Scenes",
             "type": "array"
           },
+          "music": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music"
+          },
           "sfx": {
             "anyOf": [
               {
@@ -138,6 +149,22 @@
             },
             "title": "Flash Scenes",
             "type": "array"
+          },
+          "music": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music"
+          },
+          "music_default": {
+            "default": "none",
+            "title": "Music Default",
+            "type": "string"
           },
           "scenes": {
             "default": 0,
@@ -1196,6 +1223,50 @@
           }
         },
         "title": "MotionRequest",
+        "type": "object"
+      },
+      "MusicView": {
+        "description": "One track of the music list (no file path: the app plays it through ``listen_url``).",
+        "properties": {
+          "artist": {
+            "default": "",
+            "title": "Artist",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "license": {
+            "default": "",
+            "title": "License",
+            "type": "string"
+          },
+          "listen_url": {
+            "title": "Listen Url",
+            "type": "string"
+          },
+          "mood": {
+            "title": "Mood",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "mood",
+          "duration",
+          "listen_url"
+        ],
+        "title": "MusicView",
         "type": "object"
       },
       "NewVideo": {
@@ -4191,6 +4262,67 @@
           }
         },
         "summary": "Set Key"
+      }
+    },
+    "/api/music": {
+      "get": {
+        "description": "The shipped CC0 tracks (grouped by mood in the front) and, when the file exists, « Ma musique ».",
+        "operationId": "list_music_api_music_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MusicView"
+                  },
+                  "title": "Response List Music Api Music Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Music"
+      }
+    },
+    "/api/music/{track_id}/audio": {
+      "get": {
+        "description": "Listen to a track (read-only, Range supported by ``FileResponse``). Only a catalogue id or ``mine``\nis accepted: no path comes from the request.",
+        "operationId": "music_audio_api_music__track_id__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Music Audio"
       }
     },
     "/api/plan/new": {

@@ -44,10 +44,12 @@ from .. import costs as costing
 from ..config import Settings, check_duration, resource_path
 from ..effects import AssemblyOptions
 from ..motion_writer import MAX_HINT_CHARS
+from ..music import MINE, MINE_MOOD, load_catalog, resolve_music, track_path, user_music
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, check_brief
 from ..run_state import settings_of_run as rs_settings
+from ..utils import probe_duration
 from ..validation import (
     LABELS,
     MANUAL_START,
@@ -217,6 +219,10 @@ class AssemblyView(BaseModel):
     #: Sound design for this video; None = the global setting (``sfx_default``).
     sfx: bool | None = None
     sfx_default: bool = True
+    #: Music of this video: None = the default one, ``"none"`` = none, else a catalogue id or ``"mine"``.
+    music: str | None = None
+    #: What plays when this video does not choose (``"none"`` or a track id), to highlight it in the list.
+    music_default: str = "none"
     #: The first scene of the turn: the one proposed for the flash.
     turn_scene: int | None = None
     scenes: int = 0
@@ -225,6 +231,20 @@ class AssemblyView(BaseModel):
 class AssemblyChoice(BaseModel):
     flash_scenes: list[int] = []
     sfx: bool | None = None
+    #: Absent = the music choice is left as it is.
+    music: str | None = None
+
+
+class MusicView(BaseModel):
+    """One track of the music list (no file path: the app plays it through ``listen_url``)."""
+
+    id: str
+    title: str
+    artist: str = ""
+    mood: str
+    duration: float
+    license: str = ""
+    listen_url: str
 
 
 class ClipSelection(BaseModel):
@@ -994,6 +1014,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             flash_scenes=options.flash_scenes,
             sfx=options.sfx,
             sfx_default=_settings().assembler.sfx.enabled,
+            music=options.music,
+            music_default=resolve_music(_settings(), None).id,
             turn_scene=turn,
             scenes=len(scenes),
         )
@@ -1016,13 +1038,55 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(
                 422, f"Scène(s) inconnue(s) pour le flash : {', '.join(map(str, unknown))} (la vidéo en a {count})."
             )
-        options = AssemblyOptions(flash_scenes=sorted(set(body.flash_scenes)), sfx=body.sfx)
         try:
             with run_lock(run_dir, "assembly"):
+                # Read under the lock: a field the request does not mention keeps its value.
+                music = body.music if "music" in body.model_fields_set else AssemblyOptions.load(run_dir).music
+                options = AssemblyOptions(flash_scenes=sorted(set(body.flash_scenes)), sfx=body.sfx, music=music)
                 options.save(run_dir)
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
         return _assembly_view(run_dir)
+
+    @app.get("/api/music", response_model=list[MusicView])
+    def list_music() -> list[MusicView]:
+        """The shipped CC0 tracks (grouped by mood in the front) and, when the file exists, « Ma musique »."""
+        views = [
+            MusicView(
+                id=t.id,
+                title=t.title,
+                artist=t.artist,
+                mood=t.mood,
+                duration=t.duration,
+                license=t.license,
+                listen_url=f"/api/music/{t.id}/audio",
+            )
+            for t in load_catalog()
+        ]
+        mine = user_music(_settings())
+        if mine is not None:
+            views.append(
+                MusicView(
+                    id=MINE,
+                    title="Ma musique",
+                    mood=MINE_MOOD,
+                    duration=round(probe_duration(mine), 1),
+                    listen_url=f"/api/music/{MINE}/audio",
+                )
+            )
+        return views
+
+    @app.get("/api/music/{track_id}/audio")
+    def music_audio(track_id: str) -> FileResponse:
+        """Listen to a track (read-only, Range supported by ``FileResponse``). Only a catalogue id or ``mine``
+        is accepted: no path comes from the request."""
+        if track_id == MINE:
+            path = user_music(_settings())
+        else:
+            path = next((track_path(t) for t in load_catalog() if t.id == track_id), None)
+        if path is None:
+            raise HTTPException(404, "Musique introuvable.")
+        return FileResponse(path)
 
     @app.get("/api/clips/models", response_model=list[ClipModelView])
     def clip_models() -> list[ClipModelView]:

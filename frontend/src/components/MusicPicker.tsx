@@ -1,0 +1,97 @@
+import { useEffect, useRef, useState } from "react";
+import { api, type Schemas } from "../api/client";
+
+export type MusicTrack = Schemas["MusicView"];
+
+const NONE = "none";
+
+function minutes(seconds: number): string {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** Tracks grouped by mood, in the order the server sends them (the user's own music is last). */
+function byMood(tracks: MusicTrack[]): [string, MusicTrack[]][] {
+  const groups = new Map<string, MusicTrack[]>();
+  for (const track of tracks) groups.set(track.mood, [...(groups.get(track.mood) ?? []), track]);
+  return [...groups.entries()];
+}
+
+/**
+ * The background music of this video: the CC0 tracks grouped by mood, each one can be listened to (one at a time),
+ * and « Aucune musique ». `value` is the choice of the video (null = the default one, shown as chosen).
+ */
+export function MusicPicker({
+  value,
+  fallback,
+  disabled,
+  onChoose,
+}: {
+  value: string | null;
+  fallback: string;
+  disabled: boolean;
+  onChoose: (music: string) => void;
+}) {
+  const [tracks, setTracks] = useState<MusicTrack[] | null>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    api<MusicTrack[]>("/api/music").then(
+      (loaded) => setTracks(Array.isArray(loaded) ? loaded : []),
+      () => setTracks([]),
+    );
+    return () => audio.current?.pause();
+  }, []);
+
+  const listen = (track: MusicTrack) => {
+    if (!audio.current) audio.current = new Audio();
+    const player = audio.current;
+    player.pause(); // only one track plays at a time
+    if (playing === track.id) {
+      setPlaying(null);
+      return;
+    }
+    player.src = track.listen_url;
+    player.onended = () => setPlaying(null);
+    setPlaying(track.id);
+    Promise.resolve(player.play()).catch(() => setPlaying(null));
+  };
+
+  if (!tracks) return null;
+  const chosen = value ?? fallback;
+  return (
+    <fieldset className="music-picker" disabled={disabled}>
+      <legend>Musique de fond</legend>
+      <label className={chosen === NONE || chosen === "" ? "music-chosen" : undefined}>
+        <input type="radio" name="music" checked={chosen === NONE || chosen === ""} onChange={() => onChoose(NONE)} />{" "}
+        Aucune musique
+      </label>
+      {tracks.length === 0 ? <p className="small muted">Aucune musique disponible.</p> : null}
+      {byMood(tracks).map(([mood, items]) => (
+        <div key={mood} role="group" aria-label={mood}>
+          <h5>{mood}</h5>
+          <ul className="music-tracks">
+            {items.map((track) => (
+              <li key={track.id} className={chosen === track.id ? "music-chosen" : undefined}>
+                <label>
+                  <input type="radio" name="music" checked={chosen === track.id} onChange={() => onChoose(track.id)} />{" "}
+                  {track.title}
+                  {track.artist ? ` — ${track.artist}` : ""} <span className="muted small">({minutes(track.duration)})</span>
+                </label>{" "}
+                <button
+                  type="button"
+                  className="small"
+                  aria-label={`${playing === track.id ? "Arrêter" : "Écouter"} ${track.title}`}
+                  onClick={() => listen(track)}
+                >
+                  {playing === track.id ? "■" : "▶"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </fieldset>
+  );
+}
