@@ -26,6 +26,7 @@ Niveaux de preuve : **A** méta-analyse · **B** étude isolée ou de laboratoir
 | R9 | Riser avant le premier `turn` | A/B | Frontières d'événements : Swallow, Zacks & Abrams 2009 ([PMC2819197](https://pmc.ncbi.nlm.nih.gov/articles/PMC2819197)) | Le riser lui-même n'est pas testé : on marque une frontière du récit |
 | R10 | Musique basse, qui baisse sous la voix (ducking) | A/B | Une musique avec paroles nuit à la compréhension ([PMC10162369](https://pmc.ncbi.nlm.nih.gov/articles/PMC10162369/)) | Niveau exact de la musique (`music_volume`) : hypothèse, réglé à l'oreille |
 | R11 | Vérification des faits bloquante | A | Effet de vérité illusoire, Pennycook et al. 2018 ([PMC6279465](https://pmc.ncbi.nlm.nih.gov/articles/PMC6279465)) | Ne dit pas combien de fausses affirmations sont tolérables : on en tolère zéro |
+| R14 | Rythme `varied` (test) : scènes courtes dans la montée, une plus longue avant la chute | Hypothèse | Cutting et al. 2010 : la durée des plans des films populaires se corrèle à celle de leurs voisins ([Psychological Science](https://www.psychologicalscience.org/journals/psychological-science/0956797610361679/)) | Corrélation, pas une preuve ; aucune étude ne fixe un rythme optimal pour les vidéos courtes |
 
 Ajouter une règle d'attention = ajouter sa ligne ici dans la même PR. Un chiffre qui n'est pas dans ce tableau n'entre
 pas dans un prompt.

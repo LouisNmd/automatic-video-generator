@@ -138,3 +138,5 @@ Après génération des assets, le pipeline s’arrête et demande de vérifier 
 5. Durée totale (cible 35-50s)
 
 Voir le guide de validation dans README.md.
+
+- `project.pacing` (#116, test) : `regular` (défaut) ou `varied`. En `varied`, `ScriptGenerator._user_prompt` demande des scènes courtes dans la montée de `stakes` et une plus longue avant `payoff` ; `rhythm.pacing_problems` (scripts écrits par Claude seulement) exige que la scène d'avant la chute dépasse d'au moins 2 mots la moyenne des `stakes`. Un clip dure au moins `clips.min_duration` : une scène plus courte coûte autant (l'estimation des clips le compte déjà).

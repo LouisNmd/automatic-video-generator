@@ -430,3 +430,5 @@ Licences : ffmpeg/ffprobe sont sous GPL v3 (voir `packaging/THIRD_PARTY.md`, cop
 ## Licence
 
 MIT
+
+**Rythme (test).** `project.pacing: varied` (Réglages › « Rythme des scènes ») demande des scènes plus courtes dans la montée et une scène plus longue juste avant la chute. Attention au coût : un clip dure au moins `clips.min_duration` (4 s), une scène plus courte coûte autant qu'une scène de 4 s. Par défaut, `regular` : rien ne change.
