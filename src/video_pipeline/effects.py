@@ -252,6 +252,14 @@ def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[in
     return found, warnings
 
 
+def _beat_changes(scenes: list[dict[str, Any]], index: int) -> bool:
+    """Whether scene ``index`` opens a new beat (event boundary); no beat counts as a change."""
+    if index >= len(scenes):
+        return True
+    before, now = scenes[index - 1].get("beat"), scenes[index].get("beat")
+    return not before or not now or before != now
+
+
 def build_effects(
     settings: Settings,
     timeline: Timeline,
@@ -302,6 +310,8 @@ def build_effects(
             effects.sounds.append(Sound(kind, max(0.0, anchor - chosen.peak), 0.0, chosen.path, 0.0))
 
     for index in range(1, count):
+        if cfg.sfx.whoosh_on == "beats" and not _beat_changes(scenes, index):
+            continue
         add("whoosh", index - 1, starts[index])
     impacts = [words[word_index].start for word_index in key.values()]
     impacts += [starts[index] for index in range(count) if effects.scenes[index].flash]

@@ -350,6 +350,8 @@ class SfxConfig(BaseModel):
     riser_volume: float = 0.3
     #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
     riser_seconds: float = 1.5
+    #: ``all``: a whoosh on every cut; ``beats``: only where the beat changes between two scenes (event boundaries).
+    whoosh_on: Literal["beats", "all"] = "all"
 
 
 class DuckingConfig(BaseModel):
