@@ -69,17 +69,35 @@ class InstagramStats:
             if isinstance(item, dict) and item.get("id") and item.get("media_product_type") in (None, "REELS")
         ]
 
-    def metrics(self, media_id: str) -> dict[str, float | None]:
-        """Every insight asked for; one that is absent, renamed or refused (Meta marks some « en développement »)
-        is None, never an error."""
+    def insights(self, media_id: str) -> tuple[dict[str, float | None], dict[str, str]]:
+        """Every insight asked for, and the reason of each one that is missing (refused, renamed, not given yet)."""
         status, body = self._get(f"{media_id}/insights", {"metric": ",".join(INSTAGRAM_METRICS)})
+        reasons: dict[str, str] = {}
         if status == 200:
-            return _read(body)
-        result: dict[str, float | None] = {}
-        for name in INSTAGRAM_METRICS:
-            single_status, single = self._get(f"{media_id}/insights", {"metric": name})
-            result[name] = _read(single).get(name) if single_status == 200 else None
-        return result
+            values = _read(body)
+        else:
+            values = {}
+            for name in INSTAGRAM_METRICS:
+                single_status, single = self._get(f"{media_id}/insights", {"metric": name})
+                values[name] = _read(single).get(name) if single_status == 200 else None
+                if single_status != 200:
+                    reasons[name] = _refusal(single_status, single)
+        for name, value in values.items():
+            if value is None and name not in reasons:
+                reasons[name] = "Instagram ne donne pas encore cette mesure pour ce Reel (elle peut arriver plus tard)."
+        return values, reasons
+
+    def metrics(self, media_id: str) -> dict[str, float | None]:
+        """Just the values of :meth:`insights` (a metric that is absent, renamed or refused is None)."""
+        return self.insights(media_id)[0]
+
+
+def _refusal(status: int, body: dict[str, Any]) -> str:
+    """The French reason of a refused insight, with Meta's own message (never the token)."""
+    error = body.get("error")
+    message = str(error.get("message") or "") if isinstance(error, dict) else ""
+    detail = f" : {message}" if message else ""
+    return f"Instagram ne fournit pas cette mesure pour ce Reel (code {status}){detail}"
 
 
 def _read(body: dict[str, Any]) -> dict[str, float | None]:

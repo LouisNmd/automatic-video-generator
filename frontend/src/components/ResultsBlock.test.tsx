@@ -86,3 +86,30 @@ test("an ambiguous case lists the videos and the click chooses one", async () =>
   await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.url.endsWith("/stats/youtube/video"))).toBe(true));
   expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ id: "v2" });
 });
+
+test("a missing metric shows its reason, and the live numbers are shown apart (#147)", async () => {
+  results = {
+    run: "r",
+    title: "",
+    measured: ["youtube"],
+    platforms: {
+      youtube: entry({
+        metrics: { views: null, likes: null },
+        missing: {
+          views: "YouTube publie ces chiffres 48 à 72 h après la publication : disponibles vers le 15/12.",
+          live_comments: "Les commentaires sont désactivés ou masqués sur cette vidéo.",
+        },
+        live: { views: 321, likes: 12, comments: null },
+        live_fetched_at: "2026-12-14T10:05:00+01:00",
+        retention_note: "YouTube ne publie pas ces chiffres.",
+      }),
+    },
+  };
+  render(<ResultsBlock run="r" />);
+  expect(await screen.findByText(/disponibles vers le 15\/12/)).toBeTruthy();
+  expect(screen.getByLabelText("Chiffres en direct")).toBeTruthy();
+  expect(screen.getByText("321")).toBeTruthy();
+  expect(screen.getByText(/En direct \(relevé à 10:05\)/)).toBeTruthy();
+  expect(screen.getByText(/commentaires sont désactivés/)).toBeTruthy();
+  expect(screen.getByText(/Courbe de rétention/)).toBeTruthy();
+});

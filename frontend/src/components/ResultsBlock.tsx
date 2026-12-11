@@ -92,15 +92,60 @@ function PlatformBlock({ entry, onChoose }: { entry: PlatformResult; onChoose: (
               {(entry.shown ?? []).map((name) => (
                 <tr key={name}>
                   <th scope="row">{METRIC_LABELS[name] ?? name}</th>
-                  <td>{metricText(entry.metrics?.[name])}</td>
+                  <td>
+                    {metricText(entry.metrics?.[name])}
+                    {entry.metrics?.[name] == null && entry.missing?.[name] ? (
+                      <small className="muted missing-reason"> {entry.missing[name]}</small>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <LiveNumbers entry={entry} />
+          {entry.retention_note ? <p className="muted small">Courbe de rétention : {entry.retention_note}</p> : null}
           <p className="muted small">Relevé le {entry.fetched_at.replace("T", " à ").slice(0, 19)}.</p>
         </>
       ) : null}
     </div>
+  );
+}
+
+const LIVE_LABELS: Record<string, string> = { views: "Vues", likes: "J'aime", comments: "Commentaires" };
+
+/** The numbers read live from YouTube's Data API: available at once, before the detailed figures are published. */
+function LiveNumbers({ entry }: { entry: PlatformResult }) {
+  const live = entry.live ?? {};
+  const names = Object.keys(live);
+  if (names.length === 0) return null;
+  const gap = entry.metrics?.views != null && live.views != null && entry.metrics.views !== live.views;
+  return (
+    <>
+      <table className="metrics live" aria-label="Chiffres en direct">
+        <caption className="muted small">
+          En direct{entry.live_fetched_at ? ` (relevé à ${entry.live_fetched_at.slice(11, 16)})` : ""}
+        </caption>
+        <tbody>
+          {names.map((name) => (
+            <tr key={name}>
+              <th scope="row">{LIVE_LABELS[name] ?? name}</th>
+              <td>
+                {metricText(live[name])}
+                {live[name] == null && entry.missing?.[`live_${name}`] ? (
+                  <small className="muted missing-reason"> {entry.missing[`live_${name}`]}</small>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {gap ? (
+        <p className="muted small">
+          Le chiffre en direct est cumulé jusqu’à maintenant ; le chiffre détaillé s’arrête au dernier jour traité par
+          YouTube : l’écart est normal.
+        </p>
+      ) : null}
+    </>
   );
 }
 

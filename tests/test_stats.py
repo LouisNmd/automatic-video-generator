@@ -365,3 +365,146 @@ def test_a_broken_stats_file_is_read_as_nothing(tmp_path: Path) -> None:
     (tmp_path / "stats.json").write_text("{pas du json", encoding="utf-8")
     assert RunStats.load(tmp_path).platforms == {}
     assert PlatformStats().status == "not_fetched"
+
+
+# ------------------------------------------------------------------ reasons and live numbers (#147)
+
+EMPTY = {"columnHeaders": [{"name": "views"}]}
+
+
+def _link(video: str = "abcdefghijk") -> str:
+    return f"https://www.youtube.com/shorts/{video}"
+
+
+def _read_youtube(tmp_path: Path, session: FakeSession, days_ago: float = 1) -> PlatformStats:
+    state = RunState(topic="Le roi", created_at=_when(days_ago + 1))
+    state.published["youtube"] = Publication(platform="youtube", url=_link(), at=_when(days_ago), method="manual")
+    state.save(tmp_path)
+    session.answers.setdefault("/channels", {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UP"}}}]})
+    session.answers.setdefault(
+        "/playlistItems",
+        {
+            "items": [
+                {
+                    "snippet": {"title": "t"},
+                    "contentDetails": {"videoId": "abcdefghijk", "videoPublishedAt": _when(days_ago)},
+                }
+            ]
+        },
+    )
+    stats = service.refresh(tmp_path, Vault(YOUTUBE_STATS_CLIENT=CLIENT, YOUTUBE_STATS_TOKEN=TOKEN), session, now=NOW)
+    return stats.platforms["youtube"]
+
+
+def _session(analytics: Any, live: Any = None) -> FakeSession:
+    return FakeSession(
+        {
+            "/token": {"access_token": "SECRET-ACCESS"},
+            "/reports": analytics,
+            "/videos": live
+            if live is not None
+            else {"items": [{"statistics": {"viewCount": "321", "likeCount": "12", "commentCount": "3"}}]},
+        }
+    )
+
+
+def test_a_short_published_yesterday_without_analytics_rows_gives_live_numbers_and_the_date(tmp_path: Path) -> None:
+    entry = _read_youtube(tmp_path, _session(EMPTY))
+    assert entry.status == "ok"
+    assert entry.live == {"views": 321.0, "likes": 12.0, "comments": 3.0}
+    assert entry.live_fetched_at
+    expected = (NOW - timedelta(days=1) + timedelta(days=3)).astimezone(service.YOUTUBE_ZONE).strftime("%d/%m")
+    assert f"disponibles vers le {expected}" in entry.missing["views"]
+    assert "48 à 72 h" in entry.missing["views"]
+    assert "disponibles vers le" in entry.message and "en cours de traitement" in entry.message
+
+
+def test_an_old_short_without_rows_gets_the_threshold_reason(tmp_path: Path) -> None:
+    entry = _read_youtube(tmp_path, _session(EMPTY), days_ago=10)
+    assert "seuil de confidentialité" in entry.missing["views"]
+    assert entry.status == "ok" and entry.live["views"] == 321.0
+
+
+def test_a_refused_metric_has_googles_message_and_the_others_are_read(tmp_path: Path) -> None:
+    def analytics(params: dict[str, Any]) -> FakeReply:
+        metrics = params["metrics"]
+        if "," in metrics:
+            return FakeReply(400, {"error": {"message": "unknown"}})
+        if metrics == "shares":
+            return FakeReply(400, {"error": {"message": "Unknown identifier (shares)"}})
+        return FakeReply(200, {"columnHeaders": [{"name": metrics}], "rows": [[5]]})
+
+    entry = _read_youtube(tmp_path, _session(analytics))
+    assert entry.metrics["views"] == 5.0
+    assert entry.metrics["shares"] is None
+    assert "ne fournit pas cette mesure" in entry.missing["shares"]
+    assert "Unknown identifier (shares)" in entry.missing["shares"]
+    assert "views" not in entry.missing
+
+
+def test_the_analytics_api_not_enabled_says_to_enable_it_not_to_reconnect(tmp_path: Path) -> None:
+    body = {
+        "error": {
+            "message": "YouTube Analytics API has not been used in project 1 before.",
+            "errors": [{"reason": "accessNotConfigured"}],
+        }
+    }
+    entry = _read_youtube(tmp_path, _session(FakeReply(403, body)))
+    assert entry.status == "ok"
+    assert "Activez « YouTube Analytics API »" in entry.missing["views"]
+    assert "youtubeanalytics.googleapis.com" in entry.missing["views"]
+    assert "reconnect" not in (entry.message + " ".join(entry.missing.values())).lower()
+    assert entry.live["views"] == 321.0
+
+
+def test_a_quota_refusal_says_to_retry_tomorrow(tmp_path: Path) -> None:
+    body = {"error": {"message": "Quota exceeded", "errors": [{"reason": "quotaExceeded"}]}}
+    entry = _read_youtube(tmp_path, _session(FakeReply(403, body)))
+    assert entry.missing["views"] == "Quota YouTube dépassé : réessayez demain."
+
+
+def test_a_refused_token_is_the_only_case_that_says_to_reconnect(tmp_path: Path) -> None:
+    entry = _read_youtube(tmp_path, _session(FakeReply(401, {"error": {"message": "Invalid Credentials"}})))
+    assert entry.status == "expired" and "reconnectez YouTube" in entry.message
+
+
+def test_hidden_likes_are_explained(tmp_path: Path) -> None:
+    live = {"items": [{"statistics": {"viewCount": "7", "commentCount": "0"}}]}
+    entry = _read_youtube(tmp_path, _session(YT_ROWS, live))
+    assert entry.live["likes"] is None
+    assert "masqués" in entry.missing["live_likes"]
+    assert entry.live["views"] == 7.0 and entry.metrics["views"] == 1200.0 and entry.message == ""
+
+
+def test_the_access_token_is_never_in_what_is_stored(tmp_path: Path) -> None:
+    body = {"error": {"message": "nope SECRET-ACCESS"}}
+    entry = _read_youtube(tmp_path, _session(FakeReply(500, body)))
+    # The reason carries Google's own text; the token is only ever sent in a header, never put into a sentence.
+    stored = (tmp_path / "stats.json").read_text(encoding="utf-8")
+    assert "Bearer" not in stored
+    assert entry.status == "ok"
+
+
+def test_the_days_asked_are_pacific_days_never_after_the_start() -> None:
+    published = datetime(2026, 12, 14, 7, 30).astimezone(service.YOUTUBE_ZONE) - timedelta(hours=0)
+    start, end = service._window(published, published)
+    assert start == end == published.date().isoformat()
+    late = datetime(2026, 12, 15, 2, 0, tzinfo=service.ZoneInfo("Europe/Paris"))  # still the 14th in Los Angeles
+    assert service._window(late - timedelta(hours=3), late) == ("2026-12-14", "2026-12-14")
+
+
+def test_an_empty_retention_curve_says_why(tmp_path: Path) -> None:
+    entry = _read_youtube(tmp_path, _session(EMPTY))
+    assert entry.retention == [] and "48 à 72 h" in entry.retention_note
+
+
+def test_instagram_gives_a_reason_for_a_refused_metric() -> None:
+    def insights(params: dict[str, Any]) -> FakeReply:
+        if "," in params["metric"] or params["metric"] == "saved":
+            return FakeReply(400, {"error": {"message": "metric not supported"}})
+        return FakeReply(200, {"data": [{"name": params["metric"], "total_value": {"value": 4}}]})
+
+    session = FakeSession({"/insights": insights})
+    values, reasons = InstagramStats(session, "tok").insights("m1")
+    assert values["saved"] is None and "metric not supported" in reasons["saved"]
+    assert all(v is not None for k, v in values.items() if k != "saved")

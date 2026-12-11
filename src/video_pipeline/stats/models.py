@@ -60,6 +60,14 @@ class PlatformStats(BaseModel):
     #: ISO time of the last reading. A metric the platform did not give stays None (« indisponible »).
     fetched_at: str = ""
     metrics: dict[str, float | None] = Field(default_factory=dict)
+    #: Live numbers from the YouTube Data API (views, likes, comments), available at once, whatever Analytics has yet.
+    live: dict[str, float | None] = Field(default_factory=dict)
+    #: ISO time of the live reading.
+    live_fetched_at: str = ""
+    #: Why a number is missing, by name (``live`` ones are prefixed ``live_``): a French sentence each.
+    missing: dict[str, str] = Field(default_factory=dict)
+    #: Why the retention curve is empty (when it is).
+    retention_note: str = ""
     #: Retention curve ``[[elapsed share, watching share], …]`` when YouTube gave one (a single try, #104).
     retention: list[list[float]] = Field(default_factory=list)
     #: Videos to choose from when the search found none or several.

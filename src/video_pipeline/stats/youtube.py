@@ -3,17 +3,26 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import requests
 
+from .google_auth import AuthExpired
 from .models import YOUTUBE_METRICS, Candidate
 
 DATA_API = "https://www.googleapis.com/youtube/v3"
 ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports"
 TIMEOUT = 30
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+#: Where to turn an API on in a Google Cloud project.
+LIBRARY_URL = "https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com"
+DATA_LIBRARY_URL = "https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+_NOT_ENABLED = ("accessnotconfigured", "servicedisabled", "api has not been used", "is disabled", "not enabled")
+_QUOTA = ("quotaexceeded", "ratelimitexceeded", "dailylimitexceeded", "userratelimitexceeded", "quota")
 
 
 class YouTubeError(RuntimeError):
@@ -35,6 +44,54 @@ def video_id_from_url(url: str) -> str:
     else:
         return ""
     return candidate if _VIDEO_ID.match(candidate) else ""
+
+
+def google_error(body: dict[str, Any]) -> tuple[str, str]:
+    """``(reason, message)`` of a Google error body (lower-cased reason), empty strings when there are none.
+
+    Only the error text is read: the access token is never part of it, and is never logged or returned here.
+    """
+    error = body.get("error")
+    if not isinstance(error, dict):
+        return "", ""
+    reasons = [str(e.get("reason") or "") for e in error.get("errors") or [] if isinstance(e, dict)]
+    return " ".join(reasons).lower(), str(error.get("message") or "")
+
+
+def refusal(status: int, body: dict[str, Any], api: str) -> str:
+    """The French reason for a refused request (``api``: the name of the API, to name the one to enable)."""
+    reason, message = google_error(body)
+    text = f"{reason} {message}".lower()
+    if status == 403 and any(marker in text for marker in _NOT_ENABLED):
+        library = LIBRARY_URL if "analytics" in api.lower() else DATA_LIBRARY_URL
+        return f"Activez « {api} » dans votre projet Google Cloud ({library}), puis actualisez."
+    if status in (403, 429) and any(marker in text for marker in _QUOTA):
+        return "Quota YouTube dépassé : réessayez demain."
+    detail = f" : {message}" if message else ""
+    return f"YouTube a refusé cette lecture (code {status}){detail}"
+
+
+@dataclass
+class Analytics:
+    """What YouTube Analytics gave for one video, and why anything is missing."""
+
+    values: dict[str, float | None] = field(default_factory=dict)
+    #: A reason for each metric the API refused, by name.
+    reasons: dict[str, str] = field(default_factory=dict)
+    #: One refusal that holds for every metric (API not enabled, quota…).
+    blocked: str = ""
+    #: The API answered without any row: nothing is published yet for these days.
+    empty: bool = False
+
+
+@dataclass
+class Live:
+    """The live numbers of the Data API."""
+
+    values: dict[str, float | None] = field(default_factory=dict)
+    reasons: dict[str, str] = field(default_factory=dict)
+    #: The video was not found with this id (or the API refused: ``blocked`` says why).
+    blocked: str = ""
 
 
 class YouTubeStats:
@@ -91,9 +148,9 @@ class YouTubeStats:
             },
         )
 
-    def retention(self, video_id: str, start: str, end: str) -> list[list[float]]:
-        """The retention curve if the API gives one for this video (documented without mention of Shorts, so it
-        is a single try that nothing depends on): empty on any refusal or empty answer, never an error."""
+    def retention_read(self, video_id: str, start: str, end: str) -> tuple[list[list[float]], str]:
+        """The retention curve and, when it is empty, why (a single try that nothing depends on: never an error
+        but an expired token)."""
         status, body = self._get(
             ANALYTICS_API,
             {
@@ -105,21 +162,78 @@ class YouTubeStats:
                 "filters": f"video=={video_id}",
             },
         )
-        return _curve(body) if status == 200 else []
+        if status == 401:
+            raise AuthExpired("YouTube a refusé l'accès : reconnectez YouTube.")
+        if status != 200:
+            if status in (403, 429):
+                return [], refusal(status, body, "YouTube Analytics API")
+            return [], "YouTube ne fournit pas la courbe de rétention de ce Short."
+        curve = _curve(body)
+        return curve, "" if curve else "empty"
 
-    def metrics(self, video_id: str, start: str, end: str) -> dict[str, float | None]:
-        """Every metric asked for; one the API does not give (absent, renamed, refused) is None, never an error."""
+    def retention(self, video_id: str, start: str, end: str) -> list[list[float]]:
+        """Just the curve of :meth:`retention_read` (empty on any refusal or empty answer)."""
+        return self.retention_read(video_id, start, end)[0]
+
+    def live(self, video_id: str) -> Live:
+        """Views, likes and comments from the Data API (1 quota unit, at once). Raises only for a bad token."""
+        status, body = self._get(f"{DATA_API}/videos", {"part": "statistics", "id": video_id})
+        if status == 401:
+            raise AuthExpired("YouTube a refusé l'accès : reconnectez YouTube.")
+        if status != 200:
+            return Live(blocked=refusal(status, body, "YouTube Data API v3"))
+        items = body.get("items") or []
+        if not items:
+            return Live(blocked="YouTube ne trouve pas cette vidéo (supprimée, privée ou autre chaîne).")
+        stats = (items[0] or {}).get("statistics") or {}
+        live = Live()
+        for name, key, hidden in (
+            ("views", "viewCount", "YouTube ne donne pas le nombre de vues de cette vidéo."),
+            ("likes", "likeCount", "Les « j'aime » de cette vidéo sont masqués."),
+            ("comments", "commentCount", "Les commentaires sont désactivés ou masqués sur cette vidéo."),
+        ):
+            try:
+                live.values[name] = float(stats[key])
+            except (KeyError, TypeError, ValueError):
+                live.values[name] = None
+                live.reasons[name] = hidden
+        return live
+
+    def analytics(self, video_id: str, start: str, end: str) -> Analytics:
+        """Every metric asked for, with the reason of each one that is missing (never an error but an expired token)."""
+        result = Analytics(values={name: None for name in YOUTUBE_METRICS})
         status, body = self._query(video_id, YOUTUBE_METRICS, start, end)
         if status == 200:
-            return _read(body, YOUTUBE_METRICS)
-        if status in (401, 403):
-            raise YouTubeError(f"YouTube Analytics refuse la lecture (code {status}) : reconnectez YouTube.")
+            result.values = _read(body, YOUTUBE_METRICS)
+            result.empty = not body.get("rows")
+            return result
+        if status == 401:
+            raise AuthExpired("YouTube a refusé l'accès : reconnectez YouTube.")
+        if status in (403, 429):
+            result.blocked = refusal(status, body, "YouTube Analytics API")
+            return result
         # One unknown metric makes the whole query fail (400): ask again one by one.
-        result: dict[str, float | None] = {}
+        asked_empty = 0
         for name in YOUTUBE_METRICS:
             single_status, single = self._query(video_id, (name,), start, end)
-            result[name] = _read(single, (name,))[name] if single_status == 200 else None
+            if single_status == 200:
+                result.values[name] = _read(single, (name,))[name]
+                asked_empty += 0 if single.get("rows") else 1
+            elif single_status == 401:
+                raise AuthExpired("YouTube a refusé l'accès : reconnectez YouTube.")
+            elif single_status in (403, 429):
+                result.blocked = refusal(single_status, single, "YouTube Analytics API")
+                return result
+            else:
+                _, message = google_error(single)
+                suffix = f" ({message})" if message else ""
+                result.reasons[name] = f"YouTube ne fournit pas cette mesure pour ce Short{suffix}."
+        result.empty = asked_empty == len(YOUTUBE_METRICS) - len(result.reasons)
         return result
+
+    def metrics(self, video_id: str, start: str, end: str) -> dict[str, float | None]:
+        """Just the values of :meth:`analytics` (a metric the API does not give is None)."""
+        return self.analytics(video_id, start, end).values
 
 
 def _curve(body: dict[str, Any]) -> list[list[float]]:

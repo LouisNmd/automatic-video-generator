@@ -7,9 +7,10 @@ or by opening the page of a published run (never by a background task). The only
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Protocol
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -127,9 +128,33 @@ def _read(
         )
 
 
-def _start(run_dir: Path, state: RunState, found: Candidate | None) -> str:
+#: YouTube Analytics counts its days in Pacific time: a day not yet started there is not asked for.
+YOUTUBE_ZONE = ZoneInfo("America/Los_Angeles")
+#: Days YouTube takes to publish the detailed figures of a video (48 to 72 hours).
+ANALYTICS_DELAY = 3
+
+
+def _published(state: RunState, platform: str, found: Candidate | None) -> datetime:
+    """When the video went online: the platform's own date, else the mark of the user, else the run's creation."""
     when = match.parse_time(found.published_at) if found and found.published_at else None
-    return (when or match.parse_time(state.created_at) or datetime.now().astimezone()).date().isoformat()
+    mark = state.published.get(platform)
+    return (
+        when
+        or (match.parse_time(mark.at) if mark else None)
+        or match.parse_time(state.created_at)
+        or datetime.now().astimezone()
+    )
+
+
+def _window(published: datetime, now: datetime) -> tuple[str, str]:
+    """``(startDate, endDate)`` in YouTube's own calendar (Pacific time), the end never before the start."""
+    start = published.astimezone(YOUTUBE_ZONE).date()
+    end = max(now.astimezone(YOUTUBE_ZONE).date(), start)
+    return start.isoformat(), end.isoformat()
+
+
+def _fr_date(day: date) -> str:
+    return day.strftime("%d/%m")
 
 
 def _youtube(
@@ -168,10 +193,51 @@ def _youtube(
     if not video_id:
         return _ambiguous(entry, candidates)
     url = found.url if found else entry.url or f"https://www.youtube.com/shorts/{video_id}"
-    start, end = _start(run_dir, state, found), now.date().isoformat()
-    values = api.metrics(video_id, start, end)
-    done = _ok(entry, video_id, url, values, now, "youtube")
-    return done.model_copy(update={"retention": api.retention(video_id, start, end)})
+    published = _published(state, "youtube", found)
+    start, end = _window(published, now)
+    live = api.live(video_id)
+    analytics = api.analytics(video_id, start, end)
+    curve, curve_reason = api.retention_read(video_id, start, end)
+    available = (published + timedelta(days=ANALYTICS_DELAY)).astimezone(YOUTUBE_ZONE).date()
+    young = now.astimezone(YOUTUBE_ZONE).date() < available
+    missing: dict[str, str] = {}
+    empty_reason = (
+        f"YouTube publie ces chiffres 48 à 72 h après la publication : disponibles vers le {_fr_date(available)}."
+        if young
+        else "YouTube ne publie pas ces chiffres (trafic sous son seuil de confidentialité, ou pas encore traité)."
+    )
+    for name in METRICS["youtube"]:
+        if analytics.values.get(name) is not None:
+            continue
+        missing[name] = analytics.reasons.get(name) or analytics.blocked or empty_reason
+    for name, reason in live.reasons.items():
+        missing[f"live_{name}"] = reason
+    done = _ok(entry, video_id, url, analytics.values, now, "youtube")
+    note = ""
+    if not curve:
+        note = analytics.blocked or (empty_reason if curve_reason == "empty" else curve_reason)
+    got_live = any(v is not None for v in live.values.values())
+    got_analytics = any(v is not None for v in analytics.values.values())
+    if not got_live and not got_analytics:
+        message = live.blocked or analytics.blocked or empty_reason
+    elif not got_analytics:
+        message = (
+            f"Chiffres détaillés en cours de traitement par YouTube (disponibles vers le {_fr_date(available)})."
+            if young and not analytics.blocked
+            else analytics.blocked or empty_reason
+        )
+    else:
+        message = ""
+    return done.model_copy(
+        update={
+            "message": message,
+            "live": live.values,
+            "live_fetched_at": now.isoformat(timespec="seconds") if live.values else "",
+            "missing": missing,
+            "retention": curve,
+            "retention_note": note,
+        }
+    )
 
 
 def _instagram(
@@ -209,7 +275,9 @@ def _instagram(
     if not media_id:
         return _ambiguous(entry, candidates)
     url = found.url if found else entry.url or link
-    return _ok(entry, media_id, url, api.metrics(media_id), now, "instagram")
+    values, reasons = api.insights(media_id)
+    done = _ok(entry, media_id, url, values, now, "instagram")
+    return done.model_copy(update={"missing": {k: v for k, v in reasons.items() if values.get(k) is None}})
 
 
 def _ambiguous(entry: PlatformStats, candidates: list[Candidate]) -> PlatformStats:
