@@ -329,6 +329,27 @@ def record_elevenlabs_sfx(settings: Settings, model: str, headers: Mapping[str, 
         )
 
 
+def elevenlabs_music_usd(settings: Settings, seconds: float) -> float:
+    return seconds * settings.pricing.elevenlabs_music_per_minute / 60
+
+
+def record_elevenlabs_music(settings: Settings, model: str, headers: Mapping[str, str], seconds: float) -> None:
+    """One generated music. The quantity is the length **asked for**: how Eleven Music bills is not documented."""
+    lowered = {k.lower(): v for k, v in headers.items()}
+    quantity = {"seconds": round(seconds, 2)}
+    with contextlib.suppress(KeyError, ValueError):
+        quantity["characters"] = float(lowered["character-cost"])
+    with context(step="music"):
+        record(
+            "elevenlabs",
+            elevenlabs_music_usd(settings, seconds),
+            model=model,
+            quantity=quantity,
+            request_id=lowered.get("request-id"),
+            settings=settings,
+        )
+
+
 def gemini_usd(settings: Settings, usage: Mapping[str, Any], images: int) -> float:
     """Images generated (priced by size) + text/image input and text/thinking output tokens."""
     pricing = settings.pricing
@@ -436,6 +457,16 @@ def estimate_sfx(settings: Settings, seconds: float) -> Estimate:
     rate = settings.pricing.elevenlabs_sfx_per_minute
     return Estimate(
         usd_low=usd, usd_high=usd, detail=f"{seconds:g} s × {rate:g} $ la minute ({settings.voice.sfx_model})"
+    )
+
+
+def estimate_music(settings: Settings, seconds: float, model: str | None = None) -> Estimate:
+    usd = round(elevenlabs_music_usd(settings, seconds), 4)
+    rate = settings.pricing.elevenlabs_music_per_minute
+    return Estimate(
+        usd_low=usd,
+        usd_high=usd,
+        detail=f"{seconds:g} s × {rate:g} $ la minute ({model or settings.music.model}), facturation à confirmer",
     )
 
 

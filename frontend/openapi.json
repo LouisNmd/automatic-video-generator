@@ -1435,6 +1435,44 @@
         "title": "FoldersView",
         "type": "object"
       },
+      "GeneratedMusicView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "listen_url": {
+            "title": "Listen Url",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prompt": {
+            "default": "",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "seconds",
+          "listen_url"
+        ],
+        "title": "GeneratedMusicView",
+        "type": "object"
+      },
       "GroupView": {
         "description": "The videos that share one value of a variant (#105).",
         "properties": {
@@ -1889,6 +1927,151 @@
           }
         },
         "title": "MotionRequest",
+        "type": "object"
+      },
+      "MusicGenerate": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "seconds": {
+            "maximum": 90.0,
+            "minimum": 15.0,
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt",
+          "seconds"
+        ],
+        "title": "MusicGenerate",
+        "type": "object"
+      },
+      "MusicKeep": {
+        "properties": {
+          "sample": {
+            "title": "Sample",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sample",
+          "title"
+        ],
+        "title": "MusicKeep",
+        "type": "object"
+      },
+      "MusicLibrary": {
+        "description": "The musics generated and kept, and what the page needs to generate more.",
+        "properties": {
+          "create_folder": {
+            "default": "",
+            "title": "Create Folder",
+            "type": "string"
+          },
+          "default_seconds": {
+            "title": "Default Seconds",
+            "type": "integer"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "max_seconds": {
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "min_seconds": {
+            "title": "Min Seconds",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "musics": {
+            "items": {
+              "$ref": "#/components/schemas/GeneratedMusicView"
+            },
+            "title": "Musics",
+            "type": "array"
+          },
+          "prompts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Prompts",
+            "type": "object"
+          },
+          "tier": {
+            "default": "",
+            "title": "Tier",
+            "type": "string"
+          },
+          "unavailable": {
+            "default": "",
+            "title": "Unavailable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "musics",
+          "licence",
+          "prompts",
+          "default_seconds",
+          "min_seconds",
+          "max_seconds",
+          "model",
+          "models"
+        ],
+        "title": "MusicLibrary",
+        "type": "object"
+      },
+      "MusicRemove": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "MusicRemove",
         "type": "object"
       },
       "MusicView": {
@@ -5680,6 +5863,175 @@
           }
         },
         "summary": "List Music"
+      }
+    },
+    "/api/music/generated": {
+      "get": {
+        "operationId": "music_library_api_music_generated_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Music Library"
+      }
+    },
+    "/api/music/generated/generate": {
+      "post": {
+        "operationId": "music_generate_api_music_generated_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicGenerate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Music Generate"
+      }
+    },
+    "/api/music/generated/keep": {
+      "post": {
+        "operationId": "music_keep_api_music_generated_keep_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicKeep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Music Keep"
+      }
+    },
+    "/api/music/generated/remove": {
+      "post": {
+        "operationId": "music_remove_api_music_generated_remove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicRemove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Music Remove"
+      }
+    },
+    "/api/music/generated/samples/{name}": {
+      "get": {
+        "operationId": "music_sample_api_music_generated_samples__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Music Sample"
       }
     },
     "/api/music/{track_id}/audio": {
