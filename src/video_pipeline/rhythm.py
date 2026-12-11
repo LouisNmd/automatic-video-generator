@@ -35,6 +35,11 @@ CONNECTORS: tuple[str, ...] = (
 #: At most this share of the scenes may carry a key word: a word picked out in every scene picks out nothing.
 EMPHASIS_MAX_SHARE = 0.8
 
+#: Beats on which the strongest image (``crash_zoom``) may be used: the hook and the turn.
+PEAK_BEATS = ("hook", "turn")
+#: The payoff is the last scene or two (3 to 5 seconds): longer, the ending drags and its last line loses its force.
+PAYOFF_MAX_SCENES = 2
+
 _SENTENCE_START = re.compile(r"(?:^|(?<=[.!?…])\s+)")
 
 
@@ -79,6 +84,7 @@ def rhythm_problems(script: Script) -> list[str]:
             "(« Et là… », « Sauf que… », « Problème : ») toutes les 3 ou 4 scènes"
         )
     problems += emphasis_problems(script)
+    problems += peak_end_problems(script)
     return problems
 
 
@@ -96,5 +102,29 @@ def emphasis_problems(script: Script) -> list[str]:
     if script.scenes and chosen > EMPHASIS_MAX_SHARE * len(script.scenes):
         problems.append(
             f"{chosen} scènes sur {len(script.scenes)} ont un mot clé : laisse `emphasis` vide pour une scène sur trois"
+        )
+    return problems
+
+
+def peak_end_problems(script: Script) -> list[str]:
+    """The peak-end rule (#113): the strongest image belongs to the turn and nothing comes after the payoff.
+
+    What is remembered of an episode is mostly its most intense moment and its end (Fredrickson & Kahneman 1993,
+    film clips: the transfer to short videos is to be checked). So ``crash_zoom``, the strongest move, is kept for
+    the hook and the turn, and the payoff stays short, with its last line as the end. A scene after the payoff is
+    already refused by the order of the beats (``validate_script``).
+    """
+    problems: list[str] = []
+    for index, scene in enumerate(script.scenes):
+        if scene.shot.camera == "crash_zoom" and scene.beat not in PEAK_BEATS:
+            problems.append(
+                f"scène {index} : crash_zoom hors du hook et du turn (beat « {scene.beat} ») : "
+                "réserve l'image la plus forte à la scène du retournement"
+            )
+    payoff = [i for i, scene in enumerate(script.scenes) if scene.beat == "payoff"]
+    if len(payoff) > PAYOFF_MAX_SCENES:
+        problems.append(
+            f"la chute s'étire sur {len(payoff)} scènes (maximum {PAYOFF_MAX_SCENES}) : la dernière phrase doit être "
+            "la plus marquante, rien après"
         )
     return problems

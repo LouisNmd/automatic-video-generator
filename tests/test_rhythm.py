@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from video_pipeline.config import Settings
-from video_pipeline.rhythm import connectors_in, emphasis_problems, rhythm_problems
+from video_pipeline.rhythm import (
+    PAYOFF_MAX_SCENES,
+    connectors_in,
+    emphasis_problems,
+    peak_end_problems,
+    rhythm_problems,
+)
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Scene, Script, validate_script
 from video_pipeline.script_review import SYSTEM
@@ -163,3 +169,58 @@ def test_the_generator_asks_again_when_the_relances_are_missing(tmp_path: Path) 
     ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
     assert "aucune relance" in llm.prompts[1]
+
+
+# ------------------------------------------------------------------ peak and end (#113)
+
+
+def _with_camera(index: int, camera: str) -> Script:
+    data = copy.deepcopy(EXAMPLE)
+    data["scenes"][index]["shot"]["camera"] = camera
+    return Script.model_validate(data)
+
+
+def test_the_example_respects_the_peak_end_rule() -> None:
+    script = Script.model_validate(EXAMPLE)
+    assert [s.beat for s in script.scenes].count("payoff") <= PAYOFF_MAX_SCENES
+    assert peak_end_problems(script) == []
+    assert rhythm_problems(script) == []
+
+
+def test_a_crash_zoom_is_allowed_on_the_turn_and_the_hook() -> None:
+    assert peak_end_problems(_with_camera(0, "crash_zoom")) == []  # hook
+    assert peak_end_problems(_with_camera(8, "crash_zoom")) == []  # turn
+
+
+def test_a_crash_zoom_outside_the_hook_and_the_turn_is_flagged() -> None:
+    for index, beat in ((2, "context"), (5, "stakes"), (12, "payoff")):
+        problems = peak_end_problems(_with_camera(index, "crash_zoom"))
+        assert len(problems) == 1 and f"scène {index}" in problems[0] and beat in problems[0]
+    assert any("scène 5" in p for p in rhythm_problems(_with_camera(5, "crash_zoom")))
+
+
+def test_a_payoff_that_drags_is_flagged() -> None:
+    data = copy.deepcopy(EXAMPLE)
+    for scene in data["scenes"][10:]:
+        scene["beat"] = "payoff"
+    problems = peak_end_problems(Script.model_validate(data))
+    assert len(problems) == 1 and "s'étire sur 3 scènes" in problems[0]
+
+
+def test_a_scene_after_the_payoff_is_already_refused_by_the_beat_order() -> None:
+    data = copy.deepcopy(EXAMPLE)
+    extra = copy.deepcopy(data["scenes"][9])
+    extra["beat"] = "turn"
+    data["scenes"].append(extra)
+    problems = validate_script(Script.model_validate(data), Settings())
+    assert any("revient en arrière" in p for p in problems) and any("dernière scène" in p for p in problems)
+
+
+def test_the_peak_end_rule_only_blocks_scripts_written_by_claude() -> None:
+    script = _with_camera(5, "crash_zoom")
+    assert not any("crash_zoom" in p for p in validate_script(script, Settings()))  # a hand edit is never blocked
+    assert any("crash_zoom" in p for p in validate_script(script, Settings(), require_motion=True))
+
+
+def test_the_prompt_reserves_the_peak_to_the_turn() -> None:
+    assert "réservé à la scène `turn`" in PROMPT and "La dernière phrase est la plus marquante" in PROMPT

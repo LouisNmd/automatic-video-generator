@@ -31,6 +31,9 @@ Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour 
 4. turn (25-40 s) : la décision ou le rebondissement que personne n'attend. Relance l'attention (« Et là, tout bascule. »).
 5. payoff (3-5 dernières secondes) : la chute qui répond à la question ouverte par le hook, en une phrase qui frappe. Si possible, fais écho au hook pour donner envie de revoir la vidéo.
 Le hook ouvre une seule question ; seule la chute y répond.
+- Le moment le plus intense de la vidéo (l'image la plus forte, `crash_zoom`) est réservé à la scène `turn` (le hook peut aussi en avoir un) : jamais dans context, stakes ou payoff.
+- La dernière phrase est la plus marquante de la vidéo ; la chute tient en une ou deux scènes et rien ne vient après (pas de conclusion qui s'étire, pas d'appel à s'abonner).
+;; [R3] règle pic-fin : le souvenir d'un épisode dépend surtout de son moment le plus intense et de sa fin (Fredrickson & Kahneman 1993, extraits de films ; transfert aux vidéos courtes à vérifier)
 
 Rythme :
 ;; [R8] [hypothèse] scènes de 3 à 5 s, vidéo de 35 à 50 s, relances toutes les 3 ou 4 scènes : aucune étude trouvée
