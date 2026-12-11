@@ -182,6 +182,35 @@
         "title": "AssemblyView",
         "type": "object"
       },
+      "Candidate": {
+        "description": "A recent video of the channel that might be the one of the run.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "default": "",
+            "title": "Published At",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Candidate",
+        "type": "object"
+      },
       "CastPatch": {
         "properties": {
           "id": {
@@ -334,6 +363,19 @@
         "title": "ChecklistItem",
         "type": "object"
       },
+      "ChosenVideo": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ChosenVideo",
+        "type": "object"
+      },
       "ClaimView": {
         "properties": {
           "claim": {
@@ -377,6 +419,19 @@
           "verdict_label"
         ],
         "title": "ClaimView",
+        "type": "object"
+      },
+      "ClientFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "ClientFile",
         "type": "object"
       },
       "ClipModelView": {
@@ -602,6 +657,29 @@
           "price_per_second"
         ],
         "title": "ClipsEstimate",
+        "type": "object"
+      },
+      "Connection": {
+        "description": "What the Réglages screen shows for one platform.",
+        "properties": {
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "state": {
+            "default": "unset",
+            "enum": [
+              "unset",
+              "ready",
+              "connecting",
+              "connected"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "Connection",
         "type": "object"
       },
       "CostEntry": {
@@ -1687,6 +1765,85 @@
         "title": "PlatformKitView",
         "type": "object"
       },
+      "PlatformResult": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "chosen": {
+            "default": false,
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "fetched_at": {
+            "default": "",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "shown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shown",
+            "type": "array"
+          },
+          "status": {
+            "default": "not_fetched",
+            "enum": [
+              "not_fetched",
+              "ok",
+              "disconnected",
+              "expired",
+              "pro_required",
+              "ambiguous",
+              "not_found",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
+          "video_id": {
+            "default": "",
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "title": "PlatformResult",
+        "type": "object"
+      },
       "PublicationSummary": {
         "properties": {
           "at": {
@@ -1786,6 +1943,17 @@
         "title": "PublishedMark",
         "type": "object"
       },
+      "RefreshRequest": {
+        "properties": {
+          "force": {
+            "default": true,
+            "title": "Force",
+            "type": "boolean"
+          }
+        },
+        "title": "RefreshRequest",
+        "type": "object"
+      },
       "ReminderView": {
         "properties": {
           "id": {
@@ -1802,6 +1970,20 @@
           "text"
         ],
         "title": "ReminderView",
+        "type": "object"
+      },
+      "ResultsList": {
+        "properties": {
+          "runs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunResults"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "title": "ResultsList",
         "type": "object"
       },
       "RevealRequest": {
@@ -2305,6 +2487,40 @@
           "id"
         ],
         "title": "RunDetail",
+        "type": "object"
+      },
+      "RunResults": {
+        "properties": {
+          "measured": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Measured",
+            "type": "array"
+          },
+          "platforms": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PlatformResult"
+            },
+            "default": {},
+            "title": "Platforms",
+            "type": "object"
+          },
+          "run": {
+            "title": "Run",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "RunResults",
         "type": "object"
       },
       "RunSummary": {
@@ -3277,6 +3493,26 @@
         "title": "StageValidate",
         "type": "object"
       },
+      "StatsConnections": {
+        "properties": {
+          "instagram": {
+            "$ref": "#/components/schemas/Connection",
+            "default": {
+              "note": "",
+              "state": "unset"
+            }
+          },
+          "youtube": {
+            "$ref": "#/components/schemas/Connection",
+            "default": {
+              "note": "",
+              "state": "unset"
+            }
+          }
+        },
+        "title": "StatsConnections",
+        "type": "object"
+      },
       "StepSummary": {
         "properties": {
           "detail": {
@@ -3341,6 +3577,19 @@
           }
         },
         "title": "SuggestRequest",
+        "type": "object"
+      },
+      "TokenValue": {
+        "properties": {
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "TokenValue",
         "type": "object"
       },
       "Total": {
@@ -5760,6 +6009,166 @@
         "summary": "Validate Stage Route"
       }
     },
+    "/api/runs/{run}/stats": {
+      "get": {
+        "description": "The last readings of the run, from ``stats.json``. No network.",
+        "operationId": "get_results_api_runs__run__stats_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Results"
+      }
+    },
+    "/api/runs/{run}/stats/refresh": {
+      "post": {
+        "description": "Read the platforms again (the only call that uses the network).",
+        "operationId": "refresh_results_api_runs__run__stats_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Results"
+      }
+    },
+    "/api/runs/{run}/stats/{platform}/video": {
+      "put": {
+        "description": "The video of the run, picked in the list (no network); the next reading uses it.",
+        "operationId": "choose_video_api_runs__run__stats__platform__video_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "enum": [
+                "youtube",
+                "instagram"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChosenVideo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Video"
+      }
+    },
     "/api/settings": {
       "get": {
         "operationId": "get_settings_api_settings_get",
@@ -5887,6 +6296,175 @@
           }
         },
         "summary": "Use Voice"
+      }
+    },
+    "/api/stats/connections": {
+      "get": {
+        "operationId": "connections_api_stats_connections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Connections"
+      }
+    },
+    "/api/stats/instagram": {
+      "delete": {
+        "operationId": "disconnect_instagram_api_stats_instagram_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Disconnect Instagram"
+      }
+    },
+    "/api/stats/instagram/token": {
+      "put": {
+        "operationId": "set_instagram_api_stats_instagram_token_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Instagram"
+      }
+    },
+    "/api/stats/results": {
+      "get": {
+        "description": "Every published video with its last reading (files only, no network).",
+        "operationId": "all_results_api_stats_results_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "All Results"
+      }
+    },
+    "/api/stats/youtube": {
+      "delete": {
+        "operationId": "disconnect_youtube_api_stats_youtube_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Disconnect Youtube"
+      }
+    },
+    "/api/stats/youtube/client": {
+      "put": {
+        "description": "The client file downloaded from Google Cloud (type « Application de bureau »).",
+        "operationId": "set_client_api_stats_youtube_client_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Client"
+      }
+    },
+    "/api/stats/youtube/connect": {
+      "post": {
+        "description": "Open Google's consent page; a short-lived local listener gets the answer and stores the token.",
+        "operationId": "connect_youtube_api_stats_youtube_connect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Connect Youtube"
       }
     },
     "/api/suggest": {

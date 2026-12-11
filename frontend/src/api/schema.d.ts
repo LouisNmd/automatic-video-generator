@@ -767,6 +767,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Results
+         * @description The last readings of the run, from ``stats.json``. No network.
+         */
+        get: operations["get_results_api_runs__run__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/stats/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Results
+         * @description Read the platforms again (the only call that uses the network).
+         */
+        post: operations["refresh_results_api_runs__run__stats_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/stats/{platform}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Video
+         * @description The video of the run, picked in the list (no network); the next reading uses it.
+         */
+        put: operations["choose_video_api_runs__run__stats__platform__video_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -833,6 +893,134 @@ export interface paths {
         /** Use Voice */
         put: operations["use_voice_api_settings_voice_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Connections */
+        get: operations["connections_api_stats_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/instagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect Instagram */
+        delete: operations["disconnect_instagram_api_stats_instagram_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/instagram/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Instagram */
+        put: operations["set_instagram_api_stats_instagram_token_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Results
+         * @description Every published video with its last reading (files only, no network).
+         */
+        get: operations["all_results_api_stats_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/youtube": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect Youtube */
+        delete: operations["disconnect_youtube_api_stats_youtube_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/youtube/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Client
+         * @description The client file downloaded from Google Cloud (type « Application de bureau »).
+         */
+        put: operations["set_client_api_stats_youtube_client_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/youtube/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Youtube
+         * @description Open Google's consent page; a short-lived local listener gets the answer and stores the token.
+         */
+        post: operations["connect_youtube_api_stats_youtube_connect_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1021,6 +1209,29 @@ export interface components {
              */
             warnings: string[];
         };
+        /**
+         * Candidate
+         * @description A recent video of the channel that might be the one of the run.
+         */
+        Candidate: {
+            /** Id */
+            id: string;
+            /**
+             * Published At
+             * @default
+             */
+            published_at: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+        };
         /** CastPatch */
         CastPatch: {
             /** Id */
@@ -1087,6 +1298,11 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** ChosenVideo */
+        ChosenVideo: {
+            /** Id */
+            id: string;
+        };
         /** ClaimView */
         ClaimView: {
             /** Claim */
@@ -1109,6 +1325,11 @@ export interface components {
             verdict: string;
             /** Verdict Label */
             verdict_label: string;
+        };
+        /** ClientFile */
+        ClientFile: {
+            /** Content */
+            content: string;
         };
         /**
          * ClipModelView
@@ -1189,6 +1410,23 @@ export interface components {
             scenes: number;
             /** Seconds */
             seconds: number;
+        };
+        /**
+         * Connection
+         * @description What the Réglages screen shows for one platform.
+         */
+        Connection: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * State
+             * @default unset
+             * @enum {string}
+             */
+            state: "unset" | "ready" | "connecting" | "connected";
         };
         /**
          * CostEntry
@@ -1637,6 +1875,53 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /** PlatformResult */
+        PlatformResult: {
+            /** Candidates */
+            candidates?: components["schemas"]["Candidate"][];
+            /**
+             * Chosen
+             * @default false
+             */
+            chosen: boolean;
+            /**
+             * Fetched At
+             * @default
+             */
+            fetched_at: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Metrics */
+            metrics?: {
+                [key: string]: number | null;
+            };
+            /** Shown */
+            shown?: string[];
+            /**
+             * Status
+             * @default not_fetched
+             * @enum {string}
+             */
+            status: "not_fetched" | "ok" | "disconnected" | "expired" | "pro_required" | "ambiguous" | "not_found" | "error";
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /**
+             * Video Id
+             * @default
+             */
+            video_id: string;
+        };
         /** PublicationSummary */
         PublicationSummary: {
             /**
@@ -1691,12 +1976,28 @@ export interface components {
              */
             url: string;
         };
+        /** RefreshRequest */
+        RefreshRequest: {
+            /**
+             * Force
+             * @default true
+             */
+            force: boolean;
+        };
         /** ReminderView */
         ReminderView: {
             /** Id */
             id: string;
             /** Text */
             text: string;
+        };
+        /** ResultsList */
+        ResultsList: {
+            /**
+             * Runs
+             * @default []
+             */
+            runs: components["schemas"]["RunResults"][];
         };
         /** RevealRequest */
         RevealRequest: {
@@ -1879,6 +2180,28 @@ export interface components {
             voice?: components["schemas"]["Media"] | null;
             /** Voice Engine */
             voice_engine?: string | null;
+        };
+        /** RunResults */
+        RunResults: {
+            /**
+             * Measured
+             * @default []
+             */
+            measured: string[];
+            /**
+             * Platforms
+             * @default {}
+             */
+            platforms: {
+                [key: string]: components["schemas"]["PlatformResult"];
+            };
+            /** Run */
+            run: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /**
          * RunSummary
@@ -2204,6 +2527,23 @@ export interface components {
             /** Model */
             model?: string | null;
         };
+        /** StatsConnections */
+        StatsConnections: {
+            /**
+             * @default {
+             *       "note": "",
+             *       "state": "unset"
+             *     }
+             */
+            instagram: components["schemas"]["Connection"];
+            /**
+             * @default {
+             *       "note": "",
+             *       "state": "unset"
+             *     }
+             */
+            youtube: components["schemas"]["Connection"];
+        };
         /** StepSummary */
         StepSummary: {
             /** Detail */
@@ -2227,6 +2567,11 @@ export interface components {
             count: number;
             /** Seed */
             seed?: string | null;
+        };
+        /** TokenValue */
+        TokenValue: {
+            /** Value */
+            value: string;
         };
         /** Total */
         Total: {
@@ -3740,6 +4085,108 @@ export interface operations {
             };
         };
     };
+    get_results_api_runs__run__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_results_api_runs__run__stats_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_video_api_runs__run__stats__platform__video_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                platform: "youtube" | "instagram";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenVideo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_settings_api_settings_get: {
         parameters: {
             query?: never;
@@ -3862,6 +4309,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connections_api_stats_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConnections"];
+                };
+            };
+        };
+    };
+    disconnect_instagram_api_stats_instagram_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConnections"];
+                };
+            };
+        };
+    };
+    set_instagram_api_stats_instagram_token_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenValue"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConnections"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    all_results_api_stats_results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsList"];
+                };
+            };
+        };
+    };
+    disconnect_youtube_api_stats_youtube_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConnections"];
+                };
+            };
+        };
+    };
+    set_client_api_stats_youtube_client_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConnections"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_youtube_api_stats_youtube_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConnections"];
                 };
             };
         };

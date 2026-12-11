@@ -15,6 +15,8 @@ import keyring
 from keyring.backend import KeyringBackend
 from keyring.errors import KeyringError, PasswordDeleteError
 
+from ..stats.service import SECRET_NAMES
+
 #: Keychain "service" under which every key is stored.
 SERVICE = "Video Generator"
 
@@ -57,6 +59,9 @@ KEYS: tuple[KeySpec, ...] = (
     KeySpec("SAND_API_KEY", "Sand AI", "Clips animés MAGI-2 (autre fournisseur)", "https://platform.sand.ai/"),
 )
 KEY_NAMES = tuple(spec.name for spec in KEYS)
+#: Credentials of the read-only statistics (#103): kept in the same keychain, never in the key list nor in the
+#: worker's environment (the statistics are read by the app itself).
+STATS_NAMES = SECRET_NAMES
 
 
 class KeychainUnavailableError(RuntimeError):
@@ -82,7 +87,7 @@ def _backend() -> KeyringBackend:
 
 
 def _check(name: str) -> None:
-    if name not in KEY_NAMES:
+    if name not in KEY_NAMES and name not in STATS_NAMES:
         raise KeyError(f"Clé inconnue : {name}")
 
 

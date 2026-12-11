@@ -66,7 +66,7 @@ from ..validation import (
     stage_states,
     validate_stage,
 )
-from . import editing, store
+from . import editing, stats_api, store
 from . import keys as keystore
 from .costs_report import CostsReport, report, to_csv
 from .health import Check, installation_report
@@ -632,6 +632,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return store.load_settings_for_app()
         except ValueError:
             return Settings()
+
+    stats_api.register(app, lambda run: _run(run), output_dir)
 
     @app.get("/api/runs", response_model=list[RunSummary])
     def runs() -> list[RunSummary]:

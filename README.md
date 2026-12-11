@@ -411,3 +411,18 @@ MIT
 **Titre à l'écran (test).** À l'étape Montage, la case « Titre à l'écran pendant l'accroche » affiche le titre court (sans emoji) 2 secondes en haut de la vidéo, pour ceux qui regardent sans le son (69 % en public, Verizon / Publicis 2019). Attention : répéter ce que dit la voix peut nuire (principe de redondance, Mayer) ; seule la mesure tranchera. Désactivée par défaut.
 **Respiration entre les temps du récit (test).** `voice.beat_pauses: true` met une ligne vide entre deux temps du récit dans la prise unique, pour une pause un peu plus longue aux frontières d'événements (études : PMC3821069). Désactivé par défaut ; à écouter, Eleven v4 peut ignorer cette ponctuation. Le changer refait la voix (nouvelle clé de prise).
 **Rythme (test).** `project.pacing: varied` (Réglages › « Rythme des scènes ») demande des scènes plus courtes dans la montée et une scène plus longue juste avant la chute. Attention au coût : un clip dure au moins `clips.min_duration` (4 s), une scène plus courte coûte autant qu'une scène de 4 s. Par défaut, `regular` : rien ne change.
+
+## Statistiques des vidéos publiées (lecture seule)
+
+L'app relève les chiffres de vos vidéos **par les API de YouTube et d'Instagram** : rien n'est saisi à la main, rien n'est lu en arrière-plan (seulement quand vous cliquez sur « Actualiser » ou ouvrez une vidéo publiée, et jamais deux fois en moins de 15 minutes à l'ouverture). TikTok n'est pas mesuré (son API demande l'approbation de l'app et ne donne que des compteurs). Cela ne coûte rien. La vidéo est retrouvée d'abord par le lien enregistré avec « Marquer comme publiée », sinon parmi les vidéos récentes par le titre ou la légende ; en cas de doute, une liste vous laisse cliquer. Les chiffres sont écrits dans `stats.json` du dossier de la vidéo ; un chiffre que la plateforme ne donne pas s'affiche « indisponible ».
+
+**YouTube (pas à pas, projet Google en mode « test », sans vérification).**
+1. Allez sur https://console.cloud.google.com/ et créez un projet.
+2. « API et services » › « Bibliothèque » : activez **YouTube Data API v3** et **YouTube Analytics API**.
+3. « Écran de consentement OAuth » : type **Externe**, laissez le projet en **mode test**, ajoutez **votre adresse Google comme utilisateur test** (vous êtes le seul).
+4. « Identifiants » › « Créer des identifiants » › « ID client OAuth » › type **Application de bureau**. Téléchargez le fichier JSON.
+5. Dans l'app, Réglages › Statistiques : collez le contenu du fichier, « Enregistrer le fichier client », puis « Connecter YouTube (lecture seule) » et autorisez dans le navigateur.
+
+*Contrepartie du mode test :* l'autorisation expire **7 jours** après le consentement (https://support.google.com/cloud/answer/10311615). L'app affiche alors « Reconnecter YouTube » sur la vidéo et dans les Réglages ; rien d'autre n'est bloqué.
+
+**Instagram.** Il faut un **compte professionnel** (créateur ou entreprise) : un compte personnel ne donne pas de statistiques, l'app l'affiche « nécessite un compte professionnel » sans erreur. Une fois le compte basculé, créez une app Meta (https://developers.facebook.com/), ajoutez le produit « Instagram » avec la connexion Instagram, générez un jeton d'accès pour votre compte et collez-le dans Réglages › Statistiques › Instagram. Aucune App Review n'est nécessaire pour un compte que vous possédez (https://developers.facebook.com/docs/instagram-platform/app-review). Le jeton est rangé dans le trousseau macOS, comme les clés API.
