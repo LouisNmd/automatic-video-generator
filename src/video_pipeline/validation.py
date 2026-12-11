@@ -24,9 +24,9 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .clips import ClipsIndex
 from .config import Settings
-from .effects import AssemblyOptions, sfx_signature
+from .effects import AssemblyOptions, sfx_folder, sfx_signature
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
-from .music import resolve_music
+from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
 from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
@@ -230,13 +230,17 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     options = AssemblyOptions.load(run_dir)
     # The music that would actually play (a removed track or a replaced own file changes the video too).
     music = resolve_music(settings, options.music)
-    music_file = (music.id, music.path.stat().st_size if music.path and music.path.exists() else 0)
+    music_file: tuple[object, ...] = (music.id, music.path.stat().st_size if music.path and music.path.exists() else 0)
+    if music.id.startswith(USER_PREFIX) and music.path is not None and music.path.exists():
+        # A file of the user's folder: replaced in place, it is another music (and another measured level).
+        music_file += (music.path.stat().st_mtime_ns,)
     parts: list[object] = [
         "edit",
         options.model_dump(),
-        settings.assembler.model_dump(),
+        # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
+        settings.assembler.model_dump(exclude={"music_folder": True, "sfx": {"folder"}}),
         settings.captions.model_dump(exclude=TITLE_FIELDS),
-        sfx_signature(),
+        sfx_signature(sfx_folder(settings)),
         music_file,
     ]
     if options.title:

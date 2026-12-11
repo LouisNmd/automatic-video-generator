@@ -81,3 +81,45 @@ test("only the block of the chosen provider is shown, and a model other than MAG
   expect(screen.getByLabelText("WaveSpeedAI : créations par minute")).toBeTruthy();
   expect(screen.queryByLabelText("Sand AI : requêtes par minute")).toBeNull();
 });
+
+test("a folder setting has « Choisir… » and « Retirer », and shows the state of the folder (#150)", async () => {
+  const folderForm = {
+    ...form,
+    json_schema: {
+      type: "object",
+      properties: { assembler: { type: "object", properties: { music_folder: { type: "string" } } } },
+    },
+    sections: { assembler: ["Montage", ""] },
+    labels: { "assembler.music_folder": ["Dossier de musiques", "Les musiques apparaissent au Montage."] },
+    values: { assembler: { music_folder: "/Users/moi/Musique" } },
+    defaults: { assembler: { music_folder: "" } },
+    choices: {},
+    show_when: {},
+    pinned: {},
+  };
+  const calls: { url: string; body: unknown }[] = [];
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(url);
+    calls.push({ url: path, body: init?.body ? JSON.parse(String(init.body)) : null });
+    if (path.endsWith("/api/settings/folders"))
+      return new Response(
+        JSON.stringify({
+          sfx: { defined: false, exists: false, count: 0, message: "" },
+          music: { defined: true, exists: false, count: 0, message: "Dossier introuvable : /Users/moi/Musique (disque débranché ou dossier déplacé ?)" },
+        }),
+        { status: 200 },
+      );
+    if (path.endsWith("/api/app")) return new Response(JSON.stringify({ can_pick_folder: true }), { status: 200 });
+    if (path.endsWith("/api/app/pick-folder")) return new Response(JSON.stringify({ path: "/Volumes/Disque/Sons" }), { status: 200 });
+    return new Response(JSON.stringify(folderForm), { status: 200 });
+  }) as unknown as typeof fetch;
+  render(<SettingsFormSection />);
+  const field = (await screen.findByLabelText("Dossier de musiques")) as HTMLInputElement;
+  expect(await screen.findByText(/Dossier introuvable/)).toBeTruthy();
+  await userEvent.click(await screen.findByRole("button", { name: "Choisir…" }));
+  await waitFor(() => expect(field.value).toBe("/Volumes/Disque/Sons"));
+  expect(calls.find((c) => c.url.endsWith("/pick-folder"))?.body).toEqual({ start: "/Users/moi/Musique" });
+  await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
+  expect(field.value).toBe("");
+  expect(screen.queryByRole("button", { name: "Retirer" })).toBeNull();
+});

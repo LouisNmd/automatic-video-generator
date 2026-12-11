@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Dossiers personnels de bruitages et de musiques** (#150) : Réglages › Montage › « Dossier de bruitages » (`assembler.sfx.folder`, sous-dossiers `whoosh/`, `impact/`, `riser/`, remplacement par type, repli sur les sons de l'app) et « Dossier de musiques » (`assembler.music_folder`, fichiers référencés sans copie, proposés au Montage sous « Ma musique », identifiant `user:<fichier>`, utilisables par défaut et avec `assemble --music`). Sélecteur de dossier (`POST /api/app/pick-folder`), état du dossier sous le champ (`GET /api/settings/folders`). Les musiques perso reçoivent un gain fixe vers -20 LUFS (mesure ffmpeg gardée dans `cache/loudness.json`, sans compression). Rappel Content ID au Montage, avertissement pour un bruitage perso de plus de 4 s, ▶ grisé pour un format que la fenêtre ne lit pas (Ogg). Aucune image n'est décalée ; l'empreinte de l'étape Montage ne change pour aucune vidéo existante.
+
 ## 0.6.1 — décembre 2026
 
 - **Statistiques YouTube : chiffres en direct et raison de chaque chiffre manquant** (#147) : en plus de YouTube Analytics (qui publie ses chiffres 48 à 72 h après la mise en ligne), le bloc « Résultats » lit à chaque actualisation les vues, j'aime et commentaires de la YouTube Data API (`videos?part=statistics`, 1 unité de quota, aucune reconnexion) et les montre à part, « en direct ». Chaque chiffre absent affiche sa raison au lieu d'« indisponible » : « disponibles vers le JJ/MM » pour un Short récent, seuil de confidentialité pour un plus ancien, mesure refusée avec le message de Google, « Activez YouTube Analytics API » (avec le lien de la bibliothèque) quand l'API n'est pas activée, quota dépassé, « reconnectez YouTube » seulement quand le jeton est refusé. Les dates demandées à Analytics sont comptées en heure du Pacifique. Même règle pour la courbe de rétention et pour les mesures Instagram (message de Meta).

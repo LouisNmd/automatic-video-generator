@@ -26,6 +26,7 @@ from .clips import ClipGenerator
 from .config import Settings, check_duration
 from .effects import AssemblyOptions, build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
+from .loudness import music_gain as music_gain_for
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .music import MusicChoice, credit_line, resolve_music
 from .review import clips_estimate, validation_checklist
@@ -242,6 +243,12 @@ class Pipeline:
         if music.warning:
             logger.warning(f"Musique : {music.warning}")
         self._write_music_credit(run_dir, music)
+        music_gain = 0.0
+        if music.personal and music.path is not None:
+            # The user's own music is brought to the level of the shipped tracks (a fixed gain, #150).
+            music_gain, gain_warning = music_gain_for(music.path)
+            if gain_warning:
+                logger.warning(f"Musique : {gain_warning}")
         edit = build_effects(
             self.settings, timeline, self._raw_scenes(run_dir), options, self._essential_scenes(run_dir)
         )
@@ -261,6 +268,7 @@ class Pipeline:
                 clips,
                 edit,
                 music.start,
+                music_gain,
             ),
             lambda _: f"{timeline.duration:.1f}s",
         )

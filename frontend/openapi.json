@@ -1393,6 +1393,48 @@
         "title": "FitView",
         "type": "object"
       },
+      "FolderStateView": {
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "defined": {
+            "default": false,
+            "title": "Defined",
+            "type": "boolean"
+          },
+          "exists": {
+            "default": false,
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "FolderStateView",
+        "type": "object"
+      },
+      "FoldersView": {
+        "properties": {
+          "music": {
+            "$ref": "#/components/schemas/FolderStateView"
+          },
+          "sfx": {
+            "$ref": "#/components/schemas/FolderStateView"
+          }
+        },
+        "required": [
+          "sfx",
+          "music"
+        ],
+        "title": "FoldersView",
+        "type": "object"
+      },
       "GroupView": {
         "description": "The videos that share one value of a variant (#105).",
         "properties": {
@@ -1878,6 +1920,11 @@
             "title": "Mood",
             "type": "string"
           },
+          "personal": {
+            "default": false,
+            "title": "Personal",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1970,6 +2017,23 @@
           "url"
         ],
         "title": "OpenUrl",
+        "type": "object"
+      },
+      "PickFolderRequest": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "title": "PickFolderRequest",
         "type": "object"
       },
       "PickedFolder": {
@@ -4562,6 +4626,52 @@
         "summary": "Reveal"
       }
     },
+    "/api/app/pick-folder": {
+      "post": {
+        "description": "The folder chosen in the system picker (for a setting of the form). 501 without a window.",
+        "operationId": "pick_any_folder_api_app_pick_folder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PickFolderRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickedFolder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pick Any Folder"
+      }
+    },
     "/api/app/workdir": {
       "put": {
         "operationId": "set_workdir_api_app_workdir_put",
@@ -6953,6 +7063,25 @@
           }
         },
         "summary": "Put Settings"
+      }
+    },
+    "/api/settings/folders": {
+      "get": {
+        "description": "State of the user's folders of sounds and music: defined, found, how many usable files, why not.",
+        "operationId": "settings_folders_api_settings_folders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoldersView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Settings Folders"
       }
     },
     "/api/settings/form": {

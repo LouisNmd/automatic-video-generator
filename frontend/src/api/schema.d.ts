@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/pick-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick Any Folder
+         * @description The folder chosen in the system picker (for a setting of the form). 501 without a window.
+         */
+        post: operations["pick_any_folder_api_app_pick_folder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/workdir": {
         parameters: {
             query?: never;
@@ -895,6 +915,26 @@ export interface paths {
         get: operations["get_settings_api_settings_get"];
         /** Put Settings */
         put: operations["put_settings_api_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings Folders
+         * @description State of the user's folders of sounds and music: defined, found, how many usable files, why not.
+         */
+        get: operations["settings_folders_api_settings_folders_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1769,6 +1809,34 @@ export interface components {
             /** Verdict */
             verdict: string;
         };
+        /** FolderStateView */
+        FolderStateView: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Defined
+             * @default false
+             */
+            defined: boolean;
+            /**
+             * Exists
+             * @default false
+             */
+            exists: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** FoldersView */
+        FoldersView: {
+            music: components["schemas"]["FolderStateView"];
+            sfx: components["schemas"]["FolderStateView"];
+        };
         /**
          * GroupView
          * @description The videos that share one value of a variant (#105).
@@ -1970,6 +2038,11 @@ export interface components {
             listen_url: string;
             /** Mood */
             mood: string;
+            /**
+             * Personal
+             * @default false
+             */
+            personal: boolean;
             /** Title */
             title: string;
         };
@@ -2001,6 +2074,11 @@ export interface components {
             run?: string | null;
             /** Url */
             url: string;
+        };
+        /** PickFolderRequest */
+        PickFolderRequest: {
+            /** Start */
+            start?: string | null;
         };
         /** PickedFolder */
         PickedFolder: {
@@ -3047,6 +3125,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: boolean;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_any_folder_api_app_pick_folder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PickFolderRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickedFolder"];
                 };
             };
             /** @description Validation Error */
@@ -4649,6 +4760,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settings_folders_api_settings_folders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoldersView"];
                 };
             };
         };

@@ -32,6 +32,7 @@ class Assembler:
         clips: list[Path | None] | None = None,
         effects: Effects | None = None,
         music_start: float = 0.0,
+        music_gain_db: float = 0.0,
     ) -> Path:
         """Build the final MP4.
 
@@ -42,6 +43,8 @@ class Assembler:
             captions_path: ASS subtitles burnt into the video.
             output_path: where to write the MP4.
             music_path: optional background music (looped if too short), starting at ``music_start`` seconds.
+            music_gain_db: fixed gain applied to the music before its volume and the ducking (the user's own music,
+                brought to the level of the shipped tracks, #150); 0 = none.
             clips: animated clip of each scene (None for a scene shown as a still).
             effects: key-word impacts, flashes and sounds (:func:`effects.build_effects`); None = only the cuts'
                 punch-in. No effect changes the duration of a scene nor the instant of a cut.
@@ -64,7 +67,16 @@ class Assembler:
                 sources.append(self.prepare_still(visual, stills_dir / f"still_{i:02d}.jpg"))
                 clip_durations.append(None)
         cmd = self.build_command(
-            sources, durations, voice_path, captions_path, output_path, music_path, clip_durations, effects, music_start
+            sources,
+            durations,
+            voice_path,
+            captions_path,
+            output_path,
+            music_path,
+            clip_durations,
+            effects,
+            music_start,
+            music_gain_db,
         )
         logger.info("Starting FFmpeg assembly")
         logger.debug(f"FFmpeg command: {' '.join(cmd)}")
@@ -87,6 +99,7 @@ class Assembler:
         clip_durations: list[float | None] | None = None,
         effects: Effects | None = None,
         music_start: float = 0.0,
+        music_gain_db: float = 0.0,
     ) -> list[str]:
         """Return the full FFmpeg command line (exposed for tests).
 
@@ -116,7 +129,9 @@ class Assembler:
 
         cmd += [
             "-filter_complex",
-            self._build_filter_complex(durations, captions_path, has_music, clip_durations, effects, sound_files),
+            self._build_filter_complex(
+                durations, captions_path, has_music, clip_durations, effects, sound_files, music_gain_db
+            ),
             "-map",
             "[vout]",
             "-map",
@@ -331,6 +346,7 @@ class Assembler:
         clip_durations: list[float | None] | None = None,
         effects: Effects | None = None,
         sound_files: dict[str, Path] | None = None,
+        music_gain_db: float = 0.0,
     ) -> str:
         n = len(durations)
         cfg = self.settings.assembler
@@ -371,7 +387,9 @@ class Assembler:
                 fades += f",afade=t=in:st=0:d={fade_in:g}"
             if fade_out > 0:
                 fades += f",afade=t=out:st={max(0.0, total - fade_out):.3f}:d={fade_out:g}"
-            filters.append(f"[{n + 1}:a]volume={music_volume}{fades}[music_raw]")
+            # The fixed gain of a user's own track comes first: the volume and the ducking work on the corrected level.
+            gain = f"volume={music_gain_db:g}dB," if music_gain_db else ""
+            filters.append(f"[{n + 1}:a]{gain}volume={music_volume}{fades}[music_raw]")
             if ducking:
                 # The voice drives the compressor: the music goes down while it speaks and comes back after.
                 duck = cfg.ducking

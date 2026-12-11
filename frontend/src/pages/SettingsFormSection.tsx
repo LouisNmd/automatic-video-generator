@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { ApiError, api, json, type SettingsForm } from "../api/client";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { ApiError, api, json, type AppInfo, type FoldersState, type SettingsForm } from "../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../settingsSchema";
 
 type Values = Record<string, unknown>;
+
+/** The two settings that hold a folder of the user: a picker, and the state of the folder under the field. */
+const FOLDER_FIELDS: Record<string, "sfx" | "music"> = { "assembler.sfx.folder": "sfx", "assembler.music_folder": "music" };
+const FoldersContext = createContext<{ state: FoldersState | null; canPick: boolean }>({ state: null, canPick: false });
 type Form = SettingsForm;
 
 /** False when a block is hidden by its rule (see SHOW_WHEN in settings_form.py). Hidden values are kept. */
@@ -60,6 +64,8 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
         ))}
       </select>
     );
+  } else if (field.path in FOLDER_FIELDS) {
+    input = <FolderInput id={id} kind={FOLDER_FIELDS[field.path]} value={String(value ?? "")} onChange={set} />;
   } else if (field.kind === "json") {
     input = <JsonInput id={id} value={value} onChange={set} />;
   } else {
@@ -71,6 +77,44 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
       {input}
       {help ? <span className="muted small">{help}</span> : null}
     </div>
+  );
+}
+
+/** A folder of the user: typed by hand or chosen with the system picker (when the window has one), and removable. */
+function FolderInput({ id, kind, value, onChange }: { id: string; kind: "sfx" | "music"; value: string; onChange: (v: string) => void }) {
+  const { state, canPick } = useContext(FoldersContext);
+  const [error, setError] = useState<string | null>(null);
+  const status = state?.[kind];
+  const pick = () =>
+    api<{ path: string | null }>("/api/app/pick-folder", json("POST", { start: value || null })).then(
+      (picked) => {
+        setError(null);
+        if (picked.path) onChange(picked.path);
+      },
+      (e: Error) => setError(e.message),
+    );
+  return (
+    <>
+      <span className="row">
+        <input id={id} value={value} spellCheck={false} placeholder="/Users/vous/Musique/…" onChange={(e) => onChange(e.target.value)} />
+        {canPick ? (
+          <button type="button" onClick={() => void pick()}>
+            Choisir…
+          </button>
+        ) : null}
+        {value ? (
+          <button type="button" onClick={() => onChange("")}>
+            Retirer
+          </button>
+        ) : null}
+      </span>
+      {error ? <span className="error small">{error}</span> : null}
+      {status?.defined && value ? (
+        <span className={status.count > 0 ? "muted small" : "warning small"} role="status">
+          {status.message}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -134,12 +178,24 @@ export function SettingsFormSection() {
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const [folders, setFolders] = useState<FoldersState | null>(null);
+  const [canPick, setCanPick] = useState(false);
 
   const load = () =>
-    api<SettingsForm>("/api/settings/form").then((f) => {
+    Promise.all([
+      api<SettingsForm>("/api/settings/form"),
+      api<FoldersState>("/api/settings/folders").catch(() => null),
+    ]).then(([f, state]) => {
       setForm(f);
       setValues(f.values as Values);
+      setFolders(state);
     });
+  useEffect(() => {
+    api<AppInfo>("/api/app").then(
+      (info) => setCanPick(!!info.can_pick_folder),
+      () => setCanPick(false),
+    );
+  }, []);
   useEffect(() => {
     void load();
   }, []);
@@ -205,38 +261,40 @@ export function SettingsFormSection() {
   };
 
   return (
-    <section>
-      <h3>Réglages du pipeline</h3>
-      <p className="small muted">
-        Changer un réglage de voix ou d'image refait les éléments concernés au prochain « Reprendre » (la voix entière, ou
-        les images). Les clés API se règlent plus haut, jamais ici.
-      </p>
-      {section(
-        "general",
-        general.map((f) => <FieldInput key={f.path} field={f} values={values} onChange={setValues} form={form} />),
-      )}
-      {groups.map((g) =>
-        section(
-          g.name,
-          shownFields(g.children ?? [], values, form).map((f) => (
-            <FieldInput key={f.path} field={f} values={values} onChange={setValues} form={form} />
-          )),
-        ),
-      )}
-      {errors.length ? (
-        <ul className="error">
-          {errors.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
-      ) : null}
-      {saved ? <p className="ok small">Réglages enregistrés.</p> : null}
-      <div className="actions sticky-save">
-        <button className="primary" onClick={() => save(values)}>
-          Enregistrer les réglages
-        </button>
-        <button onClick={() => setValues(form.values as Values)}>Annuler les modifications</button>
-      </div>
-    </section>
+    <FoldersContext.Provider value={{ state: folders, canPick }}>
+      <section>
+        <h3>Réglages du pipeline</h3>
+        <p className="small muted">
+          Changer un réglage de voix ou d'image refait les éléments concernés au prochain « Reprendre » (la voix entière, ou
+          les images). Les clés API se règlent plus haut, jamais ici.
+        </p>
+        {section(
+          "general",
+          general.map((f) => <FieldInput key={f.path} field={f} values={values} onChange={setValues} form={form} />),
+        )}
+        {groups.map((g) =>
+          section(
+            g.name,
+            shownFields(g.children ?? [], values, form).map((f) => (
+              <FieldInput key={f.path} field={f} values={values} onChange={setValues} form={form} />
+            )),
+          ),
+        )}
+        {errors.length ? (
+          <ul className="error">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        ) : null}
+        {saved ? <p className="ok small">Réglages enregistrés.</p> : null}
+        <div className="actions sticky-save">
+          <button className="primary" onClick={() => save(values)}>
+            Enregistrer les réglages
+          </button>
+          <button onClick={() => setValues(form.values as Values)}>Annuler les modifications</button>
+        </div>
+      </section>
+    </FoldersContext.Provider>
   );
 }
