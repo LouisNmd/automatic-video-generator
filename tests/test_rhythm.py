@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from video_pipeline.config import Settings
-from video_pipeline.rhythm import connectors_in, emphasis_problems, rhythm_problems
+from video_pipeline.rhythm import connectors_in, emphasis_problems, rhythm_problems, sequel_problems
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Scene, Script, validate_script
 from video_pipeline.script_review import SYSTEM
@@ -163,3 +163,52 @@ def test_the_generator_asks_again_when_the_relances_are_missing(tmp_path: Path) 
     ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
     assert "aucune relance" in llm.prompts[1]
+
+
+# ------------------------------------------------------------------ no sequel (ticket #100)
+
+
+def test_a_sequel_in_a_scene_is_flagged() -> None:
+    script = _script({9: "Il disparaît. Partie 2 demain."})
+    assert any("scène 9" in p and "partie 2" in p for p in sequel_problems(script))
+    assert any("annonce une suite" in p for p in rhythm_problems(script))
+
+
+def test_the_usual_ways_to_announce_a_sequel_are_found() -> None:
+    for phrase in (
+        "Suite au prochain épisode.",
+        "À suivre…",
+        "Abonne-toi pour la suite !",
+        "Rendez-vous dans la prochaine vidéo.",
+        "PARTIE DEUX bientôt.",
+    ):
+        assert sequel_problems(_script({9: phrase})), phrase
+
+
+def test_an_innocent_sentence_is_not_a_sequel() -> None:
+    for phrase in (
+        "Il entre dans la partie haute de la ville.",
+        "La suite du convoi arrive.",
+        "Il a suivi la rivière.",
+    ):
+        assert sequel_problems(_script({9: phrase})) == [], phrase
+
+
+def test_the_title_and_description_cannot_announce_a_sequel_either() -> None:
+    data = copy.deepcopy(EXAMPLE)
+    data["title"] = "Il a disparu (partie 2) 😨"
+    problems = sequel_problems(Script.model_validate(data))
+    assert problems and problems[0].startswith("le titre")
+
+
+def test_a_sequel_never_blocks_a_script_edited_by_hand() -> None:
+    data = copy.deepcopy(EXAMPLE)
+    data["scenes"][9]["text"] = "Il disparaît. À suivre."
+    script = Script.model_validate(data)
+    assert not any("annonce une suite" in p for p in validate_script(script, Settings(), require_motion=False))
+    assert any("annonce une suite" in p for p in validate_script(script, Settings(), require_motion=True))
+
+
+def test_the_prompt_forbids_sequels_and_unsupported_promises() -> None:
+    assert "Honnêteté de l'accroche et du titre" in PROMPT
+    assert "partie 2" in PROMPT and "selon la légende" in PROMPT

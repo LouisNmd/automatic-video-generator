@@ -14,6 +14,14 @@ from .llm import LLMClient
 from .script_models import MAX_CAST, Script, estimated_duration, validate_script
 from .script_review import Review, ScriptReviewer
 
+PROMPT_COMMENT = ";;"
+
+
+def strip_prompt_comments(text: str) -> str:
+    """Remove the lines that start with ``;;``: the sources of the rules (``docs/attention-sources.md``) are written
+    next to each rule in the prompt file, and never sent to the model."""
+    return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(PROMPT_COMMENT))
+
 
 class ScriptGenerator:
     """Generate structured scripts for faceless videos."""
@@ -154,4 +162,4 @@ class ScriptGenerator:
 
     @staticmethod
     def _load_system_prompt() -> str:
-        return resource_path("prompts/script_system.txt").read_text(encoding="utf-8")
+        return strip_prompt_comments(resource_path("prompts/script_system.txt").read_text(encoding="utf-8"))
