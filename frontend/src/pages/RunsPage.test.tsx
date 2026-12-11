@@ -14,7 +14,7 @@ const base: RunSummary = {
   },
   thumbnail: "visuals/scene_00.png",
   has_final: false,
-  published: [{ platform: "youtube", url: "https://youtu.be/x", at: "", status: "" }],
+  published: [{ platform: "youtube", url: "https://youtu.be/x", at: "", status: "", method: "" }],
   locked: false,
   error: null,
 };

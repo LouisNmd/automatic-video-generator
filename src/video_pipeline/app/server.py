@@ -22,6 +22,7 @@ import os
 import secrets
 import subprocess
 import sys
+import webbrowser
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -46,8 +47,11 @@ from ..effects import AssemblyOptions
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import MINE, MINE_MOOD, load_catalog, resolve_music, track_path, user_music
 from ..planning import Plan, plan_new_video, plan_run, plan_stage
+from ..publishing.cover import COVER, export_cover
+from ..publishing.kit import allowed_to_open
+from ..publishing.marks import mark_published, unmark_published
 from ..run_lock import RunLockedError, run_lock
-from ..run_state import CLIPS_DIR, check_brief
+from ..run_state import CLIPS_DIR, FINAL, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
 from ..utils import probe_duration
 from ..validation import (
@@ -61,14 +65,12 @@ from ..validation import (
     stage_states,
     validate_stage,
 )
-from . import accounts as accounts_store
 from . import editing, store
 from . import keys as keystore
-from .accounts import Account
 from .costs_report import CostsReport, report, to_csv
 from .health import Check, installation_report
 from .jobs import JobRegistry, JobView, RunBusyError, worker_env
-from .publication import PublishPreview, preview
+from .publication import PublishKit, preview
 from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
 from .settings_form import SettingsForm, build_form
@@ -311,12 +313,36 @@ def _clip_model_views(settings: Settings) -> list[ClipModelView]:
     ]
 
 
-class PublishRequest(BaseModel):
-    platforms: list[Literal["youtube", "tiktok", "instagram"]]
-    #: Publish again on platforms where the video already is.
-    force: bool = False
-    #: The explicit click on "Publier": nothing is ever published without it.
-    confirmed: bool = False
+class PublishedMark(BaseModel):
+    """« Marquer comme publiée »: the optional link of the publication (checked against the platform's domain)."""
+
+    url: str = ""
+
+
+class CoverChoice(BaseModel):
+    scene: int
+
+
+class ClipboardText(BaseModel):
+    text: str = Field(max_length=20000)
+
+
+class OpenUrl(BaseModel):
+    url: str = Field(max_length=2000)
+    #: The run whose recorded publication links may be opened too.
+    run: str | None = None
+
+
+class RevealRequest(BaseModel):
+    file: Literal["final", "cover"] = "final"
+
+
+class Done(BaseModel):
+    ok: bool = True
+    #: What the app does itself (the page of the platform, the Finder, the clipboard) cannot happen outside macOS:
+    #: the front then falls back to the browser's own way, or shows ``detail``.
+    done: bool = True
+    detail: str = ""
 
 
 class VoiceInfo(BaseModel):
@@ -1143,8 +1169,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if not body.value.strip():
             raise HTTPException(422, "Valeur vide : utilisez « Supprimer » pour retirer une clé.")
         keystore.set_key(name, body.value)
-        if name == "INSTAGRAM_ACCESS_TOKEN":
-            accounts_store.note_instagram_token(True)
         return _key_states()
 
     @app.delete("/api/keys/{name}", response_model=list[KeyState])
@@ -1152,8 +1176,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if name not in keystore.KEY_NAMES:
             raise HTTPException(404, "Clé inconnue")
         keystore.delete_key(name)
-        if name == "INSTAGRAM_ACCESS_TOKEN":
-            accounts_store.note_instagram_token(False)
         return _key_states()
 
     @app.get("/api/settings", response_model=SettingsState)
@@ -1211,30 +1233,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         (folder / f"background{suffix}").write_bytes(data)
         return _merge_settings({"assembler.music_path": f"assets/music/background{suffix}"})
 
-    # ------------------------------------------------------------- accounts and voices
-
-    @app.get("/api/accounts", response_model=list[Account])
-    def accounts() -> list[Account]:
-        return accounts_store.accounts(keystore.key_status())
-
-    @app.put("/api/accounts/youtube/client", response_model=list[Account])
-    async def youtube_client(request: Request) -> list[Account]:
-        try:
-            accounts_store.import_youtube_client(await request.body())
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from e
-        return accounts_store.accounts(keystore.key_status())
-
-    @app.post("/api/accounts/{platform}/connect", response_model=JobView)
-    def connect(platform: Literal["youtube", "tiktok"]) -> JobView:
-        """OAuth flow in a worker task: the browser opens on the platform's consent page."""
-        require_workdir()
-        return _start(["auth", platform], f"Connexion {'YouTube' if platform == 'youtube' else 'TikTok'}")
-
-    @app.delete("/api/accounts/{platform}", response_model=list[Account])
-    def disconnect(platform: Literal["youtube", "tiktok"]) -> list[Account]:
-        accounts_store.disconnect(platform)
-        return accounts_store.accounts(keystore.key_status())
+    # ------------------------------------------------------------- voices
 
     def _voice_settings() -> Settings:
         settings = _settings()
@@ -1292,31 +1291,95 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(404, "Extrait introuvable")
         return FileResponse(target, headers={"Cache-Control": "no-store"})
 
-    # ------------------------------------------------------------- publication
+    # ------------------------------------------------------------- publication (assisted: Louis posts by hand)
 
-    @app.get("/api/runs/{run}/publish", response_model=PublishPreview)
-    def publish_preview(run: str) -> PublishPreview:
+    @app.get("/api/runs/{run}/publish", response_model=PublishKit)
+    def publish_kit(run: str) -> PublishKit:
+        """The texts to paste, the page to open and the reminders of each platform, and the cover proposed."""
         run_dir = _run(run)
-        settings = _settings()
-        found = accounts_store.accounts(keystore.key_status())
-        return preview(run_dir, build_detail(run_dir, settings), settings, found)
+        return preview(run_dir, build_detail(run_dir, _settings()))
 
-    @app.post("/api/runs/{run}/publish", response_model=JobView)
-    def publish(run: str, body: PublishRequest) -> JobView:
-        """Publish after the explicit click: without ``confirmed``, nothing is ever sent."""
+    @app.post("/api/runs/{run}/published/{platform}", response_model=PublishKit)
+    def mark_published_route(
+        run: str, platform: Literal["youtube", "tiktok", "instagram"], body: PublishedMark
+    ) -> PublishKit:
+        """« Marquer comme publiée », with the link of the post when Louis pastes it (checked against the domain)."""
         run_dir = _run(run)
-        if not body.confirmed:
-            raise HTTPException(428, "Publication refusée sans confirmation explicite.")
-        if not body.platforms:
-            raise HTTPException(422, "Cochez au moins une plateforme.")
-        _busy(run, run_dir)
-        args = ["publish", str(run_dir)]
-        for platform in dict.fromkeys(body.platforms):
-            args += ["--platform", platform]
-        args.append("--yes")
-        if body.force:
-            args.append("--force")
-        return _start(args, "Publication", run, run_dir)
+        try:
+            mark_published(run_dir, platform, body.url)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        return preview(run_dir, build_detail(run_dir, _settings()))
+
+    @app.delete("/api/runs/{run}/published/{platform}", response_model=PublishKit)
+    def unmark_published_route(run: str, platform: Literal["youtube", "tiktok", "instagram"]) -> PublishKit:
+        """« Annuler » : retire la marque (une erreur de clic)."""
+        run_dir = _run(run)
+        try:
+            unmark_published(run_dir, platform)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        return preview(run_dir, build_detail(run_dir, _settings()))
+
+    @app.put("/api/runs/{run}/cover", response_model=PublishKit)
+    def choose_cover(run: str, body: CoverChoice) -> PublishKit:
+        """Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local."""
+        run_dir = _run(run)
+        try:
+            export_cover(run_dir, body.scene)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except subprocess.CalledProcessError as e:
+            raise HTTPException(500, f"FFmpeg n'a pas pu préparer la couverture : {(e.stderr or '')[-300:]}") from e
+        return preview(run_dir, build_detail(run_dir, _settings()))
+
+    @app.post("/api/clipboard", response_model=Done)
+    def clipboard(body: ClipboardText) -> Done:
+        """Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).
+
+        ``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.
+        Outside macOS (CI, ``--browser``) the copy is left to the browser."""
+        if sys.platform != "darwin":
+            return Done(done=False, detail="La copie se fait dans le navigateur.")
+        try:
+            subprocess.run(["pbcopy"], input=body.text.encode("utf-8"), check=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return Done(done=False, detail="pbcopy a échoué : la copie se fait dans le navigateur.")
+        return Done()
+
+    @app.post("/api/open-url", response_model=Done)
+    def open_url(body: OpenUrl) -> Done:
+        """Open a page in the default browser: only the upload pages and the links recorded for a publication."""
+        links: list[str] = []
+        if body.run:
+            try:
+                links = [p.url for p in RunState.load(_run(body.run)).published.values() if p.url]
+            except HTTPException:
+                links = []
+        if not allowed_to_open(body.url, links):
+            raise HTTPException(422, "Cette adresse ne peut pas être ouverte depuis l'application.")
+        if webbrowser.open(body.url.strip()):
+            return Done()
+        return Done(done=False, detail="Le navigateur n'a pas pu être ouvert : ouvrez la page vous-même.")
+
+    @app.post("/api/runs/{run}/reveal", response_model=Done)
+    def reveal_file(run: str, body: RevealRequest) -> Done:
+        """Show the video (or the cover) in the Finder (``open -R``), to drag it into the upload page."""
+        run_dir = _run(run)
+        target = (run_dir / (FINAL if body.file == "final" else COVER)).resolve()
+        if not target.is_relative_to(run_dir.resolve()) or not target.is_file():
+            raise HTTPException(404, "Fichier introuvable : assemblez la vidéo (ou choisissez la couverture) d'abord.")
+        if sys.platform != "darwin":
+            return Done(done=False, detail=f"Le fichier est dans le dossier : {target.parent}")
+        try:
+            subprocess.run(["open", "-R", str(target)], check=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return Done(done=False, detail=f"Le Finder n'a pas pu s'ouvrir. Le fichier est dans : {target.parent}")
+        return Done()
 
     @app.get("/api/install", response_model=list[Check])
     def install() -> list[Check]:
