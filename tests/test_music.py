@@ -34,6 +34,7 @@ def _entry(track_id: str, mood: str = "Mystère", **extra: object) -> dict[str, 
         "mood": mood,
         "duration": 12.0,
         "file": f"{track_id}.mp3",
+        "vocals": False,
         **extra,
     }
 
@@ -76,6 +77,7 @@ def test_the_shipped_catalogue_is_consistent() -> None:
         assert entry["license"].startswith("CC0"), f"{entry['id']} : seule la licence CC0 est acceptée"
         assert (folder / entry["file"]).is_file()
         assert entry["mood"] in music_module.MOODS
+        assert entry["vocals"] is False, f"{entry['id']} : musique instrumentale uniquement (#107)"
         assert entry["url"].startswith("https://") and entry["downloaded"]
     listed = {entry["file"] for entry in raw}
     audio = {p.name for p in folder.iterdir() if p.suffix.lower() in {".mp3", ".m4a", ".aac", ".ogg", ".wav"}}
@@ -86,6 +88,27 @@ def test_the_shipped_catalogue_is_consistent() -> None:
 
 def test_the_catalogue_leaves_out_what_is_unusable(shipped: Path) -> None:
     assert [t.id for t in load_catalog()] == ["brume", "orage"]
+
+
+def test_a_track_with_vocals_is_left_out_with_a_warning(shipped: Path) -> None:
+    from loguru import logger
+
+    folder = shipped / "assets" / "music"
+    (folder / "chanson.mp3").write_bytes(b"x")
+    (folder / "sans-champ.mp3").write_bytes(b"x")
+    no_field = _entry("sans-champ")
+    del no_field["vocals"]
+    catalog = [_entry("brume"), _entry("chanson", vocals=True), no_field]
+    (folder / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+    messages: list[str] = []
+    sink = logger.add(lambda m: messages.append(str(m)), level="WARNING")
+    try:
+        assert [t.id for t in load_catalog()] == ["brume"]
+    finally:
+        logger.remove(sink)
+    text = " ".join(messages)
+    assert "chanson" in text and "paroles" in text, "the sung track is reported in French"
+    assert "illisible" in text, "an entry without the required `vocals` field is refused too"
 
 
 def test_a_missing_or_broken_catalogue_is_an_empty_list(shipped: Path) -> None:
@@ -364,7 +387,7 @@ def test_prepare_music_builds_catalogue_and_licences_from_verified_tracks(
     make_tone(folder / "_originaux" / "b.mp3", 8)
     plan = [
         {"id": "ok", "title": "Ok", "artist": "A", "mood": "Mystère", "url": "https://x.test/ok", "original": "a.mp3",
-         "max_seconds": 5, "license": "CC0-1.0", "license_verified": True},
+         "max_seconds": 5, "license": "CC0-1.0", "license_verified": True, "vocals_verified": True},
         {"id": "pas-verifie", "title": "Non", "artist": "A", "mood": "Tension", "url": "https://x.test/non",
          "original": "b.mp3", "license": "CC0-1.0", "license_verified": False},
     ]  # fmt: skip
@@ -379,3 +402,36 @@ def test_prepare_music_builds_catalogue_and_licences_from_verified_tracks(
     assert probe_duration(folder / "ok.mp3") == pytest.approx(5.0, abs=0.3)
     assert not (folder / "pas-verifie.mp3").exists()
     assert "https://x.test/ok" in (folder / "LICENSES.md").read_text(encoding="utf-8")
+
+
+@requires_ffmpeg
+def test_prepare_music_needs_the_no_vocals_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("prepare_music", Path("scripts/prepare_music.py"))
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    folder = tmp_path / "music"
+    (folder / "_originaux").mkdir(parents=True)
+    make_tone(folder / "_originaux" / "a.mp3", 8)
+    make_tone(folder / "_originaux" / "b.mp3", 8)
+    base = {"title": "T", "artist": "A", "mood": "Mystère", "url": "https://x.test/t", "license": "CC0-1.0"}
+    plan = [
+        {**base, "id": "instru", "original": "a.mp3", "max_seconds": 5,
+         "license_verified": True, "vocals_verified": True},
+        {**base, "id": "pas-ecoute", "original": "b.mp3", "max_seconds": 5, "license_verified": True},
+    ]  # fmt: skip
+    (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    (folder / "catalog.json").write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(module, "MUSIC", folder)
+    monkeypatch.setattr(module, "ORIGINALS", folder / "_originaux")
+    monkeypatch.setattr("sys.argv", ["prepare_music.py"])
+    assert module.main() == 0
+    catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
+    assert [t["id"] for t in catalog] == ["instru"] and catalog[0]["vocals"] is False
+
+
+def test_the_plan_marks_every_track_as_to_listen_to() -> None:
+    plan = json.loads(resource_path("assets/music/plan.json").read_text(encoding="utf-8"))
+    assert plan and all("vocals_verified" in entry for entry in plan)

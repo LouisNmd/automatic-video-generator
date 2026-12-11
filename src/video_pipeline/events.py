@@ -17,7 +17,6 @@ Event types (``type`` field), each with an ``at`` timestamp:
   (``started``, ``done``, ``reused``, ``failed``; for clips also ``created``,
   ``pending``, ``resumed``), and optional ``detail``, ``error``, ``task_id``;
 - ``progress``: free text inside a step, ``step``, ``detail``;
-- ``publish``: ``platform``, ``status`` (``started`` / ``done`` / ``failed``), ``url``, ``error``;
 - ``log``: a log message (worker only), ``level``, ``message``;
 - ``result`` / ``error``: the end of a worker command (see :mod:`.worker`).
 """

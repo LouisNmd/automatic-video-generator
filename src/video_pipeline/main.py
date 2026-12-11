@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,6 @@ from . import events
 from .config import Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
-from .publishing import PLATFORMS, PostContent, get_publisher
 from .utils import setup_logging
 from .validation import UNTIL_STAGES, VALIDATABLE
 
@@ -25,7 +23,7 @@ MODEL_HELP = (
     "Un clip déjà fait avec un autre modèle est gardé"
 )
 
-RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "publish")
+RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble")
 
 UNTIL_HELP = (
     "S'arrêter après cette étape (" + ", ".join(UNTIL_STAGES) + ") : rien n'est calculé ni payé au-delà. "
@@ -132,22 +130,6 @@ def build_parser() -> argparse.ArgumentParser:
     rev = sub.add_parser("review", help="Relire le script comme un spectateur qui découvre l'histoire (~0,02 $)")
     rev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
-    pub = sub.add_parser("publish", help="Publier la vidéo assemblée (après confirmation)")
-    pub.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
-    pub.add_argument(
-        "-p",
-        "--platform",
-        action="append",
-        dest="platforms",
-        choices=PLATFORMS,
-        help="Plateforme (répétable). Par défaut : publish.platforms de la config",
-    )
-    pub.add_argument("--yes", action="store_true", help="Ne pas demander de confirmation")
-    pub.add_argument("--force", action="store_true", help="Republier même si déjà publié")
-
-    auth = sub.add_parser("auth", help="Autoriser l'accès à un compte (une fois par plateforme)")
-    auth.add_argument("platform", choices=("youtube", "tiktok"), help="Instagram : jeton dans .env, voir README")
-
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
@@ -201,7 +183,7 @@ def main(argv: list[str] | None = None) -> None:
     settings = load_settings()
     setup_logging(settings.log_level)
     try:
-        result = run_command(args, settings, confirm=_confirm)
+        result = run_command(args, settings)
         if args.command == "status":
             print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result)
         elif args.command == "check":
@@ -218,7 +200,6 @@ def main(argv: list[str] | None = None) -> None:
 def run_command(
     args: argparse.Namespace,
     settings: Settings,
-    confirm: Callable[[PostContent, list[str]], bool],
     on_event: events.Listener | None = None,
 ) -> Any:
     """Run one parsed command and return its result as data (shared by the CLI and the worker).
@@ -287,35 +268,9 @@ def run_command(
         )
     if args.command == "assemble":
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
-    if args.command == "publish":
-        platforms = args.platforms or settings.publish.platforms
-        if "youtube" in platforms and settings.publish.youtube.privacy == "private":
-            logger.warning(
-                "YouTube : la vidéo sera privée. Sans audit de votre projet API, elle restera verrouillée "
-                "en privé (voir README, section Publication)."
-            )
-        results = pipeline.publish(
-            args.run_dir, platforms, (lambda *_: True) if args.yes else confirm, force=args.force
-        )
-        return {platform: publication.model_dump() for platform, publication in results.items()}
-    if args.command == "auth":
-        get_publisher(args.platform, settings).authorize()
-        return None
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")
-
-
-def _confirm(content: PostContent, platforms: list[str]) -> bool:
-    """Show what will be published and ask for an explicit yes."""
-    print("\n" + "=" * 60)
-    print(f"Vidéo  : {content.video_path} ({content.duration:.1f}s)")
-    print(f"Titre  : {content.title}")
-    print("Légende :")
-    print("  " + content.caption.replace("\n", "\n  "))
-    print(f"Plateformes : {', '.join(platforms)}")
-    print("=" * 60)
-    return input("Publier maintenant ? [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
 
 
 def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:

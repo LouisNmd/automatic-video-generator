@@ -9,11 +9,14 @@ from typing import Any
 
 from video_pipeline.config import Settings
 from video_pipeline.rhythm import (
+    EMPHASIS_MAX_SHARE,
     PAYOFF_MAX_SCENES,
     connectors_in,
     emphasis_problems,
+    essential_emphasis_problems,
     peak_end_problems,
     rhythm_problems,
+    sequel_problems,
 )
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Scene, Script, validate_script
@@ -25,8 +28,9 @@ PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")
 
 def _script(texts: dict[int, str] | None = None, emphasis: dict[int, str | None] | None = None) -> Script:
     data = copy.deepcopy(EXAMPLE)
-    for scene in data["scenes"]:
-        scene["emphasis"] = None
+    if emphasis is not None:  # a choice of key words replaces the example's ones; none keeps them (#108)
+        for scene in data["scenes"]:
+            scene["emphasis"] = None
     for index, text in (texts or {}).items():
         data["scenes"][index]["text"] = text
     for index, word in (emphasis or {}).items():
@@ -57,7 +61,7 @@ def test_a_word_inside_a_sentence_is_not_a_connector() -> None:
 
 
 def test_the_example_has_its_relances() -> None:
-    assert _generated(_script()) == []
+    assert rhythm_problems(Script.model_validate(EXAMPLE)) == []
 
 
 def test_a_script_without_any_relance_in_the_story_is_flagged() -> None:
@@ -224,3 +228,89 @@ def test_the_peak_end_rule_only_blocks_scripts_written_by_claude() -> None:
 
 def test_the_prompt_reserves_the_peak_to_the_turn() -> None:
     assert "réservé à la scène `turn`" in PROMPT and "La dernière phrase est la plus marquante" in PROMPT
+
+
+# ------------------------------------------------------------------ the key word on the essential (#108)
+
+
+def test_the_shipped_example_puts_a_key_word_on_every_essential() -> None:
+    script = Script.model_validate(EXAMPLE)
+    assert essential_emphasis_problems(script) == []
+    chosen = sum(1 for scene in script.scenes if (scene.emphasis or "").strip())
+    assert chosen <= EMPHASIS_MAX_SHARE * len(script.scenes), "the maximum share of key words is still respected"
+
+
+def test_an_essential_without_any_key_word_is_flagged_with_its_scenes() -> None:
+    script = Script.model_validate(EXAMPLE)
+    for index in script.essentials[3].scenes:  # « Le gouvernement refuse ce mariage » (scene 6)
+        script.scenes[index].emphasis = None
+    problems = essential_emphasis_problems(script)
+    assert len(problems) == 1
+    assert "l'information 4" in problems[0] and "scènes 6" in problems[0] and "mot clé" in problems[0]
+    assert problems[0] in rhythm_problems(script), "reported for a script written by Claude"
+
+
+def test_one_key_word_among_the_scenes_of_an_essential_is_enough() -> None:
+    script = Script.model_validate(EXAMPLE)
+    first = script.essentials[0]  # scenes 0 and 8
+    script.scenes[first.scenes[0]].emphasis = None
+    assert essential_emphasis_problems(script) == []
+
+
+def test_essentials_pointing_to_missing_scenes_are_left_to_the_essentials_check() -> None:
+    script = Script.model_validate(EXAMPLE)
+    script.essentials[0].scenes = [99]
+    assert essential_emphasis_problems(script) == []
+
+
+def test_the_prompt_asks_for_the_key_word_on_the_essential() -> None:
+    assert "au moins une des scènes qui la disent met en `emphasis`" in PROMPT
+
+
+# ------------------------------------------------------------------ no sequel (ticket #100)
+
+
+def test_a_sequel_in_a_scene_is_flagged() -> None:
+    script = _script({9: "Il disparaît. Partie 2 demain."})
+    assert any("scène 9" in p and "partie 2" in p for p in sequel_problems(script))
+    assert any("annonce une suite" in p for p in rhythm_problems(script))
+
+
+def test_the_usual_ways_to_announce_a_sequel_are_found() -> None:
+    for phrase in (
+        "Suite au prochain épisode.",
+        "À suivre…",
+        "Abonne-toi pour la suite !",
+        "Rendez-vous dans la prochaine vidéo.",
+        "PARTIE DEUX bientôt.",
+    ):
+        assert sequel_problems(_script({9: phrase})), phrase
+
+
+def test_an_innocent_sentence_is_not_a_sequel() -> None:
+    for phrase in (
+        "Il entre dans la partie haute de la ville.",
+        "La suite du convoi arrive.",
+        "Il a suivi la rivière.",
+    ):
+        assert sequel_problems(_script({9: phrase})) == [], phrase
+
+
+def test_the_title_and_description_cannot_announce_a_sequel_either() -> None:
+    data = copy.deepcopy(EXAMPLE)
+    data["title"] = "Il a disparu (partie 2) 😨"
+    problems = sequel_problems(Script.model_validate(data))
+    assert problems and problems[0].startswith("le titre")
+
+
+def test_a_sequel_never_blocks_a_script_edited_by_hand() -> None:
+    data = copy.deepcopy(EXAMPLE)
+    data["scenes"][9]["text"] = "Il disparaît. À suivre."
+    script = Script.model_validate(data)
+    assert not any("annonce une suite" in p for p in validate_script(script, Settings(), require_motion=False))
+    assert any("annonce une suite" in p for p in validate_script(script, Settings(), require_motion=True))
+
+
+def test_the_prompt_forbids_sequels_and_unsupported_promises() -> None:
+    assert "Honnêteté de l'accroche et du titre" in PROMPT
+    assert "partie 2" in PROMPT and "selon la légende" in PROMPT

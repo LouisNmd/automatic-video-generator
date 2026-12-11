@@ -40,6 +40,28 @@ PEAK_BEATS = ("hook", "turn")
 #: The payoff is the last scene or two (3 to 5 seconds): longer, the ending drags and its last line loses its force.
 PAYOFF_MAX_SCENES = 2
 
+#: Promises of a sequel or of a second part (normalised words). A video that announces a sequel it does not deliver
+#: wastes the viewer's trust (ticket #100); the hook keeps its single question, only the payoff answers it.
+SEQUEL_PHRASES: tuple[str, ...] = (
+    "partie 2",
+    "partie deux",
+    "partie ii",
+    "part 2",
+    "episode 2",
+    "episode suivant",
+    "episode prochain",
+    "prochain episode",
+    "suite au prochain",
+    "suite dans la prochaine",
+    "a suivre",
+    "abonnetoi pour la suite",
+    "abonnezvous pour la suite",
+    "abonne toi pour la suite",
+    "abonnez vous pour la suite",
+    "dans la prochaine video",
+    "dans une prochaine video",
+)
+
 _SENTENCE_START = re.compile(r"(?:^|(?<=[.!?…])\s+)")
 
 
@@ -85,6 +107,24 @@ def rhythm_problems(script: Script) -> list[str]:
         )
     problems += emphasis_problems(script)
     problems += peak_end_problems(script)
+    problems += essential_emphasis_problems(script)
+    problems += sequel_problems(script)
+    return problems
+
+
+def sequel_problems(script: Script) -> list[str]:
+    """No « partie 2 » nor « suite au prochain épisode » in what is spoken, nor in the title or the description."""
+    problems: list[str] = []
+    places = [(f"scène {i}", scene.text) for i, scene in enumerate(script.scenes)]
+    places += [("le titre", script.title), ("la description", script.description)]
+    for place, text in places:
+        words = " ".join(normalize(word) for word in text.split() if normalize(word))
+        found = next((phrase for phrase in SEQUEL_PHRASES if f" {phrase} " in f" {words} "), None)
+        if found:
+            problems.append(
+                f"{place} : annonce une suite (« {found} »). Une vidéo se suffit à elle-même : "
+                "supprime l'annonce, la chute répond à l'accroche"
+            )
     return problems
 
 
@@ -127,4 +167,23 @@ def peak_end_problems(script: Script) -> list[str]:
             f"la chute s'étire sur {len(payoff)} scènes (maximum {PAYOFF_MAX_SCENES}) : la dernière phrase doit être "
             "la plus marquante, rien après"
         )
+    return problems
+
+
+def essential_emphasis_problems(script: Script) -> list[str]:
+    """Each essential piece of information must have a key word in at least one scene that says it (#108).
+
+    Signalling the essential is one of the best-supported effects of multimedia learning (Noetel et al. 2022), so
+    ``emphasis`` goes on what matters (the figure, the name, the outcome), not on a random strong word. Scenes that do
+    not exist are left to :func:`~video_pipeline.script_models.essentials_problems`.
+    """
+    problems: list[str] = []
+    for n, essential in enumerate(script.essentials, start=1):
+        carriers = [i for i in essential.scenes if 0 <= i < len(script.scenes)]
+        if carriers and not any((script.scenes[i].emphasis or "").strip() for i in carriers):
+            where = ", ".join(str(i) for i in carriers)
+            problems.append(
+                f"essentials : l'information {n} (« {essential.fact} ») n'a de mot clé dans aucune scène qui la "
+                f"dit (scènes {where}) : mets `emphasis` sur son mot (le chiffre, le nom ou l'issue)"
+            )
     return problems

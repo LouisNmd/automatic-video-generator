@@ -134,8 +134,8 @@ def test_worker_reports_errors_as_a_final_json_line(
     assert error == error | {"type": "error", "ok": False, "command": "status", "kind": "FileNotFoundError"}
     assert "ce dossier n'est pas un run" in error["message"]
 
-    assert run_worker(["publish", str(tmp_path)], settings_json) == 1
-    assert _lines(capsys)[-1]["kind"] == "ConfirmationRequired"
+    assert run_worker(["publish", str(tmp_path)], settings_json) == 1, "no upload command any more (#102)"
+    assert _lines(capsys)[-1]["kind"] == "UsageError"
 
     assert run_worker(["bogus"], settings_json) == 1
     assert _lines(capsys)[-1]["kind"] == "UsageError"
