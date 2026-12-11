@@ -153,6 +153,10 @@ LABELS: dict[str, tuple[str, str]] = {
         "Habillage sonore",
         "Whoosh sur les coupes, impact sur le mot clé, montée avant le retournement.",
     ),
+    "assembler.sfx.max_per_video": (
+        "Bruitages au maximum",
+        "Un son sans rôle distrait. Au-delà, on garde la montée, puis les impacts des informations essentielles.",
+    ),
     "assembler.sfx.whoosh_volume": ("Volume du whoosh", "La voix doit toujours rester devant."),
     "assembler.sfx.impact_volume": ("Volume de l'impact", ""),
     "assembler.sfx.riser_volume": ("Volume de la montée", ""),
