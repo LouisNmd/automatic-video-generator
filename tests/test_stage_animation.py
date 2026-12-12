@@ -12,6 +12,7 @@ from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
 from video_pipeline.clips import ClipGenerator, ClipsIndex
 from video_pipeline.config import Settings
+from video_pipeline.effects import AssemblyOptions
 from video_pipeline.validation import MANUAL_START, stage_states
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
@@ -46,7 +47,7 @@ def _clips_dir(run: Path) -> Path:
 
 
 def test_the_animation_is_a_manual_start_stage() -> None:
-    assert "clips" in MANUAL_START
+    assert {"clips", "assemble"} <= MANUAL_START
 
 
 def test_validating_the_key_frames_starts_nothing_and_chooses_no_scene(
@@ -100,6 +101,7 @@ def test_zero_scene_is_a_valid_choice_and_the_stage_validates_without_clip(
 ) -> None:
     http, ctx, workdir = app
     run = full_run(workdir / "output")
+    (run / "final.mp4").unlink(missing_ok=True)  # the video is not assembled yet
     _validated_until_keyframes(http, run)
     http.post(f"/api/runs/{run.name}/stages/keyframes/validate", json={})
     status = {s["stage"]: s["status"] for s in http.get(f"/api/runs/{run.name}").json()["stages"]}
@@ -108,8 +110,46 @@ def test_zero_scene_is_a_valid_choice_and_the_stage_validates_without_clip(
     response = http.post(f"/api/runs/{run.name}/stages/clips/validate", json={"continue": True})
     assert response.status_code == 200, response.text
     assert {s["stage"]: s["status"] for s in response.json()["stages"]}["clips"] == "validated"
-    assert response.json()["job"]["command"] == ["assemble", str(run)], "the free assembly starts as before"
-    ctx.jobs.wait(response.json()["job"]["id"], timeout=20)
+    assert response.json()["job"] is None, "the montage has choices to make first: nothing starts (#157)"
+    assert {s["stage"]: s["status"] for s in response.json()["stages"]}["assemble"] == "ready"
+    assert ctx.jobs.running_for(run.name) is None and not (run / "final.mp4").exists()
+
+    started = http.post(f"/api/runs/{run.name}/stages/assemble/run", json={})
+    assert started.status_code == 200, started.text  # free: no confirmation
+    assert started.json()["command"] == ["assemble", str(run)]
+    ctx.jobs.wait(started.json()["id"], timeout=20)
+
+
+def test_the_montage_choices_are_saved_before_any_assembly_and_are_the_ones_used(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    (run / "final.mp4").unlink(missing_ok=True)  # nothing assembled yet
+    url = f"/api/runs/{run.name}/assembly"
+    before = http.get(url)
+    assert before.status_code == 200 and before.json()["music"] is None and "music_default" in before.json()
+    saved = http.put(url, json={"flash_scenes": [1], "sfx": False, "music": "none", "title": True})
+    assert saved.status_code == 200, saved.text
+    again = http.get(url).json()
+    assert (
+        again["flash_scenes"] == [1] and again["sfx"] is False and again["music"] == "none" and again["title"] is True
+    )
+    options = AssemblyOptions.load(run)  # the file the assembly reads
+    assert options.flash_scenes == [1] and options.sfx is False and options.music == "none" and options.title is True
+
+
+def test_revalidating_the_animation_never_starts_the_assembly(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    _validated_until_keyframes(http, run)
+    http.post(f"/api/runs/{run.name}/stages/keyframes/validate", json={})
+    for _ in range(2):
+        response = http.post(f"/api/runs/{run.name}/stages/clips/validate", json={"continue": True})
+        assert response.status_code == 200 and response.json()["job"] is None
+    assert ctx.jobs.running_for(run.name) is None
 
 
 def test_ticked_scenes_need_their_clip_before_the_stage_can_be_validated(
