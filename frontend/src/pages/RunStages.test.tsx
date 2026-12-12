@@ -52,16 +52,28 @@ const models: ClipModelView[] = [];
 let current: RunDetail;
 let bodies: Record<string, unknown>[];
 let saves = 0;
+let launched: string[];
 
 /** Fake engine: the next stage is paid when ``paidStage`` says so; validation answers like the server does. */
 function fakeFetch(paidStages: string[] = []) {
   bodies = [];
   saves = 0;
+  launched = [];
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const target = new URL(String(url), "http://localhost");
     const path = target.pathname;
     if (path.startsWith("/api/jobs")) return new Response("[]", { status: 200 });
     if (path === "/api/clips/models") return new Response(JSON.stringify(models), { status: 200 });
+    if (path.endsWith("/stats")) return new Response(JSON.stringify({ measured: [], platforms: [], posts: [] }), { status: 200 });
+    if (path === "/api/music") return new Response("[]", { status: 200 });
+    if (path.endsWith("/assembly") && !init?.method) {
+      return new Response(JSON.stringify({ flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: null, scenes: 0 }), { status: 200 });
+    }
+    const started = path.match(/\/stages\/([a-z]+)\/run$/);
+    if (started && init?.method === "POST") {
+      launched.push(started[1]);
+      return new Response(JSON.stringify({ id: "j1", status: "running", label: "x", command: [started[1]], run: "20261208_roi", events: [] }), { status: 200 });
+    }
     if (path.endsWith("/plan")) {
       const planned = target.searchParams.get("stage") ?? "";
       const usd = paidStages.includes(planned) ? 0.06 : 0;
@@ -324,4 +336,40 @@ test("the key frames stage links to the texts of a scene, which opens the script
   await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes de cette scène" }));
   expect(screen.getByRole("button", { name: "1. Script : validée" }).getAttribute("aria-current")).toBe("step");
   expect(await screen.findByRole("button", { name: "Enregistrer les textes" })).toBeTruthy();
+});
+
+test("the montage opens without starting anything: the choices come first, then « Assembler la vidéo » (#157)", async () => {
+  const validated = baseStages.map((s) =>
+    s.stage === "assemble" ? { ...s, status: "ready" as const } : s.stage === "publish" ? s : { ...s, status: "validated" as const },
+  );
+  current = detail(validated);
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  const assemble = await screen.findByRole("button", { name: "Assembler la vidéo" });
+  expect(await screen.findByText(/Choisissez la musique, les flashs et les sons, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
+  expect(await screen.findByText(/Musique utilisée si vous ne changez rien : aucune musique\./)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Lancer" })).toBeNull();
+  expect(launched).toEqual([]);
+  expect(bodies).toEqual([]);
+  await userEvent.click(assemble);
+  await waitFor(() => expect(launched).toEqual(["assemble"]));
+});
+
+test("a failed or stale montage offers « Réassembler », and a video already made hides the intro (#157)", async () => {
+  const stages = baseStages.map((s) =>
+    s.stage === "assemble" ? stage("assemble", "Montage", "stale", { stale_reason: "la musique a changé" }) : s.stage === "publish" ? s : { ...s, status: "validated" as const },
+  );
+  current = detail(stages, { final: { path: "final.mp4", version: "v1" } });
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  expect(await screen.findByRole("button", { name: "Réassembler" })).toBeTruthy();
+  expect(screen.queryByText(/Choisissez la musique, les flashs et les sons/)).toBeNull();
 });

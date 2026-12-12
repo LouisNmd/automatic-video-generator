@@ -158,3 +158,5 @@ Voir le guide de validation dans README.md.
 - Journal d'expériences (#105) : `manifest.json` > `variants` (écrit à chaque montage) ; `GET /api/stats/results` regroupe les vidéos par variante (`comparisons`), moyennes seulement à partir de 5 vidéos relevées par groupe.
 - Panneau « Qualité » (#120) : `quality.py` rassemble les avertissements des contrôles existants par étape (`RunDetail.quality`) ; chaque avertissement porte sa ligne `R…` du registre. Il n'ajoute aucune règle et ne bloque jamais « Valider et continuer ».
 - Scène atteinte (#104) : `stats/reach.py` projette la durée moyenne sur `timeline.json` ; `GET /api/runs/{run}/stats` ajoute `scenes`, `duration`, `reach` (sans `timeline.json` : rien). Un seul appel en plus de #103 : l'essai `audienceWatchRatio` (YouTube).
+
+- Validation par étape (#157) : `validation.MANUAL_START` = `clips` et `assemble`. « Valider et continuer » ne lance jamais l'animation ni le montage ; le montage (gratuit, choix de musique, flashs, sons et titre dans `assembly.json`) démarre depuis `POST /api/runs/{run}/stages/assemble/run`.

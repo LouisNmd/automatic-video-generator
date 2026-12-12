@@ -730,7 +730,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                   </button>
                 </>
               ) : null}
-              {canRun && current && current !== "clips" ? (
+              {canRun && current && current !== "clips" && current !== "assemble" ? (
                 <button disabled={busy} onClick={() => void runStage(current)}>
                   {currentState.status === "ready" ? "Lancer" : "Relancer"}
                 </button>
@@ -825,7 +825,14 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
 
       <section className={panel("card", "assemble")}>
         {(stages.length === 0 || current === "assemble") && <ReadingWarnings lines={detail.reading_warnings ?? []} />}
-        {(stages.length === 0 || current === "assemble") && <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={busy} />}
+        {(stages.length === 0 || current === "assemble") && <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={busy} notMade={!detail.final} />}
+        {current === "assemble" && canRun ? (
+          <div className="actions">
+            <button className="primary" disabled={busy} onClick={() => void runStage("assemble")}>
+              {currentState?.status === "ready" ? "Assembler la vidéo" : "Réassembler"}
+            </button>
+          </div>
+        ) : null}
         <h3>Liste de validation</h3>
         <ul className="checklist">
           {(detail.checklist ?? []).map((item) => (
@@ -1005,7 +1012,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             ) : null}
             {canValidate ? (
               <button className="primary" disabled={busy} onClick={() => void validateCurrent(false)}>
-                {chosen.length === 0 ? "Continuer sans animation" : "Valider et continuer"}
+                {chosen.length === 0 ? "Continuer sans animation et passer au montage" : "Valider et passer au montage"}
               </button>
             ) : null}
           </div>
