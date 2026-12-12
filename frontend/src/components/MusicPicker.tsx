@@ -70,9 +70,14 @@ export function MusicPicker({
 
   if (!tracks) return null;
   const chosen = value ?? fallback;
+  const chosenTitle =
+    chosen === NONE || chosen === "" ? "aucune musique" : (tracks.find((t) => t.id === chosen)?.title ?? "musique choisie");
   return (
     <fieldset className="music-picker" disabled={disabled}>
       <legend>Musique de fond</legend>
+      <p className="small muted music-current">
+        {value === null ? "Musique utilisée si vous ne changez rien" : "Musique utilisée"} : {chosenTitle}.
+      </p>
       <label className={chosen === NONE || chosen === "" ? "music-chosen" : undefined}>
         <input type="radio" name="music" checked={chosen === NONE || chosen === ""} onChange={() => onChoose(NONE)} />{" "}
         Aucune musique

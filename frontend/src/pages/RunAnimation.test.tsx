@@ -131,7 +131,7 @@ test("the animation stage opens with every scene unticked and offers to continue
   expect(boxes.length).toBeGreaterThanOrEqual(2);
   expect(boxes.every((box) => !box.checked)).toBe(true);
   expect(screen.queryByRole("button", { name: /Animer \d+ scènes? · ~/ })).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "Continuer sans animation" }));
+  await userEvent.click(screen.getByRole("button", { name: "Continuer sans animation et passer au montage" }));
   await waitFor(() => expect(requests.some((r) => r.path.endsWith("/stages/clips/validate"))).toBe(true));
   expect(requests.find((r) => r.path.endsWith("/stages/clips/validate"))?.body).toMatchObject({ continue: true });
 });

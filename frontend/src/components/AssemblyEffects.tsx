@@ -33,7 +33,18 @@ function normalised(loaded: Partial<Assembly>): Assembly {
  * The choices of the edit for this video, saved at once (free: nothing is made, the next « Assembler » applies
  * them): the white flash on chosen scenes (off by default) and the sound design.
  */
-export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes: SceneView[]; disabled: boolean }) {
+export function AssemblyEffects({
+  run,
+  scenes,
+  disabled,
+  notMade = false,
+}: {
+  run: string;
+  scenes: SceneView[];
+  disabled: boolean;
+  /** The video is not assembled yet: say what to do here (the choices are made before the assembly). */
+  notMade?: boolean;
+}) {
   const [state, setState] = useState<Assembly | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -77,6 +88,11 @@ export function AssemblyEffects({ run, scenes, disabled }: { run: string; scenes
   return (
     <div className="assembly-effects" aria-label="Effets du montage">
       <h4>Effets</h4>
+      {notMade ? (
+        <p className="small assembly-intro">
+          Choisissez la musique, les flashs et les sons, puis assemblez la vidéo. Rien n'est payant.
+        </p>
+      ) : null}
       <p className="small muted">
         Le zoom rapide à chaque coupe et le mot clé sont toujours là. Aucun effet ne décale l'image par rapport à la voix.
       </p>

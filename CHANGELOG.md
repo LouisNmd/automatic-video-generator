@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Le montage ne démarre plus tout seul à la validation de l'animation** (#157) : « Valider et passer au montage » (ou « Continuer sans animation et passer au montage ») ouvre l'étape Montage sans rien lancer ; vous réglez la musique (rappelée par défaut), les flashs, les sons et le titre à l'écran, puis « Assembler la vidéo » (« Réassembler » ensuite) lance l'assemblage avec vos choix. L'assemblage reste gratuit et la ligne de commande ne change pas. Un run déjà validé jusqu'à l'animation avec une vidéo assemblée ne change pas d'état.
+
 ## 0.6.2 — décembre 2026
 
 - **Musiques instrumentales générées avec Eleven Music** (#153) : la page « Voix et sons » (ex-« Voix et bruitages ») génère une musique d'après une ambiance du catalogue ou un texte libre (15 à 90 s, 60 par défaut), toujours instrumentale, affiche le coût avant l'appel (≈ 0,15 $ la minute demandée), fait écouter l'essai, propose « Une autre version » (facturée) et « Garder cette musique » : copie telle quelle dans le dossier de musiques (créé et enregistré dans les réglages au premier usage s'il n'y en a pas), puis choisissable au Montage. « Retirer » déplace dans `_retirées/`. Offre gratuite ElevenLabs : message au lieu d'un échec. Nouveaux réglages `music.model` et `music.default_seconds`, commande `video-gen music --generate`, coût enregistré à l'étape `music`. Prix et facturation exacte à confirmer au premier appel réel.
