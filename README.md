@@ -357,6 +357,10 @@ Avant de lancer l’assemblage, vérifiez :
 
 Chaque scène a trois parties à valider : `image`, `animation`, `montage` (état calculé sans réseau, raison en français quand une partie est à revalider, animation « ignorée » pour une scène non animée). Les validations vivent dans `manifest.json` > `scene_validations` ; un run sans ce champ garde ses états. Les étapes `keyframes`, `clips` et `assemble` suivent les scènes dès qu'une scène est validée. Chaque scène affiche aussi son coût (`cost_usd`, `cost_by_step`). Routes gratuites : `POST /api/runs/{run}/scenes/{index}/{part}/validate` et `…/reopen`. L'écran arrive avec les tickets suivants de la série.
 
+### Aperçu d'une scène
+
+`video-gen preview <run> <scène>` (scène à partir de 0) rend une scène seule — image ou clip, caméra, effets, voix et sons, sans musique — dans `segments/preview_NN.mp4` : gratuit et bien plus rapide que la vidéo entière. Le segment vidéo de la scène est gardé en cache (`segments/`) tant que rien de ce qui le dessine ne change. L'assemblage final reste fait en une passe.
+
 ### Réglages par scène (moteur et API)
 
 Pour chaque scène : modèle et durée de l'animation (`PUT /api/runs/{run}/clips/scenes/{index}`, gratuit, avec avertissements de clip trop court ou de surcoût), mouvement de caméra et impact du mot clé (`PUT /api/runs/{run}/assembly`, champs `camera_moves` et `impact_off_scenes`). Le plan payant d'une animation détaille le coût par scène. Un clip déjà fait n'est jamais refait ni repayé par un simple changement de choix.

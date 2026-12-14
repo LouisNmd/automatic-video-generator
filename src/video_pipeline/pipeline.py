@@ -232,6 +232,14 @@ class Pipeline:
                 options.save(run_dir)
             return self._assemble(run_dir, accept_factcheck)
 
+    def preview(self, run_dir: Path, scene: int) -> Path:
+        """Render scene ``scene`` (from 0) alone, with its voice and sounds, to ``segments/preview_NN.mp4`` (free)."""
+        from .scene_render import render_preview
+
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "preview"):
+            return render_preview(self.settings, run_dir, scene)
+
     def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:
         timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
         state = RunState.load(run_dir)

@@ -1289,6 +1289,22 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
+    @app.post("/api/runs/{run}/scenes/{index}/preview", response_model=JobView)
+    def preview_scene(run: str, index: int) -> JobView:
+        """Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.
+
+        A task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.
+        """
+        run_dir = _editable(run)
+        try:
+            count = len(editing.read_script(run_dir).get("scenes") or [])
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not 0 <= index < count:
+            raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {count}).")
+        _busy(run, run_dir)
+        return _start(["preview", str(run_dir), str(index)], f"Aperçu de la scène {index + 1}", run, run_dir)
+
     @app.put("/api/runs/{run}/clips/scenes/{index}", response_model=SceneClipSettings)
     def set_scene_clip(run: str, index: int, body: SceneClipChoice) -> SceneClipSettings:
         """Choose the animation model and/or the duration of one scene. Free: nothing is paid before « Animer ».

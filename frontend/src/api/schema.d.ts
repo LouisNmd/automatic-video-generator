@@ -838,6 +838,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Scene
+         * @description Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.
+         *
+         *     A task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.
+         */
+        post: operations["preview_scene_api_runs__run__scenes__index__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/{part}/reopen": {
         parameters: {
             query?: never;
@@ -3127,6 +3149,7 @@ export interface components {
             motion_prompt?: string | null;
             /** Motion Prompt Default */
             motion_prompt_default?: string | null;
+            preview?: components["schemas"]["Media"] | null;
             /** Prompt */
             prompt?: string | null;
             /**
@@ -5110,6 +5133,38 @@ export interface operations {
                 "application/json": components["schemas"]["MotionRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_scene_api_runs__run__scenes__index__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

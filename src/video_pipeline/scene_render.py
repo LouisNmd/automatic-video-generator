@@ -1,0 +1,326 @@
+"""Render one scene on its own, as a cached video segment, and preview it with its voice and sounds (#162).
+
+The final video is still made in one FFmpeg pass by :class:`assembler.Assembler`; nothing here changes it. A
+**segment** is what that pass draws for one scene (image or clip, camera, punch-in, key-word push, flash,
+blurred background): video only, always encoded the same way so the segments can be joined without re-encoding.
+
+* **Exact length, no drift.** The frames of a scene come from the cumulative bounds of the voice,
+  ``round(end * fps) - round(start * fps)``, never from a rounding scene by scene: the segments always add up to
+  ``round(total * fps)`` frames and the cut is never more than half a frame from the voice.
+* **Cache.** ``segments/index.json`` keeps, by scene, the key of what was drawn. The key hashes the filter chain
+  (camera, flash, fit…), the source file and the encoding, so any change that alters a pixel redoes that scene
+  and no other. Same key = no FFmpeg call.
+* **Captions are not in the segment.** A caption event stays on screen until the next group starts, so the last
+  words of a scene stay up in the silence that follows, after the cut (see ``tests/test_scene_render.py``):
+  burning them in would cut them at the border. They stay in the final pass.
+* **Preview.** The segment, the slice of the voice of the scene and the sounds that fall in it, placed as in the
+  final video; no music (a global choice, judged on the whole video).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+from pydantic import BaseModel, Field
+
+from . import events
+from . import run_state as rs
+from .assembler import Assembler
+from .clips import ClipGenerator, clip_file
+from .config import Settings
+from .effects import AssemblyOptions, Effects, Sound, build_effects
+from .motion_writer import write_json_atomic
+from .timeline import Timeline
+from .tools import ffmpeg
+from .utils import probe_duration
+from .visuals import scene_image
+from .visuals.images import sha256
+
+SEGMENTS_DIR = "segments"
+INDEX = "index.json"
+#: Intermediate quality: high, as the segments are encoded once more by the final pass; ``veryfast`` keeps the
+#: wait short for little gain on an intermediate file.
+SEGMENT_CRF = 14
+SEGMENT_PRESET = "veryfast"
+
+
+class SegmentEntry(BaseModel):
+    """A segment as it was drawn (``segments/index.json``); ``file`` is relative to the ``segments`` folder."""
+
+    key: str
+    frames: int
+    fps: int
+    file: str
+    sha256: str
+
+
+class SegmentsIndex(BaseModel):
+    scenes: dict[str, SegmentEntry] = Field(default_factory=dict)
+
+    @classmethod
+    def load(cls, folder: Path) -> SegmentsIndex:
+        """Tolerant: a missing or broken file means « nothing rendered yet »."""
+        try:
+            return cls.model_validate_json((folder / INDEX).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return cls()
+
+    def save(self, folder: Path) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(folder / INDEX, self.model_dump())
+
+
+@dataclass(frozen=True)
+class Segment:
+    index: int
+    path: Path
+    frames: int
+    fps: int
+    #: True when the cached file was kept (no FFmpeg call).
+    reused: bool
+
+
+def frame_counts(durations: list[float], fps: int) -> list[int]:
+    """Frames of each scene from the cumulative bounds: the error never builds up (at most half a frame)."""
+    bounds = [0]
+    total = 0.0
+    for duration in durations:
+        total += duration
+        bounds.append(round(total * fps))
+    return [bounds[i + 1] - bounds[i] for i in range(len(durations))]
+
+
+@dataclass
+class RenderInputs:
+    """What the video is made of, read from the run (no API, no network)."""
+
+    timeline: Timeline
+    visuals: list[Path | None]
+    clips: list[Path | None]
+    effects: Effects
+    frames: list[int]
+    fps: int
+
+    @property
+    def count(self) -> int:
+        return len(self.timeline.scenes)
+
+
+def load_inputs(settings: Settings, run_dir: Path) -> RenderInputs:
+    """Read the timeline, the images, the clips and the edit choices of a run, as the final assembly does.
+
+    Raises:
+        ValueError: with a French message when the run has no voice timeline yet.
+    """
+    from .pipeline import Pipeline  # lazy: the pipeline imports this module's neighbours
+
+    try:
+        timeline = Timeline.load(run_dir / rs.TIMELINE)
+    except (OSError, ValueError) as e:
+        raise ValueError("Pas encore de voix (timeline.json) : faites d'abord la voix.") from e
+    count = len(timeline.scenes)
+    visuals = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(count)]
+    clips: list[Path | None] = [None] * count
+    if settings.clips.enabled and (run_dir / rs.CLIPS_DIR).is_dir():
+        chosen = ClipGenerator._chosen(ClipGenerator.load_index(run_dir / rs.CLIPS_DIR), count)
+        clips = [clip_file(run_dir / rs.CLIPS_DIR, i) if i in chosen else None for i in range(count)]
+    options = AssemblyOptions.load(run_dir)
+    effects = build_effects(
+        settings,
+        timeline,
+        Pipeline._raw_scenes(run_dir),
+        options,
+        Pipeline._essential_scenes(run_dir),
+    )
+    fps = settings.assembler.fps
+    return RenderInputs(
+        timeline, visuals, clips, effects, frame_counts([s.duration for s in timeline.scenes], fps), fps
+    )
+
+
+def _chain(assembler: Assembler, inputs: RenderInputs, index: int) -> tuple[str, float | None]:
+    """The video filter chain of scene ``index`` (the very one of the final pass) and its clip length, if any."""
+    duration = inputs.frames[index] / inputs.fps
+    fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
+    clip = inputs.clips[index]
+    if clip is not None:
+        clip_duration = probe_duration(clip)
+        return assembler._clip_filter(duration, clip_duration, index, fx), clip_duration
+    return assembler._scene_filter(index, duration, fx), None
+
+
+def segment_key(settings: Settings, source: Path, chain: str, frames: int, still: bool) -> str:
+    """Hash of everything that changes a pixel of the segment (the filter chain, the source, the encoding)."""
+    cfg = settings.assembler
+    parts: list[Any] = [
+        chain,
+        sha256(source),
+        frames,
+        cfg.fps,
+        cfg.size,
+        SEGMENT_CRF,
+        SEGMENT_PRESET,
+        settings.clips.min_speed,
+    ]
+    if still:
+        # How the still is prepared (blurred background for a landscape image) is outside the chain.
+        parts += [settings.visuals.fit, settings.visuals.blur_above_ratio, cfg.ken_burns]
+    return hashlib.sha256(json.dumps(parts, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+def render_scene(
+    settings: Settings, run_dir: Path, index: int, inputs: RenderInputs | None = None, force: bool = False
+) -> Segment:
+    """Draw scene ``index`` into ``segments/scene_NN.mp4``, or keep the cached file when nothing changed.
+
+    Raises:
+        ValueError: for an unknown scene, or a scene without an image.
+        RuntimeError: when FFmpeg fails.
+    """
+    inputs = inputs or load_inputs(settings, run_dir)
+    if not 0 <= index < inputs.count:
+        raise ValueError(f"Scène inconnue : {index} (la vidéo en a {inputs.count}, à partir de 0).")
+    clip, visual = inputs.clips[index], inputs.visuals[index]
+    source = clip if clip is not None else visual
+    if source is None:
+        raise ValueError(f"La scène {index} n'a ni image ni clip : faites d'abord l'image.")
+    assembler = Assembler(settings)
+    chain, _clip_duration = _chain(assembler, inputs, index)
+    frames, fps = inputs.frames[index], inputs.fps
+    folder = run_dir / SEGMENTS_DIR
+    key = segment_key(settings, source, chain, frames, clip is None)
+    target = folder / f"scene_{index:02d}.mp4"
+    cache = SegmentsIndex.load(folder)
+    entry = cache.scenes.get(str(index))
+    if not force and entry and entry.key == key and target.exists() and sha256(target) == entry.sha256:
+        events.scene("segments", index, "reused")
+        return Segment(index, target, frames, fps, True)
+
+    events.scene("segments", index, "started")
+    folder.mkdir(parents=True, exist_ok=True)
+    cmd = [ffmpeg(), "-v", "error", "-y"]
+    if clip is not None:
+        cmd += ["-i", str(clip)]
+    else:
+        assert visual is not None
+        (folder / ".render").mkdir(exist_ok=True)
+        still = assembler.prepare_still(visual, folder / ".render" / f"still_{index:02d}.jpg")
+        cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{frames / fps:.6f}", "-i", str(still)]
+    new = target.with_name(target.stem + ".new.mp4")
+    cmd += [
+        "-vf",
+        chain,
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        SEGMENT_PRESET,
+        "-crf",
+        str(SEGMENT_CRF),
+        "-r",
+        str(fps),
+        "-pix_fmt",
+        "yuv420p",
+        "-frames:v",
+        str(frames),
+        str(new),
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        new.unlink(missing_ok=True)
+        logger.error(f"FFmpeg (segment {index}) : {result.stderr[-2000:]}")
+        raise RuntimeError(f"Le rendu de la scène {index} a échoué : voir le journal.")
+    new.replace(target)
+    cache.scenes[str(index)] = SegmentEntry(key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target))
+    cache.save(folder)
+    events.scene("segments", index, "done", detail=f"{frames} images")
+    return Segment(index, target, frames, fps, False)
+
+
+def sounds_of_scene(effects: Effects, start: float, end: float) -> list[Sound]:
+    """The sounds that are heard inside ``[start, end]`` of the video, moved so that ``start`` becomes 0.
+
+    A sound that begins before the scene (a whoosh centred on the cut) keeps its place: its first part is skipped.
+    """
+    kept: list[Sound] = []
+    for sound in effects.sounds:
+        if sound.file is None:
+            continue
+        audible = max(0.0, probe_duration(sound.file) - sound.skip)
+        sound_end = sound.start + audible
+        if sound.start >= end or sound_end <= start:
+            continue
+        shift = sound.start - start
+        if shift >= 0:
+            kept.append(Sound(sound.kind, shift, sound.length, sound.file, sound.skip))
+        else:
+            kept.append(Sound(sound.kind, 0.0, sound.length, sound.file, sound.skip - shift))
+    return kept
+
+
+def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
+    """The segment of scene ``index`` with its slice of the voice and its sounds: ``segments/preview_NN.mp4``.
+
+    Free (no API call). Never reused by the final assembly. No music.
+    """
+    inputs = load_inputs(settings, run_dir)
+    segment = render_scene(settings, run_dir, index, inputs)
+    voice = run_dir / rs.VOICE
+    if not voice.exists():
+        raise ValueError("voice.mp3 absent : faites d'abord la voix.")
+    cfg = settings.assembler
+    start = sum(inputs.frames[:index]) / inputs.fps
+    length = segment.frames / inputs.fps
+    sounds = sounds_of_scene(inputs.effects, start, start + length)
+    scene_effects = Effects(sounds=sounds)
+    assembler = Assembler(settings)
+    files = assembler._sound_files(scene_effects)
+    cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(segment.path), "-ss", f"{start:.6f}", "-t", f"{length:.6f}"]
+    cmd += ["-i", str(voice)]
+    for path in files.values():
+        cmd += ["-i", str(path)]
+    filters = [f"[1:a]volume={cfg.voice_volume}[voice]"]
+    sfx_filters, label = assembler._sound_filters(scene_effects, files, 2)
+    mix = ["[voice]"]
+    if label is not None:
+        filters += sfx_filters
+        mix.append(f"[{label}]")
+    if len(mix) == 1:
+        filters.append("[voice]anull[aout]")
+    else:
+        filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[aout]")
+    target = run_dir / SEGMENTS_DIR / f"preview_{index:02d}.mp4"
+    new = target.with_name(target.stem + ".new.mp4")
+    cmd += [
+        "-filter_complex",
+        ";".join(filters),
+        "-map",
+        "0:v",
+        "-map",
+        "[aout]",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-t",
+        f"{length:.6f}",
+        "-movflags",
+        "+faststart",
+        str(new),
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        new.unlink(missing_ok=True)
+        logger.error(f"FFmpeg (aperçu {index}) : {result.stderr[-2000:]}")
+        raise RuntimeError(f"L'aperçu de la scène {index} a échoué : voir le journal.")
+    new.replace(target)
+    events.scene("preview", index, "done", detail=f"{length:.1f} s")
+    return target

@@ -121,6 +121,8 @@ class SceneView(BaseModel):
     #: The animation model and the seconds chosen for this scene; None = the default (#161).
     clip_model_choice: str | None = None
     clip_duration_choice: int | None = None
+    #: The preview of the scene alone (video + voice + sounds, no music), when one was made (#162).
+    preview: Media | None = None
 
 
 class CastView(BaseModel):
@@ -537,6 +539,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             scene.states = part_states[i]
         scene.clip_model_choice = (clips_data.get("scene_models") or {}).get(str(i))
         scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
+        scene.preview = media(run_dir, run_dir / "segments" / f"preview_{i:02d}.mp4")
         if i in scene_costs:
             scene.cost_by_step = scene_costs[i]
             scene.cost_usd = round(sum(scene_costs[i].values()), 4)
