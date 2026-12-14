@@ -43,9 +43,21 @@ class PlanItem(BaseModel):
     usd_high: float = 0.0
 
 
+class PlanScene(BaseModel):
+    """What one scene's clip costs: its model, the seconds asked and the price (#161)."""
+
+    scene: int
+    model: str
+    label: str
+    seconds: int
+    usd: float
+
+
 class Plan(BaseModel):
     action: str
     items: list[PlanItem] = Field(default_factory=list)
+    #: The clips by scene (model, seconds, cost); the total is the sum of the clip items.
+    scenes: list[PlanScene] = Field(default_factory=list)
     usd_low: float = 0.0
     usd_high: float = 0.0
     #: Warnings to show with the confirmation (whole voice take, upper bound…).
@@ -277,13 +289,31 @@ def plan_run(
             plan.notes.append(str(e))
             todo = {}
         if todo:
-            seconds = sum(todo.values())
-            plan.add(
-                "clips",
-                f"Clips {clip_model_obj.label} : scènes {_scenes_text(sorted(todo))} ({seconds} s)",
-                costs.estimate_clips(settings, seconds, clip_model_obj.price_per_second),
-                len(todo),
-            )
+            clip_gen = ClipGenerator(settings)
+            index = clip_gen.load_index(run_dir / rs.CLIPS_DIR)
+            by_model: dict[str, list[int]] = {}
+            models = {}
+            for i in sorted(todo):
+                model_i = clip_gen.model_for(index, i, clip_model_obj)
+                models[model_i.id] = model_i
+                by_model.setdefault(model_i.id, []).append(i)
+                plan.scenes.append(
+                    PlanScene(
+                        scene=i,
+                        model=model_i.id,
+                        label=model_i.label,
+                        seconds=todo[i],
+                        usd=round(todo[i] * model_i.price_per_second, 4),
+                    )
+                )
+            for model_id, scenes in by_model.items():
+                seconds = sum(todo[i] for i in scenes)
+                plan.add(
+                    "clips",
+                    f"Clips {models[model_id].label} : scènes {_scenes_text(scenes)} ({seconds} s)",
+                    costs.estimate_clips(settings, seconds, models[model_id].price_per_second),
+                    len(scenes),
+                )
             plan.notes.append(
                 "Une tâche de clip est facturée dès sa création ; si vous arrêtez le suivi, elle continue chez le "
                 "fournisseur et sera reprise sans être payée deux fois."

@@ -61,6 +61,20 @@
       },
       "AssemblyChoice": {
         "properties": {
+          "camera_moves": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Moves"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -68,6 +82,20 @@
             },
             "title": "Flash Scenes",
             "type": "array"
+          },
+          "impact_off_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Off Scenes"
           },
           "music": {
             "anyOf": [
@@ -123,6 +151,28 @@
       "AssemblyView": {
         "description": "The choices of the Montage stage for a video, and what they start from.",
         "properties": {
+          "camera_effective": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Camera Effective",
+            "type": "array"
+          },
+          "camera_moves": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Moves"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -130,6 +180,20 @@
             },
             "title": "Flash Scenes",
             "type": "array"
+          },
+          "impact_off_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Off Scenes"
           },
           "music": {
             "anyOf": [
@@ -2332,6 +2396,13 @@
             "title": "Paid",
             "type": "boolean"
           },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/PlanScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
           "usd_high": {
             "default": 0.0,
             "title": "Usd High",
@@ -2388,6 +2459,40 @@
           "label"
         ],
         "title": "PlanItem",
+        "type": "object"
+      },
+      "PlanScene": {
+        "description": "What one scene's clip costs: its model, the seconds asked and the price (#161).",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scene",
+          "model",
+          "label",
+          "seconds",
+          "usd"
+        ],
+        "title": "PlanScene",
         "type": "object"
       },
       "PlatformKitView": {
@@ -3470,6 +3575,89 @@
         "title": "RunSummary",
         "type": "object"
       },
+      "SceneClipChoice": {
+        "description": "The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default.",
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "title": "SceneClipChoice",
+        "type": "object"
+      },
+      "SceneClipSettings": {
+        "description": "The choices of the scene after the change, the plan with its cost by scene, and the non-blocking warnings.",
+        "properties": {
+          "default_duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Duration"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "SceneClipSettings",
+        "type": "object"
+      },
       "SceneMark": {
         "description": "One scene on the frieze: where it sits in the voice-over and which beat of the story it is.",
         "properties": {
@@ -3692,6 +3880,28 @@
           },
           "clip": {
             "$ref": "#/components/schemas/ClipView"
+          },
+          "clip_duration_choice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Duration Choice"
+          },
+          "clip_model_choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Model Choice"
           },
           "cost_by_step": {
             "additionalProperties": {
@@ -6462,6 +6672,65 @@
           }
         },
         "summary": "Set Assembly"
+      }
+    },
+    "/api/runs/{run}/clips/scenes/{index}": {
+      "put": {
+        "description": "Choose the animation model and/or the duration of one scene. Free: nothing is paid before « Animer ».\n\nThe model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that\nalready exists is kept; « Refaire cette animation » applies the new choice.",
+        "operationId": "set_scene_clip_api_runs__run__clips_scenes__index__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneClipChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneClipSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Scene Clip"
       }
     },
     "/api/runs/{run}/clips/selection": {

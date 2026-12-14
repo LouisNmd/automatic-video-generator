@@ -33,6 +33,9 @@ SOURCES_FILE = "sources.json"
 EMPHASIS_MAX_WORDS = 3
 
 
+CAMERA_MOVES = ("in", "out", "left", "right", "none")
+
+
 class AssemblyOptions(BaseModel):
     """The choices made for one video in the Montage stage (``assembly.json``); absent = the defaults."""
 
@@ -47,6 +50,12 @@ class AssemblyOptions(BaseModel):
     #: Scenes (1 to N-1) whose entry, the cut that leads to them, gets a whoosh. None = automatic
     #: (``assembler.sfx.whoosh_on``); an empty list = no whoosh. A chosen whoosh is never removed by the cap (#158).
     whoosh_scenes: list[int] | None = None
+    #: Camera move of a still scene (index → ``in``, ``out``, ``left``, ``right`` or ``none``); None or a scene
+    #: that is absent = the automatic alternation of ``assembler.ken_burns_moves`` (#161). Hidden from the edit
+    #: fingerprint while empty, like the title.
+    camera_moves: dict[int, str] | None = None
+    #: Scenes (0-based) whose key word triggers neither the camera push nor the impact sound; None = none (#161).
+    impact_off_scenes: list[int] | None = None
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:
@@ -101,6 +110,8 @@ class SceneEffects:
 
     impact_frame: int | None = None
     flash: bool = False
+    #: The move chosen for this scene (``in``, ``out``, ``left``, ``right``, ``none``); None = automatic.
+    camera_move: str | None = None
 
 
 @dataclass
@@ -351,9 +362,14 @@ def build_effects(
     effects = Effects(scenes=[SceneEffects() for _ in range(count)])
     key, effects.warnings = key_words(scenes, timeline)
     words = timeline.words
+    impact_off = set(options.impact_off_scenes or [])
+    key = {index: word_index for index, word_index in key.items() if index not in impact_off}
     for index, word_index in key.items():
         frame = round((words[word_index].start - starts[index]) * cfg.fps)
         effects.scenes[index].impact_frame = max(0, frame)
+    for index, move in (options.camera_moves or {}).items():
+        if 0 <= index < count:
+            effects.scenes[index].camera_move = move
     if 0 in options.flash_scenes:
         # The opening has no fade-in, not even a white one: the first image must be readable at once (#110).
         effects.warnings.append("pas de flash en scène 0 : la première image doit être lisible tout de suite")
