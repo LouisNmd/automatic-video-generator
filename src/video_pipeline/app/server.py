@@ -17,6 +17,7 @@ folder name, files are resolved inside their run folder.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import secrets
@@ -312,6 +313,12 @@ class AssemblyView(BaseModel):
     whoosh_scenes: list[int] | None = None
     #: The scenes the automatic rule would give a whoosh to (the proposal ticked when the user starts choosing).
     whoosh_auto: list[int] = []
+    #: Camera move chosen by scene (``in``, ``out``, ``left``, ``right``, ``none``); None = automatic everywhere.
+    camera_moves: dict[int, str] | None = None
+    #: The move each scene really gets (chosen or automatic); ``none`` for a scene that has a clip (no Ken Burns).
+    camera_effective: list[str] = []
+    #: Scenes whose key word triggers neither the camera push nor the impact sound; None = none.
+    impact_off_scenes: list[int] | None = None
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
     warnings: list[str] = []
 
@@ -325,6 +332,10 @@ class AssemblyChoice(BaseModel):
     title: bool | None = None
     #: Absent = the whoosh choice is left as it is; ``null`` = back to automatic; a list = the chosen cuts.
     whoosh_scenes: list[int] | None = None
+    #: Absent = left as it is; ``null`` or ``{}`` = back to automatic; else the move of each scene named (#161).
+    camera_moves: dict[int, str] | None = None
+    #: Absent = left as it is; ``null`` or ``[]`` = key words trigger their impact everywhere.
+    impact_off_scenes: list[int] | None = None
 
 
 class MusicView(BaseModel):
@@ -339,6 +350,24 @@ class MusicView(BaseModel):
     listen_url: str
     #: The user's music of the folder: shown under « Ma musique », without credit.
     personal: bool = False
+
+
+class SceneClipChoice(BaseModel):
+    """The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default."""
+
+    model: str | None = None
+    duration: int | None = None
+
+
+class SceneClipSettings(BaseModel):
+    """The choices of the scene after the change, the plan with its cost by scene, and the non-blocking warnings."""
+
+    model: str | None = None
+    duration: int | None = None
+    #: The seconds that would be asked without a choice (``clip_length``).
+    default_duration: int | None = None
+    warnings: list[str] = []
+    plan: Plan
 
 
 class ClipSelection(BaseModel):
@@ -1260,13 +1289,129 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
+    @app.put("/api/runs/{run}/clips/scenes/{index}", response_model=SceneClipSettings)
+    def set_scene_clip(run: str, index: int, body: SceneClipChoice) -> SceneClipSettings:
+        """Choose the animation model and/or the duration of one scene. Free: nothing is paid before « Animer ».
+
+        The model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that
+        already exists is kept; « Refaire cette animation » applies the new choice.
+        """
+        from ..clip_models import get_model
+        from ..clips import ClipGenerator, clip_length
+
+        run_dir = _editable(run)
+        settings = _settings()
+        try:
+            count = len(editing.read_script(run_dir).get("scenes") or [])
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not 0 <= index < count:
+            raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {count}).")
+        clips_dir = run_dir / CLIPS_DIR
+        try:
+            with run_lock(run_dir, "clips-scene"):
+                clips_dir.mkdir(exist_ok=True)
+                stored = ClipGenerator.load_index(clips_dir)
+                name = str(index)
+                if "model" in body.model_fields_set:
+                    if body.model is None:
+                        stored.scene_models.pop(name, None)
+                    else:
+                        get_model(settings, body.model)  # unknown id: French message with the choices
+                        _check_clip_key(settings, body.model)
+                        stored.scene_models[name] = body.model
+                if "duration" in body.model_fields_set:
+                    if body.duration is None:
+                        stored.scene_durations.pop(name, None)
+                    else:
+                        stored.scene_durations[name] = body.duration
+                model = get_model(settings, stored.scene_models.get(name))
+                chosen = stored.scene_durations.get(name)
+                if chosen is not None and not model.min_duration <= chosen <= model.max_duration:
+                    raise HTTPException(
+                        422,
+                        f"Durée de {chosen} s impossible avec {model.label} : "
+                        f"{model.min_duration} à {model.max_duration} s.",
+                    )
+                ClipGenerator.save_index(clips_dir, stored)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        warnings: list[str] = []
+        seconds: float | None = None
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            seconds = Timeline.load(run_dir / TIMELINE).scenes[index].duration
+        default = clip_length(seconds, settings, model) if seconds is not None else None
+        if chosen is not None and seconds is not None and default is not None:
+            if chosen < seconds:
+                warnings.append(
+                    f"scène {index + 1} : clip plus court que la scène ({chosen} s pour {seconds:.1f} s) : "
+                    "il sera ralenti ou son dernier plan sera figé."
+                )
+            if chosen > default:
+                extra = (chosen - default) * model.price_per_second
+                warnings.append(
+                    f"scène {index + 1} : {chosen - default} s de plus que nécessaire "
+                    f"(≈ {extra:.2f} $ de surcoût avec {model.label})."
+                )
+        return SceneClipSettings(
+            model=stored.scene_models.get(name),
+            duration=chosen,
+            default_duration=default,
+            warnings=warnings,
+            plan=plan_run(run_dir, settings, "animate"),
+        )
+
     def _assembly_warnings(run_dir: Path, options: AssemblyOptions) -> list[str]:
         """What the edit would change of the flash choice, from the real timings (none before the voice exists)."""
         try:
             timeline = Timeline.load(run_dir / TIMELINE)
         except (OSError, ValueError):
             return []
-        return limit_flashes(options.flash_scenes, scene_starts([scene.duration for scene in timeline.scenes]))[1]
+        warnings = limit_flashes(options.flash_scenes, scene_starts([scene.duration for scene in timeline.scenes]))[1]
+        animated = _animated_scenes(run_dir)
+        for index, move in sorted((options.camera_moves or {}).items()):
+            if index in animated and move != "none":
+                warnings.append(
+                    f"scène {index + 1} : animée par un clip, le mouvement de caméra choisi n'aura aucun effet visible"
+                )
+        return warnings
+
+    def _animated_scenes(run_dir: Path) -> set[int]:
+        """Scenes the video shows as a clip (selected for animation and with a clip on disk): no Ken Burns."""
+        from ..clips import ClipGenerator, clip_file
+
+        if not _settings().clips.enabled:
+            return set()
+        clips_dir = run_dir / "clips"
+        if not clips_dir.is_dir():
+            return set()
+        try:
+            index = ClipGenerator.load_index(clips_dir)
+        except ValueError:
+            return set()
+        return {
+            i
+            for i in range(len(editing.read_script(run_dir).get("scenes") or []))
+            if (index.selected is None or i in index.selected) and clip_file(clips_dir, i) is not None
+        }
+
+    def _kept(body: AssemblyChoice, previous: AssemblyOptions, name: str) -> Any:
+        """The value of ``name`` in the request when it mentions it, else the one already stored."""
+        return getattr(body, name) if name in body.model_fields_set else getattr(previous, name)
+
+    def _camera_effective(run_dir: Path, options: AssemblyOptions, count: int) -> list[str]:
+        cfg = _settings().assembler
+        animated = _animated_scenes(run_dir) if count else set()
+        moves = cfg.ken_burns_moves or ["in"]
+        result = []
+        for i in range(count):
+            if i in animated or not cfg.ken_burns:
+                result.append("none")
+            else:
+                result.append((options.camera_moves or {}).get(i) or moves[i % len(moves)])
+        return result
 
     def _assembly_view(run_dir: Path) -> AssemblyView:
         options = AssemblyOptions.load(run_dir)
@@ -1287,6 +1432,9 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             title=options.title,
             whoosh_scenes=options.whoosh_scenes,
             whoosh_auto=auto_whoosh_scenes([s for s in scenes if isinstance(s, dict)], _settings()),
+            camera_moves=options.camera_moves or None,
+            impact_off_scenes=options.impact_off_scenes or None,
+            camera_effective=_camera_effective(run_dir, options, len(scenes)),
         )
 
     @app.get("/api/runs/{run}/assembly", response_model=AssemblyView)
@@ -1315,6 +1463,30 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     f"Scène(s) inconnue(s) pour le whoosh : {', '.join(map(str, bad))} "
                     f"(la vidéo en a {count} ; la scène 1 n'a pas de coupe avant elle).",
                 )
+        if body.camera_moves:
+            from ..effects import CAMERA_MOVES
+
+            bad_scene = sorted({n for n in body.camera_moves if not 0 <= n < count})
+            if bad_scene:
+                raise HTTPException(
+                    422,
+                    f"Scène(s) inconnue(s) pour la caméra : {', '.join(str(n + 1) for n in bad_scene)} "
+                    f"(la vidéo en a {count}).",
+                )
+            bad_move = sorted({m for m in body.camera_moves.values() if m not in CAMERA_MOVES})
+            if bad_move:
+                raise HTTPException(
+                    422,
+                    f"Mouvement de caméra inconnu : {', '.join(bad_move)} (choix : {', '.join(CAMERA_MOVES)}).",
+                )
+        if body.impact_off_scenes:
+            bad_impact = sorted({n for n in body.impact_off_scenes if not 0 <= n < count})
+            if bad_impact:
+                raise HTTPException(
+                    422,
+                    f"Scène(s) inconnue(s) pour l'impact : {', '.join(str(n + 1) for n in bad_impact)} "
+                    f"(la vidéo en a {count}).",
+                )
         try:
             with run_lock(run_dir, "assembly"):
                 # Read under the lock: a field the request does not mention keeps its value.
@@ -1328,6 +1500,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     music=music,
                     title=title,
                     whoosh_scenes=None if whoosh is None else sorted(set(whoosh)),
+                    camera_moves=_kept(body, previous, "camera_moves") or None,
+                    impact_off_scenes=sorted(set(_kept(body, previous, "impact_off_scenes") or [])) or None,
                 )
                 options.save(run_dir)
         except RunLockedError as e:

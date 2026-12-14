@@ -226,6 +226,20 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
 TITLE_FIELDS = {"title_seconds", "title_font_size", "title_margin_v"}
 
 
+def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
+    """Choices left out of the fingerprint while they are automatic: a validated Montage must stay validated."""
+    left_out = {
+        name
+        for name, empty in (
+            ("whoosh_scenes", options.whoosh_scenes is None),
+            ("camera_moves", not options.camera_moves),
+            ("impact_off_scenes", not options.impact_off_scenes),
+        )
+        if empty
+    }
+    return left_out or None
+
+
 def _edit_choices(run_dir: Path, settings: Settings) -> str:
     """What the edit of the final video depends on besides the images and the voice (hashed)."""
     options = AssemblyOptions.load(run_dir)
@@ -238,7 +252,7 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     parts: list[object] = [
         "edit",
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
-        options.model_dump(exclude={"whoosh_scenes"} if options.whoosh_scenes is None else None),
+        options.model_dump(exclude=_automatic_choices(options)),
         # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
         settings.assembler.model_dump(exclude={"music_folder": True, "sfx": {"folder"}}),
         settings.captions.model_dump(exclude=TITLE_FIELDS),

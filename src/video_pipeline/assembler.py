@@ -229,7 +229,9 @@ class Assembler:
         """The zoom of one scene (see ``camera.py``): one way only, at a bounded speed."""
         cfg = self.settings.assembler
         moves = cfg.ken_burns_moves or ["in"]
-        move = moves[index % len(moves)] if ken_burns else None
+        move: str | None = moves[index % len(moves)] if ken_burns else None
+        if ken_burns and fx is not None and fx.camera_move is not None:
+            move = None if fx.camera_move == "none" else fx.camera_move  # the move chosen for this scene (#161)
         frames = max(1, round(duration * cfg.fps))
         return plan_camera(self.settings, index, frames, move, fx.impact_frame if fx is not None else None)
 

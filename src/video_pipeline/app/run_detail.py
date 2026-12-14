@@ -118,6 +118,9 @@ class SceneView(BaseModel):
     #: What the scene cost (USD), in total and by step (``visuals``, ``clips``…); None when nothing was billed.
     cost_usd: float | None = None
     cost_by_step: dict[str, float] = Field(default_factory=dict)
+    #: The animation model and the seconds chosen for this scene; None = the default (#161).
+    clip_model_choice: str | None = None
+    clip_duration_choice: int | None = None
 
 
 class CastView(BaseModel):
@@ -532,6 +535,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             scene.clip.warning = hook_motion_warning(clip_file, settings.clips.hook_min_motion)
         if i < len(part_states):
             scene.states = part_states[i]
+        scene.clip_model_choice = (clips_data.get("scene_models") or {}).get(str(i))
+        scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
         if i in scene_costs:
             scene.cost_by_step = scene_costs[i]
             scene.cost_usd = round(sum(scene_costs[i].values()), 4)

@@ -580,6 +580,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/clips/scenes/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Scene Clip
+         * @description Choose the animation model and/or the duration of one scene. Free: nothing is paid before « Animer ».
+         *
+         *     The model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that
+         *     already exists is kept; « Refaire cette animation » applies the new choice.
+         */
+        put: operations["set_scene_clip_api_runs__run__clips_scenes__index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/clips/selection": {
         parameters: {
             query?: never;
@@ -1479,11 +1502,17 @@ export interface components {
         };
         /** AssemblyChoice */
         AssemblyChoice: {
+            /** Camera Moves */
+            camera_moves?: {
+                [key: string]: string;
+            } | null;
             /**
              * Flash Scenes
              * @default []
              */
             flash_scenes: number[];
+            /** Impact Off Scenes */
+            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
             /** Sfx */
@@ -1499,10 +1528,21 @@ export interface components {
          */
         AssemblyView: {
             /**
+             * Camera Effective
+             * @default []
+             */
+            camera_effective: string[];
+            /** Camera Moves */
+            camera_moves?: {
+                [key: string]: string;
+            } | null;
+            /**
              * Flash Scenes
              * @default []
              */
             flash_scenes: number[];
+            /** Impact Off Scenes */
+            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
             /**
@@ -2432,6 +2472,8 @@ export interface components {
             notes?: string[];
             /** Paid */
             readonly paid: boolean;
+            /** Scenes */
+            scenes?: components["schemas"]["PlanScene"][];
             /**
              * Usd High
              * @default 0
@@ -2466,6 +2508,22 @@ export interface components {
              * @default 0
              */
             usd_low: number;
+        };
+        /**
+         * PlanScene
+         * @description What one scene's clip costs: its model, the seconds asked and the price (#161).
+         */
+        PlanScene: {
+            /** Label */
+            label: string;
+            /** Model */
+            model: string;
+            /** Scene */
+            scene: number;
+            /** Seconds */
+            seconds: number;
+            /** Usd */
+            usd: number;
         };
         /** PlatformKitView */
         PlatformKitView: {
@@ -2941,6 +2999,34 @@ export interface components {
             topic: string;
         };
         /**
+         * SceneClipChoice
+         * @description The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default.
+         */
+        SceneClipChoice: {
+            /** Duration */
+            duration?: number | null;
+            /** Model */
+            model?: string | null;
+        };
+        /**
+         * SceneClipSettings
+         * @description The choices of the scene after the change, the plan with its cost by scene, and the non-blocking warnings.
+         */
+        SceneClipSettings: {
+            /** Default Duration */
+            default_duration?: number | null;
+            /** Duration */
+            duration?: number | null;
+            /** Model */
+            model?: string | null;
+            plan: components["schemas"]["Plan"];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
          * SceneMark
          * @description One scene on the frieze: where it sits in the voice-over and which beat of the story it is.
          */
@@ -3011,6 +3097,10 @@ export interface components {
             /** Claims */
             claims?: string[];
             clip?: components["schemas"]["ClipView"];
+            /** Clip Duration Choice */
+            clip_duration_choice?: number | null;
+            /** Clip Model Choice */
+            clip_model_choice?: string | null;
             /** Cost By Step */
             cost_by_step?: {
                 [key: string]: number;
@@ -4543,6 +4633,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssemblyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_scene_clip_api_runs__run__clips_scenes__index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneClipChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneClipSettings"];
                 };
             };
             /** @description Validation Error */

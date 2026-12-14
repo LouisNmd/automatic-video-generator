@@ -28,7 +28,8 @@ from pydantic import BaseModel
 
 from . import costs
 from . import run_state as rs
-from .clips import ClipGenerator, clip_file, clip_length
+from .clip_models import get_model
+from .clips import ClipGenerator, ClipsIndex, clip_file
 from .config import Settings
 from .effects import AssemblyOptions, auto_whoosh_scenes
 from .run_state import RunState, Validation
@@ -73,6 +74,9 @@ class _Facts(BaseModel):
     flash: set[int] = set()
     whoosh: set[int] = set()
     fps: int = 30
+    #: Model and seconds chosen for a scene (#161).
+    scene_models: dict[str, str] = {}
+    scene_durations: dict[str, int] = {}
 
 
 def _cache_redo(run_dir: Path, settings: Settings, raw: dict[str, Any], index: Any) -> tuple[set[int], set[int]]:
@@ -110,6 +114,8 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
     facts = _Facts(count=count, clips_enabled=settings.clips.enabled, fps=settings.assembler.fps)
     index = ClipGenerator.load_index(run_dir / rs.CLIPS_DIR) if (run_dir / rs.CLIPS_DIR).is_dir() else None
     selected = None if index is None else index.selected
+    if index is not None:
+        facts.scene_models, facts.scene_durations = dict(index.scene_models), dict(index.scene_durations)
     facts.selected = set(range(count)) if selected is None else {i for i in selected if 0 <= i < count}
     try:
         timeline = json.loads((run_dir / rs.TIMELINE).read_text(encoding="utf-8"))
@@ -131,8 +137,12 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
 
 
 def _length(facts: _Facts, settings: Settings, i: int) -> int | None:
+    """Whole seconds asked to the model for scene ``i`` (its own model and duration when it has them)."""
     try:
-        return clip_length(facts.durations.get(i, 0.0), settings)
+        generator = ClipGenerator(settings)
+        stored = ClipsIndex(scene_models=facts.scene_models, scene_durations=facts.scene_durations)
+        model = generator.model_for(stored, i, get_model(settings))
+        return generator.length_for(stored, i, facts.durations.get(i, 0.0), model)
     except ValueError:
         return None
 
