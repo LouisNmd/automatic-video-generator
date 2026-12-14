@@ -44,6 +44,9 @@ class AssemblyOptions(BaseModel):
     music: str | None = None
     #: The short title written at the top during the hook (a test, #115). Off by default.
     title: bool = False
+    #: Scenes (1 to N-1) whose entry, the cut that leads to them, gets a whoosh. None = automatic
+    #: (``assembler.sfx.whoosh_on``); an empty list = no whoosh. A chosen whoosh is never removed by the cap (#158).
+    whoosh_scenes: list[int] | None = None
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:
@@ -308,6 +311,26 @@ def _beat_changes(scenes: list[dict[str, Any]], index: int) -> bool:
     return not before or not now or before != now
 
 
+def auto_whoosh_scenes(scenes: list[dict[str, Any]], settings: Settings) -> list[int]:
+    """The scenes whose entry the automatic rule gives a whoosh: what the screen proposes and ``build_effects`` uses.
+
+    Scene 0 has no cut before it. With ``whoosh_on: beats`` only the scenes that open a new beat qualify.
+    """
+    on = settings.assembler.sfx.whoosh_on
+    return [i for i in range(1, len(scenes)) if on == "all" or _beat_changes(scenes, i)]
+
+
+def _count_removed(removed: list[Sound]) -> str:
+    """« 3 whoosh, 2 impacts »: what the cap took out, so that the loss is not discreet."""
+    names = {"whoosh": ("whoosh", "whoosh"), "impact": ("impact", "impacts"), "riser": ("montée", "montées")}
+    parts = []
+    for kind in SFX_KINDS:
+        n = sum(1 for sound in removed if sound.kind == kind)
+        if n:
+            parts.append(f"{n} {names[kind][0 if n == 1 else 1]}")
+    return ", ".join(parts)
+
+
 def build_effects(
     settings: Settings,
     timeline: Timeline,
@@ -379,12 +402,16 @@ def build_effects(
         del effects.sounds[before:]
 
     essential = essential_scenes or set()
-    for index in range(1, count):
-        if cfg.sfx.whoosh_on == "beats" and not _beat_changes(scenes, index):
-            continue
-        collect(4, starts[index], "whoosh", index - 1)
-    impacts = [(2 if index in essential else 3, words[word_index].start) for index, word_index in key.items()]
-    impacts += [(3, starts[index]) for index in range(count) if effects.scenes[index].flash]
+    # Whooshs: the ones the user chose go straight in (outside the cap); else the automatic rule competes for the
+    # places, those at a change of beat before the other impacts, the others after them (#158).
+    if options.whoosh_scenes is not None:
+        for index in sorted({i for i in options.whoosh_scenes if 0 < i < count}):
+            add("whoosh", index - 1, starts[index])
+    else:
+        for index in (i for i in auto_whoosh_scenes(scenes, settings) if i < count):
+            collect(3 if _beat_changes(scenes, index) else 5, starts[index], "whoosh", index - 1)
+    impacts = [(2 if index in essential else 4, words[word_index].start) for index, word_index in key.items()]
+    impacts += [(4, starts[index]) for index in range(count) if effects.scenes[index].flash]
     for n, (priority, instant) in enumerate(sorted(impacts, key=lambda item: item[1])):
         collect(priority, instant, "impact", n)
     turn = next((i for i, scene in enumerate(scenes[:count]) if scene.get("beat") == "turn"), None)
@@ -395,9 +422,10 @@ def build_effects(
     ranked.sort(key=lambda item: (item[0], item[1]))
     kept = ranked[: cfg.sfx.max_per_video]
     if len(ranked) > len(kept):
+        removed = _count_removed([sound for _, _, sound in ranked[cfg.sfx.max_per_video :]])
         effects.warnings.append(
-            f"{len(ranked) - len(kept)} bruitage(s) retiré(s) : plafond de {cfg.sfx.max_per_video} par vidéo "
-            "(assembler.sfx.max_per_video)"
+            f"{removed} retiré(s) : plafond de {cfg.sfx.max_per_video} bruitages automatiques par vidéo "
+            "(assembler.sfx.max_per_video) ; un whoosh choisi au Montage est toujours gardé"
         )
-    effects.sounds = [sound for _, _, sound in sorted(kept, key=lambda item: item[1])]
+    effects.sounds = sorted([*effects.sounds, *(sound for _, _, sound in kept)], key=lambda sound: sound.start)
     return effects

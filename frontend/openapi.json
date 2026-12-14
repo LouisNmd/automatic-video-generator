@@ -101,6 +101,20 @@
               }
             ],
             "title": "Title"
+          },
+          "whoosh_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whoosh Scenes"
           }
         },
         "title": "AssemblyChoice",
@@ -177,6 +191,28 @@
             },
             "title": "Warnings",
             "type": "array"
+          },
+          "whoosh_auto": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Whoosh Auto",
+            "type": "array"
+          },
+          "whoosh_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whoosh Scenes"
           }
         },
         "title": "AssemblyView",

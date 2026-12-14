@@ -12,6 +12,9 @@ interface Assembly {
   title?: boolean;
   turn_scene: number | null;
   scenes: number;
+  /** The chosen cuts (scenes 1 to N-1); null = automatic. */
+  whoosh_scenes: number[] | null;
+  whoosh_auto: number[];
 }
 
 /** A tolerant reading of the answer: a missing field means « nothing chosen » (the page never breaks on it). */
@@ -26,6 +29,8 @@ function normalised(loaded: Partial<Assembly>): Assembly {
     warnings: Array.isArray(loaded.warnings) ? loaded.warnings : [],
     turn_scene: loaded.turn_scene ?? null,
     scenes: loaded.scenes ?? 0,
+    whoosh_scenes: Array.isArray(loaded.whoosh_scenes) ? loaded.whoosh_scenes : null,
+    whoosh_auto: Array.isArray(loaded.whoosh_auto) ? loaded.whoosh_auto : [],
   };
 }
 
@@ -57,11 +62,13 @@ export function AssemblyEffects({
   if (!state) return error ? <p className="error small">{error}</p> : null;
 
   // `music` is only sent when it changes: a request without it leaves the choice of the video as it is.
-  const save = (flash: number[], sfx: boolean | null, music?: string, title?: boolean) => {
+  // `whoosh` is only sent when it changes too: `null` goes back to automatic, a list is the chosen cuts.
+  const save = (flash: number[], sfx: boolean | null, music?: string, title?: boolean, whoosh?: number[] | null) => {
     setError(null);
     const body: Record<string, unknown> = { flash_scenes: flash, sfx };
     if (music !== undefined) body.music = music;
     if (title !== undefined) body.title = title;
+    if (whoosh !== undefined) body.whoosh_scenes = whoosh;
     api<Assembly>(url, json("PUT", body)).then(
       (next) => {
         setState(normalised(next));
@@ -84,6 +91,16 @@ export function AssemblyEffects({
       : [...state.flash_scenes, index];
     save(next, state.sfx);
   };
+
+  const whooshChosen = state.whoosh_scenes ?? [];
+  const toggleWhoosh = (index: number) =>
+    save(
+      state.flash_scenes,
+      state.sfx,
+      undefined,
+      undefined,
+      whooshChosen.includes(index) ? whooshChosen.filter((n) => n !== index) : [...whooshChosen, index].sort((a, b) => a - b),
+    );
 
   return (
     <div className="assembly-effects" aria-label="Effets du montage">
@@ -136,6 +153,56 @@ export function AssemblyEffects({
         Whoosh sur les coupes, impact sur le mot clé et sur le flash, montée avant le retournement.
         {state.sfx === null ? " (réglage général)" : " (choix pour cette vidéo)"}
       </p>
+      <fieldset className="whooshes" disabled={disabled || !sound}>
+        <legend>Whooshs</legend>
+        {!sound ? <p className="small muted">Cochez « Habillage sonore » pour choisir les whooshs.</p> : null}
+        <label className="small">
+          <input
+            type="radio"
+            name="whoosh-mode"
+            checked={state.whoosh_scenes === null}
+            onChange={() => save(state.flash_scenes, state.sfx, undefined, undefined, null)}
+          />{" "}
+          Automatique (aux changements d'étape du récit)
+        </label>
+        <label className="small">
+          <input
+            type="radio"
+            name="whoosh-mode"
+            checked={state.whoosh_scenes !== null}
+            onChange={() => save(state.flash_scenes, state.sfx, undefined, undefined, state.whoosh_auto)}
+          />{" "}
+          Choisir les coupes
+        </label>
+        {state.whoosh_scenes !== null ? (
+          <>
+            <ul className="whoosh-scenes" aria-label="Scènes précédées d'un whoosh">
+              {scenes
+                .filter((scene) => scene.index > 0)
+                .map((scene) => (
+                  <li key={scene.index}>
+                    <label className="small">
+                      <input
+                        type="checkbox"
+                        checked={whooshChosen.includes(scene.index)}
+                        onChange={() => toggleWhoosh(scene.index)}
+                      />{" "}
+                      Whoosh avant la scène {scene.index} : {scene.text}
+                    </label>
+                  </li>
+                ))}
+            </ul>
+            <button
+              type="button"
+              className="link small"
+              onClick={() => save(state.flash_scenes, state.sfx, undefined, undefined, null)}
+            >
+              Revenir à l'automatique
+            </button>
+          </>
+        ) : null}
+        <p className="small muted">Un whoosh coché est toujours gardé, même au-delà de 8 bruitages.</p>
+      </fieldset>
       <MusicPicker
         value={state.music}
         fallback={state.music_default}

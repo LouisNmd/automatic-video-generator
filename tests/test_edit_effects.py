@@ -152,7 +152,9 @@ def test_a_missing_key_word_gives_no_impact_and_a_warning() -> None:
 
 
 def test_whooshes_are_centred_on_the_cuts_and_never_before_the_first_scene() -> None:
-    effects = build_effects(_settings(), _timeline(), _scenes())
+    settings = _settings()
+    settings.assembler.sfx.whoosh_on = "all"  # the default is « beats » since #158
+    effects = build_effects(settings, _timeline(), _scenes())
     whooshes = [s.start for s in effects.sounds if s.kind == "whoosh"]
     cuts = [sum(DURATIONS[:i]) for i in range(1, len(DURATIONS))]
     assert whooshes == pytest.approx([c - 0.25 for c in cuts])
@@ -370,6 +372,7 @@ def _cuts(video: Path) -> list[int]:
 
 def _all_effects(tmp_path: Path) -> tuple[Settings, Effects]:
     settings = _settings()
+    settings.assembler.sfx.whoosh_on = "all"
     return settings, build_effects(
         settings, _timeline(), _scenes({1: "soudain", 3: "trois"}), AssemblyOptions(flash_scenes=[2])
     )

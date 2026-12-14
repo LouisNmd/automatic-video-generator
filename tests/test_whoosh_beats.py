@@ -27,11 +27,14 @@ def _bank(app: Path) -> None:
     _wav(app / "assets/sfx/whoosh/w.wav", 0.4)
 
 
-def test_the_default_is_a_whoosh_on_every_cut(folders: tuple[Path, Path]) -> None:  # noqa: F811
+def test_the_default_is_a_whoosh_at_the_changes_of_beat_only(folders: tuple[Path, Path]) -> None:  # noqa: F811
     _bank(folders[0])
     scenes = _beats(["hook", "hook", "context", "context", "turn"])
-    assert _settings().assembler.sfx.whoosh_on == "all"
-    assert len(_whoosh_starts(_settings(), scenes)) == len(DURATIONS) - 1
+    assert _settings().assembler.sfx.whoosh_on == "beats", "the default is frozen here (#158)"
+    assert len(_whoosh_starts(_settings(), scenes)) == 2
+    everywhere = _settings()
+    everywhere.assembler.sfx.whoosh_on = "all"
+    assert len(_whoosh_starts(everywhere, scenes)) == len(DURATIONS) - 1
 
 
 def test_five_beats_give_the_four_boundaries_in_beats_mode(folders: tuple[Path, Path]) -> None:  # noqa: F811

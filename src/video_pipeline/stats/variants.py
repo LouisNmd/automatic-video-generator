@@ -41,7 +41,12 @@ VALUE_LABELS: dict[str, dict[str, str]] = {
     "emotion": {"awe": "émerveillement", "surprise": "surprise", "tension": "tension", "none": "non choisie"},
     "music": {"yes": "avec musique", "no": "sans musique"},
     "flashes": {"yes": "avec flashs", "no": "sans flash"},
-    "transitions": {"all": "à chaque scène", "beats": "aux frontières du récit", "none": "sans bruitages"},
+    "transitions": {
+        "all": "à chaque scène",
+        "beats": "aux frontières du récit",
+        "chosen": "coupes choisies",
+        "none": "sans bruitages",
+    },
     "title": {"yes": "avec titre", "no": "sans titre"},
     "pacing": {"regular": "régulier", "varied": "varié"},
     "beat_pauses": {"yes": "avec pauses", "no": "sans pause"},
@@ -90,7 +95,12 @@ def variants_of(run_dir: Path, settings: Settings) -> dict[str, str]:
     found["emotion"] = str(script.get("emotion") or "none")
     found["music"] = "yes" if resolve_music(effective, options.music).path is not None else "no"
     found["flashes"] = "yes" if options.flash_scenes else "no"
-    found["transitions"] = effective.assembler.sfx.whoosh_on if sfx_enabled(effective, options) else "none"
+    if not sfx_enabled(effective, options):
+        found["transitions"] = "none"
+    elif options.whoosh_scenes is not None:
+        found["transitions"] = "chosen"
+    else:
+        found["transitions"] = effective.assembler.sfx.whoosh_on
     found["title"] = "yes" if options.title else "no"
     found["pacing"] = effective.project.pacing
     found["beat_pauses"] = "yes" if effective.voice.beat_pauses else "no"

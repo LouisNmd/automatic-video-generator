@@ -161,9 +161,9 @@ assembler:
     impact_volume: 0.5
     riser_volume: 0.3
     riser_seconds: 1.5
-    max_per_video: 8         # [R13] plafond de bruitages par vidéo ; au-delà : riser, impacts des infos essentielles, autres impacts, whooshs
+    max_per_video: 8         # [R13] plafond de bruitages par vidéo ; au-delà : riser, impacts des infos essentielles, whooshs aux changements d'étape, autres impacts, autres whooshs (les whooshs choisis au Montage ne comptent pas)
     folder: ""               # votre dossier de bruitages (absolu, ~ accepté) avec des sous-dossiers whoosh/, impact/, riser/ ; un type avec au moins un son remplace ceux de l'app pour ce type
-    whoosh_on: all           # all = à chaque coupe ; beats = seulement quand le temps du récit change (frontières d'événements)
+    whoosh_on: beats         # beats = seulement quand le temps du récit change (frontières d'événements) ; all = à chaque coupe ; chaque vidéo peut choisir ses coupes au Montage
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true
     threshold: 0.05

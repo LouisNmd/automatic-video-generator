@@ -192,11 +192,13 @@ LABELS: dict[str, tuple[str, str]] = {
     ),
     "assembler.sfx.max_per_video": (
         "Bruitages au maximum",
-        "Un son sans rôle distrait. Au-delà, on garde la montée, puis les impacts des informations essentielles.",
+        "Un son sans rôle distrait. Au-delà, on garde la montée, les impacts des informations essentielles, "
+        "les whooshs des changements d'étape, puis le reste. Les whooshs choisis au Montage ne comptent pas.",
     ),
     "assembler.sfx.whoosh_on": (
         "Whoosh",
-        "Seules les frontières du récit (changement de temps) peuvent porter le son : elles structurent la mémoire.",
+        "Par défaut, seules les frontières du récit (changement de temps) portent le son : elles structurent la "
+        "mémoire. Chaque vidéo peut choisir ses coupes au Montage.",
     ),
     "assembler.sfx.whoosh_volume": ("Volume du whoosh", "La voix doit toujours rester devant."),
     "assembler.sfx.impact_volume": ("Volume de l'impact", ""),

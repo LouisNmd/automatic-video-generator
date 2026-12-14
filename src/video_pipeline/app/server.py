@@ -44,7 +44,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import __version__, user_folders
 from .. import costs as costing
 from ..config import Settings, check_duration, resource_path
-from ..effects import AssemblyOptions, limit_flashes, scene_starts
+from ..effects import AssemblyOptions, auto_whoosh_scenes, limit_flashes, scene_starts
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import (
     MINE,
@@ -300,6 +300,10 @@ class AssemblyView(BaseModel):
     scenes: int = 0
     #: The short title written at the top during the hook (a test, off by default).
     title: bool = False
+    #: Scenes (1 to N-1) whose entry gets a whoosh: the user's choice, None = automatic.
+    whoosh_scenes: list[int] | None = None
+    #: The scenes the automatic rule would give a whoosh to (the proposal ticked when the user starts choosing).
+    whoosh_auto: list[int] = []
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
     warnings: list[str] = []
 
@@ -311,6 +315,8 @@ class AssemblyChoice(BaseModel):
     music: str | None = None
     #: Absent = the title choice is left as it is.
     title: bool | None = None
+    #: Absent = the whoosh choice is left as it is; ``null`` = back to automatic; a list = the chosen cuts.
+    whoosh_scenes: list[int] | None = None
 
 
 class MusicView(BaseModel):
@@ -1243,6 +1249,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             turn_scene=turn,
             scenes=len(scenes),
             title=options.title,
+            whoosh_scenes=options.whoosh_scenes,
+            whoosh_auto=auto_whoosh_scenes([s for s in scenes if isinstance(s, dict)], _settings()),
         )
 
     @app.get("/api/runs/{run}/assembly", response_model=AssemblyView)
@@ -1263,14 +1271,27 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(
                 422, f"Scène(s) inconnue(s) pour le flash : {', '.join(map(str, unknown))} (la vidéo en a {count})."
             )
+        if body.whoosh_scenes is not None:
+            bad = sorted({n for n in body.whoosh_scenes if not 1 <= n < count})
+            if bad:
+                raise HTTPException(
+                    422,
+                    f"Scène(s) inconnue(s) pour le whoosh : {', '.join(map(str, bad))} "
+                    f"(la vidéo en a {count} ; la scène 1 n'a pas de coupe avant elle).",
+                )
         try:
             with run_lock(run_dir, "assembly"):
                 # Read under the lock: a field the request does not mention keeps its value.
                 music = body.music if "music" in body.model_fields_set else AssemblyOptions.load(run_dir).music
                 previous = AssemblyOptions.load(run_dir)
                 title = previous.title if body.title is None else body.title
+                whoosh = body.whoosh_scenes if "whoosh_scenes" in body.model_fields_set else previous.whoosh_scenes
                 options = AssemblyOptions(
-                    flash_scenes=sorted(set(body.flash_scenes)), sfx=body.sfx, music=music, title=title
+                    flash_scenes=sorted(set(body.flash_scenes)),
+                    sfx=body.sfx,
+                    music=music,
+                    title=title,
+                    whoosh_scenes=None if whoosh is None else sorted(set(whoosh)),
                 )
                 options.save(run_dir)
         except RunLockedError as e:

@@ -375,10 +375,12 @@ class SfxConfig(BaseModel):
     #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
     riser_seconds: float = 1.5
     #: At most this many sounds in a video (a sound with no role in the story is a « seductive detail », #112).
-    #: Beyond it, kept in order: the riser, the impacts of the essential information, the other impacts, the whooshes.
+    #: Beyond it, kept in order: the riser, the impacts of the essential information, the whooshes at a change of
+    #: beat, the other impacts, the other whooshes. Only automatic sounds count: a whoosh chosen at the Montage stays.
     max_per_video: int = Field(default=8, ge=0)
-    #: ``all``: a whoosh on every cut; ``beats``: only where the beat changes between two scenes (event boundaries).
-    whoosh_on: Literal["beats", "all"] = "all"
+    #: ``all``: a whoosh on every cut; ``beats`` (default): only where the beat changes between two scenes (event
+    #: boundaries). The user can choose the cuts one by one at the Montage (#158).
+    whoosh_on: Literal["beats", "all"] = "beats"
     #: The user's own sounds: a folder with sub-folders ``whoosh/``, ``impact/``, ``riser/`` (absolute, ``~`` accepted).
     #: A type with at least one sound there replaces every variant of the app for that type. Empty = none. The
     #: folder is checked when used (an external disk may be unplugged), never when saved.
