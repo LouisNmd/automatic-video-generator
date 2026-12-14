@@ -231,6 +231,21 @@ def test_unknown_and_missing_inputs_give_french_errors(tmp_path: Path) -> None:
         render_scene(settings, run, 1)
 
 
+@requires_ffmpeg
+def test_a_scene_with_a_clip_is_rendered_from_the_clip_to_its_exact_frames(tmp_path: Path) -> None:
+    from .conftest import make_clip
+
+    settings = _settings()
+    settings.clips.enabled = True
+    run = _run(tmp_path)
+    (run / rs.CLIPS_DIR).mkdir()
+    make_clip(run / rs.CLIPS_DIR / "scene_01.mp4", "green", 0.8)
+    inputs = load_inputs(settings, run)
+    assert inputs.clips[1] is not None and inputs.clips[0] is None
+    segment = render_scene(settings, run, 1, inputs)  # the clip is shorter than the scene: slowed, then held
+    assert _frames(segment.path) == inputs.frames[1]
+
+
 # ------------------------------------------------------------------ preview
 
 
