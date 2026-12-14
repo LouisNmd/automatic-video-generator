@@ -14,6 +14,7 @@ import {
   type StageState,
 } from "../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../components/Confirm";
+import { SceneBoard, boardStages, hasBoard } from "../components/SceneBoard";
 import { AssemblyEffects } from "../components/AssemblyEffects";
 import { FactcheckPanel } from "../components/FactcheckPanel";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
@@ -337,6 +338,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   const [jobRunning, setJobRunning] = useState(false);
+  const [legacy, setLegacy] = useState(false);
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
@@ -381,6 +383,10 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const stages: StageState[] = detail?.stages ?? [];
   const firstOpen = stages.find((s) => s.status !== "validated")?.stage ?? stages[stages.length - 1]?.stage ?? null;
   const current = picked && stages.some((s) => s.stage === picked) ? picked : firstOpen;
+  const boardMode = !!detail && !legacy && hasBoard(detail);
+  const inBoard = boardMode && (current === "keyframes" || current === "clips");
+  const viewStages = boardMode ? boardStages(stages, detail?.scenes ?? []) : stages;
+  const viewCurrent = inBoard ? "scenes" : current;
   const currentIndex = stages.findIndex((s) => s.stage === current);
   const currentState = currentIndex >= 0 ? stages[currentIndex] : null;
   const nextStage = currentIndex >= 0 ? (stages[currentIndex + 1]?.stage ?? null) : null;
@@ -689,14 +695,25 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
 
       <section className="card actions-bar" aria-label="Étape en cours">
         {stages.length ? (
-          <Stepper stages={stages} current={current} onSelect={setPicked} />
+          <Stepper
+            stages={viewStages}
+            current={viewCurrent}
+            onSelect={(name) => setPicked(name === "scenes" ? "keyframes" : name)}
+          />
         ) : (
           <StepBadges steps={detail.steps ?? {}} />
         )}
+        {legacy && detail && hasBoard(detail) ? (
+          <p className="small">
+            <button type="button" className="link" onClick={() => setLegacy(false)}>
+              Revenir au tableau de scènes
+            </button>
+          </p>
+        ) : null}
         {currentState ? (
           <div className="stage-head">
             <h3>
-              {currentIndex + 1}. {currentState.label}{" "}
+              {inBoard ? "Scènes" : `${currentIndex + 1}. ${currentState.label}`}{" "}
               <span className={`pill stage-${currentState.status}`}>
                 {STAGE_STATUS_TEXT[currentState.status] ?? currentState.status}
               </span>
@@ -709,7 +726,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             ) : null}
             {currentState.status === "locked" ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
             {currentState.error ? <p className="error small">{currentState.error}</p> : null}
-            <div className="actions">
+            <div className="actions" hidden={inBoard}>
               {canValidate && current !== "clips" ? (
                 <button className="primary" disabled={busy} onClick={() => void validateCurrent(false)}>
                   {nextStage === "clips"
@@ -928,7 +945,25 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         </section>
       ) : null}
 
-      <section className={panel("card", "keyframes", "clips")}>
+      {inBoard ? (
+        <SceneBoard
+          detail={detail}
+          busy={busy}
+          models={models}
+          reload={load}
+          onError={setActionError}
+          onJob={(job) => {
+            setJobId(job.id);
+            setJobRunning(true);
+            setSaved(null);
+          }}
+          onLegacy={() => setLegacy(true)}
+          assembleReady={(stages.find((s) => s.stage === "assemble")?.status ?? "locked") !== "locked"}
+          onAssemble={() => void runStage("assemble").then(() => setPicked("assemble"))}
+        />
+      ) : null}
+
+      <section className={boardMode ? "card stage-closed" : panel("card", "keyframes", "clips")}>
         <h3>Scènes</h3>
         <div className="scenes">
           {scenesList.map((scene) => (
@@ -953,7 +988,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         </div>
       </section>
 
-      <section className={panel("card selection-bar", "clips")}>
+      <section className={boardMode ? "card selection-bar stage-closed" : panel("card selection-bar", "clips")}>
         <div className="actions">
           <label>
             Modèle d'animation{" "}
