@@ -32,6 +32,7 @@ from .music import MusicChoice, credit_line, resolve_music
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
 from .run_state import RunState
+from .scene_render import assemble_from_segments
 from .script_generator import ScriptGenerator
 from .script_models import Script
 from .script_review import ScriptReviewer
@@ -266,17 +267,21 @@ class Pipeline:
             run_dir,
             state,
             "assemble",
-            lambda: self.assembler.assemble(
-                visuals,
-                [scene.duration for scene in timeline.scenes],
-                run_dir / rs.VOICE,
-                run_dir / rs.CAPTIONS,
-                output,
-                music.path,
-                clips,
-                edit,
-                music.start,
-                music_gain,
+            lambda: (
+                assemble_from_segments(self.settings, run_dir, output, music.path, music.start, music_gain)
+                if self.settings.assembler.from_segments
+                else self.assembler.assemble(
+                    visuals,
+                    [scene.duration for scene in timeline.scenes],
+                    run_dir / rs.VOICE,
+                    run_dir / rs.CAPTIONS,
+                    output,
+                    music.path,
+                    clips,
+                    edit,
+                    music.start,
+                    music_gain,
+                )
             ),
             lambda _: f"{timeline.duration:.1f}s",
         )

@@ -62,6 +62,9 @@ class SegmentEntry(BaseModel):
 
 class SegmentsIndex(BaseModel):
     scenes: dict[str, SegmentEntry] = Field(default_factory=dict)
+    #: The joined segments with the captions burnt in (``segments/captioned.mp4``): redone only when a segment, the
+    #: captions or the encoding changes, so a new music or sound only mixes the audio again (#163).
+    captioned: SegmentEntry | None = None
 
     @classmethod
     def load(cls, folder: Path) -> SegmentsIndex:
@@ -241,6 +244,75 @@ def render_scene(
     cache.save(folder)
     events.scene("segments", index, "done", detail=f"{frames} images")
     return Segment(index, target, frames, fps, False)
+
+
+def assemble_from_segments(
+    settings: Settings,
+    run_dir: Path,
+    output: Path,
+    music_path: Path | None = None,
+    music_start: float = 0.0,
+    music_gain_db: float = 0.0,
+) -> Path:
+    """The final video from the scene segments (#163): the same montage as the one-pass assembly.
+
+    1. every scene has an up-to-date segment (only the stale ones are drawn, nothing is paid);
+    2. the segments are joined and the captions burnt in, in one video encoding at the final quality (cached in
+       ``segments/captioned.mp4``: redone only when a segment or the captions change);
+    3. the whole audio is mixed in one pass (voice, music with ducking, sounds, the logic of the one-pass
+       assembly) under that video, which is copied.
+
+    Raises:
+        RuntimeError: when FFmpeg fails.
+        ValueError: when a scene has neither image nor clip, or the run has no voice yet.
+    """
+    inputs = load_inputs(settings, run_dir)
+    for index in range(inputs.count):
+        render_scene(settings, run_dir, index, inputs)
+    folder = run_dir / SEGMENTS_DIR
+    cache = SegmentsIndex.load(folder)
+    names = [f"scene_{i:02d}.mp4" for i in range(inputs.count)]
+    (folder / "concat.txt").write_text("".join(f"file '{name}'\n" for name in names), encoding="utf-8")
+    captions = run_dir / rs.CAPTIONS
+    if not captions.exists():
+        raise ValueError("captions.ass absent : faites d'abord les sous-titres.")
+    cfg = settings.assembler
+    key = hashlib.sha256(
+        json.dumps(
+            [[cache.scenes[str(i)].key for i in range(inputs.count)], sha256(captions), cfg.fps, cfg.size], default=str
+        ).encode("utf-8")
+    ).hexdigest()[:16]
+    assembler = Assembler(settings)
+    captioned = folder / "captioned.mp4"
+    kept = cache.captioned
+    if not (kept and kept.key == key and captioned.exists() and sha256(captioned) == kept.sha256):
+        new = captioned.with_name("captioned.new.mp4")
+        result = subprocess.run(
+            assembler.build_captioned_command(folder / "concat.txt", captions, new), capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            new.unlink(missing_ok=True)
+            logger.error(f"FFmpeg (sous-titres) : {result.stderr[-3000:]}")
+            raise RuntimeError("FFmpeg assembly failed")
+        new.replace(captioned)
+        cache.captioned = SegmentEntry(
+            key=key, frames=sum(inputs.frames), fps=cfg.fps, file=captioned.name, sha256=sha256(captioned)
+        )
+        cache.save(folder)
+    total = sum(scene.duration for scene in inputs.timeline.scenes)
+    temp = output.with_name(output.stem + ".new.mp4")
+    cmd = assembler.build_mux_command(
+        captioned, run_dir / rs.VOICE, temp, total, music_path, inputs.effects, music_start, music_gain_db
+    )
+    logger.info("Assemblage à partir des scènes rendues")
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        temp.unlink(missing_ok=True)
+        logger.error(f"FFmpeg (audio) : {result.stderr[-3000:]}")
+        raise RuntimeError("FFmpeg assembly failed")
+    temp.replace(output)
+    logger.info(f"Final video saved to {output}")
+    return output
 
 
 def sounds_of_scene(effects: Effects, start: float, end: float) -> list[Sound]:

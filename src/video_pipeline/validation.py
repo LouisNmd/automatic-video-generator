@@ -254,7 +254,7 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
         options.model_dump(exclude=_automatic_choices(options)),
         # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
-        settings.assembler.model_dump(exclude={"music_folder": True, "sfx": {"folder"}}),
+        settings.assembler.model_dump(exclude={"music_folder": True, "from_segments": True, "sfx": {"folder"}}),
         settings.captions.model_dump(exclude=TITLE_FIELDS),
         sfx_signature(sfx_folder(settings)),
         music_file,
