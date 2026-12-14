@@ -20,16 +20,16 @@ const track = (id: string, mood: string, title: string) => ({
 });
 let tracks: ReturnType<typeof track>[] = [];
 let saved: Record<string, unknown>[];
-let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number };
+let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number; whoosh_scenes: number[] | null; whoosh_auto: number[] };
 
 beforeEach(() => {
   saved = [];
   tracks = [];
-  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3 };
+  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3, whoosh_scenes: null, whoosh_auto: [1, 2] };
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (String(url) === "/api/music") return new Response(JSON.stringify(tracks), { status: 200 });
     if (init?.method === "PUT") {
-      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; sfx: boolean | null; music?: string };
+      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; sfx: boolean | null; music?: string; whoosh_scenes?: number[] | null };
       saved.push(body);
       current = { ...current, ...body };
     }
@@ -181,4 +181,41 @@ test("no warning, no warning text", async () => {
   open();
   await screen.findByLabelText(/Flash\s+blanc/);
   expect(screen.queryByText(/flashs par seconde/)).toBeNull();
+});
+
+test("whooshes are automatic by default; choosing the cuts ticks the proposal first (#158)", async () => {
+  open();
+  const automatic = (await screen.findByLabelText(/Automatique \(aux changements d'étape du récit\)/)) as HTMLInputElement;
+  expect(automatic.checked).toBe(true);
+  expect(screen.queryByLabelText("Scènes précédées d'un whoosh")).toBeNull();
+  await userEvent.click(screen.getByLabelText("Choisir les coupes"));
+  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, whoosh_scenes: [1, 2] }]));
+  const list = await screen.findByLabelText("Scènes précédées d'un whoosh");
+  expect((within(list).getByLabelText(/Whoosh avant la scène 1 : Il revient/) as HTMLInputElement).checked).toBe(true);
+  expect(within(list).queryByLabelText(/Whoosh avant la scène 0/)).toBeNull();
+  expect(screen.getByText("Un whoosh coché est toujours gardé, même au-delà de 8 bruitages.")).toBeTruthy();
+});
+
+test("ticking and unticking a cut saves the list; the link goes back to automatic with null (#158)", async () => {
+  current = { ...current, whoosh_scenes: [1, 2] };
+  open();
+  const list = await screen.findByLabelText("Scènes précédées d'un whoosh");
+  await userEvent.click(within(list).getByLabelText(/Whoosh avant la scène 2/));
+  await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: [1] }));
+  await userEvent.click(within(await screen.findByLabelText("Scènes précédées d'un whoosh")).getByLabelText(/Whoosh avant la scène 2/));
+  await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: [1, 2] }));
+  await userEvent.click(screen.getByRole("button", { name: "Revenir à l'automatique" }));
+  await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: null }));
+  await waitFor(() => expect(screen.queryByLabelText("Scènes précédées d'un whoosh")).toBeNull());
+});
+
+test("other choices never mention the whooshes, and the block is disabled without the sound design (#158)", async () => {
+  current = { ...current, sfx: false, whoosh_scenes: [2] };
+  open();
+  expect(await screen.findByText(/Cochez « Habillage sonore » pour choisir les whooshs/)).toBeTruthy();
+  const choose = screen.getByLabelText("Choisir les coupes") as HTMLInputElement;
+  expect(choose.matches(":disabled")).toBe(true);
+  await userEvent.click(screen.getByLabelText(/Habillage sonore/));
+  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: true }]));
+  expect("whoosh_scenes" in saved[0]).toBe(false);
 });

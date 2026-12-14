@@ -1450,6 +1450,8 @@ export interface components {
             sfx?: boolean | null;
             /** Title */
             title?: boolean | null;
+            /** Whoosh Scenes */
+            whoosh_scenes?: number[] | null;
         };
         /**
          * AssemblyView
@@ -1492,6 +1494,13 @@ export interface components {
              * @default []
              */
             warnings: string[];
+            /**
+             * Whoosh Auto
+             * @default []
+             */
+            whoosh_auto: number[];
+            /** Whoosh Scenes */
+            whoosh_scenes?: number[] | null;
         };
         /** BalanceInput */
         BalanceInput: {

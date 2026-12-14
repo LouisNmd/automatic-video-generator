@@ -27,6 +27,7 @@ def _scenes() -> list[dict[str, Any]]:
 
 def _kinds(timeline: Timeline, max_per_video: int, essential: set[int] | None = None) -> list[tuple[str, float]]:
     settings = _settings()
+    settings.assembler.sfx.whoosh_on = "all"
     settings.assembler.sfx.max_per_video = max_per_video
     effects = build_effects(settings, timeline, _scenes(), AssemblyOptions(), essential)
     return [(s.kind, s.start) for s in effects.sounds]
@@ -39,12 +40,15 @@ def test_without_a_cap_reached_nothing_is_removed(folders: tuple[Path, Path]) ->
     assert [k for k, _ in sounds].count("impact") == 2 and [k for k, _ in sounds].count("riser") == 1
 
 
-def test_the_cap_is_respected_and_the_whooshes_go_first(folders: tuple[Path, Path]) -> None:  # noqa: F811
+def test_the_cap_is_respected_and_the_whooshes_of_the_changes_of_beat_come_before_the_other_impacts(
+    folders: tuple[Path, Path],  # noqa: F811
+) -> None:
     _bank(folders[0])
     sounds = _kinds(_timeline(), 4)
     kinds = [k for k, _ in sounds]
     assert len(sounds) == 4
-    assert kinds.count("riser") == 1 and kinds.count("impact") == 2 and kinds.count("whoosh") == 1
+    # The riser, then the two whooshes at a change of beat (before and after the turn), then one other impact (#158).
+    assert kinds.count("riser") == 1 and kinds.count("whoosh") == 2 and kinds.count("impact") == 1
 
 
 def test_the_riser_then_the_essential_impact_are_the_last_to_go(folders: tuple[Path, Path]) -> None:  # noqa: F811
@@ -62,6 +66,7 @@ def test_the_riser_then_the_essential_impact_are_the_last_to_go(folders: tuple[P
 def test_a_warning_says_how_many_sounds_were_removed(folders: tuple[Path, Path]) -> None:  # noqa: F811
     _bank(folders[0])
     settings = _settings()
+    settings.assembler.sfx.whoosh_on = "all"
     settings.assembler.sfx.max_per_video = 3
     effects = build_effects(settings, _timeline(), _scenes(), AssemblyOptions())
     assert any("plafond de 3" in w for w in effects.warnings)

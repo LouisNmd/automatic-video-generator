@@ -152,6 +152,13 @@ def test_a_missing_type_gives_no_variant_and_a_warning(folders: tuple[Path, Path
 # ------------------------------------------------------------------ choosing a variant
 
 
+def _every_cut() -> Settings:
+    """Settings with a whoosh on every cut: these tests are about the sounds, not about where they go (#158)."""
+    settings = _settings()
+    settings.assembler.sfx.whoosh_on = "all"
+    return settings
+
+
 def _three_whooshes(app: Path) -> None:
     for n, seconds in enumerate((0.4, 0.6, 0.8)):
         _wav(app / f"assets/sfx/whoosh/w{n}.wav", seconds)
@@ -163,8 +170,8 @@ def test_variants_alternate_without_an_immediate_repetition_and_are_the_same_eve
     folders: tuple[Path, Path],
 ) -> None:
     _three_whooshes(folders[0])
-    first = build_effects(_settings(), _timeline(), _scenes(), AssemblyOptions())
-    again = build_effects(_settings(), _timeline(), _scenes(), AssemblyOptions())
+    first = build_effects(_every_cut(), _timeline(), _scenes(), AssemblyOptions())
+    again = build_effects(_every_cut(), _timeline(), _scenes(), AssemblyOptions())
     names = [s.file.name for s in first.sounds if s.kind == "whoosh" and s.file]
     assert names == ["w0.wav", "w1.wav", "w2.wav", "w0.wav"]
     assert all(a != b for a, b in itertools.pairwise(names))
@@ -198,7 +205,7 @@ def test_a_whoosh_is_centred_on_the_cut_by_its_own_peak(folders: tuple[Path, Pat
     (app / "assets/sfx/sources.json").write_text(
         json.dumps([{"file": "whoosh/w.wav", "peak_seconds": 0.3}]), encoding="utf-8"
     )
-    effects = build_effects(_settings(), _timeline(), _scenes(), AssemblyOptions())
+    effects = build_effects(_every_cut(), _timeline(), _scenes(), AssemblyOptions())
     cuts = [sum(DURATIONS[:i]) for i in range(1, len(DURATIONS))]
     assert [s.start for s in effects.sounds] == pytest.approx([c - 0.3 for c in cuts])
 
@@ -234,8 +241,8 @@ def test_a_riser_whose_peak_is_not_its_end_is_placed_by_its_peak(folders: tuple[
 
 def test_each_distinct_file_is_one_input_and_the_variants_are_placed(folders: tuple[Path, Path]) -> None:
     _three_whooshes(folders[0])
-    effects = build_effects(_settings(), _timeline(), _scenes({1: "soudain"}), AssemblyOptions())
-    cmd = Assembler(_settings()).build_command(
+    effects = build_effects(_every_cut(), _timeline(), _scenes({1: "soudain"}), AssemblyOptions())
+    cmd = Assembler(_every_cut()).build_command(
         [Path(f"{i}.png") for i in range(5)], DURATIONS, Path("v.mp3"), Path("c.ass"), Path("o.mp4"), effects=effects
     )
     inputs = [part for part in cmd if part.endswith(("w0.wav", "w1.wav", "w2.wav", "i.wav", "r.wav"))]
