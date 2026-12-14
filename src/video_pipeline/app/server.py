@@ -64,6 +64,7 @@ from ..publishing.marks import mark_published, unmark_published
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, FINAL, TIMELINE, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
+from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part
 from ..timeline import Timeline
 from ..utils import probe_duration
 from ..validation import (
@@ -262,6 +263,13 @@ class StageRun(BaseModel):
 
     model: str | None = None
     confirmed: bool = False
+
+
+class SceneStatesResult(BaseModel):
+    """The parts of every scene after a validation or a reopening, and the stages they feed."""
+
+    scenes: list[dict[str, ScenePartState]]
+    stages: list[StageState]
 
 
 class StageResult(BaseModel):
@@ -1043,6 +1051,34 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if following is not None and job_args(following, run_dir) is not None:
             job = _start(_stage_args(following, run_dir, body.model), f"Lancer : {LABELS[following]}", run, run_dir)
         return StageResult(stages=states, job=job)
+
+    @app.post("/api/runs/{run}/scenes/{index}/{part}/validate", response_model=SceneStatesResult)
+    def validate_scene_part_route(run: str, index: int, part: str) -> SceneStatesResult:
+        """Validate the image, the animation or the montage of one scene (free)."""
+        return _scene_part(run, index, part, validate_part)
+
+    @app.post("/api/runs/{run}/scenes/{index}/{part}/reopen", response_model=SceneStatesResult)
+    def reopen_scene_part_route(run: str, index: int, part: str) -> SceneStatesResult:
+        """Forget the validation of one part of a scene (free): no file and no other part changes."""
+        return _scene_part(run, index, part, reopen_part)
+
+    def _scene_part(run: str, index: int, part: str, action: Any) -> SceneStatesResult:
+        run_dir = _run(run)
+        if part not in PARTS:
+            raise HTTPException(422, f"Partie inconnue : {part} (image, animation ou montage).")
+        _busy(run, run_dir)
+        settings = _settings()
+        count = len(scene_states(run_dir, settings))
+        if not 0 <= index < count:
+            raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {count}).")
+        try:
+            with run_lock(run_dir, "validate"):
+                action(run_dir, settings, index, part)
+                states = scene_states(run_dir, settings)
+                stages = stage_states(run_dir, settings)
+        except (ValueError, RunLockedError) as e:
+            raise HTTPException(409, str(e)) from e
+        return SceneStatesResult(scenes=states, stages=stages)
 
     @app.post("/api/runs/{run}/stages/{stage}/run", response_model=JobView)
     def run_stage(run: str, stage: str, body: StageRun) -> Response | JobView:

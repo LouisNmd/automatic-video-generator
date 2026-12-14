@@ -3499,6 +3499,67 @@
         "title": "SceneMark",
         "type": "object"
       },
+      "ScenePartState": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "stale_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Reason"
+          },
+          "status": {
+            "enum": [
+              "locked",
+              "ready",
+              "running",
+              "failed",
+              "to_validate",
+              "validated",
+              "stale",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "validated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated At"
+          }
+        },
+        "required": [
+          "part",
+          "status"
+        ],
+        "title": "ScenePartState",
+        "type": "object"
+      },
       "ScenePatch": {
         "description": "A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt.",
         "properties": {
@@ -3581,6 +3642,34 @@
         "title": "ScenePatch",
         "type": "object"
       },
+      "SceneStatesResult": {
+        "description": "The parts of every scene after a validation or a reopening, and the stages they feed.",
+        "properties": {
+          "scenes": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/ScenePartState"
+              },
+              "type": "object"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenes",
+          "stages"
+        ],
+        "title": "SceneStatesResult",
+        "type": "object"
+      },
       "SceneView": {
         "properties": {
           "beat": {
@@ -3603,6 +3692,24 @@
           },
           "clip": {
             "$ref": "#/components/schemas/ClipView"
+          },
+          "cost_by_step": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Cost By Step",
+            "type": "object"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
           },
           "duration": {
             "anyOf": [
@@ -3725,6 +3832,13 @@
               }
             ],
             "title": "Start"
+          },
+          "states": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ScenePartState"
+            },
+            "title": "States",
+            "type": "object"
           },
           "text": {
             "title": "Text",
@@ -4500,7 +4614,8 @@
               "failed",
               "to_validate",
               "validated",
-              "stale"
+              "stale",
+              "skipped"
             ],
             "title": "Status",
             "type": "string"
@@ -7117,6 +7232,122 @@
           }
         },
         "summary": "Rewrite Motion"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/{part}/reopen": {
+      "post": {
+        "description": "Forget the validation of one part of a scene (free): no file and no other part changes.",
+        "operationId": "reopen_scene_part_route_api_runs__run__scenes__index___part__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "title": "Part",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneStatesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Scene Part Route"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/{part}/validate": {
+      "post": {
+        "description": "Validate the image, the animation or the montage of one scene (free).",
+        "operationId": "validate_scene_part_route_api_runs__run__scenes__index___part__validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "title": "Part",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneStatesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Scene Part Route"
       }
     },
     "/api/runs/{run}/script": {
