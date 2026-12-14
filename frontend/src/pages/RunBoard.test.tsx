@@ -1,0 +1,176 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { RunDetail, SceneView, StageState } from "../api/client";
+import { ConfirmProvider } from "../components/Confirm";
+import { RunPage } from "./RunPage";
+
+const stage = (name: string, label: string, status: StageState["status"]): StageState =>
+  ({ stage: name, label, status, validated_at: null, detail: null, stale_reason: null, error: null }) as StageState;
+
+const part = (status: string, extra: Record<string, unknown> = {}) => ({ part: "x", status, ...extra });
+
+const scene = (index: number, states: Record<string, unknown>, extra: Partial<SceneView> = {}): SceneView =>
+  ({ index, text: `Texte ${index}`, image_kind: "generated", selected: true, duration: 3, states, cost_usd: 0.07, cost_by_step: { visuals: 0.07 }, ...extra }) as unknown as SceneView;
+
+const stages = (): StageState[] => [
+  stage("script", "Script", "validated"),
+  stage("factcheck", "Vérification", "validated"),
+  stage("voice", "Voix", "validated"),
+  stage("cast", "Personnages", "validated"),
+  stage("keyframes", "Images clés", "to_validate"),
+  stage("clips", "Animation", "locked"),
+  stage("assemble", "Montage", "locked"),
+  stage("publish", "Publication", "locked"),
+];
+
+let current: RunDetail;
+let calls: { path: string; method: string; body: unknown }[];
+
+const makeDetail = (scenes: SceneView[], st = stages()): RunDetail =>
+  ({ id: "r1", topic: "t", title: "T", steps: {}, stages: st, published: [], locked: false, cost_usd: 0.5, version: "v1", cast: [], scenes, checklist: [], missing: [], problems: [] }) as unknown as RunDetail;
+
+function fake(paid = false) {
+  calls = [];
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const target = new URL(String(url), "http://localhost");
+    const path = target.pathname;
+    const method = init?.method ?? "GET";
+    const body = init?.body && typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+    if (method !== "GET") calls.push({ path, method, body });
+    if (path.startsWith("/api/jobs")) return new Response("[]");
+    if (path === "/api/clips/models") return new Response("[]");
+    if (path === "/api/costs") return new Response(JSON.stringify({ month_usd: 3.2 }));
+    if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], whoosh_scenes: null, whoosh_auto: [], camera_moves: null, camera_effective: [], impact_off_scenes: null, warnings: [], sfx_default: true, music_default: "none", scenes: 2 }));
+    if (path.endsWith("/plan")) return new Response(JSON.stringify({ usd_low: 0.2, usd_high: 0.2, items: [], notes: [], warnings: [], paid: true }));
+    if (path.endsWith("/validate") && method === "POST") {
+      return new Response(JSON.stringify({ scenes: [], stages: [] }));
+    }
+    if (path.endsWith("/jobs") && method === "POST") {
+      if (paid && !body.confirmed) return new Response(JSON.stringify({ detail: "payant", plan: { usd_low: 0.07, usd_high: 0.07, items: [], notes: [], warnings: [], paid: true } }), { status: 409 });
+      return new Response(JSON.stringify({ id: "j1", status: "running", label: "x", command: [], run: "r1", events: [] }));
+    }
+    if (path.endsWith("/events")) return new Response("");
+    if (path.startsWith("/api/runs/r1") && method === "GET" && path === "/api/runs/r1") return new Response(JSON.stringify(current));
+    return new Response("{}");
+  }) as unknown as typeof fetch;
+}
+
+const show = () =>
+  render(
+    <ConfirmProvider>
+      <RunPage id="r1" />
+    </ConfirmProvider>,
+  );
+
+afterEach(cleanup);
+
+const twoScenes = () =>
+  makeDetail([
+    scene(0, { image: part("validated"), animation: part("skipped"), montage: part("ready") }),
+    scene(1, { image: part("to_validate"), animation: part("stale", { stale_reason: "image changée" }), montage: part("locked") }),
+  ]);
+
+describe("Tableau de scènes", () => {
+  it("shows statuses, reasons, cost and the step count from the API", async () => {
+    current = twoScenes();
+    fake();
+    show();
+    expect(await screen.findByRole("region", { name: "Tableau de scènes" })).toBeTruthy();
+    expect(screen.getAllByText(/0 \/ 2 scènes validées/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Animation : non animée")).toBeTruthy();
+    expect(screen.getByText("Image : à valider")).toBeTruthy();
+    expect(screen.getByText("Animation : à revalider")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Scène 2 \/ 2/ }));
+    expect(screen.getByText(/À revalider : image changée/)).toBeTruthy();
+    expect(screen.getByText(/Mois en cours/)).toBeTruthy();
+  });
+
+  it("validates and reopens a part with the engine's routes", async () => {
+    current = twoScenes();
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Valider image de la scène 2" }));
+    await userEvent.click(screen.getByRole("button", { name: /Scène 1 \/ 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Rouvrir image de la scène 1" }));
+    const paths = calls.map((c) => c.path);
+    expect(paths).toContain("/api/runs/r1/scenes/1/image/validate");
+    expect(paths).toContain("/api/runs/r1/scenes/0/image/reopen");
+  });
+
+  it("shows the upstream 409 message", async () => {
+    current = twoScenes();
+    fake();
+    const base = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).endsWith("/validate") ? new Response(JSON.stringify({ detail: "Validez d'abord l'image." }), { status: 409 }) : base(url, init),
+    ) as unknown as typeof fetch;
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Valider image de la scène 2" }));
+    expect(await screen.findByText("Validez d'abord l'image.")).toBeTruthy();
+  });
+
+  it("asks for confirmation before a paid redraw, and cancelling calls nothing paid", async () => {
+    current = twoScenes();
+    fake(true);
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Redessiner l'image" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(calls.filter((c) => (c.body as { confirmed?: boolean })?.confirmed)).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Redessiner l'image" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmer" }));
+    await waitFor(() => expect(calls.some((c) => (c.body as { confirmed?: boolean })?.confirmed)).toBe(true));
+  });
+
+  it("warns that a text change redoes the voice, but a keyword does not", async () => {
+    current = twoScenes();
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Modifier le texte" }));
+    const box = screen.getByLabelText("Texte de la scène 2");
+    await userEvent.clear(box);
+    await userEvent.type(box, "Autre");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer le texte" }));
+    expect(await screen.findByText(/refait toute la voix/)).toBeTruthy();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annuler" }));
+    expect(calls.filter((c) => c.path.endsWith("/script"))).toHaveLength(0);
+    const key = screen.getByLabelText("Mot clé de la scène 2");
+    await userEvent.type(key, "mot");
+    await userEvent.tab();
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/script"))).toBe(true));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps assembly disabled until the engine unlocks it, and only starts on click", async () => {
+    current = twoScenes();
+    fake();
+    show();
+    const button = await screen.findByRole("button", { name: "Assembler la vidéo" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    const st = stages();
+    st[4] = stage("keyframes", "Images clés", "validated");
+    st[5] = stage("clips", "Animation", "validated");
+    st[6] = stage("assemble", "Montage", "ready");
+    current = makeDetail(
+      [scene(0, { image: part("validated"), animation: part("validated"), montage: part("validated") })],
+      st,
+    );
+    fake();
+    show();
+    await screen.findByText(/Assemblage final/);
+    expect(calls.filter((c) => c.path.includes("assemble"))).toHaveLength(0);
+  });
+
+  it("opens an old run without scene states in the old view", async () => {
+    current = makeDetail([scene(0, undefined as never)]);
+    fake();
+    show();
+    await screen.findAllByText("Scènes");
+    expect(screen.queryByRole("region", { name: "Tableau de scènes" })).toBeNull();
+  });
+});

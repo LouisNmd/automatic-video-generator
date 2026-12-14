@@ -160,3 +160,8 @@ Voir le guide de validation dans README.md.
 - Scène atteinte (#104) : `stats/reach.py` projette la durée moyenne sur `timeline.json` ; `GET /api/runs/{run}/stats` ajoute `scenes`, `duration`, `reach` (sans `timeline.json` : rien). Un seul appel en plus de #103 : l'essai `audienceWatchRatio` (YouTube).
 
 - Validation par étape (#157) : `validation.MANUAL_START` = `clips` et `assemble`. « Valider et continuer » ne lance jamais l'animation ni le montage ; le montage (gratuit, choix de musique, flashs, sons et titre dans `assembly.json`) démarre depuis `POST /api/runs/{run}/stages/assemble/run`.
+
+
+## Tableau de scènes (#164)
+
+Front seul : `frontend/src/components/SceneBoard.tsx` (`hasBoard`, `boardStages`, `SceneBoard`, carte par scène) remplace les étapes `keyframes` et `clips` dans le stepper quand les personnages sont validés et que chaque scène porte `states` ; le front ne calcule rien (statuts, raisons, coûts, plan : tout vient de l'API). Les routes utilisées sont celles de #160 à #162. Une vidéo sans `states` ou le lien « Ancienne vue » garde les anciens écrans.
