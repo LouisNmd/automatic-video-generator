@@ -23,7 +23,7 @@ MODEL_HELP = (
     "Un clip déjà fait avec un autre modèle est gardé"
 )
 
-RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble")
+RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview")
 
 UNTIL_HELP = (
     "S'arrêter après cette étape (" + ", ".join(UNTIL_STAGES) + ") : rien n'est calculé ni payé au-delà. "
@@ -121,6 +121,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Musique de cette vidéo : un identifiant du catalogue, « mine », « user:<fichier> » (dossier de musiques) "
         "ou « none »",
     )
+
+    prev = sub.add_parser(
+        "preview", help="Aperçu d'une scène seule (image ou clip, caméra, effets, voix et sons ; sans musique), gratuit"
+    )
+    prev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    prev.add_argument("scene", type=int, help="Scène à prévisualiser (à partir de 0)")
 
     val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
     val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -298,6 +304,8 @@ def run_command(
         )
     if args.command == "assemble":
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
+    if args.command == "preview":
+        return pipeline.preview(args.run_dir, args.scene)
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")

@@ -4006,6 +4006,16 @@
             ],
             "title": "Motion Prompt Default"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "prompt": {
             "anyOf": [
               {
@@ -7501,6 +7511,55 @@
           }
         },
         "summary": "Rewrite Motion"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/preview": {
+      "post": {
+        "description": "Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.\n\nA task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.",
+        "operationId": "preview_scene_api_runs__run__scenes__index__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Scene"
       }
     },
     "/api/runs/{run}/scenes/{index}/{part}/reopen": {
