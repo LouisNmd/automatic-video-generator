@@ -170,6 +170,11 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.voice_volume": ("Volume de la voix", ""),
     "assembler.fps": ("Images par seconde", ""),
     "assembler.resolution": ("Résolution", "1080x1920."),
+    "assembler.from_segments": (
+        "Assembler à partir des scènes rendues",
+        "Chaque scène est rendue une fois et gardée : changer une scène ou la musique ne refait que ce qui change. "
+        "Décochez pour revenir à l'assemblage d'origine, en une seule passe.",
+    ),
     "captions.emphasis_color": ("Couleur du mot clé", "Format ASS (&HBBGGRR&). Orange-rouge par défaut."),
     "captions.emphasis_scale": ("Grossissement du mot clé (%)", ""),
     "assembler.ken_burns_moves": ("Mouvements des images fixes", "Suite répétée : in, out, left, right."),

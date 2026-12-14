@@ -359,7 +359,7 @@ Chaque scène a trois parties à valider : `image`, `animation`, `montage` (éta
 
 ### Aperçu d'une scène
 
-`video-gen preview <run> <scène>` (scène à partir de 0) rend une scène seule — image ou clip, caméra, effets, voix et sons, sans musique — dans `segments/preview_NN.mp4` : gratuit et bien plus rapide que la vidéo entière. Le segment vidéo de la scène est gardé en cache (`segments/`) tant que rien de ce qui le dessine ne change. L'assemblage final reste fait en une passe.
+`video-gen preview <run> <scène>` (scène à partir de 0) rend une scène seule — image ou clip, caméra, effets, voix et sons, sans musique — dans `segments/preview_NN.mp4` : gratuit et bien plus rapide que la vidéo entière. Le segment vidéo de la scène est gardé en cache (`segments/`) tant que rien de ce qui le dessine ne change. L'assemblage final se fait à partir de ces scènes rendues (réglage `assembler.from_segments`, vrai par défaut) : changer une scène ou la musique ne refait que ce qui change. `from_segments: false` revient à l'assemblage d'origine, en une seule passe FFmpeg, avec le même montage.
 
 ### Réglages par scène (moteur et API)
 

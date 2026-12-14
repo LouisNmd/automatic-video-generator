@@ -138,6 +138,9 @@ assembler:
   music_fade_out: 1.5  # secondes, sur la fin de la vidéo
   music_credit: false  # ajoute « Musique : titre – artiste (CC0) » aux crédits et à la légende
   voice_volume: 1.0
+  # Assemblage à partir des scènes rendues une à une (segments/, mis en cache) : changer une scène ou la musique ne
+  # refait que ce qui change. false = l'assemblage d'origine, en une seule passe FFmpeg (repli, même montage).
+  from_segments: true
   fps: 30
   resolution: "1080x1920"
   # Montage nerveux (ticket #82). Aucun effet ne décale une image par rapport à la voix :

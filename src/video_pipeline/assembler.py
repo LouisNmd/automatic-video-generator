@@ -158,6 +158,99 @@ class Assembler:
         ]
         return cmd
 
+    # ------------------------------------------------------------ from segments (#163)
+
+    def captions_filter(self, captions_path: Path) -> str:
+        """The ``ass`` filter that burns the captions (same fonts folder as the one-pass assembly)."""
+        subtitles = f"ass=filename={escape_filter_path(captions_path)}"
+        fonts_dir = resource_path(self.settings.captions.fonts_dir)
+        if fonts_dir.is_dir():
+            subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
+        return subtitles
+
+    def build_captioned_command(self, concat_list: Path, captions_path: Path, output_path: Path) -> list[str]:
+        """Join the segments (encoded, no audio) and burn the captions: the video, encoded once at final quality."""
+        fps = self.settings.assembler.fps
+        return [
+            ffmpeg(),
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_list),
+            "-vf",
+            self.captions_filter(captions_path),
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "20",
+            "-r",
+            str(fps),
+            "-pix_fmt",
+            "yuv420p",
+            str(output_path),
+        ]
+
+    def build_mux_command(
+        self,
+        video_path: Path,
+        voice_path: Path,
+        output_path: Path,
+        total: float,
+        music_path: Path | None = None,
+        effects: Effects | None = None,
+        music_start: float = 0.0,
+        music_gain_db: float = 0.0,
+    ) -> list[str]:
+        """Mix the whole audio in one pass (voice, music with ducking, sounds) under the finished video, copied."""
+        has_music = music_path is not None and music_path.exists()
+        cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(video_path), "-i", str(voice_path)]
+        if has_music:
+            cmd += ["-stream_loop", "-1"]
+            if music_start > 0:
+                cmd += ["-ss", f"{music_start:.3f}"]
+            cmd += ["-i", str(music_path)]
+        sound_files = self._sound_files(effects)
+        for path in sound_files.values():
+            cmd += ["-i", str(path)]
+        filters = self._audio_filters(
+            total,
+            has_music,
+            effects,
+            sound_files,
+            music_gain_db,
+            voice_input=1,
+            music_input=2,
+            first_sound_input=2 + (1 if has_music else 0),
+        )
+        cmd += [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "0:v",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            "-t",
+            f"{total:.3f}",
+            str(output_path),
+        ]
+        return cmd
+
     def canvas_size(self) -> tuple[int, int]:
         """Size of the prepared stills: 2x the video when Ken Burns is on (avoids jitter)."""
         width, height = self.settings.assembler.size
@@ -340,49 +433,34 @@ class Assembler:
             filters.append(f"{''.join(placed)}amix=inputs={len(placed)}:duration=longest:normalize=0[sfx]")
         return filters, "sfx"
 
-    def _build_filter_complex(
+    def _audio_filters(
         self,
-        durations: list[float],
-        captions_path: Path,
+        total: float,
         has_music: bool,
-        clip_durations: list[float | None] | None = None,
-        effects: Effects | None = None,
-        sound_files: dict[str, Path] | None = None,
-        music_gain_db: float = 0.0,
-    ) -> str:
-        n = len(durations)
+        effects: Effects | None,
+        sound_files: dict[str, Path],
+        music_gain_db: float,
+        voice_input: int,
+        music_input: int,
+        first_sound_input: int,
+    ) -> list[str]:
+        """The audio graph, ending on ``[aout]``: voice, music (gain, fades, ducking) and sounds, mixed in one pass.
+
+        Shared by the one-pass assembly and the assembly from segments (#163): the inputs are told by index.
+        """
         cfg = self.settings.assembler
         voice_volume = cfg.voice_volume
         music_volume = cfg.music_volume
-        clip_durations = clip_durations or [None] * n
-        sound_files = sound_files or {}
-
-        filters = []
-        for i, (d, clip_duration) in enumerate(zip(durations, clip_durations, strict=True)):
-            fx = effects.scenes[i] if effects is not None and i < len(effects.scenes) else None
-            chain = (
-                self._scene_filter(i, d, fx) if clip_duration is None else self._clip_filter(d, clip_duration, i, fx)
-            )
-            filters.append(f"[{i + 1}:v]{chain}[v{i}]")
-        concat_inputs = "".join(f"[v{i}]" for i in range(n))
-        filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
-
-        subtitles = f"ass=filename={escape_filter_path(captions_path)}"
-        fonts_dir = resource_path(self.settings.captions.fonts_dir)
-        if fonts_dir.is_dir():
-            subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
-        filters.append(f"[base]{subtitles}[vout]")
-
-        sfx_filters, sfx_label = self._sound_filters(effects, sound_files, n + 1 + (1 if has_music else 0))
+        filters: list[str] = []
+        sfx_filters, sfx_label = self._sound_filters(effects, sound_files, first_sound_input)
         mix = ["[voice]"]
         ducking = has_music and cfg.ducking.enabled
         if ducking:
-            filters.append(f"[0:a]volume={voice_volume},asplit=2[voice][voice_key]")
+            filters.append(f"[{voice_input}:a]volume={voice_volume},asplit=2[voice][voice_key]")
         else:
-            filters.append(f"[0:a]volume={voice_volume}[voice]")
+            filters.append(f"[{voice_input}:a]volume={voice_volume}[voice]")
         if has_music:
             # A short fade-in, and a fade-out over the last seconds so the music does not stop dead.
-            total = sum(durations)
             fade_in, fade_out = cfg.music_fade_in, min(cfg.music_fade_out, total)
             fades = ""
             if fade_in > 0:
@@ -391,7 +469,7 @@ class Assembler:
                 fades += f",afade=t=out:st={max(0.0, total - fade_out):.3f}:d={fade_out:g}"
             # The fixed gain of a user's own track comes first: the volume and the ducking work on the corrected level.
             gain = f"volume={music_gain_db:g}dB," if music_gain_db else ""
-            filters.append(f"[{n + 1}:a]{gain}volume={music_volume}{fades}[music_raw]")
+            filters.append(f"[{music_input}:a]{gain}volume={music_volume}{fades}[music_raw]")
             if ducking:
                 # The voice drives the compressor: the music goes down while it speaks and comes back after.
                 duck = cfg.ducking
@@ -411,5 +489,44 @@ class Assembler:
             # normalize=0: otherwise amix divides every input by the number of inputs
             # and the voice ends up about twice as quiet. The voice is first: it sets the length.
             filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[aout]")
+
+        return filters
+
+    def _build_filter_complex(
+        self,
+        durations: list[float],
+        captions_path: Path,
+        has_music: bool,
+        clip_durations: list[float | None] | None = None,
+        effects: Effects | None = None,
+        sound_files: dict[str, Path] | None = None,
+        music_gain_db: float = 0.0,
+    ) -> str:
+        n = len(durations)
+        clip_durations = clip_durations or [None] * n
+        sound_files = sound_files or {}
+
+        filters = []
+        for i, (d, clip_duration) in enumerate(zip(durations, clip_durations, strict=True)):
+            fx = effects.scenes[i] if effects is not None and i < len(effects.scenes) else None
+            chain = (
+                self._scene_filter(i, d, fx) if clip_duration is None else self._clip_filter(d, clip_duration, i, fx)
+            )
+            filters.append(f"[{i + 1}:v]{chain}[v{i}]")
+        concat_inputs = "".join(f"[v{i}]" for i in range(n))
+        filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
+
+        filters.append(f"[base]{self.captions_filter(captions_path)}[vout]")
+
+        filters += self._audio_filters(
+            sum(durations),
+            has_music,
+            effects,
+            sound_files,
+            music_gain_db,
+            voice_input=0,
+            music_input=n + 1,
+            first_sound_input=n + 1 + (1 if has_music else 0),
+        )
 
         return ";".join(filters)
