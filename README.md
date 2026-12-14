@@ -353,6 +353,10 @@ Avant de lancer l’assemblage, vérifiez :
 6. **Durée totale**
    - Cible 35-50 secondes
 
+### Validation par scène (moteur et API)
+
+Chaque scène a trois parties à valider : `image`, `animation`, `montage` (état calculé sans réseau, raison en français quand une partie est à revalider, animation « ignorée » pour une scène non animée). Les validations vivent dans `manifest.json` > `scene_validations` ; un run sans ce champ garde ses états. Les étapes `keyframes`, `clips` et `assemble` suivent les scènes dès qu'une scène est validée. Chaque scène affiche aussi son coût (`cost_usd`, `cost_by_step`). Routes gratuites : `POST /api/runs/{run}/scenes/{index}/{part}/validate` et `…/reopen`. L'écran arrive avec les tickets suivants de la série.
+
 ## Structure du projet
 
 Voir `agent.md` pour l’architecture détaillée.

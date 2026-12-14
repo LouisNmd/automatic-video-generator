@@ -815,6 +815,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/{part}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Scene Part Route
+         * @description Forget the validation of one part of a scene (free): no file and no other part changes.
+         */
+        post: operations["reopen_scene_part_route_api_runs__run__scenes__index___part__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/{part}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Scene Part Route
+         * @description Validate the image, the animation or the montage of one scene (free).
+         */
+        post: operations["validate_scene_part_route_api_runs__run__scenes__index___part__validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script": {
         parameters: {
             query?: never;
@@ -2917,6 +2957,22 @@ export interface components {
             /** Start */
             start: number;
         };
+        /** ScenePartState */
+        ScenePartState: {
+            /** Error */
+            error?: string | null;
+            /** Part */
+            part: string;
+            /** Stale Reason */
+            stale_reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale" | "skipped";
+            /** Validated At */
+            validated_at?: string | null;
+        };
         /**
          * ScenePatch
          * @description A scene's changes. An empty ``image_prompt`` / ``motion_prompt`` gives back the generated prompt.
@@ -2936,6 +2992,18 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /**
+         * SceneStatesResult
+         * @description The parts of every scene after a validation or a reopening, and the stages they feed.
+         */
+        SceneStatesResult: {
+            /** Scenes */
+            scenes: {
+                [key: string]: components["schemas"]["ScenePartState"];
+            }[];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+        };
         /** SceneView */
         SceneView: {
             /** Beat */
@@ -2943,6 +3011,12 @@ export interface components {
             /** Claims */
             claims?: string[];
             clip?: components["schemas"]["ClipView"];
+            /** Cost By Step */
+            cost_by_step?: {
+                [key: string]: number;
+            };
+            /** Cost Usd */
+            cost_usd?: number | null;
             /** Duration */
             duration?: number | null;
             /** Emphasis */
@@ -2973,6 +3047,10 @@ export interface components {
             shot?: components["schemas"]["ShotView"] | null;
             /** Start */
             start?: number | null;
+            /** States */
+            states?: {
+                [key: string]: components["schemas"]["ScenePartState"];
+            };
             /** Text */
             text: string;
             /** Words */
@@ -3272,7 +3350,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale";
+            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale" | "skipped";
             /** Validated At */
             validated_at?: string | null;
         };
@@ -4914,6 +4992,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_scene_part_route_api_runs__run__scenes__index___part__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+                part: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneStatesResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_scene_part_route_api_runs__run__scenes__index___part__validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+                part: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneStatesResult"];
                 };
             };
             /** @description Validation Error */
