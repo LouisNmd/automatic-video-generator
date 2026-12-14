@@ -165,3 +165,8 @@ Voir le guide de validation dans README.md.
 ## Tableau de scènes (#164)
 
 Front seul : `frontend/src/components/SceneBoard.tsx` (`hasBoard`, `boardStages`, `SceneBoard`, carte par scène) remplace les étapes `keyframes` et `clips` dans le stepper quand les personnages sont validés et que chaque scène porte `states` ; le front ne calcule rien (statuts, raisons, coûts, plan : tout vient de l'API). Les routes utilisées sont celles de #160 à #162. Une vidéo sans `states` ou le lien « Ancienne vue » garde les anciens écrans.
+
+
+## Banc d'essai du parallaxe (#166, expérimental)
+
+`parallax_bench.py` + commande `bench-parallax` : à retirer après le verdict de Louis. Tout est écrit dans `<run>/bench_parallaxe/` sous `run.lock`. `AtlasDepthClient` : `uploadMedia` (gratuit) → `generateImage` (facturé, envoyé une seule fois, identifiant gardé dans `index.json`) → `prediction/{id}` → téléchargement du résultat (sans clé : autre hôte). Le service de profondeur n'a **pas** été appelé pour de vrai : la forme exacte des réponses est tirée de la documentation Atlas (14 décembre 2026).

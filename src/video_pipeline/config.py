@@ -516,6 +516,11 @@ class PricingConfig(BaseModel):
     elevenlabs_music_per_minute: float = 0.15
     elevenlabs_music_price_source: str = "https://elevenlabs.io/pricing/api"
     elevenlabs_music_price_date: str = "2026-12-11"
+    #: Parallax bench (#166): depth map by Atlas Cloud (Depth Anything V2), USD per image, read on the model page
+    #: https://www.atlascloud.ai/models/depth-anything/depth-anything-v2/depth-estimation on 14 December 2026.
+    atlas_depth_per_image: float = 0.002
+    atlas_depth_price_source: str = "https://www.atlascloud.ai/models/depth-anything/depth-anything-v2/depth-estimation"
+    atlas_depth_price_date: str = "2026-12-14"
     #: Gemini image models, USD per generated image by ``visuals.image_size`` (https://ai.google.dev/gemini-api/docs/pricing).
     gemini_image_by_size: dict[str, float] = Field(
         default_factory=lambda: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}
