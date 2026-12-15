@@ -2,8 +2,8 @@
 
     python packaging/smoke_test.py "dist/Video Generator.app"
 
-0. No binary in the bundle needs a newer macOS than LSMinimumSystemVersion (12.0: Louis's Mac
-   runs macOS 12 Monterey).
+0. No binary in the bundle needs a newer macOS than LSMinimumSystemVersion (12.0: the floor is kept
+   on purpose, see CLAUDE.md §1).
 1. The bundle holds neither .env nor settings.yaml, and holds ffmpeg/ffprobe (with libass).
 2. The server starts headless and answers /api/health; /api/app needs the token.
 3. The worker mode of the same executable answers ``status --json`` on an example run.
