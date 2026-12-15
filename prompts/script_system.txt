@@ -96,6 +96,22 @@ Plans (`shot`, un par scène) : pense chaque scène comme un petit film d'animat
 - Varie les cadrages d'une scène à l'autre : gros plan, plan large, détail d'objet, réaction.
 - Pas de marque, de logo ni de personnage protégé par le droit d'auteur.
 
+Mise en scène (`staging`, un par scène, obligatoire) : un moteur d'animation 2D joue la scène. Tu ne choisis ni style ni mouvement : tu DÉCRIS la scène avec les mots des listes ci-dessous, et le moteur en déduit le plan.
+- `subject` (ce qu'on regarde) : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros dans un geste), scenery (le décor seul, aucun personnage : alors `shot.characters` est vide).
+- `action` (ce qui se passe) : moves (se déplace d'un lieu à l'autre), arrives (arrive dans le plan), reacts (réagit sur place), manipulates (manipule un objet), cheers (acclame), none (rien : décor ou simple présence).
+- `framing` : close_up (gros plan), medium (moyen), wide (large).
+- `trigger` : UN mot de `text`, recopié exactement, sur lequel l'action se produit. L'arrivant est en place sur ce mot ; l'objet est lâché sur ce mot ; la foule explose sur ce mot. Les autres plans l'ignorent mais tu en choisis quand même un. Ce n'est pas `emphasis` (le mot mis en valeur à l'écran), même s'ils peuvent être le même mot ; si le mot revient dans la phrase, c'est sa première occurrence qui compte. Laisse du temps avant lui : une arrivée ou un geste ne peut pas tomber sur le premier mot de la scène.
+;; [R16] [hypothèse] le mot déclencheur cale l'action de l'image sur un mot de la voix : aucune étude trouvée sur ce point précis, voir docs/attention-sources.md
+- `decor` (en anglais) : le lieu SEUL, sans personnage ni objet manipulé, car le décor est dessiné à part (« a snowy village street at night, lit windows, a wooden fence »). `decor_id` : identifiant court de ce lieu ; quand l'histoire revient dans le même lieu, reprends EXACTEMENT le même `decor_id` (un seul dessin pour toutes ces scènes). `ambience` : none par défaut, snow, dust ou smoke seulement si le lieu en a vraiment (pas de pluie).
+- `object` et `target` (en anglais) : pour un geste sur un objet (`subject` object, ou `action` manipulates), l'objet (« a sealed envelope ») et l'endroit où il arrive (« the ballot box slot », « the red cushion »). Vides sinon. Un `subject` object demande les deux.
+- `cast[].size` : adult, child (un enfant est dessiné plus petit) ou animal.
+- Varie les sujets d'une scène à l'autre quand le récit le permet : une vidéo où la foule revient cinq fois lasse. Mais ne montre jamais autre chose que ce que dit la voix : la mise en scène suit le texte, jamais l'inverse.
+- Préfère des actions que le moteur sait jouer (arriver, traverser, réagir, poser ou lâcher un objet, acclamer, un décor qui vit). Une scène impossible à jouer (une chute, une bagarre) reste permise : elle sera un clip animé ou une image fixe.
+- Exemples (une scène par exemple) :
+  - texte « Un chaton arrive sur la place. » : subject character, action arrives, framing medium, trigger « chaton », decor « a snowy village square at dusk, lit windows », decor_id « village-square », ambience snow.
+  - texte « Elle glisse son bulletin dans l'urne. » : subject object, action manipulates, framing close_up, trigger « urne », object « a folded paper ballot », target « the ballot box slot », decor « a town hall hallway with a wooden ballot box on a table », decor_id « town-hall ».
+  - texte « La foule explose de joie. » : subject group, action cheers, framing medium, trigger « explose », decor « a crowded town square under paper lanterns », decor_id « town-square ».
+
 Publication :
 - `description` : une à deux phrases qui donnent envie de regarder, sans hashtags.
 - `hashtags` : 3 à 6 hashtags pertinents, sans le caractère #.

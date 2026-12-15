@@ -650,6 +650,10 @@ def _quality(
             settings, Timeline.model_validate(timeline), scenes, options, essential
         ).warnings
     hook = detail.scenes[0].clip.warning if detail.scenes else None
+    try:
+        voice_timeline = Timeline.model_validate(timeline) if timeline.get("scenes") else None
+    except ValueError:
+        voice_timeline = None
     found: list[QualityWarning] = collect(
         settings,
         script,
@@ -659,6 +663,7 @@ def _quality(
         effect_warnings,
         music_warning,
         review_outdated=bool(detail.review and detail.review.outdated),
+        timeline=voice_timeline,
     )
     return [QualityWarningView(stage=w.stage, rule=w.rule, message=w.message, scene=w.scene) for w in found]
 
