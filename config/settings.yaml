@@ -23,6 +23,9 @@ llm:
   # Note : les modèles Claude 5.x refusent temperature/top_p (erreur 400).
   # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
   max_tokens: 16000
+  # Le script est la réponse la plus longue (personnages, scènes avec plans et mise en scène) : budget à part.
+  # 21000 est le maximum accepté par le SDK pour un appel sans streaming.
+  script_max_tokens: 20000
 
 # Relecture « spectateur naïf » : un second appel lit les seuls textes lus, comme le ferait quelqu'un qui découvre
 # l'histoire, et signale ce qui reste flou (qui, lien, mot inconnu, chute). ~0,02 $ par passage.
