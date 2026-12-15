@@ -281,16 +281,28 @@ def test_without_auto_rewrite_the_reading_is_only_recorded(tmp_path: Path) -> No
 # ------------------------------------------------------------------ the review command
 
 
+class _Ctx:
+    def __init__(self, stream: Any) -> None:
+        self.stream = stream
+
+    def __enter__(self) -> Any:
+        return self.stream
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
 def _fake_parse_client(settings: Settings, review: Review) -> LLMClient:
     settings.anthropic_api_key = "k"
     client = LLMClient(settings)
     response = SimpleNamespace(
         id="msg_9",
         stop_reason="end_turn",
-        parsed_output=review,
+        content=[SimpleNamespace(type="text", text=review.model_dump_json())],
         usage=SimpleNamespace(input_tokens=3000, output_tokens=500, server_tool_use=None),
     )
-    client._client = SimpleNamespace(messages=SimpleNamespace(parse=lambda **kwargs: response))  # type: ignore[assignment]
+    stream = SimpleNamespace(get_final_message=lambda: response)
+    client._client = SimpleNamespace(messages=SimpleNamespace(stream=lambda **kwargs: _Ctx(stream)))  # type: ignore[assignment]
     return client
 
 
