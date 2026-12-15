@@ -23,6 +23,9 @@ __all__ = ["Refusal", "check_layer", "check_pair", "matte_of", "thumb_mask"]
 
 #: At least this share of the border of a cut-out drawing is flat green.
 MIN_GREEN_BORDER = 0.35
+#: A decor is only taken for a leftover green sheet when this share of its bottom edge is green as well: a street or a
+#: fence under a green sky has a ground at the bottom (nothing green there on Louis's drawings), a flat sheet does not.
+MIN_GREEN_GROUND = 0.5
 #: A second element is another « element » when it is bigger than this share of the biggest one.
 SECOND_ELEMENT = 0.05
 #: A walker is taller than this many times its width.
@@ -44,6 +47,8 @@ EDGES: dict[str, frozenset[str]] = {
     "hand_held": frozenset({"haut"}),
     "hand_open": frozenset({"haut"}),
     "crowd": frozenset({"bas", "gauche", "droite"}),
+    # A subject seen from the waist up (« plan américain »): the picture may cut it at the bottom.
+    "standing": frozenset({"bas"}),
 }
 
 
@@ -159,10 +164,16 @@ def _walker(layer: Image) -> list[Refusal]:
     return []
 
 
+def _green_ground(img: Image) -> bool:
+    """Whether the bottom edge of a picture is green too (a leftover cut-out sheet), not a ground."""
+    strip = img[-max(4, img.shape[0] // 48) :].reshape(-1, 3).astype(np.int32)
+    return float(np.mean(strip[:, 1] - np.maximum(strip[:, 0], strip[:, 2]) > 150)) >= MIN_GREEN_GROUND
+
+
 def check_layer(kind: LayerKind, img: Image) -> list[Refusal]:
     """Check one drawing on its own. An empty list means accepted."""
     if kind == "decor" or kind == "decor_object":
-        if _green_border(img) is not None:
+        if _green_border(img) is not None and _green_ground(img):
             return [
                 Refusal(
                     "fond",
