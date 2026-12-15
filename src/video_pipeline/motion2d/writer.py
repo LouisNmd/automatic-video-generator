@@ -26,10 +26,11 @@ class FrameWriter:
         canvas: taille des images.
         fps: cadence.
         frames: nombre d'images attendu ; en écrire plus ou moins est une erreur.
+        vf: filtres FFmpeg appliqués aux images (le flash blanc du début de scène, par exemple).
     """
 
-    def __init__(self, target: Path, canvas: Canvas, fps: int, frames: int) -> None:
-        self.target, self.canvas, self.fps, self.frames = target, canvas, fps, frames
+    def __init__(self, target: Path, canvas: Canvas, fps: int, frames: int, vf: str = "") -> None:
+        self.target, self.canvas, self.fps, self.frames, self.vf = target, canvas, fps, frames, vf
         self._written = 0
         self._tmp = target.with_name(target.stem + ".new.mp4")
         self._process: subprocess.Popen[bytes] | None = None
@@ -40,6 +41,7 @@ class FrameWriter:
             ffmpeg(), "-v", "error", "-y",
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{self.canvas.width}x{self.canvas.height}",
             "-r", str(self.fps), "-i", "-",
+            *(["-vf", self.vf] if self.vf else []),
             "-an", "-c:v", "libx264", "-preset", SEGMENT_PRESET, "-crf", str(SEGMENT_CRF),
             "-pix_fmt", "yuv420p", "-frames:v", str(self.frames),
             # Deux rendus des mêmes images donnent le même fichier : ni date ni version de l'encodeur dans le conteneur.

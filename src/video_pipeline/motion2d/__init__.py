@@ -16,7 +16,7 @@ __all__ = ["ENGINE_VERSION", "MotionUnavailableError", "require"]
 
 #: À incrémenter à chaque retouche du code qui change une image rendue : elle entre dans la clé de cache
 #: des segments (#180), pour qu'un rendu périmé ne soit jamais réutilisé.
-ENGINE_VERSION = 1
+ENGINE_VERSION = 2
 
 
 class MotionUnavailableError(RuntimeError):
