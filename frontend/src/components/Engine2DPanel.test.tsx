@@ -55,6 +55,9 @@ beforeEach(() => {
     layers: [layer("decor:study", { scenes: [1, 4, 8], reused_in: [4, 8], counted_at: 1 })],
     to_check: [],
     threshold: 0.4,
+    drawn: true,
+    missing_drawings: 0,
+    draw_usd: 0,
   };
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -170,4 +173,40 @@ test("a run without a staging keeps the old screen", async () => {
 test("scene numbers are written in French", () => {
   expect(sceneList([1, 4, 8])).toBe("2, 5 et 9");
   expect(sceneList([2])).toBe("3");
+});
+
+
+describe("a 2D scene whose drawings are not made", () => {
+  it("says so, offers to draw them with their cost, and confirms before paying", async () => {
+    view = { ...view, drawn: false, missing_drawings: 3, draw_usd: 0.41, layers: [] };
+    const base = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (String(url).endsWith("/layers/draw")) {
+        calls.push({ url: String(url), method: init?.method ?? "GET", body });
+        if (!body.confirmed) {
+          return new Response(JSON.stringify({ detail: "Action payante", plan: { action: "layers", items: [], scenes: [], usd_low: 0.2, usd_high: 0.41, notes: [], warnings: [], paid: true } }), { status: 409 });
+        }
+        return new Response(JSON.stringify({ id: "j1", run: "r1", label: "Dessins", status: "running", events: [] }), { status: 200 });
+      }
+      return base(url, init);
+    }) as typeof fetch;
+    panel();
+    expect(await screen.findByText(/ne sont pas dessinés/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Prévisualiser la scène 2/ })).toHaveProperty("disabled", true);
+    await userEvent.click(screen.getByRole("button", { name: /Dessiner les calques \(3 dessins/ }));
+    const confirm = await screen.findByRole("button", { name: /Confirmer|Continuer|Payer|Lancer/ });
+    expect(calls.filter((c) => c.url.endsWith("/layers/draw"))).toHaveLength(1);
+    await userEvent.click(confirm);
+    await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/layers/draw"))).toHaveLength(2));
+    const last = calls.filter((c) => c.url.endsWith("/layers/draw")).pop()!;
+    expect(last.body).toEqual({ scenes: [1], confirmed: true });
+  });
+
+  it("does not offer to draw a scene in the still mode", async () => {
+    view = { ...view, mode: "still", drawn: false, missing_drawings: 3 };
+    panel();
+    expect(await screen.findByText(/reste une image fixe/)).toBeTruthy();
+    expect(screen.queryByText(/ne sont pas dessinés/)).toBeNull();
+  });
 });

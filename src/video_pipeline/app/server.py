@@ -1399,6 +1399,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 warnings.append(
                     f"scène {index + 1} : animée par un clip, le mouvement de caméra choisi n'aura aucun effet visible"
                 )
+        from ..scene_render import undrawn_2d_warning
+
+        undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), animated)
+        if undrawn:
+            warnings.append(undrawn)
         return warnings
 
     def _animated_scenes(run_dir: Path) -> set[int]:

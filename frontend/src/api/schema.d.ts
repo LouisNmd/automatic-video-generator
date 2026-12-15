@@ -2404,8 +2404,23 @@ export interface components {
         Engine2DView: {
             /** Available */
             available: boolean;
+            /**
+             * Draw Usd
+             * @default 0
+             */
+            draw_usd: number;
+            /**
+             * Drawn
+             * @default false
+             */
+            drawn: boolean;
             /** Layers */
             layers?: components["schemas"]["LayerView"][];
+            /**
+             * Missing Drawings
+             * @default 0
+             */
+            missing_drawings: number;
             /**
              * Mode
              * @default still

@@ -375,12 +375,58 @@ def sounds_of_scene(effects: Effects, start: float, end: float) -> list[Sound]:
     return kept
 
 
+def undrawn_2d(run_dir: Path, index: int, has_clip: bool) -> str | None:
+    """Why a scene meant for the 2D engine cannot be drawn by it yet, or None.
+
+    A scene with a staging is in the 2D mode unless the user chose another one; until its layer drawings are made
+    and accepted, the classic path would silently show the still image instead.
+    """
+    from .scene2d_choices import choice_of
+
+    if has_clip:
+        return None
+    try:
+        raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+        staging = raw["scenes"][index].get("staging")
+    except (OSError, ValueError, KeyError, IndexError, AttributeError):
+        return None
+    if not staging or choice_of(run_dir / rs.VISUALS_DIR, index).mode not in (None, "2d"):
+        return None
+    if _is_2d(run_dir, index):
+        return None
+    return (
+        f"La scène {index + 1} est en mode « Moteur 2D », mais ses calques ne sont pas encore dessinés (ou un dessin "
+        "a été refusé) : l'aperçu montrerait l'image fixe. Cliquez « Dessiner les calques » dans le bloc Moteur 2D, "
+        "ou choisissez le mode « Image fixe »."
+    )
+
+
+def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str | None:
+    """One French warning for the Montage: the 2D scenes the video will show as a still, since their layer drawings
+    are not made. Never blocking (Louis, 16 December 2026: a warning, not a block)."""
+    missing = [i for i in range(count) if undrawn_2d(run_dir, i, i in clip_scenes)]
+    if not missing:
+        return None
+    numbers = ", ".join(str(i + 1) for i in missing)
+    plural = len(missing) > 1
+    return (
+        f"scène{'s' if plural else ''} {numbers} : mode Moteur 2D sans calques dessinés, la vidéo "
+        f"{'les' if plural else 'la'} montrera en image fixe. Dessinez les calques dans le bloc Moteur 2D, "
+        "ou choisissez « Image fixe »."
+    )
+
+
 def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     """The segment of scene ``index`` with its slice of the voice and its sounds: ``segments/preview_NN.mp4``.
 
-    Free (no API call). Never reused by the final assembly. No music.
+    Free (no API call). Never reused by the final assembly. No music. A scene meant for the 2D engine whose drawings
+    are not made is refused with a French message rather than previewed as a still image, which looked like a
+    render that ignored the engine.
     """
     inputs = load_inputs(settings, run_dir)
+    why = undrawn_2d(run_dir, index, inputs.clips[index] is not None) if index < len(inputs.clips) else None
+    if why:
+        raise ValueError(why)
     segment = render_scene(settings, run_dir, index, inputs)
     voice = run_dir / rs.VOICE
     if not voice.exists():

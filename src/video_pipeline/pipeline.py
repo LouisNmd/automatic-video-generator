@@ -291,6 +291,11 @@ class Pipeline:
         )
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
+        from .scene_render import undrawn_2d_warning
+
+        undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), {i for i, c in enumerate(clips) if c is not None})
+        if undrawn:
+            logger.warning(f"Montage : {undrawn}")
         self._run_step(
             run_dir,
             state,
