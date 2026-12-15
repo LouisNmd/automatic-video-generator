@@ -85,6 +85,22 @@ describe("Tableau de scènes", () => {
     expect(screen.getByText(/Mois en cours/)).toBeTruthy();
   });
 
+  it("hides the paid clip block of a scene that is not in the « Clip IA » mode", async () => {
+    current = makeDetail([
+      scene(0, { image: part("validated"), animation: part("skipped"), montage: part("ready") }, { animation_shown: false }),
+      scene(1, { image: part("validated"), animation: part("ready"), montage: part("ready") }, { animation_shown: true }),
+    ]);
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /Scène 1 \/ 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Scène 2 \/ 2/ }));
+    expect(screen.queryByRole("group", { name: "Animation de la scène 1" })).toBeNull();
+    expect(screen.queryByLabelText("Modèle d'animation de la scène 1")).toBeNull();
+    expect(screen.getByRole("group", { name: "Animation de la scène 2" })).toBeTruthy();
+    expect(screen.getByLabelText("Modèle d'animation de la scène 2")).toBeTruthy();
+    expect(screen.getAllByText(/^Animation :/)).toHaveLength(1);
+  });
+
   it("validates and reopens a part with the engine's routes", async () => {
     current = twoScenes();
     fake();
