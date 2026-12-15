@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Contrôles des calques assouplis** (décision de Louis, 15 décembre 2026) : un sujet debout (`standing`) peut être coupé par le bas de l'image (plan américain), et un décor n'est refusé comme « fond vert de détourage » que si le bas de l'image est vert aussi (une rue ou une clôture sous un ciel vert est un lieu). Les 3 tests `xfail` sur `sujet_chat`, `decor_rue` et `decor_cloture` deviennent des tests normaux ; une feuille verte unie laissée comme décor reste refusée.
+
 - **Correction : « Réponse structurée inutilisable (stop_reason=max_tokens) » à l'écriture du script.** Le script (personnages, scènes avec plan et mise en scène) est la plus longue réponse demandée à Claude, et la réflexion du modèle compte dans la même limite de 16 000 tokens : sur « Le mécanisme d'Anticythère », la réflexion a pris presque tout le budget et le JSON a été coupé à 5 500 caractères. Le script a maintenant son propre réglage `llm.script_max_tokens` (20 000 par défaut, 21 000 au plus : limite du SDK sans streaming), utilisé pour l'écriture et la réécriture ciblée ; le réglage reste visible dans « Réglages » et ne dépend pas de la valeur `llm.max_tokens` déjà enregistrée par l'app. Une réponse coupée donne maintenant un message en français qui dit quoi faire, au lieu de l'erreur de validation JSON de pydantic.
 
 - **CI : tests sur les dessins réels de Louis ignorés tant que les images sont absentes** (aucun changement de l'app). Les 15 JPEG de `tests/fixtures/dessins_louis/` n'ont jamais été envoyés sur GitHub (le `.gitignore` exclut `*.jpg`) : 19 tests de `tests/test_layers_real_drawings.py` échouaient sur `main` depuis #195. Le fichier est maintenant ignoré (skip) si le dossier n'existe pas, et se relance tout seul dès que les dessins sont ajoutés.

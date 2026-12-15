@@ -1,8 +1,7 @@
 """The layer checks and marks on Louis's real drawings (the ones of the 2D engine prototype), no network.
 
 The drawings live in ``tests/fixtures/dessins_louis/`` as the original JPEG files. Each test states what the engine does
-with them *today*; a drawing the engine refuses although it is a good one is an ``xfail(strict=True)``: the day the
-engine accepts it, the test fails and the marker must go.
+with them *today*.
 """
 
 from __future__ import annotations
@@ -95,18 +94,19 @@ def test_the_cat_face_marks_the_eyes_and_the_ears() -> None:
         assert mark.confidence >= CONFIDENCE_THRESHOLD
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Le sujet est coupé par le bas de l'image (plan américain) : refusé pour « bord ». À décider avec Louis.",
-)
 def test_the_subject_holding_the_cat_is_accepted() -> None:
     assert codes("standing", "sujet_chat") == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Rue et clôture sont des décors à ciel vert (comme dans le prototype) : refusés comme « fond vert ».",
-)
 @pytest.mark.parametrize("name", ["decor_rue", "decor_cloture"])
 def test_the_decors_with_a_green_sky_are_accepted(name: str) -> None:
     assert codes("decor", name) == []
+
+
+def test_a_flat_green_sheet_left_as_a_decor_is_still_refused() -> None:
+    import numpy as np
+
+    sheet = np.zeros((320, 180, 3), np.uint8)
+    sheet[:] = (0, 255, 0)
+    sheet[120:200, 60:120] = (60, 60, 200)
+    assert [r.code for r in checks.check_layer("decor", sheet)] == ["fond"]
