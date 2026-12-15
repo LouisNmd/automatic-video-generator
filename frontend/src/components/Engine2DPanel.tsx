@@ -1,0 +1,338 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, json, runFileUrl, type JobView } from "../api/client";
+import type { components } from "../api/schema";
+import { formatUsd } from "../format";
+import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
+import { ImageDrop } from "./Editors";
+
+type RawView = components["schemas"]["Engine2DView"];
+type RawLayer = components["schemas"]["LayerView"];
+type Result = components["schemas"]["EngineResult"];
+type Layer = Required<RawLayer>;
+type View = Omit<Required<RawView>, "layers"> & { layers: Layer[] };
+
+/** The server leaves out the lists that are empty: fill them so the screen reads them without checks. */
+function complete(raw: RawView): View {
+  const layers = (raw.layers ?? []).map((l) => ({ ...l, reasons: l.reasons ?? [], scenes: l.scenes ?? [], reused_in: l.reused_in ?? [], marks: l.marks ?? [], to_check: l.to_check ?? [] }) as Layer);
+  return { ...(raw as Required<RawView>), options: raw.options ?? [], words: raw.words ?? [], to_check: raw.to_check ?? [], layers };
+}
+
+const MODES: [string, string][] = [
+  ["2d", "Moteur 2D (gratuit)"],
+  ["clip", "Clip IA (payant)"],
+  ["still", "Image fixe"],
+];
+
+const STATUS_TEXT: Record<string, string> = {
+  accepted: "accepté",
+  refused: "refusé",
+  manual: "déposé à la main",
+  missing: "à dessiner",
+};
+
+/** « 2, 5 et 9 » (scene numbers, counted from 1). */
+export function sceneList(indexes: number[]): string {
+  const numbers = indexes.map((n) => n + 1);
+  if (numbers.length < 2) return numbers.join("");
+  return `${numbers.slice(0, -1).join(", ")} et ${numbers[numbers.length - 1]}`;
+}
+
+const STEP = 0.01;
+const BIG_STEP = 0.05;
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+/** A drawing with its marks: drag a point with the mouse, or select it and use the arrow keys. */
+export function MarkBoard({
+  layer,
+  url,
+  onMove,
+  only,
+}: {
+  layer: Layer;
+  url: string | null;
+  onMove: (name: string, x: number, y: number) => void;
+  /** Only this mark is shown (the one the app asks to click). */
+  only?: string;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [live, setLive] = useState<Record<string, [number, number]>>({});
+  const at = (event: { clientX: number; clientY: number }): [number, number] => {
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return [0.5, 0.5];
+    return [clamp((event.clientX - rect.left) / rect.width), clamp((event.clientY - rect.top) / rect.height)];
+  };
+  const marks = layer.marks.filter((m) => !only || m.name === only);
+  return (
+    <div
+      ref={box}
+      className="mark-board"
+      data-testid={`marks-${layer.id}`}
+      style={{ position: "relative", display: "inline-block", touchAction: "none" }}
+      onClick={(e) => {
+        if (!only || e.target !== e.currentTarget && (e.target as HTMLElement).tagName !== "IMG") return;
+        const [x, y] = at(e);
+        onMove(only, x, y);
+      }}
+      onPointerMove={(e) => drag && setLive((l) => ({ ...l, [drag]: at(e) }))}
+      onPointerUp={(e) => {
+        if (!drag) return;
+        const [x, y] = at(e);
+        setLive((l) => ({ ...l, [drag]: [x, y] }));
+        onMove(drag, x, y);
+        setDrag(null);
+      }}
+    >
+      {url ? <img src={url} alt={`Dessin ${layer.id}`} style={{ maxWidth: "16rem", display: "block" }} draggable={false} /> : null}
+      {marks.map((m) => {
+        const [x, y] = live[m.name] ?? [m.x, m.y];
+        return (
+          <button
+            key={m.name}
+            type="button"
+            className={`mark-dot${m.trusted ? "" : " mark-doubt"}`}
+            aria-label={`Repère ${m.label}${m.source === "click" ? " (à la main)" : ""}`}
+            data-x={x}
+            data-y={y}
+            style={{ position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, transform: "translate(-50%, -50%)", width: "1rem", height: "1rem", padding: 0, borderRadius: "50%" }}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              setDrag(m.name);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              const step = e.shiftKey ? BIG_STEP : STEP;
+              const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+              const d = delta[e.key];
+              if (!d) return;
+              e.preventDefault();
+              const nx = clamp(Math.round((x + d[0]) * 1000) / 1000);
+              const ny = clamp(Math.round((y + d[1]) * 1000) / 1000);
+              setLive((l) => ({ ...l, [m.name]: [nx, ny] }));
+              onMove(m.name, nx, ny);
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+interface Props {
+  run: string;
+  index: number;
+  busy: boolean;
+  reload: () => void;
+  onError: (message: string | null) => void;
+  onJob: (job: JobView) => void;
+}
+
+/** The 2D engine of a scene: mode, plan type, trigger word, marks and drawings. The server computes everything. */
+export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Props) {
+  const base = `/api/runs/${encodeURIComponent(run)}`;
+  const url = `${base}/scenes/${index}/engine2d`;
+  const number = index + 1;
+  const [view, setView] = useState<View | null>(null);
+  const [checking, setChecking] = useState(false);
+  const ask = useConfirm();
+  const askText = useConfirmText();
+  const fail = (e: unknown) => onError((e as Error).message);
+
+  const load = useCallback(() => {
+    api<RawView>(url).then((raw) => setView(complete(raw)), (e: Error) => onError(e.message));
+  }, [url, onError]);
+  useEffect(load, [load]);
+
+  if (!view || !view.available) return null;
+
+  const change = async (title: string, body: Record<string, unknown>) => {
+    onError(null);
+    try {
+      const done = await withConfirmation(ask, title, (confirmed) => api<Result>(url, json("PUT", { ...body, confirmed })));
+      if (!done) return;
+      setView(complete(done.view));
+      if (done.job) onJob(done.job);
+      reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const mark = async (layer: string, name: string, x: number, y: number) => {
+    onError(null);
+    try {
+      await api(`${base}/layers/marks`, json("PUT", { layer, name, x, y }));
+      load();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const recalc = async (layer: string) => {
+    try {
+      await api(`${base}/layers/marks/recalculate`, json("POST", { layer }));
+      load();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const redraw = async (layer: Layer) => {
+    const lines: string[] = [];
+    if (layer.reused_in.length) lines.push(`Ce dessin est utilisé par les scènes ${sceneList(layer.scenes)}.`);
+    if (layer.partner) lines.push(`Il va avec ${layer.partner} : les deux seront redessinés ensemble.`);
+    if (lines.length && !(await askText(`Redessiner ${layer.id} ?`, lines.join(" "), "Continuer"))) return;
+    onError(null);
+    try {
+      const job = await withConfirmation(ask, `Redessiner ${layer.id}`, (confirmed) =>
+        api<JobView>(`${base}/layers/redraw`, json("POST", { layers: [layer.id], confirmed })),
+      );
+      if (job) onJob(job);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const preview = async () => {
+    onError(null);
+    try {
+      onJob(await api<JobView>(`${base}/scenes/${index}/preview`, json("POST", {})));
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const fileUrl = (layer: Layer) => (layer.file ? runFileUrl(run, layer.file, layer.version ?? undefined) : null);
+  const layerById = (id: string) => view.layers.find((l) => l.id === id);
+  const pending = view.to_check.filter(([id]) => view.layers.some((l) => l.id === id && l.scenes.includes(index)));
+  const next = pending[0];
+  const nextLayer = next ? layerById(next[0]) : undefined;
+  const mine = view.layers.filter((l) => l.scenes.includes(index));
+  const cost = (n: number, usd: number) => (n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "");
+
+  return (
+    <section className="board-part engine2d" aria-label={`Moteur 2D de la scène ${number}`}>
+      <h4>
+        Moteur 2D{" "}
+        {pending.length ? <span className="pill stage-stale">à vérifier</span> : null}
+      </h4>
+      <label className="small">
+        Mode{" "}
+        <select aria-label={`Mode de la scène ${number}`} value={view.mode} disabled={busy} onChange={(e) => void change("Changer le mode", { mode: e.target.value })}>
+          {MODES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+              {value === view.mode_automatic ? " · choix automatique" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      {view.mode === "2d" ? (
+        <>
+          <p className="small">
+            <label>
+              Plan type{" "}
+              <select
+                aria-label={`Plan type de la scène ${number}`}
+                value={view.recipe ?? ""}
+                disabled={busy}
+                onChange={(e) => void change("Changer le plan type", { recipe: e.target.value })}
+              >
+                {view.options.map((o) => (
+                  <option key={o.recipe} value={o.recipe} disabled={!o.playable}>
+                    {o.label}
+                    {o.automatic ? " · choix automatique" : ""}
+                    {o.playable ? cost(o.new_drawings, o.usd_high) : ` · impossible : ${o.why_not ?? ""}`}
+                  </option>
+                ))}
+              </select>
+            </label>{" "}
+            {view.recipe_manual ? (
+              <button className="small" disabled={busy} onClick={() => void change("Revenir au choix automatique", { recipe: null })}>
+                Revenir au choix automatique
+              </button>
+            ) : null}
+          </p>
+          {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
+          <div className="small">
+            <span id={`trigger-${index}`}>Mot déclencheur (clique sur un mot) :</span>{" "}
+            <span role="group" aria-labelledby={`trigger-${index}`}>
+              {view.words.map((w) => (
+                <button
+                  key={w.index}
+                  type="button"
+                  className="small word"
+                  aria-pressed={view.trigger === w.text}
+                  disabled={busy}
+                  onClick={() => void change("Changer le mot déclencheur", { trigger: w.text })}
+                >
+                  {w.text}
+                </button>
+              ))}
+            </span>{" "}
+            {view.trigger_manual ? (
+              <button className="small" disabled={busy} onClick={() => void change("Revenir au choix automatique", { trigger: null })}>
+                Revenir au mot automatique
+              </button>
+            ) : null}
+          </div>
+          <div className="actions">
+            <button className="small" disabled={busy} onClick={() => void preview()}>
+              Prévisualiser la scène {number}
+            </button>
+            <button className="small" aria-pressed={checking} onClick={() => setChecking(!checking)}>
+              Vérifier les repères
+            </button>
+          </div>
+          {next && nextLayer ? (
+            <div className="marks-ask" role="group" aria-label="Repère à vérifier">
+              <p className="small warn">{next[2].startsWith("Clique") ? next[2] : `Clique sur ${next[2]}`}</p>
+              <MarkBoard layer={nextLayer} url={fileUrl(nextLayer)} only={next[1]} onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)} />
+            </div>
+          ) : null}
+          {checking
+            ? mine.map((l) => (
+                <div key={l.id} className="marks-check">
+                  <p className="small">
+                    {l.id}{" "}
+                    <button className="small" disabled={busy} onClick={() => void recalc(l.id)}>
+                      Recalculer les repères de {l.id}
+                    </button>
+                  </p>
+                  <MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => void mark(l.id, name, x, y)} />
+                </div>
+              ))
+            : null}
+          <details>
+            <summary className="small">Dessins de la scène ({mine.length})</summary>
+            <ul className="layers">
+              {mine.map((l) => (
+                <li key={l.id} aria-label={`Dessin ${l.id}`}>
+                  <ImageDrop url={`${base}/layers/image?layer=${encodeURIComponent(l.id)}`} disabled={busy} onDone={() => { load(); reload(); }}>
+                    {fileUrl(l) ? <img src={fileUrl(l) ?? ""} alt={`Calque ${l.id}`} style={{ maxWidth: "6rem" }} /> : <span className="thumb-empty">À dessiner</span>}
+                  </ImageDrop>
+                  <span className="small">
+                    {l.id} · {STATUS_TEXT[l.status] ?? l.status}
+                    {l.reasons.length ? ` (${l.reasons.join(" ; ")})` : ""}
+                  </span>
+                  {l.reused_in.length ? <span className="small muted"> Utilisé par les scènes {sceneList(l.scenes)}.</span> : null}
+                  {l.counted_at != null && l.counted_at !== index ? (
+                    <span className="small muted"> Coût compté à la scène {l.counted_at + 1}.</span>
+                  ) : null}{" "}
+                  <button className="small" disabled={busy} onClick={() => void redraw(l)}>
+                    Redessiner {l.id}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      ) : (
+        <p className="small muted">
+          {view.mode === "clip" ? "Un clip IA sera créé seulement quand tu lanceras l'animation (payant, avec confirmation)." : "La scène reste une image fixe."}{" "}
+          Le moteur 2D garde ses dessins : tu peux y revenir.
+        </p>
+      )}
+    </section>
+  );
+}

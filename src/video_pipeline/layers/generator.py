@@ -24,13 +24,15 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from loguru import logger
 
 from .. import costs, events
 from ..config import Settings, resource_path
-from ..staging import plan_recipes
+from ..scene2d_choices import load_choices
+from ..script_models import Script
+from ..staging import RECIPE_LABELS, Recipe, plan_recipes
 from ..visuals import CAST_DIR, KeyframeGenerator, load_script
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label, sha256
@@ -139,8 +141,32 @@ class LayerGenerator:
 
     # ------------------------------------------------------------------ what is needed
 
+    @staticmethod
+    def recipes(
+        script: Script, visuals_dir: Path | None, override: dict[int, str] | None = None
+    ) -> list[Recipe | None]:
+        """The plan type of every scene: the table's choice, then the user's (``choices.json``), then ``override``.
+
+        ``override`` lets the app ask « what would this plan need? » before storing the choice.
+        """
+        chosen = plan_recipes([scene.staging for scene in script.scenes])
+        asked: dict[int, str] = {}
+        if visuals_dir is not None:
+            for key, choice in load_choices(visuals_dir).scenes.items():
+                if choice.recipe:
+                    asked[int(key)] = choice.recipe
+        asked.update(override or {})
+        for i, recipe in asked.items():
+            if 0 <= i < len(chosen) and chosen[i] is not None and recipe in RECIPE_LABELS:
+                chosen[i] = cast(Recipe, recipe)
+        return chosen
+
     def specs(
-        self, raw_script: dict[str, Any], scenes: set[int] | None = None
+        self,
+        raw_script: dict[str, Any],
+        scenes: set[int] | None = None,
+        visuals_dir: Path | None = None,
+        override: dict[int, str] | None = None,
     ) -> tuple[list[LayerSpec], list[int], dict[int, str]]:
         """The drawings of the chosen scenes, merged by id, in an order where every reference comes first.
 
@@ -148,7 +174,7 @@ class LayerGenerator:
             the specs, the scenes they come from, and the scenes that cannot be drawn with their reason.
         """
         script = load_script(raw_script)
-        recipes = plan_recipes([scene.staging for scene in script.scenes])
+        recipes = self.recipes(script, visuals_dir, override)
         merged: dict[str, LayerSpec] = {}
         used: list[int] = []
         unplayable: dict[int, str] = {}
@@ -233,9 +259,10 @@ class LayerGenerator:
         visuals_dir: Path,
         scenes: set[int] | None = None,
         redraw: set[str] | None = None,
+        override: dict[int, str] | None = None,
     ) -> LayersPlan:
         """What :meth:`generate` would do (nothing is drawn, nothing is written): for the confirmation of the app."""
-        specs, used, unplayable = self.specs(raw_script, scenes)
+        specs, used, unplayable = self.specs(raw_script, scenes, visuals_dir, override)
         layers_dir = visuals_dir / LAYERS_DIR
         index = self.load_index(visuals_dir)
         plan = LayersPlan(unplayable=unplayable, scenes=used)
@@ -280,7 +307,7 @@ class LayerGenerator:
         Raises:
             RuntimeError: if some drawings were refused twice or could not be made; the others are kept.
         """
-        specs, used, unplayable = self.specs(raw_script, scenes)
+        specs, used, unplayable = self.specs(raw_script, scenes, visuals_dir)
         if not specs:
             return LayersReport(unplayable=unplayable)  # an old run, or nothing chosen: nothing is created
         layers_dir = visuals_dir / LAYERS_DIR
@@ -511,7 +538,7 @@ class LayerGenerator:
     ) -> None:
         """Compose, for free, the image of every scene whose drawings are all accepted."""
         script = load_script(raw_script)
-        recipes = plan_recipes([scene.staging for scene in script.scenes])
+        recipes = self.recipes(script, visuals_dir)
         visuals = KeyframeGenerator.load_index(visuals_dir)
         label = self.settings.visuals.label
         for i in used:
