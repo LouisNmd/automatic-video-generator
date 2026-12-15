@@ -1,0 +1,256 @@
+"""Automatic check of a layer drawing: accepted, or refused with a reason in plain French (#179).
+
+A refusal carries the sentence shown to the user (French) and the one added to the prompt of the second try
+(English: the model reads English). No check here uses a vision model; the decor, for instance, cannot be checked
+for the absence of a character without one: the user validates it by eye.
+
+The thresholds come from the 22 drawings of rounds 3 to 5 (all usable) and from the prototype ``check.py``. No
+drawing was ever refused by Gemini in those rounds, so none of the thresholds was tuned on a refusal.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from ..motion2d import matte as _matte
+from .analysis import Image, Mask, alpha_mask, bbox, components, difference, largest
+from .models import CUTOUT_KINDS, PAIR_KINDS, LayerKind
+
+__all__ = ["Refusal", "check_layer", "check_pair", "matte_of", "thumb_mask"]
+
+#: At least this share of the border of a cut-out drawing is flat green.
+MIN_GREEN_BORDER = 0.35
+#: A second element is another « element » when it is bigger than this share of the biggest one.
+SECOND_ELEMENT = 0.05
+#: A walker is taller than this many times its width.
+WALKER_ASPECT = 1.4
+#: Width of the bust (share of the picture) from which its sides may touch the edges.
+WIDE_BUST = 0.85
+#: A changed zone smaller than this share of the picture is « empty », bigger than the per-kind maximum is « huge ».
+MIN_CHANGED = 2e-4
+MAX_CHANGED: dict[str, float] = {"face_closed": 0.06, "hand_open": 0.30, "decor_object": 0.08}
+#: Share of the picture that may differ outside the changed zone.
+MAX_OUTSIDE = 0.05  # share of the changed pixels that may lie outside the main changes
+MAIN_CHANGE_SHARE = 0.25  # a change is a main one when it is at least this fraction of the biggest
+#: The thumb is at least this share of the hand.
+MIN_THUMB = 0.03
+#: Edges a cut-out may touch, by kind.
+EDGES: dict[str, frozenset[str]] = {
+    "face": frozenset({"bas"}),
+    "face_closed": frozenset({"bas"}),
+    "hand_held": frozenset({"haut"}),
+    "hand_open": frozenset({"haut"}),
+    "crowd": frozenset({"bas", "gauche", "droite"}),
+}
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """Why a drawing is refused. ``soft`` refusals never ask for a second try (the walker becomes a paper cut-out)."""
+
+    code: str
+    french: str
+    english: str
+    soft: bool = False
+
+
+def matte_of(img: Image) -> Image:
+    """Cut a green-background drawing out (premultiplied BGRA)."""
+    return _matte.matte(img).layer
+
+
+def _green_border(img: Image) -> Image | None:
+    """The border pixels that are green, or None when too few are."""
+    h, w = img.shape[:2]
+    edge = np.concatenate(
+        [
+            img[: max(4, h // 48)].reshape(-1, 3),
+            img[:, : max(4, w // 90)].reshape(-1, 3),
+            img[:, -max(4, w // 90) :].reshape(-1, 3),
+        ]
+    ).astype(np.int32)
+    green = edge[:, 1] - np.maximum(edge[:, 0], edge[:, 2]) > 150
+    if green.mean() < MIN_GREEN_BORDER:
+        return None
+    return np.asarray(edge[green], dtype=np.int32)
+
+
+def _common(kind: str, img: Image, layer: Image) -> list[Refusal]:
+    """Flat green background, a single element, nothing cut by the edges."""
+    refusals: list[Refusal] = []
+    green = _green_border(img)
+    if green is None:
+        return [
+            Refusal(
+                "fond",
+                "fond vert absent ou non uni",
+                "The background must be a flat pure green (#00FF00) all around the drawing.",
+            )
+        ]
+    if float(np.median(np.abs(green - np.array([0, 255, 0])).max(1))) > 40:
+        refusals.append(
+            Refusal("fond", "fond vert non uni", "The green background must be perfectly flat and uniform.")
+        )
+    mask = alpha_mask(layer)
+    if not mask.any():
+        return [*refusals, Refusal("vide", "rien n'est dessiné sur le fond vert", "Draw the requested elements.")]
+    found = components(mask)
+    if kind != "crowd" and len(found) > 1 and found[1][1] > SECOND_ELEMENT * found[0][1]:
+        refusals.append(
+            Refusal(
+                "elements",
+                "plusieurs éléments séparés (un seul est attendu)",
+                "Draw one single element, not several separate ones.",
+            )
+        )
+    h, w = mask.shape
+    left, top, right, bottom = bbox(mask)
+    touched = set()
+    if top <= 3:
+        touched.add("haut")
+    if bottom >= h - 3:
+        touched.add("bas")
+    if left <= 3:
+        touched.add("gauche")
+    if right >= w - 3:
+        touched.add("droite")
+    allowed = set(EDGES.get(kind, frozenset()))
+    if kind in ("face", "face_closed") and (right - left) >= WIDE_BUST * w:
+        allowed |= {"gauche", "droite"}
+    cut = sorted(touched - allowed)
+    if cut:
+        refusals.append(
+            Refusal(
+                "bord",
+                f"dessin coupé par le bord ({', '.join(cut)})",
+                "Keep the whole drawing inside the picture, with a margin of green on every side.",
+            )
+        )
+    return refusals
+
+
+def _walker(layer: Image) -> list[Refusal]:
+    """A walker: taller than wide, with empty space between the legs. Both refusals make it a paper cut-out."""
+    from .marks import walker_rig
+
+    mask = alpha_mask(layer)
+    left, top, right, bottom = bbox(mask)
+    if (bottom - top) < WALKER_ASPECT * (right - left):
+        return [
+            Refusal(
+                "aspect",
+                "personnage plus large que haut : pas un marcheur debout de profil (papier découpé)",
+                "The character must be taller than wide, seen in strict side profile.",
+                soft=True,
+            )
+        ]
+    if walker_rig(layer) is None:
+        return [
+            Refusal(
+                "jambes",
+                "jambes non séparées : pas de vide vert entre les deux jambes (papier découpé)",
+                "Leave empty green between the two legs, from the crotch to the ground.",
+                soft=True,
+            )
+        ]
+    return []
+
+
+def check_layer(kind: LayerKind, img: Image) -> list[Refusal]:
+    """Check one drawing on its own. An empty list means accepted."""
+    if kind == "decor" or kind == "decor_object":
+        if _green_border(img) is not None:
+            return [
+                Refusal(
+                    "fond",
+                    "le décor est resté sur fond vert de détourage",
+                    "Draw a complete place, filling the whole picture, with no flat green background.",
+                )
+            ]
+        return []
+    if kind not in CUTOUT_KINDS:
+        return []
+    layer = matte_of(img)
+    refusals = _common(kind, img, layer)
+    if kind == "walker" and not any(not r.soft and r.code != "bord" for r in refusals):
+        refusals += _walker(layer)
+    return refusals
+
+
+def thumb_mask(held: Image, opened: Image) -> Mask:
+    """What does not move between the closed and the open hand: the thumb, kept over the object by the render."""
+    hand_open = matte_of(opened)
+    steady = np.asarray(cv2.GaussianBlur(cv2.absdiff(held, opened).max(2), (5, 5), 0) <= 22, dtype=np.bool_)
+    still = (steady & alpha_mask(hand_open)).astype(np.uint8)
+    k = int(max(5, round(held.shape[0] * 0.011))) | 1
+    cleaned = cv2.morphologyEx(still, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    return largest(np.asarray(cleaned > 0, dtype=np.bool_))
+
+
+def check_pair(kind: LayerKind, first: Image, second: Image) -> list[Refusal]:
+    """Check the second drawing of a pair against the first (same size, same everything but one change)."""
+    if kind not in PAIR_KINDS:
+        return []
+    if first.shape != second.shape:
+        return [
+            Refusal(
+                "taille",
+                "les deux dessins de la paire n'ont pas la même taille",
+                "Keep exactly the same framing and size as the reference image.",
+            )
+        ]
+    changed = difference(first, second)
+    fraction = float(changed.mean())
+    if fraction < MIN_CHANGED:
+        return [
+            Refusal(
+                "identique",
+                "les deux dessins de la paire sont identiques : rien n'a changé",
+                "Actually make the requested change; the two drawings must differ there.",
+            )
+        ]
+    if fraction > MAX_CHANGED[kind]:
+        return [
+            Refusal(
+                "trop",
+                "trop de choses ont changé entre les deux dessins de la paire",
+                "Change only the requested detail. Everything else must stay exactly the same.",
+            )
+        ]
+    k = int(max(15, round(first.shape[0] * 0.04))) | 1
+    # The zone is made of the main changes (closed, then widened a little; two eyes are two changes): small
+    # changes scattered elsewhere are "the rest of the drawing" that moved.
+    closed = np.asarray(
+        cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((k, k), np.uint8)) > 0, dtype=np.bool_
+    )
+    parts = components(closed)
+    kept = np.zeros_like(closed)
+    for part, area in parts:
+        if area >= MAIN_CHANGE_SHARE * parts[0][1]:
+            kept |= part
+    zone = np.asarray(cv2.dilate(kept.astype(np.uint8), np.ones((k, k), np.uint8)) > 0, dtype=np.bool_)
+    outside = float((changed & ~zone).sum()) / max(1, int(changed.sum()))
+    refusals: list[Refusal] = []
+    if outside > MAX_OUTSIDE:
+        refusals.append(
+            Refusal(
+                "reste",
+                "le reste du dessin a changé en dehors de la zone modifiée",
+                "Same position, same size, same outlines, same colours, same background, except the requested change.",
+            )
+        )
+    if kind == "hand_open":
+        hand = matte_of(second)
+        area = int(alpha_mask(hand).sum())
+        if area and int(thumb_mask(first, second).sum()) < MIN_THUMB * area:
+            refusals.append(
+                Refusal(
+                    "pouce",
+                    "le pouce a bougé entre les deux dessins : il doit rester exactement au même endroit",
+                    "The thumb must not move at all: same place, same shape, same size as in the reference.",
+                )
+            )
+    return refusals

@@ -34,7 +34,7 @@ from ..script_models import Script
 from .ai_image import GeminiImageGenerator
 from .contact_sheet import CONTACT_SHEET, write_contact_sheet
 from .images import add_label, sha256
-from .models import MANUAL, ImageEntry, VisualsIndex
+from .models import COMPOSED, MANUAL, ImageEntry, VisualsIndex
 from .prompts import character_prompt, keyframe_prompt, scene_cast
 
 __all__ = ["CAST_DIR", "CONTACT_SHEET", "CREDITS", "INDEX", "KeyframeGenerator", "load_script", "scene_image"]
@@ -222,6 +222,8 @@ class KeyframeGenerator:
             return False
         entry = entries.get(name)
         digest = sha256(existing)
+        if entry is not None and entry.kind == COMPOSED and entry.sha256 == digest:
+            return True  # composed from the layers: the layers step owns it, not the key frame prompt
         if entry is None or entry.sha256 != digest or entry.kind == MANUAL:
             if not quiet and (entry is None or entry.kind != MANUAL or entry.sha256 != digest):
                 logger.info(f"{stem} : image déposée à la main, conservée")

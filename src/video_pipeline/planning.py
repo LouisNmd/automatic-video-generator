@@ -30,7 +30,7 @@ from .script_models import MAX_CAST
 from .visuals import KeyframeGenerator, load_script, scene_image
 from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
 
-Action = Literal["generate", "resume", "regenerate", "animate", "assemble"]
+Action = Literal["generate", "resume", "regenerate", "animate", "assemble", "layers"]
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips")
 
 
@@ -320,6 +320,35 @@ def plan_run(
             )
     if not plan.items:
         plan.notes.append("Rien de payant à refaire.")
+    return plan
+
+
+def plan_layers(
+    run_dir: Path, settings: Settings, scenes: list[int] | None = None, redraw: list[str] | None = None
+) -> Plan:
+    """What ``video-gen layers`` would draw (layered drawings of the 2D engine) and its cost, calling nothing.
+
+    The high bound counts one second try for every new drawing (a drawing refused by the checks is asked once more).
+    """
+    from .layers.generator import LayerGenerator
+
+    settings = rs.settings_of_run(run_dir, settings)
+    raw = _load(run_dir / rs.SCRIPT)
+    plan = Plan(action="layers")
+    if not isinstance(raw, dict):
+        raise ValueError("Pas de script dans ce run : lancez d'abord video-gen generate")
+    found = LayerGenerator(settings).plan(
+        raw, run_dir / rs.VISUALS_DIR, set(scenes) if scenes else None, set(redraw) if redraw else None
+    )
+    low = costs.estimate_images(settings, len(found.new))
+    high = costs.estimate_images(settings, len(found.new) + found.extra)
+    plan.add(
+        "layers",
+        found.label(),
+        costs.Estimate(usd_low=low.usd_low, usd_high=high.usd_high, detail=low.detail),
+        len(found.new),
+    )
+    plan.notes.extend(f"Scène {i + 1} : {why}" for i, why in sorted(found.unplayable.items()))
     return plan
 
 
