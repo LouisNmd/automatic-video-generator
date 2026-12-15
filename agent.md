@@ -80,6 +80,10 @@ Modules principaux :
 - `brief` : `generate TOPIC --brief TEXTE` (aussi le champ « Angle / contexte » de l'app, `POST /api/runs` > `brief`) est enregistré dans `RunState.brief` et repris par `_step_script` à chaque génération ; `ScriptGenerator._user_prompt` l'ajoute comme piste « pas un fait vérifié », les contraintes restant prioritaires (prompt inchangé sans `brief`). Limité à 1000 caractères (`run_state.check_brief`).
 - `worker` : `video-gen worker` : mêmes commandes, une ligne JSON par événement, événement final `result` ou `error`
 
+## Mise en scène 2D (#178)
+
+`script_models.Staging` décrit chaque scène avec des listes fermées (sujet, action, cadrage, mot déclencheur, `decor`, `decor_id`, `object`, `target`, `ambience`) ; `Character.size` donne la taille. `staging.py` choisit le plan type avec une table fixe et la règle de variété (jamais plus de 2 fois de suite le même), recalculé et jamais écrit dans le script ; `trigger_instant` et `timing_problems` donnent l'instant du mot déclencheur et les avertissements R16 du panneau Qualité (jamais bloquants). Les contrôles (`staging_problems`) ne s'appliquent que pour `require_motion` : un ancien script sans `staging` se charge sans nouvel avertissement. `decor` est en anglais, sans personnage ni objet manipulé ; la pluie n'est pas proposée à Claude.
+
 ## Application Mac (`src/video_pipeline/app/`, `frontend/`, `packaging/`)
 
 - `app/server.py` : FastAPI sur `127.0.0.1`, port aléatoire. Jeton aléatoire exigé à chaque requête (URL d'ouverture `/?token=…` → cookie `HttpOnly`, `SameSite=Strict` ; en-tête `X-Video-Gen-Token` pour les scripts), en-tête `Host` limité à `127.0.0.1`/`localhost`, origine étrangère refusée pour toute modification, pas de CORS. Seul `/api/health` est public. Les runs sont désignés par leur nom de dossier ; un fichier n'est servi que s'il est dans son run.

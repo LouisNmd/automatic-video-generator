@@ -17,25 +17,29 @@
       "id": "edward",
       "name": "Edward VIII",
       "real_person": true,
-      "look": "Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel"
+      "look": "Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel",
+      "size": "adult"
     },
     {
       "id": "wallis",
       "name": "Wallis Simpson",
       "real_person": true,
-      "look": "Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder"
+      "look": "Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder",
+      "size": "adult"
     },
     {
       "id": "baldwin",
       "name": "Stanley Baldwin",
       "real_person": true,
-      "look": "Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe"
+      "look": "Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe",
+      "size": "adult"
     },
     {
       "id": "elizabeth",
       "name": "la princesse Élisabeth",
       "real_person": true,
-      "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace"
+      "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace",
+      "size": "child"
     }
   ],
   "essentials": [
@@ -93,7 +97,15 @@
         "light": "grey winter window light"
       },
       "claims": [],
-      "emphasis": "plume"
+      "emphasis": "plume",
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "close_up",
+        "trigger": "plume",
+        "decor": "a quiet royal study with a wooden desk, a lamp and heavy curtains",
+        "decor_id": "study"
+      }
     },
     {
       "text": "Angleterre, janvier 1936. Edward VIII devient roi.",
@@ -109,7 +121,15 @@
       "claims": [
         "Edward VIII devient roi du Royaume-Uni en janvier 1936."
       ],
-      "emphasis": "Edward VIII"
+      "emphasis": "Edward VIII",
+      "staging": {
+        "subject": "group",
+        "action": "cheers",
+        "framing": "wide",
+        "trigger": "roi",
+        "decor": "a grand palace balcony seen from the square below, stone balustrade, flags",
+        "decor_id": "palace-square"
+      }
     },
     {
       "text": "Il a quarante et un ans, et il est fou amoureux.",
@@ -125,7 +145,15 @@
       "claims": [
         "Edward VIII a 41 ans lorsqu'il devient roi."
       ],
-      "emphasis": null
+      "emphasis": null,
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "close_up",
+        "trigger": "amoureux",
+        "decor": "a warm palace corridor with tall windows and soft light",
+        "decor_id": "palace-hall"
+      }
     },
     {
       "text": "Elle s'appelle Wallis Simpson. Américaine. Divorcée une fois, et encore mariée.",
@@ -143,7 +171,15 @@
         "Wallis Simpson a déjà divorcé une fois.",
         "En 1936, Wallis Simpson est encore mariée à son deuxième mari."
       ],
-      "emphasis": "Wallis Simpson"
+      "emphasis": "Wallis Simpson",
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "medium",
+        "trigger": "Américaine",
+        "decor": "a smoky 1930s salon with a grand piano and velvet chairs",
+        "decor_id": "salon"
+      }
     },
     {
       "text": "Problème : le roi est aussi le chef de l'Église d'Angleterre.",
@@ -159,7 +195,16 @@
       "claims": [
         "Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre."
       ],
-      "emphasis": "Problème"
+      "emphasis": "Problème",
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "wide",
+        "trigger": "roi",
+        "decor": "the immense nave of a gothic abbey, stone pillars and stained glass",
+        "decor_id": "abbey",
+        "ambience": "dust"
+      }
     },
     {
       "text": "Et l'Église refuse de remarier un divorcé dont l'ex est encore vivant.",
@@ -173,7 +218,17 @@
       "claims": [
         "En 1936, l'Église d'Angleterre refuse de remarier une personne divorcée dont l'ancien conjoint est vivant."
       ],
-      "emphasis": null
+      "emphasis": null,
+      "staging": {
+        "subject": "object",
+        "action": "manipulates",
+        "framing": "close_up",
+        "trigger": "refuse",
+        "decor": "a dim vestry table with an old bible",
+        "decor_id": "vestry",
+        "object": "an old leather bible",
+        "target": "the vestry table"
+      }
     },
     {
       "text": "Le Premier ministre est clair : le gouvernement n'acceptera jamais ce mariage.",
@@ -190,7 +245,15 @@
       "claims": [
         "Le Premier ministre Stanley Baldwin fait savoir au roi que le gouvernement n'acceptera pas ce mariage."
       ],
-      "emphasis": "jamais"
+      "emphasis": "jamais",
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "medium",
+        "trigger": "clair",
+        "decor": "a heavy oak government office with a large desk",
+        "decor_id": "office"
+      }
     },
     {
       "text": "Le roi doit choisir. Wallis… ou le trône.",
@@ -204,7 +267,15 @@
         "light": "firelight from below"
       },
       "claims": [],
-      "emphasis": "trône"
+      "emphasis": "trône",
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "close_up",
+        "trigger": "choisir",
+        "decor": "a dark study lit by a single candle",
+        "decor_id": "dark-study"
+      }
     },
     {
       "text": "Le 10 décembre 1936, il signe son abdication.",
@@ -220,7 +291,15 @@
       "claims": [
         "Edward VIII signe l'acte d'abdication le 10 décembre 1936."
       ],
-      "emphasis": "abdication"
+      "emphasis": "abdication",
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "medium",
+        "trigger": "signe",
+        "decor": "a small writing desk in a paneled room",
+        "decor_id": "office"
+      }
     },
     {
       "text": "Le lendemain, à la radio, il dit ne pas pouvoir régner sans la femme qu'il aime.",
@@ -236,7 +315,15 @@
       "claims": [
         "Le 11 décembre 1936, dans un discours radiodiffusé, Edward déclare ne pas pouvoir assumer sa charge sans l'aide et le soutien de la femme qu'il aime."
       ],
-      "emphasis": null
+      "emphasis": null,
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "close_up",
+        "trigger": "radio",
+        "decor": "a 1930s radio studio with a big microphone",
+        "decor_id": "studio"
+      }
     },
     {
       "text": "Il n'aura régné que trois cent vingt-six jours.",
@@ -250,7 +337,16 @@
       "claims": [
         "Le règne d'Edward VIII a duré 326 jours."
       ],
-      "emphasis": null
+      "emphasis": null,
+      "staging": {
+        "subject": "scenery",
+        "action": "none",
+        "framing": "wide",
+        "trigger": "trois",
+        "decor": "an empty throne in a deserted gothic hall, dust in the light",
+        "decor_id": "throne-hall",
+        "ambience": "dust"
+      }
     },
     {
       "text": "Son frère devient roi. Et sa nièce de dix ans, Élisabeth, héritière du trône.",
@@ -267,7 +363,15 @@
         "Le frère d'Edward VIII devient roi sous le nom de George VI.",
         "La princesse Élisabeth, âgée de dix ans, devient l'héritière du trône."
       ],
-      "emphasis": "Élisabeth"
+      "emphasis": "Élisabeth",
+      "staging": {
+        "subject": "character",
+        "action": "arrives",
+        "framing": "medium",
+        "trigger": "héritière",
+        "decor": "a tall palace window and a quiet royal room",
+        "decor_id": "palace-room"
+      }
     },
     {
       "text": "Une plume posée par amour a offert le trône à Élisabeth II.",
@@ -281,7 +385,17 @@
       "claims": [
         "L'abdication d'Edward VIII a conduit sa nièce Élisabeth à devenir la reine Élisabeth II."
       ],
-      "emphasis": "Élisabeth II"
+      "emphasis": "Élisabeth II",
+      "staging": {
+        "subject": "object",
+        "action": "manipulates",
+        "framing": "close_up",
+        "trigger": "offert",
+        "decor": "the same quiet royal study, a desk with a white carnation",
+        "decor_id": "study",
+        "object": "a fountain pen",
+        "target": "the wooden desk"
+      }
     }
   ],
   "description": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.",

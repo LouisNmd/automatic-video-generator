@@ -13,6 +13,7 @@ from typing import Any
 
 from .config import Settings
 from .script_models import Script
+from .timeline import Timeline
 
 #: The page of the registry that every warning points to (GitHub renders the table; a row has no anchor).
 SOURCES_URL = "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
@@ -58,6 +59,21 @@ def script_warnings(script: Script) -> list[QualityWarning]:
     return found
 
 
+def staging_warnings(script: Script, timeline: Timeline) -> list[QualityWarning]:
+    """Trigger words of the 2D engine that fall too early or too late for their recipe (R16, hypothesis)."""
+    from .staging import plan_recipes, timing_problems  # lazy: staging → effects → motion_writer
+
+    recipes = plan_recipes([scene.staging for scene in script.scenes])
+    found: list[QualityWarning] = []
+    for index, (scene, recipe) in enumerate(zip(script.scenes, recipes, strict=True)):
+        timing = next((t for t in timeline.scenes if t.index == index), None)
+        if scene.staging is None or timing is None:
+            continue
+        problems = timing_problems(index, scene.staging, recipe, timing)
+        found += [QualityWarning("voice", "R16", problem, index) for problem in problems]
+    return found
+
+
 def collect(
     settings: Settings,
     script: Script | None,
@@ -67,6 +83,7 @@ def collect(
     effect_warnings: list[str],
     music_warning: str | None,
     review_outdated: bool = False,
+    timeline: Timeline | None = None,
 ) -> list[QualityWarning]:
     """Every warning of the run, in the order of the stepper. A check without its data gives nothing.
 
@@ -81,6 +98,8 @@ def collect(
             rule = _REVIEW_RULES.get(issue.kind, "R5")
             found.append(QualityWarning("script", rule, f"{issue.kind_label} : {issue.explanation}", issue.scene))
     found += [QualityWarning("voice", "R7", message) for message in reading_warnings]
+    if script is not None and timeline is not None:
+        found += staging_warnings(script, timeline)
     if hook_clip_warning:
         found.append(QualityWarning("clips", "R1", hook_clip_warning, 0))
     for message in effect_warnings:

@@ -29,6 +29,15 @@ Camera = Literal["static", "slow_push_in", "slow_pull_out", "slow_pan", "crash_z
 #: Gemini keeps up to 4 characters consistent from reference images.
 MAX_CAST = 4
 
+#: What the 2D engine (#178) needs to know about a scene, in closed lists: Claude *describes*, a fixed table
+#: (``staging.py``) deduces the recipe. Identifiers stay in English in the code, the app shows French labels.
+Subject = Literal["character", "group", "object", "scenery"]
+Action = Literal["moves", "arrives", "reacts", "manipulates", "cheers", "none"]
+Framing = Literal["close_up", "medium", "wide"]
+#: Rain is not offered on purpose: the engine has no rain yet (it is not prototyped, #180).
+Ambience = Literal["none", "snow", "dust", "smoke"]
+CastSize = Literal["adult", "child", "animal"]
+
 _YEAR = re.compile(r"\b(1[0-9]{3}|20[0-9]{2})\b")
 
 
@@ -38,6 +47,10 @@ class Character(BaseModel):
     id: str = Field(description="Identifiant court en minuscules, sans espace ni accent (ex : 'edward', 'pilote').")
     name: str = Field(description="Nom tel que la voix le dit (ex : 'Edward VIII', 'le pilote').")
     real_person: bool = Field(description="true si c'est une personne historique réelle.")
+    size: CastSize = Field(
+        default="adult",
+        description="adult, child (enfant : dessiné plus petit) ou animal. Sert à la mise en place des plans.",
+    )
     look: str = Field(
         description=(
             "En anglais : âge, silhouette, visage, coiffure, vêtements d'époque et UN détail signature "
@@ -92,6 +105,62 @@ class Shot(BaseModel):
         return data
 
 
+class Staging(BaseModel):
+    """How a scene is told to the 2D engine: closed lists and short words, never a style or a recipe.
+
+    The recipe (« plan type ») is *deduced* from ``subject``, ``action`` and ``framing`` by ``staging.candidates``;
+    it is never written in the script (a hand-made choice is a per-scene setting of the app).
+    """
+
+    subject: Subject = Field(
+        description=(
+            "Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, "
+            "montré en gros dans un geste), scenery (le décor seul, sans personnage)."
+        )
+    )
+    action: Action = Field(
+        description=(
+            "Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas "
+            "d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence)."
+        )
+    )
+    framing: Framing = Field(description="Taille à l'image : close_up (gros plan), medium (moyen), wide (large).")
+    trigger: str = Field(
+        description=(
+            "UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le "
+            "mot, l'objet est lâché sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, "
+            "c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), "
+            "mais ils peuvent être égaux."
+        )
+    )
+    decor: str = Field(
+        description=(
+            "En anglais : le lieu, sans aucun personnage ni objet manipulé (ex : 'a snowy village street at "
+            "night, lit windows, a wooden fence')."
+        )
+    )
+    decor_id: str = Field(
+        description=(
+            "Identifiant court du décor (minuscules, chiffres, - ou _). Un même lieu garde le même identifiant "
+            "dans toutes les scènes où il revient : le dessin n'est fait qu'une fois."
+        )
+    )
+    object: str = Field(
+        default="",
+        description="En anglais : l'objet du geste (ex : 'a sealed envelope'). Vide s'il n'y en a pas.",
+    )
+    target: str = Field(
+        default="",
+        description=(
+            "En anglais : où l'objet arrive (ex : 'the ballot box slot', 'the red cushion'). Vide s'il n'y en a pas."
+        ),
+    )
+    ambience: Ambience = Field(
+        default="none",
+        description="Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.",
+    )
+
+
 class Scene(BaseModel):
     text: str = Field(description="Texte lu par la voix-off pour cette scène, en français oral.")
     beat: Beat = Field(
@@ -106,6 +175,13 @@ class Scene(BaseModel):
             "Affirmations factuelles vérifiables faites dans cette scène (dates, noms, chiffres, événements), "
             "une par élément, reformulées de façon autonome. Liste vide si la scène n'affirme aucun fait."
         )
+    )
+    #: What the 2D engine needs (#178). Optional: scripts written before it load without it and keep their path.
+    staging: Staging | None = Field(
+        default=None,
+        description=(
+            "Description de la scène pour le moteur d'animation 2D, avec des mots d'une liste fermée. Obligatoire."
+        ),
     )
     #: Prompt of the key frame written by the user in the app; replaces the one built from the shot.
     #: Hidden from the schema given to Claude: a script is never generated with it.
@@ -288,6 +364,7 @@ def validate_script(
             problems.append(f"scène {i} : shot.frame vide")
         if require_motion:
             problems += motion_problems(i, scene, script)
+            problems += staging_problems(i, scene)
         unknown = [c for c in scene.shot.characters if c not in {member.id for member in script.cast}]
         if unknown:
             problems.append(f"scène {i} : personnages absents de cast : {', '.join(unknown)}")
@@ -309,6 +386,33 @@ def validate_script(
             problems.append(f"le hook (première phrase) fait {hook_words} mots, maximum {project.max_hook_words}")
         if _YEAR.search(hook):
             problems.append("le hook ne doit pas commencer par une date : ouvre sur l'image la plus étrange")
+    return problems
+
+
+def staging_problems(index: int, scene: Scene) -> list[str]:
+    """The description of the scene for the 2D engine: complete, and consistent (for a script written by Claude)."""
+    from .effects import trigger_problem  # lazy: effects → motion_writer → this module
+
+    staging = scene.staging
+    if staging is None:
+        return [f"scène {index} : staging absent (sujet, action, cadrage, mot déclencheur, décor)"]
+    problems: list[str] = []
+    problem = trigger_problem(scene.text, staging.trigger)
+    if problem:
+        problems.append(f"scène {index} : staging.trigger : {problem}")
+    if not staging.decor.strip():
+        problems.append(f"scène {index} : staging.decor vide (le lieu, sans personnage)")
+    if not re.fullmatch(r"[a-z0-9_-]+", staging.decor_id):
+        problems.append(
+            f"scène {index} : staging.decor_id « {staging.decor_id} » invalide (minuscules, chiffres, - ou _)"
+        )
+    wants_object = staging.subject == "object" or staging.action == "manipulates"
+    if wants_object and not staging.object.strip():
+        problems.append(f"scène {index} : staging.object vide alors que la scène montre ou manipule un objet")
+    if staging.subject == "object" and not staging.target.strip():
+        problems.append(f"scène {index} : staging.target vide : un geste sur un objet dit où l'objet arrive")
+    if staging.subject == "scenery" and scene.shot.characters:
+        problems.append(f"scène {index} : staging.subject « scenery » mais shot.characters n'est pas vide")
     return problems
 
 

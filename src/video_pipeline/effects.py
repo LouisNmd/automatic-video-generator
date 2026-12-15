@@ -104,6 +104,22 @@ def emphasis_problem(text: str, emphasis: str) -> str | None:
     return None
 
 
+def trigger_problem(text: str, trigger: str) -> str | None:
+    """Why ``trigger`` cannot be the trigger word of a scene reading ``text`` (French), or None when it can.
+
+    Same comparison as the key word (accents, case and punctuation do not count), but exactly one word.
+    """
+    wanted = emphasis_words(trigger)
+    if not wanted:
+        return "mot déclencheur vide : choisis un mot du texte de la scène"
+    if len(wanted) > 1:
+        return f"le mot déclencheur fait {len(wanted)} mots, un seul est attendu"
+    spoken = [normalize(word) for word in text.split()]
+    if wanted[0] not in spoken:
+        return f"le mot déclencheur « {trigger.strip()} » n'est pas dans le texte de la scène"
+    return None
+
+
 @dataclass
 class SceneEffects:
     """What one scene gets: the frame (from its start) of the key-word impact, and whether it opens with a flash."""
