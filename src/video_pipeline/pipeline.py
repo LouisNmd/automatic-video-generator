@@ -467,6 +467,27 @@ class Pipeline:
             events.step("review", "done", detail=detail)
             return record.model_dump()
 
+    def hook(self, run_dir: Path) -> dict[str, Any]:
+        """Find the hooks of a run (candidates, filters, judges, ranking) and write ``hook.json`` (#188).
+
+        The script is never touched. A failure of the engine is a warning with ``ok: False``, not an error: it never
+        blocks anything else.
+        """
+        from .hook_engine import HookError, run_hook
+
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "hook"):
+            events.step("hook", "started")
+            try:
+                result = run_hook(run_dir, self.settings)
+            except HookError as e:
+                logger.warning(f"Accroche : {e} Le script n'a pas été modifié.")
+                events.step("hook", "failed", error=str(e))
+                return {"ok": False, "warning": str(e)}
+            detail = "sujet faible" if result.weak_subject else f"{len(result.finalists)} finaliste(s)"
+            events.step("hook", "done", detail=detail)
+            return {"ok": True, **result.model_dump()}
+
     def validate(self, run_dir: Path, stage: str, accept_factcheck: bool = False) -> list[validation.StageState]:
         """Mark ``stage`` as validated by the person (see :mod:`.validation`), under the run lock."""
         run_dir = run_dir.resolve()

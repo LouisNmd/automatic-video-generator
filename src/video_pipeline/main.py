@@ -10,7 +10,7 @@ from typing import Any
 
 from loguru import logger
 
-from . import events
+from . import costs, events
 from .config import Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
@@ -157,6 +157,12 @@ def build_parser() -> argparse.ArgumentParser:
     rev = sub.add_parser("review", help="Relire le script comme un spectateur qui découvre l'histoire (~0,02 $)")
     rev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
+    hk = sub.add_parser(
+        "hook", help="Chercher et classer des accroches (écrit hook.json, ne modifie pas le script ; ~0,30 $ au plus)"
+    )
+    hk.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    hk.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
+
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
@@ -246,6 +252,8 @@ def main(argv: list[str] | None = None) -> None:
                 f"Moteur 2D : NumPy {result['numpy']}, OpenCV {result['opencv']} — {result['frames']} images "
                 f"en {result['size']} : {result['seconds']} s, mémoire maximale {result['peak_memory_mb']} Mo"
             )
+        elif args.command == "hook":
+            _print_hook(result)
         elif args.command == "validate":
             for view in result["stages"]:
                 note = f" — {view['stale_reason']}" if view.get("stale_reason") else ""
@@ -253,6 +261,21 @@ def main(argv: list[str] | None = None) -> None:
     except Exception as e:
         logger.opt(exception=settings.log_level.upper() == "DEBUG").error(f"Échec : {e}")
         sys.exit(1)
+
+
+def _print_hook(result: dict[str, Any]) -> None:
+    """The finalists (and the reason when none), in French: the details are in ``hook.json``."""
+    if not result.get("ok"):
+        print(f"Accroche non cherchée : {result.get('warning', '')}")
+        return
+    entries = {e["id"]: e for e in result["entries"]}
+    if result["weak_subject"]:
+        print(f"Sujet faible pour l'accroche : {result['reason']}")
+    for rank, entry_id in enumerate(result["finalists"], start=1):
+        entry = entries[entry_id]
+        print(f"  {rank}. {entry['text']}  [{entry['family']}]")
+    refused = sum(1 for e in entries.values() if e["status"] == "refused")
+    print(f"{len(entries)} candidates, {refused} refusées (raisons dans hook.json).")
 
 
 def run_command(
@@ -299,6 +322,12 @@ def run_command(
         return {"stages": [view.model_dump() for view in states]}
     if args.command == "review":
         return pipeline.review(args.run_dir)
+    if args.command == "hook":
+        estimate = costs.estimate_hook(settings)
+        logger.info(f"Accroche : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
+        if args.plan:
+            return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
+        return pipeline.hook(args.run_dir)
     if args.command == "regenerate":
         if args.step == "motion":
             if args.model:

@@ -48,8 +48,8 @@ Honnêteté de l'accroche et du titre :
 
 Rythme :
 ;; [R8] [hypothèse] scènes de 3 à 5 s, vidéo de 35 à 50 s, relances toutes les 3 ou 4 scènes : aucune étude trouvée
-- Le hook est une phrase de 12 mots maximum
-;; [R1] 12 mots = les 3 premières secondes à la vitesse de la voix, sans date, sans salutation ni introduction (« Aujourd'hui, on va parler de… »).
+- Le hook est une phrase de 9 mots maximum
+;; [R1] 9 mots = les 3 premières secondes à la vitesse de la voix, sans date, sans salutation ni introduction (« Aujourd'hui, on va parler de… »).
 - Chaque scène dure 3 à 5 secondes : une phrase courte, deux au maximum, 18 mots maximum. Un nouveau plan à chaque scène : le montage doit couper souvent.
 - Phrases courtes, verbes d'action, au présent de narration (« Six hommes arrivent à cheval. »). Pas de subordonnées qui s'allongent, pas de remplissage, pas de redite inutile d'une scène à l'autre (rappeler un nom ou un lien de cause n'est pas une redite).
 - Chaque scène apporte une information ou un rebondissement nouveau, relié à la précédente, avec une tension qui monte jusqu'à la chute. Pas de conclusion qui traîne ni d'appel à s'abonner.
