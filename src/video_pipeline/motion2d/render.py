@@ -25,6 +25,7 @@ from .. import run_state as rs
 from ..layers.analysis import load_bgr
 from ..layers.generator import LayerGenerator, load_marks
 from ..layers.models import LayersIndex, Marks
+from ..scene2d_choices import choice_of
 from ..script_models import Scene
 from ..staging import trigger_instant
 from ..visuals import load_script
@@ -78,6 +79,8 @@ def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | 
     scene = index.scenes.get(str(number))
     if scene is None or scene.recipe not in RECIPES or not scene.layers:
         return None
+    if choice_of(layers_dir.parent, number).mode in ("still", "clip"):
+        return None  # the user took this scene away from the engine: the classic path draws it
     for layer_id in scene.layers:
         entry = index.layers.get(layer_id)
         if entry is None or entry.refused or not (layers_dir / entry.file).exists():
@@ -115,7 +118,8 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         raise ValueError(f"La scène {number} n'a pas de mise en scène (staging) : refaites le script.")
     images, marks, hashes = _roles(index, ids, visuals / "layers")
     timing = inputs.timeline.scenes[number]
-    instant = trigger_instant(timing, staging.trigger)
+    chosen = choice_of(visuals, number)
+    instant = trigger_instant(timing, chosen.trigger or staging.trigger)
     cast = {c.id: c for c in script.cast}
     first = next((cast[c] for c in scene.shot.characters if c in cast), None)
     setup = SceneInputs(

@@ -324,7 +324,11 @@ def plan_run(
 
 
 def plan_layers(
-    run_dir: Path, settings: Settings, scenes: list[int] | None = None, redraw: list[str] | None = None
+    run_dir: Path,
+    settings: Settings,
+    scenes: list[int] | None = None,
+    redraw: list[str] | None = None,
+    override: dict[int, str] | None = None,
 ) -> Plan:
     """What ``video-gen layers`` would draw (layered drawings of the 2D engine) and its cost, calling nothing.
 
@@ -338,7 +342,7 @@ def plan_layers(
     if not isinstance(raw, dict):
         raise ValueError("Pas de script dans ce run : lancez d'abord video-gen generate")
     found = LayerGenerator(settings).plan(
-        raw, run_dir / rs.VISUALS_DIR, set(scenes) if scenes else None, set(redraw) if redraw else None
+        raw, run_dir / rs.VISUALS_DIR, set(scenes) if scenes else None, set(redraw) if redraw else None, override
     )
     low = costs.estimate_images(settings, len(found.new))
     high = costs.estimate_images(settings, len(found.new) + found.extra)

@@ -1,0 +1,66 @@
+"""What Louis chose for a scene of the 2D engine (#181): its mode, its plan type, its trigger word.
+
+Stored **outside the script**, like the per-scene settings of #161, in ``visuals/layers/choices.json``. A scene
+without an entry follows the engine: the recipe of the fixed table (``staging.plan_recipes``), the trigger word of
+the script, the 2D engine when the script has a description. Pure data: no NumPy, no network, nothing is paid here.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError
+
+__all__ = ["CHOICES", "Choices", "SceneChoice", "choice_of", "load_choices", "save_choices"]
+
+CHOICES = "choices.json"
+Mode = Literal["2d", "clip", "still"]
+
+
+class SceneChoice(BaseModel):
+    """One scene's choices; ``None`` = « follow the engine »."""
+
+    #: ``2d`` the engine draws it, ``clip`` a paid AI clip (chosen, never started by itself), ``still`` a fixed image.
+    mode: Mode | None = None
+    #: A plan type of ``staging.Recipe``; ``None`` = the choice of the table.
+    recipe: str | None = None
+    #: A word of the scene's text; ``None`` = the trigger word of the script.
+    trigger: str | None = None
+
+    @property
+    def empty(self) -> bool:
+        return self.mode is None and self.recipe is None and self.trigger is None
+
+
+class Choices(BaseModel):
+    scenes: dict[str, SceneChoice] = Field(default_factory=dict)
+
+
+def _path(visuals_dir: Path) -> Path:
+    return visuals_dir / "layers" / CHOICES
+
+
+def load_choices(visuals_dir: Path) -> Choices:
+    """The choices of a run; a missing or broken file means « no choice » (the engine's own rules)."""
+    path = _path(visuals_dir)
+    try:
+        return Choices.model_validate(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, ValidationError):
+        return Choices()
+
+
+def save_choices(visuals_dir: Path, choices: Choices) -> None:
+    """Write atomically; empty entries are dropped so that « follow the engine » leaves no trace."""
+    kept = Choices(scenes={k: v for k, v in sorted(choices.scenes.items(), key=lambda kv: int(kv[0])) if not v.empty})
+    path = _path(visuals_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(kept.model_dump_json(indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def choice_of(visuals_dir: Path, index: int) -> SceneChoice:
+    return load_choices(visuals_dir).scenes.get(str(index), SceneChoice())

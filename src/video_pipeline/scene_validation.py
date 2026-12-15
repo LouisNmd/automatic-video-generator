@@ -77,6 +77,8 @@ class _Facts(BaseModel):
     #: Model and seconds chosen for a scene (#161).
     scene_models: dict[str, str] = {}
     scene_durations: dict[str, int] = {}
+    #: The 2D engine choices of a scene (mode, plan type, trigger word), in their stored form (#181).
+    engine: dict[int, str] = {}
 
 
 def _cache_redo(run_dir: Path, settings: Settings, raw: dict[str, Any], index: Any) -> tuple[set[int], set[int]]:
@@ -129,6 +131,11 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
         facts.images[i] = sha256(frame) if frame is not None else None
         found = clip_file(run_dir / rs.CLIPS_DIR, i)
         facts.clip_files[i] = sha256(found) if found is not None else None
+    from .scene2d_choices import load_choices
+
+    for key, choice in load_choices(visuals).scenes.items():
+        if key.isdigit():
+            facts.engine[int(key)] = choice.model_dump_json()
     facts.image_redo, facts.clip_redo = _cache_redo(run_dir, settings, raw, index)
     options = AssemblyOptions.load(run_dir)
     facts.flash = set(options.flash_scenes)
@@ -149,7 +156,9 @@ def _length(facts: _Facts, settings: Settings, i: int) -> int | None:
 
 def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | None]:
     image = facts.images.get(i)
-    image_fp = _digest("image", image) if image else None
+    engine = facts.engine.get(i)
+    # An old run, or a scene that follows the engine, keeps the fingerprint it always had.
+    image_fp = (_digest("image", image, engine) if engine else _digest("image", image)) if image else None
     animated = facts.clips_enabled and i in facts.selected
     clip = facts.clip_files.get(i)
     animation_fp = _digest("animation", clip, _length(facts, settings, i)) if animated and clip else None

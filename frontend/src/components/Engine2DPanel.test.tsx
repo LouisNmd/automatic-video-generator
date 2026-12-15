@@ -1,0 +1,173 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ConfirmProvider } from "./Confirm";
+import { Engine2DPanel, MarkBoard, sceneList } from "./Engine2DPanel";
+
+const layer = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  kind: "decor",
+  status: "accepted",
+  reasons: [],
+  file: `visuals/layers/${id}.png`,
+  version: "1",
+  scenes: [1],
+  reused_in: [],
+  counted_at: 1,
+  partner: null,
+  marks: [],
+  to_check: [],
+  ...extra,
+});
+
+const option = (recipe: string, label: string, extra: Record<string, unknown> = {}) => ({
+  recipe,
+  label,
+  current: false,
+  automatic: false,
+  playable: true,
+  why_not: null,
+  new_drawings: 0,
+  usd_high: 0,
+  ...extra,
+});
+
+let view: Record<string, unknown>;
+let calls: { url: string; method: string; body: Record<string, unknown> }[];
+
+beforeEach(() => {
+  calls = [];
+  view = {
+    available: true,
+    mode: "2d",
+    mode_automatic: "2d",
+    recipe: "closeup",
+    recipe_automatic: "closeup",
+    recipe_manual: false,
+    reason: "le personnage parle : gros plan sur son visage",
+    options: [option("closeup", "Gros plan", { current: true, automatic: true }), option("entrance", "Entrée", { new_drawings: 2, usd_high: 0.27 })],
+    trigger: null,
+    trigger_automatic: null,
+    trigger_manual: false,
+    words: [
+      { index: 0, text: "Il" },
+      { index: 1, text: "frappe" },
+    ],
+    layers: [layer("decor:study", { scenes: [1, 4, 8], reused_in: [4, 8], counted_at: 1 })],
+    to_check: [],
+    threshold: 0.4,
+  };
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    calls.push({ url: String(url), method, body });
+    if (method === "PUT" && String(url).endsWith("/engine2d")) {
+      if (body.recipe === "entrance" && !body.confirmed) {
+        return new Response(JSON.stringify({ detail: "Action payante", plan: { action: "layers", items: [], scenes: [], usd_low: 0.13, usd_high: 0.27, notes: [], warnings: [], paid: true } }), { status: 409 });
+      }
+      view = { ...view, ...(body.trigger !== undefined ? { trigger: body.trigger, trigger_manual: body.trigger !== null } : {}), ...(body.recipe ? { recipe: body.recipe, recipe_manual: true } : {}) };
+      return new Response(JSON.stringify({ view, job: null }), { status: 200 });
+    }
+    if (method === "PUT" || method === "POST") return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify(view), { status: 200 });
+  }) as typeof fetch;
+});
+
+afterEach(() => cleanup());
+
+const panel = () =>
+  render(
+    <ConfirmProvider>
+      <Engine2DPanel run="r1" index={1} busy={false} reload={() => undefined} onError={() => undefined} onJob={() => undefined} />
+    </ConfirmProvider>,
+  );
+
+test("the plan type is shown with its reason and the cost of the drawings it would need", async () => {
+  panel();
+  expect(await screen.findByText(/gros plan sur son visage/)).toBeTruthy();
+  expect(screen.getByRole("option", { name: /Entrée · 2 dessins à faire/ })).toBeTruthy();
+  expect(screen.queryByText("Revenir au choix automatique")).toBeNull();
+});
+
+test("a plan type that needs drawings asks for confirmation with the cost, then is applied", async () => {
+  panel();
+  await screen.findByText(/gros plan/);
+  await userEvent.selectOptions(screen.getByLabelText("Plan type de la scène 2"), "entrance");
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.body.confirmed === true && c.body.recipe === "entrance")).toBe(true));
+  expect(await screen.findByText("Revenir au choix automatique")).toBeTruthy();
+});
+
+test("a word of the text is clicked to become the trigger word", async () => {
+  panel();
+  const word = await screen.findByRole("button", { name: "frappe" });
+  expect(word.getAttribute("aria-pressed")).toBe("false");
+  await userEvent.click(word);
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.body.trigger === "frappe")).toBe(true));
+  await waitFor(() => expect(screen.getByRole("button", { name: "frappe" }).getAttribute("aria-pressed")).toBe("true"));
+});
+
+test("a reused drawing says where it is used before being redrawn", async () => {
+  panel();
+  await screen.findByText(/gros plan/);
+  await userEvent.click(screen.getByText(/Dessins de la scène/));
+  expect(screen.getByText(/Utilisé par les scènes 2, 5 et 9/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Redessiner decor:study" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("utilisé par les scènes 2, 5 et 9");
+});
+
+test("a mark under the threshold shows « à vérifier » and asks to click the named element", async () => {
+  view = {
+    ...view,
+    layers: [layer("decor:study", { scenes: [1], marks: [{ name: "slot", label: "la fente de l'urne", x: 0.5, y: 0.5, confidence: 0.2, source: "computed", trusted: false }] })],
+    to_check: [["decor:study", "slot", "Clique sur la fente de l'urne"]],
+  };
+  panel();
+  expect(await screen.findByText("à vérifier")).toBeTruthy();
+  expect(screen.getByText("Clique sur la fente de l'urne")).toBeTruthy();
+  const board = screen.getByTestId("marks-decor:study");
+  board.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
+  fireEvent.click(screen.getByAltText("Dessin decor:study"), { clientX: 50, clientY: 25 });
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/layers/marks") && c.method === "PUT")).toBe(true));
+  const put = calls.find((c) => c.url.endsWith("/layers/marks"))!;
+  expect(put.body).toMatchObject({ layer: "decor:study", name: "slot", x: 0.25, y: 0.25 });
+});
+
+test("a mark is moved with the mouse and with the arrow keys, coordinates relative to the drawing", async () => {
+  const moves: [string, number, number][] = [];
+  const l = layer("face:a", { marks: [{ name: "eye", label: "l'œil", x: 0.4, y: 0.4, confidence: 0.9, source: "computed", trusted: true }] });
+  render(<MarkBoard layer={l as never} url="/x.png" onMove={(n, x, y) => moves.push([n, x, y])} />);
+  const board = screen.getByTestId("marks-face:a");
+  board.getBoundingClientRect = () => ({ left: 10, top: 10, width: 100, height: 100, right: 110, bottom: 110, x: 10, y: 10, toJSON: () => ({}) });
+  const dot = screen.getByRole("button", { name: "Repère l'œil" });
+  fireEvent.pointerDown(dot);
+  fireEvent.pointerUp(board, { clientX: 60, clientY: 35 });
+  expect(moves[0]).toEqual(["eye", 0.5, 0.25]);
+  fireEvent.keyDown(dot, { key: "ArrowRight" });
+  expect(moves[1][0]).toBe("eye");
+  expect(moves[1][1]).toBeCloseTo(0.51, 5);
+  fireEvent.keyDown(dot, { key: "ArrowUp", shiftKey: true });
+  expect(moves[2][2]).toBeCloseTo(0.2, 5);
+  fireEvent.pointerDown(dot);
+  fireEvent.pointerUp(board, { clientX: 900, clientY: -50 });
+  expect(moves[3].slice(1)).toEqual([1, 0]);
+});
+
+test("a hand-placed mark is named as such", () => {
+  const l = layer("face:a", { marks: [{ name: "eye", label: "l'œil", x: 0.4, y: 0.4, confidence: 1, source: "click", trusted: true }] });
+  render(<MarkBoard layer={l as never} url={null} onMove={() => undefined} />);
+  expect(screen.getByRole("button", { name: "Repère l'œil (à la main)" })).toBeTruthy();
+});
+
+test("a run without a staging keeps the old screen", async () => {
+  view = { available: false };
+  const { container } = panel();
+  await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+  expect(container.textContent).toBe("");
+});
+
+test("scene numbers are written in French", () => {
+  expect(sceneList([1, 4, 8])).toBe("2, 5 et 9");
+  expect(sceneList([2])).toBe("3");
+});

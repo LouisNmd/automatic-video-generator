@@ -79,7 +79,7 @@ from ..validation import (
     stage_states,
     validate_stage,
 )
-from . import balances_api, editing, stats_api, store
+from . import balances_api, editing, engine2d_api, stats_api, store
 from . import keys as keystore
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
 from .health import Check, installation_report
@@ -1183,6 +1183,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _run(run)
         _busy(run, run_dir)
         return run_dir
+
+    engine2d_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
 
     @app.post("/api/runs/{run}/script/check", response_model=editing.ScriptCheck)
     def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:

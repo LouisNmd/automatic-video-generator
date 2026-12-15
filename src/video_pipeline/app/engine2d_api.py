@@ -1,0 +1,537 @@
+"""The 2D engine in the app (#181): per-scene mode, plan type and trigger word, marks, drawings.
+
+The front shows, the server computes. Nothing here draws or pays by itself: what costs money answers 409 with its
+plan until the request says ``confirmed``. Every write takes ``run.lock`` and is atomic; a mark placed by the user
+(``source: click``) is never overwritten by a calculation, only by « Recalculer »; coordinates are relative to the
+drawing and checked (0 to 1). Nothing is served outside the run folder.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
+
+import cv2
+import numpy as np
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from .. import run_state as rs
+from ..clips import ClipGenerator
+from ..config import Settings
+from ..effects import trigger_problem
+from ..layers.analysis import save_png
+from ..layers.generator import LAYERS_DIR, LayerGenerator, _write_atomic, load_marks, marks_path
+from ..layers.models import CONFIDENCE_THRESHOLD, LayerEntry, Mark, Marks
+from ..planning import Plan, plan_layers
+from ..run_lock import RunLockedError, run_lock
+from ..scene2d_choices import SceneChoice, load_choices, save_choices
+from ..script_models import Script
+from ..staging import RECIPE_LABELS, plan_recipes, reason
+from ..visuals import load_script
+from ..visuals.images import sha256
+from . import editing
+from .jobs import JobView
+
+__all__ = ["register"]
+
+#: What the user is asked to click, in French, by mark name (« Clique sur … »).
+MARK_LABELS: dict[str, str] = {
+    "ground": "le sol sous les pieds",
+    "crotch": "l'entrejambe (là où les jambes se séparent)",
+    "hip": "la hanche",
+    "knee": "le genou",
+    "ankle": "la cheville",
+    "accessory_tip": "le bout de la canne",
+    "accessory_top": "la poignée de la canne",
+    "hand_near": "la main du premier plan",
+    "hand_far": "la main de l'arrière-plan",
+    "eye_left": "l'œil gauche",
+    "eye_right": "l'œil droit",
+    "neck": "la base du cou",
+    "ear_left": "l'oreille gauche",
+    "ear_right": "l'oreille droite",
+    "head": "le centre de la tête",
+    "tail": "le bout de la queue",
+    "thumb": "le pouce",
+    "object_in_hand": "l'objet tenu dans la main",
+    "object_base": "le bas de l'objet tenu",
+    "target_center": "le centre de l'endroit où l'objet arrive",
+    "target_base": "le bas de l'endroit où l'objet arrive",
+    "top": "le haut de la tête",
+}
+MODES = ("2d", "clip", "still")
+
+
+class MarkView(BaseModel):
+    name: str
+    label: str
+    x: float
+    y: float
+    confidence: float
+    #: ``computed`` or ``click`` (« à la main »).
+    source: str
+    trusted: bool
+
+
+class LayerView(BaseModel):
+    id: str
+    kind: str
+    #: ``accepted``, ``refused``, ``manual`` (dropped by the user) or ``missing``.
+    status: str
+    reasons: list[str] = Field(default_factory=list)
+    #: Path under the run folder, with a version for the cache (``files/<path>?v=<version>``).
+    file: str | None = None
+    version: str | None = None
+    #: Scenes (from 0) that use this drawing, the one that made it first, and the other drawing of its pair.
+    scenes: list[int] = Field(default_factory=list)
+    reused_in: list[int] = Field(default_factory=list)
+    counted_at: int | None = None
+    partner: str | None = None
+    marks: list[MarkView] = Field(default_factory=list)
+    #: Marks under the confidence threshold: the app asks to click them, one at a time.
+    to_check: list[str] = Field(default_factory=list)
+
+
+class RecipeOption(BaseModel):
+    recipe: str
+    label: str
+    current: bool = False
+    #: The choice of the fixed table (the « automatic » one).
+    automatic: bool = False
+    playable: bool = True
+    why_not: str | None = None
+    #: Drawings this plan type still needs (to draw, paid) and what they would cost at most.
+    new_drawings: int = 0
+    usd_high: float = 0.0
+
+
+class Word(BaseModel):
+    index: int
+    text: str
+
+
+class Engine2DView(BaseModel):
+    #: False for a run whose script has no description of the scene (nothing to show: the old screen is kept).
+    available: bool
+    mode: str = "still"
+    mode_automatic: str = "still"
+    recipe: str | None = None
+    recipe_automatic: str | None = None
+    recipe_manual: bool = False
+    reason: str | None = None
+    options: list[RecipeOption] = Field(default_factory=list)
+    trigger: str | None = None
+    trigger_automatic: str | None = None
+    trigger_manual: bool = False
+    words: list[Word] = Field(default_factory=list)
+    layers: list[LayerView] = Field(default_factory=list)
+    #: ``[layer id, mark name, French label]`` of every mark that needs a click.
+    to_check: list[tuple[str, str, str]] = Field(default_factory=list)
+    threshold: float = CONFIDENCE_THRESHOLD
+
+
+class EngineChoice(BaseModel):
+    """What to change. A key left out is unchanged; ``null`` goes back to the engine's own choice."""
+
+    mode: Literal["2d", "clip", "still"] | None = None
+    recipe: str | None = None
+    trigger: str | None = None
+    confirmed: bool = False
+
+
+class EngineResult(BaseModel):
+    view: Engine2DView
+    #: The free drawing task started by a new plan type (composing the still, and drawing if confirmed).
+    job: JobView | None = None
+
+
+class MarkMove(BaseModel):
+    layer: str
+    name: str
+    x: float
+    y: float
+
+
+class LayerRef(BaseModel):
+    layer: str
+
+
+class RedrawRequest(BaseModel):
+    layers: list[str] = Field(min_length=1)
+    confirmed: bool = False
+
+
+class DrawRequest(BaseModel):
+    scenes: list[int] | None = None
+    confirmed: bool = False
+
+
+def _script(run_dir: Path) -> tuple[dict[str, Any], Script]:
+    raw = editing.read_script(run_dir)
+    try:
+        return raw, load_script(raw)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+def _urls(run_dir: Path, entry: LayerEntry) -> tuple[str | None, str | None]:
+    path = run_dir / rs.VISUALS_DIR / LAYERS_DIR / entry.file
+    if not path.is_file():
+        return None, None
+    return f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}", sha256(path)[:12]
+
+
+def _partner(layer_id: str, entries: dict[str, LayerEntry]) -> str | None:
+    """The drawing a pair must be redrawn with (the two must match)."""
+    entry = entries[layer_id]
+    if entry.kind in ("face_closed", "hand_open") or layer_id.endswith((":closed", ":open")):
+        base = layer_id.rsplit(":", 1)[0]
+        return base if base in entries else None
+    if entry.kind == "face":
+        other = f"{layer_id}:closed"
+    elif entry.kind == "hand_held":
+        other = f"{layer_id}:open"
+    else:
+        return None
+    return other if other in entries else None
+
+
+def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) -> LayerView:
+    entry = entries[layer_id]
+    file, version = _urls(run_dir, entry)
+    status = (
+        "missing"
+        if file is None
+        else "refused"
+        if entry.refused
+        else "manual"
+        if entry.origin == "manual"
+        else "accepted"
+    )
+    found = load_marks(run_dir / rs.VISUALS_DIR / LAYERS_DIR, entry) if file else None
+    marks = [
+        MarkView(
+            name=name,
+            label=MARK_LABELS.get(name, name),
+            x=m.x,
+            y=m.y,
+            confidence=m.confidence,
+            source=m.source,
+            trusted=m.trusted,
+        )
+        for name, m in sorted((found.points if found else {}).items())
+    ]
+    return LayerView(
+        id=layer_id,
+        kind=entry.kind,
+        status=status,
+        reasons=list(entry.refusals),
+        file=file,
+        version=version,
+        scenes=list(entry.scenes),
+        counted_at=min(entry.scenes) if entry.scenes else None,
+        partner=_partner(layer_id, entries),
+        marks=marks,
+        to_check=[m.name for m in marks if not m.trusted],
+    )
+
+
+def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
+    """Everything the 2D panel of a scene shows, computed without any network."""
+    raw, script = _script(run_dir)
+    if not 0 <= index < len(script.scenes):
+        raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {len(script.scenes)}).")
+    scene = script.scenes[index]
+    staging = scene.staging
+    if staging is None:
+        return Engine2DView(available=False)
+    visuals = run_dir / rs.VISUALS_DIR
+    choice = load_choices(visuals).scenes.get(str(index), SceneChoice())
+    automatic = plan_recipes([s.staging for s in script.scenes])[index]
+    generator = LayerGenerator(settings)
+    current = LayerGenerator.recipes(script, visuals)[index]
+    layers_index = LayerGenerator.load_index(visuals)
+    scene_layers = layers_index.scenes.get(str(index))
+    ids = scene_layers.layers if scene_layers else []
+    entries = layers_index.layers
+    views = [_layer_view(run_dir, i, entries) for i in ids if i in entries]
+    shared = {v.id: [s for s in v.scenes if s != index] for v in views}
+    for v in views:
+        v.reused_in = shared[v.id]
+    options: list[RecipeOption] = []
+    for recipe, label in RECIPE_LABELS.items():
+        option = RecipeOption(recipe=recipe, label=label, current=recipe == current, automatic=recipe == automatic)
+        found = generator.plan(raw, visuals, {index}, None, {index: recipe})
+        if index in found.unplayable:
+            option.playable, option.why_not = False, found.unplayable[index]
+        else:
+            option.new_drawings = len(found.new)
+            option.usd_high = plan_layers(run_dir, settings, [index], None, {index: recipe}).usd_high
+        options.append(option)
+    words = [Word(index=n, text=w) for n, w in enumerate(scene.text.split())]
+    default_mode = "2d" if staging is not None else "still"
+    return Engine2DView(
+        available=True,
+        mode=choice.mode or default_mode,
+        mode_automatic=default_mode,
+        recipe=current,
+        recipe_automatic=automatic,
+        recipe_manual=bool(choice.recipe),
+        reason=reason(staging, current) if current else None,
+        options=options,
+        trigger=choice.trigger or staging.trigger,
+        trigger_automatic=staging.trigger,
+        trigger_manual=bool(choice.trigger),
+        words=words,
+        layers=views,
+        to_check=[(v.id, name, MARK_LABELS.get(name, name)) for v in views for name in v.to_check],
+    )
+
+
+def _atomic_marks(layers_dir: Path, entry: LayerEntry, marks: Marks) -> None:
+    _write_atomic(marks_path(layers_dir, entry), marks.model_dump_json(indent=2))
+
+
+def move_mark(run_dir: Path, body: MarkMove) -> None:
+    """Store a mark placed by the user: marked « à la main », never recomputed over.
+
+    Raises:
+        HTTPException: 422 for coordinates outside 0 to 1 or an unknown drawing, 409 when the run is busy.
+    """
+    for value in (body.x, body.y):
+        if not (0.0 <= value <= 1.0) or value != value:
+            raise HTTPException(422, "Les coordonnées d'un repère sont comprises entre 0 et 1 (relatives au dessin).")
+    visuals = run_dir / rs.VISUALS_DIR
+    index = LayerGenerator.load_index(visuals)
+    entry = index.layers.get(body.layer)
+    if entry is None:
+        raise HTTPException(422, f"Dessin inconnu : {body.layer}")
+    if body.name not in MARK_LABELS:
+        raise HTTPException(422, f"Repère inconnu : {body.name}")
+    layers_dir = visuals / LAYERS_DIR
+    try:
+        with run_lock(run_dir, "marks"):
+            marks = load_marks(layers_dir, entry) or Marks()
+            marks.points[body.name] = Mark(x=round(body.x, 5), y=round(body.y, 5), confidence=1.0, source="click")
+            marks.confidence = round(
+                min(m.confidence if m.source == "computed" else 1.0 for m in marks.points.values()), 3
+            )
+            _atomic_marks(layers_dir, entry, marks)
+    except RunLockedError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
+    """Throw the clicked marks of a drawing away and compute them again (the only way a click is lost)."""
+    raw, _ = _script(run_dir)
+    visuals = run_dir / rs.VISUALS_DIR
+    generator = LayerGenerator(settings)
+    specs, _used, _bad = generator.specs(raw, None, visuals)
+    by_id = {s.id: s for s in specs}
+    index = LayerGenerator.load_index(visuals)
+    entry = index.layers.get(layer)
+    if entry is None or layer not in by_id:
+        raise HTTPException(422, f"Dessin inconnu : {layer}")
+    layers_dir = visuals / LAYERS_DIR
+    try:
+        with run_lock(run_dir, "marks"):
+            try:
+                fresh = generator._compute_marks(by_id[layer], by_id, layers_dir, index)
+            except Exception as e:  # an unreadable drawing: a French message, nothing is lost
+                raise HTTPException(422, f"Repères non calculés : {e}") from e
+            if fresh is None:
+                raise HTTPException(422, "Ce dessin n'a pas de repères.")
+            _atomic_marks(layers_dir, entry, fresh)
+    except RunLockedError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+def _set_selection(run_dir: Path, index: int, count: int, clip: bool) -> None:
+    """A scene joins or leaves the scenes chosen for a paid clip. Free: nothing starts, no clip is deleted."""
+    clips = run_dir / rs.CLIPS_DIR
+    selected = ClipGenerator.selection(clips) if clips.is_dir() else None
+    chosen = set(range(count)) if selected is None else set(selected)
+    if clip == (index in chosen) and (selected is not None or clip):
+        return
+    chosen = chosen | {index} if clip else chosen - {index}
+    clips.mkdir(exist_ok=True)
+    ClipGenerator.set_selection(clips, sorted(chosen), count)
+
+
+def register(
+    app: FastAPI,
+    run_path: Callable[[str], Path],
+    editable: Callable[[str], Path],
+    settings: Callable[[], Settings],
+    start: Callable[..., JobView],
+    needs_confirmation: Callable[[Plan], Any],
+) -> None:
+    """Add the 2D engine routes (``run_path`` reads, ``editable`` also refuses a busy run)."""
+
+    def _settings_of(run_dir: Path) -> Settings:
+        return rs.settings_of_run(run_dir, settings())
+
+    @app.get("/api/runs/{run}/scenes/{index}/engine2d", response_model=Engine2DView)
+    def engine_view(run: str, index: int) -> Engine2DView:
+        run_dir = run_path(run)
+        return build_view(run_dir, _settings_of(run_dir), index)
+
+    @app.put("/api/runs/{run}/scenes/{index}/engine2d", response_model=EngineResult)
+    def engine_set(run: str, index: int, body: EngineChoice) -> Any:
+        """Change the mode, the plan type or the trigger word of a scene. Only a plan type that needs new drawings
+        pays (409 with the plan until ``confirmed``); the other choices are free."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        raw, script = _script(run_dir)
+        if not 0 <= index < len(script.scenes):
+            raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {len(script.scenes)}).")
+        scene = script.scenes[index]
+        if scene.staging is None:
+            raise HTTPException(422, "Cette scène n'a pas de mise en scène (script d'avant le moteur 2D).")
+        fields = body.model_fields_set
+        visuals = run_dir / rs.VISUALS_DIR
+        asked: str | None = None
+        if "recipe" in fields and body.recipe is not None:
+            if body.recipe not in RECIPE_LABELS:
+                raise HTTPException(422, f"Plan type inconnu : {body.recipe}")
+            found = LayerGenerator(cfg).plan(raw, visuals, {index}, None, {index: body.recipe})
+            if index in found.unplayable:
+                raise HTTPException(422, found.unplayable[index])
+            asked = body.recipe
+            plan = plan_layers(run_dir, cfg, [index], None, {index: body.recipe})
+            if plan.paid and not body.confirmed:
+                plan.notes.append(f"Scène {index + 1} : {len(found.new)} dessin(s) à faire pour ce plan type.")
+                return needs_confirmation(plan)
+        if "trigger" in fields and body.trigger is not None:
+            problem = trigger_problem(scene.text, body.trigger)
+            if problem:
+                raise HTTPException(422, problem)
+        try:
+            with run_lock(run_dir, "engine2d"):
+                choices = load_choices(visuals)
+                choice = choices.scenes.get(str(index), SceneChoice())
+                if "mode" in fields:
+                    choice.mode = body.mode
+                if "recipe" in fields:
+                    choice.recipe = (
+                        None
+                        if asked is None or asked == plan_recipes([s.staging for s in script.scenes])[index]
+                        else asked
+                    )
+                if "trigger" in fields:
+                    choice.trigger = None if body.trigger in (None, scene.staging.trigger) else body.trigger
+                choices.scenes[str(index)] = choice
+                save_choices(visuals, choices)
+                if "mode" in fields:
+                    _set_selection(run_dir, index, len(script.scenes), body.mode == "clip")
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        job = None
+        if "recipe" in fields:
+            # Composing the still of the new plan type is free; the new drawings (confirmed) are drawn first.
+            job = start(
+                ["layers", str(run_dir), "--scene", str(index)], f"Calques de la scène {index + 1}", run, run_dir
+            )
+        return EngineResult(view=build_view(run_dir, cfg, index), job=job)
+
+    @app.put("/api/runs/{run}/layers/marks", response_model=None)
+    def mark_set(run: str, body: MarkMove) -> None:
+        move_mark(editable(run), body)
+
+    @app.post("/api/runs/{run}/layers/marks/recalculate", response_model=None)
+    def marks_recalculate(run: str, body: LayerRef) -> None:
+        run_dir = editable(run)
+        recalculate_marks(run_dir, _settings_of(run_dir), body.layer)
+
+    @app.get("/api/runs/{run}/layers", response_model=list[LayerView])
+    def layers_list(run: str) -> list[LayerView]:
+        run_dir = run_path(run)
+        visuals = run_dir / rs.VISUALS_DIR
+        found = LayerGenerator.load_index(visuals)
+        return [_layer_view(run_dir, i, found.layers) for i in sorted(found.layers)]
+
+    @app.post("/api/runs/{run}/layers/draw", response_model=JobView)
+    def layers_draw(run: str, body: DrawRequest) -> Any:
+        """Draw the missing drawings (paid, 409 with the plan until confirmed), then compose the stills."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        try:
+            plan = plan_layers(run_dir, cfg, body.scenes)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if plan.paid and not body.confirmed:
+            return needs_confirmation(plan)
+        args = ["layers", str(run_dir)]
+        for i in body.scenes or []:
+            args += ["--scene", str(i)]
+        return start(args, "Dessins en calques", run, run_dir)
+
+    @app.post("/api/runs/{run}/layers/redraw", response_model=JobView)
+    def layers_redraw(run: str, body: RedrawRequest) -> Any:
+        """Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a
+        drawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        found = LayerGenerator.load_index(run_dir / rs.VISUALS_DIR)
+        ids: list[str] = []
+        for layer in body.layers:
+            if layer not in found.layers:
+                raise HTTPException(422, f"Dessin inconnu : {layer}")
+            for each in (layer, _partner(layer, found.layers)):
+                if each and each not in ids:
+                    ids.append(each)
+        scenes = sorted({s for each in ids for s in found.layers[each].scenes})
+        try:
+            plan = plan_layers(run_dir, cfg, scenes, ids)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        for each in ids:
+            others = [s + 1 for s in found.layers[each].scenes]
+            if len(others) > 1:
+                plan.notes.append(f"{each} est utilisé par les scènes {', '.join(str(n) for n in others)}.")
+        if len(ids) > len(set(body.layers)):
+            plan.notes.append("Les deux dessins d'une paire sont refaits ensemble : ils doivent se correspondre.")
+        if plan.paid and not body.confirmed:
+            return needs_confirmation(plan)
+        args = ["layers", str(run_dir)]
+        for i in scenes:
+            args += ["--scene", str(i)]
+        for each in ids:
+            args += ["--redraw", each]
+        return start(args, "Redessiner des calques", run, run_dir)
+
+    @app.put("/api/runs/{run}/layers/image", response_model=LayerView)
+    async def layer_drop(run: str, layer: str, request: Request) -> LayerView:
+        """Drop an image in place of a drawing (free): it is kept as the user's and its marks are computed again."""
+        run_dir = editable(run)
+        data = await request.body()
+        try:
+            editing.image_suffix(data)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        decoded = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        if decoded is None:
+            raise HTTPException(422, "Cette image n'est pas lisible.")
+        cfg = _settings_of(run_dir)
+        raw, _ = _script(run_dir)
+        visuals = run_dir / rs.VISUALS_DIR
+        generator = LayerGenerator(cfg)
+        specs, _used, _bad = generator.specs(raw, None, visuals)
+        by_id = {s.id: s for s in specs}
+        if layer not in by_id:
+            raise HTTPException(422, f"Dessin inconnu : {layer}")
+        layers_dir = visuals / LAYERS_DIR
+        try:
+            with run_lock(run_dir, "layer-drop"):
+                layers_dir.mkdir(parents=True, exist_ok=True)
+                save_png(layers_dir / by_id[layer].file, np.asarray(decoded, dtype=np.uint8))
+                found = LayerGenerator.load_index(visuals)
+                generator._adopt(by_id[layer], layers_dir, found)
+                generator._marks_pass(by_id, layers_dir, found)
+                LayerGenerator.save_index(visuals, found)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        found = LayerGenerator.load_index(visuals)
+        return _layer_view(run_dir, layer, found.layers)

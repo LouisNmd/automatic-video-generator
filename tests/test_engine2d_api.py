@@ -1,0 +1,285 @@
+"""The 2D engine in the app (#181): mode, plan type and trigger word per scene, marks, drawings. No network."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytest.importorskip("cv2")
+
+import cv2
+import numpy as np
+from fastapi.testclient import TestClient
+
+from video_pipeline import run_state as rs
+from video_pipeline.app.server import AppContext
+from video_pipeline.clips import ClipGenerator
+from video_pipeline.config import Settings
+from video_pipeline.layers import analysis
+from video_pipeline.layers.generator import LayerGenerator, load_marks
+from video_pipeline.motion2d.render import is_2d
+from video_pipeline.scene2d_choices import load_choices
+
+from . import test_layers_drawings as d
+from .test_app_actions import app  # noqa: F401
+from .test_app_api import keychain, support  # noqa: F401
+from .test_layers import EXAMPLE, make, make_script
+
+
+def _drawn_run(workdir: Path, script: dict[str, Any] | None = None, draw: bool = True) -> Path:
+    run = workdir / "output" / "20261215_100000_test"
+    visuals = run / "visuals"
+    for character in EXAMPLE["cast"]:
+        analysis.save_png(visuals / "cast" / f"{character['id']}.png", d.standing())
+    rs.RunState(topic="Test").save(run)
+    script = script or make_script()
+    (run / rs.SCRIPT).write_text(json.dumps(script, ensure_ascii=False), encoding="utf-8")
+    if draw:
+        gen, ai = make()
+        ai.model = LayerGenerator(Settings()).ai.model  # the key holds the model: the app's own
+        gen.generate(script, visuals, None, False)
+    return run
+
+
+def _url(run: Path, index: int) -> str:
+    return f"/api/runs/{run.name}/scenes/{index}/engine2d"
+
+
+def test_the_panel_shows_the_plan_with_its_reason_the_words_and_the_drawings(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    view = http.get(_url(run, 0)).json()
+    assert view["available"] and view["mode"] == "2d" and view["recipe"] == "closeup"
+    assert "gros plan" in view["reason"] and view["recipe_manual"] is False
+    assert [w["text"] for w in view["words"]][:2] == ["Edward", "fixe"]
+    assert {o["recipe"] for o in view["options"]} == {
+        "crossing", "crowd", "entrance", "closeup", "gesture", "living_set", "presence"
+    }  # fmt: skip
+    assert next(o for o in view["options"] if o["current"])["recipe"] == "closeup"
+    kinds = {layer["kind"]: layer for layer in view["layers"]}
+    assert {"face", "face_closed", "decor"} <= set(kinds)
+    decor = kinds["decor"]
+    assert decor["status"] == "accepted" and decor["reused_in"] == [2, 6], "the study decor serves scenes 3 and 7"
+    assert decor["counted_at"] == 0 and decor["file"].startswith("visuals/layers/")
+    face = kinds["face"]
+    assert face["partner"] == "face:edward:closed" and any(m["name"] == "eye_left" for m in face["marks"])
+
+
+def test_an_old_script_without_a_description_keeps_the_old_screen(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    old = json.loads(json.dumps(EXAMPLE))
+    for scene in old["scenes"]:
+        scene.pop("staging", None)
+    run = _drawn_run(workdir, old, draw=False)
+    assert http.get(_url(run, 0)).json()["available"] is False
+    refused = http.put(_url(run, 0), json={"trigger": "x"})
+    assert refused.status_code == 422 and "mise en scène" in refused.json()["detail"]
+    assert http.get(_url(run, 99)).status_code == 422
+
+
+def test_the_trigger_word_is_free_stored_outside_the_script_and_asks_for_no_drawing(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    script_before = (run / rs.SCRIPT).read_text(encoding="utf-8")
+    bad = http.put(_url(run, 5), json={"trigger": "banane"})
+    assert bad.status_code == 422
+    ok = http.put(_url(run, 5), json={"trigger": "La"})
+    assert ok.status_code == 200 and ok.json()["job"] is None
+    assert ok.json()["view"]["trigger"] == "La" and ok.json()["view"]["trigger_manual"] is True
+    assert load_choices(run / "visuals").scenes["5"].trigger == "La"
+    assert (run / rs.SCRIPT).read_text(encoding="utf-8") == script_before, "the script is untouched"
+    gen, ai = make()
+    ai.model = LayerGenerator(Settings()).ai.model
+    assert gen.plan(json.loads(script_before), run / "visuals").new == [], "no drawing is asked again"
+    back = http.put(_url(run, 5), json={"trigger": None})
+    assert back.json()["view"]["trigger_manual"] is False
+    assert load_choices(run / "visuals").scenes == {}, "following the engine leaves no trace"
+    assert not ctx.jobs.running()
+
+
+def test_a_plan_type_that_needs_drawings_is_announced_with_its_cost_and_paid_only_once_confirmed(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    refused = http.put(_url(run, 6), json={"recipe": "entrance"})  # a character who arrives needs a new drawing
+    assert refused.status_code == 409
+    plan = refused.json()["plan"]
+    assert plan["paid"] and plan["usd_high"] > 0 and any("dessin" in i["label"] for i in plan["items"])
+    assert load_choices(run / "visuals").scenes == {}, "nothing is stored before the confirmation"
+    options = http.get(_url(run, 6)).json()["options"]
+    assert next(o for o in options if o["recipe"] == "entrance")["new_drawings"] >= 1
+    done = http.put(_url(run, 6), json={"recipe": "entrance", "confirmed": True})
+    assert done.status_code == 200 and done.json()["job"] is not None
+    assert load_choices(run / "visuals").scenes["6"].recipe == "entrance"
+    assert done.json()["view"]["recipe"] == "entrance" and done.json()["view"]["recipe_manual"] is True
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+def test_a_plan_type_with_all_its_drawings_is_free_and_automatic_can_come_back(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    free = http.put(_url(run, 6), json={"recipe": "living_set"})  # the decor is already drawn
+    assert free.status_code == 200, free.text
+    assert free.json()["view"]["recipe"] == "living_set"
+    for job in ctx.jobs.running():  # the free drawing pass is over
+        ctx.jobs.stop(job.id, grace=1)
+    assert http.put(_url(run, 6), json={"recipe": "nope"}).status_code == 422
+    auto = http.put(_url(run, 6), json={"recipe": None})
+    assert auto.json()["view"]["recipe"] == "presence" and auto.json()["view"]["recipe_manual"] is False
+    assert load_choices(run / "visuals").scenes == {}
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+def test_the_mode_never_deletes_a_clip_and_never_starts_one(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    clips = run / rs.CLIPS_DIR
+    clips.mkdir()
+    (clips / "scene_03.mp4").write_bytes(b"a clip that was paid")
+    ClipGenerator.set_selection(clips, [3], 7)
+    assert is_2d(run, 3, False)
+    still = http.put(_url(run, 3), json={"mode": "still"})
+    assert still.status_code == 200 and still.json()["view"]["mode"] == "still"
+    assert (clips / "scene_03.mp4").read_bytes() == b"a clip that was paid"
+    assert ClipGenerator.selection(clips) == []
+    assert not is_2d(run, 3, False), "a still scene is not drawn by the engine"
+    clip = http.put(_url(run, 3), json={"mode": "clip"})
+    assert clip.json()["view"]["mode"] == "clip" and ClipGenerator.selection(clips) == [3]
+    assert clip.json()["job"] is None and not ctx.jobs.running(), "choosing a clip never starts it"
+    again = http.put(_url(run, 3), json={"mode": "2d"})
+    assert again.json()["view"]["mode"] == "2d" and ClipGenerator.selection(clips) == []
+    assert is_2d(run, 3, False)
+    assert (clips / "scene_03.mp4").exists()
+
+
+def test_a_mark_outside_the_drawing_is_refused_and_a_hand_placed_mark_is_kept(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    layer = "face:edward"
+    url = f"/api/runs/{run.name}/layers/marks"
+    for x, y in ((1.5, 0.5), (-0.1, 0.5), (0.5, 2)):
+        assert http.put(url, json={"layer": layer, "name": "eye_left", "x": x, "y": y}).status_code == 422
+    assert http.put(url, json={"layer": "nope", "name": "eye_left", "x": 0.5, "y": 0.5}).status_code == 422
+    assert http.put(url, json={"layer": layer, "name": "banana", "x": 0.5, "y": 0.5}).status_code == 422
+    ok = http.put(url, json={"layer": layer, "name": "eye_left", "x": 0.31, "y": 0.62})
+    assert ok.status_code == 200, ok.text
+    index = LayerGenerator.load_index(run / "visuals")
+    marks = load_marks(run / "visuals" / "layers", index.layers[layer])
+    assert marks is not None
+    assert marks.points["eye_left"].source == "click" and marks.points["eye_left"].x == 0.31
+    # A new calculation (the drawings are unchanged, then changed) never overwrites it.
+    gen, ai = make()
+    ai.model = LayerGenerator(Settings()).ai.model
+    gen.generate(json.loads((run / rs.SCRIPT).read_text(encoding="utf-8")), run / "visuals", None, False)
+    analysis.save_png(run / "visuals" / "layers" / index.layers[layer].file, d.face(True, shift=4))
+    gen.generate(json.loads((run / rs.SCRIPT).read_text(encoding="utf-8")), run / "visuals", None, False)
+    kept = load_marks(run / "visuals" / "layers", LayerGenerator.load_index(run / "visuals").layers[layer])
+    assert kept is not None and kept.points["eye_left"].source == "click" and kept.points["eye_left"].x == 0.31
+    shown = next(m for m in http.get(_url(run, 0)).json()["layers"][0]["marks"] if m["name"] == "eye_left")
+    assert shown["source"] == "click" and shown["trusted"]
+    # « Recalculer » is the only way to lose a click.
+    again = http.post(f"{url}/recalculate", json={"layer": layer})
+    assert again.status_code == 200, again.text
+    fresh = load_marks(run / "visuals" / "layers", LayerGenerator.load_index(run / "visuals").layers[layer])
+    assert fresh is not None and fresh.points["eye_left"].source == "computed"
+
+
+def test_a_mark_under_the_threshold_is_listed_to_check_with_its_french_name(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    layers_dir = run / "visuals" / "layers"
+    index = LayerGenerator.load_index(run / "visuals")
+    entry = index.layers["face:edward"]
+    marks = load_marks(layers_dir, entry)
+    assert marks is not None
+    marks.points["neck"].confidence = 0.2
+    (layers_dir / (Path(entry.file).stem + ".marks.json")).write_text(marks.model_dump_json(), encoding="utf-8")
+    view = http.get(_url(run, 0)).json()
+    assert ["face:edward", "neck", "la base du cou"] in view["to_check"] and view["threshold"] == 0.4
+
+
+def test_redrawing_a_shared_drawing_warns_and_a_pair_is_redrawn_together(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    url = f"/api/runs/{run.name}/layers/redraw"
+    refused = http.post(url, json={"layers": ["decor:study"]})
+    assert refused.status_code == 409
+    notes = " ".join(refused.json()["plan"]["notes"])
+    assert "scènes 1, 3, 7" in notes
+    pair = http.post(url, json={"layers": ["face:edward:closed"]})
+    assert pair.status_code == 409
+    assert "paire" in " ".join(pair.json()["plan"]["notes"]) and pair.json()["plan"]["items"][0]["count"] == 2
+    assert http.post(url, json={"layers": ["nope"]}).status_code == 422
+    done = http.post(url, json={"layers": ["face:edward:closed"], "confirmed": True})
+    assert done.status_code == 200
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+def test_missing_drawings_are_drawn_only_once_the_plan_is_confirmed(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    url = f"/api/runs/{run.name}/layers/draw"
+    refused = http.post(url, json={})
+    assert refused.status_code == 409 and refused.json()["plan"]["paid"]
+    assert http.post(url, json={"confirmed": True}).status_code == 200
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+def test_a_dropped_image_replaces_a_drawing_and_is_marked_as_the_users(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    ok, png = cv2.imencode(".png", d.walker())
+    assert ok
+    url = f"/api/runs/{run.name}/layers/image"
+    assert http.put(url, params={"layer": "nope"}, content=png.tobytes()).status_code == 422
+    assert http.put(url, params={"layer": "walker:baldwin"}, content=b"not an image").status_code == 422
+    res = http.put(url, params={"layer": "walker:baldwin"}, content=png.tobytes())
+    assert res.status_code == 200 and res.json()["status"] == "manual"
+    index = LayerGenerator.load_index(run / "visuals")
+    assert index.layers["walker:baldwin"].origin == "manual"
+    listing = http.get(f"/api/runs/{run.name}/layers").json()
+    assert any(layer["id"] == "walker:baldwin" and layer["status"] == "manual" for layer in listing)
+    assert np.asarray(png).size
+
+
+def test_the_choice_changes_only_the_image_state_of_its_scene(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    from video_pipeline.scene_validation import _facts, _fingerprints
+
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    settings = Settings()
+    before = [_fingerprints(_facts(run, settings), settings, i) for i in range(7)]
+    http.put(_url(run, 5), json={"trigger": "La"})
+    after = [_fingerprints(_facts(run, settings), settings, i) for i in range(7)]
+    changed = [i for i in range(7) if before[i] != after[i]]
+    assert changed == [5] and before[5]["animation"] == after[5]["animation"]

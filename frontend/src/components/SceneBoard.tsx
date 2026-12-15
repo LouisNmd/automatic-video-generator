@@ -16,6 +16,7 @@ import { CAMERA_LABELS } from "../labels";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
 import { AssemblyEffects } from "./AssemblyEffects";
+import { Engine2DPanel } from "./Engine2DPanel";
 
 export const PARTS = ["image", "animation", "montage"] as const;
 type Part = (typeof PARTS)[number];
@@ -500,6 +501,8 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
               Coût de la scène : {costs.map(([step, usd]) => `${step} ${formatUsd(usd)}`).join(" · ")}
             </p>
           ) : null}
+
+          <Engine2DPanel run={run} index={i} busy={busy} reload={reload} onError={onError} onJob={onJob} />
 
           {part(
             "image",

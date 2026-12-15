@@ -717,6 +717,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layers List */
+        get: operations["layers_list_api_runs__run__layers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/draw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layers Draw
+         * @description Draw the missing drawings (paid, 409 with the plan until confirmed), then compose the stills.
+         */
+        post: operations["layers_draw_api_runs__run__layers_draw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Layer Drop
+         * @description Drop an image in place of a drawing (free): it is kept as the user's and its marks are computed again.
+         */
+        put: operations["layer_drop_api_runs__run__layers_image_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark Set */
+        put: operations["mark_set_api_runs__run__layers_marks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/marks/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks Recalculate */
+        post: operations["marks_recalculate_api_runs__run__layers_marks_recalculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/redraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layers Redraw
+         * @description Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a
+         *     drawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed.
+         */
+        post: operations["layers_redraw_api_runs__run__layers_redraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/plan": {
         parameters: {
             query?: never;
@@ -792,6 +904,28 @@ export interface paths {
          * @description Show the video (or the cover) in the Finder (``open -R``), to drag it into the upload page.
          */
         post: operations["reveal_file_api_runs__run__reveal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/engine2d": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Engine View */
+        get: operations["engine_view_api_runs__run__scenes__index__engine2d_get"];
+        /**
+         * Engine Set
+         * @description Change the mode, the plan type or the trigger word of a scene. Only a plan type that needs new drawings
+         *     pays (409 with the plan until ``confirmed``); the other choices are free.
+         */
+        put: operations["engine_set_api_runs__run__scenes__index__engine2d_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2033,6 +2167,90 @@ export interface components {
              */
             ok: boolean;
         };
+        /** DrawRequest */
+        DrawRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Scenes */
+            scenes?: number[] | null;
+        };
+        /** Engine2DView */
+        Engine2DView: {
+            /** Available */
+            available: boolean;
+            /** Layers */
+            layers?: components["schemas"]["LayerView"][];
+            /**
+             * Mode
+             * @default still
+             */
+            mode: string;
+            /**
+             * Mode Automatic
+             * @default still
+             */
+            mode_automatic: string;
+            /** Options */
+            options?: components["schemas"]["RecipeOption"][];
+            /** Reason */
+            reason?: string | null;
+            /** Recipe */
+            recipe?: string | null;
+            /** Recipe Automatic */
+            recipe_automatic?: string | null;
+            /**
+             * Recipe Manual
+             * @default false
+             */
+            recipe_manual: boolean;
+            /**
+             * Threshold
+             * @default 0.4
+             */
+            threshold: number;
+            /** To Check */
+            to_check?: [
+                string,
+                string,
+                string
+            ][];
+            /** Trigger */
+            trigger?: string | null;
+            /** Trigger Automatic */
+            trigger_automatic?: string | null;
+            /**
+             * Trigger Manual
+             * @default false
+             */
+            trigger_manual: boolean;
+            /** Words */
+            words?: components["schemas"]["video_pipeline__app__engine2d_api__Word"][];
+        };
+        /**
+         * EngineChoice
+         * @description What to change. A key left out is unchanged; ``null`` goes back to the engine's own choice.
+         */
+        EngineChoice: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Mode */
+            mode?: ("2d" | "clip" | "still") | null;
+            /** Recipe */
+            recipe?: string | null;
+            /** Trigger */
+            trigger?: string | null;
+        };
+        /** EngineResult */
+        EngineResult: {
+            job?: components["schemas"]["JobView"] | null;
+            view: components["schemas"]["Engine2DView"];
+        };
         /**
          * EssentialView
          * @description One piece of information the viewer must understand, and the scenes (0-based) that say it.
@@ -2263,6 +2481,66 @@ export interface components {
             limit?: number | null;
             /** Text */
             text: string;
+        };
+        /** LayerRef */
+        LayerRef: {
+            /** Layer */
+            layer: string;
+        };
+        /** LayerView */
+        LayerView: {
+            /** Counted At */
+            counted_at?: number | null;
+            /** File */
+            file?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Marks */
+            marks?: components["schemas"]["MarkView"][];
+            /** Partner */
+            partner?: string | null;
+            /** Reasons */
+            reasons?: string[];
+            /** Reused In */
+            reused_in?: number[];
+            /** Scenes */
+            scenes?: number[];
+            /** Status */
+            status: string;
+            /** To Check */
+            to_check?: string[];
+            /** Version */
+            version?: string | null;
+        };
+        /** MarkMove */
+        MarkMove: {
+            /** Layer */
+            layer: string;
+            /** Name */
+            name: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** MarkView */
+        MarkView: {
+            /** Confidence */
+            confidence: number;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Trusted */
+            trusted: boolean;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /**
          * Media
@@ -2727,6 +3005,50 @@ export interface components {
              */
             through: boolean;
         };
+        /** RecipeOption */
+        RecipeOption: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+            /** Label */
+            label: string;
+            /**
+             * New Drawings
+             * @default 0
+             */
+            new_drawings: number;
+            /**
+             * Playable
+             * @default true
+             */
+            playable: boolean;
+            /** Recipe */
+            recipe: string;
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /** Why Not */
+            why_not?: string | null;
+        };
+        /** RedrawRequest */
+        RedrawRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Layers */
+            layers: string[];
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /**
@@ -3167,7 +3489,7 @@ export interface components {
             /** Text */
             text: string;
             /** Words */
-            words?: components["schemas"]["Word"][];
+            words?: components["schemas"]["video_pipeline__app__run_detail__Word"][];
         };
         /** ScriptCheck */
         ScriptCheck: {
@@ -3629,19 +3951,26 @@ export interface components {
             /** Voice Id */
             voice_id: string;
         };
+        /** WorkdirRequest */
+        WorkdirRequest: {
+            /** Path */
+            path: string;
+        };
         /** Word */
-        Word: {
+        video_pipeline__app__engine2d_api__Word: {
+            /** Index */
+            index: number;
+            /** Text */
+            text: string;
+        };
+        /** Word */
+        video_pipeline__app__run_detail__Word: {
             /** End */
             end: number;
             /** Start */
             start: number;
             /** Text */
             text: string;
-        };
-        /** WorkdirRequest */
-        WorkdirRequest: {
-            /** Path */
-            path: string;
         };
     };
     responses: never;
@@ -4911,6 +5240,210 @@ export interface operations {
             };
         };
     };
+    layers_list_api_runs__run__layers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_draw_api_runs__run__layers_draw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layer_drop_api_runs__run__layers_image_put: {
+        parameters: {
+            query: {
+                layer: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_set_api_runs__run__layers_marks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marks_recalculate_api_runs__run__layers_marks_recalculate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_redraw_api_runs__run__layers_redraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_plan_api_runs__run__plan_get: {
         parameters: {
             query?: {
@@ -5069,6 +5602,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engine_view_api_runs__run__scenes__index__engine2d_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Engine2DView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engine_set_api_runs__run__scenes__index__engine2d_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
                 };
             };
             /** @description Validation Error */

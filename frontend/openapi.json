@@ -1323,6 +1323,237 @@
         "title": "Done",
         "type": "object"
       },
+      "DrawRequest": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          }
+        },
+        "title": "DrawRequest",
+        "type": "object"
+      },
+      "Engine2DView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerView"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "mode": {
+            "default": "still",
+            "title": "Mode",
+            "type": "string"
+          },
+          "mode_automatic": {
+            "default": "still",
+            "title": "Mode Automatic",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe"
+          },
+          "recipe_automatic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe Automatic"
+          },
+          "recipe_manual": {
+            "default": false,
+            "title": "Recipe Manual",
+            "type": "boolean"
+          },
+          "threshold": {
+            "default": 0.4,
+            "title": "Threshold",
+            "type": "number"
+          },
+          "to_check": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "To Check",
+            "type": "array"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          },
+          "trigger_automatic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Automatic"
+          },
+          "trigger_manual": {
+            "default": false,
+            "title": "Trigger Manual",
+            "type": "boolean"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/video_pipeline__app__engine2d_api__Word"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "Engine2DView",
+        "type": "object"
+      },
+      "EngineChoice": {
+        "description": "What to change. A key left out is unchanged; ``null`` goes back to the engine's own choice.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "2d",
+                  "clip",
+                  "still"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          }
+        },
+        "title": "EngineChoice",
+        "type": "object"
+      },
+      "EngineResult": {
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view": {
+            "$ref": "#/components/schemas/Engine2DView"
+          }
+        },
+        "required": [
+          "view"
+        ],
+        "title": "EngineResult",
+        "type": "object"
+      },
       "EssentialView": {
         "description": "One piece of information the viewer must understand, and the scenes (0-based) that say it.",
         "properties": {
@@ -1863,6 +2094,192 @@
           "length"
         ],
         "title": "KitTextView",
+        "type": "object"
+      },
+      "LayerRef": {
+        "properties": {
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "title": "LayerRef",
+        "type": "object"
+      },
+      "LayerView": {
+        "properties": {
+          "counted_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted At"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/MarkView"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "reused_in": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Reused In",
+            "type": "array"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "to_check": {
+            "items": {
+              "type": "string"
+            },
+            "title": "To Check",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status"
+        ],
+        "title": "LayerView",
+        "type": "object"
+      },
+      "MarkMove": {
+        "properties": {
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "layer",
+          "name",
+          "x",
+          "y"
+        ],
+        "title": "MarkMove",
+        "type": "object"
+      },
+      "MarkView": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "trusted": {
+            "title": "Trusted",
+            "type": "boolean"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "x",
+          "y",
+          "confidence",
+          "source",
+          "trusted"
+        ],
+        "title": "MarkView",
         "type": "object"
       },
       "Media": {
@@ -2845,6 +3262,82 @@
           "percent"
         ],
         "title": "ReachView",
+        "type": "object"
+      },
+      "RecipeOption": {
+        "properties": {
+          "automatic": {
+            "default": false,
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "current": {
+            "default": false,
+            "title": "Current",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "new_drawings": {
+            "default": 0,
+            "title": "New Drawings",
+            "type": "integer"
+          },
+          "playable": {
+            "default": true,
+            "title": "Playable",
+            "type": "boolean"
+          },
+          "recipe": {
+            "title": "Recipe",
+            "type": "string"
+          },
+          "usd_high": {
+            "default": 0.0,
+            "title": "Usd High",
+            "type": "number"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "recipe",
+          "label"
+        ],
+        "title": "RecipeOption",
+        "type": "object"
+      },
+      "RedrawRequest": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Layers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layers"
+        ],
+        "title": "RedrawRequest",
         "type": "object"
       },
       "RefreshRequest": {
@@ -4066,7 +4559,7 @@
           },
           "words": {
             "items": {
-              "$ref": "#/components/schemas/Word"
+              "$ref": "#/components/schemas/video_pipeline__app__run_detail__Word"
             },
             "title": "Words",
             "type": "array"
@@ -5263,7 +5756,38 @@
         "title": "VoiceTest",
         "type": "object"
       },
-      "Word": {
+      "WorkdirRequest": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "WorkdirRequest",
+        "type": "object"
+      },
+      "video_pipeline__app__engine2d_api__Word": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "title": "Word",
+        "type": "object"
+      },
+      "video_pipeline__app__run_detail__Word": {
         "properties": {
           "end": {
             "title": "End",
@@ -5284,19 +5808,6 @@
           "end"
         ],
         "title": "Word",
-        "type": "object"
-      },
-      "WorkdirRequest": {
-        "properties": {
-          "path": {
-            "title": "Path",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "title": "WorkdirRequest",
         "type": "object"
       }
     }
@@ -7071,6 +7582,292 @@
         "summary": "Run Job"
       }
     },
+    "/api/runs/{run}/layers": {
+      "get": {
+        "operationId": "layers_list_api_runs__run__layers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LayerView"
+                  },
+                  "title": "Response Layers List Api Runs  Run  Layers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layers List"
+      }
+    },
+    "/api/runs/{run}/layers/draw": {
+      "post": {
+        "description": "Draw the missing drawings (paid, 409 with the plan until confirmed), then compose the stills.",
+        "operationId": "layers_draw_api_runs__run__layers_draw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layers Draw"
+      }
+    },
+    "/api/runs/{run}/layers/image": {
+      "put": {
+        "description": "Drop an image in place of a drawing (free): it is kept as the user's and its marks are computed again.",
+        "operationId": "layer_drop_api_runs__run__layers_image_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "title": "Layer",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layer Drop"
+      }
+    },
+    "/api/runs/{run}/layers/marks": {
+      "put": {
+        "operationId": "mark_set_api_runs__run__layers_marks_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Set"
+      }
+    },
+    "/api/runs/{run}/layers/marks/recalculate": {
+      "post": {
+        "operationId": "marks_recalculate_api_runs__run__layers_marks_recalculate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayerRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marks Recalculate"
+      }
+    },
+    "/api/runs/{run}/layers/redraw": {
+      "post": {
+        "description": "Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a\ndrawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed.",
+        "operationId": "layers_redraw_api_runs__run__layers_redraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedrawRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layers Redraw"
+      }
+    },
     "/api/runs/{run}/plan": {
       "get": {
         "operationId": "run_plan_api_runs__run__plan_get",
@@ -7394,6 +8191,111 @@
           }
         },
         "summary": "Reveal File"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/engine2d": {
+      "get": {
+        "operationId": "engine_view_api_runs__run__scenes__index__engine2d_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Engine2DView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Engine View"
+      },
+      "put": {
+        "description": "Change the mode, the plan type or the trigger word of a scene. Only a plan type that needs new drawings\npays (409 with the plan until ``confirmed``); the other choices are free.",
+        "operationId": "engine_set_api_runs__run__scenes__index__engine2d_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Engine Set"
       }
     },
     "/api/runs/{run}/scenes/{index}/factcheck-fix": {
