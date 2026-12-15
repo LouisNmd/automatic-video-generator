@@ -3,6 +3,9 @@
 Words are shown in small groups (2-3 words). The word being spoken is
 highlighted and slightly enlarged, the others stay white. Timings come from
 the TTS engine, so no transcription (Whisper) is needed.
+
+The first scene is different (#191): its whole sentence is on screen from the very first frame to the end of the
+scene, in place of the groups of words, so that whoever watches without sound reads what the voice says.
 """
 
 from __future__ import annotations
@@ -36,21 +39,110 @@ class CaptionsGenerator:
         timeline: Timeline,
         output_path: Path,
         scenes: list[dict[str, Any]] | None = None,
-        title: str | None = None,
     ) -> Path:
-        """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart.
-
-        ``title``: the video's title, written at the top during the hook (None = no title on screen).
-        """
+        """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart."""
         emphasized, _warnings = key_words(scenes or [], timeline)
+        opening = opening_of(timeline)
         content = build_ass(
-            timeline.words, self.settings.captions, self.settings.assembler.size, set(emphasized.values()), title
+            timeline.words,
+            self.settings.captions,
+            self.settings.assembler.size,
+            set(emphasized.values()),
+            opening,
         )
         output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
         for issue in reading_speed(timeline, self.settings.captions):
             logger.warning(f"Sous-titres : {issue.message}")
+        for problem in opening_problems(timeline, self.settings.captions, self.settings.assembler.size):
+            logger.warning(f"Sous-titres : {problem}")
         return output_path
+
+
+@dataclass(frozen=True)
+class Opening:
+    """The first scene as the captions show it: its words, and when the scene ends."""
+
+    words: list[WordTiming]
+    end: float
+
+
+def opening_of(timeline: Timeline) -> Opening | None:
+    """The first scene of the timeline (None without a first scene or without a word to show)."""
+    if not timeline.scenes:
+        return None
+    first = timeline.scenes[0]
+    words = [w for w in first.words if not _AUDIO_TAG.match(w.text.strip()) and _clean(w.text)]
+    if not words:
+        return None
+    return Opening(words, max(first.start + first.duration, words[-1].end))
+
+
+#: Lines the sentence of the first scene may take, and how much the font may shrink before a warning is given.
+MAX_OPENING_LINES = 3
+MIN_OPENING_SCALE = 0.7
+#: Width of one bold capital letter of the caption font, as a share of the font size (a safe, rounded estimate: the
+#: highlighted word is a little wider). Wrapping is done here, not by the player, so the line count is known.
+CAP_WIDTH = 0.72
+#: Side margins of the ``Default`` style (``_header``), taken off the width of the screen.
+SIDE_MARGINS = 120
+#: Share of the width left for the text: the platforms' buttons and the rounding above leave some air.
+USABLE_WIDTH = 0.92
+
+
+@dataclass(frozen=True)
+class OpeningLayout:
+    lines: list[list[int]]  # indexes of the words, line by line
+    font_size: int
+    #: French warning when the sentence does not fit in 3 lines even at the smallest font; None otherwise.
+    warning: str | None
+
+
+def _wrap(shown: list[str], chars_per_line: int) -> list[list[int]]:
+    lines: list[list[int]] = [[]]
+    used = 0
+    for i, word in enumerate(shown):
+        needed = len(word) + (1 if lines[-1] else 0)
+        if lines[-1] and used + needed > chars_per_line:
+            lines.append([])
+            used = 0
+            needed = len(word)
+        lines[-1].append(i)
+        used += needed
+    return lines
+
+
+def opening_layout(words: list[WordTiming], config: CaptionsConfig, size: tuple[int, int]) -> OpeningLayout:
+    """Cut the sentence of the first scene in at most 3 lines, shrinking the font a little when it is long.
+
+    The sentence is never cut: when it does not fit even at 70 % of the font, it stays whole (the lines are as many
+    as needed) and a warning says so.
+    """
+    shown = [_clean(w.text) for w in words]
+    available = (size[0] - SIDE_MARGINS) * USABLE_WIDTH
+    font = config.font_size
+    smallest = int(config.font_size * MIN_OPENING_SCALE)
+    while True:
+        lines = _wrap(shown, max(1, int(available / (CAP_WIDTH * font))))
+        if len(lines) <= MAX_OPENING_LINES or font <= smallest:
+            break
+        font = max(smallest, font - 4)
+    warning = None
+    if len(lines) > MAX_OPENING_LINES:
+        warning = (
+            f"scène 1 : la phrase d'accroche tient en {len(lines)} lignes, même avec une police réduite "
+            f"(3 au plus). Raccourcissez-la."
+        )
+    return OpeningLayout(lines, font, warning)
+
+
+def opening_problems(timeline: Timeline, config: CaptionsConfig, size: tuple[int, int]) -> list[str]:
+    """What is wrong with the first scene's sentence on screen (French, never blocking)."""
+    opening = opening_of(timeline)
+    if opening is None:
+        return []
+    layout = opening_layout(opening.words, config, size)
+    return [layout.warning] if layout.warning else []
 
 
 def group_words(words: list[WordTiming], max_words: int, max_chars: int) -> list[list[WordTiming]]:
@@ -107,14 +199,23 @@ def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpe
     """
     scene_of: dict[int, int] = {}
     words: list[WordTiming] = []
+    issues: list[ReadingSpeedIssue] = []
+    opening = opening_of(timeline)
+    if opening is not None:
+        # The whole sentence is on screen for the whole scene (#191): one group, over the duration of the scene.
+        shown = " ".join(_clean(w.text) for w in opening.words)
+        cps = group_cps(len(shown), opening.end)
+        if cps > config.max_cps:
+            issues.append(ReadingSpeedIssue(0, 0, shown, len(shown), round(opening.end, 2), cps, config.max_cps))
     for scene in timeline.scenes:
+        if opening is not None and scene.index == 0:
+            continue
         for word in scene.words:
             if _AUDIO_TAG.match(word.text.strip()):
                 continue
             scene_of[id(word)] = scene.index
             words.append(word)
     groups = group_words(words, config.words_per_group, config.max_chars_per_group)
-    issues: list[ReadingSpeedIssue] = []
     for g, group in enumerate(groups):
         end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
         shown = " ".join(_clean(w.text) for w in group if _clean(w.text))
@@ -132,17 +233,25 @@ def build_ass(
     config: CaptionsConfig,
     size: tuple[int, int],
     emphasized: set[int] | None = None,
-    title: str | None = None,
+    opening: Opening | None = None,
 ) -> str:
     """Return the full ASS document for ``words``.
 
     ``emphasized``: indexes in ``words`` of the key words of the scenes: they get their own colour and size.
-    ``title``: shown at the top for ``config.title_seconds`` from the first instant, in the platforms' safe area.
+    ``opening``: the first scene. Its whole sentence is shown from the first instant to the end of the scene (one
+    event at a time, the spoken word highlighted); the groups of words start at the second scene.
     """
     emphasized = emphasized or set()
     position = {id(word): n for n, word in enumerate(words)}
     events: list[str] = []
-    groups = group_words(words, config.words_per_group, config.max_chars_per_group)
+    rest = words
+    opening_font = None
+    if opening is not None:
+        opening_font = opening_layout(opening.words, config, size).font_size
+        in_opening = {id(w) for w in opening.words}
+        rest = [w for w in words if id(w) not in in_opening]
+        events += _opening_events(opening, config, size, emphasized, position)
+    groups = group_words(rest, config.words_per_group, config.max_chars_per_group)
     for g, group in enumerate(groups):
         # A group stays on screen until the next group starts (no flicker in between).
         group_end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
@@ -160,12 +269,39 @@ def build_ass(
             event = f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}"
             _check_event(event)
             events.append(event)
-    shown = printable_title(title or "")
-    if shown:
-        event = f"Dialogue: 1,{format_time(0)},{format_time(config.title_seconds)},Title,,0,0,0,,{shown}"
+    return _header(config, size, opening_font) + "\n".join(events) + "\n"
+
+
+def _opening_events(
+    opening: Opening,
+    config: CaptionsConfig,
+    size: tuple[int, int],
+    emphasized: set[int],
+    position: dict[int, int],
+) -> list[str]:
+    """One event per spoken word: the whole sentence, in at most 3 lines, with the spoken word highlighted.
+
+    Only one event is active at a time, the first one from 0 s (the sentence is readable on the very first frame), the
+    last one up to the end of the scene, where the groups of words of the next scene take over.
+    """
+    layout = opening_layout(opening.words, config, size)
+    events: list[str] = []
+    for i, word in enumerate(opening.words):
+        start = 0.0 if i == 0 else word.start
+        end = opening.words[i + 1].start if i + 1 < len(opening.words) else opening.end
+        if end <= start:
+            continue
+        rendered = [
+            _word(w.text, config, current=j == i, key=position.get(id(w), -1) in emphasized)
+            for j, w in enumerate(opening.words)
+        ]
+        lines = [" ".join(rendered[j] for j in line) for line in layout.lines]
+        # A smaller font is a style of its own: ``{\r}`` after the highlighted word goes back to the style of the event.
+        style = "Opening" if layout.font_size != config.font_size else "Default"
+        event = f"Dialogue: 0,{format_time(start)},{format_time(end)},{style},,0,0,0,," + r"\N".join(lines)
         _check_event(event)
         events.append(event)
-    return _header(config, size) + "\n".join(events) + "\n"
+    return events
 
 
 def printable_title(title: str) -> str:
@@ -223,7 +359,7 @@ def _highlight(word: str, config: CaptionsConfig) -> str:
     return rf"{{\c{config.highlight_color}\fscx{scale}\fscy{scale}}}{_clean(word)}{{\r}}"
 
 
-def _header(config: CaptionsConfig, size: tuple[int, int]) -> str:
+def _header(config: CaptionsConfig, size: tuple[int, int], opening_font: int | None = None) -> str:
     width, height = size
     return (
         "[Script Info]\n"
@@ -240,9 +376,13 @@ def _header(config: CaptionsConfig, size: tuple[int, int]) -> str:
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
         f"Style: Default,{config.font},{config.font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
         f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
-        f"Style: Title,{config.font},{config.title_font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,{config.outline},2,8,80,80,{config.title_margin_v},1\n"
-        "\n"
+        + (
+            f"Style: Opening,{config.font},{opening_font},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
+            f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
+            if opening_font and opening_font != config.font_size
+            else ""
+        )
+        + "\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )

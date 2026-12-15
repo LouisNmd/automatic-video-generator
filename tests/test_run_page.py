@@ -227,11 +227,12 @@ def test_run_detail_reports_captions_read_too_fast(tmp_path: Path) -> None:
 
     run = full_run(tmp_path / "output")
     timeline = json.loads((run / rs.TIMELINE).read_text(encoding="utf-8"))
-    scene = timeline["scenes"][0]
+    scene = timeline["scenes"][1]  # the first scene shows its whole sentence for its whole length (#191)
+    start = scene["start"]
     scene["words"] = [
-        {"text": "Constantinople", "start": 0.0, "end": 0.2},
-        {"text": "abdique.", "start": 0.2, "end": 0.4},
+        {"text": "Constantinople", "start": start, "end": start + 0.2},
+        {"text": "abdique.", "start": start + 0.2, "end": start + 0.4},
     ]
     (run / rs.TIMELINE).write_text(json.dumps(timeline), encoding="utf-8")
     detail = build_detail(run, Settings())
-    assert any("scène 1" in line and "CONSTANTINOPLE" in line for line in detail.reading_warnings)
+    assert any("scène 2" in line and "CONSTANTINOPLE" in line for line in detail.reading_warnings)

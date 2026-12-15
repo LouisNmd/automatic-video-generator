@@ -133,6 +133,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         decor_text=staging.decor,
         child=first is not None and first.size == "child",
         direction=-1 if number % 2 == 0 else 1,
+        opening=number == 0,
     )
     table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
@@ -151,6 +152,9 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         (CANVAS.width, CANVAS.height),
         tuple(settings.assembler.size),
     ]
+    if setup.opening:
+        # Only the first scene: the other segments keep the key they had (nothing is drawn again for them).
+        parts.append("opening")
     return SceneSetup(setup, parts)
 
 

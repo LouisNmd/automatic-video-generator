@@ -36,7 +36,7 @@ def test_variants_are_read_from_the_run_without_typing(tmp_path: Path) -> None:
     )
     found = variants_of(tmp_path, Settings())
     assert found["hook"] == "question" and found["emotion"] == "awe"
-    assert found["flashes"] == "yes" and found["title"] == "yes" and found["music"] == "no"
+    assert found["flashes"] == "yes" and "title" not in found and found["music"] == "no"
     assert found["pacing"] == "regular" and found["beat_pauses"] == "no"
 
 

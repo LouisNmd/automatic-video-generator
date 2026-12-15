@@ -153,13 +153,10 @@ describe("music", () => {
   });
 });
 
-test("the title on screen is off by default and is sent alone when ticked", async () => {
+test("there is no title on screen option any more: the first sentence is shown whole instead", async () => {
   open();
-  const box = (await screen.findByLabelText(/Titre à l'écran/)) as HTMLInputElement;
-  expect(box.checked).toBe(false);
-  await userEvent.click(box);
-  await waitFor(() => expect(saved).toHaveLength(1));
-  expect(saved[0]).toEqual({ flash_scenes: [], sfx: null, title: true });
+  await screen.findByLabelText(/Flash\s+blanc/);
+  expect(screen.queryByLabelText(/Titre à l'écran/)).toBeNull();
 });
 
 test("the first scene cannot take a flash: the opening has no fade-in", async () => {

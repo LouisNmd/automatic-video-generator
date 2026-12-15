@@ -74,6 +74,43 @@ def staging_warnings(script: Script, timeline: Timeline) -> list[QualityWarning]
     return found
 
 
+#: Longest first scene and longest silence before the first word that are not reported (#191). Editorial limits,
+#: marked ``[hypothèse]`` in the registry: no study gives these figures.
+MAX_OPENING_SECONDS = 4.0
+MAX_LEAD_SILENCE = 0.2
+
+
+def opening_warnings(settings: Settings, timeline: Timeline) -> list[QualityWarning]:
+    """The first scene as the viewer gets it: not too long, a voice from the start, a sentence that fits (R1)."""
+    from .captions import opening_of, opening_problems  # lazy: captions → effects → motion_writer
+
+    opening = opening_of(timeline)
+    if opening is None:
+        return []
+    found: list[QualityWarning] = []
+    if opening.end > MAX_OPENING_SECONDS:
+        found.append(
+            QualityWarning(
+                "voice",
+                "R1",
+                f"la première scène dure {opening.end:.1f} s (plus de {MAX_OPENING_SECONDS:g} s) : l'accroche s'étire",
+                0,
+            )
+        )
+    lead = opening.words[0].start
+    if lead > MAX_LEAD_SILENCE:
+        found.append(
+            QualityWarning(
+                "voice", "R1", f"{lead:.1f} s de silence avant le premier mot (plus de {MAX_LEAD_SILENCE:g} s)", 0
+            )
+        )
+    found += [
+        QualityWarning("assemble", "R1", problem, 0)
+        for problem in opening_problems(timeline, settings.captions, settings.assembler.size)
+    ]
+    return found
+
+
 def collect(
     settings: Settings,
     script: Script | None,
@@ -100,6 +137,8 @@ def collect(
     found += [QualityWarning("voice", "R7", message) for message in reading_warnings]
     if script is not None and timeline is not None:
         found += staging_warnings(script, timeline)
+    if timeline is not None:
+        found += opening_warnings(settings, timeline)
     if hook_clip_warning:
         found.append(QualityWarning("clips", "R1", hook_clip_warning, 0))
     for message in effect_warnings:

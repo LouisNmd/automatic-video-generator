@@ -34,7 +34,7 @@ def _full_run(tmp_path: Path, with_clip: bool = True) -> tuple[Path, Settings]:
         make_clip(run / rs.CLIPS_DIR / "scene_02.mp4", "blue", 0.9, "216x384")
     timeline = _timeline(DURATIONS)
     (run / rs.CAPTIONS).write_text(
-        build_ass(timeline.words, settings.captions, settings.assembler.size, {1}, "Le titre à l'écran"),
+        build_ass(timeline.words, settings.captions, settings.assembler.size, {1}),
         encoding="utf-8",
     )
     AssemblyOptions(flash_scenes=[2], camera_moves={1: "left", 3: "out"}, whoosh_scenes=[1, 3]).save(run)

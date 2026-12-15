@@ -253,8 +253,9 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     return None  # publish: no output of its own
 
 
-#: Settings of the on-screen title: in the fingerprint only when the title is shown.
-TITLE_FIELDS = {"title_seconds", "title_font_size", "title_margin_v"}
+#: What the removed « title on screen » option (#115, removed in #191) put in the fingerprint: kept as it was, so a
+#: Montage validated before the removal is not sent back to « to redo ». The option does nothing any more.
+_LEGACY_TITLE_SETTINGS = {"title_font_size": 70, "title_margin_v": 260, "title_seconds": 2.0}
 
 
 def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
@@ -265,6 +266,7 @@ def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
             ("whoosh_scenes", options.whoosh_scenes is None),
             ("camera_moves", not options.camera_moves),
             ("impact_off_scenes", not options.impact_off_scenes),
+            ("opening_sound", options.opening_sound),
         )
         if empty
     }
@@ -280,20 +282,26 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     if music.id.startswith(USER_PREFIX) and music.path is not None and music.path.exists():
         # A file of the user's folder: replaced in place, it is another music (and another measured level).
         music_file += (music.path.stat().st_mtime_ns,)
+    legacy_title = _legacy_title(run_dir)
     parts: list[object] = [
         "edit",
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
-        options.model_dump(exclude=_automatic_choices(options)),
+        {**options.model_dump(exclude=_automatic_choices(options)), "title": legacy_title},
         # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
         settings.assembler.model_dump(exclude={"music_folder": True, "from_segments": True, "sfx": {"folder"}}),
-        settings.captions.model_dump(exclude=TITLE_FIELDS),
+        settings.captions.model_dump(),
         sfx_signature(sfx_folder(settings)),
         music_file,
     ]
-    if options.title:
-        # Only when shown: the fingerprint of a video that does not use it must not change (#115).
-        parts += [_screen_title(run_dir), settings.captions.model_dump(include=TITLE_FIELDS)]
+    if legacy_title:
+        parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
     return _digest(*parts)
+
+
+def _legacy_title(run_dir: Path) -> bool:
+    """``title`` of an old ``assembly.json``: ignored by the edit, still read for the fingerprint."""
+    raw = _json(run_dir / rs.ASSEMBLY)
+    return isinstance(raw, dict) and raw.get("title") is True
 
 
 def _screen_title(run_dir: Path) -> str:

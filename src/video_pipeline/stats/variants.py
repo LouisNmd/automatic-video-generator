@@ -36,7 +36,7 @@ LABELS: dict[str, str] = {
     "music": "Musique",
     "flashes": "Flashs",
     "transitions": "Whooshs de transition",
-    "title": "Titre à l'écran",
+    "title": "Titre à l'écran (option retirée : anciennes vidéos)",
     "pacing": "Rythme des scènes",
     "beat_pauses": "Micro-pauses de voix",
 }
@@ -173,7 +173,6 @@ def variants_of(run_dir: Path, settings: Settings) -> dict[str, str]:
         found["transitions"] = "chosen"
     else:
         found["transitions"] = effective.assembler.sfx.whoosh_on
-    found["title"] = "yes" if options.title else "no"
     found["pacing"] = effective.project.pacing
     found["beat_pauses"] = "yes" if effective.voice.beat_pauses else "no"
     return found

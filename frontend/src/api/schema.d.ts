@@ -1768,10 +1768,10 @@ export interface components {
             impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
+            /** Opening Sound */
+            opening_sound?: boolean | null;
             /** Sfx */
             sfx?: boolean | null;
-            /** Title */
-            title?: boolean | null;
             /** Whoosh Scenes */
             whoosh_scenes?: number[] | null;
         };
@@ -1804,6 +1804,11 @@ export interface components {
              */
             music_default: string;
             /**
+             * Opening Sound
+             * @default true
+             */
+            opening_sound: boolean;
+            /**
              * Scenes
              * @default 0
              */
@@ -1815,11 +1820,6 @@ export interface components {
              * @default true
              */
             sfx_default: boolean;
-            /**
-             * Title
-             * @default false
-             */
-            title: boolean;
             /** Turn Scene */
             turn_scene?: number | null;
             /**

@@ -45,17 +45,18 @@ class AssemblyOptions(BaseModel):
     sfx: bool | None = None
     #: Background music: None = the default one, ``"none"`` / ``""`` = none, else a catalogue id or ``"mine"``.
     music: str | None = None
-    #: The short title written at the top during the hook (a test, #115). Off by default.
-    title: bool = False
     #: Scenes (1 to N-1) whose entry, the cut that leads to them, gets a whoosh. None = automatic
     #: (``assembler.sfx.whoosh_on``); an empty list = no whoosh. A chosen whoosh is never removed by the cap (#158).
     whoosh_scenes: list[int] | None = None
     #: Camera move of a still scene (index → ``in``, ``out``, ``left``, ``right`` or ``none``); None or a scene
     #: that is absent = the automatic alternation of ``assembler.ken_burns_moves`` (#161). Hidden from the edit
-    #: fingerprint while empty, like the title.
+    #: fingerprint while empty.
     camera_moves: dict[int, str] | None = None
     #: Scenes (0-based) whose key word triggers neither the camera push nor the impact sound; None = none (#161).
     impact_off_scenes: list[int] | None = None
+    #: A brief impact on the action of the first scene (its trigger word), kept before every other automatic sound
+    #: and never on the very first spoken word (#191). Left out of the edit fingerprint while it stays on.
+    opening_sound: bool = True
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:
@@ -358,6 +359,24 @@ def _count_removed(removed: list[Sound]) -> str:
     return ", ".join(parts)
 
 
+#: The opening sound starts at least this long after the first spoken word, so it never covers the first word (#191).
+OPENING_SOUND_AFTER = 0.25
+
+
+def _opening_instant(scenes: list[dict[str, Any]], timeline: Timeline, options: AssemblyOptions) -> float | None:
+    """The instant (seconds in the video) of the action of the first scene, or None when it gets no sound."""
+    if not options.opening_sound or not scenes or not timeline.scenes:
+        return None
+    trigger = (scenes[0].get("staging") or {}).get("trigger")
+    words = timeline.scenes[0].words
+    if not trigger or not words:
+        return None
+    found = find_emphasis(words, trigger)
+    if found is None or words[found].start < words[0].start + OPENING_SOUND_AFTER:
+        return None
+    return words[found].start
+
+
 def build_effects(
     settings: Settings,
     timeline: Timeline,
@@ -442,7 +461,19 @@ def build_effects(
     else:
         for index in (i for i in auto_whoosh_scenes(scenes, settings) if i < count):
             collect(3 if _beat_changes(scenes, index) else 5, starts[index], "whoosh", index - 1)
-    impacts = [(2 if index in essential else 4, words[word_index].start) for index, word_index in key.items()]
+    opening = _opening_instant(scenes, timeline, options)
+    if opening is not None:
+        collect(1, opening, "impact", 0)
+    elif options.opening_sound and scenes and (scenes[0].get("staging") or {}).get("trigger"):
+        effects.warnings.append(
+            "pas de bruitage d'ouverture : le mot déclencheur de la scène 1 est le premier mot dit "
+            "(le son couvrirait la voix) ou n'a pas été trouvé"
+        )
+    impacts = [
+        (2 if index in essential else 4, words[word_index].start)
+        for index, word_index in key.items()
+        if not (index == 0 and opening is not None)
+    ]
     impacts += [(4, starts[index]) for index in range(count) if effects.scenes[index].flash]
     for n, (priority, instant) in enumerate(sorted(impacts, key=lambda item: item[1])):
         collect(priority, instant, "impact", n)

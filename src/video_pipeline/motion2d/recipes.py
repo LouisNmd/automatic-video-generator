@@ -12,6 +12,10 @@ formulas and constants are the ones of the prototype that Louis validated (« cl
   stays in front); the object it carries is the decor's, not the one the hand was drawn with.
 * **Crossing**: a walker crosses a single decor, fixed camera, with a cycle of whole frames.
 * **Living set** and **presence**: the decor alone, or one character that breathes and moves a little.
+
+The first scene of a video (``SceneInputs.opening``) is played with the action under way from the first frame
+(#191): the hand is already moving, the eyes open at once, the walker is already in the frame and walking, the
+arrival starts in view, the crowd is already agitated, the character breathes and the cloth moves from the start.
 """
 
 from __future__ import annotations
@@ -48,6 +52,14 @@ ROW_BOTTOM = {"far": 0.69, "near": 1.10}
 ROW_COUNT = {"far": 7, "near": 4}
 #: The gesture: the hand comes in this long before the trigger word and leaves this long after it (seconds).
 GESTURE_IN, GESTURE_OUT, DROP = 1.4, 0.9, 0.35
+#: First scene: share of the arrival or of the hand's way already done on the first frame, agitation of the crowd
+#: from the first frame, how long the closed eyes of the opening stay closed and how long they take to open (s),
+#: where the walker stands on the first frame (share of the width) and how much stronger the breathing is.
+OPEN_ARRIVAL, OPEN_HAND = 0.30, 0.35
+OPEN_CROWD = 0.45
+OPEN_EYES_CLOSED, OPEN_EYES_HALF = 3 / 30, 6 / 30
+OPEN_WALKER_AT = 0.25
+OPEN_BREATH = 1.8
 
 
 class RenderRefused(ValueError):
@@ -75,6 +87,9 @@ class SceneInputs:
     direction: int = -1
     #: Only for the crowd: the standing subject is hidden when absent.
     seed: int = 0
+    #: The first scene of the video (#191): something of the subject already moves on the very first frame, so that
+    #: the three first seconds do not start on a still picture. Only the first scene is concerned.
+    opening: bool = False
 
     @property
     def tm(self) -> float:
@@ -189,11 +204,12 @@ def presence(inputs: SceneInputs) -> Frame:
     def frame(i: int) -> Image:
         t = i / inputs.fps
         out = decor.frame(t)
-        breath = 1 + 0.008 * math.sin(TWO_PI * 0.30 * t)
+        gain = OPEN_BREATH if inputs.opening else 1.0
+        breath = 1 + 0.008 * gain * math.sin(TWO_PI * 0.30 * t)
         _shadow(out, CANVAS.width / 2, ground, 0.3 * CANVAS.width)
         _place(
             out, layer, CANVAS.width / 2, ground, scale,
-            sy=breath, rot=0.6 * math.sin(TWO_PI * 0.17 * t), shear=0.012 * math.sin(TWO_PI * 0.45 * t),
+            sy=breath, rot=0.6 * gain * math.sin(TWO_PI * 0.17 * t), shear=0.012 * gain * math.sin(TWO_PI * 0.45 * t),
         )  # fmt: skip
         return out
 
@@ -209,7 +225,8 @@ def entrance(inputs: SceneInputs) -> Frame:
     left, _top, right, _bottom = bbox(alpha_mask(layer))
     half = (right - left) * scale / 2
     tm = inputs.tm
-    duration = min(ARRIVAL, tm) if tm > 0 else 0.0
+    # First scene: the arrival starts on the first frame, already part of the way, and ends on the trigger word.
+    duration = (tm if inputs.opening else min(ARRIVAL, tm)) if tm > 0 else 0.0
     final = CANVAS.width / 2
     start = CANVAS.width + half + 20 if inputs.direction < 0 else -half - 20
 
@@ -217,6 +234,8 @@ def entrance(inputs: SceneInputs) -> Frame:
         t = i / inputs.fps
         out = decor.frame(t)
         u = 1.0 if duration <= 0 else clamp01((t - (tm - duration)) / duration)
+        if inputs.opening and duration > 0:
+            u = OPEN_ARRIVAL + (1 - OPEN_ARRIVAL) * u
         x = final + (start - final) * (1 - math.sin(u * math.pi / 2))
         if u > 0:
             _shadow(out, x, ground, 0.3 * CANVAS.width)
@@ -250,7 +269,8 @@ def crowd(inputs: SceneInputs) -> Frame:
     def energy(t: float) -> float:
         """Weak before the word, rising to the full explosion on it and staying there."""
         u = t - tm + 0.12
-        return CROWD_CALM + (1 - CROWD_CALM) * smooth(u / CROWD_RISE)
+        calm = OPEN_CROWD if inputs.opening else CROWD_CALM  # first scene: a clear agitation from the start
+        return calm + (1 - calm) * smooth(u / CROWD_RISE)
 
     def hop(rank: str, j: int, t: float, height: float) -> float:
         phase = (j * 0.37 + (0.5 if rank == "near" else 0.0)) % 1
@@ -285,8 +305,13 @@ def crowd(inputs: SceneInputs) -> Frame:
     return frame
 
 
-def blink(t: float) -> float:
-    """State of the eyes at time ``t``: 0 open, 0.5 half-closed, 1 closed (a blink every 1.9 s from 1.15 s)."""
+def blink(t: float, opening: bool = False) -> float:
+    """State of the eyes at time ``t``: 0 open, 0.5 half-closed, 1 closed (a blink every 1.9 s from 1.15 s).
+
+    ``opening``: the first scene starts with the eyes closed, which open at once (closed, half-closed, open).
+    """
+    if opening and t < OPEN_EYES_HALF:
+        return 1.0 if t < OPEN_EYES_CLOSED else 0.5
     k = (t - BLINK_FIRST) / BLINK_EVERY
     if k < 0:
         return 0.0
@@ -323,7 +348,7 @@ def closeup(inputs: SceneInputs) -> Frame:
     def frame(i: int) -> Image:
         t = i / inputs.fps
         out = decor.frame(t)
-        state = blink(t)
+        state = blink(t, inputs.opening)
         img = big
         if big_closed is not None and state >= 1:
             img = big_closed
@@ -332,10 +357,11 @@ def closeup(inputs: SceneInputs) -> Frame:
         if ear is not None:
             img = _twitch(img, [(ex * scale, ey * scale) for ex, ey in ear], t, big.shape[1] * 0.04)
         breath = 1 + 0.006 * math.sin(TWO_PI * 0.25 * t)
+        tilt = 0.0 if inputs.opening else 1.2 * math.sin(TWO_PI * 0.2 * t)  # first scene: the head does not turn
         lay.put(
             out, img,
             lay.pose(
-                x + px * scale, base_y + py * scale, 1, breath, 1.2 * math.sin(TWO_PI * 0.2 * t),
+                x + px * scale, base_y + py * scale, 1, breath, tilt,
                 px * scale, py * scale,
             ),
         )  # fmt: skip
@@ -462,6 +488,10 @@ def gesture(inputs: SceneInputs) -> Frame:
     sw, sh = big_sprite.shape[1], big_sprite.shape[0]
     tm = inputs.tm
     t_in, t_out = tm - GESTURE_IN, tm + GESTURE_OUT
+    if inputs.opening and tm > 0:
+        # First scene: the hand is already moving on the first frame (a third of its way done); it still lets go on
+        # the trigger word.
+        t_in = -OPEN_HAND * tm / (1 - OPEN_HAND)
     lift = 0.55 * CANVAS.height
 
     def hand_offset(t: float) -> float:
@@ -509,11 +539,17 @@ def crossing(inputs: SceneInputs) -> Frame:
     if isinstance(walker, PaperWalker):
         speed = 0.34 * CANVAS.width
         sg = inputs.direction
+        # First scene: already in the frame on the first frame, and walking. The others cross from edge to edge.
+        paper_start = (
+            CANVAS.width * (0.5 - sg * OPEN_WALKER_AT)
+            if inputs.opening
+            else CANVAS.width / 2 - sg * speed * duration / 2
+        )
 
         def paper(i: int) -> Image:
             t = i / inputs.fps
             out = decor.frame(t)
-            x = CANVAS.width / 2 + sg * speed * (t - duration / 2)
+            x = paper_start + sg * speed * t
             _shadow(out, x, ground, 0.3 * CANVAS.width)
             walker.draw(out, x, ground, t)
             return out
@@ -524,6 +560,8 @@ def crossing(inputs: SceneInputs) -> Frame:
     velocity = step / n
     sg = inputs.direction
     x0 = CANVAS.width / 2 - sg * velocity * inputs.frames / 2
+    if inputs.opening:
+        x0 = CANVAS.width * (0.5 - sg * OPEN_WALKER_AT)  # already in the frame on the first frame
     cycle = Cycle(walker, n, CANVAS)
 
     def frame(i: int) -> Image:

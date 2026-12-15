@@ -59,6 +59,7 @@ interface Assembly {
   camera_moves: Record<string, string> | null;
   camera_effective: string[];
   impact_off_scenes: number[] | null;
+  opening_sound?: boolean;
   warnings: string[];
 }
 
@@ -674,6 +675,17 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
                   />{" "}
                   Sans impact sur le mot clé
                 </label>
+                {i === 0 && (
+                  <label className="small">
+                    <input
+                      type="checkbox"
+                      checked={assembly?.opening_sound ?? true}
+                      disabled={busy || !assembly}
+                      onChange={(e) => void saveAssembly({ opening_sound: e.target.checked })}
+                    />{" "}
+                    Bruitage bref sur l'action de l'ouverture
+                  </label>
+                )}
               </div>
               {(assembly?.warnings ?? []).map((w) => (
                 <p key={w} className="warn small">
