@@ -307,8 +307,6 @@ class AssemblyView(BaseModel):
     #: The first scene of the turn: the one proposed for the flash.
     turn_scene: int | None = None
     scenes: int = 0
-    #: The short title written at the top during the hook (a test, off by default).
-    title: bool = False
     #: Scenes (1 to N-1) whose entry gets a whoosh: the user's choice, None = automatic.
     whoosh_scenes: list[int] | None = None
     #: The scenes the automatic rule would give a whoosh to (the proposal ticked when the user starts choosing).
@@ -319,6 +317,8 @@ class AssemblyView(BaseModel):
     camera_effective: list[str] = []
     #: Scenes whose key word triggers neither the camera push nor the impact sound; None = none.
     impact_off_scenes: list[int] | None = None
+    #: A brief impact on the action of the first scene (#191).
+    opening_sound: bool = True
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
     warnings: list[str] = []
 
@@ -328,14 +328,14 @@ class AssemblyChoice(BaseModel):
     sfx: bool | None = None
     #: Absent = the music choice is left as it is.
     music: str | None = None
-    #: Absent = the title choice is left as it is.
-    title: bool | None = None
     #: Absent = the whoosh choice is left as it is; ``null`` = back to automatic; a list = the chosen cuts.
     whoosh_scenes: list[int] | None = None
     #: Absent = left as it is; ``null`` or ``{}`` = back to automatic; else the move of each scene named (#161).
     camera_moves: dict[int, str] | None = None
     #: Absent = left as it is; ``null`` or ``[]`` = key words trigger their impact everywhere.
     impact_off_scenes: list[int] | None = None
+    #: Absent = left as it is; ``false`` = no impact on the action of the first scene (#191).
+    opening_sound: bool | None = None
 
 
 class MusicView(BaseModel):
@@ -1452,11 +1452,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             music_default=resolve_music(_settings(), None).id,
             turn_scene=turn,
             scenes=len(scenes),
-            title=options.title,
             whoosh_scenes=options.whoosh_scenes,
             whoosh_auto=auto_whoosh_scenes([s for s in scenes if isinstance(s, dict)], _settings()),
             camera_moves=options.camera_moves or None,
             impact_off_scenes=options.impact_off_scenes or None,
+            opening_sound=options.opening_sound,
             camera_effective=_camera_effective(run_dir, options, len(scenes)),
         )
 
@@ -1515,16 +1515,15 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 # Read under the lock: a field the request does not mention keeps its value.
                 music = body.music if "music" in body.model_fields_set else AssemblyOptions.load(run_dir).music
                 previous = AssemblyOptions.load(run_dir)
-                title = previous.title if body.title is None else body.title
                 whoosh = body.whoosh_scenes if "whoosh_scenes" in body.model_fields_set else previous.whoosh_scenes
                 options = AssemblyOptions(
                     flash_scenes=sorted(set(body.flash_scenes)),
                     sfx=body.sfx,
                     music=music,
-                    title=title,
                     whoosh_scenes=None if whoosh is None else sorted(set(whoosh)),
                     camera_moves=_kept(body, previous, "camera_moves") or None,
                     impact_off_scenes=sorted(set(_kept(body, previous, "impact_off_scenes") or [])) or None,
+                    opening_sound=previous.opening_sound if body.opening_sound is None else body.opening_sound,
                 )
                 options.save(run_dir)
         except RunLockedError as e:

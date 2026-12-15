@@ -108,6 +108,17 @@
             ],
             "title": "Music"
           },
+          "opening_sound": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Sound"
+          },
           "sfx": {
             "anyOf": [
               {
@@ -118,17 +129,6 @@
               }
             ],
             "title": "Sfx"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
           },
           "whoosh_scenes": {
             "anyOf": [
@@ -211,6 +211,11 @@
             "title": "Music Default",
             "type": "string"
           },
+          "opening_sound": {
+            "default": true,
+            "title": "Opening Sound",
+            "type": "boolean"
+          },
           "scenes": {
             "default": 0,
             "title": "Scenes",
@@ -230,11 +235,6 @@
           "sfx_default": {
             "default": true,
             "title": "Sfx Default",
-            "type": "boolean"
-          },
-          "title": {
-            "default": false,
-            "title": "Title",
             "type": "boolean"
           },
           "turn_scene": {

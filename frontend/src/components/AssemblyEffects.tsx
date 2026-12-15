@@ -9,7 +9,6 @@ interface Assembly {
   music: string | null;
   warnings: string[];
   music_default: string;
-  title?: boolean;
   turn_scene: number | null;
   scenes: number;
   /** The chosen cuts (scenes 1 to N-1); null = automatic. */
@@ -25,7 +24,6 @@ function normalised(loaded: Partial<Assembly>): Assembly {
     sfx_default: loaded.sfx_default ?? true,
     music: loaded.music ?? null,
     music_default: loaded.music_default ?? "none",
-    title: loaded.title ?? false,
     warnings: Array.isArray(loaded.warnings) ? loaded.warnings : [],
     turn_scene: loaded.turn_scene ?? null,
     scenes: loaded.scenes ?? 0,
@@ -63,11 +61,10 @@ export function AssemblyEffects({
 
   // `music` is only sent when it changes: a request without it leaves the choice of the video as it is.
   // `whoosh` is only sent when it changes too: `null` goes back to automatic, a list is the chosen cuts.
-  const save = (flash: number[], sfx: boolean | null, music?: string, title?: boolean, whoosh?: number[] | null) => {
+  const save = (flash: number[], sfx: boolean | null, music?: string, whoosh?: number[] | null) => {
     setError(null);
     const body: Record<string, unknown> = { flash_scenes: flash, sfx };
     if (music !== undefined) body.music = music;
-    if (title !== undefined) body.title = title;
     if (whoosh !== undefined) body.whoosh_scenes = whoosh;
     api<Assembly>(url, json("PUT", body)).then(
       (next) => {
@@ -97,7 +94,6 @@ export function AssemblyEffects({
     save(
       state.flash_scenes,
       state.sfx,
-      undefined,
       undefined,
       whooshChosen.includes(index) ? whooshChosen.filter((n) => n !== index) : [...whooshChosen, index].sort((a, b) => a - b),
     );
@@ -161,7 +157,7 @@ export function AssemblyEffects({
             type="radio"
             name="whoosh-mode"
             checked={state.whoosh_scenes === null}
-            onChange={() => save(state.flash_scenes, state.sfx, undefined, undefined, null)}
+            onChange={() => save(state.flash_scenes, state.sfx, undefined, null)}
           />{" "}
           Automatique (aux changements d'étape du récit)
         </label>
@@ -170,7 +166,7 @@ export function AssemblyEffects({
             type="radio"
             name="whoosh-mode"
             checked={state.whoosh_scenes !== null}
-            onChange={() => save(state.flash_scenes, state.sfx, undefined, undefined, state.whoosh_auto)}
+            onChange={() => save(state.flash_scenes, state.sfx, undefined, state.whoosh_auto)}
           />{" "}
           Choisir les coupes
         </label>
@@ -195,7 +191,7 @@ export function AssemblyEffects({
             <button
               type="button"
               className="link small"
-              onClick={() => save(state.flash_scenes, state.sfx, undefined, undefined, null)}
+              onClick={() => save(state.flash_scenes, state.sfx, undefined, null)}
             >
               Revenir à l'automatique
             </button>
@@ -209,19 +205,6 @@ export function AssemblyEffects({
         disabled={disabled}
         onChoose={(music) => save(state.flash_scenes, state.sfx, music)}
       />
-      <label>
-        <input
-          type="checkbox"
-          checked={state.title ?? false}
-          disabled={disabled}
-          onChange={(e) => save(state.flash_scenes, state.sfx, undefined, e.target.checked)}
-        />{" "}
-        Titre à l'écran pendant l'accroche (test)
-      </label>
-      <p className="small muted">
-        Le titre court s'affiche 2 secondes en haut, sans l'emoji. Il peut aider sans le son, mais répéter la voix peut
-        nuire : seule la mesure tranchera.
-      </p>
       {saved ? <p className="small">Choix enregistrés : ils s'appliquent au prochain « Assembler ».</p> : null}
       {error ? <p className="error small">{error}</p> : null}
     </div>
