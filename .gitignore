@@ -12,6 +12,7 @@ temp/*
 *.mp4
 *.jpg
 *.png
+!tests/fixtures/**/*.jpg
 .DS_Store
 *.egg-info/
 .pytest_cache/
