@@ -26,3 +26,10 @@ def test_the_push_comes_after_the_smoke_test_and_is_never_forced() -> None:
     pushes = [line for line in WORKFLOW.splitlines() if "git push" in line]
     assert len(pushes) == 1
     assert "--force" not in pushes[0] and " -f" not in pushes[0] and "+HEAD" not in pushes[0]
+
+
+def test_the_smoke_test_can_only_be_skipped_by_the_box() -> None:
+    assert "skip_smoke_test:" in WORKFLOW
+    smoke = WORKFLOW[WORKFLOW.index("      - name: Smoke test\n") :]
+    assert smoke.startswith("      - name: Smoke test\n        if: env.SKIP_SMOKE != 'true'")
+    assert "inputs.skip_smoke_test" in WORKFLOW and "${{ inputs.skip_smoke_test }}" not in WORKFLOW.split("run: |")[-1]

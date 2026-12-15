@@ -2,7 +2,7 @@
 
 ## Non publié
 
-- **Release sans PR : l'action de release change elle-même la version** (#210). `scripts/bump_version.py` (`--bump patch|minor|major`, `--version X.Y.Z`, `--dry-run`, `--check`) écrit la version aux cinq endroits et date « Non publié » ; `release.yml` gagne les entrées `bump` et `version`, construit avec la nouvelle version, puis seulement après le test de fumée pousse un commit « Release X.Y.Z » sur `main` (jamais forcé) et crée la Release. Case décochée = répétition (diff affiché, rien de poussé). Refus en une minute si « Non publié » est vide ou si la version existe. Nouveau test : les cinq versions concordent. Les PR ne changent plus la version.
+- **Release sans PR : l'action de release change elle-même la version** (#210). `scripts/bump_version.py` (`--bump patch|minor|major`, `--version X.Y.Z`, `--dry-run`, `--check`) écrit la version aux cinq endroits et date « Non publié » ; `release.yml` gagne les entrées `bump` et `version`, construit avec la nouvelle version, puis seulement après le test de fumée pousse un commit « Release X.Y.Z » sur `main` (jamais forcé) et crée la Release. Case décochée = répétition (diff affiché, rien de poussé). Refus en une minute si « Non publié » est vide ou si la version existe. Nouveau test : les cinq versions concordent. Les PR ne changent plus la version. Nouvelle case « Sauter le test de fumée » (avertissement dans le journal).
 
 ## 0.8.1 — décembre 2026
 

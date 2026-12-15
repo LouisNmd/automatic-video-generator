@@ -10,6 +10,7 @@ name: Release (app Mac)
 #   on main (github-actions[bot], never forced) and creates the Release vX.Y.Z on that commit with the zip;
 # - by hand with the box unticked = REHEARSAL: same bump and build in the working folder, the diff of the bump is printed,
 #   the zip is kept as a workflow artifact, nothing is pushed, no tag, no Release;
+# - `skip_smoke_test` ticked: the smoke test is skipped (a warning is written in the log); the rest is unchanged;
 # - `version` equal to the version already in the code, with no tag: publishes from HEAD without a new commit (resume
 #   after a failure between the push and the Release).
 # The push made with GITHUB_TOKEN triggers no other workflow: no CI runs on the version commit, which is why
@@ -30,6 +31,10 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      skip_smoke_test:
+        description: "Sauter le test de fumée (plus rapide, mais une app cassée peut être publiée)"
+        type: boolean
+        default: false
       version:
         description: "Version exacte X.Y.Z (optionnel, l'emporte sur l'incrément)"
         type: string
@@ -71,6 +76,7 @@ jobs:
           RELEASE_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
           BUMP_INPUT: ${{ inputs.bump }}
           VERSION_INPUT: ${{ inputs.version }}
+          SKIP_SMOKE_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_smoke_test }}
         run: |
           set -euo pipefail
           CURRENT=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/video_pipeline/__init__.py)
@@ -85,6 +91,7 @@ jobs:
             echo "PUBLISH=false"
             echo "VERSION=$CURRENT"
             echo "RELEASE_SHA=$GITHUB_SHA"
+            echo "SKIP_SMOKE=$([ "$SKIP_SMOKE_INPUT" = "true" ] && echo true || echo false)"
           } >> "$GITHUB_ENV"
           if [ "$TAG_PUSH" = "true" ]; then
             if [ "$GITHUB_REF_NAME" != "v$CURRENT" ]; then
@@ -217,7 +224,13 @@ jobs:
           codesign --verify --deep --verbose=2 "dist/Video Generator.app"
 
       - name: Smoke test
+        if: env.SKIP_SMOKE != 'true'
         run: python packaging/smoke_test.py "dist/Video Generator.app"
+
+      - name: Test de fumée sauté
+        if: env.SKIP_SMOKE == 'true'
+        run: |
+          echo "::warning::Test de fumée sauté à la demande, l'app n'a pas été vérifiée avant la publication."
 
       - name: Zip
         run: |
