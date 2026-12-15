@@ -36,6 +36,9 @@ jobs:
       - name: Démo du montage (rendu sans API)
         run: python scripts/demo_edit.py demo.mp4
 
+      - name: Démo du moteur 2D (un rendu par plan type, dessins générés par code)
+        run: python scripts/demo_motion2d.py demo-2d
+
       - name: Écoute des variantes de bruitages
         run: python scripts/prepare_sfx.py --preview variantes.wav
 
@@ -46,6 +49,13 @@ jobs:
           path: |
             demo.mp4
             variantes.wav
+          retention-days: 14
+
+      - name: Publier la démo du moteur 2D
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-moteur-2d
+          path: demo-2d/*.mp4
           retention-days: 14
 
   frontend:

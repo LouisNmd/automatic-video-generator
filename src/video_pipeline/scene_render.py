@@ -177,6 +177,43 @@ def segment_key(settings: Settings, source: Path, chain: str, frames: int, still
     return hashlib.sha256(json.dumps(parts, default=str).encode("utf-8")).hexdigest()[:16]
 
 
+def _is_2d(run_dir: Path, index: int) -> bool:
+    """Whether scene ``index`` is drawn by the 2D engine (#180): accepted layer drawings, no clip."""
+    from .motion2d.render import is_2d  # lazy: NumPy and OpenCV are loaded only for a 2D scene
+
+    return is_2d(run_dir, index, False)
+
+
+def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, force: bool) -> Segment:
+    """Draw a 2D scene into its segment: same file, same encoding, same frame count, cached by its drawings.
+
+    The flash of the first frames stays; the scene gets no Ken Burns, punch-in nor key-word push.
+    """
+    from .motion2d.render import render_2d, scene_setup, segment_key_2d
+
+    frames, fps = inputs.frames[index], inputs.fps
+    fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
+    flash = Assembler(settings)._flash(fx)
+    setup = scene_setup(settings, run_dir, index, inputs)
+    key = segment_key_2d(setup, flash)
+    folder = run_dir / SEGMENTS_DIR
+    target = folder / f"scene_{index:02d}.mp4"
+    cache = SegmentsIndex.load(folder)
+    entry = cache.scenes.get(str(index))
+    if not force and entry and entry.key == key and target.exists() and sha256(target) == entry.sha256:
+        events.scene("segments", index, "reused")
+        return Segment(index, target, frames, fps, True)
+    events.scene("segments", index, "started", detail="dessin animé 2D")
+    folder.mkdir(parents=True, exist_ok=True)
+    width, height = settings.assembler.size
+    resize = f"scale={width}:{height}:flags=lanczos," if (width, height) != (1080, 1920) else ""
+    render_2d(setup, target, index, f"{resize}setsar=1{flash},format=yuv420p")
+    cache.scenes[str(index)] = SegmentEntry(key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target))
+    cache.save(folder)
+    events.scene("segments", index, "done", detail=f"{frames} images")
+    return Segment(index, target, frames, fps, False)
+
+
 def render_scene(
     settings: Settings, run_dir: Path, index: int, inputs: RenderInputs | None = None, force: bool = False
 ) -> Segment:
@@ -190,6 +227,8 @@ def render_scene(
     if not 0 <= index < inputs.count:
         raise ValueError(f"Scène inconnue : {index} (la vidéo en a {inputs.count}, à partir de 0).")
     clip, visual = inputs.clips[index], inputs.visuals[index]
+    if clip is None and _is_2d(run_dir, index):
+        return _render_scene_2d(settings, run_dir, index, inputs, force)
     source = clip if clip is not None else visual
     if source is None:
         raise ValueError(f"La scène {index} n'a ni image ni clip : faites d'abord l'image.")

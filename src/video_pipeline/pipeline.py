@@ -263,6 +263,17 @@ class Pipeline:
         state = RunState.load(run_dir)
         clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
+        if not self.settings.assembler.from_segments:
+            from .motion2d.render import two_d_scenes
+
+            drawn = two_d_scenes(run_dir, len(timeline.scenes), {i for i, c in enumerate(clips) if c is not None})
+            if drawn:
+                numbers = ", ".join(str(i + 1) for i in drawn)
+                raise ValueError(
+                    f"Les scènes {numbers} sont dessinées par le moteur 2D : elles n'existent qu'en segments. "
+                    "Remettez `assembler.from_segments: true` (ou refaites ces scènes avec des images fixes)."
+                )
+
         output = run_dir / rs.FINAL
         options = AssemblyOptions.load(run_dir)
         music = resolve_music(self.settings, options.music)

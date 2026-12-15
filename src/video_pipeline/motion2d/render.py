@@ -1,0 +1,188 @@
+"""Render a 2D scene into its segment (#180): ``segments/scene_NN.mp4``, video only, like any other scene.
+
+A scene is *2D* when ``visuals/layers/index.json`` holds its drawings, all accepted, and no clip was chosen for it
+(a clip wins: it is what the user paid for). The segment has the same encoding and the exact frame count of the
+others; captions, voice, music and sounds stay in the final pass. A 2D scene gets **no** Ken Burns, no punch-in and
+no key-word push (validated by Louis): the movement is the engine's. The flash of the first frames stays.
+
+Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the trigger instant, the frame
+count, the engine version and the encoding. Never the hash of a render. The version (``ENGINE_VERSION``) is raised
+by any change of the code that alters an image.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import signal
+import threading
+from pathlib import Path
+from types import FrameType
+from typing import TYPE_CHECKING, Any
+
+from .. import events
+from .. import run_state as rs
+from ..layers.analysis import load_bgr
+from ..layers.generator import LayerGenerator, load_marks
+from ..layers.models import LayersIndex, Marks
+from ..script_models import Scene
+from ..staging import trigger_instant
+from ..visuals import load_script
+from . import ENGINE_VERSION, require
+from .recipes import RECIPES, SceneInputs, renderer
+from .table import CANVAS, FRAMINGS, ROW_WIDTH
+from .writer import FrameWriter
+
+if TYPE_CHECKING:
+    from ..config import Settings
+    from ..scene_render import RenderInputs
+
+__all__ = ["SceneSetup", "is_2d", "render_2d", "scene_setup", "two_d_scenes"]
+
+#: A progress message every this many frames.
+PROGRESS_EVERY = 15
+
+
+class SceneSetup:
+    """What a 2D scene is made of: its recipe, drawings, marks and the cache key of the segment."""
+
+    def __init__(self, inputs: SceneInputs, key_parts: list[Any]) -> None:
+        self.inputs = inputs
+        self.key_parts = key_parts
+
+
+def _roles(
+    index: LayersIndex, ids: list[str], layers_dir: Path
+) -> tuple[dict[str, Any], dict[str, Marks | None], list[str]]:
+    """The drawings of a scene by role, their marks, and the hashes of the files."""
+    images: dict[str, Any] = {}
+    marks: dict[str, Marks | None] = {}
+    hashes: list[str] = []
+    for layer_id in ids:
+        entry = index.layers[layer_id]
+        path = layers_dir / entry.file
+        hashes.append(f"{layer_id}:{hashlib.sha256(path.read_bytes()).hexdigest()}")
+        role = {"hand_held": "hand", "hand_open": "hand_open", "face_closed": "face_closed"}.get(entry.kind, entry.kind)
+        if entry.kind == "crowd":
+            role = "crowd_far" if layer_id.endswith(":far") else "crowd_near"
+        images.setdefault(role, load_bgr(path))
+        found = load_marks(layers_dir, entry)
+        if found is not None:
+            marks.setdefault(role, found)
+            hashes.append(f"{layer_id}.marks:{found.model_dump_json()}")
+    return images, marks, hashes
+
+
+def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | None:
+    """The drawing ids of scene ``number`` when it can be drawn by the engine, else None."""
+    scene = index.scenes.get(str(number))
+    if scene is None or scene.recipe not in RECIPES or not scene.layers:
+        return None
+    for layer_id in scene.layers:
+        entry = index.layers.get(layer_id)
+        if entry is None or entry.refused or not (layers_dir / entry.file).exists():
+            return None
+    return list(scene.layers)
+
+
+def two_d_scenes(run_dir: Path, count: int, chosen_clips: set[int] | None = None) -> list[int]:
+    """The scenes of a run that the 2D engine draws (those with accepted drawings and no clip)."""
+    visuals = run_dir / rs.VISUALS_DIR
+    index = LayerGenerator.load_index(visuals)
+    layers_dir = visuals / "layers"
+    return [i for i in range(count) if i not in (chosen_clips or set()) and _playable(index, i, layers_dir) is not None]
+
+
+def is_2d(run_dir: Path, number: int, has_clip: bool) -> bool:
+    """Whether scene ``number`` is drawn by the 2D engine."""
+    if has_clip:
+        return False
+    visuals = run_dir / rs.VISUALS_DIR
+    return _playable(LayerGenerator.load_index(visuals), number, visuals / "layers") is not None
+
+
+def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderInputs) -> SceneSetup:
+    """Read the drawings, the marks and the timing of a 2D scene, and compute the key of its segment."""
+    visuals = run_dir / rs.VISUALS_DIR
+    index = LayerGenerator.load_index(visuals)
+    ids = _playable(index, number, visuals / "layers")
+    if ids is None:
+        raise ValueError(f"La scène {number} n'a pas de calques utilisables : refaites-les (video-gen layers).")
+    script = load_script(json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")))
+    scene: Scene = script.scenes[number]
+    staging = scene.staging
+    if staging is None:
+        raise ValueError(f"La scène {number} n'a pas de mise en scène (staging) : refaites le script.")
+    images, marks, hashes = _roles(index, ids, visuals / "layers")
+    timing = inputs.timeline.scenes[number]
+    instant = trigger_instant(timing, staging.trigger)
+    cast = {c.id: c for c in script.cast}
+    first = next((cast[c] for c in scene.shot.characters if c in cast), None)
+    setup = SceneInputs(
+        recipe=index.scenes[str(number)].recipe,
+        framing=staging.framing,
+        frames=inputs.frames[number],
+        fps=inputs.fps,
+        trigger=instant,
+        images=images,
+        marks=marks,
+        decor_text=staging.decor,
+        child=first is not None and first.size == "child",
+        direction=-1 if number % 2 == 0 else 1,
+    )
+    table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
+    parts: list[Any] = [
+        sorted(hashes),
+        setup.recipe,
+        setup.framing,
+        table,
+        ROW_WIDTH,
+        None if instant is None else round(instant, 3),
+        setup.frames,
+        setup.fps,
+        ENGINE_VERSION,
+        setup.decor_text,
+        setup.child,
+        setup.direction,
+        (CANVAS.width, CANVAS.height),
+        tuple(settings.assembler.size),
+    ]
+    return SceneSetup(setup, parts)
+
+
+def segment_key_2d(setup: SceneSetup, flash: str) -> str:
+    """Hash of everything that changes a pixel of a 2D segment (the encoding is added by the caller)."""
+    from ..scene_render import SEGMENT_CRF, SEGMENT_PRESET
+
+    parts = [*setup.key_parts, flash, SEGMENT_CRF, SEGMENT_PRESET]
+    return hashlib.sha256(json.dumps(parts, default=str, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> None:
+    """Draw every frame of a 2D scene and encode them into ``target`` (the frames are never all in memory).
+
+    Stopping the process (SIGTERM) in the main thread ends the encoder cleanly and leaves no half-written file.
+
+    Raises:
+        RenderRefused: when the drawings cannot be animated without damage (French message).
+        MotionUnavailableError: when NumPy or OpenCV are missing.
+    """
+    require()
+    frame = renderer(setup.inputs)
+    inputs = setup.inputs
+    previous: Any = None
+
+    def stop(_signal: int, _frame: FrameType | None) -> None:
+        raise KeyboardInterrupt
+
+    if threading.current_thread() is threading.main_thread():
+        previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash) as out:
+            for i in range(inputs.frames):
+                out.write(frame(i))
+                if i % PROGRESS_EVERY == 0:
+                    events.progress("segments", f"scène {number + 1} : image {i + 1}/{inputs.frames}")
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
