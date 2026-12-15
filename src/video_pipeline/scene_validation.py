@@ -1,0 +1,320 @@
+"""Validation scene by scene (#160): the state of the image, the animation and the montage of every scene.
+
+Like :mod:`validation`, no API is called here. Each part of a scene has a **fingerprint** (its own file
+and what it was made from) and a validation stores it with the fingerprints of the parts it depends on.
+A part is ``stale`` only when one of them differs, or when the cache rules of the engine would redo it.
+
+* ``image``: waits for the characters (stage ``cast``) to be validated; fingerprint = the hash of the key
+  frame file (generated or dropped by hand: a hand-dropped file is its own fingerprint).
+* ``animation``: waits for the scene's image and for the voice; fingerprint = the clip file and the whole
+  seconds asked to the model (``clip_length``), so a voice that moves a scene by a few milliseconds does not
+  invalidate a clip. A scene outside the selection is ``skipped``.
+* ``montage``: waits for the image and the animation (or its ``skipped``); fingerprint = image, clip, flash,
+  whoosh and the duration in frames of the scene.
+
+The global stages ``keyframes`` and ``clips`` stay in :data:`run_state.STAGES`; when a run has scene
+validations they are derived from them (see :func:`validation.stage_states`).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from . import costs
+from . import run_state as rs
+from .clip_models import get_model
+from .clips import ClipGenerator, ClipsIndex, clip_file
+from .config import Settings
+from .effects import AssemblyOptions, auto_whoosh_scenes
+from .run_state import RunState, Validation
+from .visuals import KeyframeGenerator, load_script, scene_image
+from .visuals.images import sha256
+from .visuals.prompts import motion_prompt
+
+PARTS = ("image", "animation", "montage")
+PartStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale", "skipped"]
+
+LABELS = {"image": "Image", "animation": "Animation", "montage": "Montage"}
+#: Parts a part waits for (in the same scene).
+UPSTREAM = {"image": (), "animation": ("image",), "montage": ("image", "animation")}
+
+
+class ScenePartState(BaseModel):
+    part: str
+    status: PartStatus
+    validated_at: str | None = None
+    #: Why a validated part must be checked again (French), when ``status`` is ``stale``.
+    stale_reason: str | None = None
+    error: str | None = None
+
+
+def _digest(*parts: object) -> str:
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+
+
+class _Facts(BaseModel):
+    """What the run says about the scenes, read once for all of them."""
+
+    model_config = {"arbitrary_types_allowed": True}
+
+    count: int = 0
+    selected: set[int] = set()
+    clips_enabled: bool = True
+    durations: dict[int, float] = {}
+    images: dict[int, str | None] = {}
+    clip_files: dict[int, str | None] = {}
+    image_redo: set[int] = set()
+    clip_redo: set[int] = set()
+    flash: set[int] = set()
+    whoosh: set[int] = set()
+    fps: int = 30
+    #: Model and seconds chosen for a scene (#161).
+    scene_models: dict[str, str] = {}
+    scene_durations: dict[str, int] = {}
+
+
+def _cache_redo(run_dir: Path, settings: Settings, raw: dict[str, Any], index: Any) -> tuple[set[int], set[int]]:
+    """Scenes the cache rules of the engine would redo now (key frame, clip), without any network call."""
+    image_redo: set[int] = set()
+    clip_redo: set[int] = set()
+    visuals = run_dir / rs.VISUALS_DIR
+    try:
+        script = load_script(raw)
+        _cast, drawn = KeyframeGenerator(settings).plan(raw, visuals, None)
+        image_redo = set(drawn)
+        if index is not None:
+            for i, scene in enumerate(script.scenes):
+                entry = index.scenes.get(str(i))
+                frame = scene_image(visuals, i)
+                if entry is None or entry.status == "manual" or frame is None or not entry.base:
+                    continue
+                prompt = motion_prompt(script, scene, settings.clips.motion_style)
+                if entry.base != ClipGenerator._base(prompt, frame):
+                    clip_redo.add(i)
+    except (ValueError, OSError):
+        pass
+    return image_redo, clip_redo
+
+
+def _facts(run_dir: Path, settings: Settings) -> _Facts:
+    try:
+        raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return _Facts()
+    scenes = raw.get("scenes") if isinstance(raw, dict) else None
+    if not isinstance(scenes, list):
+        return _Facts()
+    count = len(scenes)
+    facts = _Facts(count=count, clips_enabled=settings.clips.enabled, fps=settings.assembler.fps)
+    index = ClipGenerator.load_index(run_dir / rs.CLIPS_DIR) if (run_dir / rs.CLIPS_DIR).is_dir() else None
+    selected = None if index is None else index.selected
+    if index is not None:
+        facts.scene_models, facts.scene_durations = dict(index.scene_models), dict(index.scene_durations)
+    facts.selected = set(range(count)) if selected is None else {i for i in selected if 0 <= i < count}
+    try:
+        timeline = json.loads((run_dir / rs.TIMELINE).read_text(encoding="utf-8"))
+        for i, timing in enumerate(timeline.get("scenes") or []):
+            facts.durations[int(timing.get("index", i))] = float(timing.get("duration") or 0.0)
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    visuals = run_dir / rs.VISUALS_DIR
+    for i in range(count):
+        frame = scene_image(visuals, i)
+        facts.images[i] = sha256(frame) if frame is not None else None
+        found = clip_file(run_dir / rs.CLIPS_DIR, i)
+        facts.clip_files[i] = sha256(found) if found is not None else None
+    facts.image_redo, facts.clip_redo = _cache_redo(run_dir, settings, raw, index)
+    options = AssemblyOptions.load(run_dir)
+    facts.flash = set(options.flash_scenes)
+    facts.whoosh = set(auto_whoosh_scenes(scenes, settings) if options.whoosh_scenes is None else options.whoosh_scenes)
+    return facts
+
+
+def _length(facts: _Facts, settings: Settings, i: int) -> int | None:
+    """Whole seconds asked to the model for scene ``i`` (its own model and duration when it has them)."""
+    try:
+        generator = ClipGenerator(settings)
+        stored = ClipsIndex(scene_models=facts.scene_models, scene_durations=facts.scene_durations)
+        model = generator.model_for(stored, i, get_model(settings))
+        return generator.length_for(stored, i, facts.durations.get(i, 0.0), model)
+    except ValueError:
+        return None
+
+
+def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | None]:
+    image = facts.images.get(i)
+    image_fp = _digest("image", image) if image else None
+    animated = facts.clips_enabled and i in facts.selected
+    clip = facts.clip_files.get(i)
+    animation_fp = _digest("animation", clip, _length(facts, settings, i)) if animated and clip else None
+    montage_fp = None
+    if image and (not animated or clip):
+        frames = round(facts.durations.get(i, 0.0) * facts.fps)
+        montage_fp = _digest(
+            "montage", image, clip if animated and clip else None, i in facts.flash, i in facts.whoosh, frames
+        )
+    return {"image": image_fp, "animation": animation_fp, "montage": montage_fp}
+
+
+def scene_states(run_dir: Path, settings: Settings, running: str | None = None) -> list[dict[str, ScenePartState]]:
+    """State of the three parts of every scene, in scene order (empty without a readable script)."""
+    facts = _facts(run_dir, settings)
+    if not facts.count:
+        return []
+    state = RunState.load(run_dir)
+    stage_ok = _stages_validated(state)
+    result: list[dict[str, ScenePartState]] = []
+    for i in range(facts.count):
+        fps = _fingerprints(facts, settings, i)
+        skipped = not (facts.clips_enabled and i in facts.selected)
+        recorded = state.scene_validations.get(str(i), {})
+        views: dict[str, ScenePartState] = {}
+        for part in PARTS:
+            view = ScenePartState(part=part, status="ready")
+            validation = recorded.get(part)
+            if part == "animation" and skipped:
+                view.status = "skipped"
+                views[part] = view
+                continue
+            upstream_ok = all(views[up].status in ("validated", "skipped") for up in UPSTREAM[part])
+            gate = {"image": "cast" in stage_ok, "animation": "voice" in stage_ok, "montage": True}[part]
+            fp = fps[part]
+            if fp is None:
+                running_stage = {"image": "keyframes", "animation": "clips", "montage": "assemble"}[part]
+                if running == running_stage:
+                    view.status = "running"
+                else:
+                    view.status = "ready" if upstream_ok and gate else "locked"
+            elif validation is None:
+                view.status = "to_validate" if upstream_ok and gate else "locked"
+            else:
+                reason = _stale_reason(part, validation, fp, fps, facts, i)
+                if reason:
+                    view.status, view.stale_reason = "stale", reason
+                else:
+                    view.status = "validated"
+                view.validated_at = validation.at
+            views[part] = view
+        result.append(views)
+    return result
+
+
+def _stages_validated(state: RunState) -> set[str]:
+    return set(state.validations)
+
+
+def _stale_reason(
+    part: str, validation: Validation, fp: str, fps: dict[str, str | None], facts: _Facts, i: int
+) -> str | None:
+    if part == "image" and i in facts.image_redo:
+        return "le texte, le plan ou un personnage a changé : image à refaire"
+    if part == "animation" and i in facts.clip_redo:
+        return "l'image ou le mouvement a changé : animation à refaire"
+    if fp != validation.fingerprint:
+        return f"{LABELS[part]} modifié depuis la validation"
+    for up in UPSTREAM[part]:
+        if up in validation.inputs and fps.get(up) != validation.inputs[up] and fps.get(up) is not None:
+            return f"{LABELS[up]} a changé depuis la validation de cette partie"
+    return None
+
+
+def validate_part(run_dir: Path, settings: Settings, index: int, part: str) -> list[dict[str, ScenePartState]]:
+    """Validate one part of one scene (free).
+
+    Raises:
+        ValueError: with a French message when the scene or the part is unknown, the part is not made yet, or
+            an upstream part is not validated.
+    """
+    if part not in PARTS:
+        raise ValueError(f"Partie inconnue : {part} (image, animation ou montage).")
+    states = scene_states(run_dir, settings)
+    if not 0 <= index < len(states):
+        raise ValueError(f"Scène inconnue : {index + 1} (la vidéo en a {len(states)}).")
+    mine = states[index]
+    for up in UPSTREAM[part]:
+        if mine[up].status not in ("validated", "skipped"):
+            raise ValueError(f"Validez d'abord « {LABELS[up]} » de la scène {index + 1}.")
+    view = mine[part]
+    if view.status == "skipped":
+        raise ValueError(f"La scène {index + 1} n'est pas animée : il n'y a rien à valider.")
+    needed = {"image": ("cast", "Personnages"), "animation": ("voice", "Voix")}.get(part)
+    if needed and needed[0] not in RunState.load(run_dir).validations:
+        raise ValueError(f"Validez d'abord « {needed[1]} » : la scène {index + 1} en dépend.")
+    if view.status in ("ready", "locked"):
+        raise ValueError(f"« {LABELS[part]} » de la scène {index + 1} n'est pas encore fait(e) : lancez-le d'abord.")
+    if view.status == "running":
+        raise ValueError(f"« {LABELS[part]} » de la scène {index + 1} est en cours : attendez la fin de la tâche.")
+    facts = _facts(run_dir, settings)
+    fps = _fingerprints(facts, settings, index)
+    run = RunState.load(run_dir)
+    run.scene_validations.setdefault(str(index), {})[part] = Validation(
+        fingerprint=fps[part] or "", inputs={up: fps[up] or "" for up in UPSTREAM[part]}
+    )
+    run.save(run_dir)
+    states = scene_states(run_dir, settings)
+    _validate_global_stage(run_dir, settings, states, part)
+    return states
+
+
+#: The global stage each part completes.
+GLOBAL_STAGE = {"image": "keyframes", "animation": "clips", "montage": "assemble"}
+
+
+def _validate_global_stage(
+    run_dir: Path, settings: Settings, states: list[dict[str, ScenePartState]], part: str
+) -> None:
+    """The last scene validated validates the global stage, by the same path as the stage's own button."""
+    from .validation import validate_stage
+
+    concerned = [views[part].status for views in states if views[part].status != "skipped"]
+    if not concerned or any(status != "validated" for status in concerned):
+        return
+    # An earlier stage not validated, or the stage not made: the scenes stay validated, nothing more.
+    with contextlib.suppress(ValueError):
+        validate_stage(run_dir, settings, GLOBAL_STAGE[part])
+
+
+def reopen_part(run_dir: Path, settings: Settings, index: int, part: str) -> list[dict[str, ScenePartState]]:
+    """Forget the validation of one part (free). Nothing else changes: files and the other parts stay as they are."""
+    if part not in PARTS:
+        raise ValueError(f"Partie inconnue : {part} (image, animation ou montage).")
+    run = RunState.load(run_dir)
+    count = len(scene_states(run_dir, settings))
+    if not 0 <= index < count:
+        raise ValueError(f"Scène inconnue : {index + 1} (la vidéo en a {count}).")
+    if run.scene_validations.get(str(index), {}).pop(part, None) is not None:
+        run.save(run_dir)
+    return scene_states(run_dir, settings)
+
+
+def derived_stage_status(states: list[dict[str, ScenePartState]], stage: str) -> tuple[str, str | None] | None:
+    """What the scenes say about ``keyframes``, ``clips`` or ``assemble``: ``(status, reason)`` or None.
+
+    None means « the scenes do not say anything » (no scene validated at all, or nothing to ask of them).
+    """
+    part = {"keyframes": "image", "clips": "animation", "assemble": "montage"}[stage]
+    parts = [(i, views[part]) for i, views in enumerate(states) if views[part].status != "skipped"]
+    if not parts:
+        return ("validated", None) if stage == "clips" else None
+    for i, view in parts:
+        if view.status == "stale":
+            return "stale", f"scène {i + 1} : {view.stale_reason}"
+    if all(view.status == "validated" for _, view in parts):
+        return "validated", None
+    return "to_validate", None
+
+
+def costs_by_scene(run_dir: Path) -> dict[int, dict[str, float]]:
+    """Billed cost of each scene by step, from ``costs.jsonl`` (a failed but billed clip task counts)."""
+    result: dict[int, dict[str, float]] = {}
+    for entry in costs.load_entries(run_dir / costs.COSTS):
+        if isinstance(entry.scene, int) and not isinstance(entry.scene, bool):
+            steps = result.setdefault(entry.scene, {})
+            steps[entry.step or "autre"] = round(steps.get(entry.step or "autre", 0.0) + entry.usd, 6)
+    return result

@@ -289,3 +289,12 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .balance-card h4 { margin: 0 0 0.25rem; }
 .balance-card progress { width: 100%; }
 .balance-form { margin-top: 0.5rem; }
+
+/* Tableau de scènes (#164) */
+.scene-board .board-head { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.board-card { display: block; margin-bottom: 0.5rem; }
+.board-card > header { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.board-part { margin: 0.75rem 0; padding: 0.5rem 0.75rem; border: 1px solid #ccc; border-radius: 6px; }
+.board-part img { max-width: 160px; height: auto; }
+.board-part textarea { width: 100%; }
+.board-bar { margin-top: 1rem; }

@@ -170,6 +170,11 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.voice_volume": ("Volume de la voix", ""),
     "assembler.fps": ("Images par seconde", ""),
     "assembler.resolution": ("Résolution", "1080x1920."),
+    "assembler.from_segments": (
+        "Assembler à partir des scènes rendues",
+        "Chaque scène est rendue une fois et gardée : changer une scène ou la musique ne refait que ce qui change. "
+        "Décochez pour revenir à l'assemblage d'origine, en une seule passe.",
+    ),
     "captions.emphasis_color": ("Couleur du mot clé", "Format ASS (&HBBGGRR&). Orange-rouge par défaut."),
     "captions.emphasis_scale": ("Grossissement du mot clé (%)", ""),
     "assembler.ken_burns_moves": ("Mouvements des images fixes", "Suite répétée : in, out, left, right."),
@@ -192,11 +197,13 @@ LABELS: dict[str, tuple[str, str]] = {
     ),
     "assembler.sfx.max_per_video": (
         "Bruitages au maximum",
-        "Un son sans rôle distrait. Au-delà, on garde la montée, puis les impacts des informations essentielles.",
+        "Un son sans rôle distrait. Au-delà, on garde la montée, les impacts des informations essentielles, "
+        "les whooshs des changements d'étape, puis le reste. Les whooshs choisis au Montage ne comptent pas.",
     ),
     "assembler.sfx.whoosh_on": (
         "Whoosh",
-        "Seules les frontières du récit (changement de temps) peuvent porter le son : elles structurent la mémoire.",
+        "Par défaut, seules les frontières du récit (changement de temps) portent le son : elles structurent la "
+        "mémoire. Chaque vidéo peut choisir ses coupes au Montage.",
     ),
     "assembler.sfx.whoosh_volume": ("Volume du whoosh", "La voix doit toujours rester devant."),
     "assembler.sfx.impact_volume": ("Volume de l'impact", ""),

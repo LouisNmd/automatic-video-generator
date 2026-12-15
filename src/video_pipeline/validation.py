@@ -31,7 +31,7 @@ from .run_state import STAGES, RunState, Validation
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
 from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 
-StageStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale"]
+StageStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale", "skipped"]
 
 #: Stages the person validates (publication is confirmed on its own).
 VALIDATABLE = tuple(stage for stage in STAGES if stage != "publish")
@@ -226,6 +226,20 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
 TITLE_FIELDS = {"title_seconds", "title_font_size", "title_margin_v"}
 
 
+def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
+    """Choices left out of the fingerprint while they are automatic: a validated Montage must stay validated."""
+    left_out = {
+        name
+        for name, empty in (
+            ("whoosh_scenes", options.whoosh_scenes is None),
+            ("camera_moves", not options.camera_moves),
+            ("impact_off_scenes", not options.impact_off_scenes),
+        )
+        if empty
+    }
+    return left_out or None
+
+
 def _edit_choices(run_dir: Path, settings: Settings) -> str:
     """What the edit of the final video depends on besides the images and the voice (hashed)."""
     options = AssemblyOptions.load(run_dir)
@@ -237,9 +251,10 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         music_file += (music.path.stat().st_mtime_ns,)
     parts: list[object] = [
         "edit",
-        options.model_dump(),
+        # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
+        options.model_dump(exclude=_automatic_choices(options)),
         # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
-        settings.assembler.model_dump(exclude={"music_folder": True, "sfx": {"folder"}}),
+        settings.assembler.model_dump(exclude={"music_folder": True, "from_segments": True, "sfx": {"folder"}}),
         settings.captions.model_dump(exclude=TITLE_FIELDS),
         sfx_signature(sfx_folder(settings)),
         music_file,
@@ -319,6 +334,8 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
     redo = _redo_reasons(run_dir, settings, raw) if raw is not None else {}
     states: list[StageState] = []
     chain_ok = True  # every earlier stage is validated
+    # Runs validated scene by scene (#160): the global stages follow their scenes.
+    scenes = _scene_states(run_dir, settings, running) if state.scene_validations else []
     for stage in STAGES:
         validation = state.validations.get(stage)
         engine = [state.steps[name] for name in ENGINE_STEPS.get(stage, ()) if name in state.steps]
@@ -350,9 +367,40 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
                 view.status, view.stale_reason = "stale", reason
             else:
                 view.status = "validated"
-        chain_ok = chain_ok and view.status == "validated"
+        if scenes and stage in ("keyframes", "clips", "assemble"):
+            _follow_scenes(view, scenes, stage)
+        chain_ok = chain_ok and view.status in ("validated", "skipped")
         states.append(view)
     return states
+
+
+def _scene_states(run_dir: Path, settings: Settings, running: str | None) -> list[dict[str, Any]]:
+    from .scene_validation import scene_states
+
+    try:
+        return scene_states(run_dir, settings, running)
+    except (OSError, ValueError):
+        return []
+
+
+def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str) -> None:
+    """The global stage as the scenes see it: only ever a downgrade, never a validation by itself."""
+    from .scene_validation import derived_stage_status
+
+    derived = derived_stage_status(scenes, stage)
+    if derived is None or view.status in ("running", "failed"):
+        return
+    status, reason = derived
+    if stage == "assemble":
+        # The video itself is made once every montage is validated; a validated video stays so until a scene changes.
+        if status != "validated" and view.status == "ready":
+            view.status = "locked"
+        elif status == "stale" and view.status == "validated":
+            view.status, view.stale_reason = "stale", reason
+        return
+    if view.status == "validated" and status != "validated":
+        view.status = "stale" if status == "stale" else "to_validate"
+        view.stale_reason = reason
 
 
 # ------------------------------------------------------------------ validation

@@ -580,6 +580,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/clips/scenes/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Scene Clip
+         * @description Choose the animation model and/or the duration of one scene. Free: nothing is paid before « Animer ».
+         *
+         *     The model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that
+         *     already exists is kept; « Refaire cette animation » applies the new choice.
+         */
+        put: operations["set_scene_clip_api_runs__run__clips_scenes__index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/clips/selection": {
         parameters: {
             query?: never;
@@ -809,6 +832,68 @@ export interface paths {
         put?: never;
         /** Rewrite Motion */
         post: operations["rewrite_motion_api_runs__run__scenes__index__motion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Scene
+         * @description Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.
+         *
+         *     A task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.
+         */
+        post: operations["preview_scene_api_runs__run__scenes__index__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/{part}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Scene Part Route
+         * @description Forget the validation of one part of a scene (free): no file and no other part changes.
+         */
+        post: operations["reopen_scene_part_route_api_runs__run__scenes__index___part__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/{part}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Scene Part Route
+         * @description Validate the image, the animation or the montage of one scene (free).
+         */
+        post: operations["validate_scene_part_route_api_runs__run__scenes__index___part__validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1439,17 +1524,25 @@ export interface components {
         };
         /** AssemblyChoice */
         AssemblyChoice: {
+            /** Camera Moves */
+            camera_moves?: {
+                [key: string]: string;
+            } | null;
             /**
              * Flash Scenes
              * @default []
              */
             flash_scenes: number[];
+            /** Impact Off Scenes */
+            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
             /** Sfx */
             sfx?: boolean | null;
             /** Title */
             title?: boolean | null;
+            /** Whoosh Scenes */
+            whoosh_scenes?: number[] | null;
         };
         /**
          * AssemblyView
@@ -1457,10 +1550,21 @@ export interface components {
          */
         AssemblyView: {
             /**
+             * Camera Effective
+             * @default []
+             */
+            camera_effective: string[];
+            /** Camera Moves */
+            camera_moves?: {
+                [key: string]: string;
+            } | null;
+            /**
              * Flash Scenes
              * @default []
              */
             flash_scenes: number[];
+            /** Impact Off Scenes */
+            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
             /**
@@ -1492,6 +1596,13 @@ export interface components {
              * @default []
              */
             warnings: string[];
+            /**
+             * Whoosh Auto
+             * @default []
+             */
+            whoosh_auto: number[];
+            /** Whoosh Scenes */
+            whoosh_scenes?: number[] | null;
         };
         /** BalanceInput */
         BalanceInput: {
@@ -2383,6 +2494,8 @@ export interface components {
             notes?: string[];
             /** Paid */
             readonly paid: boolean;
+            /** Scenes */
+            scenes?: components["schemas"]["PlanScene"][];
             /**
              * Usd High
              * @default 0
@@ -2417,6 +2530,22 @@ export interface components {
              * @default 0
              */
             usd_low: number;
+        };
+        /**
+         * PlanScene
+         * @description What one scene's clip costs: its model, the seconds asked and the price (#161).
+         */
+        PlanScene: {
+            /** Label */
+            label: string;
+            /** Model */
+            model: string;
+            /** Scene */
+            scene: number;
+            /** Seconds */
+            seconds: number;
+            /** Usd */
+            usd: number;
         };
         /** PlatformKitView */
         PlatformKitView: {
@@ -2892,6 +3021,34 @@ export interface components {
             topic: string;
         };
         /**
+         * SceneClipChoice
+         * @description The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default.
+         */
+        SceneClipChoice: {
+            /** Duration */
+            duration?: number | null;
+            /** Model */
+            model?: string | null;
+        };
+        /**
+         * SceneClipSettings
+         * @description The choices of the scene after the change, the plan with its cost by scene, and the non-blocking warnings.
+         */
+        SceneClipSettings: {
+            /** Default Duration */
+            default_duration?: number | null;
+            /** Duration */
+            duration?: number | null;
+            /** Model */
+            model?: string | null;
+            plan: components["schemas"]["Plan"];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
          * SceneMark
          * @description One scene on the frieze: where it sits in the voice-over and which beat of the story it is.
          */
@@ -2907,6 +3064,22 @@ export interface components {
             index: number;
             /** Start */
             start: number;
+        };
+        /** ScenePartState */
+        ScenePartState: {
+            /** Error */
+            error?: string | null;
+            /** Part */
+            part: string;
+            /** Stale Reason */
+            stale_reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale" | "skipped";
+            /** Validated At */
+            validated_at?: string | null;
         };
         /**
          * ScenePatch
@@ -2927,6 +3100,18 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /**
+         * SceneStatesResult
+         * @description The parts of every scene after a validation or a reopening, and the stages they feed.
+         */
+        SceneStatesResult: {
+            /** Scenes */
+            scenes: {
+                [key: string]: components["schemas"]["ScenePartState"];
+            }[];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+        };
         /** SceneView */
         SceneView: {
             /** Beat */
@@ -2934,6 +3119,16 @@ export interface components {
             /** Claims */
             claims?: string[];
             clip?: components["schemas"]["ClipView"];
+            /** Clip Duration Choice */
+            clip_duration_choice?: number | null;
+            /** Clip Model Choice */
+            clip_model_choice?: string | null;
+            /** Cost By Step */
+            cost_by_step?: {
+                [key: string]: number;
+            };
+            /** Cost Usd */
+            cost_usd?: number | null;
             /** Duration */
             duration?: number | null;
             /** Emphasis */
@@ -2954,6 +3149,7 @@ export interface components {
             motion_prompt?: string | null;
             /** Motion Prompt Default */
             motion_prompt_default?: string | null;
+            preview?: components["schemas"]["Media"] | null;
             /** Prompt */
             prompt?: string | null;
             /**
@@ -2964,6 +3160,10 @@ export interface components {
             shot?: components["schemas"]["ShotView"] | null;
             /** Start */
             start?: number | null;
+            /** States */
+            states?: {
+                [key: string]: components["schemas"]["ScenePartState"];
+            };
             /** Text */
             text: string;
             /** Words */
@@ -3263,7 +3463,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale";
+            status: "locked" | "ready" | "running" | "failed" | "to_validate" | "validated" | "stale" | "skipped";
             /** Validated At */
             validated_at?: string | null;
         };
@@ -4469,6 +4669,42 @@ export interface operations {
             };
         };
     };
+    set_scene_clip_api_runs__run__clips_scenes__index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneClipChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneClipSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_clip_selection_api_runs__run__clips_selection_put: {
         parameters: {
             query?: never;
@@ -4905,6 +5141,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_scene_api_runs__run__scenes__index__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_scene_part_route_api_runs__run__scenes__index___part__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+                part: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneStatesResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_scene_part_route_api_runs__run__scenes__index___part__validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+                part: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneStatesResult"];
                 };
             };
             /** @description Validation Error */

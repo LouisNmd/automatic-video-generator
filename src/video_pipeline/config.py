@@ -375,10 +375,12 @@ class SfxConfig(BaseModel):
     #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
     riser_seconds: float = 1.5
     #: At most this many sounds in a video (a sound with no role in the story is a « seductive detail », #112).
-    #: Beyond it, kept in order: the riser, the impacts of the essential information, the other impacts, the whooshes.
+    #: Beyond it, kept in order: the riser, the impacts of the essential information, the whooshes at a change of
+    #: beat, the other impacts, the other whooshes. Only automatic sounds count: a whoosh chosen at the Montage stays.
     max_per_video: int = Field(default=8, ge=0)
-    #: ``all``: a whoosh on every cut; ``beats``: only where the beat changes between two scenes (event boundaries).
-    whoosh_on: Literal["beats", "all"] = "all"
+    #: ``all``: a whoosh on every cut; ``beats`` (default): only where the beat changes between two scenes (event
+    #: boundaries). The user can choose the cuts one by one at the Montage (#158).
+    whoosh_on: Literal["beats", "all"] = "beats"
     #: The user's own sounds: a folder with sub-folders ``whoosh/``, ``impact/``, ``riser/`` (absolute, ``~`` accepted).
     #: A type with at least one sound there replaces every variant of the app for that type. Empty = none. The
     #: folder is checked when used (an external disk may be unplugged), never when saved.
@@ -433,6 +435,9 @@ class AssemblerConfig(BaseModel):
     voice_volume: float = 1.0
     fps: int = 30
     resolution: str = "1080x1920"
+    #: Assemble the final video from the cached scene segments (#162, #163) instead of one FFmpeg pass.
+    #: False = the one-pass assembly, unchanged. Never in the edit fingerprint: switching it revalidates nothing.
+    from_segments: bool = True
 
     @field_validator("music_folder")
     @classmethod
@@ -511,6 +516,11 @@ class PricingConfig(BaseModel):
     elevenlabs_music_per_minute: float = 0.15
     elevenlabs_music_price_source: str = "https://elevenlabs.io/pricing/api"
     elevenlabs_music_price_date: str = "2026-12-11"
+    #: Parallax bench (#166): depth map by Atlas Cloud (Depth Anything V2), USD per image, read on the model page
+    #: https://www.atlascloud.ai/models/depth-anything/depth-anything-v2/depth-estimation on 14 December 2026.
+    atlas_depth_per_image: float = 0.002
+    atlas_depth_price_source: str = "https://www.atlascloud.ai/models/depth-anything/depth-anything-v2/depth-estimation"
+    atlas_depth_price_date: str = "2026-12-14"
     #: Gemini image models, USD per generated image by ``visuals.image_size`` (https://ai.google.dev/gemini-api/docs/pricing).
     gemini_image_by_size: dict[str, float] = Field(
         default_factory=lambda: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}

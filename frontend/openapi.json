@@ -61,6 +61,20 @@
       },
       "AssemblyChoice": {
         "properties": {
+          "camera_moves": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Moves"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -68,6 +82,20 @@
             },
             "title": "Flash Scenes",
             "type": "array"
+          },
+          "impact_off_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Off Scenes"
           },
           "music": {
             "anyOf": [
@@ -101,6 +129,20 @@
               }
             ],
             "title": "Title"
+          },
+          "whoosh_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whoosh Scenes"
           }
         },
         "title": "AssemblyChoice",
@@ -109,6 +151,28 @@
       "AssemblyView": {
         "description": "The choices of the Montage stage for a video, and what they start from.",
         "properties": {
+          "camera_effective": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Camera Effective",
+            "type": "array"
+          },
+          "camera_moves": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Moves"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -116,6 +180,20 @@
             },
             "title": "Flash Scenes",
             "type": "array"
+          },
+          "impact_off_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Off Scenes"
           },
           "music": {
             "anyOf": [
@@ -177,6 +255,28 @@
             },
             "title": "Warnings",
             "type": "array"
+          },
+          "whoosh_auto": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Whoosh Auto",
+            "type": "array"
+          },
+          "whoosh_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whoosh Scenes"
           }
         },
         "title": "AssemblyView",
@@ -2296,6 +2396,13 @@
             "title": "Paid",
             "type": "boolean"
           },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/PlanScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
           "usd_high": {
             "default": 0.0,
             "title": "Usd High",
@@ -2352,6 +2459,40 @@
           "label"
         ],
         "title": "PlanItem",
+        "type": "object"
+      },
+      "PlanScene": {
+        "description": "What one scene's clip costs: its model, the seconds asked and the price (#161).",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scene",
+          "model",
+          "label",
+          "seconds",
+          "usd"
+        ],
+        "title": "PlanScene",
         "type": "object"
       },
       "PlatformKitView": {
@@ -3434,6 +3575,89 @@
         "title": "RunSummary",
         "type": "object"
       },
+      "SceneClipChoice": {
+        "description": "The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default.",
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "title": "SceneClipChoice",
+        "type": "object"
+      },
+      "SceneClipSettings": {
+        "description": "The choices of the scene after the change, the plan with its cost by scene, and the non-blocking warnings.",
+        "properties": {
+          "default_duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Duration"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "SceneClipSettings",
+        "type": "object"
+      },
       "SceneMark": {
         "description": "One scene on the frieze: where it sits in the voice-over and which beat of the story it is.",
         "properties": {
@@ -3461,6 +3685,67 @@
           "duration"
         ],
         "title": "SceneMark",
+        "type": "object"
+      },
+      "ScenePartState": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "stale_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Reason"
+          },
+          "status": {
+            "enum": [
+              "locked",
+              "ready",
+              "running",
+              "failed",
+              "to_validate",
+              "validated",
+              "stale",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "validated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated At"
+          }
+        },
+        "required": [
+          "part",
+          "status"
+        ],
+        "title": "ScenePartState",
         "type": "object"
       },
       "ScenePatch": {
@@ -3545,6 +3830,34 @@
         "title": "ScenePatch",
         "type": "object"
       },
+      "SceneStatesResult": {
+        "description": "The parts of every scene after a validation or a reopening, and the stages they feed.",
+        "properties": {
+          "scenes": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/ScenePartState"
+              },
+              "type": "object"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenes",
+          "stages"
+        ],
+        "title": "SceneStatesResult",
+        "type": "object"
+      },
       "SceneView": {
         "properties": {
           "beat": {
@@ -3567,6 +3880,46 @@
           },
           "clip": {
             "$ref": "#/components/schemas/ClipView"
+          },
+          "clip_duration_choice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Duration Choice"
+          },
+          "clip_model_choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Model Choice"
+          },
+          "cost_by_step": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Cost By Step",
+            "type": "object"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
           },
           "duration": {
             "anyOf": [
@@ -3653,6 +4006,16 @@
             ],
             "title": "Motion Prompt Default"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "prompt": {
             "anyOf": [
               {
@@ -3689,6 +4052,13 @@
               }
             ],
             "title": "Start"
+          },
+          "states": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ScenePartState"
+            },
+            "title": "States",
+            "type": "object"
           },
           "text": {
             "title": "Text",
@@ -4464,7 +4834,8 @@
               "failed",
               "to_validate",
               "validated",
-              "stale"
+              "stale",
+              "skipped"
             ],
             "title": "Status",
             "type": "string"
@@ -6313,6 +6684,65 @@
         "summary": "Set Assembly"
       }
     },
+    "/api/runs/{run}/clips/scenes/{index}": {
+      "put": {
+        "description": "Choose the animation model and/or the duration of one scene. Free: nothing is paid before « Animer ».\n\nThe model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that\nalready exists is kept; « Refaire cette animation » applies the new choice.",
+        "operationId": "set_scene_clip_api_runs__run__clips_scenes__index__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneClipChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneClipSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Scene Clip"
+      }
+    },
     "/api/runs/{run}/clips/selection": {
       "put": {
         "description": "Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost.",
@@ -7081,6 +7511,171 @@
           }
         },
         "summary": "Rewrite Motion"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/preview": {
+      "post": {
+        "description": "Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.\n\nA task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.",
+        "operationId": "preview_scene_api_runs__run__scenes__index__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Scene"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/{part}/reopen": {
+      "post": {
+        "description": "Forget the validation of one part of a scene (free): no file and no other part changes.",
+        "operationId": "reopen_scene_part_route_api_runs__run__scenes__index___part__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "title": "Part",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneStatesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Scene Part Route"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/{part}/validate": {
+      "post": {
+        "description": "Validate the image, the animation or the montage of one scene (free).",
+        "operationId": "validate_scene_part_route_api_runs__run__scenes__index___part__validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "title": "Part",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneStatesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Scene Part Route"
       }
     },
     "/api/runs/{run}/script": {

@@ -26,6 +26,7 @@ from ..fact_checker import VERDICT_LABELS
 from ..quality import SOURCES_URL, QualityWarning, collect
 from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
+from ..scene_validation import ScenePartState, costs_by_scene, scene_states
 from ..script_models import Script
 from ..timeline import Timeline
 from ..validation import StageState, stage_states
@@ -112,6 +113,16 @@ class SceneView(BaseModel):
     clip: ClipView = Field(default_factory=ClipView)
     #: Whether this scene is animated by ``animate`` (the run's clip selection; True when there is none).
     selected: bool = True
+    #: State of the three parts of the scene (``image``, ``animation``, ``montage``), see ``scene_validation``.
+    states: dict[str, ScenePartState] = Field(default_factory=dict)
+    #: What the scene cost (USD), in total and by step (``visuals``, ``clips``…); None when nothing was billed.
+    cost_usd: float | None = None
+    cost_by_step: dict[str, float] = Field(default_factory=dict)
+    #: The animation model and the seconds chosen for this scene; None = the default (#161).
+    clip_model_choice: str | None = None
+    clip_duration_choice: int | None = None
+    #: The preview of the scene alone (video + voice + sounds, no music), when one was made (#162).
+    preview: Media | None = None
 
 
 class CastView(BaseModel):
@@ -466,6 +477,12 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             )
         )
 
+    try:
+        part_states = scene_states(run_dir, settings, running)
+    except Exception as e:  # the page must open whatever the files look like
+        problems.append(f"états des scènes indisponibles : {e}")
+        part_states = []
+    scene_costs = costs_by_scene(run_dir)
     scripted = _scripted(script)
     for i, raw in enumerate(script.get("scenes") or []):
         if not isinstance(raw, dict):
@@ -518,6 +535,14 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         )
         if i == 0 and clip_file is not None and status != "pending" and settings.clips.hook_min_motion > 0:
             scene.clip.warning = hook_motion_warning(clip_file, settings.clips.hook_min_motion)
+        if i < len(part_states):
+            scene.states = part_states[i]
+        scene.clip_model_choice = (clips_data.get("scene_models") or {}).get(str(i))
+        scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
+        scene.preview = media(run_dir, run_dir / "segments" / f"preview_{i:02d}.mp4")
+        if i in scene_costs:
+            scene.cost_by_step = scene_costs[i]
+            scene.cost_usd = round(sum(scene_costs[i].values()), 4)
         detail.scenes.append(scene)
     if script and any(scene.shot is None for scene in detail.scenes):
         problems.append("script.json date d'avant le format dessin animé (pas de plan par scène)")
