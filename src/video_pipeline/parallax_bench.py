@@ -26,6 +26,7 @@ import random
 import subprocess
 import time
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -38,13 +39,14 @@ from . import costs
 from . import run_state as rs
 from .assembler import Assembler
 from .camera import CameraPlan, plan_camera, x_expression, y_expression, zoom_expression
-from .clips import clip_file
 from .config import Settings
 from .motion_writer import write_json_atomic
 from .run_lock import run_lock
+from .script_models import Script
 from .tools import ffmpeg, ffprobe
 from .visuals import scene_image
 from .visuals.ai_image import GeminiImageGenerator
+from .visuals.prompts import keyframe_prompt, scene_cast
 
 BENCH_DIR = "bench_parallaxe"
 INDEX = "index.json"
@@ -59,11 +61,28 @@ VARIANTS = {
     "V0": "Image fixe, Ken Burns actuel (1 plan)",
     "V1": "Couches Gemini (décor + personnages détourés)",
     "V2": "Carte de profondeur (3 plans)",
-    "V3": "Clip IA déjà généré",
+    "V4": "Fond propre + profondeur (3 plans, sans fantôme)",
+    "V5": "3 couches Gemini (fond, personnages, premier plan)",
+    "V6": "Image clé conçue pour le parallaxe + couches Gemini",
+}
+#: Variants made when ``--variantes`` is not given (V2 stays available to compare; V3 was removed in round 2).
+DEFAULT_VARIANTS = ("V0", "V1", "V4", "V5", "V6")
+#: What each variant needs (fields of :class:`SceneBench`, ``depth`` = the depth map). Free when already in the cache.
+NEEDS = {
+    "V0": (),
+    "V1": ("gemini_background", "gemini_characters"),
+    "V2": ("depth",),
+    "V4": ("gemini_background", "depth"),
+    "V5": ("gemini_clean_background", "gemini_characters", "gemini_foreground"),
+    "V6": ("parallax_keyframe", "parallax_background", "parallax_characters"),
 }
 #: Share of the Ken Burns amplitude each plane uses (far = slow, near = fast).
 SHARES_V1 = (0.5, 1.5)
 SHARES_V2 = (0.4, 1.0, 1.8)
+#: Round 2: far / characters / foreground objects (V5).
+SHARES_V5 = (0.5, 1.0, 1.6)
+#: A foreground picture with less alpha than this share of its area has no object: no plane is added.
+EMPTY_FOREGROUND = 0.01
 #: Depth (0 = far, 1 = near) from which a pixel belongs to the middle and near planes (cumulative: no hole).
 DEPTH_MID, DEPTH_NEAR = 0.40, 0.65
 #: The far plane is a little larger than the others, so what a moving plane uncovers is already behind it.
@@ -73,6 +92,28 @@ BACKGROUND_PROMPT = (
     "Reference image 1 is a finished frame of a hand-drawn 2D cartoon. Redraw this exact frame with the same "
     "composition, decor, perspective, colours, outlines and light, but REMOVE every character, person and animal: "
     "the places they occupied show the decor behind them, completely drawn. Nothing else changes. No text."
+)
+CLEAN_BACKGROUND_PROMPT = (
+    "Reference image 1 is a finished frame of a hand-drawn 2D cartoon. Redraw this exact frame with the same "
+    "composition, decor, perspective, colours, outlines and light, but REMOVE every character, person and animal "
+    "AND every object of the foreground (anything between the camera and the characters, or overlapping them): "
+    "only the decor behind them remains, completely drawn. Nothing else changes. No text."
+)
+FOREGROUND_PROMPT = (
+    "Reference image 1 is a finished frame of a hand-drawn 2D cartoon. Redraw ONLY the foreground objects of this "
+    "frame (those closest to the camera, in front of the characters or of the decor) at exactly the same position, "
+    "size, colours and outline, on a perfectly flat, uniform pure green background (#00FF00): no decor, no ground, "
+    "no shadow, no gradient. Do NOT draw any character, person or animal. The objects contain no green. If the frame "
+    "has no foreground object, return a completely flat pure green image. No text."
+)
+COMPOSITION_PROMPT = (
+    "Composition for a layered parallax animation (do not change the story of the scene, only its composition): "
+    "three clearly separated depth planes, a simple foreground, a middle ground with the characters, and a readable "
+    "decor in the background. Every character is shown whole and is NEVER hidden, even partly, by an object or by "
+    "another character: no object passes in front of a character, and the foreground objects stay on the edges of "
+    "the frame without covering any character. Bold silhouettes, clean outlines, flat colour areas; no character is "
+    "cut by the edge of the frame. Keep the decor behind the characters free of critical detail (it will be redrawn "
+    "without them). Same mood, palette, era and 2D style as the rest of the video."
 )
 CHARACTERS_PROMPT = (
     "Reference image 1 is a finished frame of a hand-drawn 2D cartoon. Redraw ONLY the characters of this frame, at "
@@ -100,17 +141,28 @@ class SceneBench(BaseModel):
 
     gemini_background: str | None = None
     gemini_characters: str | None = None
+    #: Round 2 (V5): the decor without characters nor foreground objects, and the foreground objects on green.
+    gemini_clean_background: str | None = None
+    gemini_foreground: str | None = None
+    #: True when Gemini returned a flat green picture: the scene has no foreground object.
+    foreground_empty: bool | None = None
+    #: Round 2 (V6): a key frame drawn for the parallax, then its decor and its characters.
+    parallax_keyframe: str | None = None
+    parallax_background: str | None = None
+    parallax_characters: str | None = None
     depth_map: str | None = None
     #: Id of the depth task once it was created (billed): a new run polls it, never creates another.
     depth_task: str | None = None
     paid_calls: int = 0
     usd: float = 0.0
+    #: What each paid asset cost (field name or ``depth`` → USD), to give a real cost by variant.
+    asset_usd: dict[str, float] = Field(default_factory=dict)
     variants: list[VariantResult] = Field(default_factory=list)
 
 
 class BenchIndex(BaseModel):
     version: int = 1
-    note: str = "Banc d'essai expérimental (#166) : images générées par IA, rien à publier."
+    note: str = "Banc d'essai expérimental (#166, #174) : images générées par IA, rien à publier."
     parameters: dict[str, Any] = Field(default_factory=dict)
     scenes: dict[str, SceneBench] = Field(default_factory=dict)
 
@@ -130,12 +182,47 @@ class BenchIndex(BaseModel):
 
 
 @dataclass(frozen=True)
-class PlanLine:
-    scene: int
+class PlanItem:
+    """What one variant of one scene still has to pay (assets already in the cache cost nothing)."""
+
+    variant: str
     gemini_images: int
     depth_calls: int
     usd: float
-    has_clip: bool
+
+
+@dataclass(frozen=True)
+class PlanLine:
+    scene: int
+    items: tuple[PlanItem, ...]
+
+    @property
+    def gemini_images(self) -> int:
+        return sum(item.gemini_images for item in self.items)
+
+    @property
+    def depth_calls(self) -> int:
+        return sum(item.depth_calls for item in self.items)
+
+    @property
+    def usd(self) -> float:
+        return round(sum(item.usd for item in self.items), 4)
+
+
+def parse_variants(text: str | None) -> list[str]:
+    """``"V0,V1,V4"`` → the variants to make, in a fixed order (default: :data:`DEFAULT_VARIANTS`).
+
+    Raises:
+        ValueError: French message for an unknown variant (``V3`` no longer exists).
+    """
+    if text is None or not text.strip():
+        return list(DEFAULT_VARIANTS)
+    asked = {part.strip().upper() for part in text.split(",") if part.strip()}
+    unknown = sorted(asked - set(VARIANTS))
+    if unknown:
+        extra = " (V3, le clip IA, a été retirée du banc)" if "V3" in unknown else ""
+        raise ValueError(f"Variante inconnue : {', '.join(unknown)}{extra}. Possibles : {', '.join(VARIANTS)}.")
+    return [name for name in VARIANTS if name in asked]
 
 
 def parse_scenes(text: str) -> list[int]:
@@ -155,23 +242,47 @@ def parse_scenes(text: str) -> list[int]:
     return scenes
 
 
-def _calls_needed(entry: SceneBench | None) -> tuple[int, int]:
-    """(Gemini images, depth calls) still to pay for a scene: what is already on disk is kept."""
+def _asset_done(entry: SceneBench, folder: Path, asset: str) -> bool:
+    """True when the asset is in the cache (its file is there, or its paid depth task already exists)."""
+    if asset == "depth":
+        return entry.depth_task is not None or (entry.depth_map is not None and (folder / entry.depth_map).is_file())
+    name = getattr(entry, asset)
+    return name is not None and (folder / name).is_file()
+
+
+def missing_assets(entry: SceneBench | None, folder: Path, variants: list[str]) -> dict[str, list[str]]:
+    """Per variant, the assets it is the first to need and that are not in the cache (each is paid once)."""
     entry = entry or SceneBench()
-    gemini = int(entry.gemini_background is None) + int(entry.gemini_characters is None)
-    depth = 0 if entry.depth_map is not None or entry.depth_task is not None else 1
-    return gemini, depth
+    seen: set[str] = set()
+    out: dict[str, list[str]] = {}
+    for name in variants:
+        todo = [a for a in NEEDS[name] if a not in seen and not _asset_done(entry, folder, a)]
+        seen.update(NEEDS[name])
+        out[name] = todo
+    return out
 
 
-def make_plan(settings: Settings, run_dir: Path, scenes: list[int]) -> list[PlanLine]:
-    """What the bench would pay, scene by scene, without calling anything."""
-    index = BenchIndex.load(run_dir / BENCH_DIR)
+def make_plan(
+    settings: Settings, run_dir: Path, scenes: list[int], variants: list[str] | None = None
+) -> list[PlanLine]:
+    """What the bench would pay, scene by scene and variant by variant, without calling anything."""
+    variants = variants or list(DEFAULT_VARIANTS)
+    folder = run_dir / BENCH_DIR
+    index = BenchIndex.load(folder)
+    one_image = costs.estimate_images(settings, 1).usd_high
     lines = []
     for i in scenes:
-        gemini, depth = _calls_needed(index.scenes.get(str(i)))
-        usd = costs.estimate_images(settings, gemini).usd_high + depth * settings.pricing.atlas_depth_per_image
-        clip = clip_file(run_dir / rs.CLIPS_DIR, i) is not None
-        lines.append(PlanLine(i, gemini, depth, round(usd, 4), clip))
+        todo = missing_assets(index.scenes.get(str(i)), folder, variants)
+        items = []
+        for name in variants:
+            depth = int("depth" in todo[name])
+            gemini = len(todo[name]) - depth
+            items.append(
+                PlanItem(
+                    name, gemini, depth, round(gemini * one_image + depth * settings.pricing.atlas_depth_per_image, 4)
+                )
+            )
+        lines.append(PlanLine(i, tuple(items)))
     return lines
 
 
@@ -318,6 +429,27 @@ def key_out_green(source: Path, target: Path) -> Path:
     return target
 
 
+def alpha_coverage(image: Path) -> float:
+    """Share (0 to 1) of an RGBA picture that is not transparent, measured by FFmpeg on a 16x16 average."""
+    out = subprocess.run(
+        [
+            ffmpeg(),
+            "-v",
+            "error",
+            "-i",
+            str(image),
+            "-vf",
+            "format=rgba,extractplanes=a,scale=16:16:flags=area,format=gray",
+            "-f",
+            "rawvideo",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return sum(out) / (255 * len(out)) if out else 0.0
+
+
 def depth_plane(image: Path, depth: Path, threshold: float, target: Path) -> Path:
     """The key frame cut where the depth map is at least ``threshold`` (brighter = closer), with a soft edge."""
     width, height = image_size(image)
@@ -395,12 +527,23 @@ def _still_inputs(settings: Settings, layers: list[Path], frames: int) -> list[s
 
 
 def render_planes(
-    settings: Settings, layers: list[Path], shares: tuple[float, ...], frames: int, target: Path
+    settings: Settings,
+    layers: list[Path],
+    shares: tuple[float, ...],
+    frames: int,
+    target: Path,
+    enlarge_far: bool | None = None,
 ) -> list[CameraPlan]:
-    """Stack the layers (first = the back one) moving at their own speed, in exactly ``frames`` frames."""
+    """Stack the layers (first = the back one) moving at their own speed, in exactly ``frames`` frames.
+
+    The back plane is enlarged a little (:data:`FAR_ENLARGE`) so that a moving plane never uncovers an edge; by default
+    only from three planes on (the round 1 rendering of V1 is kept as it was), ``enlarge_far`` forces it.
+    """
+    if enlarge_far is None:
+        enlarge_far = len(layers) > 2
     plans = [plane_plan(settings, frames, share) for share in shares]
     parts = [
-        plane_filter(settings, i, plan, f"p{i}", FAR_ENLARGE if i == 0 and len(layers) > 2 else 1.0)
+        plane_filter(settings, i, plan, f"p{i}", FAR_ENLARGE if i == 0 and enlarge_far else 1.0)
         for i, plan in enumerate(plans)
     ]
     stack = "[p0]"
@@ -446,18 +589,6 @@ def render_still(settings: Settings, image: Path, frames: int, target: Path, wor
     )
 
 
-def render_clip(settings: Settings, clip: Path, frames: int, target: Path) -> None:
-    """V3: the existing clip, fitted like in the final assembly (slowed to ``clips.min_speed`` at most, then held)."""
-    from .utils import probe_duration
-
-    assembler = Assembler(settings)
-    chain = assembler._clip_filter(frames / settings.assembler.fps, probe_duration(clip), 0, None)
-    _run(
-        [ffmpeg(), "-v", "error", "-y", "-i", str(clip), "-vf", chain, *_encode_args(settings, frames), str(target)],
-        "clip IA",
-    )
-
-
 # ------------------------------------------------------------------ the bench
 
 
@@ -472,14 +603,20 @@ def _sha(*parts: str | Path) -> str:
 
 
 def _casts(run_dir: Path, scene: int) -> list[Path]:
-    """Reference images of the characters shown in scene ``scene`` (those that exist)."""
+    """Reference images of the characters shown in scene ``scene`` (those that exist), in ``scene_cast`` order."""
     try:
-        script = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
-        names = script["scenes"][scene]["shot"]["characters"] or []
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        script = Script.model_validate_json((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+        names = [c.id for c in scene_cast(script, script.scenes[scene])]
+    except (OSError, ValueError, IndexError):
         return []
     found = [run_dir / rs.VISUALS_DIR / "cast" / f"{name}.png" for name in names]
     return [path for path in found if path.is_file()]
+
+
+def _keyframe_prompt(settings: Settings, run_dir: Path, scene: int) -> str:
+    """The normal key frame prompt of the scene (as the pipeline builds it) plus the composition rules (V6 only)."""
+    script = Script.model_validate_json((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    return f"{keyframe_prompt(settings.visuals.style, script, script.scenes[scene])} {COMPOSITION_PROMPT}"
 
 
 def _check_keys(settings: Settings, plan: list[PlanLine]) -> str:
@@ -496,54 +633,97 @@ def _check_keys(settings: Settings, plan: list[PlanLine]) -> str:
     return key
 
 
-def _paid_layers(
-    settings: Settings, run_dir: Path, folder: Path, index: BenchIndex, i: int, image: Path, key: str
+#: Gemini assets: field → (short name for the log, prompt, field whose picture is the reference, with the cast?).
+GEMINI_ASSETS: dict[str, tuple[str, str, str | None, bool]] = {
+    "gemini_background": ("fond", BACKGROUND_PROMPT, "image", False),
+    "gemini_characters": ("personnages", CHARACTERS_PROMPT, "image", True),
+    "gemini_clean_background": ("fond sans premier plan", CLEAN_BACKGROUND_PROMPT, "image", False),
+    "gemini_foreground": ("objets de premier plan", FOREGROUND_PROMPT, "image", False),
+    "parallax_keyframe": ("image clé pour le parallaxe", "", None, True),
+    "parallax_background": ("fond de l'image pour le parallaxe", BACKGROUND_PROMPT, "parallax_keyframe", False),
+    "parallax_characters": ("personnages de l'image pour le parallaxe", CHARACTERS_PROMPT, "parallax_keyframe", True),
+}
+
+
+def _ensure_assets(
+    settings: Settings,
+    run_dir: Path,
+    folder: Path,
+    index: BenchIndex,
+    i: int,
+    image: Path,
+    key: str,
+    variants: list[str],
 ) -> SceneBench:
-    """Make what is missing of the layers of scene ``i``. Each paid call is sent once; its result is kept at once."""
+    """Make what the chosen variants miss. Each paid call is sent once and its result is kept at once."""
     entry = index.scenes.setdefault(str(i), SceneBench())
+    todo = [a for name in variants for a in missing_assets(entry, folder, variants)[name]]
+    if variants_need_depth(variants) and not (entry.depth_map and (folder / entry.depth_map).is_file()):
+        todo.append("depth")  # a task already created is polled, never created again
+    one_image = costs.estimate_images(settings, 1).usd_high
     gemini = GeminiImageGenerator(settings)
-    references = [image, *_casts(run_dir, i)]
+    cast = _casts(run_dir, i)
     with costs.context(run_dir, "bench"), costs.scene(i):
-        for name, field, prompt, refs in (
-            ("fond", "gemini_background", BACKGROUND_PROMPT, [image]),
-            ("personnages", "gemini_characters", CHARACTERS_PROMPT, references),
-        ):
-            if getattr(entry, field) is not None and (folder / getattr(entry, field)).is_file():
+        for field in GEMINI_ASSETS:
+            if field not in todo:
                 continue
-            target = folder / f"scene_{i:02d}_gemini_{name}.png"
-            logger.info(f"Scène {i} : Gemini dessine : {name} (≈ {costs.estimate_images(settings, 1).usd_high:.3f} $)")
+            label, prompt, source, with_cast = GEMINI_ASSETS[field]
+            target = folder / f"scene_{i:02d}_{field}.png"
+            if field == "gemini_background":
+                target = folder / f"scene_{i:02d}_gemini_fond.png"
+            if field == "gemini_characters":
+                target = folder / f"scene_{i:02d}_gemini_personnages.png"
+            if field == "parallax_keyframe":
+                prompt = _keyframe_prompt(settings, run_dir, i)
+                refs = list(cast)
+            else:
+                reference = image if source == "image" else folder / str(getattr(entry, source or ""))
+                refs = [reference, *(cast if with_cast else [])]
+            logger.info(f"Scène {i} : Gemini dessine : {label} (≈ {one_image:.3f} $)")
             gemini.generate(prompt, target, refs)
             setattr(entry, field, target.name)
             entry.paid_calls += 1
-            entry.usd += costs.estimate_images(settings, 1).usd_high
-            index.save(folder)
-        depth_file = folder / f"scene_{i:02d}_profondeur.png"
-        if entry.depth_map is None or not (folder / entry.depth_map).is_file():
-            client = AtlasDepthClient(key)
-            if entry.depth_task is None:
-                logger.info(
-                    f"Scène {i} : carte de profondeur (Atlas Cloud, {settings.pricing.atlas_depth_per_image} $)"
+            entry.usd += one_image
+            entry.asset_usd[field] = one_image
+            if field == "gemini_foreground":
+                (folder / ".travail").mkdir(parents=True, exist_ok=True)
+                entry.foreground_empty = (
+                    alpha_coverage(key_out_green(target, folder / ".travail" / "_mesure.png")) < EMPTY_FOREGROUND
                 )
-                task = client.submit(client.upload(image))
-                entry.depth_task = task
-                entry.paid_calls += 1
-                entry.usd += settings.pricing.atlas_depth_per_image
-                costs.record(
-                    "atlascloud",
-                    settings.pricing.atlas_depth_per_image,
-                    model=ATLAS_MODEL,
-                    quantity={"images": 1.0},
-                    request_id=task,
-                    scene=i,
-                    settings=settings,
-                    run_dir=run_dir,
-                )
-                index.save(folder)
-            url = client.wait(entry.depth_task)
-            client.download(url, depth_file)
-            entry.depth_map = depth_file.name
             index.save(folder)
+        if "depth" in todo:
+            _ensure_depth(settings, run_dir, folder, index, entry, i, image, key)
     return entry
+
+
+def _ensure_depth(
+    settings: Settings, run_dir: Path, folder: Path, index: BenchIndex, entry: SceneBench, i: int, image: Path, key: str
+) -> None:
+    """The depth map: a task already created is polled, never created again."""
+    client = AtlasDepthClient(key)
+    price = settings.pricing.atlas_depth_per_image
+    if entry.depth_task is None:
+        logger.info(f"Scène {i} : carte de profondeur (Atlas Cloud, {price} $)")
+        task = client.submit(client.upload(image))
+        entry.depth_task = task
+        entry.paid_calls += 1
+        entry.usd += price
+        entry.asset_usd["depth"] = price
+        costs.record(
+            "atlascloud",
+            price,
+            model=ATLAS_MODEL,
+            quantity={"images": 1.0},
+            request_id=task,
+            scene=i,
+            settings=settings,
+            run_dir=run_dir,
+        )
+        index.save(folder)
+    depth_file = folder / f"scene_{i:02d}_profondeur.png"
+    client.download(client.wait(entry.depth_task), depth_file)
+    entry.depth_map = depth_file.name
+    index.save(folder)
 
 
 def _variant(
@@ -583,51 +763,114 @@ def _variant(
 
 
 def render_scene_variants(
-    settings: Settings, run_dir: Path, folder: Path, entry: SceneBench, i: int, image: Path
+    settings: Settings, folder: Path, entry: SceneBench, i: int, image: Path, variants: list[str]
 ) -> None:
     work = folder / ".travail"
     work.mkdir(parents=True, exist_ok=True)
-    background = folder / (entry.gemini_background or "")
-    characters = folder / (entry.gemini_characters or "")
-    depth = folder / (entry.depth_map or "")
-    fg = key_out_green(characters, work / f"scene_{i:02d}_personnages.png")
-    mid = depth_plane(image, depth, DEPTH_MID, work / f"scene_{i:02d}_milieu.png")
-    near = depth_plane(image, depth, DEPTH_NEAR, work / f"scene_{i:02d}_proche.png")
-    clip = clip_file(run_dir / rs.CLIPS_DIR, i)
+
+    def path(field: str) -> Path:
+        return folder / (getattr(entry, field) or "")
+
     for seconds in SECONDS:
-        _variant(
-            settings, folder, entry, "V0", i, seconds, [image], lambda f, t: render_still(settings, image, f, t, work)
-        )
-        _variant(
-            settings,
-            folder,
-            entry,
-            "V1",
-            i,
-            seconds,
-            [background, characters],
-            lambda f, t: render_planes(settings, [background, fg], SHARES_V1, f, t),
-        )
-        _variant(
-            settings,
-            folder,
-            entry,
-            "V2",
-            i,
-            seconds,
-            [image, depth],
-            lambda f, t: render_planes(settings, [image, mid, near], SHARES_V2, f, t),
-        )
-        if clip is not None:
-            _variant(settings, folder, entry, "V3", i, seconds, [clip], lambda f, t: render_clip(settings, clip, f, t))
+        if "V0" in variants:
+            _variant(
+                settings,
+                folder,
+                entry,
+                "V0",
+                i,
+                seconds,
+                [image],
+                lambda f, t: render_still(settings, image, f, t, work),
+            )
+        if "V1" in variants:
+            fg = key_out_green(path("gemini_characters"), work / f"scene_{i:02d}_personnages.png")
+            _variant(
+                settings,
+                folder,
+                entry,
+                "V1",
+                i,
+                seconds,
+                [path("gemini_background"), path("gemini_characters")],
+                partial(render_planes, settings, [path("gemini_background"), fg], SHARES_V1),
+            )
+        if variants_need_depth(variants):
+            depth = path("depth_map")
+            mid = depth_plane(image, depth, DEPTH_MID, work / f"scene_{i:02d}_milieu.png")
+            near = depth_plane(image, depth, DEPTH_NEAR, work / f"scene_{i:02d}_proche.png")
+            if "V2" in variants:
+                _variant(
+                    settings,
+                    folder,
+                    entry,
+                    "V2",
+                    i,
+                    seconds,
+                    [image, depth],
+                    partial(render_planes, settings, [image, mid, near], SHARES_V2),
+                )
+            if "V4" in variants:
+                _variant(
+                    settings,
+                    folder,
+                    entry,
+                    "V4",
+                    i,
+                    seconds,
+                    [path("gemini_background"), image, depth],
+                    partial(
+                        render_planes, settings, [path("gemini_background"), mid, near], SHARES_V2, enlarge_far=True
+                    ),
+                )
+        if "V5" in variants:
+            chars = key_out_green(path("gemini_characters"), work / f"scene_{i:02d}_personnages.png")
+            layers = [path("gemini_clean_background"), chars]
+            shares: tuple[float, ...] = SHARES_V5[:2]
+            if not entry.foreground_empty:
+                layers.append(key_out_green(path("gemini_foreground"), work / f"scene_{i:02d}_premier_plan.png"))
+                shares = SHARES_V5
+            _variant(
+                settings,
+                folder,
+                entry,
+                "V5",
+                i,
+                seconds,
+                [path("gemini_clean_background"), path("gemini_characters"), path("gemini_foreground")],
+                partial(render_planes, settings, layers, shares, enlarge_far=True),
+            )
+        if "V6" in variants:
+            chars6 = key_out_green(path("parallax_characters"), work / f"scene_{i:02d}_personnages_v6.png")
+            _variant(
+                settings,
+                folder,
+                entry,
+                "V6",
+                i,
+                seconds,
+                [path("parallax_background"), path("parallax_characters")],
+                partial(render_planes, settings, [path("parallax_background"), chars6], SHARES_V1, enlarge_far=True),
+            )
 
 
-def run(settings: Settings, run_dir: Path, scenes: list[int], confirmed: bool = False) -> dict[str, Any]:
-    """Print the plan; with ``confirmed`` make the videos and the comparison page.
+def variants_need_depth(variants: list[str]) -> bool:
+    return "V2" in variants or "V4" in variants
+
+
+def run(
+    settings: Settings,
+    run_dir: Path,
+    scenes: list[int],
+    confirmed: bool = False,
+    variants: list[str] | None = None,
+) -> dict[str, Any]:
+    """Print the plan by variant; with ``confirmed`` make the videos and the comparison page.
 
     Raises:
-        ValueError: French message for a missing key frame, a missing key or a bad scene list.
+        ValueError: French message for a missing key frame, a missing key or a bad scene or variant list.
     """
+    variants = variants or list(DEFAULT_VARIANTS)
     run_dir = run_dir.resolve()
     if not (run_dir / rs.MANIFEST).is_file():
         raise ValueError(f"Ce dossier n'est pas un run : {run_dir}")
@@ -639,18 +882,21 @@ def run(settings: Settings, run_dir: Path, scenes: list[int], confirmed: bool = 
                 f"La scène {i} n'a pas d'image clé : choisissez des scènes déjà dessinées (numéros à partir de 0)."
             )
         images[i] = image
-    plan = make_plan(settings, run_dir, scenes)
+    plan = make_plan(settings, run_dir, scenes, variants)
     total = round(sum(line.usd for line in plan), 4)
-    print("BANC D'ESSAI PARALLAXE (expérimental, à retirer après décision)")
+    print("BANC D'ESSAI PARALLAXE, tour 2 (expérimental, à retirer après décision)")
     for line in plan:
-        clip = "clip IA présent" if line.has_clip else "pas de clip IA (V3 absente)"
-        print(
-            f"  scène {line.scene} : {line.gemini_images} image(s) Gemini + {line.depth_calls} carte(s) de profondeur "
-            f"= {line.usd:.3f} $ ({clip})"
-        )
+        print(f"  scène {line.scene} :")
+        for item in line.items:
+            what = f"{item.gemini_images} image(s) Gemini + {item.depth_calls} carte(s) de profondeur"
+            detail = what if item.usd else "rien à payer (cache)"
+            print(f"    {item.variant} {VARIANTS[item.variant]} : {detail} = {item.usd:.3f} $")
     print(f"  total payant : {total:.3f} $ (jamais renvoyé : un résultat obtenu est gardé dans {BENCH_DIR}/)")
     result: dict[str, Any] = {
-        "plan": [line.__dict__ for line in plan],
+        "variants": variants,
+        "plan": [
+            {"scene": line.scene, "usd": line.usd, "items": [item.__dict__ for item in line.items]} for line in plan
+        ],
         "total_usd": total,
         "paid": confirmed,
         "folder": BENCH_DIR,
@@ -663,43 +909,59 @@ def run(settings: Settings, run_dir: Path, scenes: list[int], confirmed: bool = 
     with run_lock(run_dir, "bench-parallax"):
         folder.mkdir(parents=True, exist_ok=True)
         index = BenchIndex.load(folder)
+        for entry in index.scenes.values():
+            entry.variants = [v for v in entry.variants if v.variant in VARIANTS]
         index.parameters = {
             "seconds": list(SECONDS),
+            "variants": variants,
             "size": settings.assembler.resolution,
             "fps": settings.assembler.fps,
             "max_zoom_step": settings.assembler.max_zoom_step,
             "shares_v1": list(SHARES_V1),
             "shares_v2": list(SHARES_V2),
+            "shares_v5": list(SHARES_V5),
+            "far_enlarge": FAR_ENLARGE,
             "depth_thresholds": [DEPTH_MID, DEPTH_NEAR],
             "depth_model": ATLAS_MODEL,
             "depth_price_usd": settings.pricing.atlas_depth_per_image,
             "depth_price_date": settings.pricing.atlas_depth_price_date,
         }
         for i in scenes:
-            entry = _paid_layers(settings, run_dir, folder, index, i, images[i], key)
-            render_scene_variants(settings, run_dir, folder, entry, i, images[i])
+            entry = _ensure_assets(settings, run_dir, folder, index, i, images[i], key, variants)
+            render_scene_variants(settings, folder, entry, i, images[i], variants)
             index.save(folder)
-        write_page(folder, index, scenes, run_dir.name)
-    summary = {
-        str(i): [
-            {
-                "variante": v.variant,
-                "secondes": v.seconds,
-                "rendu_s": v.render_seconds,
-                "mo": round(v.size_bytes / 1e6, 2),
-            }
-            for v in index.scenes[str(i)].variants
-        ]
-        for i in scenes
-    }
-    result["measures"] = summary
+        write_page(folder, index, scenes, run_dir.name, variants)
+    result["measures"] = report(index, scenes, variants)
     print(f"\nVidéos et page de comparaison : {folder / PAGE}")
-    for i in scenes:
-        for v in index.scenes[str(i)].variants:
-            print(
-                f"  scène {i} {v.variant} {v.seconds} s : rendu {v.render_seconds:.1f} s, {v.size_bytes / 1e6:.1f} Mo"
-            )
+    for name, row in result["measures"].items():
+        by_scene = ", ".join(f"scène {k} {v:.3f} $" for k, v in row["usd_par_scene"].items())
+        print(
+            f"  {name} : rendu {row['rendu_s']:.1f} s en tout, {row['appels_payants']} appel(s) payant(s), "
+            f"{row['usd']:.3f} $ ({by_scene})"
+        )
     return result
+
+
+def report(index: BenchIndex, scenes: list[int], variants: list[str]) -> dict[str, dict[str, Any]]:
+    """By variant: FFmpeg render time, paid calls and real cost by scene (the assets it was the first to need)."""
+    out: dict[str, dict[str, Any]] = {
+        name: {"rendu_s": 0.0, "appels_payants": 0, "usd": 0.0, "usd_par_scene": {}} for name in variants
+    }
+    for i in scenes:
+        entry = index.scenes.get(str(i))
+        if entry is None:
+            continue
+        seen: set[str] = set()
+        for name in variants:
+            assets = [a for a in NEEDS[name] if a not in seen]
+            seen.update(NEEDS[name])
+            usd = round(sum(entry.asset_usd.get(a, 0.0) for a in assets), 4)
+            row = out[name]
+            row["appels_payants"] += sum(1 for a in assets if a in entry.asset_usd)
+            row["usd"] = round(row["usd"] + usd, 4)
+            row["usd_par_scene"][str(i)] = usd
+            row["rendu_s"] += sum(v.render_seconds for v in entry.variants if v.variant == name)
+    return out
 
 
 # ------------------------------------------------------------------ comparison page
@@ -749,7 +1011,7 @@ _QUESTIONS = (
     ("Défauts visibles : trou, fantôme, bord vert, déformation (où ?)", "text", ()),
     ("Le style 2D est gardé", "select", ("", "oui", "non")),
     ("Je publierais ça", "select", ("", "oui", "non", "avec réserve")),
-    ("Comparé au clip IA", "select", ("", "mieux", "pareil", "moins bien", "pas de clip")),
+    ("Le premier plan passe-t-il bien devant les personnages ?", "select", ("", "oui", "non", "sans objet")),
 )
 
 
@@ -766,8 +1028,11 @@ def _form(label: str, name: str) -> str:
     return f'<fieldset data-id="{label_attr}" data-name="{name_attr}">{"".join(fields)}</fieldset>'
 
 
-def write_page(folder: Path, index: BenchIndex, scenes: list[int], run_name: str) -> Path:
+def write_page(
+    folder: Path, index: BenchIndex, scenes: list[int], run_name: str, variants: list[str] | None = None
+) -> Path:
     """``comparaison.html``: per scene and duration, the videos side by side in a fixed shuffled order, names hidden."""
+    variants = variants or list(DEFAULT_VARIANTS)
     blocks = []
     for i in scenes:
         entry = index.scenes.get(str(i))
@@ -775,7 +1040,7 @@ def write_page(folder: Path, index: BenchIndex, scenes: list[int], run_name: str
             continue
         blocks.append(f"<h2>Scène {i}</h2>")
         for seconds in SECONDS:
-            found = [v for v in entry.variants if v.seconds == seconds]
+            found = [v for v in entry.variants if v.seconds == seconds and v.variant in variants]
             random.Random(f"{run_name}|{i}|{seconds}").shuffle(found)
             figures = []
             for n, v in enumerate(found, start=1):
@@ -788,10 +1053,8 @@ def write_page(folder: Path, index: BenchIndex, scenes: list[int], run_name: str
                     f"(rendu {v.render_seconds:.1f} s, "
                     f"{v.size_bytes / 1e6:.1f} Mo)</span></figcaption>{_form(label, name)}</figure>"
                 )
-            has_clip = any(v.variant == "V3" for v in found)
-            absent = "" if has_clip else "<p><em>Pas de clip IA dans ce run pour cette scène : pas de V3.</em></p>"
             blocks.append(
-                f'<h3>{seconds} secondes</h3><div class="row">{"".join(figures)}</div>{absent}'
+                f'<h3>{seconds} secondes</h3><div class="row">{"".join(figures)}</div>'
                 '<p><button type="button" onclick="reveal(this)">Révéler les noms</button></p>'
             )
     page = folder / PAGE
