@@ -14,7 +14,8 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent
-# Louis's Mac runs macOS 12.7.6 Monterey, the last macOS for that Intel Mac: the app must open there.
+# Compatibility floor kept on purpose: the app must still open on macOS 12 Monterey, the last macOS Apple
+# supports on Louis's MacBook Air 2017 (he runs macOS 15 on it, unofficially). Raising it is Louis's decision.
 # The smoke test checks that no bundled binary needs a newer macOS than this.
 MIN_MACOS = "12.0"
 VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/video_pipeline/__init__.py").read_text()).group(1)

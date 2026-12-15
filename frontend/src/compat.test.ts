@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-// The app window uses the WebKit of macOS 12 Monterey (Safari 15 at least): keep the CSS within it.
+// Floor kept on purpose (CLAUDE.md §1): the window uses the WebKit of macOS 12 Monterey (Safari 15 at least).
 import css from "./styles.css?raw";
 
 describe("compatibilité Safari 15 (macOS 12)", () => {

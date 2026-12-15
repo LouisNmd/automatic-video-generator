@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Machine de référence mise à jour** : MacBook Air 2017 (Intel, 8 Go de RAM) sous macOS 15, installation non officielle pour ce modèle. Les consignes des agents (`CLAUDE.md`, `agent.md`) le disent, ajoutent la contrainte des 8 Go (aucun modèle d'IA local, graphes FFmpeg à mesurer sur ce Mac) et gardent exprès le plancher de compatibilité macOS 12 / Safari 15 jusqu'à ce que Louis décide de le relever. Aucun changement de code.
 - **Le montage ne démarre plus tout seul à la validation de l'animation** (#157) : « Valider et passer au montage » (ou « Continuer sans animation et passer au montage ») ouvre l'étape Montage sans rien lancer ; vous réglez la musique (rappelée par défaut), les flashs, les sons et le titre à l'écran, puis « Assembler la vidéo » (« Réassembler » ensuite) lance l'assemblage avec vos choix. L'assemblage reste gratuit et la ligne de commande ne change pas. Un run déjà validé jusqu'à l'animation avec une vidéo assemblée ne change pas d'état.
 
 ## 0.6.2 — décembre 2026
