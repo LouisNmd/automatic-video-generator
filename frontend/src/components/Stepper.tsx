@@ -9,6 +9,7 @@ export const STAGE_STATUS_TEXT: Record<string, string> = {
   failed: "en échec",
   ready: "prête",
   locked: "verrouillée",
+  skipped: "sans objet",
 };
 
 /**

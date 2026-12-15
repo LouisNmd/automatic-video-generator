@@ -663,6 +663,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/hook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hook View */
+        get: operations["hook_view_api_runs__run__hook_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hook Choose
+         * @description Choose a finalist (with the edits accepted one by one), the person's own wording, or keep the hook.
+         */
+        put: operations["hook_choose_api_runs__run__hook_choice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/reverify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hook Reverify
+         * @description Check again the scenes the choice changed (and only them). Paid: 409 + plan until ``confirmed``.
+         */
+        post: operations["hook_reverify_api_runs__run__hook_reverify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hook Revert
+         * @description Go back to the script as it was before the choice (free).
+         */
+        post: operations["hook_revert_api_runs__run__hook_revert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/images/cast/{name}": {
         parameters: {
             query?: never;
@@ -1738,6 +1815,53 @@ export interface components {
             /** Whoosh Scenes */
             whoosh_scenes?: number[] | null;
         };
+        /**
+         * AuthorCheck
+         * @description The author, who knows the story, checks the candidate against it.
+         */
+        AuthorCheck: {
+            /**
+             * Answered In Story
+             * @description true si le récit actuel contient la réponse à la question ouverte.
+             */
+            answered_in_story: boolean;
+            /**
+             * Answered With Edits
+             * @description true si le récit contient la réponse une fois les retouches proposées appliquées.
+             */
+            answered_with_edits: boolean;
+            /**
+             * Ending Matches Payoff
+             * @description true si la fin imaginée par le spectateur est la vraie chute.
+             */
+            ending_matches_payoff: boolean;
+            /**
+             * False Alone
+             * @description true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux.
+             */
+            false_alone: boolean;
+            /**
+             * Gives Result And Means
+             * @description true si la phrase donne à la fois le résultat ET le moyen (« il mesure la Terre » laisse le comment ouvert ; y ajouter le moyen le referme).
+             */
+            gives_result_and_means: boolean;
+            /**
+             * Image Gives Payoff
+             * @description true si ce que l'image seule fait deviner est la vraie chute.
+             */
+            image_gives_payoff: boolean;
+            /**
+             * Note
+             * @description Une phrase qui explique le refus, s'il y en a un.
+             * @default
+             */
+            note: string;
+            /**
+             * Shows Cause
+             * @description true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte.
+             */
+            shows_cause: boolean;
+        };
         /** BalanceInput */
         BalanceInput: {
             /** At */
@@ -1903,6 +2027,31 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /** ChoiceRequest */
+        ChoiceRequest: {
+            /** Accepted Edits */
+            accepted_edits?: number[];
+            /** Entry Id */
+            entry_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "finalist" | "edited" | "current";
+            /** Text */
+            text?: string | null;
+        };
+        /** ChoiceResult */
+        ChoiceResult: {
+            check: components["schemas"]["ScriptCheck"];
+            choice: components["schemas"]["HookChoice"];
+            plan: components["schemas"]["Plan"];
+            reverification: components["schemas"]["Reverification"];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+            /** Voice Warning */
+            voice_warning?: string | null;
         };
         /** ChosenVideo */
         ChosenVideo: {
@@ -2177,6 +2326,60 @@ export interface components {
             /** Scenes */
             scenes?: number[] | null;
         };
+        /**
+         * Edit
+         * @description A change asked of the script so that the story answers the hook.
+         */
+        Edit: {
+            /**
+             * After
+             * @description Le passage retouché, en français oral.
+             */
+            after: string;
+            /**
+             * Before
+             * @description Le passage actuel (recopié), ou vide pour un ajout.
+             */
+            before: string;
+            /**
+             * Essential
+             * @description true si l'accroche ne tient pas sans cette retouche.
+             */
+            essential: boolean;
+            /**
+             * Scene
+             * @description Numéro de la scène (à partir de 0) à retoucher.
+             */
+            scene: number;
+        };
+        /**
+         * EditView
+         * @description One edit shown before / after, with whether it can be applied to the text as it is now.
+         */
+        EditView: {
+            /** After */
+            after: string;
+            /** Applicable */
+            applicable: boolean;
+            /** Before */
+            before: string;
+            /** Essential */
+            essential: boolean;
+            /** Index */
+            index: number;
+            /**
+             * New Scene Text
+             * @default
+             */
+            new_scene_text: string;
+            /** Scene */
+            scene: number;
+            /**
+             * Scene Text
+             * @default
+             */
+            scene_text: string;
+        };
         /** Engine2DView */
         Engine2DView: {
             /** Available */
@@ -2311,6 +2514,12 @@ export interface components {
             /** Recheck Usd */
             recheck_usd?: number | null;
         };
+        /** Finalist */
+        Finalist: {
+            /** Edits */
+            edits?: components["schemas"]["EditView"][];
+            entry: components["schemas"]["HookEntry"];
+        };
         /**
          * FitView
          * @description Claude's judgement of the subject against the duration asked (``Script.fit``).
@@ -2404,6 +2613,157 @@ export interface components {
             ok: boolean;
             /** Version */
             version: string;
+        };
+        /**
+         * HookChoice
+         * @description What the person chose (``hook_choice.json``). The fingerprint of the stage is made of it.
+         */
+        HookChoice: {
+            /** Accepted Edits */
+            accepted_edits?: number[];
+            /** Changed Scenes */
+            changed_scenes?: number[];
+            /** Entry Id */
+            entry_id?: number | null;
+            /**
+             * Family
+             * @default
+             */
+            family: string;
+            /**
+             * Form
+             * @default
+             */
+            form: string;
+            /**
+             * Kept Current
+             * @default false
+             */
+            kept_current: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "finalist" | "edited" | "current";
+            /** Refused Edits */
+            refused_edits?: number[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /**
+         * HookEntry
+         * @description One candidate, with why it was kept or refused (``hook.json`` explains every decision).
+         */
+        HookEntry: {
+            /**
+             * Answered In Scene
+             * @default 0
+             */
+            answered_in_scene: number;
+            author?: components["schemas"]["AuthorCheck"] | null;
+            /**
+             * Claim
+             * @default
+             */
+            claim: string;
+            /**
+             * Claim Scene
+             * @default 0
+             */
+            claim_scene: number;
+            /**
+             * Claim Verdict
+             * @default
+             */
+            claim_verdict: string;
+            /** Edits */
+            edits?: components["schemas"]["Edit"][];
+            /** Family */
+            family: string;
+            /** Form */
+            form: string;
+            /** Id */
+            id: number;
+            /**
+             * Open Question
+             * @default
+             */
+            open_question: string;
+            /** Points */
+            points?: number | null;
+            /** Rank */
+            rank?: number | null;
+            /** Reasons */
+            reasons?: string[];
+            shot: components["schemas"]["Shot"];
+            /**
+             * Sound
+             * @default
+             */
+            sound: string;
+            /**
+             * Source
+             * @default new
+             * @enum {string}
+             */
+            source: "current" | "new";
+            /**
+             * Stage
+             * @default filters
+             * @enum {string}
+             */
+            stage: "filters" | "viewer" | "author" | "ranking";
+            staging: components["schemas"]["Staging"];
+            /**
+             * Status
+             * @default kept
+             * @enum {string}
+             */
+            status: "refused" | "kept" | "finalist";
+            /** Text */
+            text: string;
+            viewer?: components["schemas"]["ViewerReading"] | null;
+        };
+        /** HookView */
+        HookView: {
+            /**
+             * Can Revert
+             * @default false
+             */
+            can_revert: boolean;
+            choice?: components["schemas"]["HookChoice"] | null;
+            /**
+             * Current
+             * @default
+             */
+            current: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Finalists */
+            finalists?: components["schemas"]["Finalist"][];
+            /** Found */
+            found: boolean;
+            /** Others */
+            others?: components["schemas"]["HookEntry"][];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            reverification: components["schemas"]["Reverification"];
+            stage?: components["schemas"]["StageState"] | null;
+            /** Warnings */
+            warnings?: string[];
+            /**
+             * Weak Subject
+             * @default false
+             */
+            weak_subject: boolean;
         };
         /** JobError */
         JobError: {
@@ -3099,6 +3459,29 @@ export interface components {
              */
             file: "final" | "cover";
         };
+        /**
+         * Reverification
+         * @description Where the fact-check of the scenes the choice changed stands (read from files, nothing paid).
+         */
+        Reverification: {
+            /** Problems */
+            problems?: string[];
+            /** Scenes */
+            scenes?: number[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "pending" | "ok" | "contested";
+        };
+        /** ReverifyRequest */
+        ReverifyRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
         /** ReviewIssueView */
         ReviewIssueView: {
             /** Explanation */
@@ -3697,6 +4080,41 @@ export interface components {
              */
             too_long: boolean;
         };
+        /**
+         * Shot
+         * @description What the viewer sees during one scene: the first frame, then what happens while the scene lasts.
+         *
+         *     The key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts
+         *     written before the split have one ``action`` (a still): it is read as ``frame``, with no motion.
+         */
+        Shot: {
+            /**
+             * Camera
+             * @description static : plan fixe ; slow_push_in : lente avancée ; slow_pull_out : lent recul ; slow_pan : lent panoramique ; crash_zoom : zoom brusque, réservé aux révélations.
+             * @enum {string}
+             */
+            camera: "static" | "slow_push_in" | "slow_pull_out" | "slow_pan" | "crash_zoom";
+            /**
+             * Characters
+             * @description Identifiants (`cast[].id`) des personnages visibles. Liste vide sinon.
+             */
+            characters: string[];
+            /**
+             * Frame
+             * @description En anglais : l'image de départ, comme une photo. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.
+             */
+            frame: string;
+            /**
+             * Light
+             * @description En anglais, la lumière en quelques mots (ex : 'low sunset rim light').
+             */
+            light: string;
+            /**
+             * Motion
+             * @description En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action principale. Aucune parole.
+             */
+            motion: string;
+        };
         /** ShotPatch */
         ShotPatch: {
             /** Camera */
@@ -3816,6 +4234,67 @@ export interface components {
             /** Model */
             model?: string | null;
         };
+        /**
+         * Staging
+         * @description How a scene is told to the 2D engine: closed lists and short words, never a style or a recipe.
+         *
+         *     The recipe (« plan type ») is *deduced* from ``subject``, ``action`` and ``framing`` by ``staging.candidates``;
+         *     it is never written in the script (a hand-made choice is a per-scene setting of the app).
+         */
+        Staging: {
+            /**
+             * Action
+             * @description Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence).
+             * @enum {string}
+             */
+            action: "moves" | "arrives" | "reacts" | "manipulates" | "cheers" | "none";
+            /**
+             * Ambience
+             * @description Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.
+             * @default none
+             * @enum {string}
+             */
+            ambience: "none" | "snow" | "dust" | "smoke";
+            /**
+             * Decor
+             * @description En anglais : le lieu, sans aucun personnage ni objet manipulé (ex : 'a snowy village street at night, lit windows, a wooden fence').
+             */
+            decor: string;
+            /**
+             * Decor Id
+             * @description Identifiant court du décor (minuscules, chiffres, - ou _). Un même lieu garde le même identifiant dans toutes les scènes où il revient : le dessin n'est fait qu'une fois.
+             */
+            decor_id: string;
+            /**
+             * Framing
+             * @description Taille à l'image : close_up (gros plan), medium (moyen), wide (large).
+             * @enum {string}
+             */
+            framing: "close_up" | "medium" | "wide";
+            /**
+             * Object
+             * @description En anglais : l'objet du geste (ex : 'a sealed envelope'). Vide s'il n'y en a pas.
+             * @default
+             */
+            object: string;
+            /**
+             * Subject
+             * @description Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros dans un geste), scenery (le décor seul, sans personnage).
+             * @enum {string}
+             */
+            subject: "character" | "group" | "object" | "scenery";
+            /**
+             * Target
+             * @description En anglais : où l'objet arrive (ex : 'the ballot box slot', 'the red cushion'). Vide s'il n'y en a pas.
+             * @default
+             */
+            target: string;
+            /**
+             * Trigger
+             * @description UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le mot, l'objet est lâché sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), mais ils peuvent être égaux.
+             */
+            trigger: string;
+        };
         /** StatsConnections */
         StatsConnections: {
             /**
@@ -3903,6 +4382,57 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * ViewerReading
+         * @description What a viewer who has only the sentence and the image understands and wonders.
+         */
+        ViewerReading: {
+            /**
+             * Anachronistic Country
+             * @description true si un nom de pays actuel désigne un territoire ancien (anachronisme).
+             */
+            anachronistic_country: boolean;
+            /**
+             * Explanations Effortless
+             * @description true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague.
+             */
+            explanations_effortless: boolean;
+            /**
+             * Guess From Image Alone
+             * @description Ce que tu devines avec l'image SEULE, sans la phrase.
+             */
+            guess_from_image_alone: string;
+            /**
+             * Humor
+             * @description true s'il y a de l'humour dans la phrase ou l'image.
+             */
+            humor: boolean;
+            /**
+             * Imagined Ending
+             * @description La fin que tu imagines, en une phrase.
+             */
+            imagined_ending: string;
+            /**
+             * Ordinary Explanations
+             * @description Trois explications ordinaires, même banales.
+             */
+            ordinary_explanations: string[];
+            /**
+             * Question
+             * @description La question que tu te poses. Vide si aucune.
+             */
+            question: string;
+            /**
+             * Unidentified People
+             * @description Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).
+             */
+            unidentified_people: number;
+            /**
+             * Who
+             * @description Qui est dans la phrase ? Une courte description.
+             */
+            who: string;
         };
         /** VoiceChoice */
         VoiceChoice: {
@@ -5129,6 +5659,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_view_api_runs__run__hook_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_choose_api_runs__run__hook_choice_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_reverify_api_runs__run__hook_reverify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_revert_api_runs__run__hook_revert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookView"];
                 };
             };
             /** @description Validation Error */

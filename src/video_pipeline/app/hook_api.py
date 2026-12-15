@@ -1,0 +1,186 @@
+"""The « Accroche » stage in the app (#189): the finalists, the choice, the fact-check of the changed scenes.
+
+The front shows, the server computes. Running the engine goes through the generic stage route
+(``POST /api/runs/{run}/stages/hook/run``, paid, 409 + plan until ``confirmed``). Choosing is free: it only writes the
+script (atomic, under ``run.lock``, the first version kept in ``script.original.json``). Checking the changed scenes
+again is paid (409 + plan until ``confirmed``) and checks only those scenes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from .. import run_state as rs
+from ..config import Settings
+from ..hook_engine import HookEntry, HookResult
+from ..planning import Plan, plan_stage
+from ..run_lock import RunLockedError, run_lock
+from ..script_models import first_sentence
+from ..validation import StageState, stage_states
+from . import editing, hook_choice
+from .hook_choice import EditView, HookChoice, Reverification
+from .jobs import JobView
+
+__all__ = ["register"]
+
+
+class Finalist(BaseModel):
+    entry: HookEntry
+    #: Before / after of each edit, against the script as it is now.
+    edits: list[EditView] = Field(default_factory=list)
+
+
+class HookView(BaseModel):
+    #: False when the engine has not run (or ``hook.enabled`` is off).
+    enabled: bool
+    found: bool
+    weak_subject: bool = False
+    reason: str = ""
+    warnings: list[str] = Field(default_factory=list)
+    #: The hook the script has now (first sentence of scene 0).
+    current: str = ""
+    finalists: list[Finalist] = Field(default_factory=list)
+    #: Every candidate with its reason (kept or refused): « pourquoi cette accroche a été écartée ».
+    others: list[HookEntry] = Field(default_factory=list)
+    choice: HookChoice | None = None
+    reverification: Reverification
+    #: True when the script before the choice is kept (« revenir au texte d'avant »).
+    can_revert: bool = False
+    stage: StageState | None = None
+
+
+class ChoiceRequest(BaseModel):
+    kind: Literal["finalist", "edited", "current"]
+    entry_id: int | None = None
+    #: The person's own sentence (``edited``).
+    text: str | None = None
+    #: Indexes of the edits accepted, one by one (the others are refused).
+    accepted_edits: list[int] = Field(default_factory=list)
+
+
+class ChoiceResult(BaseModel):
+    choice: HookChoice
+    check: editing.ScriptCheck
+    reverification: Reverification
+    stages: list[StageState]
+    #: What checking the changed scenes again costs (nothing is paid here).
+    plan: Plan
+    #: Said when the voice (the whole take) and the image of scene 0 exist and are now to be redone.
+    voice_warning: str | None = None
+
+
+class ReverifyRequest(BaseModel):
+    confirmed: bool = False
+
+
+def _view(run_dir: Path, settings: Settings) -> HookView:
+    result = HookResult.load(run_dir)
+    choice = hook_choice.read_choice(run_dir)
+    try:
+        raw = editing.read_script(run_dir)
+        scenes = raw.get("scenes") or [{}]
+        current = first_sentence(str(scenes[0].get("text", "")))
+    except ValueError:
+        raw, current = {}, ""
+    view = HookView(
+        enabled=settings.hook.enabled,
+        found=result is not None,
+        current=current,
+        choice=choice,
+        reverification=hook_choice.reverification(run_dir, choice),
+        can_revert=(run_dir / hook_choice.HOOK_BEFORE).exists(),
+        stage=next((s for s in stage_states(run_dir, settings) if s.stage == "hook"), None),
+    )
+    if result is not None:
+        by_id = {e.id: e for e in result.entries}
+        view.weak_subject, view.reason, view.warnings = result.weak_subject, result.reason, result.warnings
+        view.finalists = [
+            Finalist(entry=by_id[i], edits=hook_choice.edit_views(raw, by_id[i])) for i in result.finalists
+        ]
+        view.others = [e for e in result.entries if e.id not in result.finalists]
+    return view
+
+
+def _voice_warning(run_dir: Path) -> str | None:
+    if not (run_dir / rs.VOICE).exists():
+        return None
+    return (
+        "La voix existe déjà : changer l'accroche refait la voix entière (prise unique), avec son coût, et l'image "
+        "de la scène 1. Rien n'est effacé : les anciens fichiers restent en cache."
+    )
+
+
+def register(
+    app: FastAPI,
+    run_path: Callable[[str], Path],
+    editable: Callable[[str], Path],
+    settings: Callable[[], Settings],
+    start: Callable[..., JobView],
+    needs_confirmation: Callable[[Plan], Any],
+) -> None:
+    def _settings_of(run_dir: Path) -> Settings:
+        return rs.settings_of_run(run_dir, settings())
+
+    @app.get("/api/runs/{run}/hook", response_model=HookView)
+    def hook_view(run: str) -> HookView:
+        run_dir = run_path(run)
+        return _view(run_dir, _settings_of(run_dir))
+
+    @app.put("/api/runs/{run}/hook/choice", response_model=ChoiceResult)
+    def hook_choose(run: str, body: ChoiceRequest) -> ChoiceResult:
+        """Choose a finalist (with the edits accepted one by one), the person's own wording, or keep the hook."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        try:
+            with run_lock(run_dir, "hook-choice"):
+                before = bool((run_dir / rs.VOICE).exists())
+                choice, check = hook_choice.choose(
+                    run_dir, cfg, body.kind, body.entry_id, body.text, body.accepted_edits
+                )
+                states = stage_states(run_dir, cfg)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return ChoiceResult(
+            choice=choice,
+            check=check,
+            reverification=hook_choice.reverification(run_dir, choice),
+            stages=states,
+            plan=plan_stage(run_dir, cfg, "factcheck"),
+            voice_warning=_voice_warning(run_dir) if before and choice.changed_scenes else None,
+        )
+
+    @app.post("/api/runs/{run}/hook/reverify", response_model=JobView)
+    def hook_reverify(run: str, body: ReverifyRequest) -> Any:
+        """Check again the scenes the choice changed (and only them). Paid: 409 + plan until ``confirmed``."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        choice = hook_choice.read_choice(run_dir)
+        if choice is None or not choice.changed_scenes:
+            raise HTTPException(422, "Aucune scène n'a changé avec l'accroche : il n'y a rien à revérifier.")
+        plan = plan_stage(run_dir, cfg, "factcheck")
+        if plan.paid and not body.confirmed:
+            return needs_confirmation(plan)
+        return start(
+            ["resume", str(run_dir), "--until", "factcheck"], "Revérifier les scènes de l'accroche", run, run_dir
+        )
+
+    @app.post("/api/runs/{run}/hook/revert", response_model=HookView)
+    def hook_revert(run: str) -> HookView:
+        """Go back to the script as it was before the choice (free)."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        try:
+            with run_lock(run_dir, "hook-revert"):
+                hook_choice.revert(run_dir, cfg)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return _view(run_dir, cfg)

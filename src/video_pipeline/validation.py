@@ -39,6 +39,7 @@ VALIDATABLE = tuple(stage for stage in STAGES if stage != "publish")
 LABELS: dict[str, str] = {
     "script": "Script",
     "factcheck": "Vérification",
+    "hook": "Accroche",
     "voice": "Voix",
     "cast": "Personnages",
     "keyframes": "Images clés",
@@ -60,6 +61,7 @@ DEPENDS: dict[str, tuple[str, ...]] = {
 ENGINE_STEPS: dict[str, tuple[str, ...]] = {
     "script": ("script",),
     "factcheck": ("factcheck",),
+    "hook": ("hook",),
     "voice": ("voice", "captions"),
     "cast": ("visuals",),
     "keyframes": ("visuals",),
@@ -91,13 +93,15 @@ def next_stage(stage: str) -> str | None:
 #: Stages that « Valider et continuer » never starts: they have choices to make before they start (the scenes to
 #: animate and the model, paid; the music, the flashes and the sounds of the montage, free), so they only start from
 #: their own « run » route (after a confirmation when they are paid).
-MANUAL_START = frozenset({"clips", "assemble"})
+MANUAL_START = frozenset({"hook", "clips", "assemble"})
 
 
 def job_args(stage: str, run_dir: Path) -> list[str] | None:
     """Arguments of the engine command that makes ``stage`` (None: nothing to run, e.g. publication)."""
     if stage in UNTIL_STAGES:
         return ["resume", str(run_dir), "--until", stage]
+    if stage == "hook":
+        return ["hook", str(run_dir)]
     if stage == "clips":
         return ["animate", str(run_dir)]
     if stage == "assemble":
@@ -136,6 +140,24 @@ def _ran(run_dir: Path, step: str) -> bool:
         return RunState.load(run_dir).steps[step].status == "done"
     except (OSError, ValueError, KeyError):
         return False
+
+
+def _hook_skipped(run_dir: Path, settings: Settings) -> bool:
+    """The stage « Accroche » does not apply: switched off, or a run made before it that already went further.
+
+    A run whose voice exists (or whose later stages were validated) and that has no ``hook.json`` and no choice keeps
+    the path it had: the new stage must not turn it back into « to validate ».
+    """
+    if not settings.hook.enabled:
+        return True
+    if (run_dir / rs.HOOK).exists() or (run_dir / "hook_choice.json").exists():
+        return False
+    try:
+        state = RunState.load(run_dir)
+    except (OSError, ValueError):
+        return False
+    later = any(name in state.validations for name in STAGES[STAGES.index("hook") + 1 :])
+    return later or (run_dir / rs.VOICE).exists()
 
 
 def _selection_made(run_dir: Path) -> bool:
@@ -180,6 +202,15 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
             return _digest("désactivé") if _ran(run_dir, "factcheck") else None
         report = _report(run_dir)
         return None if report is None else _digest("factcheck", report.script_hash, report.accepted_by_user)
+    if stage == "hook":
+        if _hook_skipped(run_dir, settings):
+            return _digest("sans accroche")
+        from .app.hook_choice import read_choice
+
+        choice = read_choice(run_dir)
+        if choice is None:
+            return None
+        return _digest("hook", choice.kind, choice.entry_id, choice.text, choice.accepted_edits)
     if stage == "voice":
         if not (run_dir / rs.VOICE).exists():
             return None
@@ -352,7 +383,9 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
             view.detail = ", ".join(state.published) or None
             states.append(view)
             continue
-        if running == stage:
+        if stage == "hook" and _hook_skipped(run_dir, settings) and running != stage:
+            view.status = "skipped"
+        elif running == stage:
             view.status = "running"
         elif fps[stage] is None:
             if failed:
@@ -416,11 +449,15 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
         raise ValueError("La publication ne se valide pas : elle se fait par « Publier » (confirmation).")
     if stage not in VALIDATABLE:
         raise ValueError(f"Étape inconnue : {stage}")
+    if stage == "hook":
+        _settle_hook(run_dir, settings, accept_factcheck)
     states = {view.stage: view for view in stage_states(run_dir, settings)}
     for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
-        if states[earlier].status != "validated":
+        if states[earlier].status not in ("validated", "skipped"):
             raise ValueError(f"Validez d'abord « {LABELS[earlier]} » : cette étape n'est pas validée.")
     target = states[stage]
+    if target.status == "skipped":
+        raise ValueError(f"« {target.label} » ne s'applique pas à cette vidéo.")
     if target.status == "ready":
         raise ValueError(f"« {target.label} » n'est pas encore faite : lancez-la d'abord.")
     if target.status == "running":
@@ -449,6 +486,42 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
     )
     run.save(run_dir)
     return stage_states(run_dir, settings)
+
+
+def _settle_hook(run_dir: Path, settings: Settings, accept: bool) -> None:
+    """Before validating « Accroche »: the facts of the scenes the choice changed must be checked, and sound.
+
+    Nothing is paid here. The scenes are checked by the stage itself (a confirmed, paid run). When every check is
+    confirmed (or doubtful and said as a legend), « Vérification » is validated again by itself if it was. A claim
+    that is false, unverified or doubtful without the legend only passes when the person keeps it explicitly
+    (``accept``, like ``accept_factcheck``): no path sends such a hook to the voice by itself.
+
+    Raises:
+        ValueError: with a French message.
+    """
+    from .app.hook_choice import read_choice, reverification
+
+    choice = read_choice(run_dir)
+    found = reverification(run_dir, choice)
+    if found.status == "pending":
+        scenes = ", ".join(str(i + 1) for i in found.scenes)
+        raise ValueError(
+            f"La scène {scenes} a changé avec l'accroche : revérifiez les faits avant de valider "
+            "(ou revenez au texte d'avant)."
+        )
+    if found.status == "contested":
+        if not accept:
+            raise ValueError(
+                "Une affirmation de l'accroche n'est pas confirmée : " + " ".join(found.problems) + " Corrigez la "
+                "scène, revenez au texte d'avant, ou maintenez le texte en confirmant qu'il est juste."
+            )
+        report = _report(run_dir)
+        if report is not None:
+            report.accepted_by_user = True
+            report.save(run_dir / rs.FACTCHECK)
+            (run_dir / rs.FACTCHECK_REPORT).write_text(report.to_markdown(), encoding="utf-8")
+    if choice is not None and choice.changed_scenes:
+        revalidate_after_edit(run_dir, settings, "factcheck")
 
 
 def revalidate_after_edit(run_dir: Path, settings: Settings, stage: str) -> list[StageState]:

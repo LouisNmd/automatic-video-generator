@@ -372,6 +372,10 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
                 plan.usd_high = round(plan.usd_high + item.usd_high, 4)
         plan.notes.extend(note for note in animate.notes if "clip" in note.lower() or "scène" in note.lower())
         return plan
+    if stage == "hook":
+        if settings.hook.enabled:
+            plan.add("hook", "Recherche d'accroche (Claude)", costs.estimate_hook(settings))
+        return plan
     if stage in ("factcheck", "voice"):
         resume = plan_run(run_dir, settings, "resume")
         for item in resume.items:
