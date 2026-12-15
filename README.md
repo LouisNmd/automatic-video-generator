@@ -23,7 +23,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 `Video Generator.app` est un poste de validation au-dessus du même moteur : liste des vidéos, réglages, clés API. Elle est construite automatiquement par GitHub Actions pour les **Mac Intel** et contient tout ce qu'il faut (Python, ffmpeg et ffprobe avec libass) : **rien à installer, aucun terminal**.
 
-**Configuration requise : Mac Intel sous macOS 12 Monterey ou plus récent.** La construction échoue si un composant embarqué exige un macOS plus récent.
+**Configuration requise : Mac Intel sous macOS 15 ou plus récent** (le moteur d'animation 2D s'appuie sur OpenCV 5, qui l'exige). La construction échoue si un composant embarqué exige un macOS plus récent.
 
 **Installer ou mettre à jour** (même procédure) :
 

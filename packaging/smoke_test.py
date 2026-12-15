@@ -2,11 +2,13 @@
 
     python packaging/smoke_test.py "dist/Video Generator.app"
 
-0. No binary in the bundle needs a newer macOS than LSMinimumSystemVersion (12.0: the floor is kept
-   on purpose, see CLAUDE.md §1).
+0. No binary in the bundle needs a newer macOS than LSMinimumSystemVersion (15.0: raised by Louis for the
+   2D engine, see CLAUDE.md §1).
 1. The bundle holds neither .env nor settings.yaml, and holds ffmpeg/ffprobe (with libass).
 2. The server starts headless and answers /api/health; /api/app needs the token.
 3. The worker mode of the same executable answers ``status --json`` on an example run.
+4. The 2D engine (NumPy, OpenCV, FFmpeg through the standard input) renders one second of a synthetic
+   layer from the frozen app (#177): the duration and peak memory are printed.
 """
 
 from __future__ import annotations
@@ -80,8 +82,8 @@ def check_min_macos(app: Path) -> None:
     """Fail if a bundled binary needs a newer macOS than the one the app declares."""
     plist = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
     declared = tuple(int(x) for x in plist["LSMinimumSystemVersion"].split(".")[:2])
-    if declared > (12, 0):
-        fail(f"LSMinimumSystemVersion {plist['LSMinimumSystemVersion']} : l'app doit s'ouvrir sous macOS 12")
+    if declared > (15, 0):
+        fail(f"LSMinimumSystemVersion {plist['LSMinimumSystemVersion']} : le plancher décidé est macOS 15")
     too_new = []
     for path in app.rglob("*"):
         if path.is_file() and not path.is_symlink():
@@ -169,6 +171,26 @@ def main(app: Path) -> None:
         if lines[-1]["data"]["topic"] != "Exemple":
             fail(f"worker status : {lines[-1]}")
         print("OK : mode worker de l'exécutable gelé")
+
+        motion = subprocess.run(
+            [str(executable), "worker", "--settings-json", str(settings), "motion-check"],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=300,
+        )
+        lines = [json.loads(line) for line in motion.stdout.splitlines() if line.strip()]
+        if motion.returncode != 0 or not lines or lines[-1].get("type") != "result":
+            fail(
+                f"worker motion-check : code {motion.returncode}, sortie {motion.stdout[-500:]} {motion.stderr[-500:]}"
+            )
+        data = lines[-1]["data"]
+        if data["frames"] < 1 or data["bytes"] < 1000:
+            fail(f"rendu de diagnostic vide : {data}")
+        print(
+            f"OK : moteur 2D (NumPy {data['numpy']}, OpenCV {data['opencv']}) : {data['frames']} images en "
+            f"{data['size']}, {data['seconds']} s, mémoire maximale {data['peak_memory_mb']} Mo"
+        )
 
 
 if __name__ == "__main__":

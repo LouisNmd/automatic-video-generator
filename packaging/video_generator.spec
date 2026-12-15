@@ -14,10 +14,10 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent
-# Compatibility floor kept on purpose: the app must still open on macOS 12 Monterey, the last macOS Apple
-# supports on Louis's MacBook Air 2017 (he runs macOS 15 on it, unofficially). Raising it is Louis's decision.
+# Floor raised to macOS 15 on Louis's decision of 15 December 2026 ("the app may require macOS 15, I am the only
+# user", #177): opencv-python-headless 5.1 ships a macOS x86_64 wheel that needs it, and the 2D engine uses it.
 # The smoke test checks that no bundled binary needs a newer macOS than this.
-MIN_MACOS = "12.0"
+MIN_MACOS = "15.0"
 VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/video_pipeline/__init__.py").read_text()).group(1)
 
 datas = [
@@ -31,7 +31,7 @@ datas = [
 datas += collect_data_files("certifi")
 datas += collect_data_files("edge_tts")
 for package in ("automatic-video-generator", "fastapi", "uvicorn", "keyring", "pywebview", "anthropic", "elevenlabs",
-                "edge-tts", "pydantic"):
+                "edge-tts", "pydantic", "numpy", "opencv-python-headless"):
     datas += copy_metadata(package)
 
 binaries = [

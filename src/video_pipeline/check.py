@@ -101,4 +101,8 @@ def report(root: Path, env_file: Path | None, cwd: Path | None = None) -> str:
 
 
 def run() -> str:
-    return report(config.data_root(), config.ENV_FILE)
+    """The report of ``video-gen check``, with the 2D engine's versions and a one-second diagnostic render (#177)."""
+    from .motion2d.diagnostic import report_lines
+
+    text = report(config.data_root(), config.ENV_FILE)
+    return "\n".join([text, *report_lines(config.load_settings())])
