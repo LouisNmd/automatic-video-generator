@@ -241,6 +241,23 @@ class Pipeline:
         with events.listening(self.on_event), run_lock(run_dir, "preview"):
             return render_preview(self.settings, run_dir, scene)
 
+    def layers(self, run_dir: Path, scenes: set[int] | None = None, redraw: set[str] | None = None) -> Path:
+        """Draw the layers of the 2D engine (Gemini, paid) and compose the free still image of each scene.
+
+        Only the scenes with a staging are drawn; the others keep their key frame. A drawing already made is never
+        paid again, and a refused one is asked once more, then left to the user.
+        """
+        from .layers.generator import LayerGenerator
+
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "layers"):
+            raw = self._load_script(run_dir)
+            with costs.context(run_dir, "visuals"):
+                report = LayerGenerator(self.settings).generate(raw, run_dir / rs.VISUALS_DIR, scenes, redraw)
+            for index, why in sorted(report.unplayable.items()):
+                logger.warning(f"Scène {index + 1} : {why}")
+        return run_dir
+
     def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:
         timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
         state = RunState.load(run_dir)

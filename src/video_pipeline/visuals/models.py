@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 #: How an image was obtained.
 GENERATED = "generated"
 MANUAL = "manuel"  # dropped in visuals/ by the user
+COMPOSED = "composed"  # composed for free from the layer drawings of the 2D engine (#179)
 
 
 class ImageEntry(BaseModel):

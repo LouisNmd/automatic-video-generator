@@ -14,6 +14,7 @@ from . import events
 from .config import Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
+from .planning import plan_layers
 from .utils import setup_logging
 from .validation import UNTIL_STAGES, VALIDATABLE
 
@@ -23,7 +24,7 @@ MODEL_HELP = (
     "Un clip déjà fait avec un autre modèle est gardé"
 )
 
-RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview")
+RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview", "layers")
 
 UNTIL_HELP = (
     "S'arrêter après cette étape (" + ", ".join(UNTIL_STAGES) + ") : rien n'est calculé ni payé au-delà. "
@@ -127,6 +128,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     prev.add_argument("scene", type=int, help="Scène à prévisualiser (à partir de 0)")
+
+    lay = sub.add_parser(
+        "layers",
+        help="Moteur 2D : dessiner les calques (Gemini, payant) puis composer l'image fixe de chaque scène",
+    )
+    lay.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    lay.add_argument(
+        "-s", "--scene", type=int, action="append", dest="scenes", help="Seulement cette scène (à partir de 0)"
+    )
+    lay.add_argument(
+        "--redraw",
+        action="append",
+        metavar="DESSIN",
+        help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. walker:baldwin) ; payant, répétable",
+    )
+    lay.add_argument("--plan", action="store_true", help="Seulement afficher ce qui serait dessiné et son coût")
 
     val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
     val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -321,6 +338,17 @@ def run_command(
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
     if args.command == "preview":
         return pipeline.preview(args.run_dir, args.scene)
+    if args.command == "layers":
+        if args.plan:
+            plan = plan_layers(args.run_dir.resolve(), settings, args.scenes, args.redraw)
+            for item in plan.items:
+                print(f"{item.label} : {item.usd_low:.2f} à {item.usd_high:.2f} $")
+            for note in plan.notes:
+                print(note)
+            return args.run_dir
+        return pipeline.layers(
+            args.run_dir, scenes=set(args.scenes) if args.scenes else None, redraw=set(args.redraw or [])
+        )
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")
