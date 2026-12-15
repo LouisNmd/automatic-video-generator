@@ -12,7 +12,7 @@ project:
   # Sources des règles d'attention : docs/attention-sources.md (aucun chiffre d'attention sans source).
   max_scene_words: 18    # une scène = une ou deux phrases courtes [R8, hypothèse : aucune étude trouvée]
   pacing: regular        # [R14, hypothèse] regular | varied (test) : scènes courtes dans la montée de stakes, une plus longue avant la chute
-  max_hook_words: 12     # le hook doit passer en ~3 s [R1, niveau C]
+  max_hook_words: 9      # le hook doit passer en ~3 s : 9 mots à ~2,7 mots par seconde (débit mesuré) [R1, niveau C]
   aspect_ratio: "9:16"
 
 llm:
@@ -30,6 +30,12 @@ review:
   enabled: true
   model: "claude-sonnet-5-5"  # pas plus faible que le modèle du script : un relecteur faible rate les problèmes
   auto_rewrite: true          # une seule réécriture ciblée à la génération (jamais après une modification à la main)
+
+# Moteur d'accroche (`video-gen hook RUN`, #188) : écrit hook.json, ne modifie jamais le script. ~0,30 $ par vidéo au plus.
+hook:
+  enabled: true
+  model: "claude-sonnet-5-5"  # le modèle de relecture : un juge plus faible laisse passer une accroche fade
+  candidates: 12              # accroches écrites (dont 4 au moins « qui défie le bon sens » et 3 questions directes)
 
 factcheck:
   enabled: true

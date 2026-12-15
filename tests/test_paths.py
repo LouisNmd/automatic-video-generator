@@ -72,7 +72,7 @@ def test_frozen_app_reads_resources_from_the_bundle(tmp_path: Path, monkeypatch:
 
 def test_data_settings_yaml_wins_over_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VIDEO_GEN_DATA", str(tmp_path))
-    assert load_settings().project.max_hook_words == 12  # default file of the repository
+    assert load_settings().project.max_hook_words == 9  # default file of the repository
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "settings.yaml").write_text("project:\n  max_hook_words: 7\n", encoding="utf-8")
     assert load_settings().project.max_hook_words == 7
@@ -108,7 +108,7 @@ def test_app_mode_ignores_env_and_settings_yaml(tmp_path: Path, monkeypatch: pyt
     assert settings.gemini_api_key == ""
     assert config.ENV_FILE is None
     assert "Réglages › Clés API" in config.missing_setting("GEMINI_API_KEY")
-    assert load_settings().project.max_hook_words == 12, "app mode without a file: defaults, never the yaml"
+    assert load_settings().project.max_hook_words == 9, "app mode without a file: defaults, never the yaml"
 
     monkeypatch.setenv("GEMINI_API_KEY", "from_process_env")
     assert load_settings(settings_json=settings_json).gemini_api_key == "from_process_env"

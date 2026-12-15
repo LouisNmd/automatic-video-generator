@@ -165,7 +165,7 @@ class ProjectConfig(BaseModel):
     #: A new image every few seconds keeps the viewer's attention: a scene is one short sentence or two.
     max_scene_words: int = 18
     #: The hook (first scene) must land in about 3 seconds.
-    max_hook_words: int = 12
+    max_hook_words: int = 9
     aspect_ratio: str = "9:16"
     #: ``regular``: scenes of similar length; ``varied``: shorter scenes in the stakes, a longer one just before the
     #: payoff (a test, #116: the lengths of neighbouring shots of popular films are correlated, no optimum is known).
@@ -195,6 +195,16 @@ class ReviewConfig(BaseModel):
     model: str = "claude-sonnet-5-5"
     #: Rewrite once, only the points the reader found, when the script is generated (never after a hand edit).
     auto_rewrite: bool = True
+
+
+class HookConfig(BaseModel):
+    """The hook engine (#188): candidates, filters, a « viewer » judge, an « author » check, a ranking."""
+
+    enabled: bool = True
+    #: The reading model by default: a weaker judge lets a bland hook through.
+    model: str = "claude-sonnet-5-5"
+    #: How many candidates are written (at least 4 of the family « defies_sense » and 3 direct questions among them).
+    candidates: int = 12
 
 
 class MusicConfig(BaseModel):
@@ -535,6 +545,7 @@ class Settings(BaseModel):
     llm: LLMConfig = Field(default_factory=LLMConfig)
     factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     review: ReviewConfig = Field(default_factory=ReviewConfig)
+    hook: HookConfig = Field(default_factory=HookConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     music: MusicConfig = Field(default_factory=MusicConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
