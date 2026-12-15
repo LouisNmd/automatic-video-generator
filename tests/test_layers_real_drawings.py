@@ -19,6 +19,13 @@ from video_pipeline.layers.models import LayerKind
 
 FIXTURES = Path(__file__).parent / "fixtures" / "dessins_louis"
 
+# The JPEG files were never pushed (``*.jpg`` is in ``.gitignore``), so the CI cannot find them. Until they are added
+# to the repository, the whole file is skipped rather than failing; it runs again by itself once the folder exists.
+pytestmark = pytest.mark.skipif(
+    not FIXTURES.is_dir(),
+    reason="dessins réels de Louis absents de tests/fixtures/dessins_louis/ (jamais envoyés sur GitHub)",
+)
+
 
 def drawing(name: str) -> analysis.Image:
     return analysis.load_bgr(FIXTURES / f"{name}.jpg")
