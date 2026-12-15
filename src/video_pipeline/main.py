@@ -23,7 +23,7 @@ MODEL_HELP = (
     "Un clip déjà fait avec un autre modèle est gardé"
 )
 
-RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview", "bench-parallax")
+RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview")
 
 UNTIL_HELP = (
     "S'arrêter après cette étape (" + ", ".join(UNTIL_STAGES) + ") : rien n'est calculé ni payé au-delà. "
@@ -127,24 +127,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     prev.add_argument("scene", type=int, help="Scène à prévisualiser (à partir de 0)")
-
-    bench = sub.add_parser(
-        "bench-parallax",
-        help="EXPÉRIMENTAL, à retirer après décision (#166) : banc d'essai du parallaxe sur 3 images clés "
-        "(sans --yes : plan et coût seulement)",
-    )
-    bench.add_argument("run_dir", type=Path, help="Dossier de run (output/...) avec des images clés")
-    bench.add_argument("--scenes", required=True, help="Scènes à essayer, à partir de 0, 5 au plus (ex. 2,5,9)")
-    bench.add_argument(
-        "--variantes",
-        default=None,
-        help="Variantes à faire, séparées par des virgules (défaut : V0,V1,V4,V5,V6 ; V2 reste possible pour comparer)",
-    )
-    bench.add_argument(
-        "--yes",
-        action="store_true",
-        help="Lancer pour de bon (appels payants : 2 images Gemini + 1 carte de profondeur par scène, moins de 1 $)",
-    )
 
     val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
     val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -324,16 +306,6 @@ def run_command(
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
     if args.command == "preview":
         return pipeline.preview(args.run_dir, args.scene)
-    if args.command == "bench-parallax":
-        from . import parallax_bench
-
-        return parallax_bench.run(
-            settings,
-            args.run_dir,
-            parallax_bench.parse_scenes(args.scenes),
-            args.yes,
-            parallax_bench.parse_variants(args.variantes),
-        )
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")

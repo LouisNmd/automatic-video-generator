@@ -165,11 +165,3 @@ Voir le guide de validation dans README.md.
 ## Tableau de scènes (#164)
 
 Front seul : `frontend/src/components/SceneBoard.tsx` (`hasBoard`, `boardStages`, `SceneBoard`, carte par scène) remplace les étapes `keyframes` et `clips` dans le stepper quand les personnages sont validés et que chaque scène porte `states` ; le front ne calcule rien (statuts, raisons, coûts, plan : tout vient de l'API). Les routes utilisées sont celles de #160 à #162. Une vidéo sans `states` ou le lien « Ancienne vue » garde les anciens écrans.
-
-
-## Banc d'essai du parallaxe (#166, tour 2 #174, expérimental)
-
-`parallax_bench.py` + commande `bench-parallax` : à retirer après le verdict de Louis. Tout est écrit dans `<run>/bench_parallaxe/` sous `run.lock`. `AtlasDepthClient` : `uploadMedia` (gratuit) → `generateImage` (facturé, envoyé une seule fois, identifiant gardé dans `index.json`) → `prediction/{id}` → téléchargement du résultat (sans clé : autre hôte). Le service de profondeur n'a **pas** été appelé pour de vrai : la forme exacte des réponses est tirée de la documentation Atlas (14 décembre 2026).
-
-Tour 2 (#174) : V3 retirée (les clips du run ne sont plus lus). `--variantes` (défaut V0,V1,V4,V5,V6 ; V2 reste disponible). Chaque ressource (décor, personnages, fond propre, objets de premier plan, image clé V6, carte de profondeur) est payée une fois, attribuée à la première variante qui en a besoin (`missing_assets`), et réutilise les fichiers du tour 1. V4 = fond Gemini de V1 + plans milieu/proche de la carte de profondeur ; V5 = fond propre + personnages + objets de premier plan (aplat vert détecté par `alpha_coverage` → `foreground_empty`, pas de plan) ; V6 = image clé redessinée avec `COMPOSITION_PROMPT`, écrite dans `bench_parallaxe/` jamais dans `visuals/`. Parts de vitesse : V1 0,5/1,5 ; V2 et V4 0,4/1,0/1,8 ; V5 0,5/1,0/1,6 ; le fond est agrandi (`FAR_ENLARGE`) dès trois couches, et pour V4/V5/V6. `camera.py` n'est pas modifié. Non vérifié avec les vrais services : bords verts, objets de premier plan manquants ou dupliqués, respect de la consigne de composition par Gemini, temps de rendu à trois plans sur le Mac Intel, coût réel facturé.
-

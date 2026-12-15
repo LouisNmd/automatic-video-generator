@@ -449,19 +449,3 @@ L'app relève les chiffres de vos vidéos **par les API de YouTube et d'Instagra
 *Contrepartie du mode test :* l'autorisation expire **7 jours** après le consentement (https://support.google.com/cloud/answer/10311615). L'app affiche alors « Reconnecter YouTube » sur la vidéo et dans les Réglages ; rien d'autre n'est bloqué.
 
 **Instagram.** Il faut un **compte professionnel** (créateur ou entreprise) : un compte personnel ne donne pas de statistiques, l'app l'affiche « nécessite un compte professionnel » sans erreur. Une fois le compte basculé, créez une app Meta (https://developers.facebook.com/), ajoutez le produit « Instagram » avec la connexion Instagram, générez un jeton d'accès pour votre compte et collez-le dans Réglages › Statistiques › Instagram. Aucune App Review n'est nécessaire pour un compte que vous possédez (https://developers.facebook.com/docs/instagram-platform/app-review). Le jeton est rangé dans le trousseau macOS, comme les clés API.
-
-
-## Banc d'essai du parallaxe (expérimental)
-
-Pour juger si un mouvement « parallaxe » (plusieurs plans qui bougent à des vitesses différentes) vaut la peine avant de le construire : `video-gen bench-parallax output/<run> --scenes 2,5,9 [--variantes V0,V1,V4,V5,V6]` affiche le plan et **le coût par variante** sans rien payer (environ 1 $ pour 3 scènes, plafond 1,5 $). Avec `--yes`, il fabrique dans `output/<run>/bench_parallaxe/` une vidéo par variante et par durée (4 s et 7 s), puis la page `comparaison.html` à ouvrir dans Safari : noms cachés, une grille à remplir par vidéo (dont « le premier plan passe-t-il bien devant les personnages ? »). À la fin, il affiche par variante le temps de rendu FFmpeg, le nombre d'appels payants et le coût réel par scène.
-
-Variantes (V3, le clip IA, a été retirée) :
-
-- **V0** image fixe, Ken Burns actuel (gratuit) ;
-- **V1** décor Gemini + personnages détourés ;
-- **V2** trois plans découpés dans une carte de profondeur (n'est plus dans la liste par défaut : fantôme au tour 1) ;
-- **V4** fond propre de V1 + plans milieu et proche découpés par la carte de profondeur (V2 sans fantôme ; 0 $ si tout est en cache) ;
-- **V5** trois couches Gemini : fond sans personnages ni objets de premier plan (nouveau), personnages (cache de V1), objets de premier plan sur vert (nouveau ; si Gemini renvoie un aplat vert, aucun plan n'est ajouté) ≈ 0,13 $ par scène ;
-- **V6** nouvelle image clé de la même scène, dessinée avec le prompt normal + une consigne de composition pour le parallaxe (écrite seulement dans `bench_parallaxe/`), puis décor + personnages sur vert ≈ 0,20 $ par scène.
-
-La carte de profondeur n'est redemandée (≈ 0,002 $, Atlas Cloud) que si elle manque au cache ; un appel payant n'est jamais renvoyé. Il faut `GEMINI_API_KEY` et `ATLAS_API_KEY` dans `.env` ou l'environnement, jamais dans la commande. Rien n'est publié ; les images sont générées par IA.
