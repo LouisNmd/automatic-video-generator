@@ -161,6 +161,10 @@ def build_parser() -> argparse.ArgumentParser:
     wk.add_argument("args", nargs=argparse.REMAINDER, help="Commande et arguments, comme pour video-gen")
 
     sub.add_parser("check", help="Vérifier la configuration : fichier .env lu, clés trouvées")
+    sub.add_parser(
+        "motion-check",
+        help="Rendre une seconde de diagnostic du moteur 2D (NumPy, OpenCV) : durée et mémoire maximale",
+    )
 
     voc = sub.add_parser("voices", help="Trouver, ajouter et tester une voix française naturelle (ElevenLabs)")
     voc.add_argument("--female", action="store_true", help="Voix féminines (par défaut : masculines)")
@@ -220,6 +224,11 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result)
         elif args.command == "check":
             print(result)
+        elif args.command == "motion-check":
+            print(
+                f"Moteur 2D : NumPy {result['numpy']}, OpenCV {result['opencv']} — {result['frames']} images "
+                f"en {result['size']} : {result['seconds']} s, mémoire maximale {result['peak_memory_mb']} Mo"
+            )
         elif args.command == "validate":
             for view in result["stages"]:
                 note = f" — {view['stale_reason']}" if view.get("stale_reason") else ""
@@ -246,6 +255,12 @@ def run_command(
         from .check import run
 
         return run()
+    if args.command == "motion-check":
+        from .motion2d import require
+        from .motion2d.diagnostic import render_check
+
+        require()
+        return render_check(settings)
     if args.command == "voices":
         return _voices(settings, args)
     if args.command == "sfx":
