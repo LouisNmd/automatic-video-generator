@@ -63,10 +63,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "llm.model": ("Modèle des scripts", ""),
     "llm.suggest_model": ("Modèle des suggestions", ""),
     "llm.max_tokens": ("Longueur maximale d'une réponse (tokens)", ""),
-    "llm.script_max_tokens": (
+    "llm.script_max_output_tokens": (
         "Longueur maximale de l'écriture du script (tokens)",
-        "La réflexion du modèle compte dans cette limite : si l'écriture est coupée (« limite atteinte »), "
-        "augmentez-la (21000 au plus).",
+        "La réflexion du modèle compte dans cette limite (128000 au plus). Seuls les tokens produits sont facturés : "
+        "64000 coûte au pire environ 0,64 $ par essai.",
     ),
     "review.enabled": ("Relire le script", "Un appel de plus (~0,02 $) après l'écriture."),
     "review.model": ("Modèle de relecture", "Un modèle plus faible que celui du script rate les problèmes de clarté."),
