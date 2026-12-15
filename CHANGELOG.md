@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Release sans PR : l'action de release change elle-même la version** (#210). `scripts/bump_version.py` (`--bump patch|minor|major`, `--version X.Y.Z`, `--dry-run`, `--check`) écrit la version aux cinq endroits et date « Non publié » ; `release.yml` gagne les entrées `bump` et `version`, construit avec la nouvelle version, puis seulement après le test de fumée pousse un commit « Release X.Y.Z » sur `main` (jamais forcé) et crée la Release. Case décochée = répétition (diff affiché, rien de poussé). Refus en une minute si « Non publié » est vide ou si la version existe. Nouveau test : les cinq versions concordent. Les PR ne changent plus la version. Nouvelle case « Sauter le test de fumée » (avertissement dans le journal).
+
 ## 0.8.1 — décembre 2026
 
 - **Correction : le script était encore coupé à 21 000 tokens** (« La réponse de Claude a été coupée… »). 21 000 était le plafond d'un appel sans streaming, et ne suffisait toujours pas une fois la réflexion du modèle comptée. Les réponses structurées de Claude sont maintenant **reçues en streaming**, ce qui permet d'aller jusqu'à la limite du modèle (128 000 tokens pour Sonnet 5.5). Le réglage devient `llm.script_max_output_tokens`, **64 000 par défaut** (seuls les tokens produits sont facturés : au pire environ 0,64 $ par essai à 10 $ le million). L'ancien `llm.script_max_tokens` enregistré par l'app 0.8.0 est ignoré, pour qu'il ne bride pas le nouveau budget. Une réponse coupée est maintenant **comptée dans la page Coûts** (elle ne l'était pas) et le message dit combien de réflexion et de réponse ont été produites, pour savoir d'où vient le dépassement.
