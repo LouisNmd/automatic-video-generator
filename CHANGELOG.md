@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.0 — décembre 2026
 
 - **Correction : « Réponse structurée inutilisable (stop_reason=max_tokens) » à l'écriture du script.** Le script (personnages, scènes avec plan et mise en scène) est la plus longue réponse demandée à Claude, et la réflexion du modèle compte dans la même limite de 16 000 tokens : sur « Le mécanisme d'Anticythère », la réflexion a pris presque tout le budget et le JSON a été coupé à 5 500 caractères. Le script a maintenant son propre réglage `llm.script_max_tokens` (20 000 par défaut, 21 000 au plus : limite du SDK sans streaming), utilisé pour l'écriture et la réécriture ciblée ; le réglage reste visible dans « Réglages » et ne dépend pas de la valeur `llm.max_tokens` déjà enregistrée par l'app. Une réponse coupée donne maintenant un message en français qui dit quoi faire, au lieu de l'erreur de validation JSON de pydantic.
 
