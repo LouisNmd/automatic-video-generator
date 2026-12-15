@@ -14,3 +14,15 @@ export const CAMERA_LABELS: Record<string, string> = {
   slow_pan: "lent panoramique",
   crash_zoom: "zoom brusque",
 };
+
+/** The families of hook the engine writes (what makes the viewer want to stay), in French. */
+export const HOOK_FAMILY_LABELS: Record<string, string> = {
+  defies_sense: "défie le bon sens",
+  strange_gesture: "geste étrange",
+  impossible_figure: "chiffre impossible",
+  contradiction: "contradiction",
+  effect_before_cause: "effet avant la cause",
+  imminent_danger: "danger imminent",
+  mysterious_object: "objet mystérieux",
+  current: "accroche d'origine",
+};

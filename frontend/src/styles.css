@@ -298,3 +298,19 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .board-part img { max-width: 160px; height: auto; }
 .board-part textarea { width: 100%; }
 .board-bar { margin-top: 1rem; }
+
+/* « Accroche » (#190): cards to choose from, before / after of the edits. State is also written, never colour alone. */
+.hook-cards { border: 0; padding: 0; margin: 0.6rem 0; }
+.hook-cards ul { list-style: none; margin: 0; padding: 0; }
+.hook-card { border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; margin: 0.4rem 0; }
+.hook-card.picked { border-width: 3px; }
+.hook-sentence { display: block; font-size: 1.25rem; margin-top: 0.3rem; }
+.hook-card dt { font-weight: 600; }
+.hook-card dd { margin: 0 0 0.3rem 0; }
+.hook-edit input { width: 100%; box-sizing: border-box; font-size: 1.1rem; }
+.hook-diff { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.hook-diff .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.hook-diff button[aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
+@media (max-width: 760px) {
+  .hook-diff .diff { grid-template-columns: 1fr; }
+}

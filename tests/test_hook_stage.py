@@ -306,3 +306,47 @@ def test_api_reads_the_finalists_chooses_and_asks_for_a_confirmation_to_recheck(
     assert again.status_code == 409 and again.json()["plan"]["items"], "paid: the plan, until confirmed"
     back = http.post(f"/api/runs/{target.name}/hook/revert")
     assert back.status_code == 200 and back.json()["choice"] is None
+
+
+# ----------------------------------------------------------------------------- screen (#190)
+
+
+def test_preview_counts_words_and_checks_without_writing(run: Path) -> None:
+    before = (run / rs.SCRIPT).read_bytes()
+    found = hook_choice.preview(run, Settings(), "edited", 1, text="Il garde la clé de fer.", accepted_edits=[0])
+    assert found.words == 6 and found.max_words == 9 and found.check.valid and found.check.duration
+    assert found.changed_scenes == [0, 2]
+    assert (run / rs.SCRIPT).read_bytes() == before and not (run / hook_choice.HOOK_CHOICE).exists()
+    with pytest.raises(ValueError, match="indispensable"):
+        hook_choice.preview(run, Settings(), "finalist", 1, accepted_edits=[])
+
+
+def test_a_new_search_keeps_the_previous_finalists_to_look_at(run: Path) -> None:
+    from video_pipeline.hook_engine import keep_previous, read_history
+
+    assert read_history(run) == []
+    keep_previous(run)
+    keep_previous(run)
+    history = read_history(run)
+    assert len(history) == 2 and history[0][0].text == NEW_HOOK
+
+
+def test_api_view_gives_the_plan_type_the_edit_counts_and_the_preview(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _, workdir = app
+    target = workdir / "output" / "20261215_100000_cle"
+    target.mkdir(parents=True)
+    make_run(target)
+    view = http.get(f"/api/runs/{target.name}/hook").json()
+    card = view["finalists"][0]
+    assert card["recipe_label"] == "Geste sur un objet"
+    assert card["edit_count"] == 2 and card["essential_count"] == 1
+    assert view["current_card"] is None and view["previous"] == []
+    answer = http.post(
+        f"/api/runs/{target.name}/hook/preview",
+        json={"kind": "edited", "entry_id": 1, "text": "Il garde la clé.", "accepted_edits": [0]},
+    )
+    assert answer.status_code == 200 and answer.json()["words"] == 4
+    refused = http.post(f"/api/runs/{target.name}/hook/preview", json={"kind": "finalist", "entry_id": 1})
+    assert refused.status_code == 422

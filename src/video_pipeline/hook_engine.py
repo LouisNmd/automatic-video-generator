@@ -132,6 +132,11 @@ class Candidate(BaseModel):
     shot: Shot = Field(description="Le plan de la scène 0 : l'image que cette accroche montre.")
     staging: Staging = Field(description="La mise en scène de la scène 0 pour le moteur 2D.")
     sound: str = Field(description="En anglais : le bruit lié à l'action, ou vide.")
+    image_fr: str = Field(
+        default="",
+        description="En français : ce que le spectateur voit sur la première image, en une phrase, sans jargon.",
+    )
+    sound_fr: str = Field(default="", description="En français : le bruit prévu, en quelques mots, ou vide.")
     open_question: str = Field(description="La question que le spectateur se pose après l'accroche, en une phrase.")
     answered_in_scene: int = Field(description="Numéro de la scène (à partir de 0) qui répond à cette question.")
     edits: list[Edit] = Field(default_factory=list, description="Retouches demandées au script. Liste vide si aucune.")
@@ -214,6 +219,9 @@ class HookEntry(BaseModel):
     shot: Shot
     staging: Staging
     sound: str = ""
+    #: The first image and the noise in French, for the person who chooses (the English ones feed the drawing).
+    image_fr: str = ""
+    sound_fr: str = ""
     open_question: str = ""
     answered_in_scene: int = 0
     edits: list[Edit] = Field(default_factory=list)
@@ -550,6 +558,8 @@ class HookEngine:
                     shot=c.shot,
                     staging=c.staging,
                     sound=c.sound,
+                    image_fr=c.image_fr,
+                    sound_fr=c.sound_fr,
                     open_question=c.open_question,
                     answered_in_scene=c.answered_in_scene,
                     edits=c.edits,
@@ -709,6 +719,35 @@ def pick_finalists(ordered: list[HookEntry]) -> list[HookEntry]:
 # ------------------------------------------------------------------ files
 
 
+HISTORY = "hook_history.json"
+#: How many earlier searches stay consultable (the finalists only: the refused ones are in no one's way).
+MAX_HISTORY = 5
+
+
+def keep_previous(run_dir: Path) -> None:
+    """Before a new search overwrites ``hook.json``: keep its finalists to look at them again (#190)."""
+    previous = HookResult.load(run_dir)
+    if previous is None:
+        return
+    kept = [e for e in previous.entries if e.id in previous.finalists]
+    try:
+        history = json.loads((run_dir / HISTORY).read_text(encoding="utf-8"))
+        history = history if isinstance(history, list) else []
+    except (OSError, ValueError):
+        history = []
+    history.append([e.model_dump() for e in kept])
+    write_json_atomic(run_dir / HISTORY, history[-MAX_HISTORY:])
+
+
+def read_history(run_dir: Path) -> list[list[HookEntry]]:
+    """The finalists of the earlier searches, oldest first (empty when there was none or the file is unreadable)."""
+    try:
+        raw = json.loads((run_dir / HISTORY).read_text(encoding="utf-8"))
+        return [[HookEntry.model_validate(e) for e in group] for group in raw]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
 def run_hook(run_dir: Path, settings: Settings, llm: LLMClient | None = None) -> HookResult:
     """Read ``script.json`` and ``factcheck.json`` of a run, find the hooks and write ``hook.json``.
 
@@ -729,6 +768,7 @@ def run_hook(run_dir: Path, settings: Settings, llm: LLMClient | None = None) ->
         ) from e
     with costs.context(run_dir, "hook"):
         result = HookEngine(settings, llm).run(script_raw, report)
+    keep_previous(run_dir)
     result.save(run_dir)
     logger.info(
         f"Accroche : {len(result.finalists)} finaliste(s) sur {len(result.entries)} candidates"

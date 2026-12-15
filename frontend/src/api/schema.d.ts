@@ -700,6 +700,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/hook/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hook Preview
+         * @description Words, estimated duration, rules not met and free warnings of a choice, without writing anything.
+         */
+        post: operations["hook_preview_api_runs__run__hook_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/hook/reverify": {
         parameters: {
             query?: never;
@@ -2516,9 +2536,29 @@ export interface components {
         };
         /** Finalist */
         Finalist: {
+            /**
+             * Edit Count
+             * @default 0
+             */
+            edit_count: number;
             /** Edits */
             edits?: components["schemas"]["EditView"][];
             entry: components["schemas"]["HookEntry"];
+            /**
+             * Essential Count
+             * @default 0
+             */
+            essential_count: number;
+            /**
+             * Recipe
+             * @default
+             */
+            recipe: string;
+            /**
+             * Recipe Label
+             * @default
+             */
+            recipe_label: string;
         };
         /**
          * FitView
@@ -2690,6 +2730,11 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Image Fr
+             * @default
+             */
+            image_fr: string;
+            /**
              * Open Question
              * @default
              */
@@ -2706,6 +2751,11 @@ export interface components {
              * @default
              */
             sound: string;
+            /**
+             * Sound Fr
+             * @default
+             */
+            sound_fr: string;
             /**
              * Source
              * @default new
@@ -2742,6 +2792,7 @@ export interface components {
              * @default
              */
             current: string;
+            current_card?: components["schemas"]["Finalist"] | null;
             /** Enabled */
             enabled: boolean;
             /** Finalists */
@@ -2750,6 +2801,8 @@ export interface components {
             found: boolean;
             /** Others */
             others?: components["schemas"]["HookEntry"][];
+            /** Previous */
+            previous?: components["schemas"]["HookEntry"][][];
             /**
              * Reason
              * @default
@@ -3273,6 +3326,21 @@ export interface components {
              * @default
              */
             video_id: string;
+        };
+        /**
+         * Preview
+         * @description What a choice would give, without writing anything (the screen shows it while the person types).
+         */
+        Preview: {
+            /** Changed Scenes */
+            changed_scenes?: number[];
+            check: components["schemas"]["ScriptCheck"];
+            /** Max Words */
+            max_words: number;
+            /** Warnings */
+            warnings?: string[];
+            /** Words */
+            words: number;
         };
         /** PublicationSummary */
         PublicationSummary: {
@@ -5725,6 +5793,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChoiceResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_preview_api_runs__run__hook_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
                 };
             };
             /** @description Validation Error */
