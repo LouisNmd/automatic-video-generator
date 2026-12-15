@@ -283,3 +283,54 @@ def test_the_choice_changes_only_the_image_state_of_its_scene(
     after = [_fingerprints(_facts(run, settings), settings, i) for i in range(7)]
     changed = [i for i in range(7) if before[i] != after[i]]
     assert changed == [5] and before[5]["animation"] == after[5]["animation"]
+
+
+def test_the_view_says_when_the_drawings_of_the_scene_are_not_made_and_what_they_cost(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    undrawn = http.get(_url(_drawn_run(workdir, draw=False), 0)).json()
+    assert undrawn["mode"] == "2d" and undrawn["drawn"] is False
+    assert undrawn["missing_drawings"] > 0 and undrawn["draw_usd"] > 0
+
+
+def test_the_view_says_when_the_scene_is_drawn(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    drawn = http.get(_url(_drawn_run(workdir), 0)).json()
+    assert drawn["drawn"] is True and drawn["missing_drawings"] == 0
+
+
+def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from video_pipeline import scene_render
+    from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
+
+    _http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    why = scene_render.undrawn_2d(run, 0, has_clip=False)
+    assert why and "Dessiner les calques" in why and "scène 1" in why
+    assert scene_render.undrawn_2d(run, 0, has_clip=True) is None, "a clip is drawn by the classic path"
+    save_choices(run / rs.VISUALS_DIR, Choices(scenes={"0": SceneChoice(mode="still")}))
+    assert scene_render.undrawn_2d(run, 0, has_clip=False) is None, "the still image was chosen on purpose"
+    save_choices(run / rs.VISUALS_DIR, Choices(scenes={}))
+    monkeypatch.setattr(scene_render, "load_inputs", lambda settings, run_dir: SimpleNamespace(clips=[None] * 8))
+    rendered: list[int] = []
+    monkeypatch.setattr(scene_render, "render_scene", lambda *a, **k: rendered.append(1))
+    with pytest.raises(ValueError, match="calques ne sont pas encore dessinés"):
+        scene_render.render_preview(Settings(), run, 0)
+    assert not rendered
+
+
+def test_a_drawn_2d_scene_is_not_refused(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    from video_pipeline import scene_render
+
+    _http, _ctx, workdir = app
+    assert scene_render.undrawn_2d(_drawn_run(workdir), 0, has_clip=False) is None

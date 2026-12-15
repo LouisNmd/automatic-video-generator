@@ -130,6 +130,12 @@ class Engine2DView(BaseModel):
     #: ``[layer id, mark name, French label]`` of every mark that needs a click.
     to_check: list[tuple[str, str, str]] = Field(default_factory=list)
     threshold: float = CONFIDENCE_THRESHOLD
+    #: True when every drawing of the current plan type is made and accepted: the engine can draw the scene. False
+    #: means the preview and the video would show the still image instead (#2D, 16 Dec 2026).
+    drawn: bool = False
+    #: Drawings of the current plan type still to make (paid) and what they would cost at most.
+    missing_drawings: int = 0
+    draw_usd: float = 0.0
 
 
 class EngineChoice(BaseModel):
@@ -272,6 +278,15 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         options.append(option)
     words = [Word(index=n, text=w) for n, w in enumerate(scene.text.split())]
     default_mode = "2d" if staging is not None else "still"
+    mine = next((o for o in options if o.current), None)
+    drawn = (
+        scene_layers is not None
+        and scene_layers.recipe == current
+        and bool(ids)
+        and all(
+            i in entries and not entries[i].refused and (visuals / LAYERS_DIR / entries[i].file).exists() for i in ids
+        )
+    )
     return Engine2DView(
         available=True,
         mode=choice.mode or default_mode,
@@ -287,6 +302,9 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         words=words,
         layers=views,
         to_check=[(v.id, name, MARK_LABELS.get(name, name)) for v in views for name in v.to_check],
+        drawn=drawn,
+        missing_drawings=mine.new_drawings if mine else 0,
+        draw_usd=mine.usd_high if mine else 0.0,
     )
 
 
