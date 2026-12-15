@@ -1583,12 +1583,27 @@
             "title": "Available",
             "type": "boolean"
           },
+          "draw_usd": {
+            "default": 0.0,
+            "title": "Draw Usd",
+            "type": "number"
+          },
+          "drawn": {
+            "default": false,
+            "title": "Drawn",
+            "type": "boolean"
+          },
           "layers": {
             "items": {
               "$ref": "#/components/schemas/LayerView"
             },
             "title": "Layers",
             "type": "array"
+          },
+          "missing_drawings": {
+            "default": 0,
+            "title": "Missing Drawings",
+            "type": "integer"
           },
           "mode": {
             "default": "still",

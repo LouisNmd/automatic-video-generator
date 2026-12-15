@@ -193,6 +193,18 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
     }
   };
 
+  const draw = async () => {
+    onError(null);
+    try {
+      const job = await withConfirmation(ask, `Dessiner les calques de la scène ${number}`, (confirmed) =>
+        api<JobView>(`${base}/layers/draw`, json("POST", { scenes: [index], confirmed })),
+      );
+      if (job) onJob(job);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const preview = async () => {
     onError(null);
     try {
@@ -208,6 +220,7 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
   const next = pending[0];
   const nextLayer = next ? layerById(next[0]) : undefined;
   const mine = view.layers.filter((l) => l.scenes.includes(index));
+  const notDrawn = view.mode === "2d" && !view.drawn;
   const cost = (n: number, usd: number) => (n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "");
 
   return (
@@ -276,8 +289,21 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
               </button>
             ) : null}
           </div>
+          {notDrawn ? (
+            <div className="warn small" role="status">
+              <p>
+                Les calques de cette scène ne sont pas dessinés : sans eux, l'aperçu et la vidéo montreraient l'image fixe.
+                {view.missing_drawings === 0 ? " Un dessin a été refusé : redessinez-le ou déposez votre image ci-dessous." : ""}
+              </p>
+              {view.missing_drawings > 0 ? (
+                <button className="small primary" disabled={busy} onClick={() => void draw()}>
+                  Dessiner les calques ({view.missing_drawings} dessin{view.missing_drawings > 1 ? "s" : ""}, ≈ {formatUsd(view.draw_usd)})
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="actions">
-            <button className="small" disabled={busy} onClick={() => void preview()}>
+            <button className="small" disabled={busy || notDrawn} onClick={() => void preview()}>
               Prévisualiser la scène {number}
             </button>
             <button className="small" aria-pressed={checking} onClick={() => setChecking(!checking)}>
