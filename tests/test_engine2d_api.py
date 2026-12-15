@@ -283,3 +283,44 @@ def test_the_choice_changes_only_the_image_state_of_its_scene(
     after = [_fingerprints(_facts(run, settings), settings, i) for i in range(7)]
     changed = [i for i in range(7) if before[i] != after[i]]
     assert changed == [5] and before[5]["animation"] == after[5]["animation"]
+
+
+def _shown(http: TestClient, run: Path) -> list[bool]:
+    return [s["animation_shown"] for s in http.get(f"/api/runs/{run.name}").json()["scenes"]]
+
+
+def test_the_animation_block_is_shown_only_for_the_clip_mode(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    assert not any(_shown(http, run)), "a scene of the 2D engine has nothing to do with a paid clip"
+    assert http.put(_url(run, 1), json={"mode": "clip"}).status_code == 200
+    shown = _shown(http, run)
+    assert shown[1] and not shown[0] and not shown[2]
+    assert http.put(_url(run, 1), json={"mode": "still"}).status_code == 200
+    assert not _shown(http, run)[1]
+
+
+def test_an_existing_chosen_clip_keeps_its_block_since_it_wins_over_the_drawing(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    clips = run / rs.CLIPS_DIR
+    clips.mkdir()
+    (clips / "scene_02.mp4").write_bytes(b"\x00")
+    ClipGenerator.set_selection(clips, [2], len(make_script()["scenes"]))
+    shown = _shown(http, run)
+    assert shown[2] and not shown[3]
+
+
+def test_a_script_made_before_the_2d_engine_keeps_the_animation_block(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    script = make_script()
+    for scene in script["scenes"]:
+        scene.pop("staging", None)
+    run = _drawn_run(workdir, script=script, draw=False)
+    assert all(_shown(http, run))

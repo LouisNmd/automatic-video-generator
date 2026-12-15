@@ -443,6 +443,8 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
     );
   };
 
+  // The paid clip settings only concern a scene in the « Clip IA » mode (or with a clip that wins): the server decides.
+  const animationShown = scene.animation_shown ?? true;
   const model = models.find((m) => m.id === (scene.clip_model_choice ?? models.find((m) => m.default)?.id));
   const costs = Object.entries(scene.cost_by_step ?? {});
 
@@ -456,7 +458,7 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
           {open ? "▾" : "▸"}
         </button>
         <span className="muted small">{scene.text}</span>
-        {PARTS.map((name) => {
+        {PARTS.filter((name) => name !== "animation" || animationShown).map((name) => {
           const status = partState(scene, name)?.status ?? "locked";
           return (
             <span key={name} className={`pill stage-${status}`}>
@@ -539,7 +541,7 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
             </>,
           )}
 
-          {part(
+          {animationShown && part(
             "animation",
             <>
               <label className="small">

@@ -5069,6 +5069,11 @@
       },
       "SceneView": {
         "properties": {
+          "animation_shown": {
+            "default": true,
+            "title": "Animation Shown",
+            "type": "boolean"
+          },
           "beat": {
             "anyOf": [
               {

@@ -123,6 +123,10 @@ class SceneView(BaseModel):
     clip_duration_choice: int | None = None
     #: The preview of the scene alone (video + voice + sounds, no music), when one was made (#162).
     preview: Media | None = None
+    #: Whether the « Animation » block (paid AI clip) concerns this scene: only in the « Clip IA » mode of the 2D
+    #: panel, or when a clip of the selection exists (it wins over the drawing), or for a script made before the 2D
+    #: engine (no staging: the clip is its only animation).
+    animation_shown: bool = True
 
 
 class CastView(BaseModel):
@@ -283,6 +287,17 @@ def _json(path: Path, problems: list[str]) -> Any:
     except (OSError, ValueError) as e:
         problems.append(f"{path.name} illisible : {e}")
         return None
+
+
+def _animation_shown(run_dir: Path, index: int, raw: dict[str, Any], scene: SceneView) -> bool:
+    """Whether the paid clip settings of a scene are shown (see ``SceneView.animation_shown``)."""
+    from ..scene2d_choices import choice_of
+
+    if not raw.get("staging"):
+        return True
+    if choice_of(run_dir / rs.VISUALS_DIR, index).mode == "clip":
+        return True
+    return scene.selected and (scene.clip.media is not None or scene.clip.status == "pending")
 
 
 def media(run_dir: Path, path: Path | None) -> Media | None:
@@ -540,6 +555,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         scene.clip_model_choice = (clips_data.get("scene_models") or {}).get(str(i))
         scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
         scene.preview = media(run_dir, run_dir / "segments" / f"preview_{i:02d}.mp4")
+        scene.animation_shown = _animation_shown(run_dir, i, raw, scene)
         if i in scene_costs:
             scene.cost_by_step = scene_costs[i]
             scene.cost_usd = round(sum(scene_costs[i].values()), 4)

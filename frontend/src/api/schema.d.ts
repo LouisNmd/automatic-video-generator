@@ -3891,6 +3891,11 @@ export interface components {
         };
         /** SceneView */
         SceneView: {
+            /**
+             * Animation Shown
+             * @default true
+             */
+            animation_shown: boolean;
             /** Beat */
             beat?: string | null;
             /** Claims */

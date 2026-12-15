@@ -28,6 +28,7 @@ const scene = (index: number, text: string, beat: string, extra: object = {}) =>
   shot: { frame: "Le roi devant un trône", motion: "Il se lève", camera: "slow_push_in", light: "bougies", characters: ["roi"] },
   image_kind: "missing",
   selected: true,
+  animation_shown: true,
   words: [],
   ...extra,
 });

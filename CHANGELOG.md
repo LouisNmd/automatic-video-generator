@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Tableau de scènes : le bloc « Animation » n'apparaît plus que pour une scène en mode « Clip IA ».** Ses réglages (modèle, durée, prompt d'animation, « Animer cette scène ») ne concernent que le clip payant ; ils restaient visibles pour une scène du moteur 2D ou en image fixe. Le serveur décide (`SceneView.animation_shown`) : bloc visible en mode « Clip IA », quand un clip choisi existe déjà (il passe avant le dessin), ou pour un script d'avant le moteur 2D. La pastille « Animation » de l'en-tête suit la même règle.
+
 ## 0.8.1 — décembre 2026
 
 - **Correction : le script était encore coupé à 21 000 tokens** (« La réponse de Claude a été coupée… »). 21 000 était le plafond d'un appel sans streaming, et ne suffisait toujours pas une fois la réflexion du modèle comptée. Les réponses structurées de Claude sont maintenant **reçues en streaming**, ce qui permet d'aller jusqu'à la limite du modèle (128 000 tokens pour Sonnet 5.5). Le réglage devient `llm.script_max_output_tokens`, **64 000 par défaut** (seuls les tokens produits sont facturés : au pire environ 0,64 $ par essai à 10 $ le million). L'ancien `llm.script_max_tokens` enregistré par l'app 0.8.0 est ignoré, pour qu'il ne bride pas le nouveau budget. Une réponse coupée est maintenant **comptée dans la page Coûts** (elle ne l'était pas) et le message dit combien de réflexion et de réponse ont été produites, pour savoir d'où vient le dépassement.
