@@ -89,7 +89,7 @@ def apply_motions(raw: dict[str, Any], motions: dict[int, str]) -> dict[str, Any
     return raw
 
 
-def write_json_atomic(path: Path, data: dict[str, Any]) -> None:
+def write_json_atomic(path: Path, data: dict[str, Any] | list[Any]) -> None:
     """A temporary file, then a rename: a crash never leaves a half-written script."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".script.json.", suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as handle:

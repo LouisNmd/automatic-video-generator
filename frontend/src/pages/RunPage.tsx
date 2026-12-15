@@ -17,6 +17,7 @@ import { useConfirm, useConfirmText, withConfirmation } from "../components/Conf
 import { SceneBoard, boardStages, hasBoard } from "../components/SceneBoard";
 import { AssemblyEffects } from "../components/AssemblyEffects";
 import { FactcheckPanel } from "../components/FactcheckPanel";
+import { HookPanel } from "../components/HookPanel";
 import { ImageDrop, LookEditor, SavedNotice, TextsEditor } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { PublishKit } from "../components/PublishKit";
@@ -389,7 +390,9 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const viewCurrent = inBoard ? "scenes" : current;
   const currentIndex = stages.findIndex((s) => s.stage === current);
   const currentState = currentIndex >= 0 ? stages[currentIndex] : null;
-  const nextStage = currentIndex >= 0 ? (stages[currentIndex + 1]?.stage ?? null) : null;
+  // A stage that does not apply to this video (« Accroche » switched off, or a run made before it) is passed.
+  const nextStage = currentIndex >= 0 ? (stages.slice(currentIndex + 1).find((s) => s.status !== "skipped")?.stage ?? null) : null;
+  const manualNext = nextStage === "clips" || nextStage === "hook";
   const nextKey = `${nextStage}|${modelId ?? ""}|${detail?.version ?? ""}`;
   useEffect(() => {
     // What the next stage would pay, shown on « Valider et continuer » before the click.
@@ -731,10 +734,12 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                 <button className="primary" disabled={busy} onClick={() => void validateCurrent(false)}>
                   {nextStage === "clips"
                     ? "Valider et choisir les scènes à animer"
-                    : nextStage
+                    : nextStage === "hook"
+                      ? "Valider et choisir l'accroche"
+                      : nextStage
                       ? "Valider et continuer"
                       : "Valider"}
-                  {nextStage !== "clips" && nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : ""}
+                  {!manualNext && nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : ""}
                 </button>
               ) : null}
               {canValidate && current === "factcheck" && (detail.factcheck?.false_count ?? 0) > 0 ? (
@@ -747,7 +752,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
                   </button>
                 </>
               ) : null}
-              {canRun && current && current !== "clips" && current !== "assemble" ? (
+              {canRun && current && current !== "clips" && current !== "assemble" && current !== "hook" ? (
                 <button disabled={busy} onClick={() => void runStage(current)}>
                   {currentState.status === "ready" ? "Lancer" : "Relancer"}
                 </button>
@@ -887,6 +892,27 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             beforeSave={guardEdit("factcheck")}
             saved={onFactcheckFixed}
             recheck={() => void runStage("factcheck")}
+          />
+        </section>
+      ) : null}
+
+      {stages.some((s) => s.stage === "hook" && s.status !== "skipped") ? (
+        <section className={panel("card", "hook")}>
+          <h3>Accroche</h3>
+          <HookPanel
+            run={detail.id}
+            busy={busy}
+            version={detail.version}
+            beforeSave={guardEdit("hook")}
+            changed={(job) => {
+              if (job) {
+                setJobId(job.id);
+                setJobRunning(true);
+              }
+              load();
+            }}
+            search={() => void runStage("hook")}
+            keep={() => void validateCurrent(true)}
           />
         </section>
       ) : null}

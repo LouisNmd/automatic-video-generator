@@ -22,7 +22,7 @@ from ..effects import emphasis_problem
 from ..fact_checker import FactCheckReport, changed_scenes
 from ..hook_engine import LEGEND, Edit, HookEntry, HookResult, _plain, filter_problems
 from ..motion_writer import write_json_atomic
-from ..script_models import first_sentence
+from ..script_models import first_sentence, spoken_words
 from ..validation import revalidate_after_edit
 from . import editing
 
@@ -114,7 +114,67 @@ def choose(
     text: str | None = None,
     accepted_edits: list[int] | None = None,
 ) -> tuple[HookChoice, editing.ScriptCheck]:
-    """Apply the choice to the script (atomically) and record it.
+    """Apply the choice to the script (atomically) and record it (see :func:`_build` for the arguments).
+
+    Raises:
+        ValueError: with a French message. Nothing is written then.
+    """
+    raw, new, choice, check = _build(run_dir, settings, kind, entry_id, text, accepted_edits)
+    if kind == "current":
+        _write_choice(run_dir, choice)
+        return choice, check
+    editing.keep_original(run_dir)
+    write_json_atomic(run_dir / HOOK_BEFORE, raw)
+    editing.save_script(run_dir, new)
+    _write_choice(run_dir, choice)
+    # The script stays validated when it was (the person is validating the very text they just chose).
+    revalidate_after_edit(run_dir, settings, "script")
+    return choice, check
+
+
+class Preview(BaseModel):
+    """What a choice would give, without writing anything (the screen shows it while the person types)."""
+
+    #: Spoken words of the hook and the limit of the settings, counted here: the front computes nothing.
+    words: int
+    max_words: int
+    check: editing.ScriptCheck
+    warnings: list[str] = Field(default_factory=list)
+    changed_scenes: list[int] = Field(default_factory=list)
+
+
+def preview(
+    run_dir: Path,
+    settings: Settings,
+    kind: Kind,
+    entry_id: int | None = None,
+    text: str | None = None,
+    accepted_edits: list[int] | None = None,
+) -> Preview:
+    """The same checks as :func:`choose`, writing nothing.
+
+    Raises:
+        ValueError: with a French message (the reason the choice is refused).
+    """
+    _, _, choice, check = _build(run_dir, settings, kind, entry_id, text, accepted_edits)
+    return Preview(
+        words=len(spoken_words(choice.text)),
+        max_words=settings.project.max_hook_words,
+        check=check,
+        warnings=choice.warnings,
+        changed_scenes=choice.changed_scenes,
+    )
+
+
+def _build(
+    run_dir: Path,
+    settings: Settings,
+    kind: Kind,
+    entry_id: int | None = None,
+    text: str | None = None,
+    accepted_edits: list[int] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], HookChoice, editing.ScriptCheck]:
+    """The script before and after a choice, the choice and the check of the new script (nothing is written).
 
     Args:
         kind: ``finalist``, ``edited`` (a finalist whose sentence the person rewrote) or ``current`` (keep the hook).
@@ -134,8 +194,7 @@ def choose(
         choice = HookChoice(
             kind="current", text=first_sentence(str(scenes[0].get("text", ""))), kept_current=True, family="current"
         )
-        _write_choice(run_dir, choice)
-        return choice, editing.check_script(raw, settings)
+        return raw, raw, choice, editing.check_script(raw, settings)
 
     result = HookResult.load(run_dir)
     if result is None:
@@ -182,9 +241,6 @@ def choose(
         raise ValueError(check.error or "Le script ne serait plus valide avec cette accroche.")
     warnings = _warnings(run_dir, settings, new, entry, sentence)
     changed = [i for i, (a, b) in enumerate(zip(scenes, new["scenes"], strict=True)) if a != b]
-    editing.keep_original(run_dir)
-    write_json_atomic(run_dir / HOOK_BEFORE, raw)
-    editing.save_script(run_dir, new)
     choice = HookChoice(
         kind=kind,
         entry_id=entry.id,
@@ -197,10 +253,7 @@ def choose(
         warnings=warnings,
         kept_current=entry.source == "current" and not changed,
     )
-    _write_choice(run_dir, choice)
-    # The script stays validated when it was (the person is validating the very text they just chose).
-    revalidate_after_edit(run_dir, settings, "script")
-    return choice, check
+    return raw, new, choice, check
 
 
 def _warnings(run_dir: Path, settings: Settings, raw: dict[str, Any], entry: HookEntry, sentence: str) -> list[str]:

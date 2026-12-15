@@ -17,10 +17,11 @@ from pydantic import BaseModel, Field
 
 from .. import run_state as rs
 from ..config import Settings
-from ..hook_engine import HookEntry, HookResult
+from ..hook_engine import HookEntry, HookResult, read_history
 from ..planning import Plan, plan_stage
 from ..run_lock import RunLockedError, run_lock
 from ..script_models import first_sentence
+from ..staging import RECIPE_LABELS, candidates
 from ..validation import StageState, stage_states
 from . import editing, hook_choice
 from .hook_choice import EditView, HookChoice, Reverification
@@ -31,6 +32,12 @@ __all__ = ["register"]
 
 class Finalist(BaseModel):
     entry: HookEntry
+    #: The plan type the scene would get (``RECIPE_LABELS``), computed by the engine; empty when none fits.
+    recipe: str = ""
+    recipe_label: str = ""
+    #: Number of edits asked of the script, of which the essential ones.
+    edit_count: int = 0
+    essential_count: int = 0
     #: Before / after of each edit, against the script as it is now.
     edits: list[EditView] = Field(default_factory=list)
 
@@ -45,8 +52,12 @@ class HookView(BaseModel):
     #: The hook the script has now (first sentence of scene 0).
     current: str = ""
     finalists: list[Finalist] = Field(default_factory=list)
+    #: The hook the script had when the engine ran, as a card (None when it is already one of the finalists).
+    current_card: Finalist | None = None
     #: Every candidate with its reason (kept or refused): « pourquoi cette accroche a été écartée ».
     others: list[HookEntry] = Field(default_factory=list)
+    #: Finalists of the earlier searches (oldest first): kept, consultable, not choosable.
+    previous: list[list[HookEntry]] = Field(default_factory=list)
     choice: HookChoice | None = None
     reverification: Reverification
     #: True when the script before the choice is kept (« revenir au texte d'avant »).
@@ -78,6 +89,19 @@ class ReverifyRequest(BaseModel):
     confirmed: bool = False
 
 
+def _finalist(entry: HookEntry, raw: dict[str, Any]) -> Finalist:
+    found = candidates(entry.staging)
+    recipe = found[0] if found else None
+    return Finalist(
+        entry=entry,
+        edits=hook_choice.edit_views(raw, entry),
+        recipe=recipe or "",
+        recipe_label=RECIPE_LABELS[recipe] if recipe else "",
+        edit_count=len(entry.edits),
+        essential_count=sum(1 for e in entry.edits if e.essential),
+    )
+
+
 def _view(run_dir: Path, settings: Settings) -> HookView:
     result = HookResult.load(run_dir)
     choice = hook_choice.read_choice(run_dir)
@@ -99,9 +123,11 @@ def _view(run_dir: Path, settings: Settings) -> HookView:
     if result is not None:
         by_id = {e.id: e for e in result.entries}
         view.weak_subject, view.reason, view.warnings = result.weak_subject, result.reason, result.warnings
-        view.finalists = [
-            Finalist(entry=by_id[i], edits=hook_choice.edit_views(raw, by_id[i])) for i in result.finalists
-        ]
+        view.finalists = [_finalist(by_id[i], raw) for i in result.finalists]
+        view.previous = read_history(run_dir)
+        old = next((e for e in result.entries if e.source == "current"), None)
+        if old is not None and old.id not in result.finalists:
+            view.current_card = _finalist(old, raw)
         view.others = [e for e in result.entries if e.id not in result.finalists]
     return view
 
@@ -155,6 +181,17 @@ def register(
             plan=plan_stage(run_dir, cfg, "factcheck"),
             voice_warning=_voice_warning(run_dir) if before and choice.changed_scenes else None,
         )
+
+    @app.post("/api/runs/{run}/hook/preview", response_model=hook_choice.Preview)
+    def hook_preview(run: str, body: ChoiceRequest) -> hook_choice.Preview:
+        """Words, estimated duration, rules not met and free warnings of a choice, without writing anything."""
+        run_dir = run_path(run)
+        try:
+            return hook_choice.preview(
+                run_dir, _settings_of(run_dir), body.kind, body.entry_id, body.text, body.accepted_edits
+            )
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     @app.post("/api/runs/{run}/hook/reverify", response_model=JobView)
     def hook_reverify(run: str, body: ReverifyRequest) -> Any:

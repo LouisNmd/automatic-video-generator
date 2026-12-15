@@ -1920,6 +1920,11 @@
       },
       "Finalist": {
         "properties": {
+          "edit_count": {
+            "default": 0,
+            "title": "Edit Count",
+            "type": "integer"
+          },
           "edits": {
             "items": {
               "$ref": "#/components/schemas/EditView"
@@ -1929,6 +1934,21 @@
           },
           "entry": {
             "$ref": "#/components/schemas/HookEntry"
+          },
+          "essential_count": {
+            "default": 0,
+            "title": "Essential Count",
+            "type": "integer"
+          },
+          "recipe": {
+            "default": "",
+            "title": "Recipe",
+            "type": "string"
+          },
+          "recipe_label": {
+            "default": "",
+            "title": "Recipe Label",
+            "type": "string"
           }
         },
         "required": [
@@ -2254,6 +2274,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "image_fr": {
+            "default": "",
+            "title": "Image Fr",
+            "type": "string"
+          },
           "open_question": {
             "default": "",
             "title": "Open Question",
@@ -2294,6 +2319,11 @@
           "sound": {
             "default": "",
             "title": "Sound",
+            "type": "string"
+          },
+          "sound_fr": {
+            "default": "",
+            "title": "Sound Fr",
             "type": "string"
           },
           "source": {
@@ -2377,6 +2407,16 @@
             "title": "Current",
             "type": "string"
           },
+          "current_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Finalist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -2397,6 +2437,16 @@
               "$ref": "#/components/schemas/HookEntry"
             },
             "title": "Others",
+            "type": "array"
+          },
+          "previous": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/HookEntry"
+              },
+              "type": "array"
+            },
+            "title": "Previous",
             "type": "array"
           },
           "reason": {
@@ -3673,6 +3723,43 @@
           }
         },
         "title": "PlatformResult",
+        "type": "object"
+      },
+      "Preview": {
+        "description": "What a choice would give, without writing anything (the screen shows it while the person types).",
+        "properties": {
+          "changed_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changed Scenes",
+            "type": "array"
+          },
+          "check": {
+            "$ref": "#/components/schemas/ScriptCheck"
+          },
+          "max_words": {
+            "title": "Max Words",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "words",
+          "max_words",
+          "check"
+        ],
+        "title": "Preview",
         "type": "object"
       },
       "PublicationSummary": {
@@ -8336,6 +8423,56 @@
           }
         },
         "summary": "Hook Choose"
+      }
+    },
+    "/api/runs/{run}/hook/preview": {
+      "post": {
+        "description": "Words, estimated duration, rules not met and free warnings of a choice, without writing anything.",
+        "operationId": "hook_preview_api_runs__run__hook_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hook Preview"
       }
     },
     "/api/runs/{run}/hook/reverify": {
