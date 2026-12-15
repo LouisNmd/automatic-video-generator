@@ -7,7 +7,7 @@ from typing import Any, TypeVar, cast
 
 import anthropic
 from loguru import logger
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter
 
 from . import costs
 from .config import Settings, missing_setting
@@ -18,14 +18,21 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 WEB_SEARCH_TOOL = "web_search_20250305"
 
 
-def _cut_message(budget: int) -> str:
+def _cut_message(budget: int, answer_chars: int, thinking_chars: int) -> str:
     """The French error for an answer stopped by the token limit (thinking counts in it)."""
     return (
-        f"La réponse de Claude a été coupée : la limite de {budget} tokens "
-        "(réflexion du modèle comprise) est atteinte. "
+        f"La réponse de Claude a été coupée : la limite de {budget} tokens (réflexion du modèle comprise) est atteinte "
+        f"({thinking_chars} caractères de réflexion visibles, {answer_chars} caractères de réponse). "
         "Relancez ; si cela se répète, augmentez « Longueur maximale de l'écriture du script » dans les réglages "
-        "(21000 au plus)."
+        "(128000 au plus)."
     )
+
+
+def _json_format(schema: type[BaseModel]) -> dict[str, Any]:
+    """The ``output_config.format`` the SDK builds from ``output_format`` (same schema transformation)."""
+    from anthropic.lib._parse._transform import transformed_json_schema
+
+    return {"type": "json_schema", "schema": transformed_json_schema(TypeAdapter(schema))}
 
 
 class LLMClient:
@@ -74,26 +81,29 @@ class LLMClient:
         model = model or self.settings.llm.model
         logger.debug(f"Calling Claude model {model} for a {schema.__name__}")
         budget = max_tokens or self.settings.llm.max_tokens
-        try:
-            response = self._client.messages.parse(
-                model=model,
-                system=system,
-                messages=cast(Any, [{"role": "user", "content": user}]),
-                max_tokens=budget,
-                output_format=schema,
-            )
-        except ValidationError as e:
-            # When the answer is cut by max_tokens the SDK fails to read the half-written JSON before we can look at
-            # stop_reason: an unfinished document is that failure, not a model mistake.
-            if any(err["type"] == "json_invalid" for err in e.errors()):
-                raise ValueError(_cut_message(budget)) from e
-            raise
+        # Streamed on purpose: without streaming the SDK refuses a budget above ~21,000 tokens, too little for a long
+        # script once the model has thought. The JSON is read here, after stop_reason is known, so a cut answer is
+        # reported (and its cost recorded) instead of failing inside the SDK on a half-written document.
+        with self._client.messages.stream(
+            model=model,
+            system=system,
+            messages=cast(Any, [{"role": "user", "content": user}]),
+            max_tokens=budget,
+            output_config=cast(Any, {"format": _json_format(schema)}),
+        ) as stream:
+            response = stream.get_final_message()
         costs.record_claude(self.settings, model, response)
+        answer = "".join(block.text for block in response.content if block.type == "text")
         if response.stop_reason == "max_tokens":
-            raise ValueError(_cut_message(budget))
-        if response.stop_reason == "refusal" or response.parsed_output is None:
+            thinking = sum(len(getattr(block, "thinking", "") or "") for block in response.content)
+            logger.warning(
+                f"Réponse coupée à {budget} tokens : {response.usage.output_tokens} tokens produits, "
+                f"{thinking} caractères de réflexion visibles, {len(answer)} caractères de réponse"
+            )
+            raise ValueError(_cut_message(budget, len(answer), thinking))
+        if response.stop_reason == "refusal" or not answer:
             raise ValueError(f"Réponse structurée inutilisable (stop_reason={response.stop_reason})")
-        return response.parsed_output
+        return schema.model_validate_json(answer)
 
     def research(
         self, system: str, user: str, *, model: str | None = None, max_searches: int = 5
