@@ -324,6 +324,8 @@ def test_a_script_made_before_the_2d_engine_keeps_the_animation_block(
         scene.pop("staging", None)
     run = _drawn_run(workdir, script=script, draw=False)
     assert all(_shown(http, run))
+
+
 def test_the_view_says_when_the_drawings_of_the_scene_are_not_made_and_what_they_cost(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
