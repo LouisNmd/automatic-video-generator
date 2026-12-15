@@ -128,6 +128,9 @@ class RunState(BaseModel):
     #: The variants of the video as it was assembled (hook type, emotion, music…), recorded without typing (#105).
     #: Empty for a video assembled before this log existed.
     variants: dict[str, str] = Field(default_factory=dict)
+    #: The version of the app that assembled the video (#187). Information only, never a comparison group: Louis does
+    #: not freeze the app during a test, so each video says what it was made with. Empty before this field existed.
+    app_version: str = ""
 
     def model_post_init(self, __context: object) -> None:
         # Runs created by an older version may miss newer steps.

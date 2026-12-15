@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from .. import run_state as rs
 from ..config import Settings
 from ..effects import AssemblyOptions, sfx_enabled
 from ..music import resolve_music
+from .engaged import stayed_estimate
 from .models import RunStats
 
 #: Videos with a reading needed in each group before its averages are shown (a documented, editorial threshold: with
@@ -55,6 +57,7 @@ VALUE_LABELS: dict[str, dict[str, str]] = {
 #: The metrics compared, by platform: (name in ``stats.json``, French label).
 COMPARED: dict[str, tuple[tuple[str, str], ...]] = {
     "youtube": (
+        ("stayed_ratio", "Part restée après les premières secondes (estimation, %)"),
         ("averageViewDuration", "Durée moyenne de visionnage (s)"),
         ("averageViewPercentage", "Part regardée en moyenne (%)"),
         ("shares", "Partages"),
@@ -68,6 +71,55 @@ COMPARED: dict[str, tuple[tuple[str, str], ...]] = {
 
 _HOOK = re.compile(r"^[^.!?…]*[.!?…]?")
 
+#: Numbers written the way they are said (« trente-neuf jours »): the script prompt asks for them. « un » and « une »
+#: are not figures (« Un chien errant… »), so they are left out.
+_NUMBER_WORDS = frozenset(
+    [
+        "zero",
+        "deux",
+        "trois",
+        "quatre",
+        "cinq",
+        "six",
+        "sept",
+        "huit",
+        "neuf",
+        "dix",
+        "onze",
+        "douze",
+        "treize",
+        "quatorze",
+        "quinze",
+        "seize",
+        "vingt",
+        "vingts",
+        "trente",
+        "quarante",
+        "cinquante",
+        "soixante",
+        "cent",
+        "cents",
+        "mille",
+        "milles",
+        "million",
+        "millions",
+        "milliard",
+        "milliards",
+    ]
+)
+_WORD = re.compile(r"[a-zà-ÿœ]+", re.IGNORECASE)
+
+
+def _plain(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", word.lower()) if not unicodedata.combining(c))
+
+
+def has_figure(sentence: str) -> bool:
+    """A digit, or a number written in letters (« trente-neuf », « quatre-vingts », « mille »)."""
+    if re.search(r"\d", sentence):
+        return True
+    return any(_plain(word) in _NUMBER_WORDS for word in _WORD.findall(sentence))
+
 
 def hook_type(text: str) -> str:
     """``question`` when the first sentence asks one, ``figure`` when it holds a number, else ``statement``."""
@@ -75,7 +127,7 @@ def hook_type(text: str) -> str:
     first = sentence.group(0) if sentence else ""
     if first.endswith("?"):
         return "question"
-    return "figure" if re.search(r"\d", first) else "statement"
+    return "figure" if has_figure(first) else "statement"
 
 
 def variants_of(run_dir: Path, settings: Settings) -> dict[str, str]:
@@ -134,6 +186,9 @@ class Comparison:
 
 def metric_value(platform: str, metrics: dict[str, float | None], name: str) -> float | None:
     """A metric in the unit shown (Instagram's average watch time is given in milliseconds)."""
+    if name == "stayed_ratio":
+        found = stayed_estimate(metrics)
+        return None if found is None else found.percent
     if name == "ig_reels_avg_watch_time":
         raw = metrics.get(name)
         return None if raw is None else raw / 1000.0

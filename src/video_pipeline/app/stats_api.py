@@ -22,6 +22,7 @@ from ..review import load_timeline
 from ..run_lock import RunLockedError
 from ..run_state import SCRIPT, RunState
 from ..stats import google_auth, service
+from ..stats.engaged import stayed_estimate
 from ..stats.models import METRICS, PLATFORMS, PlatformStats, RunStats
 from ..stats.reach import average_seconds, reached_scene
 from ..stats.variants import COMPARED, MIN_VIDEOS, VALUE_LABELS, compare
@@ -71,6 +72,10 @@ class PlatformResult(PlatformStats):
     label: str = ""
     #: The metrics in the order they are shown, with their French name; a missing value is « indisponible ».
     shown: list[str] = Field(default_factory=list)
+    #: « Stayed » estimate (#187): ``engagedViews / views`` of the Analytics reading, in percent, and its sampling
+    #: uncertainty in points. Calculated here, not a metric of YouTube; None when it cannot be computed.
+    stayed_percent: float | None = None
+    stayed_margin: float | None = None
 
 
 class SceneMark(BaseModel):
@@ -159,7 +164,14 @@ METRIC_LABELS = {
 
 
 def _result(platform: str, entry: PlatformStats) -> PlatformResult:
-    return PlatformResult(**entry.model_dump(), label=LABELS[platform], shown=list(METRICS[platform]))
+    found = stayed_estimate(entry.metrics) if platform == "youtube" and entry.status == "ok" else None
+    return PlatformResult(
+        **entry.model_dump(),
+        label=LABELS[platform],
+        shown=list(METRICS[platform]),
+        stayed_percent=None if found is None else found.percent,
+        stayed_margin=None if found is None else found.margin,
+    )
 
 
 def run_results(run_dir: Path, name: str) -> RunResults:
