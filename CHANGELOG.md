@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.2 — décembre 2026
 
 - **CI : plus de tests à chaque fusion sur `main`** (décision de Louis, 16 décembre 2026). `ci.yml` ne tourne plus que sur les PR (aucun changement de l'app).
 - **Tableau de scènes : le bloc « Animation » n'apparaît plus que pour une scène en mode « Clip IA ».** Ses réglages (modèle, durée, prompt d'animation, « Animer cette scène ») ne concernent que le clip payant ; ils restaient visibles pour une scène du moteur 2D ou en image fixe. Le serveur décide (`SceneView.animation_shown`) : bloc visible en mode « Clip IA », quand un clip choisi existe déjà (il passe avant le dessin), ou pour un script d'avant le moteur 2D. La pastille « Animation » de l'en-tête suit la même règle.
