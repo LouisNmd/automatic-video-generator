@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import threading
 from itertools import pairwise
@@ -42,17 +43,26 @@ def _settings() -> Settings:
     return settings
 
 
+EXAMPLE = Path("examples/script_example.json")
+
+
 def _run(tmp_path: Path, clip: bool = False) -> Path:
     run = tmp_path / "20261214_test"
     (run / "visuals" / "cast").mkdir(parents=True)
     (run / rs.MANIFEST).write_text("{}", encoding="utf-8")
-    (run / rs.SCRIPT).write_text(json.dumps({"scenes": [{"shot": {"characters": ["roi"]}}]}), encoding="utf-8")
+    shutil.copy(EXAMPLE, run / rs.SCRIPT)
     make_color_image(run / "visuals" / "scene_00.png", "0x3070c0", "432x768")
-    make_color_image(run / "visuals" / "cast" / "roi.png", "red", "64x64")
+    script = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    for name in script["scenes"][0]["shot"]["characters"]:
+        make_color_image(run / "visuals" / "cast" / f"{name}.png", "red", "64x64")
     if clip:
         (run / "clips").mkdir()
         make_clip(run / "clips" / "scene_00.mp4", "orange", 4, "216x384")
     return run
+
+
+def _cast_count(run: Path) -> int:
+    return len(list((run / "visuals" / "cast").glob("*.png")))
 
 
 class Fakes:
@@ -63,6 +73,7 @@ class Fakes:
         self.polls = 0
         self.prompts: list[str] = []
         self.references: list[int] = []
+        self.empty_foreground = False
 
 
 @pytest.fixture
@@ -74,8 +85,12 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Fakes:
         f.gemini += 1
         f.prompts.append(prompt)
         f.references.append(len(references or []))
-        if "green" in prompt:
-            _lavfi(target, "color=c=0x00FF00:s=216x384,drawbox=x=70:y=120:w=80:h=160:color=red:t=fill")
+        green = "color=c=0x00FF00:s=216x384"
+        if "ONLY the foreground objects" in prompt:
+            box = "" if f.empty_foreground else ",drawbox=x=90:y=170:w=36:h=44:color=red:t=fill"
+            _lavfi(target, green + box)
+        elif "ONLY the characters" in prompt:
+            _lavfi(target, green + ",drawbox=x=60:y=120:w=96:h=140:color=white:t=fill")
         else:
             _lavfi(target, "color=c=0x3070c0:s=216x384")
         costs.record("gemini", 0.067, model="fake", quantity={"images": 1.0}, settings=Settings())
@@ -104,28 +119,47 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Fakes:
     return f
 
 
-def test_parse_scenes() -> None:
+def test_parse_scenes_and_variants() -> None:
     assert pb.parse_scenes("5, 2,2,9") == [2, 5, 9]
     with pytest.raises(ValueError, match="--scenes"):
         pb.parse_scenes("a,b")
     with pytest.raises(ValueError, match="limité"):
         pb.parse_scenes("0,1,2,3,4,5")
+    assert pb.parse_variants(None) == ["V0", "V1", "V4", "V5", "V6"]
+    assert pb.parse_variants("v6, V1") == ["V1", "V6"]
+    assert "V2" not in pb.DEFAULT_VARIANTS and pb.parse_variants("V2") == ["V2"]
+    with pytest.raises(ValueError, match="V3, le clip IA, a été retirée"):
+        pb.parse_variants("V0,V3")
+    with pytest.raises(ValueError, match="Variante inconnue : V9"):
+        pb.parse_variants("V9")
 
 
 def test_command_is_registered() -> None:
-    args = build_parser().parse_args(["bench-parallax", "output/run", "--scenes", "2,5"])
-    assert args.command == "bench-parallax" and args.yes is False
+    args = build_parser().parse_args(["bench-parallax", "output/run", "--scenes", "2,5", "--variantes", "V4,V5"])
+    assert args.command == "bench-parallax" and args.yes is False and args.variantes == "V4,V5"
 
 
 @requires_ffmpeg
-def test_without_yes_nothing_is_called_or_written(tmp_path: Path, fakes: Fakes, capsys: Any) -> None:
+def test_without_yes_nothing_is_called_or_written_and_the_plan_is_by_variant(
+    tmp_path: Path, fakes: Fakes, capsys: Any
+) -> None:
     run = _run(tmp_path)
     before = sorted(p.name for p in run.rglob("*"))
     result = pb.run(_settings(), run, [0], confirmed=False)
     assert (fakes.gemini, fakes.uploads, fakes.submits) == (0, 0, 0)
     assert sorted(p.name for p in run.rglob("*")) == before
-    assert result["paid"] is False and result["total_usd"] == pytest.approx(0.067 * 2 + 0.002)
-    assert "Rien n'a été payé" in capsys.readouterr().out
+    cost = {item["variant"]: item["usd"] for item in result["plan"][0]["items"]}
+    # each asset is counted once, for the first variant that needs it
+    assert cost == {
+        "V0": 0,
+        "V1": pytest.approx(0.067 * 2),
+        "V4": pytest.approx(0.002),  # the decor of V1 + the depth map
+        "V5": pytest.approx(0.067 * 2),  # clean decor + foreground (the characters of V1 are shared)
+        "V6": pytest.approx(0.067 * 3),
+    }
+    assert result["total_usd"] == pytest.approx(0.067 * 7 + 0.002) and result["total_usd"] < 1.5 / 3
+    out = capsys.readouterr().out
+    assert "Rien n'a été payé" in out and "V6" in out
 
 
 @requires_ffmpeg
@@ -141,68 +175,89 @@ def test_scene_without_key_frame_is_refused(tmp_path: Path, fakes: Fakes) -> Non
         pb.run(_settings(), _run(tmp_path), [3], confirmed=False)
 
 
+def _frames(path: Path) -> int:
+    probe = subprocess.run(
+        [
+            ffprobe(),
+            "-v",
+            "error",
+            "-count_frames",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=nb_read_frames",
+            "-of",
+            "csv=p=0",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return int(probe.stdout.strip())
+
+
 @requires_ffmpeg
-def test_full_bench_renders_exact_videos_and_pays_once(tmp_path: Path, fakes: Fakes) -> None:
-    run = _run(tmp_path, clip=True)
+def test_full_round_renders_exact_videos_pays_each_asset_once_and_ignores_clips(tmp_path: Path, fakes: Fakes) -> None:
+    run = _run(tmp_path, clip=True)  # a clip in the run changes nothing: V3 is gone
     settings = _settings()
-    pb.run(settings, run, [0], confirmed=True)
-    assert (fakes.gemini, fakes.uploads, fakes.submits) == (2, 1, 1)
-    assert fakes.references == [1, 2]  # the background gets the frame, the characters get the frame + the cast
+    result = pb.run(settings, run, [0], confirmed=True)
+    # V1 2 + V5 2 + V6 3 Gemini images, one depth map for V4
+    assert (fakes.gemini, fakes.uploads, fakes.submits) == (7, 1, 1)
     folder = run / pb.BENCH_DIR
-    index = pb.BenchIndex.load(folder)
-    scene = index.scenes["0"]
-    assert sorted({v.variant for v in scene.variants}) == ["V0", "V1", "V2", "V3"]
-    assert len(scene.variants) == 8
+    scene = pb.BenchIndex.load(folder).scenes["0"]
+    assert sorted({v.variant for v in scene.variants}) == ["V0", "V1", "V4", "V5", "V6"]
+    assert len(scene.variants) == 10
     for v in scene.variants:
         path = folder / v.file
         assert not Path(v.file).is_absolute() and path.is_file()
-        probe = subprocess.run(
-            [
-                ffprobe(),
-                "-v",
-                "error",
-                "-count_frames",
-                "-select_streams",
-                "v:0",
-                "-show_entries",
-                "stream=nb_read_frames",
-                "-of",
-                "csv=p=0",
-                str(path),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        assert int(probe.stdout.strip()) == v.seconds * 10
-        # no hole: the first and the last frame are drawn (not black)
-        for t in (0, v.seconds - 0.2):
+        assert _frames(path) == v.seconds * 10
+        for t in (0, v.seconds - 0.2):  # no hole: first and last frames are drawn
             assert sum(pixel_at(path, t, 100, 190)) > 60
     assert (folder / pb.PAGE).is_file()
-    # costs: the depth call is recorded once under the step « bench »
     entries = [e for e in costs.load_entries(run / "costs.jsonl") if e.service == "atlascloud"]
     assert len(entries) == 1 and entries[0].step == "bench" and entries[0].usd == 0.002
-    # no key anywhere in what the bench wrote
+    measures = result["measures"]
+    assert set(measures) == {"V0", "V1", "V4", "V5", "V6"}
+    assert measures["V0"]["appels_payants"] == 0 and measures["V1"]["appels_payants"] == 2
+    assert measures["V4"]["appels_payants"] == 1 and measures["V6"]["appels_payants"] == 3
+    assert measures["V6"]["usd_par_scene"]["0"] == pytest.approx(0.201)
+    assert all(row["rendu_s"] > 0 for name, row in measures.items())
     for path in folder.rglob("*"):
         if path.suffix in (".json", ".html"):
             assert "fake-atlas-key" not in path.read_text(encoding="utf-8")
-    # the run itself is untouched: the bench only writes in its folder (and the cost journal)
     assert not (run / "final.mp4").exists()
+    assert not list((run / "visuals").glob("*parallax*")), "the run's visuals are never written"
 
 
 @requires_ffmpeg
-def test_second_run_reuses_everything(tmp_path: Path, fakes: Fakes) -> None:
+def test_second_run_reuses_everything_and_pays_nothing(tmp_path: Path, fakes: Fakes) -> None:
     run = _run(tmp_path)
     settings = _settings()
     pb.run(settings, run, [0], confirmed=True)
     first = pb.BenchIndex.load(run / pb.BENCH_DIR).scenes["0"]
-    assert {v.variant for v in first.variants} == {"V0", "V1", "V2"}  # no clip: no V3
     mtimes = {v.file: (run / pb.BENCH_DIR / v.file).stat().st_mtime_ns for v in first.variants}
     plan = pb.make_plan(settings, run, [0])
     assert plan[0].usd == 0 and plan[0].gemini_images == 0 and plan[0].depth_calls == 0
     pb.run(settings, run, [0], confirmed=True)
-    assert (fakes.gemini, fakes.uploads, fakes.submits) == (2, 1, 1)
+    assert (fakes.gemini, fakes.uploads, fakes.submits) == (7, 1, 1)
     assert mtimes == {v.file: (run / pb.BENCH_DIR / v.file).stat().st_mtime_ns for v in first.variants}
+
+
+@requires_ffmpeg
+def test_round_two_reuses_round_one_files_without_paying(tmp_path: Path, fakes: Fakes) -> None:
+    """V0, V1 and V4 only need what round 1 already made: nothing is paid again, V2 is not in the default list."""
+    run = _run(tmp_path)
+    settings = _settings()
+    pb.run(settings, run, [0], confirmed=True, variants=["V0", "V1", "V2"])  # round 1
+    assert (fakes.gemini, fakes.submits) == (2, 1)
+    plan = pb.make_plan(settings, run, [0], ["V0", "V1", "V4"])
+    assert plan[0].usd == 0
+    pb.run(settings, run, [0], confirmed=True, variants=["V0", "V1", "V4"])
+    assert (fakes.gemini, fakes.uploads, fakes.submits) == (2, 1, 1)
+    folder = run / pb.BENCH_DIR
+    page = (folder / pb.PAGE).read_text(encoding="utf-8")
+    assert page.count("<video") == 6 and "scene_00_V2_" not in page  # V2 stays in the index, not on this page
 
 
 @requires_ffmpeg
@@ -213,7 +268,7 @@ def test_a_pending_depth_task_is_polled_never_recreated(tmp_path: Path, fakes: F
     index = pb.BenchIndex()
     index.scenes["0"] = pb.SceneBench(depth_task="task-old")
     index.save(folder)
-    pb.run(_settings(), run, [0], confirmed=True)
+    pb.run(_settings(), run, [0], confirmed=True, variants=["V0", "V1", "V4"])
     assert fakes.submits == 0 and fakes.uploads == 0 and fakes.polls == 1
 
 
@@ -237,6 +292,75 @@ def test_the_run_lock_is_taken(tmp_path: Path, fakes: Fakes) -> None:
         release.set()
         thread.join()
     assert fakes.gemini == 0
+
+
+@requires_ffmpeg
+def test_v6_prompt_has_the_composition_rules_and_the_cast_and_stays_in_the_bench(tmp_path: Path, fakes: Fakes) -> None:
+    run = _run(tmp_path)
+    pb.run(_settings(), run, [0], confirmed=True, variants=["V6"])
+    keyframe = next(p for p in fakes.prompts if pb.COMPOSITION_PROMPT in p)
+    assert "Film frame" in keyframe and "Reference image 1 shows" in keyframe  # the pipeline's own prompt
+    assert fakes.prompts.count(keyframe) == 1
+    # key frame: the cast only; background and characters of V6 draw from the new key frame (cast with the characters)
+    assert fakes.references[fakes.prompts.index(keyframe)] == _cast_count(run)
+    assert fakes.references[-2:] == [1, 1 + _cast_count(run)]
+    folder = run / pb.BENCH_DIR
+    assert (folder / "scene_00_parallax_keyframe.png").is_file()
+    assert not list((run / "visuals").glob("*parallax*"))
+
+
+@requires_ffmpeg
+def test_v5_keeps_the_foreground_object_in_front_of_the_character_all_along(tmp_path: Path, fakes: Fakes) -> None:
+    run = _run(tmp_path)
+    pb.run(_settings(), run, [0], confirmed=True, variants=["V5"])
+    folder = run / pb.BENCH_DIR
+    for seconds in pb.SECONDS:
+        video = folder / f"scene_00_V5_{seconds}s.mp4"
+        for t in (0, seconds / 2, seconds - 0.2):
+            r, g, b = pixel_at(video, t, 108, 192)  # the object (red) covers the character (white) here
+            assert r > 150 and g < 90 and b < 90, (seconds, t, (r, g, b))
+
+
+@requires_ffmpeg
+def test_v5_without_foreground_object_adds_no_plane(tmp_path: Path, fakes: Fakes) -> None:
+    fakes.empty_foreground = True
+    run = _run(tmp_path)
+    pb.run(_settings(), run, [0], confirmed=True, variants=["V5"])
+    scene = pb.BenchIndex.load(run / pb.BENCH_DIR).scenes["0"]
+    assert scene.foreground_empty is True
+    video = run / pb.BENCH_DIR / "scene_00_V5_4s.mp4"
+    r, g, b = pixel_at(video, 1, 108, 192)
+    assert r > 200 and g > 200 and b > 200  # the character (white) is not covered
+
+
+@requires_ffmpeg
+def test_v4_has_no_ghost_where_the_far_plane_was_the_full_image(tmp_path: Path) -> None:
+    """A full key frame as the far plane (V2) shows the character twice; the clean decor (V4) does not."""
+    settings = _settings()
+    settings.assembler.ken_burns_zoom = 0.4
+    settings.assembler.max_zoom_step = 0.05  # no speed bound here: the planes must really differ
+    key = _lavfi(tmp_path / "key.png", f"color=c=0x3070c0:s={SIZE},drawbox=x=135:y=150:w=40:h=100:color=white:t=fill")
+    clean = _lavfi(tmp_path / "clean.png", f"color=c=0x3070c0:s={SIZE}")
+    # the depth map: near on the character's box only, so the mid and near planes hold the character alone
+    depth = _lavfi(tmp_path / "depth.png", f"color=c=black:s={SIZE},drawbox=x=135:y=150:w=40:h=100:color=white:t=fill")
+    mid = pb.depth_plane(key, depth, pb.DEPTH_MID, tmp_path / "mid.png")
+    near = pb.depth_plane(key, depth, pb.DEPTH_NEAR, tmp_path / "near.png")
+    frames = 70
+    end = {
+        name: zoom_curve(pb.plane_plan(settings, frames, share))[-1]
+        for name, share in (("far", pb.SHARES_V2[0]), ("mid", pb.SHARES_V2[1]))
+    }
+    far_edge = 108 + 27 * pb.FAR_ENLARGE * end["far"]  # where the character's inner edge ends in the far plane
+    mid_edge = 108 + 27 * end["mid"]
+    assert mid_edge - far_edge > 3, (far_edge, mid_edge)
+    probe = round((far_edge + mid_edge) / 2)
+    ghost, v4 = tmp_path / "ghost.mp4", tmp_path / "v4.mp4"
+    pb.render_planes(settings, [key, mid, near], pb.SHARES_V2, frames, ghost)
+    pb.render_planes(settings, [clean, mid, near], pb.SHARES_V2, frames, v4, True)
+    t = (frames - 1) / 10
+    assert min(pixel_at(ghost, t, probe, 200)) > 200, "the old far plane shows the character a second time"
+    r, g, b = pixel_at(v4, t, probe, 200)
+    assert b > r + 40 and min(r, g, b) < 200, "the clean decor shows, no second character"
 
 
 def test_planes_never_move_faster_than_the_bound() -> None:
@@ -302,12 +426,12 @@ def test_page_hides_names_and_uses_relative_paths(tmp_path: Path) -> None:
                 render_seconds=1.5,
                 size_bytes=1000,
             )
-            for v in ("V0", "V1", "V2")
+            for v in ("V0", "V1", "V4")
             for s in pb.SECONDS
         ]
     )
     page = pb.write_page(tmp_path, index, [2], "run").read_text(encoding="utf-8")
-    assert 'class="name" hidden' in page and "Pas de clip IA" in page
+    assert 'class="name" hidden' in page and "Pas de clip IA" not in page and "premier plan passe-t-il" in page
     assert 'src="scene_02_V1_4s.mp4"' in page and "/home" not in page
     for banned in ("color-mix", ":has(", "@container", "@layer"):
         assert banned not in page
