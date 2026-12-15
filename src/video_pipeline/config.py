@@ -176,6 +176,16 @@ class LLMConfig(BaseModel):
     model: str = "claude-sonnet-5-5"
     suggest_model: str = "claude-haiku-5-5"
     max_tokens: int = 16000
+    # The script is the longest answer (cast, 8-15 scenes with shots and staging) and the model's thinking counts in
+    # the same budget, so it has its own, larger one. 21,000 is the SDK's limit for a request that is not streamed.
+    script_max_tokens: int = 20000
+
+    @field_validator("script_max_tokens")
+    @classmethod
+    def _script_budget_in_range(cls, value: int) -> int:
+        if not 4000 <= value <= 21000:
+            raise ValueError("doit être compris entre 4000 et 21000")
+        return value
 
 
 class FactCheckConfig(BaseModel):

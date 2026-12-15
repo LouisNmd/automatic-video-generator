@@ -54,7 +54,7 @@ class ScriptGenerator:
                 prompt += "\n\nTa version précédente ne respectait pas ces règles, corrige-les :\n- " + "\n- ".join(
                     problems
                 )
-            script = self.llm.parse(system, prompt, Script)
+            script = self.llm.parse(system, prompt, Script, max_tokens=settings.llm.script_max_tokens)
             problems = validate_script(script, settings, require_motion=True)
             if not problems:
                 break
@@ -126,7 +126,7 @@ class ScriptGenerator:
             "respecte toutes les règles et les limites de mots, et renvoie le script complet."
         )
         try:
-            return self.llm.parse(system, prompt, Script)
+            return self.llm.parse(system, prompt, Script, max_tokens=self.settings.llm.script_max_tokens)
         except Exception as e:
             logger.warning(f"Réécriture ciblée impossible : {e}")
             return None
