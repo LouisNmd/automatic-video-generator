@@ -79,7 +79,7 @@ from ..validation import (
     stage_states,
     validate_stage,
 )
-from . import balances_api, editing, engine2d_api, stats_api, store
+from . import balances_api, editing, engine2d_api, hook_api, stats_api, store
 from . import keys as keystore
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
 from .health import Check, installation_report
@@ -1057,6 +1057,10 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         _busy(run, run_dir)
         settings = _settings()
         following = next_stage(stage) if body.continue_ else None
+        while following is not None and any(
+            v.stage == following and v.status == "skipped" for v in stage_states(run_dir, settings)
+        ):
+            following = next_stage(following)  # a stage that does not apply (e.g. « Accroche » off) is passed
         if following in MANUAL_START:
             following = None  # never started from here: the stage needs choices before it can be paid
         if following is not None and job_args(following, run_dir) is not None:
@@ -1119,7 +1123,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         settings = _settings()
         states = {view.stage: view for view in stage_states(run_dir, settings)}
         for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
-            if states[earlier].status != "validated":
+            if states[earlier].status not in ("validated", "skipped"):
                 raise HTTPException(409, f"Validez d'abord « {LABELS[earlier]} ».")
         if stage == "clips":
             from ..clips import ClipGenerator
@@ -1185,6 +1189,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return run_dir
 
     engine2d_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
+    hook_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
 
     @app.post("/api/runs/{run}/script/check", response_model=editing.ScriptCheck)
     def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:

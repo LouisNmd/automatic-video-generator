@@ -282,6 +282,63 @@
         "title": "AssemblyView",
         "type": "object"
       },
+      "AuthorCheck": {
+        "description": "The author, who knows the story, checks the candidate against it.",
+        "properties": {
+          "answered_in_story": {
+            "description": "true si le récit actuel contient la réponse à la question ouverte.",
+            "title": "Answered In Story",
+            "type": "boolean"
+          },
+          "answered_with_edits": {
+            "description": "true si le récit contient la réponse une fois les retouches proposées appliquées.",
+            "title": "Answered With Edits",
+            "type": "boolean"
+          },
+          "ending_matches_payoff": {
+            "description": "true si la fin imaginée par le spectateur est la vraie chute.",
+            "title": "Ending Matches Payoff",
+            "type": "boolean"
+          },
+          "false_alone": {
+            "description": "true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux.",
+            "title": "False Alone",
+            "type": "boolean"
+          },
+          "gives_result_and_means": {
+            "description": "true si la phrase donne à la fois le résultat ET le moyen (« il mesure la Terre » laisse le comment ouvert ; y ajouter le moyen le referme).",
+            "title": "Gives Result And Means",
+            "type": "boolean"
+          },
+          "image_gives_payoff": {
+            "description": "true si ce que l'image seule fait deviner est la vraie chute.",
+            "title": "Image Gives Payoff",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "description": "Une phrase qui explique le refus, s'il y en a un.",
+            "title": "Note",
+            "type": "string"
+          },
+          "shows_cause": {
+            "description": "true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte.",
+            "title": "Shows Cause",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ending_matches_payoff",
+          "image_gives_payoff",
+          "shows_cause",
+          "gives_result_and_means",
+          "false_alone",
+          "answered_in_story",
+          "answered_with_edits"
+        ],
+        "title": "AuthorCheck",
+        "type": "object"
+      },
       "BalanceInput": {
         "properties": {
           "at": {
@@ -668,6 +725,96 @@
           "label"
         ],
         "title": "ChecklistItem",
+        "type": "object"
+      },
+      "ChoiceRequest": {
+        "properties": {
+          "accepted_edits": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Accepted Edits",
+            "type": "array"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "kind": {
+            "enum": [
+              "finalist",
+              "edited",
+              "current"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ChoiceRequest",
+        "type": "object"
+      },
+      "ChoiceResult": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/ScriptCheck"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/HookChoice"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "reverification": {
+            "$ref": "#/components/schemas/Reverification"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "voice_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Warning"
+          }
+        },
+        "required": [
+          "choice",
+          "check",
+          "reverification",
+          "stages",
+          "plan"
+        ],
+        "title": "ChoiceResult",
         "type": "object"
       },
       "ChosenVideo": {
@@ -1348,6 +1495,88 @@
         "title": "DrawRequest",
         "type": "object"
       },
+      "Edit": {
+        "description": "A change asked of the script so that the story answers the hook.",
+        "properties": {
+          "after": {
+            "description": "Le passage retouché, en français oral.",
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "description": "Le passage actuel (recopié), ou vide pour un ajout.",
+            "title": "Before",
+            "type": "string"
+          },
+          "essential": {
+            "description": "true si l'accroche ne tient pas sans cette retouche.",
+            "title": "Essential",
+            "type": "boolean"
+          },
+          "scene": {
+            "description": "Numéro de la scène (à partir de 0) à retoucher.",
+            "title": "Scene",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene",
+          "before",
+          "after",
+          "essential"
+        ],
+        "title": "Edit",
+        "type": "object"
+      },
+      "EditView": {
+        "description": "One edit shown before / after, with whether it can be applied to the text as it is now.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "applicable": {
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "essential": {
+            "title": "Essential",
+            "type": "boolean"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "new_scene_text": {
+            "default": "",
+            "title": "New Scene Text",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "scene_text": {
+            "default": "",
+            "title": "Scene Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "scene",
+          "before",
+          "after",
+          "essential",
+          "applicable"
+        ],
+        "title": "EditView",
+        "type": "object"
+      },
       "Engine2DView": {
         "properties": {
           "available": {
@@ -1689,6 +1918,25 @@
         "title": "FactcheckView",
         "type": "object"
       },
+      "Finalist": {
+        "properties": {
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/EditView"
+            },
+            "title": "Edits",
+            "type": "array"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/HookEntry"
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "title": "Finalist",
+        "type": "object"
+      },
       "FitView": {
         "description": "Claude's judgement of the subject against the duration asked (``Script.fit``).",
         "properties": {
@@ -1874,6 +2122,320 @@
           "version"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "HookChoice": {
+        "description": "What the person chose (``hook_choice.json``). The fingerprint of the stage is made of it.",
+        "properties": {
+          "accepted_edits": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Accepted Edits",
+            "type": "array"
+          },
+          "changed_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changed Scenes",
+            "type": "array"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "family": {
+            "default": "",
+            "title": "Family",
+            "type": "string"
+          },
+          "form": {
+            "default": "",
+            "title": "Form",
+            "type": "string"
+          },
+          "kept_current": {
+            "default": false,
+            "title": "Kept Current",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "finalist",
+              "edited",
+              "current"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "refused_edits": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Refused Edits",
+            "type": "array"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "HookChoice",
+        "type": "object"
+      },
+      "HookEntry": {
+        "description": "One candidate, with why it was kept or refused (``hook.json`` explains every decision).",
+        "properties": {
+          "answered_in_scene": {
+            "default": 0,
+            "title": "Answered In Scene",
+            "type": "integer"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claim": {
+            "default": "",
+            "title": "Claim",
+            "type": "string"
+          },
+          "claim_scene": {
+            "default": 0,
+            "title": "Claim Scene",
+            "type": "integer"
+          },
+          "claim_verdict": {
+            "default": "",
+            "title": "Claim Verdict",
+            "type": "string"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/Edit"
+            },
+            "title": "Edits",
+            "type": "array"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "open_question": {
+            "default": "",
+            "title": "Open Question",
+            "type": "string"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "shot": {
+            "$ref": "#/components/schemas/Shot"
+          },
+          "sound": {
+            "default": "",
+            "title": "Sound",
+            "type": "string"
+          },
+          "source": {
+            "default": "new",
+            "enum": [
+              "current",
+              "new"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stage": {
+            "default": "filters",
+            "enum": [
+              "filters",
+              "viewer",
+              "author",
+              "ranking"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "staging": {
+            "$ref": "#/components/schemas/Staging"
+          },
+          "status": {
+            "default": "kept",
+            "enum": [
+              "refused",
+              "kept",
+              "finalist"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "viewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewerReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "family",
+          "form",
+          "shot",
+          "staging"
+        ],
+        "title": "HookEntry",
+        "type": "object"
+      },
+      "HookView": {
+        "properties": {
+          "can_revert": {
+            "default": false,
+            "title": "Can Revert",
+            "type": "boolean"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HookChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "default": "",
+            "title": "Current",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "finalists": {
+            "items": {
+              "$ref": "#/components/schemas/Finalist"
+            },
+            "title": "Finalists",
+            "type": "array"
+          },
+          "found": {
+            "title": "Found",
+            "type": "boolean"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/HookEntry"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "reverification": {
+            "$ref": "#/components/schemas/Reverification"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StageState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "weak_subject": {
+            "default": false,
+            "title": "Weak Subject",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "found",
+          "reverification"
+        ],
+        "title": "HookView",
         "type": "object"
       },
       "JobError": {
@@ -3442,6 +4004,51 @@
           }
         },
         "title": "RevealRequest",
+        "type": "object"
+      },
+      "Reverification": {
+        "description": "Where the fact-check of the scenes the choice changed stands (read from files, nothing paid).",
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "pending",
+              "ok",
+              "contested"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Reverification",
+        "type": "object"
+      },
+      "ReverifyRequest": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "ReverifyRequest",
         "type": "object"
       },
       "ReviewIssueView": {
@@ -5091,6 +5698,55 @@
         "title": "SfxSoundView",
         "type": "object"
       },
+      "Shot": {
+        "description": "What the viewer sees during one scene: the first frame, then what happens while the scene lasts.\n\nThe key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts\nwritten before the split have one ``action`` (a still): it is read as ``frame``, with no motion.",
+        "properties": {
+          "camera": {
+            "description": "static : plan fixe ; slow_push_in : lente avancée ; slow_pull_out : lent recul ; slow_pan : lent panoramique ; crash_zoom : zoom brusque, réservé aux révélations.",
+            "enum": [
+              "static",
+              "slow_push_in",
+              "slow_pull_out",
+              "slow_pan",
+              "crash_zoom"
+            ],
+            "title": "Camera",
+            "type": "string"
+          },
+          "characters": {
+            "description": "Identifiants (`cast[].id`) des personnages visibles. Liste vide sinon.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "frame": {
+            "description": "En anglais : l'image de départ, comme une photo. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.",
+            "title": "Frame",
+            "type": "string"
+          },
+          "light": {
+            "description": "En anglais, la lumière en quelques mots (ex : 'low sunset rim light').",
+            "title": "Light",
+            "type": "string"
+          },
+          "motion": {
+            "description": "En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action principale. Aucune parole.",
+            "title": "Motion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frame",
+          "motion",
+          "characters",
+          "camera",
+          "light"
+        ],
+        "title": "Shot",
+        "type": "object"
+      },
       "ShotPatch": {
         "properties": {
           "camera": {
@@ -5408,6 +6064,94 @@
         "title": "StageValidate",
         "type": "object"
       },
+      "Staging": {
+        "description": "How a scene is told to the 2D engine: closed lists and short words, never a style or a recipe.\n\nThe recipe (« plan type ») is *deduced* from ``subject``, ``action`` and ``framing`` by ``staging.candidates``;\nit is never written in the script (a hand-made choice is a per-scene setting of the app).",
+        "properties": {
+          "action": {
+            "description": "Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence).",
+            "enum": [
+              "moves",
+              "arrives",
+              "reacts",
+              "manipulates",
+              "cheers",
+              "none"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "ambience": {
+            "default": "none",
+            "description": "Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.",
+            "enum": [
+              "none",
+              "snow",
+              "dust",
+              "smoke"
+            ],
+            "title": "Ambience",
+            "type": "string"
+          },
+          "decor": {
+            "description": "En anglais : le lieu, sans aucun personnage ni objet manipulé (ex : 'a snowy village street at night, lit windows, a wooden fence').",
+            "title": "Decor",
+            "type": "string"
+          },
+          "decor_id": {
+            "description": "Identifiant court du décor (minuscules, chiffres, - ou _). Un même lieu garde le même identifiant dans toutes les scènes où il revient : le dessin n'est fait qu'une fois.",
+            "title": "Decor Id",
+            "type": "string"
+          },
+          "framing": {
+            "description": "Taille à l'image : close_up (gros plan), medium (moyen), wide (large).",
+            "enum": [
+              "close_up",
+              "medium",
+              "wide"
+            ],
+            "title": "Framing",
+            "type": "string"
+          },
+          "object": {
+            "default": "",
+            "description": "En anglais : l'objet du geste (ex : 'a sealed envelope'). Vide s'il n'y en a pas.",
+            "title": "Object",
+            "type": "string"
+          },
+          "subject": {
+            "description": "Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros dans un geste), scenery (le décor seul, sans personnage).",
+            "enum": [
+              "character",
+              "group",
+              "object",
+              "scenery"
+            ],
+            "title": "Subject",
+            "type": "string"
+          },
+          "target": {
+            "default": "",
+            "description": "En anglais : où l'objet arrive (ex : 'the ballot box slot', 'the red cushion'). Vide s'il n'y en a pas.",
+            "title": "Target",
+            "type": "string"
+          },
+          "trigger": {
+            "description": "UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le mot, l'objet est lâché sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), mais ils peuvent être égaux.",
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "action",
+          "framing",
+          "trigger",
+          "decor",
+          "decor_id"
+        ],
+        "title": "Staging",
+        "type": "object"
+      },
       "StatsConnections": {
         "properties": {
           "instagram": {
@@ -5629,6 +6373,72 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ViewerReading": {
+        "description": "What a viewer who has only the sentence and the image understands and wonders.",
+        "properties": {
+          "anachronistic_country": {
+            "description": "true si un nom de pays actuel désigne un territoire ancien (anachronisme).",
+            "title": "Anachronistic Country",
+            "type": "boolean"
+          },
+          "explanations_effortless": {
+            "description": "true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague.",
+            "title": "Explanations Effortless",
+            "type": "boolean"
+          },
+          "guess_from_image_alone": {
+            "description": "Ce que tu devines avec l'image SEULE, sans la phrase.",
+            "title": "Guess From Image Alone",
+            "type": "string"
+          },
+          "humor": {
+            "description": "true s'il y a de l'humour dans la phrase ou l'image.",
+            "title": "Humor",
+            "type": "boolean"
+          },
+          "imagined_ending": {
+            "description": "La fin que tu imagines, en une phrase.",
+            "title": "Imagined Ending",
+            "type": "string"
+          },
+          "ordinary_explanations": {
+            "description": "Trois explications ordinaires, même banales.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Ordinary Explanations",
+            "type": "array"
+          },
+          "question": {
+            "description": "La question que tu te poses. Vide si aucune.",
+            "title": "Question",
+            "type": "string"
+          },
+          "unidentified_people": {
+            "description": "Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).",
+            "title": "Unidentified People",
+            "type": "integer"
+          },
+          "who": {
+            "description": "Qui est dans la phrase ? Une courte description.",
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "unidentified_people",
+          "question",
+          "ordinary_explanations",
+          "explanations_effortless",
+          "imagined_ending",
+          "guess_from_image_alone",
+          "humor",
+          "anachronistic_country"
+        ],
+        "title": "ViewerReading",
         "type": "object"
       },
       "VoiceChoice": {
@@ -7437,6 +8247,185 @@
           }
         },
         "summary": "Run File"
+      }
+    },
+    "/api/runs/{run}/hook": {
+      "get": {
+        "operationId": "hook_view_api_runs__run__hook_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hook View"
+      }
+    },
+    "/api/runs/{run}/hook/choice": {
+      "put": {
+        "description": "Choose a finalist (with the edits accepted one by one), the person's own wording, or keep the hook.",
+        "operationId": "hook_choose_api_runs__run__hook_choice_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoiceResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hook Choose"
+      }
+    },
+    "/api/runs/{run}/hook/reverify": {
+      "post": {
+        "description": "Check again the scenes the choice changed (and only them). Paid: 409 + plan until ``confirmed``.",
+        "operationId": "hook_reverify_api_runs__run__hook_reverify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hook Reverify"
+      }
+    },
+    "/api/runs/{run}/hook/revert": {
+      "post": {
+        "description": "Go back to the script as it was before the choice (free).",
+        "operationId": "hook_revert_api_runs__run__hook_revert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hook Revert"
       }
     },
     "/api/runs/{run}/images/cast/{name}": {

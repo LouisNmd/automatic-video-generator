@@ -22,7 +22,7 @@ StepStatus = Literal["pending", "done", "failed"]
 #: Human validation stages, in order (app stepper, ``validate`` command). Not the same as :data:`STEPS`:
 #: ``captions`` belongs to ``voice``, ``visuals`` is split into ``cast`` and ``keyframes``, and ``publish``
 #: has no validation of its own (the confirmed publication is the validation).
-STAGES = ("script", "factcheck", "voice", "cast", "keyframes", "clips", "assemble", "publish")
+STAGES = ("script", "factcheck", "hook", "voice", "cast", "keyframes", "clips", "assemble", "publish")
 
 # Fixed file names inside a run folder.
 MANIFEST = "manifest.json"

@@ -30,6 +30,8 @@ MIN_VIDEOS = 5
 #: Variant → its French name, and value → its French name.
 LABELS: dict[str, str] = {
     "hook": "Type d'accroche",
+    "hook_family": "Famille de l'accroche",
+    "hook_origin": "Origine de l'accroche",
     "emotion": "Émotion visée",
     "music": "Musique",
     "flashes": "Flashs",
@@ -40,6 +42,17 @@ LABELS: dict[str, str] = {
 }
 VALUE_LABELS: dict[str, dict[str, str]] = {
     "hook": {"question": "question", "figure": "chiffre", "statement": "affirmation"},
+    "hook_family": {
+        "defies_sense": "défie le bon sens",
+        "strange_gesture": "geste étrange",
+        "impossible_figure": "chiffre impossible",
+        "contradiction": "contradiction",
+        "effect_before_cause": "effet avant la cause",
+        "imminent_danger": "danger imminent",
+        "mysterious_object": "objet mystérieux",
+        "current": "accroche d'origine",
+    },
+    "hook_origin": {"new": "nouvelle accroche", "old": "ancienne accroche"},
     "emotion": {"awe": "émerveillement", "surprise": "surprise", "tension": "tension", "none": "non choisie"},
     "music": {"yes": "avec musique", "no": "sans musique"},
     "flashes": {"yes": "avec flashs", "no": "sans flash"},
@@ -144,6 +157,13 @@ def variants_of(run_dir: Path, settings: Settings) -> dict[str, str]:
     found: dict[str, str] = {}
     if scenes:
         found["hook"] = hook_type(str(scenes[0].get("text") or ""))
+        # Chosen in the « Accroche » stage (#189): its family, and whether it is the one the script had.
+        from ..app.hook_choice import read_choice
+
+        choice = read_choice(run_dir)
+        if choice is not None:
+            found["hook_family"] = choice.family or "current"
+            found["hook_origin"] = "old" if choice.kept_current else "new"
     found["emotion"] = str(script.get("emotion") or "none")
     found["music"] = "yes" if resolve_music(effective, options.music).path is not None else "no"
     found["flashes"] = "yes" if options.flash_scenes else "no"
