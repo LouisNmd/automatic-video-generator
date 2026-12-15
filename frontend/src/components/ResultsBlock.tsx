@@ -100,8 +100,23 @@ function PlatformBlock({ entry, onChoose }: { entry: PlatformResult; onChoose: (
                   </td>
                 </tr>
               ))}
+              {entry.stayed_percent != null ? (
+                <tr>
+                  <th scope="row">Part restée après les premières secondes (estimation)</th>
+                  <td>
+                    {entry.stayed_percent.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %
+                    {entry.stayed_margin != null ? ` ± ${entry.stayed_margin.toLocaleString("fr-FR")} points` : ""}
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
+          {entry.stayed_percent != null ? (
+            <p className="muted small">
+              Vues engagées ÷ vues. Les relectures en boucle comptent dans les vues et font baisser ce chiffre. À peu de
+              vues, il est imprécis : l'écart indiqué n'est que l'incertitude d'échantillon, pas une erreur de mesure.
+            </p>
+          ) : null}
           <LiveNumbers entry={entry} />
           {entry.retention_note ? <p className="muted small">Courbe de rétention : {entry.retention_note}</p> : null}
           <p className="muted small">Relevé le {entry.fetched_at.replace("T", " à ").slice(0, 19)}.</p>

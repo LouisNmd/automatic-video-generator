@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from video_pipeline import run_state as rs
 from video_pipeline.config import Settings
 from video_pipeline.stats.models import PlatformStats, RunStats
@@ -73,3 +75,85 @@ def test_instagram_watch_time_is_compared_in_seconds() -> None:
     runs = [({"music": "yes"}, RunStats(platforms={"instagram": entry})) for _ in range(MIN_VIDEOS)]
     comparisons, _ = compare(runs)
     assert comparisons[0].groups[0].means["instagram"]["ig_reels_avg_watch_time"] == 12.5
+
+
+def test_the_share_who_stayed_is_engaged_views_over_views_of_one_reading() -> None:
+    from video_pipeline.stats.engaged import stayed_estimate
+
+    found = stayed_estimate({"views": 188, "engagedViews": 83})
+    assert found is not None and found.percent == 44.1 and found.margin == 7.0, "about ± 7 points at 188 views"
+    big = stayed_estimate({"views": 800, "engagedViews": 500})
+    assert big is not None and big.margin == 3.0, "about ± 3 points at 800 views"
+
+
+def test_the_share_who_stayed_is_absent_without_a_usable_reading() -> None:
+    from video_pipeline.stats.engaged import stayed_estimate
+
+    assert stayed_estimate({"engagedViews": 40}) is None, "no views"
+    assert stayed_estimate({"views": 0, "engagedViews": 0}) is None, "zero views"
+    assert stayed_estimate({"views": None, "engagedViews": 3}) is None
+    assert stayed_estimate({"views": 100, "engagedViews": None}) is None
+    assert stayed_estimate({"views": 100, "engagedViews": 140}) is None, "inconsistent reading"
+
+
+def test_the_live_counter_is_never_mixed_into_the_estimate() -> None:
+    """Only the Analytics reading counts: a live view count read at another moment would give a false ratio."""
+    from video_pipeline.app.stats_api import _result
+
+    entry = PlatformStats(status="ok", metrics={"engagedViews": 50}, live={"views": 100})
+    result = _result("youtube", entry)
+    assert result.stayed_percent is None and result.stayed_margin is None
+    entry = PlatformStats(status="ok", metrics={"views": 100, "engagedViews": 50}, live={"views": 9999})
+    assert _result("youtube", entry).stayed_percent == 50.0
+    assert _result("instagram", PlatformStats(status="ok", metrics={"views": 100})).stayed_percent is None
+
+
+def test_the_ratio_is_compared_first_in_the_log_and_averaged_like_the_others() -> None:
+    from video_pipeline.stats.variants import COMPARED, metric_value
+
+    assert COMPARED["youtube"][0][0] == "stayed_ratio"
+    assert metric_value("youtube", {"views": 200, "engagedViews": 100}, "stayed_ratio") == 50.0
+    assert metric_value("youtube", {"views": 0}, "stayed_ratio") is None
+    runs = [({"hook": "question"}, _stats(duration=10.0)) for _ in range(MIN_VIDEOS)]
+    for _, stats in runs:
+        stats.platforms["youtube"].metrics.update({"views": 100.0, "engagedViews": 60.0})
+    hook = next(c for c in compare(runs)[0] if c.key == "hook")
+    assert hook.groups[0].means["youtube"]["stayed_ratio"] == 60.0
+
+
+@pytest.mark.parametrize(
+    ("sentence", "kind"),
+    [
+        ("Elle survit trente-neuf jours.", "figure"),
+        ("Elle survit 39 jours.", "figure"),
+        ("Quatre-vingt-dix soldats fuient.", "figure"),
+        ("Mille hommes disparaissent.", "figure"),
+        ("Un chien errant fouille les ruines.", "statement"),
+        ("Une femme traverse la rue.", "statement"),
+        ("Pourquoi fuit-il ?", "question"),
+        ("Pourquoi trente soldats fuient-ils ?", "question"),
+        ("Il mesure la Terre.", "statement"),
+    ],
+)
+def test_a_number_written_in_letters_is_a_figure_but_not_un_or_une(sentence: str, kind: str) -> None:
+    assert hook_type(sentence) == kind
+
+
+def test_a_run_without_these_figures_or_recorded_before_shows_as_before() -> None:
+    from video_pipeline.run_state import RunState as State
+
+    old = State.model_validate({"topic": "x", "variants": {"hook": "question"}})
+    assert old.app_version == "" and old.variants == {"hook": "question"}
+    runs = [({"hook": "question"}, RunStats()) for _ in range(MIN_VIDEOS)]
+    assert compare(runs)[1] == 0
+
+
+def test_the_app_version_is_recorded_with_the_variants_but_is_not_a_group(tmp_path: Path) -> None:
+    from video_pipeline import __version__
+    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.run_state import RunState as State
+
+    State(topic="x").save(tmp_path)
+    Pipeline(Settings())._record_variants(tmp_path)
+    state = State.load(tmp_path)
+    assert state.app_version == __version__ and "app_version" not in state.variants

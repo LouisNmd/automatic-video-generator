@@ -3077,6 +3077,28 @@
             "title": "Status",
             "type": "string"
           },
+          "stayed_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stayed Margin"
+          },
+          "stayed_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stayed Percent"
+          },
           "url": {
             "default": "",
             "title": "Url",

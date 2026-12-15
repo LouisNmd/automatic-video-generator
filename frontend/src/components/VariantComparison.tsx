@@ -16,6 +16,10 @@ export function VariantComparison({ list }: { list: ResultsList }) {
         Avec 2 ou 3 vidéos par semaine, une différence n'est pas une preuve : les moyennes ne s'affichent qu'à partir de{" "}
         {min} vidéos relevées dans un groupe, et rien n'est conclu ici. Un chiffre plus haut peut n'être que de la chance.
       </p>
+      <p className="muted small">
+        Les durées moyennes de visionnage ne mesurent pas l'accroche : YouTube les calcule sur les vues engagées, sans
+        ceux qui balaient tout de suite. Pour l'accroche, regardez « Part restée après les premières secondes ».
+      </p>
       {(list.unrecorded ?? 0) > 0 ? (
         <p className="muted small">
           {list.unrecorded} vidéo(s) publiée(s) n'ont pas de variantes enregistrées (montées avant le journal) : elles ne

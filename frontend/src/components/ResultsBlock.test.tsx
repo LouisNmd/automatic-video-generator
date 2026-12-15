@@ -113,3 +113,21 @@ test("a missing metric shows its reason, and the live numbers are shown apart (#
   expect(screen.getByText(/commentaires sont désactivés/)).toBeTruthy();
   expect(screen.getByText(/Courbe de rétention/)).toBeTruthy();
 });
+
+test("the estimated share who stayed is shown with its uncertainty and its help, only when it is computed", async () => {
+  results = {
+    run: "r",
+    title: "",
+    measured: ["youtube"],
+    platforms: { youtube: entry({ metrics: { views: 188, engagedViews: 83 }, stayed_percent: 44.1, stayed_margin: 7 }) },
+  };
+  const { unmount } = render(<ResultsBlock run="r" />);
+  expect(await screen.findByText(/Part restée après les premières secondes \(estimation\)/)).toBeTruthy();
+  expect(screen.getByText(/44,1 % ± 7 points/)).toBeTruthy();
+  expect(screen.getByText(/Les relectures en boucle comptent dans les vues/)).toBeTruthy();
+  unmount();
+  results = { run: "r", title: "", measured: ["youtube"], platforms: { youtube: entry() } };
+  render(<ResultsBlock run="r" />);
+  await screen.findByText("1 200");
+  expect(screen.queryByText(/Part restée après les premières secondes/)).toBeNull();
+});

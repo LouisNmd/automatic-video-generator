@@ -2899,6 +2899,10 @@ export interface components {
              * @enum {string}
              */
             status: "not_fetched" | "ok" | "disconnected" | "expired" | "pro_required" | "ambiguous" | "not_found" | "error";
+            /** Stayed Margin */
+            stayed_margin?: number | null;
+            /** Stayed Percent */
+            stayed_percent?: number | null;
             /**
              * Url
              * @default
