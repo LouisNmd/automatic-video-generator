@@ -2,7 +2,7 @@
 
 ## Non publié
 
-- **Correction : « Prévisualiser la scène » montrait l'image fixe au lieu de l'animation 2D.** Rien dans l'app ne dessinait les calques d'une scène restée sur le plan type automatique : seule une scène dont on changeait le plan type était dessinée. Sans calques, l'aperçu (et la vidéo) prenaient l'image fixe sans rien dire. Le bloc Moteur 2D dit maintenant quand les calques manquent et propose « Dessiner les calques (N dessins, ≈ coût) », payant et confirmé comme les autres dessins ; « Prévisualiser » attend qu'ils soient faits, et l'aperçu d'une scène 2D sans calques est refusé avec un message clair au lieu d'une image fixe.
+- **Correction : « Prévisualiser la scène » montrait l'image fixe au lieu de l'animation 2D.** Rien dans l'app ne dessinait les calques d'une scène restée sur le plan type automatique : seule une scène dont on changeait le plan type était dessinée. Sans calques, l'aperçu (et la vidéo) prenaient l'image fixe sans rien dire. Le bloc Moteur 2D dit maintenant quand les calques manquent et propose « Dessiner les calques (N dessins, ≈ coût) », payant et confirmé comme les autres dessins ; « Prévisualiser » attend qu'ils soient faits, et l'aperçu d'une scène 2D sans calques est refusé avec un message clair au lieu d'une image fixe. Au Montage, un avertissement (non bloquant) nomme les scènes en mode Moteur 2D sans calques, que la vidéo montrera en image fixe ; il est aussi écrit dans le journal de l'assemblage.
 
 ## 0.8.1 — décembre 2026
 

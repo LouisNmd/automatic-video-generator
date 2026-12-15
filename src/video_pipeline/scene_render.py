@@ -401,6 +401,21 @@ def undrawn_2d(run_dir: Path, index: int, has_clip: bool) -> str | None:
     )
 
 
+def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str | None:
+    """One French warning for the Montage: the 2D scenes the video will show as a still, since their layer drawings
+    are not made. Never blocking (Louis, 16 December 2026: a warning, not a block)."""
+    missing = [i for i in range(count) if undrawn_2d(run_dir, i, i in clip_scenes)]
+    if not missing:
+        return None
+    numbers = ", ".join(str(i + 1) for i in missing)
+    plural = len(missing) > 1
+    return (
+        f"scène{'s' if plural else ''} {numbers} : mode Moteur 2D sans calques dessinés, la vidéo "
+        f"{'les' if plural else 'la'} montrera en image fixe. Dessinez les calques dans le bloc Moteur 2D, "
+        "ou choisissez « Image fixe »."
+    )
+
+
 def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     """The segment of scene ``index`` with its slice of the voice and its sounds: ``segments/preview_NN.mp4``.
 

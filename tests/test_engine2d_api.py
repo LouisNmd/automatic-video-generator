@@ -334,3 +334,39 @@ def test_a_drawn_2d_scene_is_not_refused(
 
     _http, _ctx, workdir = app
     assert scene_render.undrawn_2d(_drawn_run(workdir), 0, has_clip=False) is None
+
+
+def _with_timeline(run: Path) -> Path:
+    from video_pipeline.timeline import SceneTiming, Timeline
+
+    count = len(json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))["scenes"])
+    scenes = [SceneTiming(index=i, text="t", audio_path="", start=3.0 * i, duration=3.0) for i in range(count)]
+    (run / rs.TIMELINE).write_text(Timeline(voice_engine="t", scenes=scenes).model_dump_json(), encoding="utf-8")
+    return run
+
+
+def test_the_montage_warns_about_2d_scenes_without_drawings_without_blocking(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
+
+    http, _ctx, workdir = app
+    run = _with_timeline(_drawn_run(workdir, draw=False))
+    count = len(make_script()["scenes"])
+    keep_still = {str(i): SceneChoice(mode="still") for i in range(2, count)}
+    save_choices(run / rs.VISUALS_DIR, Choices(scenes=keep_still))
+    warnings = http.get(f"/api/runs/{run.name}/assembly").json()["warnings"]
+    found = [w for w in warnings if "sans calques" in w]
+    assert found == [
+        "scènes 1, 2 : mode Moteur 2D sans calques dessinés, la vidéo les montrera en image fixe. "
+        "Dessinez les calques dans le bloc Moteur 2D, ou choisissez « Image fixe »."
+    ]
+
+
+def test_the_montage_has_no_such_warning_once_drawn(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _with_timeline(_drawn_run(workdir))
+    warnings = http.get(f"/api/runs/{run.name}/assembly").json()["warnings"]
+    assert not [w for w in warnings if "sans calques" in w]
