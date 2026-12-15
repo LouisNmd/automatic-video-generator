@@ -1,8 +1,7 @@
 name: CI
 
+# Pas de CI à chaque fusion sur main (décision de Louis, 16 décembre 2026) : seulement sur les PR.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 jobs:
