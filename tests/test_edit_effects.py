@@ -424,3 +424,80 @@ def test_sound_design_adds_energy_on_the_cuts_and_nothing_without_it(tmp_path: P
     assert rms(with_sfx, cut - 0.2, 0.4) > 200, "a whoosh is heard around the cut"
     assert rms(muted, cut - 0.2, 0.4) < 5, "nothing without the sound design"
     assert rms(muted, 0, sum(DURATIONS) - 0.1) < 5
+
+
+# --------------------------------------------------------------------------- exact rules and edges (#215)
+
+
+def test_a_key_group_is_found_at_the_very_end_and_as_the_whole_sentence() -> None:
+    def spoken(*texts: str) -> list[WordTiming]:
+        return [WordTiming(text=t, start=i * 0.3, end=i * 0.3 + 0.2) for i, t in enumerate(texts)]
+
+    words = spoken("Un", "grand", "roi")
+    assert find_emphasis(words, "grand roi") == 1, "a group that ends the sentence is found"
+    assert find_emphasis(words, "Un grand roi") == 0, "so is a group that is the whole sentence"
+    assert find_emphasis(words, "roi") == 2
+    assert find_emphasis(words, "un grand roi énorme") is None, "longer than what was said"
+    assert find_emphasis(words, "  ") is None and find_emphasis(words, "") is None
+    assert find_emphasis([], "roi") is None
+
+
+def test_the_flash_warning_is_singular_for_one_flash_and_plural_for_more() -> None:
+    from video_pipeline.effects import limit_flashes
+
+    starts = [0.0, 0.2, 0.4, 0.6, 5.0]
+    kept, one = limit_flashes([0, 1, 2, 3], starts)
+    assert len(kept) == 3 and one == [
+        "flash retiré en scène 4 : pas plus de 3 flashs par seconde (sécurité pour les personnes photosensibles)"
+    ]
+    starts = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    kept, several = limit_flashes([0, 1, 2, 3, 4, 5], starts)
+    assert len(kept) == 3
+    assert several == [
+        "flash retirés en scènes 4, 5, 6 : pas plus de 3 flashs par seconde "
+        "(sécurité pour les personnes photosensibles)"
+    ]
+
+
+def test_what_the_cap_removed_is_counted_with_the_right_plural() -> None:
+    from video_pipeline.effects import Sound, _count_removed
+
+    def sounds(kind: str, n: int) -> list[Sound]:
+        return [Sound(kind, 0.0, 0.0, Path("x.wav"), 0.0) for _ in range(n)]  # type: ignore[arg-type]
+
+    assert _count_removed(sounds("whoosh", 1) + sounds("whoosh", 1)) == "2 whoosh"
+    assert _count_removed(sounds("impact", 1)) == "1 impact"
+    assert _count_removed(sounds("impact", 2)) == "2 impacts"
+    assert _count_removed(sounds("riser", 1)) == "1 montée"
+    assert (
+        _count_removed(sounds("riser", 3) + sounds("impact", 2) + sounds("whoosh", 1))
+        == "1 whoosh, 2 impacts, 3 montées"
+    )
+    assert _count_removed([]) == ""
+
+
+def test_the_opening_sound_waits_for_a_quarter_of_a_second_after_the_first_word() -> None:
+    from video_pipeline.effects import OPENING_SOUND_AFTER, _opening_instant
+
+    def timeline(trigger_start: float) -> Timeline:
+        words = [
+            WordTiming(text="Edward", start=1.0, end=1.2),
+            WordTiming(text="frappe", start=trigger_start, end=trigger_start + 0.2),
+        ]
+        scene = SceneTiming(index=0, text="Edward frappe", audio_path="", start=0.0, duration=3.0, words=words)
+        return Timeline(voice_engine="x", scenes=[scene])
+
+    scenes = [{"staging": {"trigger": "frappe"}}]
+    on = AssemblyOptions()
+    on.opening_sound = True
+    assert OPENING_SOUND_AFTER == 0.25
+    assert _opening_instant(scenes, timeline(1.25), on) == 1.25, "exactly a quarter of a second is enough"
+    assert _opening_instant(scenes, timeline(1.24), on) is None, "a hair earlier would cover the first word"
+    assert _opening_instant(scenes, timeline(2.0), on) == 2.0
+    off = AssemblyOptions()
+    off.opening_sound = False
+    assert _opening_instant(scenes, timeline(2.0), off) is None
+    assert _opening_instant([], timeline(2.0), on) is None
+    assert _opening_instant(scenes, Timeline(voice_engine="x", scenes=[]), on) is None
+    assert _opening_instant([{"staging": {}}], timeline(2.0), on) is None
+    assert _opening_instant([{"staging": {"trigger": "absent"}}], timeline(2.0), on) is None
