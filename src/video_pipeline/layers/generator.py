@@ -130,6 +130,8 @@ class LayersReport:
     failed: dict[str, str] = field(default_factory=dict)
     unplayable: dict[int, str] = field(default_factory=dict)
     composed: list[int] = field(default_factory=list)
+    #: Scenes whose still image was kept (dropped by hand) while their layers were registered (#218).
+    kept_stills: list[int] = field(default_factory=list)
     #: Drawings not started because the circuit breaker opened (#216).
     skipped: list[str] = field(default_factory=list)
     #: The circuit breaker opened: ``MAX_FINAL_FAILURES`` drawings were definitely lost in this run of the command.
@@ -626,15 +628,18 @@ class LayerGenerator:
                 None,
             )
             previous = visuals.scenes.get(str(i))
-            if existing is not None and previous is not None:
-                same = sha256(existing) == previous.sha256
-                if not same or previous.kind == MANUAL:
-                    logger.info(f"scène {i} : image déposée à la main, conservée")
-                    continue
-                if previous.kind == COMPOSED and previous.key == key:
-                    continue
-            elif existing is not None:
-                logger.info(f"scène {i} : image déposée à la main, conservée")
+            layer_ids = [s.id for s in scene_specs_]
+            # The scene is playable as soon as its drawings are accepted, whatever the state of its still image
+            # (#218): a still dropped by hand only keeps the still, it never keeps the scene from moving.
+            reason = self._still_kept_reason(existing, previous, key)
+            if reason == "unchanged":
+                index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids, composed_key=key)
+                continue
+            if reason is not None:
+                if str(i) not in index.scenes:  # said once, not at every run
+                    logger.info(f"scène {i + 1} : image fixe conservée ({reason}) ; animée avec ses calques")
+                    report.kept_stills.append(i)
+                index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids)
                 continue
             drawings = self._roles(scene_specs_, layers_dir, index)
             frame = compose_still(recipe, scene.staging.framing, drawings, counts=(CROWD_FAR, CROWD_NEAR))
@@ -649,9 +654,89 @@ class LayerGenerator:
             visuals.scenes[str(i)] = ImageEntry(
                 key=key, file=target.name, kind=COMPOSED, sha256=sha256(target), prompt=""
             )
-            index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=[s.id for s in scene_specs_], composed_key=key)
+            index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids, composed_key=key)
             report.composed.append(i)
         KeyframeGenerator.save_index(visuals_dir, visuals)
+
+    REPLACED_DIR = "_remplacées"
+
+    def use_composed(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> list[str]:
+        """Replace the still image of a scene with the one composed from its drawings (#218).
+
+        The user's image is moved to ``visuals/_remplacées/`` (never deleted); the composed image is recorded as
+        ``COMPOSED``. Free. Returns the moved files (names only).
+
+        Raises:
+            ValueError: in French, when the drawings of the scene are not all accepted.
+        """
+        specs, used, _ = self.specs(raw_script, {scene}, visuals_dir)
+        index = self.load_index(visuals_dir)
+        layers_dir = visuals_dir / LAYERS_DIR
+        mine = [s for s in specs if scene in s.scenes]
+        entries = [index.layers.get(s.id) for s in mine]
+        if (
+            scene not in used
+            or not mine
+            or any(e is None or e.refused or not (layers_dir / e.file).exists() for e in entries)
+        ):
+            raise ValueError(
+                f"Scène {scene + 1} : tous les calques ne sont pas dessinés, l'image composée n'existe pas."
+            )
+        moved: list[str] = []
+        spare = visuals_dir / self.REPLACED_DIR
+        for suffix in _IMAGE_SUFFIXES:
+            old = visuals_dir / f"scene_{scene:02d}{suffix}"
+            if not old.exists():
+                continue
+            spare.mkdir(exist_ok=True)
+            target = spare / old.name
+            n = 1
+            while target.exists():
+                n += 1
+                target = spare / f"{old.stem}.{n}{old.suffix}"
+            os.replace(old, target)
+            moved.append(target.name)
+        shown = KeyframeGenerator.load_index(visuals_dir)
+        shown.scenes.pop(str(scene), None)
+        KeyframeGenerator.save_index(visuals_dir, shown)
+        self._compose_pass(raw_script, [scene], specs, visuals_dir, layers_dir, index, LayersReport())
+        self.save_index(visuals_dir, index)
+        return moved
+
+    def still_kept(self, visuals_dir: Path, scene: int) -> str | None:
+        """Why the still image of a scene is not the composed one (None when it is, or when there is none)."""
+        existing = next(
+            (
+                visuals_dir / f"scene_{scene:02d}{s}"
+                for s in _IMAGE_SUFFIXES
+                if (visuals_dir / f"scene_{scene:02d}{s}").exists()
+            ),
+            None,
+        )
+        if existing is None:
+            return None
+        previous = KeyframeGenerator.load_index(visuals_dir).scenes.get(str(scene))
+        reason = self._still_kept_reason(existing, previous, "")
+        return reason if reason not in (None, "unchanged") else None
+
+    @staticmethod
+    def _still_kept_reason(existing: Path | None, previous: ImageEntry | None, key: str) -> str | None:
+        """Why the still image of a scene is kept as it is: None = compose it, ``"unchanged"`` = already composed.
+
+        Only an image this program made (``GENERATED`` or ``COMPOSED`` with the hash it recorded) is replaced; any
+        other file is the user's and wins (CLAUDE.md, « les fichiers édités à la main gagnent »).
+        """
+        if existing is None:
+            return None
+        if previous is None:
+            return "image déposée à la main : aucune entrée dans l'index des images"
+        if sha256(existing) != previous.sha256:
+            return "image déposée à la main : le fichier a changé depuis son enregistrement"
+        if previous.kind == MANUAL:
+            return "image déposée à la main : marquée comme telle dans l'index des images"
+        if previous.kind == COMPOSED and previous.key == key:
+            return "unchanged"
+        return None
 
     @staticmethod
     def _roles(specs: list[LayerSpec], layers_dir: Path, index: LayersIndex) -> dict[str, Any]:

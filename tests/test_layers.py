@@ -20,7 +20,8 @@ from video_pipeline.layers.compose import CANVAS, compose_still
 from video_pipeline.layers.generator import LAYERS_DIR, LayerGenerator, load_marks
 from video_pipeline.layers.models import CONFIDENCE_THRESHOLD, Mark, Marks
 from video_pipeline.visuals import KeyframeGenerator
-from video_pipeline.visuals.models import COMPOSED
+from video_pipeline.visuals.images import sha256
+from video_pipeline.visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
 
 from . import test_layers_drawings as d
 
@@ -280,18 +281,103 @@ def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Pat
     assert again.generate(make_script(), visuals).composed == []
 
 
+def _playable(run_dir: Path) -> list[int]:
+    from video_pipeline.motion2d.render import two_d_scenes
+
+    return two_d_scenes(run_dir, 7)
+
+
+def _logs() -> tuple[list[str], int]:
+    from loguru import logger
+
+    lines: list[str] = []
+    return lines, logger.add(lines.append, level="INFO", format="{message}")
+
+
 def test_a_scene_image_dropped_by_hand_wins_over_the_composed_one(run: tuple[Path, Path]) -> None:
-    _, visuals = run
+    run_dir, visuals = run
     analysis.save_png(visuals / "scene_03.png", d.decor(5))
     before = (visuals / "scene_03.png").read_bytes()
     gen, _ = make()
     report = gen.generate(make_script(), visuals)
     assert 3 not in report.composed and (visuals / "scene_03.png").read_bytes() == before
-    assert (
-        KeyframeGenerator.load_index(visuals).scenes["3"].kind != COMPOSED
-        if "3" in KeyframeGenerator.load_index(visuals).scenes
-        else True
+    assert "3" not in KeyframeGenerator.load_index(visuals).scenes
+    # #218 : the scene is still registered with its drawings, so the engine animates it
+    registered = LayerGenerator.load_index(visuals).scenes["3"]
+    assert registered.layers and registered.composed_key is None
+    assert 3 in _playable(run_dir) and _playable(run_dir) == list(range(7))
+
+
+def test_a_generated_image_with_the_hash_it_was_recorded_with_is_replaced_and_the_scene_is_playable(
+    run: tuple[Path, Path],
+) -> None:
+    run_dir, visuals = run
+    analysis.save_png(visuals / "scene_03.png", d.decor(5))
+    shown = KeyframeGenerator.load_index(visuals)
+    shown.scenes["3"] = ImageEntry(
+        key="k", file="scene_03.png", kind=GENERATED, sha256=sha256(visuals / "scene_03.png"), prompt="p"
     )
+    KeyframeGenerator.save_index(visuals, shown)
+    before = (visuals / "scene_03.png").read_bytes()
+    report = make()[0].generate(make_script(), visuals)
+    assert 3 in report.composed and (visuals / "scene_03.png").read_bytes() != before
+    assert KeyframeGenerator.load_index(visuals).scenes["3"].kind == COMPOSED
+    assert 3 in _playable(run_dir)
+
+
+@pytest.mark.parametrize("case", ["no entry", "different hash", "manual"])
+def test_a_still_kept_for_any_reason_keeps_the_scene_playable_and_says_it_once(
+    run: tuple[Path, Path], case: str
+) -> None:
+    run_dir, visuals = run
+    analysis.save_png(visuals / "scene_00.png", d.decor(5))
+    if case != "no entry":
+        shown = KeyframeGenerator.load_index(visuals)
+        digest = sha256(visuals / "scene_00.png")
+        shown.scenes["0"] = ImageEntry(
+            key="k",
+            file="scene_00.png",
+            kind=MANUAL if case == "manual" else GENERATED,
+            sha256=digest if case == "manual" else "0" * 64,
+            prompt="p",
+        )
+        KeyframeGenerator.save_index(visuals, shown)
+    before = (visuals / "scene_00.png").read_bytes()
+    lines, sink = _logs()
+    try:
+        make()[0].generate(make_script(), visuals)
+        make()[0].generate(make_script(), visuals)  # a second run says nothing more
+    finally:
+        from loguru import logger
+
+        logger.remove(sink)
+    assert (visuals / "scene_00.png").read_bytes() == before, "the user's image is never touched"
+    assert 0 in _playable(run_dir)
+    kept = [m for m in lines if "image fixe conservée" in m]
+    assert len(kept) == 1 and kept[0].startswith("scène 1 :") and "déposée à la main" in kept[0]
+
+
+def test_using_the_composed_image_moves_the_users_file_aside_and_changes_nothing_else(run: tuple[Path, Path]) -> None:
+    run_dir, visuals = run
+    analysis.save_png(visuals / "scene_03.png", d.decor(5))
+    before = (visuals / "scene_03.png").read_bytes()
+    gen, _ = make()
+    gen.generate(make_script(), visuals)
+    others = {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in range(7) if i != 3}
+    moved = gen.use_composed(make_script(), visuals, 3)
+    assert moved == ["scene_03.png"] and (visuals / "_remplacées" / "scene_03.png").read_bytes() == before
+    entry = KeyframeGenerator.load_index(visuals).scenes["3"]
+    assert entry.kind == COMPOSED and entry.sha256 == sha256(visuals / "scene_03.png")
+    assert {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in others} == others
+    assert gen.still_kept(visuals, 3) is None and 3 in _playable(run_dir)
+
+
+def test_using_the_composed_image_is_refused_while_a_drawing_is_missing(run: tuple[Path, Path]) -> None:
+    _, visuals = run
+    analysis.save_png(visuals / "scene_03.png", d.decor(5))
+    with pytest.raises(ValueError, match="Scène 4"):
+        make()[0].use_composed(make_script(), visuals, 3)
+    assert (visuals / "scene_03.png").exists() and not (visuals / "_remplacées").exists()
 
 
 # --------------------------------------------------------------------------- the second try
