@@ -362,3 +362,18 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .run-pop { position: absolute; right: 0; z-index: 5; min-width: 16rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
 .run-notices p { margin: 0.2rem 0; }
 .run-notices { margin-bottom: 0.4rem; }
+
+/* Fixed action bar of the « Vidéo » page (#227): one main action, always at the same place. */
+.run-page { padding-bottom: 5rem; }
+.action-bar {
+  position: -webkit-sticky;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: 1rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.action-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.action-bar-left { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }

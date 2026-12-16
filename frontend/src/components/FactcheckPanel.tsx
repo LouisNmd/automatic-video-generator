@@ -126,7 +126,7 @@ export function FactcheckPanel({ run, detail, busy, beforeSave, saved, recheck }
     <>
       {changed.size ? (
         <p>
-          <button className="primary" disabled={busy} onClick={recheck}>
+          <button disabled={busy} onClick={recheck}>
             Revérifier les scènes modifiées ({changed.size})
             {fc.recheck_usd ? ` · ~${formatUsd(fc.recheck_usd)}` : ""}
           </button>

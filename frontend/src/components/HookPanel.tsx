@@ -230,7 +230,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             fait lire comme par un spectateur, puis vous en présente trois. Vous pouvez aussi garder l'accroche actuelle.
           </p>
           <div className="actions">
-            <button className="primary" disabled={busy} onClick={search}>
+            <button disabled={busy} onClick={search}>
               Chercher des accroches
             </button>
             <button disabled={busy || working} onClick={() => void api(`${base}/choice`, json("PUT", { kind: "current" })).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
@@ -335,7 +335,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             </ul>
           ) : null}
           <div className="actions">
-            <button className="primary" disabled={!pick || !!refusal || busy || working} onClick={() => void confirmChoice()}>
+            <button disabled={!pick || !!refusal || busy || working} onClick={() => void confirmChoice()}>
               {pick?.kind === "current" ? "Garder l'accroche actuelle" : "Choisir cette accroche"}
             </button>
             <button disabled={busy} onClick={search}>

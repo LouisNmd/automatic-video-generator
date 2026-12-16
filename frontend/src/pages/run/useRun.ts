@@ -14,7 +14,7 @@ import {
 } from "../../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../../components/Confirm";
 import { boardStages, hasBoard } from "../../components/SceneBoard";
-import type { Animation, RunActionBody, SceneActions } from "./shared";
+import type { RunActionBody } from "./shared";
 
 /**
  * Everything the stages of the « Vidéo » page share (#225): the run and its live updates, the task being
@@ -35,13 +35,10 @@ export function useRun(id: string, stage?: string) {
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   const [focusScene, setFocusScene] = useState<{ index: number; seq: number } | null>(null);
-  const [legacy, setLegacy] = useState(false);
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
   const [models, setModels] = useState<ClipModelView[]>([]);
-  const [pickedModel, setPickedModel] = useState<string | null>(null);
-  const [plans, setPlans] = useState<{ key: string; plan: Plan | null } | null>(null);
   const [picked, setPicked] = useState<string | null>(stage ?? null);
   const [nextPlan, setNextPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
   const base = `/api/runs/${encodeURIComponent(id)}`;
@@ -58,21 +55,9 @@ export function useRun(id: string, stage?: string) {
     void loadModels();
   }, [loadModels]);
 
-  // The animation model: the one picked in the panel, else the default one (clips.model).
-  const model = models.find((m) => m.id === (pickedModel ?? models.find((m) => m.default)?.id));
+  // The animation model: the default one (clips.model), changed from the scene board.
+  const model = models.find((m) => m.default);
   const modelId = model?.id ?? null;
-
-  // What "Animer" would pay with this model for the current selection (the server's plan; clips already made are kept).
-  const planKey = `${modelId}|${detail?.version ?? ""}`;
-  useEffect(() => {
-    if (!modelId || !detail) return;
-    const key = `${modelId}|${detail.version}`;
-    api<Plan>(`${base}/plan?action=animate&model=${encodeURIComponent(modelId)}`).then(
-      (p) => setPlans({ key, plan: p }),
-      () => setPlans({ key, plan: null }),
-    );
-  }, [base, modelId, detail]);
-  const plan = plans && plans.key === planKey ? plans.plan : null;
 
   // The validation stages: the one shown is the one picked, else the first one not validated yet.
   const stages: StageState[] = detail?.stages ?? [];
@@ -80,7 +65,7 @@ export function useRun(id: string, stage?: string) {
   const firstOpen =
     stages.find((s) => s.status !== "validated" && s.status !== "skipped")?.stage ?? stages[stages.length - 1]?.stage ?? null;
   const current = picked && stages.some((s) => s.stage === picked) ? picked : firstOpen;
-  const boardMode = !!detail && !legacy && hasBoard(detail);
+  const boardMode = !!detail && hasBoard(detail);
   const inBoard = boardMode && (current === "keyframes" || current === "clips");
   const viewStages = boardMode ? boardStages(stages, detail?.scenes ?? []) : stages;
   const viewCurrent = inBoard ? "scenes" : current;
@@ -145,10 +130,6 @@ export function useRun(id: string, stage?: string) {
 
   const busy = jobRunning || !!detail?.locked;
   const scenesList: SceneView[] = detail?.scenes ?? [];
-  const chosen = scenesList.filter((s) => s.selected).map((s) => s.index);
-  const noClip = scenesList.filter((s) => s.clip?.status === "missing").map((s) => s.index);
-  const pendingScenes = scenesList.filter((s) => s.clip?.status === "pending").map((s) => s.index);
-  const animation: Animation = { model, label: (label) => models.find((m) => m.id === label)?.label ?? label };
   const canValidate = currentState !== null && current !== "publish" && ["to_validate", "stale"].includes(currentState.status);
   const canRun = currentState !== null && current !== "publish" && ["ready", "failed", "stale"].includes(currentState.status);
   const labelOf = (name: string | null) => stages.find((s) => s.stage === name)?.label ?? name ?? "";
@@ -232,37 +213,6 @@ export function useRun(id: string, stage?: string) {
     }
   };
 
-  /** Saves the selection (null = every scene). A scene whose clip is running stays selected. */
-  const selectScenes = async (scenes: number[] | null) => {
-    setActionError(null);
-    const body = scenes === null ? null : [...new Set([...scenes, ...pendingScenes])].sort((a, b) => a - b);
-    try {
-      await api<Plan>(`${base}/clips/selection`, json("PUT", { scenes: body }));
-      load();
-    } catch (e) {
-      setActionError((e as Error).message);
-    }
-  };
-  const selectOne = (index: number, checked: boolean) => {
-    const set = new Set(chosen);
-    if (checked) set.add(index);
-    else set.delete(index);
-    void selectScenes(set.size === scenesList.length ? null : [...set]);
-  };
-
-  /** Makes the picked model the default one (``clips.model`` in the app's settings). Nothing is paid. */
-  const setDefaultModel = async () => {
-    if (!model) return;
-    setActionError(null);
-    try {
-      await api("/api/clips/default-model", json("PUT", { model: model.id }));
-      setPickedModel(null);
-      await loadModels();
-    } catch (e) {
-      setActionError((e as Error).message);
-    }
-  };
-
   const onSaved = (result: ScriptSaved) => {
     setSaved(result);
     load();
@@ -283,31 +233,17 @@ export function useRun(id: string, stage?: string) {
     return askText("Enregistrer ?", "Les étapes suivantes qui dépendent de ce changement passeront à revalider.", "Enregistrer");
   };
 
-  const sceneActions: SceneActions = {
-    guard: guardEdit("keyframes"),
-    editTexts: () => {
-      setEditingLook(null);
-      setPicked("script");
-      setEditingTexts(true);
-    },
-    busy,
-    castIds: (detail?.cast ?? []).map((c) => c.id),
-    run: (body, title, warning) => void runAction(body, title, warning),
-    saved: onSaved,
-    reload: load,
-  };
-
   return {
     id, detail, error, load, ask, askText, seek, busy, base,
     jobId, jobRunning, setJobRunning, followJob, actionError, setActionError, notice, saved, setSaved,
-    editingTexts, setEditingTexts, editingLook, setEditingLook, focusScene, setFocusScene, legacy, setLegacy,
+    editingTexts, setEditingTexts, editingLook, setEditingLook, focusScene, setFocusScene,
     rewriting, setRewriting, proposal, setProposal,
-    models, model, modelId, setPickedModel, plan, nextCost,
+    models, model, modelId, loadModels, nextCost,
     stages, current, currentState, nextStage, manualNext, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
     canValidate, canRun, shows, go, labelOf,
-    scenesList, chosen, noClip, animation, sceneActions,
+    scenesList,
     runAction, runStage, reviewScript, rewriteForDuration, rewriteMotion, validateCurrent,
-    selectScenes, selectOne, setDefaultModel, onSaved, onFactcheckFixed, guardEdit,
+    onSaved, onFactcheckFixed, guardEdit,
   };
 }
 

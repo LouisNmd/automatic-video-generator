@@ -223,7 +223,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene }: Props) {
           <p className="error">{job.error.message}</p>
           {job.error.kind === "FactCheckBlocked" && onResume ? (
             <div className="actions">
-              <button className="primary" onClick={() => onResume(false)}>
+              <button onClick={() => onResume(false)}>
                 J'ai corrigé, reprendre
               </button>
               <button onClick={() => onResume(true)}>Maintenir le texte</button>

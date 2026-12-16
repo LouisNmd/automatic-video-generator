@@ -1,0 +1,498 @@
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type {
+  ClipModelView,
+  RunDetail,
+  SceneView,
+  StageState,
+} from "../api/client";
+import { ConfirmProvider } from "../components/Confirm";
+import { RunPage } from "./RunPage";
+
+const NAMES: [string, string][] = [
+  ["script", "Script"],
+  ["factcheck", "Vérification"],
+  ["hook", "Accroche"],
+  ["voice", "Voix"],
+  ["cast", "Personnages"],
+  ["keyframes", "Images clés"],
+  ["clips", "Animation"],
+  ["assemble", "Assemblage"],
+  ["publish", "Publication"],
+];
+
+/** Every stage before `at` validated, `at` in the given state, the others locked. */
+function stagesAt(at: string, status: StageState["status"]): StageState[] {
+  const index = NAMES.findIndex(([n]) => n === at);
+  return NAMES.map(([name, label], i) => {
+    const state = i < index ? "validated" : i === index ? status : "locked";
+    return {
+      stage: name,
+      label,
+      status: state,
+      validated_at: null,
+      detail: null,
+      stale_reason: null,
+      error: null,
+    } as StageState;
+  });
+}
+
+const part = (status: string) => ({ part: "x", status });
+const scene = (
+  index: number,
+  clip: string,
+  extra: Partial<SceneView> = {},
+): SceneView =>
+  ({
+    index,
+    text: `Texte ${index}`,
+    image_kind: "generated",
+    selected: true,
+    duration: 3,
+    states: {
+      image: part("validated"),
+      animation: part("ready"),
+      montage: part("ready"),
+    },
+    clip: { status: clip },
+    cost_usd: 0,
+    cost_by_step: {},
+    ...extra,
+  }) as unknown as SceneView;
+
+const models = [
+  {
+    id: "magi-2",
+    label: "MAGI-2",
+    key: "K",
+    key_set: true,
+    default: true,
+    provider: "wavespeed",
+    min_duration: 4,
+    max_duration: 8,
+    price_per_second: 0.08,
+    pricing_date: "d",
+    pricing_source: "s",
+  },
+  {
+    id: "wan-3.0",
+    label: "Wan 3.0",
+    key: "K",
+    key_set: true,
+    default: false,
+    provider: "wavespeed",
+    min_duration: 4,
+    max_duration: 8,
+    price_per_second: 0.05,
+    pricing_date: "d",
+    pricing_source: "s",
+  },
+] as unknown as ClipModelView[];
+
+const make = (
+  stages: StageState[],
+  scenes: SceneView[] = [],
+  extra: Partial<RunDetail> = {},
+): RunDetail =>
+  ({
+    id: "r1",
+    topic: "t",
+    title: "T",
+    steps: {},
+    stages,
+    published: [],
+    locked: false,
+    cost_usd: 0,
+    version: "v1",
+    cast: [
+      {
+        id: "roi",
+        name: "roi",
+        look: "l",
+        image: null,
+        image_kind: "generated",
+        real_person: false,
+      },
+    ],
+    scenes,
+    checklist: [],
+    missing: [],
+    problems: [],
+    target_duration: [35, 50],
+    ...extra,
+  }) as unknown as RunDetail;
+
+let current: RunDetail;
+let calls: {
+  path: string;
+  method: string;
+  body: Record<string, unknown> | null;
+}[];
+
+function fake() {
+  calls = [];
+  globalThis.fetch = vi.fn(
+    async (url: RequestInfo | URL, init?: RequestInit) => {
+      const target = new URL(String(url), "http://localhost");
+      const path = target.pathname;
+      const method = init?.method ?? "GET";
+      const body =
+        init?.body && typeof init.body === "string"
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : null;
+      if (path.startsWith("/api/jobs") && method === "GET")
+        return new Response("[]");
+      if (path === "/api/clips/models")
+        return new Response(JSON.stringify(models));
+      if (path === "/api/costs")
+        return new Response(JSON.stringify({ month_usd: 0 }));
+      if (path.endsWith("/plan"))
+        return new Response(
+          JSON.stringify({
+            usd_low: 0,
+            usd_high: 0,
+            items: [],
+            notes: [],
+            warnings: [],
+            paid: false,
+          }),
+        );
+      if (path.endsWith("/layers/summary"))
+        return new Response(
+          JSON.stringify({
+            scenes_2d: [],
+            scenes_to_draw: [],
+            drawings: 0,
+            usd_low: 0,
+            usd_high: 0,
+            notes: [],
+          }),
+        );
+      if (path.endsWith("/assembly"))
+        return new Response(
+          JSON.stringify({
+            flash_scenes: [],
+            whoosh_scenes: null,
+            whoosh_auto: [],
+            camera_moves: null,
+            camera_effective: [],
+            sfx: {},
+            warnings: [],
+          }),
+        );
+      if (path.endsWith("/events")) return new Response("");
+      if (method !== "GET") {
+        calls.push({ path, method, body });
+        // Every paid action asks for its confirmation first (409 + plan) until the request says « confirmed ».
+        if (
+          !body?.confirmed &&
+          (path.endsWith("/jobs") || path.includes("/stages/")) &&
+          !path.endsWith("/validate")
+        ) {
+          return new Response(
+            JSON.stringify({
+              detail: "Action payante",
+              plan: {
+                action: "x",
+                items: [],
+                usd_low: 0.1,
+                usd_high: 0.1,
+                notes: [],
+                warnings: [],
+                paid: true,
+              },
+            }),
+            { status: 409 },
+          );
+        }
+        if (path.endsWith("/clips/selection"))
+          return new Response(
+            JSON.stringify({
+              usd_low: 0,
+              usd_high: 0,
+              items: [],
+              notes: [],
+              paid: false,
+            }),
+          );
+        return new Response(
+          JSON.stringify({
+            id: "j1",
+            status: "running",
+            label: "x",
+            command: [],
+            run: "r1",
+            events: [],
+            stages: current.stages,
+            job: null,
+          }),
+        );
+      }
+      if (path === "/api/runs/r1") return new Response(JSON.stringify(current));
+      return new Response("{}");
+    },
+  ) as unknown as typeof fetch;
+  window.HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+}
+
+const show = (stage?: string) =>
+  render(
+    <ConfirmProvider>
+      <RunPage id="r1" stage={stage} />
+    </ConfirmProvider>,
+  );
+
+const bar = async () =>
+  within(await screen.findByRole("region", { name: "Actions de l'étape" }));
+
+afterEach(cleanup);
+beforeEach(() => {
+  window.localStorage.clear();
+  window.location.hash = "";
+});
+
+const boardScenes = () => [
+  scene(0, "missing"),
+  scene(1, "pending"),
+  scene(2, "done"),
+];
+
+describe("une seule action principale par étape et par état", () => {
+  const cases: [string, StageState["status"], string | null][] = [
+    ["script", "to_validate", "Valider et continuer"],
+    ["script", "stale", "Relancer"],
+    ["script", "failed", "Relancer"],
+    ["factcheck", "to_validate", "Valider et continuer"],
+    ["factcheck", "ready", "Lancer"],
+    ["hook", "ready", "Chercher des accroches"],
+    ["hook", "to_validate", "Valider l'accroche et continuer"],
+    ["voice", "to_validate", "Valider et continuer"],
+    ["voice", "stale", "Relancer"],
+    ["cast", "to_validate", "Valider et continuer"],
+    ["cast", "stale", "Relancer"],
+    ["assemble", "ready", "Assembler la vidéo"],
+    ["assemble", "to_validate", "Valider et passer à la publication"],
+    ["assemble", "stale", "Réassembler"],
+    ["assemble", "failed", "Réassembler"],
+    ["publish", "to_validate", null],
+  ];
+  it.each(cases)("%s (%s)", async (name, status, label) => {
+    current = make(stagesAt(name, status), boardScenes());
+    fake();
+    show(name);
+    const region = await bar();
+    const primaries = region
+      .queryAllByRole("button")
+      .filter((b) => b.className.includes("primary"));
+    if (label === null) {
+      expect(primaries).toHaveLength(0);
+    } else {
+      expect(primaries).toHaveLength(1);
+      expect(primaries[0].textContent).toContain(label);
+    }
+    // No other main button anywhere on the page.
+    expect(
+      screen
+        .getAllByRole("button")
+        .filter(
+          (b) => b.className.includes("primary") && !b.closest(".action-bar"),
+        ),
+    ).toHaveLength(0);
+  });
+
+  it("scène : « Assembler la vidéo » est la seule action, dite désactivée avec sa raison tant que tout n'est pas validé", async () => {
+    current = make(stagesAt("keyframes", "to_validate"), boardScenes());
+    fake();
+    show("keyframes");
+    const region = await bar();
+    const button = region.getByRole("button", {
+      name: "Assembler la vidéo",
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(region.getByText("Validez d'abord toutes les scènes.")).toBeTruthy();
+  });
+
+  it("vérification avec une affirmation fausse : la validation dit pourquoi elle est bloquée et propose deux sorties", async () => {
+    current = make(stagesAt("factcheck", "to_validate"), [], {
+      factcheck: {
+        checks: [],
+        accepted_by_user: false,
+        outdated: false,
+        false_count: 1,
+        doubtful_count: 0,
+      } as unknown as RunDetail["factcheck"],
+    });
+    fake();
+    show("factcheck");
+    const region = await bar();
+    expect(
+      (
+        region.getByRole("button", {
+          name: "Valider et continuer",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(region.getByText(/jugée fausse/)).toBeTruthy();
+    expect(
+      region.getByRole("button", { name: "Maintenir le texte et continuer" }),
+    ).toBeTruthy();
+    expect(
+      region.getByRole("button", { name: "Corriger le script" }),
+    ).toBeTruthy();
+  });
+});
+
+describe("« Autres actions » et « Ancienne vue » n'existent plus", () => {
+  it("ni le menu, ni le bouton, ni le retour au tableau", async () => {
+    current = make(stagesAt("keyframes", "to_validate"), boardScenes());
+    fake();
+    show("keyframes");
+    await screen.findByRole("region", { name: "Tableau de scènes" });
+    expect(screen.queryByText("Autres actions")).toBeNull();
+    expect(screen.queryByText("Ancienne vue")).toBeNull();
+    expect(screen.queryByText("Revenir au tableau de scènes")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reprendre" })).toBeNull();
+  });
+
+  it("une vidéo trop ancienne pour le tableau reste lisible et dit qu'elle n'est plus modifiable ici", async () => {
+    // Characters not validated: `hasBoard` is false although the stage shown is the key frames.
+    const stages = stagesAt("keyframes", "to_validate").map((s) =>
+      s.stage === "cast" ? { ...s, status: "to_validate" as const } : s,
+    );
+    current = make(stages, [
+      {
+        index: 0,
+        text: "Texte",
+        clip: { status: "missing" },
+      } as unknown as SceneView,
+    ]);
+    fake();
+    show("keyframes");
+    expect(
+      await screen.findByText(/trop ancienne pour le tableau de scènes/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("region", { name: "Tableau de scènes" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Actions de l'étape" }),
+    ).toBeNull();
+  });
+});
+
+describe("chaque situation de l'ancien « Reprendre » garde une issue visible", () => {
+  const redo: [string, string, string, string][] = [
+    ["texte modifié", "script", "stale", "Relancer"],
+    ["look modifié", "cast", "stale", "Relancer"],
+    ["image déposée à la main", "keyframes", "stale", "Relancer"],
+    ["sous-titres à refaire", "assemble", "stale", "Réassembler"],
+    ["étape échouée", "voice", "failed", "Relancer"],
+  ];
+  it.each(redo)(
+    "%s : %s est %s, le bouton « %s » le relance",
+    async (_situation, name, status, label) => {
+      current = make(
+        stagesAt(name, status as StageState["status"]),
+        boardScenes(),
+      );
+      fake();
+      show(name);
+      const region = await bar();
+      const button = region.getByRole("button", {
+        name: label,
+      }) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      await userEvent.click(button);
+      await waitFor(() =>
+        expect(calls.some((c) => c.path.endsWith(`/stages/${name}/run`))).toBe(
+          true,
+        ),
+      );
+    },
+  );
+
+  it("clip en attente chez le fournisseur : le tableau propose de le reprendre, sans payer deux fois", async () => {
+    current = make(stagesAt("clips", "to_validate"), boardScenes());
+    fake();
+    show("clips");
+    const resume = await screen.findByRole("button", {
+      name: /Reprendre les clips en attente \(1\)/,
+    });
+    await userEvent.click(resume);
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.path.endsWith("/jobs") &&
+            c.body?.action === "animate" &&
+            c.body?.model === "magi-2",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("la voix peut être refaite après validation, avec sa mise en garde et son prix", async () => {
+    current = make(stagesAt("voice", "to_validate"), []);
+    fake();
+    show("voice");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Refaire la voix" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(
+      "c'est toute la voix qui sera refaite",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Confirmer|Continuer|Oui|Lancer/ }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.body?.action === "regenerate" &&
+            c.body?.step === "voice" &&
+            c.body?.confirmed === true,
+        ),
+      ).toBe(true),
+    );
+  });
+});
+
+describe("le tableau reprend ce que faisait l'ancienne vue", () => {
+  it("modèle par défaut, Toutes / Aucune / Seulement les scènes sans clip", async () => {
+    current = make(stagesAt("keyframes", "to_validate"), boardScenes());
+    fake();
+    show("keyframes");
+    const select = (await screen.findByLabelText(
+      /Modèle d'animation par défaut/,
+    )) as HTMLSelectElement;
+    expect(select.value).toBe("magi-2");
+    await userEvent.selectOptions(select, "wan-3.0");
+    await waitFor(() => {
+      const put = calls.find((c) => c.path === "/api/clips/default-model");
+      expect(put?.body).toEqual({ model: "wan-3.0" });
+    });
+
+    const selection = () =>
+      calls.filter((c) => c.path.endsWith("/clips/selection")).at(-1)?.body;
+    const choice = within(screen.getByRole("group", { name: "Animer :" }));
+    await userEvent.click(choice.getByRole("button", { name: "Aucune" }));
+    // The scene whose clip runs at the provider (1) stays selected.
+    await waitFor(() => expect(selection()).toEqual({ scenes: [1] }));
+    await userEvent.click(
+      choice.getByRole("button", { name: "Seulement les scènes sans clip" }),
+    );
+    await waitFor(() => expect(selection()).toEqual({ scenes: [0, 1] }));
+    await userEvent.click(choice.getByRole("button", { name: "Toutes" }));
+    await waitFor(() => expect(selection()).toEqual({ scenes: null }));
+    // None of these starts a paid task.
+    expect(calls.some((c) => c.path.endsWith("/jobs"))).toBe(false);
+  });
+});

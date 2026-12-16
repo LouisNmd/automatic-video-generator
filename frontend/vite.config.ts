@@ -10,5 +10,6 @@ export default defineConfig({
   // Vite 8's default target (Baseline, Safari 16.4) would be too recent.
   build: { outDir: "dist", emptyOutDir: true, target: ["safari15", "chrome111", "firefox114"], cssTarget: ["safari15"] },
   server: { proxy: { "/api": "http://127.0.0.1:8765" } },
-  test: { environment: "jsdom", globals: true, setupFiles: [] },
+  // styles.css is read as text by compat.test.ts and contrast.test.ts: Vitest would otherwise stub it with "".
+  test: { environment: "jsdom", globals: true, setupFiles: [], css: { include: [/styles\.css/] } },
 });
