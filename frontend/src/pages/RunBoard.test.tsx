@@ -488,3 +488,28 @@ describe("Planche des scènes (#235)", () => {
     expect(screen.getByRole("button", { name: /^Scène 2 :/ }).getAttribute("aria-current")).toBe("true");
   });
 });
+
+describe("Aperçu du rythme (#236)", () => {
+  const timed = (i: number) =>
+    scene(i, { image: part("validated"), animation: part("skipped"), montage: part("validated") }, {
+      start: i * 3,
+      duration: 3,
+      words: [{ text: "mot", start: i * 3, end: i * 3 + 1 }],
+    } as Partial<SceneView>);
+
+  it("plays the whole video or the scene with its neighbours, without any call", async () => {
+    current = { ...makeDetail([timed(0), timed(1), timed(2)]), voice: { path: "voice.mp3", version: "v1" } } as unknown as RunDetail;
+    fake();
+    HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+    HTMLMediaElement.prototype.pause = vi.fn();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /^Scène 2 :/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Lire avec les scènes voisines" }));
+    const region = screen.getByRole("region", { name: "Aperçu du rythme" });
+    expect(within(region).getAllByRole("button", { name: /^Aller à la scène/ })).toHaveLength(3);
+    await userEvent.click(within(region).getByRole("button", { name: "Fermer l'aperçu" }));
+    await userEvent.click(screen.getByRole("button", { name: "Lire toute la vidéo" }));
+    expect(screen.getByText(/images fixes, sans animation, musique ni bruitages/)).toBeTruthy();
+    expect(calls).toHaveLength(0);
+  });
+});

@@ -17,6 +17,7 @@ import { CAMERA_LABELS } from "../labels";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
 import { ImageLoading } from "./Loading";
+import { PreviewPlayer } from "./PreviewPlayer";
 import { Engine2DPanel } from "./Engine2DPanel";
 
 export const PARTS = ["image", "animation", "montage"] as const;
@@ -343,6 +344,10 @@ export function SceneBoard({
   };
 
   // The contact sheet (#235): the same states as the strip, filtered by state or by character.
+  // The rhythm preview (#236): the whole video, or the scene with its neighbours.
+  const [play, setPlay] = useState<{ from?: number; to?: number } | null>(null);
+  const voiceState = (detail.stages ?? []).find((st) => st.stage === "voice");
+  const voiceStale = voiceState?.status === "stale" ? "La voix est à refaire : l'aperçu joue l'ancienne voix." : null;
   const [filter, setFilter] = useState("all");
   const [character, setCharacter] = useState("");
   const counts = (status: string) => scenes.filter((s) => sceneStatus(s) === status).length;
@@ -481,6 +486,19 @@ export function SceneBoard({
         </div>
       </div>
 
+      {play ? (
+        <PreviewPlayer
+          key={`${play.from ?? "all"}-${play.to ?? "all"}`}
+          run={run}
+          detail={detail}
+          from={play.from}
+          to={play.to}
+          autoplay
+          voiceStale={voiceStale}
+          onScene={choose}
+          onClose={() => setPlay(null)}
+        />
+      ) : null}
       <div className="strip-row">
         {sheet ? null : (
           <ol className="filmstrip" aria-label="Scènes de la vidéo" ref={strip}>
@@ -489,6 +507,9 @@ export function SceneBoard({
             ))}
           </ol>
         )}
+        <button type="button" className="small" onClick={() => setPlay({})}>
+          Lire toute la vidéo
+        </button>
         <button type="button" className="small" aria-pressed={sheet} onClick={() => onSheet?.(!sheet)}>
           {sheet ? "Revenir à une scène" : "Voir la planche"}
         </button>
@@ -545,6 +566,7 @@ export function SceneBoard({
           previous={position > 0 ? scenes[position - 1].index : null}
           next={position >= 0 && position < scenes.length - 1 ? scenes[position + 1].index : null}
           onChoose={choose}
+          onPlayNeighbours={(first, last) => setPlay({ from: first, to: last })}
           onJob={onJob}
           reload={() => {
             reload();
@@ -579,6 +601,8 @@ interface PanelProps {
   previous: number | null;
   next: number | null;
   onChoose: (index: number) => void;
+  /** Plays the rhythm preview from the first to the last scene given (the scene and its neighbours). */
+  onPlayNeighbours: (first: number, last: number) => void;
   onJob: (job: JobView) => void;
   reload: () => void;
   onError: (message: string | null) => void;
@@ -618,6 +642,7 @@ function ScenePanel({
   previous,
   next,
   onChoose,
+  onPlayNeighbours,
   reload,
   onError,
   task,
@@ -814,6 +839,11 @@ function ScenePanel({
             })}
             {scene.cost_usd != null ? <span className="small muted">{formatUsd(scene.cost_usd)}</span> : null}
           </div>
+          <p className="small">
+            <button type="button" className="small" onClick={() => onPlayNeighbours(previous ?? scene.index, next ?? scene.index)}>
+              Lire avec les scènes voisines
+            </button>
+          </p>
           <p className="small muted">
             {scene.start != null ? `Au temps ${scene.start.toFixed(1)} s · ` : ""}durée {scene.duration != null ? `${scene.duration.toFixed(1)} s` : "–"}
           </p>

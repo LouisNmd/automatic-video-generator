@@ -1,4 +1,5 @@
 import { Elapsed, WaveLoading } from "../../components/Loading";
+import { PreviewPlayer } from "../../components/PreviewPlayer";
 import { VoicePlayer } from "./VoicePlayer";
 import type { RunCtx } from "./useRun";
 
@@ -17,6 +18,20 @@ export function VoiceStage({ r }: { r: RunCtx }) {
         </div>
       ) : null}
       <VoicePlayer run={r.detail.id} detail={r.detail} seekRef={r.seek} />
+      {r.detail.voice ? (
+        <details className="preview-details">
+          <summary className="small">Juger le rythme avant de payer les images</summary>
+          <PreviewPlayer
+            run={r.detail.id}
+            detail={r.detail}
+            voiceStale={
+              r.currentState?.stage === "voice" && r.currentState.status === "stale"
+                ? "La voix est à refaire : l'aperçu joue l'ancienne voix."
+                : null
+            }
+          />
+        </details>
+      ) : null}
     </section>
   );
 }

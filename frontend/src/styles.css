@@ -478,3 +478,15 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .reference { display: flex; align-items: center; gap: 0.5rem; }
 .reference-image { width: 3.5rem; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 4px; }
 .sheet-filters { margin: 0.4rem 0; }
+
+/* Rhythm preview (#236) */
+.preview-player { border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; margin: 0.6rem 0; }
+.preview-frame { display: flex; justify-content: center; }
+.preview-image { width: 100%; max-width: 270px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; display: block; }
+.preview-missing { display: flex; align-items: center; justify-content: center; padding: 0.8rem; background: var(--bg); border: 1px dashed var(--line); text-align: center; }
+.preview-words { text-align: center; font-size: 1.05rem; margin: 0.5rem 0; }
+.preview-words .word-key { font-weight: 700; text-decoration: underline; color: var(--accent); }
+.preview-bar { display: flex; gap: 2px; list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.preview-bar li { min-width: 0; flex-basis: 0; }
+.preview-seg { width: 100%; padding: 0.3rem 0; font-size: 0.7rem; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+.preview-seg-current { border-color: var(--accent); font-weight: 700; }
