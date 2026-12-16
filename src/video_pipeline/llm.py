@@ -44,6 +44,16 @@ class LLMClient:
         self.settings = settings
         self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
+    def _final(self, **request: Any) -> Any:
+        """Send a request as a stream and return the whole message.
+
+        Every call is streamed: without streaming the SDK refuses any ``max_tokens`` above ~21,000 (« Streaming is
+        required for operations that may take longer than 10 minutes »), whatever the answer's real length, and
+        ``llm.max_tokens`` can be set higher in the app's settings. The answer and the billed usage are the same.
+        """
+        with self._client.messages.stream(**request) as stream:
+            return stream.get_final_message()
+
     def complete(self, system: str, user: str, *, model: str | None = None) -> str:
         """Send one system + user message and return the text of the answer.
 
@@ -51,7 +61,7 @@ class LLMClient:
         """
         model = model or self.settings.llm.model
         logger.debug(f"Calling Claude model {model}")
-        response = self._client.messages.create(
+        response = self._final(
             model=model,
             system=system,
             messages=[{"role": "user", "content": user}],
@@ -122,7 +132,7 @@ class LLMClient:
         found: dict[str, str] = {}
 
         for _ in range(5):  # a long search turn can be paused by the API
-            response = self._client.messages.create(
+            response = self._final(
                 model=model,
                 system=system,
                 messages=cast(Any, messages),
