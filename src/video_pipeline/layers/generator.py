@@ -23,6 +23,7 @@ import threading
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -40,9 +41,10 @@ from ..visuals.models import COMPOSED, MANUAL, ImageEntry
 from . import marks as marks_mod
 from . import prompts
 from .analysis import load_bgr, save_png
-from .checks import Refusal, check_layer, check_pair, matte_of
+from .checks import Inspection, Refusal, inspect_layer, inspect_pair, matte_of
 from .compose import compose_still
 from .models import LayerEntry, LayersIndex, Marks, SceneLayers
+from .refusals import KeepResult, RecheckResult, write_journal
 from .specs import CROWD_FAR, CROWD_NEAR, LayerError, LayerSpec, scene_specs
 
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_marks"]
@@ -53,6 +55,8 @@ LAYERS_DIR = "layers"
 #: about 4.8 $ when the problem is systematic over 36 drawings. Not a setting: a small, reversible choice.
 MAX_FINAL_FAILURES = 4
 INDEX = "index.json"
+#: Where the first try of a drawing goes when the check refused it and a second try was made: never deleted.
+REFUSED_DIR = "_refusés"
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 
@@ -126,6 +130,8 @@ class LayersReport:
     manual: list[str] = field(default_factory=list)
     #: Drawings refused twice (id → reasons in French): shown to the user.
     refused: dict[str, list[str]] = field(default_factory=dict)
+    #: Drawings that wait for their base drawing (refused or missing): not lost, not counted as refused (#257).
+    waiting: dict[str, str] = field(default_factory=dict)
     #: Drawings that could not be made (id → error).
     failed: dict[str, str] = field(default_factory=dict)
     unplayable: dict[int, str] = field(default_factory=dict)
@@ -152,6 +158,8 @@ class LayersReport:
             "refused_scenes": scenes(self.refused),
             "failed": sorted(self.failed),
             "failed_scenes": scenes(self.failed),
+            "waiting": sorted(self.waiting),
+            "waiting_scenes": scenes(self.waiting),
             "skipped": len(self.skipped),
             "skipped_scenes": scenes(self.skipped),
             "tripped": self.tripped,
@@ -277,6 +285,8 @@ class LayerGenerator:
         entry = index.layers.get(spec.id)
         if spec.id in forced:
             return "draw"
+        if entry is not None and entry.origin == "kept" and path.exists() and entry.sha256 == sha256(path):
+            return "keep"  # the person kept it (#257): never drawn again by itself, only « Redessiner » replaces it
         if path.exists() and (entry is None or entry.sha256 != sha256(path) or entry.origin == "manual"):
             return "manual"
         if not path.exists() or entry is None:
@@ -361,7 +371,7 @@ class LayerGenerator:
                 blocker = [r for r in spec.refs if r in blocked or (r in index.layers and index.layers[r].refused)]
                 if blocker:
                     blocked.add(spec.id)
-                    report.failed[spec.id] = f"dessin de base refusé ou manquant ({', '.join(blocker)})"
+                    report.waiting[spec.id] = f"en attente de son dessin de base ({', '.join(blocker)})"
                     continue
                 decision = self._decide(spec, visuals_dir, layers_dir, index, forced, pending)
                 if decision == "manual":
@@ -386,22 +396,23 @@ class LayerGenerator:
             f"{len(report.refused)} refusés, {len(report.failed)} en échec"
         )
         events.emit("layers_report", **report.summary())
-        if report.refused or report.failed:
+        if report.refused or report.failed or report.waiting:
             lines = [f"{k} (scène {_numbers(report, k)} : {' ; '.join(v)})" for k, v in report.refused.items()]
             lines += [f"{k} (scène {_numbers(report, k)} : {v})" for k, v in report.failed.items()]
+            lines += [f"{k} (scène {_numbers(report, k)} : {v})" for k, v in report.waiting.items()]
             stop = ""
             if report.tripped:
                 stop = (
-                    f"Arrêt après {MAX_FINAL_FAILURES} dessins refusés ou en échec : regardez les refusés dans "
-                    f"{layers_dir} ou changez le style, puis relancez. {len(report.skipped)} dessins n'ont pas été "
-                    "lancés. Tout ce qui était fait est gardé. "
+                    f"Arrêt après {MAX_FINAL_FAILURES} dessins refusés ou en échec. Regardez les dessins refusés : "
+                    "gardez-les s'ils sont bons (gratuit), sinon redessinez-les ; puis relancez. "
+                    f"{len(report.skipped)} dessins n'ont pas été lancés. Tout ce qui était fait est gardé. "
                 )
             raise RuntimeError(
                 stop
                 + "Dessins non utilisables : "
                 + " ; ".join(lines)
-                + f". Regardez-les dans {layers_dir}, déposez le vôtre à la place (même nom de fichier) "
-                "ou redemandez-le avec --redraw."
+                + f". Regardez-les dans {layers_dir} : gardez un dessin refusé à tort (« Garder ce dessin », gratuit), "
+                "déposez le vôtre à la place (même nom de fichier) ou redemandez-le avec --redraw."
             )
         return report
 
@@ -502,18 +513,17 @@ class LayerGenerator:
             with costs.scene(first_scene):
                 self.ai.generate(prompt, tmp, references)
             img = load_bgr(tmp)
-            refusals = check_layer(spec.kind, img)
-            if base_img is not None:
-                refusals += check_pair(spec.kind, base_img, img)
+            inspected = self._inspect(spec, img, base_img)
+            refusals = inspected.refusals
+            self._journal(layers_dir, spec, attempt, inspected)
             hard = [r for r in refusals if not r.soft]
             if not hard or attempt == 2:
                 history.archive(visuals_dir, target.with_suffix(""))  # the drawing it replaces is kept (#238)
                 os.replace(tmp, target)
-                target.with_name(f"{target.stem}.try1.png").unlink(missing_ok=True)
                 break
             logger.warning(f"{spec.id} : refusé ({'; '.join(r.french for r in hard)}), second essai")
             prompt = prompts.with_reason(spec.prompt, [r.english for r in hard])
-            tmp.unlink(missing_ok=True)
+            self._set_aside(tmp, layers_dir, target.stem)  # the proof of the refusal is kept, never deleted (#257)
         hard = [r for r in refusals if not r.soft]
         return LayerEntry(
             key=key,
@@ -524,6 +534,129 @@ class LayerGenerator:
             refusals=[r.french for r in hard],
             scenes=sorted(spec.scenes),
         )
+
+    @staticmethod
+    def _inspect(spec: LayerSpec, img: Any, base_img: Any) -> Inspection:
+        """The check of one try: on its own, then against the base drawing of a pair."""
+        alone = inspect_layer(spec.kind, img)
+        if base_img is None:
+            return alone
+        pair = inspect_pair(spec.kind, base_img, img)
+        return Inspection([*alone.refusals, *pair.refusals], {**alone.measures, **pair.measures})
+
+    @staticmethod
+    def _set_aside(tmp: Path, layers_dir: Path, stem: str) -> Path:
+        """Move a refused first try to ``_refusés/<name>.essai1.png`` (a free name), never delete it."""
+        spare = layers_dir / REFUSED_DIR
+        spare.mkdir(exist_ok=True)
+        target = spare / f"{stem}.essai1.png"
+        n = 1
+        while target.exists():
+            n += 1
+            target = spare / f"{stem}.essai1.{n}.png"
+        os.replace(tmp, target)
+        return target
+
+    def _journal(self, layers_dir: Path, spec: LayerSpec, attempt: int, inspected: Inspection) -> None:
+        """Append one line to ``refusals.jsonl`` when a try had something to say: codes, reasons, measures (#257)."""
+        if not inspected.refusals:
+            return
+        write_journal(
+            layers_dir,
+            {
+                "layer": spec.id,
+                "kind": spec.kind,
+                "attempt": attempt,
+                "date": datetime.now().isoformat(timespec="seconds"),
+                "refusals": [{"code": r.code, "french": r.french, "soft": r.soft} for r in inspected.refusals],
+                "measures": inspected.measures,
+            },
+            self._lock,
+        )
+
+    # ------------------------------------------------------------------ the person's side of a refusal (#257)
+
+    def keep(self, raw_script: dict[str, Any], visuals_dir: Path, layer_id: str) -> KeepResult:
+        """Keep a refused drawing as it is (free): the check becomes an opinion, not a lock.
+
+        The drawing becomes ``kept``: usable, its marks computed like those of an accepted one, its reasons kept to be
+        shown. It unblocks the drawings that wait for it (a pair, a decor with an object) and is never drawn again
+        by ``generate``; only an explicit redraw replaces it (the old file goes to the history).
+
+        Raises:
+            ValueError: in French, when the drawing is unknown, has no file, or is not refused.
+        """
+        specs, used, _ = self.specs(raw_script, None, visuals_dir)
+        by_id = {s.id: s for s in specs}
+        layers_dir = visuals_dir / LAYERS_DIR
+        index = self.load_index(visuals_dir)
+        entry = index.layers.get(layer_id)
+        if entry is None or layer_id not in by_id:
+            raise ValueError(f"Dessin inconnu : {layer_id}")
+        path = layers_dir / entry.file
+        if not path.is_file():
+            raise ValueError("Ce dessin n'a pas de fichier : il n'y a rien à garder.")
+        if entry.origin != "kept":
+            if not entry.refused:
+                raise ValueError("Ce dessin n'est pas refusé par le contrôle : il n'y a rien à garder.")
+            entry.origin = "kept"
+            entry.sha256 = sha256(path)
+            self.save_index(visuals_dir, index)
+        warnings: list[str] = []
+        self._marks_pass(by_id, layers_dir, index)
+        found = load_marks(layers_dir, entry)
+        if found is None and self._mark_inputs(by_id[layer_id], by_id, layers_dir, index) is not None:
+            warnings.append(
+                "Les repères de ce dessin n'ont pas pu être calculés : placez-les à la main dans le panneau."
+            )
+        if found is not None and found.flags.get("paper_cutout"):
+            warnings.append("Les jambes ne sont pas séparées : le personnage sera animé en papier découpé.")
+        self.save_index(visuals_dir, index)
+        mine = [i for i in used if i in entry.scenes]
+        if mine:
+            self._compose_pass(raw_script, mine, specs, visuals_dir, layers_dir, index, LayersReport())
+            self.save_index(visuals_dir, index)
+        return KeepResult(layer=layer_id, warnings=warnings)
+
+    def recheck(self, raw_script: dict[str, Any], visuals_dir: Path) -> RecheckResult:
+        """Check the refused drawings again with the current rules, on the files already there (free, no call).
+
+        A drawing that passes now becomes accepted; the others keep their refusal with the new reasons and
+        measures. Drawings dropped (``manual``) or kept by the person are never touched.
+        """
+        specs, used, _ = self.specs(raw_script, None, visuals_dir)
+        by_id = {s.id: s for s in specs}
+        layers_dir = visuals_dir / LAYERS_DIR
+        index = self.load_index(visuals_dir)
+        result = RecheckResult()
+        for spec in specs:
+            entry = index.layers.get(spec.id)
+            if entry is None or entry.origin != "generated" or not entry.refused:
+                continue
+            path = layers_dir / entry.file
+            base_entry = index.layers.get(spec.base) if spec.base else None
+            try:
+                img = load_bgr(path)
+                base_img = load_bgr(layers_dir / base_entry.file) if base_entry else None
+                inspected = self._inspect(spec, img, base_img)
+            except Exception as e:  # a missing or unreadable file: said, nothing is lost
+                result.unreadable[spec.id] = str(e)
+                continue
+            hard = [r for r in inspected.refusals if not r.soft]
+            if hard:
+                self._journal(layers_dir, spec, 0, inspected)
+                entry.refusals = [r.french for r in hard]
+                result.still_refused[spec.id] = entry.refusals
+            else:
+                entry.refusals = []
+                result.accepted.append(spec.id)
+        self.save_index(visuals_dir, index)
+        if result.accepted:
+            self._marks_pass(by_id, layers_dir, index)
+            touched = [i for i in used if any(i in index.layers[a].scenes for a in result.accepted)]
+            self._compose_pass(raw_script, touched, specs, visuals_dir, layers_dir, index, LayersReport())
+            self.save_index(visuals_dir, index)
+        return result
 
     # ------------------------------------------------------------------ marks
 

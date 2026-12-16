@@ -9,13 +9,32 @@ import { ImageDrop } from "./Editors";
 type RawView = components["schemas"]["Engine2DView"];
 type RawLayer = components["schemas"]["LayerView"];
 type Result = components["schemas"]["EngineResult"];
+type Kept = components["schemas"]["KeepResponse"];
+type Rechecked = components["schemas"]["RecheckResult"];
+type Report = components["schemas"]["RefusalReport"];
 type Layer = Required<RawLayer>;
 type View = Omit<Required<RawView>, "layers"> & { layers: Layer[] };
 
 /** The server leaves out the lists that are empty: fill them so the screen reads them without checks. */
 function complete(raw: RawView): View {
-  const layers = (raw.layers ?? []).map((l) => ({ ...l, reasons: l.reasons ?? [], scenes: l.scenes ?? [], reused_in: l.reused_in ?? [], marks: l.marks ?? [], to_check: l.to_check ?? [] }) as Layer);
-  return { ...(raw as Required<RawView>), options: raw.options ?? [], words: raw.words ?? [], to_check: raw.to_check ?? [], layers };
+  const layers = (raw.layers ?? []).map(
+    (l) =>
+      ({
+        ...l,
+        reasons: l.reasons ?? [],
+        scenes: l.scenes ?? [],
+        reused_in: l.reused_in ?? [],
+        marks: l.marks ?? [],
+        to_check: l.to_check ?? [],
+      }) as Layer,
+  );
+  return {
+    ...(raw as Required<RawView>),
+    options: raw.options ?? [],
+    words: raw.words ?? [],
+    to_check: raw.to_check ?? [],
+    layers,
+  };
 }
 
 const MODES: [string, string][] = [
@@ -27,6 +46,7 @@ const MODES: [string, string][] = [
 const STATUS_TEXT: Record<string, string> = {
   accepted: "accepté",
   refused: "refusé",
+  kept: "refusé par le contrôle, gardé par vous",
   manual: "déposé à la main",
   missing: "à dessiner",
 };
@@ -71,7 +91,7 @@ export function MarkBoard({
       data-testid={`marks-${layer.id}`}
       style={{ position: "relative", display: "inline-block", touchAction: "none" }}
       onClick={(e) => {
-        if (!only || e.target !== e.currentTarget && (e.target as HTMLElement).tagName !== "IMG") return;
+        if (!only || (e.target !== e.currentTarget && (e.target as HTMLElement).tagName !== "IMG")) return;
         const [x, y] = at(e);
         onMove(only, x, y);
       }}
@@ -84,7 +104,14 @@ export function MarkBoard({
         setDrag(null);
       }}
     >
-      {url ? <img src={url} alt={`Dessin ${layer.id}`} style={{ maxWidth: "min(100%, 270px)", display: "block" }} draggable={false} /> : null}
+      {url ? (
+        <img
+          src={url}
+          alt={`Dessin ${layer.id}`}
+          style={{ maxWidth: "min(100%, 270px)", display: "block" }}
+          draggable={false}
+        />
+      ) : null}
       {marks.map((m) => {
         const [x, y] = live[m.name] ?? [m.x, m.y];
         return (
@@ -95,7 +122,16 @@ export function MarkBoard({
             aria-label={`Repère ${m.label}${m.source === "click" ? " (à la main)" : ""}`}
             data-x={x}
             data-y={y}
-            style={{ position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, transform: "translate(-50%, -50%)", width: "1rem", height: "1rem", padding: 0, borderRadius: "50%" }}
+            style={{
+              position: "absolute",
+              left: `${x * 100}%`,
+              top: `${y * 100}%`,
+              transform: "translate(-50%, -50%)",
+              width: "1rem",
+              height: "1rem",
+              padding: 0,
+              borderRadius: "50%",
+            }}
             onPointerDown={(e) => {
               e.stopPropagation();
               setDrag(m.name);
@@ -103,7 +139,12 @@ export function MarkBoard({
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               const step = e.shiftKey ? BIG_STEP : STEP;
-              const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+              const delta: Record<string, [number, number]> = {
+                ArrowLeft: [-step, 0],
+                ArrowRight: [step, 0],
+                ArrowUp: [0, -step],
+                ArrowDown: [0, step],
+              };
               const d = delta[e.key];
               if (!d) return;
               e.preventDefault();
@@ -135,18 +176,33 @@ interface Props {
 }
 
 /** The 2D engine of a scene: mode, plan type, trigger word, marks and drawings. The server computes everything. */
-export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksHost = null, onMarksOpen, onMode }: Props) {
+export function Engine2DPanel({
+  run,
+  index,
+  busy,
+  reload,
+  onError,
+  onJob,
+  marksHost = null,
+  onMarksOpen,
+  onMode,
+}: Props) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const url = `${base}/scenes/${index}/engine2d`;
   const number = index + 1;
   const [view, setView] = useState<View | null>(null);
   const [checking, setChecking] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
   const ask = useConfirm();
   const askText = useConfirmText();
   const fail = (e: unknown) => onError((e as Error).message);
 
   const load = useCallback(() => {
-    api<RawView>(url).then((raw) => setView(complete(raw)), (e: Error) => onError(e.message));
+    api<RawView>(url).then(
+      (raw) => setView(complete(raw)),
+      (e: Error) => onError(e.message),
+    );
   }, [url, onError]);
   useEffect(load, [load]);
   const mode = view?.available ? view.mode : null;
@@ -165,7 +221,9 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
   const change = async (title: string, body: Record<string, unknown>) => {
     onError(null);
     try {
-      const done = await withConfirmation(ask, title, (confirmed) => api<Result>(url, json("PUT", { ...body, confirmed })));
+      const done = await withConfirmation(ask, title, (confirmed) =>
+        api<Result>(url, json("PUT", { ...body, confirmed })),
+      );
       if (!done) return;
       setView(complete(done.view));
       if (done.job) onJob(done.job);
@@ -189,6 +247,52 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
     try {
       await api(`${base}/layers/marks/recalculate`, json("POST", { layer }));
       load();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+
+  /** Keep a refused drawing as it is: free, no confirmation, the check becomes an opinion (#257). */
+  const keep = async (layer: Layer) => {
+    onError(null);
+    try {
+      const done = await api<Kept>(`${base}/layers/keep`, json("PUT", { layer: layer.id }));
+      const warnings = done.warnings ?? [];
+      setNote(
+        `${layer.id} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.` +
+          (warnings.length ? ` ${warnings.join(" ")}` : ""),
+      );
+      load();
+      reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  /** Check the refused drawings again with the current rules: free, nothing is drawn (#257). */
+  const recheck = async () => {
+    onError(null);
+    try {
+      const found = await api<Rechecked>(`${base}/layers/recheck`, json("POST", {}));
+      const accepted = found.accepted ?? [];
+      const still = Object.keys(found.still_refused ?? {});
+      setNote(
+        accepted.length
+          ? `${accepted.length} dessin${accepted.length > 1 ? "s" : ""} accepté${accepted.length > 1 ? "s" : ""} avec les règles actuelles : ${accepted.join(", ")}. Rien n'a été payé.`
+          : "Aucun dessin refusé ne passe avec les règles actuelles. Rien n'a été payé.",
+      );
+      if (still.length) setNote((n) => `${n ?? ""} Toujours refusés : ${still.join(", ")}.`);
+      load();
+      reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const loadReport = async () => {
+    try {
+      setReport(await api<Report>(`${base}/layers/refusals`));
     } catch (e) {
       fail(e);
     }
@@ -261,13 +365,15 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
 
   return (
     <section className="board-part engine2d" aria-label={`Moteur 2D de la scène ${number}`}>
-      <h4>
-        Moteur 2D{" "}
-        {pending.length ? <span className="pill stage-stale">à vérifier</span> : null}
-      </h4>
+      <h4>Moteur 2D {pending.length ? <span className="pill stage-stale">à vérifier</span> : null}</h4>
       <label className="small">
         Mode{" "}
-        <select aria-label={`Mode de la scène ${number}`} value={view.mode} disabled={busy} onChange={(e) => void change("Changer le mode", { mode: e.target.value })}>
+        <select
+          aria-label={`Mode de la scène ${number}`}
+          value={view.mode}
+          disabled={busy}
+          onChange={(e) => void change("Changer le mode", { mode: e.target.value })}
+        >
           {MODES.map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -297,7 +403,11 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
               </select>
             </label>{" "}
             {view.recipe_manual ? (
-              <button className="small" disabled={busy} onClick={() => void change("Revenir au choix automatique", { recipe: null })}>
+              <button
+                className="small"
+                disabled={busy}
+                onClick={() => void change("Revenir au choix automatique", { recipe: null })}
+              >
                 Revenir au choix automatique
               </button>
             ) : null}
@@ -319,7 +429,11 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
               ))}
             </span>{" "}
             {view.trigger_manual ? (
-              <button className="small" disabled={busy} onClick={() => void change("Revenir au choix automatique", { trigger: null })}>
+              <button
+                className="small"
+                disabled={busy}
+                onClick={() => void change("Revenir au choix automatique", { trigger: null })}
+              >
                 Revenir au mot automatique
               </button>
             ) : null}
@@ -338,12 +452,16 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
           {notDrawn ? (
             <div className="warn small" role="status">
               <p>
-                Les calques de cette scène ne sont pas dessinés : sans eux, l'aperçu et la vidéo montreraient l'image fixe.
-                {view.missing_drawings === 0 ? " Un dessin a été refusé : redessinez-le ou déposez votre image ci-dessous." : ""}
+                Les calques de cette scène ne sont pas dessinés : sans eux, l'aperçu et la vidéo montreraient l'image
+                fixe.
+                {view.missing_drawings === 0
+                  ? " Un dessin a été refusé : gardez-le s'il est bon (gratuit), sinon redessinez-le ou déposez votre image ci-dessous."
+                  : ""}
               </p>
               {view.missing_drawings > 0 ? (
                 <button className="small primary" disabled={busy} onClick={() => void draw()}>
-                  Dessiner les calques ({view.missing_drawings} dessin{view.missing_drawings > 1 ? "s" : ""}, ≈ {formatUsd(view.draw_usd)})
+                  Dessiner les calques ({view.missing_drawings} dessin{view.missing_drawings > 1 ? "s" : ""}, ≈{" "}
+                  {formatUsd(view.draw_usd)})
                 </button>
               ) : null}
             </div>
@@ -359,7 +477,14 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
           {next && nextLayer ? (
             <div className="marks-ask" role="group" aria-label="Repère à vérifier">
               <p className="small warn">{next[2].startsWith("Cliquez") ? next[2] : `Cliquez sur ${next[2]}`}</p>
-              {inHost(<MarkBoard layer={nextLayer} url={fileUrl(nextLayer)} only={next[1]} onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)} />)}
+              {inHost(
+                <MarkBoard
+                  layer={nextLayer}
+                  url={fileUrl(nextLayer)}
+                  only={next[1]}
+                  onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)}
+                />,
+              )}
             </div>
           ) : null}
           {checking
@@ -371,24 +496,62 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
                       Recalculer les repères de {l.id}
                     </button>
                   </p>
-                  {inHost(<MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => void mark(l.id, name, x, y)} />)}
+                  {inHost(
+                    <MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => void mark(l.id, name, x, y)} />,
+                  )}
                 </div>
               ))
             : null}
           <details>
             <summary className="small">Pourquoi ce plan et dessins de la scène ({mine.length})</summary>
             {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
+            {mine.some((l) => l.status === "refused") ? (
+              <p className="small">
+                <button className="small" disabled={busy} onClick={() => void recheck()}>
+                  Revérifier les dessins refusés (gratuit)
+                </button>{" "}
+                <span className="muted">
+                  Rejoue le contrôle sur les dessins déjà faits ; rien n'est redessiné ni payé.
+                </span>
+              </p>
+            ) : null}
+            {note ? (
+              <p className="small" role="status">
+                {note}
+              </p>
+            ) : null}
             <ul className="layers">
               {mine.map((l) => (
                 <li key={l.id} aria-label={`Dessin ${l.id}`}>
-                  <ImageDrop url={`${base}/layers/image?layer=${encodeURIComponent(l.id)}`} disabled={busy} onDone={() => { load(); reload(); }}>
-                    {fileUrl(l) ? <img src={fileUrl(l) ?? ""} alt={`Calque ${l.id}`} style={{ maxWidth: "6rem" }} /> : <span className="thumb-empty">À dessiner</span>}
+                  <ImageDrop
+                    url={`${base}/layers/image?layer=${encodeURIComponent(l.id)}`}
+                    disabled={busy}
+                    onDone={() => {
+                      load();
+                      reload();
+                    }}
+                  >
+                    {fileUrl(l) ? (
+                      <img src={fileUrl(l) ?? ""} alt={`Calque ${l.id}`} style={{ maxWidth: "6rem" }} />
+                    ) : (
+                      <span className="thumb-empty">À dessiner</span>
+                    )}
                   </ImageDrop>
                   <span className="small">
                     {l.id} · {STATUS_TEXT[l.status] ?? l.status}
                     {l.reasons.length ? ` (${l.reasons.join(" ; ")})` : ""}
                   </span>
-                  {l.reused_in.length ? <span className="small muted"> Utilisé par les scènes {sceneList(l.scenes)}.</span> : null}
+                  {l.status === "refused" && l.file ? (
+                    <>
+                      {" "}
+                      <button className="small" disabled={busy} onClick={() => void keep(l)}>
+                        Garder ce dessin quand même
+                      </button>
+                    </>
+                  ) : null}
+                  {l.reused_in.length ? (
+                    <span className="small muted"> Utilisé par les scènes {sceneList(l.scenes)}.</span>
+                  ) : null}
                   {l.counted_at != null && l.counted_at !== index ? (
                     <span className="small muted"> Coût compté à la scène {l.counted_at + 1}.</span>
                   ) : null}{" "}
@@ -398,11 +561,37 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
                 </li>
               ))}
             </ul>
+            <details onToggle={(e) => e.currentTarget.open && void loadReport()}>
+              <summary className="small">Refus des contrôles dans cette vidéo</summary>
+              {report && report.lines === 0 ? <p className="small muted">Aucun refus enregistré.</p> : null}
+              {(report?.kinds ?? []).map((k) => (
+                <div key={k.kind} className="small">
+                  <strong>
+                    {k.kind} ({k.drawings} dessin{k.drawings > 1 ? "s" : ""})
+                  </strong>
+                  <ul>
+                    {(k.codes ?? []).map((c) => (
+                      <li key={c.code}>
+                        {c.code} : {c.count} fois ({c.french})
+                        {(c.measures ?? []).map((m) => (
+                          <span key={m.name} className="muted">
+                            {" "}
+                            · {m.name} de {m.low} à {m.high} (médiane {m.median})
+                          </span>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </details>
           </details>
         </>
       ) : (
         <p className="small muted">
-          {view.mode === "clip" ? "Un clip IA sera créé seulement quand vous lancerez l'animation (payant, avec confirmation)." : "La scène reste une image fixe."}{" "}
+          {view.mode === "clip"
+            ? "Un clip IA sera créé seulement quand vous lancerez l'animation (payant, avec confirmation)."
+            : "La scène reste une image fixe."}{" "}
           Le moteur 2D garde ses dessins : vous pouvez y revenir.
         </p>
       )}

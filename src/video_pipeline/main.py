@@ -144,6 +144,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. walker:baldwin) ; payant, répétable",
     )
     lay.add_argument("--plan", action="store_true", help="Seulement afficher ce qui serait dessiné et son coût")
+    lay.add_argument(
+        "--report",
+        action="store_true",
+        help="Gratuit : les refus de la vidéo par type de dessin et par code, avec les valeurs mesurées",
+    )
+    lay.add_argument(
+        "--recheck",
+        action="store_true",
+        help="Gratuit : revérifier les dessins refusés avec les règles actuelles, sans rien redessiner",
+    )
+    lay.add_argument(
+        "--keep",
+        action="append",
+        metavar="DESSIN",
+        help="Gratuit : garder ce dessin refusé tel quel (le contrôle devient un avis) ; répétable",
+    )
 
     val = sub.add_parser("validate", help="Valider une étape (script, voix, personnages…) avant la suivante")
     val.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -368,6 +384,8 @@ def run_command(
     if args.command == "preview":
         return pipeline.preview(args.run_dir, args.scene)
     if args.command == "layers":
+        if args.report or args.recheck or args.keep:
+            return _layers_free(settings, args)
         if args.plan:
             plan = plan_layers(args.run_dir.resolve(), settings, args.scenes, args.redraw)
             for item in plan.items:
@@ -381,6 +399,36 @@ def run_command(
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")
+
+
+def _layers_free(settings: Settings, args: argparse.Namespace) -> Path:
+    """``layers --report``, ``--recheck`` and ``--keep``: free, no network, the second and third under the run lock."""
+    from . import run_state as rs
+    from .layers import refusals
+    from .layers.generator import LAYERS_DIR, LayerGenerator
+    from .run_lock import run_lock
+
+    run_dir: Path = args.run_dir.resolve()
+    visuals = run_dir / rs.VISUALS_DIR
+    if args.report:
+        print(refusals.render(refusals.report(visuals / LAYERS_DIR)))
+    if args.recheck or args.keep:
+        raw = json.loads((run_dir / "script.json").read_text(encoding="utf-8"))
+        generator = LayerGenerator(settings)
+        with run_lock(run_dir, "layers"):
+            for layer in args.keep or []:
+                kept = generator.keep(raw, visuals, layer)
+                print(f"{layer} : gardé tel quel.")
+                for warning in kept.warnings:
+                    print(f"  Attention : {warning}")
+            if args.recheck:
+                found = generator.recheck(raw, visuals)
+                print(f"{len(found.accepted)} dessins acceptés maintenant : {', '.join(found.accepted) or 'aucun'}.")
+                for layer, reasons in found.still_refused.items():
+                    print(f"  {layer} reste refusé : {' ; '.join(reasons)}")
+                for layer, why in found.unreadable.items():
+                    print(f"  {layer} : fichier illisible ({why})")
+    return run_dir
 
 
 def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:

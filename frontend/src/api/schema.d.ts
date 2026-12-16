@@ -939,6 +939,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/layers/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Layer Keep
+         * @description Keep a refused drawing as it is (free, no ``confirmed``): the check is an opinion, not a lock (#257).
+         */
+        put: operations["layer_keep_api_runs__run__layers_keep_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/layers/marks": {
         parameters: {
             query?: never;
@@ -973,6 +993,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/layers/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layers Recheck
+         * @description Check the refused drawings again with the current rules, on the files already there (free, no call).
+         */
+        post: operations["layers_recheck_api_runs__run__layers_recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/layers/redraw": {
         parameters: {
             query?: never;
@@ -988,6 +1028,26 @@ export interface paths {
          *     drawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed.
          */
         post: operations["layers_redraw_api_runs__run__layers_redraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/refusals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layers Refusals
+         * @description The refusals of the run by kind of drawing and by code, with the measured values (free).
+         */
+        get: operations["layers_refusals_api_runs__run__layers_refusals_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2311,6 +2371,19 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** CodeStats */
+        CodeStats: {
+            /** Code */
+            code: string;
+            /** Count */
+            count: number;
+            /** French */
+            french: string;
+            /** Layers */
+            layers?: string[];
+            /** Measures */
+            measures?: components["schemas"]["Spread"][];
+        };
         /** ComparisonView */
         ComparisonView: {
             /** Groups */
@@ -3038,6 +3111,12 @@ export interface components {
             /** Stderr */
             stderr?: string[];
         };
+        /** KeepResponse */
+        KeepResponse: {
+            layer: components["schemas"]["LayerView"];
+            /** Warnings */
+            warnings?: string[];
+        };
         /** KeyState */
         KeyState: {
             /** Label */
@@ -3055,6 +3134,15 @@ export interface components {
         KeyValue: {
             /** Value */
             value: string;
+        };
+        /** KindStats */
+        KindStats: {
+            /** Codes */
+            codes?: components["schemas"]["CodeStats"][];
+            /** Drawings */
+            drawings: number;
+            /** Kind */
+            kind: string;
         };
         /** KitTextView */
         KitTextView: {
@@ -3671,6 +3759,22 @@ export interface components {
              */
             through: boolean;
         };
+        /**
+         * RecheckResult
+         * @description What happened when the refused drawings were checked again with the current rules (free, no call).
+         */
+        RecheckResult: {
+            /** Accepted */
+            accepted?: string[];
+            /** Still Refused */
+            still_refused?: {
+                [key: string]: string[];
+            };
+            /** Unreadable */
+            unreadable?: {
+                [key: string]: string;
+            };
+        };
         /** RecipeOption */
         RecipeOption: {
             /**
@@ -3722,6 +3826,19 @@ export interface components {
              * @default true
              */
             force: boolean;
+        };
+        /**
+         * RefusalReport
+         * @description The refusals of a run by kind of drawing and by code, with the values measured (free: no network).
+         */
+        RefusalReport: {
+            /** Kinds */
+            kinds?: components["schemas"]["KindStats"][];
+            /**
+             * Lines
+             * @default 0
+             */
+            lines: number;
         };
         /** ReminderView */
         ReminderView: {
@@ -4503,6 +4620,22 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * Spread
+         * @description The values measured for one quantity over several refusals.
+         */
+        Spread: {
+            /** Count */
+            count: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** Name */
+            name: string;
         };
         /** StageResult */
         StageResult: {
@@ -6551,6 +6684,41 @@ export interface operations {
             };
         };
     };
+    layer_keep_api_runs__run__layers_keep_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_set_api_runs__run__layers_marks_put: {
         parameters: {
             query?: never;
@@ -6621,6 +6789,37 @@ export interface operations {
             };
         };
     };
+    layers_recheck_api_runs__run__layers_recheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecheckResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     layers_redraw_api_runs__run__layers_redraw_post: {
         parameters: {
             query?: never;
@@ -6643,6 +6842,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_refusals_api_runs__run__layers_refusals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalReport"];
                 };
             };
             /** @description Validation Error */

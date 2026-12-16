@@ -44,7 +44,10 @@ beforeEach(() => {
     recipe_automatic: "closeup",
     recipe_manual: false,
     reason: "le personnage parle : gros plan sur son visage",
-    options: [option("closeup", "Gros plan", { current: true, automatic: true }), option("entrance", "Entrée", { new_drawings: 2, usd_high: 0.27 })],
+    options: [
+      option("closeup", "Gros plan", { current: true, automatic: true }),
+      option("entrance", "Entrée", { new_drawings: 2, usd_high: 0.27 }),
+    ],
     trigger: null,
     trigger_automatic: null,
     trigger_manual: false,
@@ -65,9 +68,28 @@ beforeEach(() => {
     calls.push({ url: String(url), method, body });
     if (method === "PUT" && String(url).endsWith("/engine2d")) {
       if (body.recipe === "entrance" && !body.confirmed) {
-        return new Response(JSON.stringify({ detail: "Action payante", plan: { action: "layers", items: [], scenes: [], usd_low: 0.13, usd_high: 0.27, notes: [], warnings: [], paid: true } }), { status: 409 });
+        return new Response(
+          JSON.stringify({
+            detail: "Action payante",
+            plan: {
+              action: "layers",
+              items: [],
+              scenes: [],
+              usd_low: 0.13,
+              usd_high: 0.27,
+              notes: [],
+              warnings: [],
+              paid: true,
+            },
+          }),
+          { status: 409 },
+        );
       }
-      view = { ...view, ...(body.trigger !== undefined ? { trigger: body.trigger, trigger_manual: body.trigger !== null } : {}), ...(body.recipe ? { recipe: body.recipe, recipe_manual: true } : {}) };
+      view = {
+        ...view,
+        ...(body.trigger !== undefined ? { trigger: body.trigger, trigger_manual: body.trigger !== null } : {}),
+        ...(body.recipe ? { recipe: body.recipe, recipe_manual: true } : {}),
+      };
       return new Response(JSON.stringify({ view, job: null }), { status: 200 });
     }
     if (method === "PUT" || method === "POST") return new Response("{}", { status: 200 });
@@ -80,7 +102,14 @@ afterEach(() => cleanup());
 const panel = () =>
   render(
     <ConfirmProvider>
-      <Engine2DPanel run="r1" index={1} busy={false} reload={() => undefined} onError={() => undefined} onJob={() => undefined} />
+      <Engine2DPanel
+        run="r1"
+        index={1}
+        busy={false}
+        reload={() => undefined}
+        onError={() => undefined}
+        onJob={() => undefined}
+      />
     </ConfirmProvider>,
   );
 
@@ -97,7 +126,11 @@ test("a plan type that needs drawings asks for confirmation with the cost, then 
   await userEvent.selectOptions(screen.getByLabelText("Plan type de la scène 2"), "entrance");
   expect(await screen.findByRole("dialog")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
-  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.body.confirmed === true && c.body.recipe === "entrance")).toBe(true));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === "PUT" && c.body.confirmed === true && c.body.recipe === "entrance")).toBe(
+      true,
+    ),
+  );
   expect(await screen.findByText("Revenir au choix automatique")).toBeTruthy();
 });
 
@@ -123,14 +156,39 @@ test("a reused drawing says where it is used before being redrawn", async () => 
 test("a mark under the threshold shows « à vérifier » and asks to click the named element", async () => {
   view = {
     ...view,
-    layers: [layer("decor:study", { scenes: [1], marks: [{ name: "slot", label: "la fente de l'urne", x: 0.5, y: 0.5, confidence: 0.2, source: "computed", trusted: false }] })],
+    layers: [
+      layer("decor:study", {
+        scenes: [1],
+        marks: [
+          {
+            name: "slot",
+            label: "la fente de l'urne",
+            x: 0.5,
+            y: 0.5,
+            confidence: 0.2,
+            source: "computed",
+            trusted: false,
+          },
+        ],
+      }),
+    ],
     to_check: [["decor:study", "slot", "Cliquez sur la fente de l'urne"]],
   };
   panel();
   expect(await screen.findByText("à vérifier")).toBeTruthy();
   expect(screen.getByText("Cliquez sur la fente de l'urne")).toBeTruthy();
   const board = screen.getByTestId("marks-decor:study");
-  board.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
+  board.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width: 200,
+    height: 100,
+    right: 200,
+    bottom: 100,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
   fireEvent.click(screen.getByAltText("Dessin decor:study"), { clientX: 50, clientY: 25 });
   await waitFor(() => expect(calls.some((c) => c.url.endsWith("/layers/marks") && c.method === "PUT")).toBe(true));
   const put = calls.find((c) => c.url.endsWith("/layers/marks"))!;
@@ -139,10 +197,22 @@ test("a mark under the threshold shows « à vérifier » and asks to click the 
 
 test("a mark is moved with the mouse and with the arrow keys, coordinates relative to the drawing", async () => {
   const moves: [string, number, number][] = [];
-  const l = layer("face:a", { marks: [{ name: "eye", label: "l'œil", x: 0.4, y: 0.4, confidence: 0.9, source: "computed", trusted: true }] });
+  const l = layer("face:a", {
+    marks: [{ name: "eye", label: "l'œil", x: 0.4, y: 0.4, confidence: 0.9, source: "computed", trusted: true }],
+  });
   render(<MarkBoard layer={l as never} url="/x.png" onMove={(n, x, y) => moves.push([n, x, y])} />);
   const board = screen.getByTestId("marks-face:a");
-  board.getBoundingClientRect = () => ({ left: 10, top: 10, width: 100, height: 100, right: 110, bottom: 110, x: 10, y: 10, toJSON: () => ({}) });
+  board.getBoundingClientRect = () => ({
+    left: 10,
+    top: 10,
+    width: 100,
+    height: 100,
+    right: 110,
+    bottom: 110,
+    x: 10,
+    y: 10,
+    toJSON: () => ({}),
+  });
   const dot = screen.getByRole("button", { name: "Repère l'œil" });
   fireEvent.pointerDown(dot);
   fireEvent.pointerUp(board, { clientX: 60, clientY: 35 });
@@ -158,7 +228,9 @@ test("a mark is moved with the mouse and with the arrow keys, coordinates relati
 });
 
 test("a hand-placed mark is named as such", () => {
-  const l = layer("face:a", { marks: [{ name: "eye", label: "l'œil", x: 0.4, y: 0.4, confidence: 1, source: "click", trusted: true }] });
+  const l = layer("face:a", {
+    marks: [{ name: "eye", label: "l'œil", x: 0.4, y: 0.4, confidence: 1, source: "click", trusted: true }],
+  });
   render(<MarkBoard layer={l as never} url={null} onMove={() => undefined} />);
   expect(screen.getByRole("button", { name: "Repère l'œil (à la main)" })).toBeTruthy();
 });
@@ -175,7 +247,6 @@ test("scene numbers are written in French", () => {
   expect(sceneList([2])).toBe("3");
 });
 
-
 describe("a 2D scene whose drawings are not made", () => {
   it("says so, offers to draw them with their cost, and confirms before paying", async () => {
     view = { ...view, drawn: false, missing_drawings: 3, draw_usd: 0.41, layers: [] };
@@ -185,9 +256,26 @@ describe("a 2D scene whose drawings are not made", () => {
       if (String(url).endsWith("/layers/draw")) {
         calls.push({ url: String(url), method: init?.method ?? "GET", body });
         if (!body.confirmed) {
-          return new Response(JSON.stringify({ detail: "Action payante", plan: { action: "layers", items: [], scenes: [], usd_low: 0.2, usd_high: 0.41, notes: [], warnings: [], paid: true } }), { status: 409 });
+          return new Response(
+            JSON.stringify({
+              detail: "Action payante",
+              plan: {
+                action: "layers",
+                items: [],
+                scenes: [],
+                usd_low: 0.2,
+                usd_high: 0.41,
+                notes: [],
+                warnings: [],
+                paid: true,
+              },
+            }),
+            { status: 409 },
+          );
         }
-        return new Response(JSON.stringify({ id: "j1", run: "r1", label: "Dessins", status: "running", events: [] }), { status: 200 });
+        return new Response(JSON.stringify({ id: "j1", run: "r1", label: "Dessins", status: "running", events: [] }), {
+          status: 200,
+        });
       }
       return base(url, init);
     }) as typeof fetch;
@@ -223,8 +311,12 @@ describe("a scene whose image was dropped by hand (#218)", () => {
     expect(screen.getByText(/dossier « _remplacées » de la vidéo/)).toBeTruthy();
     expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(0);
     view = { ...view, still_kept: null };
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Utiliser l'image composée" }));
-    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/engine2d/use-composed") && c.body.confirmed === true)).toBe(true));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Utiliser l'image composée" }),
+    );
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.endsWith("/engine2d/use-composed") && c.body.confirmed === true)).toBe(true),
+    );
   });
 
   it("shows nothing when the still is the composed one", async () => {
@@ -233,4 +325,110 @@ describe("a scene whose image was dropped by hand (#218)", () => {
     await screen.findByText(/gros plan/);
     expect(screen.queryByText(/Image déposée à la main/)).toBeNull();
   });
+});
+
+const refusedView = () => {
+  view = {
+    ...view,
+    layers: [
+      layer("face:edward", {
+        kind: "face",
+        status: "refused",
+        reasons: ["dessin coupé par le bord (droite)"],
+        scenes: [1],
+      }),
+      layer("decor:study", { scenes: [1] }),
+    ],
+  };
+};
+
+test("a refused drawing is kept in one free click, without any confirmation, and the answer warns about the render", async () => {
+  refusedView();
+  panel();
+  await screen.findByText(/gros plan/);
+  await userEvent.click(screen.getByText(/dessins de la scène/));
+  await userEvent.click(screen.getByRole("button", { name: "Garder ce dessin quand même" }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/layers/keep") && c.method === "PUT")).toBe(true));
+  const keep = calls.find((c) => c.url.endsWith("/layers/keep"));
+  expect(keep?.body).toEqual({ layer: "face:edward" }); // no « confirmed »: it costs nothing
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByText(/gardé tel quel, gratuitement/)).toBeTruthy();
+  expect(screen.getByText(/un dessin refusé peut montrer un défaut/)).toBeTruthy();
+});
+
+test("a kept drawing shows the opinion of the check and offers no second keep", async () => {
+  view = {
+    ...view,
+    layers: [
+      layer("face:edward", {
+        kind: "face",
+        status: "kept",
+        reasons: ["dessin coupé par le bord (droite)"],
+        scenes: [1],
+      }),
+    ],
+  };
+  panel();
+  await screen.findByText(/gros plan/);
+  await userEvent.click(screen.getByText(/dessins de la scène/));
+  expect(screen.getByText(/refusé par le contrôle, gardé par vous/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Garder ce dessin quand même" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Revérifier/ })).toBeNull();
+});
+
+test("rechecking the refused drawings is free and says what passes now", async () => {
+  refusedView();
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    calls.push({ url: String(url), method, body: {} });
+    if (String(url).endsWith("/layers/recheck"))
+      return new Response(JSON.stringify({ accepted: ["face:edward"], still_refused: {}, unreadable: {} }), {
+        status: 200,
+      });
+    return new Response(JSON.stringify(view), { status: 200 });
+  }) as typeof fetch;
+  panel();
+  await screen.findByText(/gros plan/);
+  await userEvent.click(screen.getByText(/dessins de la scène/));
+  await userEvent.click(screen.getByRole("button", { name: "Revérifier les dessins refusés (gratuit)" }));
+  expect(
+    await screen.findByText(/1 dessin accepté avec les règles actuelles : face:edward\. Rien n'a été payé/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the report of the refusals groups them by kind and code and is read only when opened", async () => {
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method ?? "GET", body: {} });
+    if (String(url).endsWith("/layers/refusals"))
+      return new Response(
+        JSON.stringify({
+          lines: 2,
+          kinds: [
+            {
+              kind: "hand_held",
+              drawings: 2,
+              codes: [
+                {
+                  code: "bord",
+                  french: "dessin coupé par le bord (droite)",
+                  count: 2,
+                  layers: ["a", "b"],
+                  measures: [{ name: "contact_droite", count: 2, low: 0.2, median: 0.3, high: 0.4 }],
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    return new Response(JSON.stringify(view), { status: 200 });
+  }) as typeof fetch;
+  panel();
+  await screen.findByText(/gros plan/);
+  await userEvent.click(screen.getByText(/dessins de la scène/));
+  expect(calls.some((c) => c.url.endsWith("/layers/refusals"))).toBe(false);
+  await userEvent.click(screen.getByText("Refus des contrôles dans cette vidéo"));
+  expect(await screen.findByText(/hand_held \(2 dessins\)/)).toBeTruthy();
+  expect(screen.getByText(/contact_droite de 0.2 à 0.4/)).toBeTruthy();
 });
