@@ -321,9 +321,10 @@ def make_parts(sp: Split) -> Parts:
     zone &= lum >= np.percentile(lum[zone], 40)
     cloth = np.median(m[zone][:, :3], 0)
     if src.any() and fill.any():
-        _, labels = cv2.distanceTransformWithLabels(
+        _, raw_labels = cv2.distanceTransformWithLabels(
             (~src).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL
         )
+        labels = np.asarray(raw_labels, dtype=np.intp)  # an index array of a known type (newer numpy stubs insist)
         iy, ix = np.where(src)
         nearest = np.zeros((int(labels.max()) + 1, 2), int)
         nearest[labels[iy, ix]] = np.stack([iy, ix], 1)
