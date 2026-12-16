@@ -8,6 +8,7 @@ calls no network (the checks it reuses are the pure ones, and the review is read
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +18,8 @@ from .timeline import Timeline
 
 #: The page of the registry that every warning points to (GitHub renders the table; a row has no anchor).
 SOURCES_URL = "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+
+_SCENE_PREFIX = re.compile(r"^\s*[Ss]cène \d+ ?: ?")
 
 #: Review issue kinds → the rule they check. Everything about the hook is R2 (open question), what misleads is R11.
 _REVIEW_RULES: dict[str, str] = {
@@ -38,6 +41,11 @@ class QualityWarning:
     message: str
     #: Scene (0-based) it is about, when it is about one.
     scene: int | None = None
+
+    def __post_init__(self) -> None:
+        # The panel writes « Scène N » itself: a message with its own « scène N : » would say it twice (#224).
+        if self.scene is not None:
+            object.__setattr__(self, "message", _SCENE_PREFIX.sub("", self.message, count=1))
 
 
 def script_warnings(script: Script) -> list[QualityWarning]:
@@ -150,6 +158,6 @@ def collect(
 
 def _effect_rule(message: str) -> str:
     """Flashes limited for photosensitivity (R15), the hook left without flash (R1), else key words (R4)."""
-    if message.startswith("pas de flash en scène 0"):
+    if message.startswith("pas de flash en scène 1"):
         return "R1"
     return "R15" if "flash" in message else "R4"

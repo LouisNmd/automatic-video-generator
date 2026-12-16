@@ -71,5 +71,5 @@ def hook_motion_warning(clip: Path, minimum: float) -> str | None:
         return None
     return (
         "Le clip du hook bouge à peine dans sa première seconde : le début d'un mouvement retient le regard. "
-        "Réécrivez l'animation de la scène 0 pour que l'action commence tout de suite."
+        "Réécrivez l'animation de la scène 1 pour que l'action commence tout de suite."
     )

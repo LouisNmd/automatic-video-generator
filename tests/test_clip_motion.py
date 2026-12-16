@@ -35,7 +35,7 @@ def test_a_still_clip_is_warned_about(tmp_path: Path) -> None:
     clip = _clip(tmp_path / "fixe.mp4", 0)
     assert motion_score(clip) == pytest.approx(0.0, abs=0.01)
     warning = hook_motion_warning(clip, Settings().clips.hook_min_motion)
-    assert warning is not None and "première seconde" in warning and "scène 0" in warning
+    assert warning is not None and "première seconde" in warning and "scène 1" in warning
 
 
 @requires_ffmpeg
@@ -80,7 +80,7 @@ def _timeline() -> Timeline:
 def test_the_first_scene_never_gets_a_flash_fade_in() -> None:
     effects = build_effects(Settings(), _timeline(), [], AssemblyOptions(flash_scenes=[0, 1]))
     assert [e.flash for e in effects.scenes] == [False, True, False]
-    assert any("scène 0" in w and "flash" in w for w in effects.warnings)
+    assert any("scène 1" in w and "flash" in w for w in effects.warnings)
 
 
 def test_the_assembler_has_no_video_fade_on_the_opening() -> None:

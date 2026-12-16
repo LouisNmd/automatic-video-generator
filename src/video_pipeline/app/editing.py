@@ -143,7 +143,7 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
     scenes = script.get("scenes") or []
     for change in patch.scenes:
         if not 0 <= change.index < len(scenes):
-            raise ValueError(f"Scène {change.index} inconnue")
+            raise ValueError(f"Scène {change.index + 1} inconnue")
         scene = scenes[change.index]
         if change.text is not None:
             scene["text"] = change.text.strip()
@@ -185,9 +185,9 @@ def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
         return ScriptCheck(valid=False, error=f"Personnages inconnus dans les plans : {', '.join(unknown)}")
     empty = [i for i, scene in enumerate(script.scenes) if not scene.text.strip()]
     if empty:
-        return ScriptCheck(valid=False, error=f"Texte vide : scène(s) {', '.join(map(str, empty))}")
+        return ScriptCheck(valid=False, error=f"Texte vide : scène(s) {', '.join(str(i + 1) for i in empty)}")
     long_prompts = [
-        f"Scène {i} : {label} très long ({len(text)} caractères)"
+        f"Scène {i + 1} : {label} très long ({len(text)} caractères)"
         for i, scene in enumerate(script.scenes)
         for label, text in (
             ("prompt d'image", scene.image_prompt or ""),
@@ -246,7 +246,7 @@ def image_stem(run_dir: Path, raw: dict[str, Any], kind: str, name: str) -> Path
     visuals = run_dir / rs.VISUALS_DIR
     if kind == "scene":
         if not name.isdigit() or int(name) >= len(raw.get("scenes") or []):
-            raise ValueError(f"Scène {name} inconnue")
+            raise ValueError(f"Scène {int(name) + 1 if name.isdigit() else name} inconnue")
         return visuals / f"scene_{int(name):02d}"
     if kind == "cast":
         if name not in {m.get("id") for m in raw.get("cast") or [] if isinstance(m, dict)}:

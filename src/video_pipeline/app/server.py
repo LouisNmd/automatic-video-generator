@@ -1027,16 +1027,16 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         _busy(run, run_dir)
         settings = _settings()
         if not 0 <= index < len(editing.read_script(run_dir).get("scenes") or []):
-            raise HTTPException(422, f"Scène {index} inconnue")
+            raise HTTPException(422, f"Scène {index + 1} inconnue")
         plan = Plan(action="motion")
-        plan.add("motion", f"Mouvement de la scène {index} (Claude)", costing.estimate_motion(settings, 1), count=1)
+        plan.add("motion", f"Mouvement de la scène {index + 1} (Claude)", costing.estimate_motion(settings, 1), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         args = ["regenerate", str(run_dir), "motion", "--scene", str(index), "--propose"]
         hint = " ".join((body.hint or "").split())
         if hint:
             args.append(f"--hint={hint}")
-        return _start(args, f"Réécrire le mouvement (scène {index})", run, run_dir)
+        return _start(args, f"Réécrire le mouvement (scène {index + 1})", run, run_dir)
 
     def _running_stage(run: str) -> str | None:
         """The validation stage a task of this run is making, from its command line."""

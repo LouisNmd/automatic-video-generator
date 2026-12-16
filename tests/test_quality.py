@@ -33,7 +33,7 @@ def test_each_check_lands_on_its_stage_with_its_rule() -> None:
         [_issue("hook_question"), _issue("misleading", 2)],
         ["scène 3 : trop vite"],
         "Le clip du hook bouge à peine",
-        ["flash retiré en scène 4 : pas plus de 3 flashs par seconde", "pas de flash en scène 0 : lisible"],
+        ["flash retiré en scène 4 : pas plus de 3 flashs par seconde", "pas de flash en scène 1 : lisible"],
         "la musique « x » n'existe plus",
     )
     by = {(w.stage, w.rule) for w in found}
@@ -70,7 +70,7 @@ def test_the_detail_carries_the_panel_and_a_flash_on_the_first_scene_is_reported
     run = full_run(tmp_path)
     (run / rs.ASSEMBLY).write_text(json.dumps({"flash_scenes": [0]}), encoding="utf-8")
     detail = build_detail(run, Settings())
-    flash = [w for w in detail.quality if w.stage == "assemble" and "scène 0" in w.message]
+    flash = [w for w in detail.quality if w.stage == "assemble" and "scène 1" in w.message]
     assert flash and flash[0].rule == "R1" and flash[0].url == SOURCES_URL
 
 

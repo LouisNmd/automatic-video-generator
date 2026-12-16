@@ -53,9 +53,9 @@ test("ticking the flash proposes the first scene of the turn, and the list chang
   await userEvent.click(await screen.findByLabelText(/Flash\s+blanc/));
   await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2], sfx: null }]));
   const list = await screen.findByLabelText("Scènes avec un flash");
-  expect((within(list).getByLabelText(/Scène 2 : Tout bascule/) as HTMLInputElement).checked).toBe(true);
-  expect((within(list).getByLabelText(/Scène 1 : Il revient/) as HTMLInputElement).checked).toBe(false);
-  await userEvent.click(within(list).getByLabelText(/Scène 1 : Il revient/));
+  expect((within(list).getByLabelText(/Scène 3 : Tout bascule/) as HTMLInputElement).checked).toBe(true);
+  expect((within(list).getByLabelText(/Scène 2 : Il revient/) as HTMLInputElement).checked).toBe(false);
+  await userEvent.click(within(list).getByLabelText(/Scène 2 : Il revient/));
   await waitFor(() => expect(saved[1]).toEqual({ flash_scenes: [2, 1], sfx: null }));
   expect(await screen.findByText(/s'appliquent au prochain « Assembler »/)).toBeTruthy();
 });
@@ -188,8 +188,8 @@ test("whooshes are automatic by default; choosing the cuts ticks the proposal fi
   await userEvent.click(screen.getByLabelText("Choisir les coupes"));
   await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, whoosh_scenes: [1, 2] }]));
   const list = await screen.findByLabelText("Scènes précédées d'un whoosh");
-  expect((within(list).getByLabelText(/Whoosh avant la scène 1 : Il revient/) as HTMLInputElement).checked).toBe(true);
-  expect(within(list).queryByLabelText(/Whoosh avant la scène 0/)).toBeNull();
+  expect((within(list).getByLabelText(/Whoosh avant la scène 2 : Il revient/) as HTMLInputElement).checked).toBe(true);
+  expect(within(list).queryByLabelText(/Whoosh avant la scène 1/)).toBeNull();
   expect(screen.getByText("Un whoosh coché est toujours gardé, même au-delà de 8 bruitages.")).toBeTruthy();
 });
 
@@ -197,9 +197,9 @@ test("ticking and unticking a cut saves the list; the link goes back to automati
   current = { ...current, whoosh_scenes: [1, 2] };
   open();
   const list = await screen.findByLabelText("Scènes précédées d'un whoosh");
-  await userEvent.click(within(list).getByLabelText(/Whoosh avant la scène 2/));
+  await userEvent.click(within(list).getByLabelText(/Whoosh avant la scène 3/));
   await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: [1] }));
-  await userEvent.click(within(await screen.findByLabelText("Scènes précédées d'un whoosh")).getByLabelText(/Whoosh avant la scène 2/));
+  await userEvent.click(within(await screen.findByLabelText("Scènes précédées d'un whoosh")).getByLabelText(/Whoosh avant la scène 3/));
   await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: [1, 2] }));
   await userEvent.click(screen.getByRole("button", { name: "Revenir à l'automatique" }));
   await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: null }));

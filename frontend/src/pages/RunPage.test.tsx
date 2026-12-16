@@ -290,7 +290,7 @@ test("the word count leaves out audio tags, and the mood (setting, palette) is s
   currentDetail = { ...detail, scenes: [{ ...(detail.scenes ?? [])[0], text: "Le roi [sighs] mange [laughs]." }] };
   render(<RunPage id="20261208_roi" />);
   await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  expect(await screen.findByText("Scène 0 · 3 mots")).toBeTruthy();
+  expect(await screen.findByText("Scène 1 · 3 mots")).toBeTruthy();
 
   await userEvent.type(screen.getByLabelText(/Époque et lieu/), "France, 1789");
   await userEvent.selectOptions(screen.getByLabelText("Palette"), "cold");

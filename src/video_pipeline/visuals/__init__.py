@@ -134,7 +134,7 @@ class KeyframeGenerator:
             refs = [_find(output_dir, f"{CAST_DIR}/{c.id}") for c in scene_cast(script, scene)]
             if any(ref is None for ref in refs):
                 missing = [c.id for c, ref in zip(scene_cast(script, scene), refs, strict=True) if ref is None]
-                errors.append(f"scène {i} (image de référence manquante : {', '.join(missing)})")
+                errors.append(f"scène {i + 1} (image de référence manquante : {', '.join(missing)})")
                 events.scene("visuals", i, "failed", error=f"image de référence manquante : {', '.join(missing)}")
                 continue
             ref_paths = [ref for ref in refs if ref is not None]
@@ -146,7 +146,7 @@ class KeyframeGenerator:
             scene_jobs[str(i)] = (prompt, key)
             references[str(i)] = ref_paths
         scene_errors = self._run(output_dir, index.scenes, scene_jobs, lambda name: references[name], "")
-        errors += [f"scène {name} ({error})" for name, error in scene_errors.items()]
+        errors += [f"scène {int(name) + 1} ({error})" for name, error in scene_errors.items()]
 
         # Scenes and characters removed from the script are forgotten.
         for name in [n for n in index.scenes if int(n) >= len(script.scenes)]:
