@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import cv2
 import numpy as np
@@ -34,9 +35,12 @@ from ..layers.models import Marks
 from . import layer as lay
 from .ambience import Snow, chimneys, dust_motes, glow, is_daytime, smoke
 from .curves import clamp01, ease_in, ease_out, smooth
+from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
 from .nature import Water, has_water, water_mask
+from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
 from .table import CANVAS, FRAMINGS, ROW_WIDTH, cover, ground_line, subject_scale
+from .underwater import Underwater, has_underwater
 from .walker import Cycle, PaperWalker, make_walker
 
 __all__ = ["Frame", "RenderRefused", "SceneInputs", "blink", "renderer"]
@@ -150,7 +154,19 @@ class Decor:
         self.snow: list[Snow] = []
         self.chimneys: list[tuple[float, float, float]] = []
         self.dust: Image | None = None
-        self.water = self._water(words)
+        self.water_area: Any = None
+        # Under the water there is no surface, no sky, no tree and no bird: the whole picture ripples instead (#274).
+        self.under = Underwater(self.base.shape[:2], self.base.shape[1] / 1080) if has_underwater(words) else None
+        outdoors = self.under is None
+        self.water = self._water(words) if outdoors else None
+        self.foliage = self._foliage(words) if outdoors else None
+        self.sky = sky_mask(self.base) if outdoors and (has_birds(words) or has_clouds(words)) else None
+        self.birds = (
+            Birds(self.sky, self.base.shape[:2], self.base.shape[1] / 1080)
+            if self.sky is not None and has_birds(words)
+            else None
+        )
+        self.clouds = self._clouds(words)
         if weather and "snow" in words:
             self.snow = [
                 Snow(CANVAS, 70, 2.6, 70, -14, 11, 0.55, 2.0),
@@ -170,8 +186,32 @@ class Decor:
 
     @property
     def moves(self) -> bool:
-        """Whether anything of this decor moves (lit windows, snow, smoke, dust or water)."""
-        return bool(self.glow.box is not None or self.snow or self.chimneys or self.dust is not None or self.water)
+        """Whether anything of this decor moves (lit windows, snow, smoke, dust, water, trees, sky or seabed)."""
+        return bool(
+            self.glow.box is not None
+            or self.snow
+            or self.chimneys
+            or self.dust is not None
+            or self.water
+            or self.foliage
+            or self.birds
+            or self.clouds
+            or self.under
+        )
+
+    def _clouds(self, words: str) -> Clouds | None:
+        """The clouds drawn in the sky of the picture, when the decor is outdoors (#274); none are ever added."""
+        if self.sky is None or not has_clouds(words):
+            return None
+        found = cloud_mask(self.base, self.sky)
+        return None if found is None else Clouds(self.base, self.sky, found, self.base.shape[1] / 1080)
+
+    def _foliage(self, words: str) -> Foliage | None:
+        """The trees, bushes and grass of the picture, when the description names vegetation (#274)."""
+        if not has_foliage(words):
+            return None
+        mask = foliage_mask(self.base, self.water_area)
+        return None if mask is None else Foliage(mask, self.base.shape[1] / 1080)
 
     def _water(self, words: str) -> Water | None:
         """The sea, lake or river of the picture, when the description names water and the picture shows it (#273)."""
@@ -180,13 +220,22 @@ class Decor:
         mask = water_mask(self.base)
         if mask is None:
             return None
+        self.water_area = mask
         light = (225, 240, 255) if is_daytime(words) else (190, 225, 255)  # BGR: white by day, warm cream at dusk
         return Water(mask, light, self.base.shape[1] / 1080)
 
     def frame(self, t: float) -> Image:
         out = self.glow(t)
+        if self.under is not None:
+            self.under.apply(out, t)
+        if self.clouds is not None:
+            self.clouds.apply(out, t)
         if self.water is not None:
             self.water.apply(out, t)
+        if self.foliage is not None:
+            self.foliage.apply(out, t)
+        if self.birds is not None:
+            self.birds.draw(out, t)
         for s in self.snow:
             s.draw(out, t)
         for n, (x, y, w) in enumerate(self.chimneys):
