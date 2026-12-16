@@ -214,6 +214,23 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
     }
   };
 
+  const replaceStill = async () => {
+    const ok = await askText(
+      `Utiliser l'image composée pour la scène ${number} ?`,
+      "Votre image est déplacée dans visuals/_remplacées/ (rien n'est supprimé) et remplacée par l'image composée à partir des calques. Gratuit.",
+      "Utiliser l'image composée",
+    );
+    if (!ok) return;
+    onError(null);
+    try {
+      const done = await api<Result>(`${url}/use-composed`, json("POST", { confirmed: true }));
+      setView(complete(done.view));
+      reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const fileUrl = (layer: Layer) => (layer.file ? runFileUrl(run, layer.file, layer.version ?? undefined) : null);
   const layerById = (id: string) => view.layers.find((l) => l.id === id);
   const pending = view.to_check.filter(([id]) => view.layers.some((l) => l.id === id && l.scenes.includes(index)));
@@ -289,6 +306,17 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
               </button>
             ) : null}
           </div>
+          {view.still_kept ? (
+            <div className="small" role="status">
+              <p>
+                Image déposée à la main : conservée. La vidéo animera les calques ; pour voir votre image dans la vidéo,
+                choisissez le mode « Image fixe ». <span className="muted">({view.still_kept})</span>
+              </p>
+              <button className="small" disabled={busy} onClick={() => void replaceStill()}>
+                Utiliser l'image composée
+              </button>
+            </div>
+          ) : null}
           {notDrawn ? (
             <div className="warn small" role="status">
               <p>

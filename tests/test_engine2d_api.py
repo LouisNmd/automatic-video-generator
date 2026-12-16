@@ -548,3 +548,59 @@ def test_a_validated_image_is_announced_as_to_revalidate(
     summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
     assert 1 in summary["scenes_to_draw"]
     assert any("Scène 1 : image déjà validée" in n for n in summary["notes"])
+
+
+# --------------------------------------------------------------------------- a still kept by hand (#218)
+
+
+def _dropped_run(workdir: Path) -> Path:
+    """A fully drawn run whose scene 4 (index 3) got an image dropped by hand before the drawings."""
+    run = _drawn_run(workdir, draw=False)
+    visuals = run / "visuals"
+    analysis.save_png(visuals / "scene_03.png", d.decor(5))
+    gen, ai = make()
+    ai.model = LayerGenerator(Settings()).ai.model
+    gen.generate(make_script(), visuals, None, False)
+    return run
+
+
+def test_a_scene_with_an_image_dropped_by_hand_says_so_and_still_animates(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _dropped_run(workdir)
+    view = http.get(_url(run, 3)).json()
+    assert view["drawn"] is True and "déposée à la main" in view["still_kept"]
+    assert http.get(_url(run, 0)).json()["still_kept"] is None
+    assert is_2d(run, 3, False), "the video animates from the layers"
+    assert http.put(_url(run, 3), json={"mode": "still"}).status_code == 200
+    assert not is_2d(run, 3, False), "« Image fixe » shows the dropped image"
+
+
+def test_using_the_composed_image_needs_a_confirmation_and_moves_the_file_aside(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _dropped_run(workdir)
+    visuals = run / "visuals"
+    mine = (visuals / "scene_03.png").read_bytes()
+    others = {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in range(7) if i != 3}
+    refused = http.post(f"{_url(run, 3)}/use-composed", json={})
+    assert refused.status_code == 409 and (visuals / "scene_03.png").read_bytes() == mine
+    done = http.post(f"{_url(run, 3)}/use-composed", json={"confirmed": True})
+    assert done.status_code == 200 and done.json()["view"]["still_kept"] is None
+    assert (visuals / "_remplacées" / "scene_03.png").read_bytes() == mine
+    assert (visuals / "scene_03.png").read_bytes() != mine
+    from video_pipeline.visuals import KeyframeGenerator
+
+    assert KeyframeGenerator.load_index(visuals).scenes["3"].kind == "composed"
+    assert {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in others} == others
+
+
+def test_using_the_composed_image_of_an_undrawn_scene_is_refused_in_french(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    answer = http.post(f"{_url(run, 3)}/use-composed", json={"confirmed": True})
+    assert answer.status_code == 422 and "calques" in answer.json()["detail"]

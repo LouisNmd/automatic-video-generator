@@ -1049,6 +1049,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Composed
+         * @description Replace the image kept by hand with the composed one. Free, but the user's file is moved: it needs
+         *     ``confirmed``. The old file goes to ``visuals/_remplacées/``, never deleted.
+         */
+        post: operations["use_composed_api_runs__run__scenes__index__engine2d_use_composed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/factcheck-fix": {
         parameters: {
             query?: never;
@@ -2464,6 +2485,8 @@ export interface components {
              * @default false
              */
             recipe_manual: boolean;
+            /** Still Kept */
+            still_kept?: string | null;
             /**
              * Threshold
              * @default 0.4
@@ -4518,6 +4541,14 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** UseComposed */
+        UseComposed: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -6540,6 +6571,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EngineChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_composed_api_runs__run__scenes__index__engine2d_use_composed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseComposed"];
             };
         };
         responses: {

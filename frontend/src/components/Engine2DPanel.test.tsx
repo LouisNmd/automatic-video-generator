@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmProvider } from "./Confirm";
 import { Engine2DPanel, MarkBoard, sceneList } from "./Engine2DPanel";
@@ -208,5 +208,29 @@ describe("a 2D scene whose drawings are not made", () => {
     panel();
     expect(await screen.findByText(/reste une image fixe/)).toBeTruthy();
     expect(screen.queryByText(/ne sont pas dessinés/)).toBeNull();
+  });
+});
+
+describe("a scene whose image was dropped by hand (#218)", () => {
+  it("says the image is kept, that the video animates the layers, and replaces it only after a confirmation", async () => {
+    view = { ...view, still_kept: "image déposée à la main : aucune entrée dans l'index des images" };
+    panel();
+    expect(await screen.findByText(/Image déposée à la main : conservée/)).toBeTruthy();
+    expect(screen.getByText(/animera les calques/)).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Utiliser l'image composée" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getByText(/visuals\/_remplacées\//)).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(0);
+    view = { ...view, still_kept: null };
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Utiliser l'image composée" }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/engine2d/use-composed") && c.body.confirmed === true)).toBe(true));
+  });
+
+  it("shows nothing when the still is the composed one", async () => {
+    view = { ...view, still_kept: null };
+    panel();
+    await screen.findByText(/gros plan/);
+    expect(screen.queryByText(/Image déposée à la main/)).toBeNull();
   });
 });

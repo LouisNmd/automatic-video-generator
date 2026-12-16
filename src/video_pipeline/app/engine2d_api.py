@@ -136,6 +136,13 @@ class Engine2DView(BaseModel):
     #: Drawings of the current plan type still to make (paid) and what they would cost at most.
     missing_drawings: int = 0
     draw_usd: float = 0.0
+    #: Set when the scene animates from its layers but the still image is another one (dropped by hand, #218):
+    #: the reason, in French. The button « Utiliser l'image composée » is offered then.
+    still_kept: str | None = None
+
+
+class UseComposed(BaseModel):
+    confirmed: bool = False
 
 
 class EngineChoice(BaseModel):
@@ -331,6 +338,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         drawn=drawn,
         missing_drawings=mine.new_drawings if mine else 0,
         draw_usd=mine.usd_high if mine else 0.0,
+        still_kept=generator.still_kept(visuals, index) if scene_layers is not None and drawn else None,
     )
 
 
@@ -474,6 +482,30 @@ def register(
     def engine_view(run: str, index: int) -> Engine2DView:
         run_dir = run_path(run)
         return build_view(run_dir, _settings_of(run_dir), index)
+
+    @app.post("/api/runs/{run}/scenes/{index}/engine2d/use-composed", response_model=EngineResult)
+    def use_composed(run: str, index: int, body: UseComposed) -> Any:
+        """Replace the image kept by hand with the composed one. Free, but the user's file is moved: it needs
+        ``confirmed``. The old file goes to ``visuals/_remplacées/``, never deleted."""
+        run_dir = editable(run)
+        cfg = _settings_of(run_dir)
+        raw, script = _script(run_dir)
+        if not 0 <= index < len(script.scenes):
+            raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {len(script.scenes)}).")
+        if not body.confirmed:
+            raise HTTPException(
+                409,
+                f"Confirmation nécessaire : l'image de la scène {index + 1} sera déplacée dans "
+                f"visuals/{LayerGenerator.REPLACED_DIR}/ (rien n'est supprimé).",
+            )
+        try:
+            with run_lock(run_dir, "engine2d"):
+                LayerGenerator(cfg).use_composed(raw, run_dir / rs.VISUALS_DIR, index)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return EngineResult(view=build_view(run_dir, cfg, index), job=None)
 
     @app.put("/api/runs/{run}/scenes/{index}/engine2d", response_model=EngineResult)
     def engine_set(run: str, index: int, body: EngineChoice) -> Any:
