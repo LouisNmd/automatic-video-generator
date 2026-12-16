@@ -205,6 +205,7 @@ def test_each_recipe_asks_for_the_drawings_of_the_table(run: tuple[Path, Path]) 
 # --------------------------------------------------------------------------- generation, cost, reuse
 
 
+@pytest.mark.slow
 def test_everything_is_drawn_once_paid_once_and_nothing_is_paid_again_on_a_rerun(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     gen, ai = make()
@@ -224,6 +225,7 @@ def test_everything_is_drawn_once_paid_once_and_nothing_is_paid_again_on_a_rerun
     assert again.plan(make_script(), visuals).new == []
 
 
+@pytest.mark.slow
 def test_pairs_take_the_first_drawing_as_reference_and_ask_for_one_single_change(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, ai = make()
@@ -242,6 +244,7 @@ def test_pairs_take_the_first_drawing_as_reference_and_ask_for_one_single_change
     assert (visuals / "cast" / "edward.png") in next(c for c in ai.calls if c[0] == "face")[2]
 
 
+@pytest.mark.slow
 def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, _ = make()
@@ -260,6 +263,7 @@ def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run
     assert not list(layers.glob("*.try*.png")), "no temporary drawing is left"
 
 
+@pytest.mark.slow
 def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     gen, _ = make()
@@ -294,6 +298,7 @@ def _logs() -> tuple[list[str], int]:
     return lines, logger.add(lines.append, level="INFO", format="{message}")
 
 
+@pytest.mark.slow
 def test_a_scene_image_dropped_by_hand_wins_over_the_composed_one(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     analysis.save_png(visuals / "scene_03.png", d.decor(5))
@@ -308,6 +313,7 @@ def test_a_scene_image_dropped_by_hand_wins_over_the_composed_one(run: tuple[Pat
     assert 3 in _playable(run_dir) and _playable(run_dir) == list(range(7))
 
 
+@pytest.mark.slow
 def test_a_generated_image_with_the_hash_it_was_recorded_with_is_replaced_and_the_scene_is_playable(
     run: tuple[Path, Path],
 ) -> None:
@@ -325,6 +331,7 @@ def test_a_generated_image_with_the_hash_it_was_recorded_with_is_replaced_and_th
     assert 3 in _playable(run_dir)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("case", ["no entry", "different hash", "manual"])
 def test_a_still_kept_for_any_reason_keeps_the_scene_playable_and_says_it_once(
     run: tuple[Path, Path], case: str
@@ -357,6 +364,7 @@ def test_a_still_kept_for_any_reason_keeps_the_scene_playable_and_says_it_once(
     assert len(kept) == 1 and kept[0].startswith("scène 1 :") and "déposée à la main" in kept[0]
 
 
+@pytest.mark.slow
 def test_using_the_composed_image_moves_the_users_file_aside_and_changes_nothing_else(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     analysis.save_png(visuals / "scene_03.png", d.decor(5))
@@ -383,6 +391,7 @@ def test_using_the_composed_image_is_refused_while_a_drawing_is_missing(run: tup
 # --------------------------------------------------------------------------- the second try
 
 
+@pytest.mark.slow
 def test_a_refused_drawing_is_asked_again_once_with_the_reason_and_both_calls_are_paid(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     gen, ai = make(bad={"standing": 1})
@@ -397,6 +406,7 @@ def test_a_refused_drawing_is_asked_again_once_with_the_reason_and_both_calls_ar
     assert gen.load_index(visuals).layers["standing:elizabeth"].refusals == []
 
 
+@pytest.mark.slow
 def test_a_second_refusal_stops_there_shows_the_drawing_and_is_not_paid_again(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     gen, ai = make(bad={"walker": 9})
@@ -420,6 +430,7 @@ def test_a_second_refusal_stops_there_shows_the_drawing_and_is_not_paid_again(ru
     assert ai3.kinds().count("walker") == 2
 
 
+@pytest.mark.slow
 def test_a_refused_first_drawing_of_a_pair_blocks_the_second(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, ai = make(bad={"face": 9})
@@ -430,6 +441,7 @@ def test_a_refused_first_drawing_of_a_pair_blocks_the_second(run: tuple[Path, Pa
     assert not (visuals / "scene_00.png").exists(), "a scene with a refused drawing has no composed image"
 
 
+@pytest.mark.slow
 def test_a_walker_that_cannot_be_separated_becomes_a_paper_cutout_without_a_second_try(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, ai = make()
@@ -456,6 +468,7 @@ def test_a_walker_that_cannot_be_separated_becomes_a_paper_cutout_without_a_seco
 # --------------------------------------------------------------------------- drawings dropped by hand
 
 
+@pytest.mark.slow
 def test_a_drawing_dropped_by_the_user_wins_and_its_marks_are_computed(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     layers = visuals / LAYERS_DIR
@@ -477,6 +490,7 @@ def test_a_drawing_dropped_by_the_user_wins_and_its_marks_are_computed(run: tupl
     assert moved is not None and moved.points["crotch"].x < found.points["crotch"].x
 
 
+@pytest.mark.slow
 def test_a_drawing_dropped_in_the_middle_of_a_pair_is_the_reference_of_the_second(run: tuple[Path, Path]) -> None:
     _, visuals = run
     layers = visuals / LAYERS_DIR
@@ -503,6 +517,7 @@ def test_old_runs_are_left_alone(run: tuple[Path, Path]) -> None:
     assert gen.plan(script, visuals).new == []
 
 
+@pytest.mark.slow
 def test_a_scene_that_needs_a_character_and_has_none_cannot_be_played_and_the_others_go_on(
     run: tuple[Path, Path],
 ) -> None:
@@ -515,6 +530,7 @@ def test_a_scene_that_needs_a_character_and_has_none_cannot_be_played_and_the_ot
     assert "walker:baldwin" not in gen.load_index(visuals).layers and len(report.drawn) == 13
 
 
+@pytest.mark.slow
 def test_a_missing_character_reference_fails_that_drawing_in_french_and_keeps_the_rest(run: tuple[Path, Path]) -> None:
     _, visuals = run
     (visuals / "cast" / "baldwin.png").unlink()
@@ -685,6 +701,7 @@ def test_a_silhouette_without_ears_gives_no_confidence() -> None:
     assert found.flags["ears"] is False and found.confidence == 0.0
 
 
+@pytest.mark.slow
 def test_the_object_its_target_and_its_tilt_come_from_the_differences() -> None:
     found = marks.gesture_marks(d.hand(True), d.hand(False), d.decor(), d.decor_with((230, 760, 330, 820)))
     assert found.flags["object"] and found.flags["target"] and found.flags["thumb"]
@@ -721,6 +738,7 @@ def test_a_clicked_mark_is_never_recomputed_and_a_weak_mark_asks_for_a_click() -
     assert weak.untrusted() == ["a"]
 
 
+@pytest.mark.slow
 def test_a_click_survives_a_new_calculation_in_the_run(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, _ = make()
@@ -763,6 +781,7 @@ def test_the_prompts_carry_the_fixed_texts_of_the_project() -> None:
     assert "refused for this reason: no green" in layer_prompts.with_reason("P", ["no green"])
 
 
+@pytest.mark.slow
 def test_every_recipe_composes_an_image_of_the_video_size() -> None:
     drawings: dict[str, Any] = {
         "decor": d.decor(),
@@ -875,6 +894,7 @@ def test_a_rerun_after_the_breaker_does_not_pay_again_what_was_done_or_refused(r
     assert before == 8
 
 
+@pytest.mark.slow
 def test_the_report_names_the_scenes_to_take_up_again_and_the_progress_is_sent(run: tuple[Path, Path]) -> None:
     from video_pipeline import events
 

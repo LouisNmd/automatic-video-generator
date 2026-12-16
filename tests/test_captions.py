@@ -119,6 +119,7 @@ def test_assembling_rebuilds_captions_from_the_script_and_the_timeline(tmp_path:
     assert "\r" not in (run / rs.CAPTIONS).read_text(encoding="utf-8")
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_libass_still_shows_the_words_after_a_key_word(tmp_path: Path) -> None:
     """Rendered for real: the key word being spoken must not hide the other words of its group.

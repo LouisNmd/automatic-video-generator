@@ -187,7 +187,7 @@ def test_running_the_animation_asks_for_the_cost_then_starts_with_the_chosen_mod
     assert started.status_code == 200, started.text
     assert started.json()["command"][:2] == ["animate", str(run)]
     assert "wan-3.0" in started.json()["command"]
-    ctx.jobs.wait(started.json()["id"], timeout=20)
+    assert ctx.jobs.wait(started.json()["id"], timeout=20).status == "done"
 
 
 def test_the_clips_stage_state_follows_the_selection(tmp_path: Path) -> None:
@@ -201,6 +201,7 @@ def test_the_clips_stage_state_follows_the_selection(tmp_path: Path) -> None:
     assert {s.stage: s for s in stage_states(run, settings)}["clips"].status in ("to_validate", "locked")
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_video_is_assembled_with_no_clip_at_all(tmp_path: Path) -> None:
     from video_pipeline.assembler import Assembler

@@ -212,6 +212,7 @@ def test_missing_numpy_or_opencv_gives_a_clear_french_message(monkeypatch: pytes
     assert "INDISPONIBLE" in diagnostic.report_lines(Settings())[0]
 
 
+@pytest.mark.slow
 def test_the_rest_of_the_program_never_loads_numpy_or_opencv() -> None:
     code = (
         "import sys, video_pipeline.main, video_pipeline.check, video_pipeline.motion2d; "

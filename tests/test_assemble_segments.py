@@ -80,6 +80,7 @@ def _psnr(a: Path, b: Path) -> float:
     return float("inf") if match.group(1) == "inf" else float(match.group(1))
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_two_assemblies_have_the_same_frames_duration_cuts_and_audio(tmp_path: Path) -> None:
     run, settings = _full_run(tmp_path)
@@ -115,6 +116,7 @@ def test_the_two_assemblies_have_the_same_frames_duration_cuts_and_audio(tmp_pat
     assert psnr > 28, f"the videos differ too much: {psnr:.1f} dB"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_equivalence_holds_without_effects_and_without_a_clip(tmp_path: Path) -> None:
     run, settings = _full_run(tmp_path, with_clip=False)
@@ -149,6 +151,7 @@ class _Calls:
         monkeypatch.setattr("video_pipeline.scene_render.subprocess.run", counting)
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_new_music_only_mixes_the_audio_and_a_new_scene_redoes_one_segment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -179,6 +182,7 @@ def test_switching_the_setting_does_not_change_the_edit_fingerprint(tmp_path: Pa
     assert _edit_choices(tmp_path, settings) == on
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_run_keeps_only_relative_paths_and_the_segments_stay_in_their_folder(tmp_path: Path) -> None:
     run, settings = _full_run(tmp_path)

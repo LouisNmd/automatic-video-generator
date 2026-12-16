@@ -30,6 +30,7 @@ def test_command_bounds_every_image_and_does_not_halve_the_voice(tmp_path: Path)
     assert "setsar=1" in graph
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_render_shows_each_scene_image(tmp_path: Path) -> None:
     red = make_color_image(tmp_path / "red.png", "red")
