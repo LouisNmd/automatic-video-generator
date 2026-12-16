@@ -359,6 +359,8 @@ export function Engine2DPanel({
   const nextLayer = next ? layerById(next[0]) : undefined;
   const mine = view.layers.filter((l) => l.scenes.includes(index));
   const notDrawn = view.mode === "2d" && !view.drawn;
+  // Refused drawings are shown right here, not only in the folded list: keeping one is the usual way out (#257).
+  const refused = mine.filter((l) => l.status === "refused" && l.file);
   /** The marks open large in place of the image when a host is given (#233), else right here. */
   const inHost = (node: React.ReactNode) => (marksHost ? createPortal(node, marksHost) : node);
   const cost = (n: number, usd: number) => (n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "");
@@ -458,6 +460,33 @@ export function Engine2DPanel({
                   ? " Un dessin a été refusé : gardez-le s'il est bon (gratuit), sinon redessinez-le ou déposez votre image ci-dessous."
                   : ""}
               </p>
+              {refused.length ? (
+                <ul className="layers" aria-label="Dessins refusés">
+                  {refused.map((l) => (
+                    <li key={l.id} aria-label={`Dessin refusé ${l.id}`}>
+                      {fileUrl(l) ? (
+                        <a href={fileUrl(l) ?? ""} target="_blank" rel="noreferrer">
+                          <img src={fileUrl(l) ?? ""} alt={`Calque refusé ${l.id}`} style={{ maxWidth: "8rem" }} />
+                        </a>
+                      ) : null}
+                      <span className="small">
+                        {l.id} : {l.reasons.join(" ; ") || "refusé"}
+                      </span>{" "}
+                      <button className="small" disabled={busy} onClick={() => void keep(l)}>
+                        Garder ce dessin quand même
+                      </button>{" "}
+                      <button className="small" disabled={busy} onClick={() => void redraw(l)}>
+                        Redessiner {l.id}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {refused.length ? (
+                <button className="small" disabled={busy} onClick={() => void recheck()}>
+                  Revérifier les dessins refusés (gratuit)
+                </button>
+              ) : null}
               {view.missing_drawings > 0 ? (
                 <button className="small primary" disabled={busy} onClick={() => void draw()}>
                   Dessiner les calques ({view.missing_drawings} dessin{view.missing_drawings > 1 ? "s" : ""}, ≈{" "}
@@ -505,7 +534,7 @@ export function Engine2DPanel({
           <details>
             <summary className="small">Pourquoi ce plan et dessins de la scène ({mine.length})</summary>
             {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
-            {mine.some((l) => l.status === "refused") ? (
+            {mine.some((l) => l.status === "refused") && !(notDrawn && refused.length) ? (
               <p className="small">
                 <button className="small" disabled={busy} onClick={() => void recheck()}>
                   Revérifier les dessins refusés (gratuit)

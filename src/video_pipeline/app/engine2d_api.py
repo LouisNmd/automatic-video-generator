@@ -246,6 +246,21 @@ def _partner(layer_id: str, entries: dict[str, LayerEntry]) -> str | None:
     return other if other in entries else None
 
 
+def _unusable(layer_id: str, entries: dict[str, LayerEntry]) -> bool:
+    return layer_id not in entries or entries[layer_id].refused
+
+
+def _missing_view(layer_id: str, kind: str, base: str | None, scene: int) -> LayerView:
+    """A drawing not made yet: « à dessiner », or waiting for the drawing it is made from (refused or not made)."""
+    return LayerView(
+        id=layer_id,
+        kind=kind,
+        status="missing",
+        reasons=[f"en attente de son dessin de base ({base})"] if base else [],
+        scenes=[scene],
+    )
+
+
 def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) -> LayerView:
     entry = entries[layer_id]
     file, version = _urls(run_dir, entry)
@@ -304,9 +319,26 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     current = LayerGenerator.recipes(script, visuals)[index]
     layers_index = LayerGenerator.load_index(visuals)
     scene_layers = layers_index.scenes.get(str(index))
-    ids = scene_layers.layers if scene_layers else []
     entries = layers_index.layers
-    views = [_layer_view(run_dir, i, entries) for i in ids if i in entries]
+    if scene_layers is not None and scene_layers.recipe == current:
+        ids = scene_layers.layers
+        missing: dict[str, tuple[str, str | None]] = {}
+    else:
+        # A scene is registered only once all its drawings are accepted (#218): until then, its drawings come from
+        # the specs of its plan type, so that a refused one can be seen, kept or redrawn from this panel.
+        specs, _, _ = generator.specs(raw, {index}, visuals, {index: current} if current else None)
+        ids = [spec.id for spec in specs]
+        missing = {
+            spec.id: (str(spec.kind), spec.base if spec.base and _unusable(spec.base, entries) else None)
+            for spec in specs
+            if spec.id not in entries
+        }
+    views = [
+        _layer_view(run_dir, i, entries)
+        if i in entries
+        else _missing_view(i, *missing.get(i, (i.split(":")[0], None)), index)
+        for i in ids
+    ]
     shared = {v.id: [s for s in v.scenes if s != index] for v in views}
     for v in views:
         v.reused_in = shared[v.id]
