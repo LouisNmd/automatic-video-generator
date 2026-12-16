@@ -8,6 +8,7 @@ from typing import Any
 
 from loguru import logger
 
+from . import events
 from . import run_state as rs
 from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
@@ -49,6 +50,13 @@ class ScriptGenerator:
         script: Script | None = None
 
         for attempt in range(1, self.attempts + 1):
+            events.progress(
+                "script",
+                "Écriture du script"
+                if attempt == 1
+                else f"Nouvel essai ({attempt}/{self.attempts}) : règles à respecter",
+                phase="writing",
+            )
             prompt = user
             if problems:
                 prompt += "\n\nTa version précédente ne respectait pas ces règles, corrige-les :\n- " + "\n- ".join(
@@ -89,14 +97,17 @@ class ScriptGenerator:
             review_path.unlink(missing_ok=True)  # a reading of a previous script says nothing about this one
             return script
         try:
+            events.progress("script", "Relecture comme un spectateur qui ne sait rien", phase="review")
             record = self.reviewer.record(self._dump(script), run_dir)
             if self.settings.review.auto_rewrite and record.has_findings:
+                events.progress("script", "Réécriture ciblée des points flous", phase="rewriting")
                 logger.info("La relecture signale des points flous : une réécriture ciblée, une seule fois")
                 rewritten = self._rewrite(script, record.review, system, user)
                 if rewritten is not None and len(validate_script(rewritten, settings, require_motion=True)) <= len(
                     problems
                 ):
                     script = rewritten
+                    events.progress("script", "Seconde relecture", phase="review")
                     self.reviewer.record(self._dump(script), run_dir, rewritten=True)
                 else:
                     logger.warning("La réécriture ciblée est refusée (règles non respectées) : script d'origine gardé")

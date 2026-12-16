@@ -16,6 +16,7 @@ import { formatUsd } from "../format";
 import { CAMERA_LABELS } from "../labels";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
+import { ImageLoading } from "./Loading";
 import { AssemblyEffects } from "./AssemblyEffects";
 import { Engine2DPanel } from "./Engine2DPanel";
 
@@ -125,12 +126,14 @@ interface BoardProps {
   onError: (message: string | null) => void;
   /** The catalogue is read again (after the default model changed). */
   onModels: () => void;
+  /** Scenes whose key frame is being drawn right now (from the task's events): their image area shows it (#229). */
+  drawing?: number[];
   /** A scene to open and show (a click in the summary of a drawing task); ``seq`` makes a repeated click count. */
   focusScene?: { index: number; seq: number } | null;
 }
 
 /** One screen for every scene: its text, its three parts (image, animation, montage) to validate one by one. */
-export function SceneBoard({ detail, busy, models, onJob, reload, onError, onModels, focusScene }: BoardProps) {
+export function SceneBoard({ detail, busy, models, onJob, reload, onError, onModels, focusScene, drawing = [] }: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const scenes = detail.scenes ?? [];
@@ -351,6 +354,7 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
             run={run}
             scene={scene}
             busy={busy}
+            drawing={drawing.includes(scene.index)}
             models={models}
             assembly={assembly}
             open={!!open[scene.index]}
@@ -397,6 +401,7 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
 }
 
 interface CardProps {
+  drawing: boolean;
   run: string;
   scene: SceneView;
   busy: boolean;
@@ -430,7 +435,7 @@ function useDraft(key: string, initial: string): [string, (value: string) => voi
   return [value, set];
 }
 
-function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, reload, onError, task, onJob, onSelect }: CardProps) {
+function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, onToggle, reload, onError, task, onJob, onSelect }: CardProps) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const i = scene.index;
   const number = i + 1;
@@ -619,7 +624,17 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
             "image",
             <>
               <ImageDrop url={`${base}/images/scene/${i}`} disabled={busy} onDone={reload}>
-                {scene.image ? <img src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number}`} /> : <span className="thumb-empty">Image manquante</span>}
+                {drawing ? (
+                  <>
+                    {/* The old image stays, dimmed, until the new one arrives (never an empty area). */}
+                    {scene.image ? <img className="dimmed" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number} (en cours de dessin)`} /> : <ImageLoading label="Dessin en cours" />}
+                    {scene.image ? <span className="small muted">Dessin en cours…</span> : null}
+                  </>
+                ) : scene.image ? (
+                  <img src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number}`} />
+                ) : (
+                  <span className="thumb-empty">Image manquante</span>
+                )}
               </ImageDrop>
               <label className="small">
                 Prompt de l'image{" "}

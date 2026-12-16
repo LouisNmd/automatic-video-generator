@@ -25,9 +25,11 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
     <article className="run-page">
       <RunHeader r={r} />
       <StageBar r={r} />
+      <div className="job-slot">
       {r.jobId ? (
         <JobPanel
           key={r.jobId}
+          onInfo={r.setJobInfo}
           jobId={r.jobId}
           onOpenScene={(index) => r.setFocusScene({ index, seq: Date.now() })}
           onEnd={(finished) => {
@@ -48,6 +50,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
           }
         />
       ) : null}
+      </div>
       <AssembleStage r={r} />
       <FactcheckStage r={r} />
       <HookStage r={r} />

@@ -1,13 +1,33 @@
 import { FactcheckPanel } from "../../components/FactcheckPanel";
+import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
 
 /** « Vérification » (stage `factcheck`): the verdicts and the small editor of a contested scene. */
 export function FactcheckStage({ r }: { r: RunCtx }) {
   const { detail } = r;
   const check = detail.factcheck;
-  if (!check || !r.shows("factcheck")) return null;
+  const working = r.working("factcheck");
+  if ((!check && !working) || !r.shows("factcheck")) return null;
   return (
-    <section className="card">
+    <section className="card loading-zone" aria-busy={working}>
+      {working ? (
+        <div className="stage-loading">
+          <h3>Vérification des faits</h3>
+          <PhaseList
+            phases={[
+              { id: "search", label: "Recherche des sources" },
+              { id: "report", label: "Verdicts" },
+            ]}
+            current={r.jobInfo?.phase}
+          />
+          <Skeleton lines={4} />
+          <p className="small muted">
+            Vérification en cours <Elapsed startedAt={r.jobInfo?.startedAt} active />
+          </p>
+        </div>
+      ) : null}
+      {check ? (
+        <>
       <h3>
         Vérification des faits{" "}
         {check.false_count ? <span className="pill pill-error">{check.false_count} fausse(s)</span> : null}
@@ -16,7 +36,7 @@ export function FactcheckStage({ r }: { r: RunCtx }) {
       {check.accepted_by_user && check.false_count ? (
         <p className="small warn">Affirmations fausses maintenues par vous (--accept-factcheck).</p>
       ) : null}
-      {check.outdated ? <p className="small muted">Le script a changé depuis : la vérification sera refaite au prochain « Reprendre ».</p> : null}
+      {check.outdated ? <p className="small muted">Le script a changé depuis : la vérification est à refaire (« Relancer »).</p> : null}
       <FactcheckPanel
         run={detail.id}
         detail={detail}
@@ -25,6 +45,8 @@ export function FactcheckStage({ r }: { r: RunCtx }) {
         saved={r.onFactcheckFixed}
         recheck={() => void r.runStage("factcheck")}
       />
+        </>
+      ) : null}
     </section>
   );
 }

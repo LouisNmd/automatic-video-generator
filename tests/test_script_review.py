@@ -515,3 +515,50 @@ def test_a_misleading_title_is_a_finding_like_the_others() -> None:
     result = ScriptReviewer(Settings(), SpyLLM(review)).review(_generated())  # type: ignore[arg-type]
     assert [i.kind for i in result.issues] == ["misleading"] and result.clear is False
     assert KIND_LABELS["misleading"] == "titre ou accroche trompeur"
+
+
+# ------------------------------------------------------------------ phases of the writing (#229)
+
+
+def _phases(tmp_path: Path, llm: WritingLLM, settings: Settings | None = None) -> list[str]:
+    from video_pipeline import events
+
+    seen: list[str] = []
+    with events.listening(lambda e: seen.append(str(e["phase"])) if e["type"] == "progress" and "phase" in e else None):
+        _generate(tmp_path, llm, settings)
+    return seen
+
+
+def test_phases_of_a_clear_script_are_writing_then_review(tmp_path: Path) -> None:
+    assert _phases(tmp_path, WritingLLM([_script()], [CLEAR])) == ["writing", "review"]
+
+
+def test_phases_with_a_targeted_rewrite_add_rewriting_and_a_second_review(tmp_path: Path) -> None:
+    llm = WritingLLM([_script(), _script()], [UNCLEAR, CLEAR])
+    assert _phases(tmp_path, llm) == ["writing", "review", "rewriting", "review"]
+
+
+def test_phases_after_a_refused_script_start_a_new_writing_with_its_attempt_number(tmp_path: Path) -> None:
+    from video_pipeline import events
+
+    broken = Script.model_validate({**_generated(), "scenes": _generated()["scenes"][:2]})
+    details: list[tuple[str, str]] = []
+    with events.listening(lambda e: details.append((e["phase"], e["detail"])) if "phase" in e else None):
+        _generate(tmp_path, WritingLLM([broken, _script()], [CLEAR]))
+    assert [p for p, _ in details][:3] == ["writing", "writing", "review"]
+    assert "2/3" in details[1][1]
+
+
+def test_without_a_listener_nothing_is_emitted_and_the_result_is_the_same(tmp_path: Path) -> None:
+    data = _generate(tmp_path, WritingLLM([_script()], [CLEAR]))
+    assert data["scenes"], "the script is written exactly as before"
+
+
+def test_a_progress_event_without_phase_has_no_phase_key() -> None:
+    from video_pipeline import events
+
+    seen: list[dict[str, Any]] = []
+    with events.listening(seen.append):
+        events.progress("voice", "Prise en cours")
+        events.progress("script", "Écriture", phase="writing")
+    assert "phase" not in seen[0] and seen[1]["phase"] == "writing"

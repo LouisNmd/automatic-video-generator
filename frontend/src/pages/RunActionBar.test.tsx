@@ -130,6 +130,8 @@ const make = (
   }) as unknown as RunDetail;
 
 let current: RunDetail;
+/** The task of the run being followed, if any (« en cours » by default, with its events so far). */
+let runningJob: Record<string, unknown> | null = null;
 let calls: {
   path: string;
   method: string;
@@ -147,8 +149,15 @@ function fake() {
         init?.body && typeof init.body === "string"
           ? (JSON.parse(init.body) as Record<string, unknown>)
           : null;
-      if (path.startsWith("/api/jobs") && method === "GET")
-        return new Response("[]");
+      if (path.startsWith("/api/jobs") && method === "GET") {
+        if (path === "/api/jobs/j1")
+          return new Response(
+            JSON.stringify(
+              runningJob ?? { id: "j1", label: "Tâche", status: "running", started_at: null, command: [], events: [] },
+            ),
+          );
+        return new Response(JSON.stringify(runningJob ? [runningJob] : []));
+      }
       if (path === "/api/clips/models")
         return new Response(JSON.stringify(models));
       if (path === "/api/costs")
@@ -254,6 +263,7 @@ const bar = async () =>
 
 afterEach(cleanup);
 beforeEach(() => {
+  runningJob = null;
   window.localStorage.clear();
   window.location.hash = "";
 });
@@ -572,5 +582,99 @@ describe("alertes de la page (#228)", () => {
     show("voice");
     const region = await bar();
     expect((region.getByRole("button", { name: "Valider et continuer" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+
+describe("chargement à l'endroit où le résultat arrive (#229)", () => {
+  const job = (events: unknown[]) => ({
+    id: "j1", label: "Écrire le script", status: "running", started_at: new Date(Date.now() - 20_000).toISOString(),
+    command: [], run: "r1", events,
+  });
+
+  it("script : les phases, des lignes grises, la zone occupée, et la consigne de rester dans l'application", async () => {
+    current = make(stagesAt("script", "running"), []);
+    runningJob = job([
+      { type: "step", step: "script", status: "started" },
+      { type: "progress", step: "script", detail: "Relecture", phase: "review" },
+    ]);
+    fake();
+    show("script");
+    expect(await screen.findByText(/Relecture comme un spectateur \(en cours\)/)).toBeTruthy();
+    expect(screen.getByText(/Écriture \(fait\)/)).toBeTruthy();
+    expect(screen.getByText(/Vous pouvez quitter cette page, l'écriture continue/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Script" }).closest("section")?.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("vérification : phases de recherche puis de verdicts, même sans rapport encore", async () => {
+    current = make(stagesAt("factcheck", "running"), []);
+    runningJob = job([
+      { type: "step", step: "factcheck", status: "started" },
+      { type: "progress", step: "factcheck", detail: "Recherche des sources sur le web", phase: "search" },
+    ]);
+    fake();
+    show("factcheck");
+    expect(await screen.findByText(/Recherche des sources \(en cours\)/)).toBeTruthy();
+    expect(screen.getByText(/Verdicts/)).toBeTruthy();
+  });
+
+  it("voix : l'onde et le temps écoulé (jamais un pourcentage)", async () => {
+    current = make(stagesAt("voice", "running"), []);
+    runningJob = job([{ type: "step", step: "voice", status: "started" }]);
+    fake();
+    const { container } = show("voice");
+    expect(await screen.findByText(/Voix en cours de lecture/)).toBeTruthy();
+    expect(container.querySelector(".wave-loading")).not.toBeNull();
+    expect(screen.queryByText(/%/)).toBeNull();
+  });
+
+  it("redessiner un personnage : l'ancienne image reste visible, atténuée, jusqu'à l'arrivée de la nouvelle", async () => {
+    current = make(stagesAt("cast", "running"), [], {
+      cast: [{ id: "roi", name: "le roi", look: "l", image: { path: "visuals/cast/roi.png", version: "a" }, image_kind: "generated", real_person: false }],
+    } as Partial<RunDetail>);
+    runningJob = job([
+      { type: "step", step: "visuals", status: "started" },
+      { type: "scene", step: "visuals", scene: "roi", status: "started", cast: true },
+    ]);
+    fake();
+    show("cast");
+    const old = await screen.findByAltText("le roi (en cours de redessin)");
+    expect(old.className).toContain("dimmed");
+    expect(screen.getByText("Redessin en cours…")).toBeTruthy();
+  });
+
+  it("un personnage pas encore dessiné montre le cadre qui se remplit, pas une zone vide", async () => {
+    current = make(stagesAt("cast", "running"), [], {
+      cast: [{ id: "roi", name: "le roi", look: "l", image: null, image_kind: "missing", real_person: false }],
+    } as Partial<RunDetail>);
+    runningJob = job([
+      { type: "step", step: "visuals", status: "started" },
+      { type: "scene", step: "visuals", scene: "roi", status: "started", cast: true },
+    ]);
+    fake();
+    const { container } = show("cast");
+    await waitFor(() => expect(container.querySelector(".image-loading")).not.toBeNull());
+    expect(screen.queryByText("Pas encore dessiné")).toBeNull();
+  });
+
+  it("tableau de scènes : l'image de la scène dessinée garde l'ancienne image atténuée", async () => {
+    current = make(stagesAt("keyframes", "running"), [scene(0, "missing", { image: { path: "visuals/scene_00.png", version: "a" } } as Partial<SceneView>)]);
+    runningJob = job([
+      { type: "step", step: "visuals", status: "started" },
+      { type: "scene", step: "visuals", scene: 0, status: "started" },
+    ]);
+    fake();
+    show("keyframes");
+    await userEvent.click(await screen.findByRole("button", { name: /Scène 1 \/ 1/ }));
+    const old = await screen.findByAltText("Image clé de la scène 1 (en cours de dessin)");
+    expect(old.className).toContain("dimmed");
+  });
+
+  it("la place du bandeau est réservée : le contenu ne bouge pas quand une tâche commence ou finit", async () => {
+    current = make(stagesAt("script", "to_validate"), []);
+    fake();
+    const { container } = show("script");
+    await screen.findByRole("region", { name: "Actions de l'étape" });
+    expect(container.querySelector(".job-slot")).not.toBeNull(); // present with no task at all
   });
 });

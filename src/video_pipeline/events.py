@@ -16,7 +16,8 @@ Event types (``type`` field), each with an ``at`` timestamp:
   ``scene`` (index, or a cast member id with ``cast: true``), ``status``
   (``started``, ``done``, ``reused``, ``failed``; for clips also ``created``,
   ``pending``, ``resumed``), and optional ``detail``, ``error``, ``task_id``;
-- ``progress``: free text inside a step, ``step``, ``detail``;
+- ``progress``: free text inside a step, ``step``, ``detail``, and for some steps a stable ``phase``
+  (script: ``writing`` | ``review`` | ``rewriting``; factcheck: ``search`` | ``report``);
 - ``log``: a log message (worker only), ``level``, ``message``;
 - ``result`` / ``error``: the end of a worker command (see :mod:`.worker`).
 """
@@ -79,9 +80,17 @@ def step(name: str, status: str, **data: Any) -> None:
     emit("step", step=name, status=status, **data)
 
 
-def progress(step_name: str, detail: str) -> None:
-    """Free-text progress inside a step (``Prise ElevenLabs en cours``…)."""
-    emit("progress", step=step_name, detail=detail)
+def progress(step_name: str, detail: str, phase: str | None = None) -> None:
+    """Free-text progress inside a step (``Prise ElevenLabs en cours``…).
+
+    ``phase`` is a stable identifier of what the step is doing (``writing``, ``review``, ``rewriting`` for the script;
+    ``search``, ``report`` for the fact-check), so that the page never depends on a French sentence (#229). It is
+    left out of the event when absent.
+    """
+    if phase is None:
+        emit("progress", step=step_name, detail=detail)
+    else:
+        emit("progress", step=step_name, detail=detail, phase=phase)
 
 
 def scene(step_name: str, index: int | str, status: str, **data: Any) -> None:
