@@ -39,7 +39,6 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           detail={detail}
           busy={r.busy}
           onEdit={() => r.setEditingTexts(true)}
-          onReview={() => void r.reviewScript()}
           onRewriteDuration={(range) => void r.rewriteForDuration(range)}
         />
       )}

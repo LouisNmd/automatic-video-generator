@@ -1,4 +1,5 @@
 import { JobPanel } from "../components/JobPanel";
+import { ActionBar } from "./run/ActionBar";
 import { AssembleStage } from "./run/AssembleStage";
 import { CastStage } from "./run/CastStage";
 import { FactcheckStage } from "./run/FactcheckStage";
@@ -55,6 +56,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
       <ScenesStage r={r} />
       <ScriptStage r={r} />
       <PublishStage r={r} />
+      <ActionBar r={r} />
     </article>
   );
 }

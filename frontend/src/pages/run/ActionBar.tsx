@@ -1,0 +1,245 @@
+import { formatUsd } from "../../format";
+import type { RunCtx } from "./useRun";
+
+interface BarButton {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}
+
+/** What the bar shows for the stage in front of the person: one main action, the others on its left, a reason when it cannot start. */
+export interface BarPlan {
+  primary: BarButton | null;
+  secondary: BarButton[];
+  /** Why the main action is disabled, or what the stage waits for (always text, never a colour only). */
+  why: string | null;
+}
+
+/**
+ * The actions of the stage shown (#227). The server says which stage is in which state; this only maps a state to
+ * the buttons of the table of the ticket: « Lancer » / « Relancer » is the main action while the stage is
+ * `ready`, `failed` or `stale`, « Valider… » while it is `to_validate`.
+ */
+export function barPlan(r: RunCtx): BarPlan {
+  const {
+    current,
+    currentState: state,
+    busy,
+    detail,
+    nextStage,
+    nextCost,
+    manualNext,
+  } = r;
+  const none: BarPlan = { primary: null, secondary: [], why: null };
+  if (!current || !state) return none;
+  const price =
+    !manualNext && nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : "";
+  const waiting = busy
+    ? "Les actions reviennent à la fin de la tâche en cours."
+    : null;
+  const secondary: BarButton[] = [];
+  const validate = (label: string, accept = false): BarButton => ({
+    label,
+    onClick: () => void r.validateCurrent(accept),
+    disabled: busy,
+  });
+  const relaunch = (label: string): BarButton => ({
+    label,
+    onClick: () => void r.runStage(current),
+    disabled: busy,
+  });
+
+  if (current === "publish") {
+    return {
+      ...none,
+      why: "Publiez à la main : l'application n'envoie rien. Marquez ensuite la vidéo comme publiée.",
+    };
+  }
+  if (state.status === "locked")
+    return { ...none, why: "Validez d'abord l'étape précédente." };
+  if (state.status === "skipped")
+    return { ...none, why: "Cette étape ne s'applique pas à cette vidéo." };
+  if (state.status === "running")
+    return { ...none, why: "L'étape est en cours." };
+
+  const canValidate = r.canValidate;
+  const canRun = r.canRun;
+
+  // Scene board: the images and the animation are validated scene by scene; the video is assembled from here.
+  if (r.inBoard) {
+    const assemble = r.stages.find((s) => s.stage === "assemble");
+    const open = !!assemble && assemble.status !== "locked";
+    const assembleButton: BarButton = {
+      label: "Assembler la vidéo",
+      onClick: () => void r.runStage("assemble").then(() => r.go("assemble")),
+      disabled: busy || !open,
+    };
+    const why = waiting ?? (open ? null : "Validez d'abord toutes les scènes.");
+    if (current === "keyframes" && canRun) {
+      return {
+        primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
+        secondary: open ? [assembleButton] : [],
+        why,
+      };
+    }
+    return { primary: assembleButton, secondary: [], why };
+  }
+  if (!r.boardMode && (current === "keyframes" || current === "clips")) {
+    return none; // the message is in the stage itself (ScenesStage)
+  }
+
+  if (
+    current === "voice" &&
+    (state.status === "to_validate" || state.status === "validated")
+  ) {
+    // The whole take is read at once: redoing it is paid and says so before it starts.
+    secondary.push({
+      label: "Refaire la voix",
+      disabled: busy,
+      onClick: () =>
+        void r.runAction(
+          { action: "regenerate", step: "voice" },
+          "Refaire la voix",
+          "La voix est lue d'une seule prise : c'est toute la voix qui sera refaite, pas seulement une scène.",
+        ),
+    });
+  }
+  if (current === "script")
+    secondary.push({
+      label: "Relire",
+      onClick: () => void r.reviewScript(),
+      disabled: busy,
+    });
+
+  if (current === "assemble") {
+    if (state.status === "ready")
+      return {
+        primary: relaunch("Assembler la vidéo"),
+        secondary,
+        why: waiting,
+      };
+    if (canValidate && state.status === "to_validate") {
+      return {
+        primary: validate("Valider et passer à la publication"),
+        secondary: [relaunch("Réassembler"), ...secondary],
+        why: waiting,
+      };
+    }
+    return {
+      primary: canRun ? relaunch("Réassembler") : null,
+      secondary: canValidate ? [validate("Valider tel quel")] : [],
+      why: waiting,
+    };
+  }
+
+  if (current === "hook") {
+    if (state.status === "ready") {
+      return {
+        primary: relaunch("Chercher des accroches"),
+        secondary,
+        why:
+          waiting ?? "Vous pouvez aussi garder l'accroche actuelle, plus bas.",
+      };
+    }
+    const rest = canRun ? [relaunch("Proposer d'autres accroches")] : [];
+    if (state.status === "to_validate") {
+      return {
+        primary: validate("Valider l'accroche et continuer" + price),
+        secondary: [relaunch("Proposer d'autres accroches"), ...secondary],
+        why: waiting,
+      };
+    }
+    return {
+      primary: rest[0] ?? null,
+      secondary: canValidate ? [validate("Valider l'accroche")] : [],
+      why: waiting,
+    };
+  }
+
+  if (
+    current === "factcheck" &&
+    canValidate &&
+    (detail.factcheck?.false_count ?? 0) > 0
+  ) {
+    return {
+      primary: { ...validate("Valider et continuer"), disabled: true },
+      secondary: [
+        validate("Maintenir le texte et continuer", true),
+        {
+          label: "Corriger le script",
+          onClick: () => void r.go("script"),
+          disabled: busy,
+        },
+      ],
+      why:
+        waiting ??
+        "Une affirmation est jugée fausse : corrigez le script ou maintenez le texte.",
+    };
+  }
+
+  const validateLabel =
+    nextStage === "clips"
+      ? "Valider et choisir les scènes à animer"
+      : nextStage
+        ? "Valider et continuer"
+        : "Valider";
+  if (state.status === "to_validate") {
+    return {
+      primary: validate(validateLabel + price),
+      secondary,
+      why: waiting,
+    };
+  }
+  // Stale or to redo: the stage is started again (the server redoes only what changed); validating as it is stays possible.
+  if (canRun) {
+    return {
+      primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
+      secondary: [
+        ...(canValidate ? [validate("Valider tel quel")] : []),
+        ...secondary,
+      ],
+      why: waiting,
+    };
+  }
+  return {
+    primary: canValidate ? validate(validateLabel + price) : null,
+    secondary,
+    why: waiting,
+  };
+}
+
+/** The fixed bar at the bottom of the « Vidéo » page: secondary actions on the left, the one main action on the right. */
+export function ActionBar({ r }: { r: RunCtx }) {
+  if (r.stages.length === 0) return null;
+  const plan = barPlan(r);
+  if (!plan.primary && plan.secondary.length === 0 && !plan.why) return null;
+  return (
+    <section className="action-bar" aria-label="Actions de l'étape">
+      <div className="action-bar-inner">
+        <div className="action-bar-left">
+          {plan.secondary.map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              disabled={b.disabled}
+              onClick={b.onClick}
+            >
+              {b.label}
+            </button>
+          ))}
+          {plan.why ? <span className="small muted">{plan.why}</span> : null}
+        </div>
+        {plan.primary ? (
+          <button
+            type="button"
+            className="primary"
+            disabled={plan.primary.disabled}
+            onClick={plan.primary.onClick}
+          >
+            {plan.primary.label}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}

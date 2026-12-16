@@ -75,7 +75,7 @@ export function ScriptReader({
           </p>
         </div>
         <div>
-          <button className="primary" disabled={busy} onClick={onEdit}>
+          <button disabled={busy} onClick={onEdit}>
             Modifier le script
           </button>
           {busy ? <p className="small muted">Une tâche est en cours sur cette vidéo.</p> : null}

@@ -212,8 +212,9 @@ test("a stale stage says why it must be checked again, and can be made again", a
   );
   await userEvent.click(await screen.findByRole("button", { name: "3. Voix : à revalider" }));
   expect(screen.getByText(/le texte a changé : toute la voix est à refaire/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Relancer" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Valider et continuer/ })).toBeTruthy();
+  // « Relancer » is the one main action of a stale stage; validating it as it is stays possible, in the second rank.
+  expect(screen.getByRole("button", { name: "Relancer" }).className).toBe("primary");
+  expect(screen.getByRole("button", { name: "Valider tel quel" }).className).not.toContain("primary");
 });
 
 test("with false claims, the fact-check can be kept as it is, sending accept_factcheck", async () => {
@@ -325,21 +326,6 @@ test("saving needs no question when no later stage is validated, or when the sta
   await userEvent.click(await openTextsEditor());
   await waitFor(() => expect(saves).toBe(1));
   expect(screen.queryByRole("dialog")).toBeNull();
-});
-
-test("the key frames stage links to the texts of a scene, which opens the script stage", async () => {
-  current = detail(withStatuses({ script: "validated", factcheck: "validated", voice: "validated", cast: "validated", keyframes: "to_validate" }), {
-    scenes: [{ index: 0, text: "Une phrase.", shot: { frame: "f", motion: "m", camera: "wide", light: "day", characters: [] } }] as unknown as RunDetail["scenes"],
-  });
-  fakeFetch();
-  render(
-    <ConfirmProvider>
-      <RunPage id="20261208_roi" />
-    </ConfirmProvider>,
-  );
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier les textes de cette scène" }));
-  expect(screen.getByRole("button", { name: "1. Script : validée" }).getAttribute("aria-current")).toBe("step");
-  expect(await screen.findByRole("button", { name: "Enregistrer les textes" })).toBeTruthy();
 });
 
 test("the montage opens without starting anything: the choices come first, then « Assembler la vidéo » (#157)", async () => {

@@ -37,13 +37,6 @@ export function AssembleStage({ r }: { r: RunCtx }) {
       <ReadingWarnings lines={detail.reading_warnings ?? []} />
       {/* Mounted only here: it reads its data again every time the stage is shown. */}
       <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={r.busy} notMade={!detail.final} />
-      {r.current === "assemble" && r.canRun ? (
-        <div className="actions">
-          <button className="primary" disabled={r.busy} onClick={() => void r.runStage("assemble")}>
-            {r.currentState?.status === "ready" ? "Assembler la vidéo" : "Réassembler"}
-          </button>
-        </div>
-      ) : null}
       <h3>Liste de validation</h3>
       <ul className="checklist">
         {(detail.checklist ?? []).map((item) => (

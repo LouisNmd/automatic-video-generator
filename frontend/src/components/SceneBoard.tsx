@@ -123,17 +123,14 @@ interface BoardProps {
   onJob: (job: JobView) => void;
   reload: () => void;
   onError: (message: string | null) => void;
-  /** Opens the old screens. */
-  onLegacy: () => void;
-  /** Starts the final assembly (asked only by the user's click). */
-  onAssemble: () => void;
-  assembleReady: boolean;
+  /** The catalogue is read again (after the default model changed). */
+  onModels: () => void;
   /** A scene to open and show (a click in the summary of a drawing task); ``seq`` makes a repeated click count. */
   focusScene?: { index: number; seq: number } | null;
 }
 
 /** One screen for every scene: its text, its three parts (image, animation, montage) to validate one by one. */
-export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLegacy, onAssemble, assembleReady, focusScene }: BoardProps) {
+export function SceneBoard({ detail, busy, models, onJob, reload, onError, onModels, focusScene }: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const scenes = detail.scenes ?? [];
@@ -193,6 +190,19 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
     }
   };
 
+  /** Saves which scenes are animated (null = every scene); a scene whose clip is running stays selected. */
+  const selectScenes = async (list: number[] | null) => {
+    onError(null);
+    const running = scenes.filter((s) => s.clip?.status === "pending").map((s) => s.index);
+    const body = list === null ? null : [...new Set([...list, ...running])].sort((a, b) => a - b);
+    try {
+      await api<Plan>(`${base}/clips/selection`, json("PUT", { scenes: body }));
+      reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const select = async (index: number, checked: boolean) => {
     onError(null);
     const chosen = new Set(scenes.filter((s) => s.selected).map((s) => s.index));
@@ -215,6 +225,7 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
     return PARTS.some((part) => partState(s, part)?.status === filter);
   });
   const waiting = scenes.filter((s) => !isDone(s));
+  const pending = scenes.filter((s) => s.clip?.status === "pending");
 
   return (
     <section className="scene-board" aria-label="Tableau de scènes">
@@ -278,9 +289,57 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
           >
             Animer les scènes cochées ({toAnimate.length})
           </button>
-          <button type="button" className="link small" onClick={onLegacy}>
-            Ancienne vue
-          </button>
+        </div>
+        <div className="actions">
+          <label className="small">
+            Modèle d'animation par défaut{" "}
+            <select
+              value={model?.id ?? ""}
+              disabled={busy || models.length === 0}
+              onChange={(e) => void api("/api/clips/default-model", json("PUT", { model: e.target.value })).then(onModels, fail)}
+            >
+              {models.map((m) => (
+                <option key={m.id} value={m.id} disabled={!m.key_set}>
+                  {m.label}
+                  {m.key_set ? "" : " · clé manquante"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="small" id="animate-choice">
+            Animer :
+          </span>
+          <span role="group" aria-labelledby="animate-choice" className="actions">
+            <button type="button" className="small" disabled={busy} onClick={() => void selectScenes(null)}>
+              Toutes
+            </button>
+            <button type="button" className="small" disabled={busy} onClick={() => void selectScenes([])}>
+              Aucune
+            </button>
+            <button
+              type="button"
+              className="small"
+              disabled={busy || scenes.every((s) => s.clip?.status !== "missing")}
+              onClick={() => void selectScenes(scenes.filter((s) => s.clip?.status === "missing").map((s) => s.index))}
+            >
+              Seulement les scènes sans clip
+            </button>
+          </span>
+          {pending.length ? (
+            <button
+              type="button"
+              className="small"
+              disabled={busy || !model?.key_set}
+              title="Reprend la tâche déjà lancée chez le fournisseur : rien n'est payé deux fois."
+              onClick={() =>
+                void task("Reprendre les clips en attente", (confirmed) =>
+                  api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
+                )
+              }
+            >
+              Reprendre les clips en attente ({pending.length})
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -332,16 +391,6 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
             ))}
           </p>
         ) : null}
-        <div className="actions">
-          <button className="primary" disabled={busy || !assembleReady} onClick={onAssemble}>
-            Assembler la vidéo
-          </button>
-          {!assembleReady ? (
-            <span className="small muted">
-              Validez d'abord toutes les scènes ({scenes.length - waiting.length} / {scenes.length} validées).
-            </span>
-          ) : null}
-        </div>
       </div>
     </section>
   );
