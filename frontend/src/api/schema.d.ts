@@ -780,6 +780,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Images History
+         * @description How many old image versions the run keeps and how much room they take (#256). Free; sizes come from here.
+         */
+        get: operations["images_history_api_runs__run__images_history_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Images History
+         * @description Delete every old image version of the run for good (#256); 409 with count and size until ``confirmed``.
+         */
+        delete: operations["clear_images_history_api_runs__run__images_history_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/images/{kind}/{name}": {
         parameters: {
             query?: never;
@@ -792,6 +816,26 @@ export interface paths {
         put: operations["drop_image_api_runs__run__images__kind___name__put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/{kind}/{name}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Clear Image History
+         * @description Same for one image (a scene or a character): the other images keep their versions.
+         */
+        delete: operations["clear_image_history_api_runs__run__images__kind___name__history_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2174,6 +2218,32 @@ export interface components {
             /** Verdict Label */
             verdict_label: string;
         };
+        /**
+         * Cleared
+         * @description What :func:`clear` removed (the freed size is what the person was told before confirming).
+         */
+        Cleared: {
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+            /**
+             * Unlisted Bytes
+             * @default 0
+             */
+            unlisted_bytes: number;
+            /**
+             * Unlisted Files
+             * @default 0
+             */
+            unlisted_files: number;
+        };
         /** ClientFile */
         ClientFile: {
             /** Content */
@@ -2725,6 +2795,14 @@ export interface components {
             ok: boolean;
             /** Version */
             version: string;
+        };
+        /**
+         * HistoryCleared
+         * @description What was deleted for good from the history of the images (#256).
+         */
+        HistoryCleared: {
+            cleared: components["schemas"]["Cleared"];
+            usage: components["schemas"]["Usage"];
         };
         /**
          * HookChoice
@@ -3303,6 +3381,28 @@ export interface components {
             note: string;
             /** Value */
             value: string;
+        };
+        /**
+         * PlaceUsage
+         * @description What the history of one place (a scene, a character, a drawing) takes on disk.
+         */
+        PlaceUsage: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Kind
+             * @default
+             */
+            kind: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Place */
+            place: string;
+            /** Versions */
+            versions: number;
         };
         /** Plan */
         Plan: {
@@ -4608,6 +4708,34 @@ export interface components {
             latest?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /**
+         * Usage
+         * @description What the history of a run takes on disk, as the server measures it (the front computes nothing).
+         */
+        Usage: {
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /** Places */
+            places?: components["schemas"]["PlaceUsage"][];
+            /**
+             * Unlisted Bytes
+             * @default 0
+             */
+            unlisted_bytes: number;
+            /**
+             * Unlisted Files
+             * @default 0
+             */
+            unlisted_files: number;
+            /**
+             * Versions
+             * @default 0
+             */
+            versions: number;
         };
         /** UseComposed */
         UseComposed: {
@@ -6120,6 +6248,70 @@ export interface operations {
             };
         };
     };
+    images_history_api_runs__run__images_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_images_history_api_runs__run__images_history_delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryCleared"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     drop_image_api_runs__run__images__kind___name__put: {
         parameters: {
             query?: never;
@@ -6140,6 +6332,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_image_history_api_runs__run__images__kind___name__history_delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryCleared"];
                 };
             };
             /** @description Validation Error */

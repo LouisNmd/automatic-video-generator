@@ -122,3 +122,82 @@ def test_versions_whose_file_was_removed_are_not_listed(tmp_path: Path, gen: tup
 def test_shots_of_a_restored_character_are_named(tmp_path: Path) -> None:
     script = _example()
     assert _scenes_with(script, "edward")  # the route names these scenes (0-based) as redrawn_scenes
+
+
+# ---------------------------------------------------------------------------------------- clearing (#256)
+
+
+def _history_with_two_scenes(
+    tmp_path: Path, gen: tuple[KeyframeGenerator, FakeAI]
+) -> tuple[Path, KeyframeGenerator, FakeAI]:
+    generator, ai = gen
+    script: dict[str, Any] = _example()
+    out = tmp_path / "run" / "visuals"
+    generator.generate(script, out)
+    generator.generate(script, out, force={3})
+    generator.generate(script, out, force={3})
+    generator.generate(script, out, force={4})
+    return out, generator, ai
+
+
+def test_clearing_deletes_the_old_versions_and_nothing_else(
+    tmp_path: Path, gen: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    out, generator, ai = _history_with_two_scenes(tmp_path, gen)
+    current = {p.name: p.read_bytes() for p in out.glob("scene_*.png")}
+    index_before = (out / "index.json").read_bytes()
+    found = history.usage(out)
+    assert found.versions == 3 and found.bytes > 0 and {p.name for p in found.places} == {"3", "4"}
+    assert {p.kind for p in found.places} == {"scene"}
+
+    done = history.clear(out)
+    assert (done.files, done.bytes) == (3, found.bytes)
+    assert list((out / history.REPLACED_DIR).iterdir()) == []
+    assert history.load(out).images == {}
+    assert history.usage(out) == history.Usage()
+    assert {p.name: p.read_bytes() for p in out.glob("scene_*.png")} == current
+    assert (out / "index.json").read_bytes() == index_before
+
+    calls = len(ai.calls)
+    generator.generate(_example(), out)  # a resume costs nothing and redraws nothing
+    assert len(ai.calls) == calls
+
+
+def test_clearing_one_image_leaves_the_others_and_a_run_without_history_is_fine(
+    tmp_path: Path, gen: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    out, _, _ = _history_with_two_scenes(tmp_path, gen)
+    done = history.clear(out, ["scene_03"])
+    assert done.files == 2
+    assert [v.file for v in history.versions(out, out / "scene_04")] != []
+    assert history.versions(out, out / "scene_03") == []
+    assert history.usage(out, ["scene_04"]).versions == 1
+
+    empty = tmp_path / "other" / "visuals"
+    empty.mkdir(parents=True)
+    assert history.clear(empty) == history.Cleared()
+    assert not (empty / history.HISTORY).exists(), "nothing is written for a run without history"
+
+
+def test_files_with_no_entry_are_counted_apart_and_never_deleted(
+    tmp_path: Path, gen: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    out, _, _ = _history_with_two_scenes(tmp_path, gen)
+    stray = out / history.REPLACED_DIR / "scene_09.png"  # set aside before #238: no entry
+    stray.write_bytes(b"old")
+    assert history.usage(out).unlisted_files == 1 and history.usage(out).unlisted_bytes == 3
+    done = history.clear(out)
+    assert (done.unlisted_files, done.unlisted_bytes) == (1, 3)
+    assert stray.read_bytes() == b"old"
+
+
+def test_an_entry_pointing_outside_the_spare_folder_is_kept_and_its_file_untouched(
+    tmp_path: Path, gen: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    out, _, _ = _history_with_two_scenes(tmp_path, gen)
+    precious = out / "scene_03.png"
+    data = history.load(out)
+    data.images["scene_03"][0].file = "scene_03.png"  # a damaged history must never cost a current image
+    (out / history.HISTORY).write_text(data.model_dump_json(), encoding="utf-8")
+    history.clear(out)
+    assert precious.is_file()

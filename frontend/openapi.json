@@ -841,6 +841,33 @@
         "title": "ClaimView",
         "type": "object"
       },
+      "Cleared": {
+        "description": "What :func:`clear` removed (the freed size is what the person was told before confirming).",
+        "properties": {
+          "bytes": {
+            "default": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "unlisted_bytes": {
+            "default": 0,
+            "title": "Unlisted Bytes",
+            "type": "integer"
+          },
+          "unlisted_files": {
+            "default": 0,
+            "title": "Unlisted Files",
+            "type": "integer"
+          }
+        },
+        "title": "Cleared",
+        "type": "object"
+      },
       "ClientFile": {
         "properties": {
           "content": {
@@ -2095,6 +2122,23 @@
           "version"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "HistoryCleared": {
+        "description": "What was deleted for good from the history of the images (#256).",
+        "properties": {
+          "cleared": {
+            "$ref": "#/components/schemas/Cleared"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          }
+        },
+        "required": [
+          "cleared",
+          "usage"
+        ],
+        "title": "HistoryCleared",
         "type": "object"
       },
       "HookChoice": {
@@ -3473,6 +3517,40 @@
           "note"
         ],
         "title": "PinRule",
+        "type": "object"
+      },
+      "PlaceUsage": {
+        "description": "What the history of one place (a scene, a character, a drawing) takes on disk.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "kind": {
+            "default": "",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "versions": {
+            "title": "Versions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "place",
+          "versions",
+          "bytes"
+        ],
+        "title": "PlaceUsage",
         "type": "object"
       },
       "Plan": {
@@ -6583,6 +6661,40 @@
         "title": "UpdateInfo",
         "type": "object"
       },
+      "Usage": {
+        "description": "What the history of a run takes on disk, as the server measures it (the front computes nothing).",
+        "properties": {
+          "bytes": {
+            "default": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceUsage"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "unlisted_bytes": {
+            "default": 0,
+            "title": "Unlisted Bytes",
+            "type": "integer"
+          },
+          "unlisted_files": {
+            "default": 0,
+            "title": "Unlisted Files",
+            "type": "integer"
+          },
+          "versions": {
+            "default": 0,
+            "title": "Versions",
+            "type": "integer"
+          }
+        },
+        "title": "Usage",
+        "type": "object"
+      },
       "UseComposed": {
         "properties": {
           "confirmed": {
@@ -8796,6 +8908,94 @@
         "summary": "Redraw Character"
       }
     },
+    "/api/runs/{run}/images/history": {
+      "delete": {
+        "description": "Delete every old image version of the run for good (#256); 409 with count and size until ``confirmed``.",
+        "operationId": "clear_images_history_api_runs__run__images_history_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirmed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryCleared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Images History"
+      },
+      "get": {
+        "description": "How many old image versions the run keeps and how much room they take (#256). Free; sizes come from here.",
+        "operationId": "images_history_api_runs__run__images_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Images History"
+      }
+    },
     "/api/runs/{run}/images/{kind}/{name}": {
       "put": {
         "operationId": "drop_image_api_runs__run__images__kind___name__put",
@@ -8851,6 +9051,74 @@
           }
         },
         "summary": "Drop Image"
+      }
+    },
+    "/api/runs/{run}/images/{kind}/{name}/history": {
+      "delete": {
+        "description": "Same for one image (a scene or a character): the other images keep their versions.",
+        "operationId": "clear_image_history_api_runs__run__images__kind___name__history_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirmed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryCleared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Image History"
       }
     },
     "/api/runs/{run}/images/{kind}/{name}/restore": {

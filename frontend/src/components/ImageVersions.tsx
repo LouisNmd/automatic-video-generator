@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, json, mediaUrl, type ImageRestored, type ImageVersion, type Media } from "../api/client";
 import { formatDate } from "../format";
 import { IMAGE_ORIGIN_LABELS } from "../labels";
+import { HistoryClear } from "./HistoryClear";
 
 interface Props {
   run: string;
@@ -25,7 +26,18 @@ const originOf = (kind: string) => IMAGE_ORIGIN_LABELS[kind] ?? kind;
  * The older images of a place (#238): after a redraw the old and the new one side by side, then a row of versions.
  * Going back is free and asks one more click, never a payment confirmation. The server decides what is a version.
  */
-export function ImageVersions({ run, kind, name, current, versions, comparedFrom, busy, onDone, onDismiss, onError }: Props) {
+export function ImageVersions({
+  run,
+  kind,
+  name,
+  current,
+  versions,
+  comparedFrom,
+  busy,
+  onDone,
+  onDismiss,
+  onError,
+}: Props) {
   const [viewed, setViewed] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const url = `/api/runs/${encodeURIComponent(run)}/images/${kind}/${encodeURIComponent(name)}/restore`;
@@ -104,6 +116,14 @@ export function ImageVersions({ run, kind, name, current, versions, comparedFrom
               </div>
             </div>
           ) : null}
+          <HistoryClear
+            run={run}
+            scope={{ kind, name }}
+            busy={busy}
+            refresh={versions}
+            onDone={onDone}
+            onError={onError}
+          />
         </details>
       ) : null}
       {note ? (

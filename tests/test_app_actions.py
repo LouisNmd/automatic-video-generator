@@ -425,3 +425,48 @@ def test_going_back_to_an_older_image_is_free_and_listed_in_the_run(
     (version,) = http.get(f"/api/runs/{run.name}").json()["cast"][0]["versions"]
     restored = http.post(f"/api/runs/{run.name}/images/cast/roi/restore", json={"version": version["id"]})
     assert restored.status_code == 200 and restored.json()["redrawn_scenes"] == [0, 1, 2]
+
+
+def test_clearing_the_image_history_needs_a_confirmation_and_never_touches_the_current_images(
+    app: tuple[TestClient, AppContext, Path],
+) -> None:
+    """#256: the size comes from the server, nothing is deleted without ``confirmed``, one image or all of them."""
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    base = f"/api/runs/{run.name}"
+    assert http.get(f"{base}/images/history").json()["versions"] == 0  # a run without history: no error
+    assert http.delete(f"{base}/images/history", params={"confirmed": True}).json()["cleared"]["files"] == 0
+
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 1000
+    assert http.put(f"{base}/images/scene/1", content=png).status_code == 200
+    assert http.put(f"{base}/images/cast/roi", content=png).status_code == 200
+    summary = http.get(f"{base}/images/history").json()
+    assert summary["versions"] == 2 and summary["bytes"] > 0
+    assert {(p["kind"], p["name"]) for p in summary["places"]} == {("scene", "1"), ("cast", "roi")}
+
+    refused = http.delete(f"{base}/images/history")
+    assert refused.status_code == 409
+    assert "anciennes images" in refused.json()["detail"] and "définitivement" in refused.json()["detail"]
+    assert refused.json()["usage"]["versions"] == 2
+    assert http.get(f"{base}/images/history").json()["versions"] == 2, "nothing is deleted without confirmed"
+
+    # One image only.
+    assert http.delete(f"{base}/images/scene/1/history").status_code == 409
+    one = http.delete(f"{base}/images/scene/1/history", params={"confirmed": True})
+    assert one.status_code == 200 and one.json()["cleared"]["files"] == 1 and one.json()["usage"]["versions"] == 1
+    assert http.delete(f"{base}/images/scene/99/history", params={"confirmed": True}).status_code == 422
+
+    current = (run / "visuals" / "scene_01.png").read_bytes()
+    everything = http.delete(f"{base}/images/history", params={"confirmed": True}).json()
+    assert everything["cleared"]["files"] == 1 and everything["usage"]["versions"] == 0
+    assert (run / "visuals" / "scene_01.png").read_bytes() == current == png
+
+
+def test_the_image_history_is_not_cleared_while_a_task_runs(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    with run_lock(run, "assemble"):
+        assert http.delete(f"/api/runs/{run.name}/images/history", params={"confirmed": True}).status_code == 409
+        assert (
+            http.delete(f"/api/runs/{run.name}/images/scene/1/history", params={"confirmed": True}).status_code == 409
+        )

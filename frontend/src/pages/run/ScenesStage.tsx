@@ -1,3 +1,4 @@
+import { HistoryClear } from "../../components/HistoryClear";
 import { SceneBoard } from "../../components/SceneBoard";
 import type { RunCtx } from "./useRun";
 
@@ -11,29 +12,35 @@ export function ScenesStage({ r }: { r: RunCtx }) {
     : [];
   if (r.inBoard) {
     return (
-      <SceneBoard
-        detail={r.detail}
-        busy={r.busy}
-        models={r.models}
-        reload={r.load}
-        onError={r.setActionError}
-        onJob={(job) => r.followJob(job)}
-        onModels={() => void r.loadModels()}
-        drawing={drawing}
-        drawingActive={r.working("visuals")}
-        selected={r.sceneIndex}
-        onSelect={r.setSceneIndex}
-        sheet={r.sheet}
-        onSheet={r.setSheet}
-        onValidate={(index) => void r.validateScene(index)}
-      />
+      <>
+        <SceneBoard
+          detail={r.detail}
+          busy={r.busy}
+          models={r.models}
+          reload={r.load}
+          onError={r.setActionError}
+          onJob={(job) => r.followJob(job)}
+          onModels={() => void r.loadModels()}
+          drawing={drawing}
+          drawingActive={r.working("visuals")}
+          selected={r.sceneIndex}
+          onSelect={r.setSceneIndex}
+          sheet={r.sheet}
+          onSheet={r.setSheet}
+          onValidate={(index) => void r.validateScene(index)}
+        />
+        <HistoryClear run={r.detail.id} busy={r.busy} refresh={r.detail} onDone={r.load} onError={r.setActionError} />
+      </>
     );
   }
   if (!r.boardMode && (r.current === "keyframes" || r.current === "clips")) {
     return (
       <section className="card" role="note">
         <h3>Scènes</h3>
-        <p>Cette vidéo est trop ancienne pour le tableau de scènes : elle reste lisible, mais ne peut plus être modifiée ici.</p>
+        <p>
+          Cette vidéo est trop ancienne pour le tableau de scènes : elle reste lisible, mais ne peut plus être modifiée
+          ici.
+        </p>
       </section>
     );
   }

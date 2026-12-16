@@ -10,7 +10,12 @@ afterEach(() => {
 });
 
 const version = (id: string, kind: string, date: string): ImageVersion =>
-  ({ id, kind, date, image: { path: `visuals/_remplacées/scene_03.${id}.png`, version: id } }) as ImageVersion;
+  ({
+    id,
+    kind,
+    date,
+    image: { path: `visuals/_remplacées/scene_03.${id}.png`, version: id },
+  }) as ImageVersion;
 
 const old = [version("v2", "generated", "2026-12-16T10:05:00"), version("v1", "manuel", "2026-12-15T09:00:00")];
 
@@ -19,6 +24,11 @@ function stubRestore(redrawn: number[] = []) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/images/history"))
+        return new Response(JSON.stringify({ versions: 0, bytes: 0, places: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
       calls.push({ url: String(url), body: String(init?.body ?? "") });
       return new Response(JSON.stringify({ plan: { items: [] }, redrawn_scenes: redrawn }), {
         status: 200,
@@ -40,7 +50,15 @@ const props = {
 
 it("lists the versions with their date and origin, and shows one large without paying anything", async () => {
   const calls = stubRestore();
-  render(<ImageVersions {...props} versions={old} comparedFrom={null} onDone={() => undefined} onDismiss={() => undefined} />);
+  render(
+    <ImageVersions
+      {...props}
+      versions={old}
+      comparedFrom={null}
+      onDone={() => undefined}
+      onDismiss={() => undefined}
+    />,
+  );
   await userEvent.click(screen.getByText("Versions (2)"));
   expect(screen.getByText("générée")).toBeTruthy();
   expect(screen.getByText("déposée par vous")).toBeTruthy();
@@ -76,7 +94,17 @@ it("shows the old and the new image side by side after a redraw, and keeps the n
 
 it("takes the old one back from the comparison and names the shots of a character", async () => {
   const calls = stubRestore([0, 2]);
-  render(<ImageVersions {...props} kind="cast" name="roi" versions={old} comparedFrom={1} onDone={() => undefined} onDismiss={() => undefined} />);
+  render(
+    <ImageVersions
+      {...props}
+      kind="cast"
+      name="roi"
+      versions={old}
+      comparedFrom={1}
+      onDone={() => undefined}
+      onDismiss={() => undefined}
+    />,
+  );
   await userEvent.click(screen.getByRole("button", { name: "Reprendre l'ancienne" }));
   await waitFor(() => expect(screen.getByRole("status").textContent).toContain("scènes 1, 3"));
   expect(JSON.parse(calls[0].body)).toEqual({ version: "v2" });
@@ -84,6 +112,8 @@ it("takes the old one back from the comparison and names the shots of a characte
 
 it("shows nothing when there is no history", () => {
   stubRestore();
-  render(<ImageVersions {...props} versions={[]} comparedFrom={null} onDone={() => undefined} onDismiss={() => undefined} />);
+  render(
+    <ImageVersions {...props} versions={[]} comparedFrom={null} onDone={() => undefined} onDismiss={() => undefined} />,
+  );
   expect(screen.queryByText(/Versions/)).toBeNull();
 });
