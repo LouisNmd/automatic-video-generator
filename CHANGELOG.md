@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.6 — décembre 2026
 
 - **Correction : les dessins refusés du moteur 2D étaient introuvables dans l'app.** Une scène n'est enregistrée qu'une fois tous ses dessins acceptés (#218) ; tant qu'un dessin était refusé, le bloc Moteur 2D de la scène ne listait donc aucun dessin : ni l'image refusée, ni « Garder ce dessin quand même », ni « Revérifier ». Les dessins d'une scène pas encore enregistrée viennent maintenant de son plan type : le dessin refusé s'affiche, avec sa raison, et ceux qui attendent leur dessin de base le disent. Quand une scène est arrêtée par un refus, l'image refusée, sa raison, « Garder ce dessin quand même », « Redessiner » et « Revérifier les dessins refusés » apparaissent tout de suite, sans ouvrir la liste repliée.
 
