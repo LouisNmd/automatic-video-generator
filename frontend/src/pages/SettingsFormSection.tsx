@@ -265,7 +265,7 @@ export function SettingsFormSection() {
       <section>
         <h3>Réglages du pipeline</h3>
         <p className="small muted">
-          Changer un réglage de voix ou d'image refait les éléments concernés au prochain « Reprendre » (la voix entière, ou
+          Changer un réglage de voix ou d'image refait les éléments concernés à la prochaine relance de l'étape (la voix entière, ou
           les images). Les clés API se règlent plus haut, jamais ici.
         </p>
         {section(

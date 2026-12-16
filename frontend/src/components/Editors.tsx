@@ -44,7 +44,7 @@ function CheckResult({ check }: { check: ScriptCheck | null }) {
   );
 }
 
-/** What the next "Reprendre" will redo after a correction, and its cost. */
+/** What the next run of the stage will redo after a correction, and its cost. */
 export function SavedNotice({ saved }: { saved: ScriptSaved | null }) {
   if (!saved) return null;
   const items = saved.plan.items ?? [];
@@ -54,7 +54,7 @@ export function SavedNotice({ saved }: { saved: ScriptSaved | null }) {
       <p>
         Enregistré.{" "}
         {items.length
-          ? `Au prochain « Reprendre » : ${items.map((i) => i.label).join(" ; ")} (≈ ${formatUsd(saved.plan.usd_high)}).`
+          ? `À la prochaine relance : ${items.map((i) => i.label).join(" ; ")} (≈ ${formatUsd(saved.plan.usd_high)}).`
           : "Rien de payant à refaire."}
       </p>
       {clips.length ? (

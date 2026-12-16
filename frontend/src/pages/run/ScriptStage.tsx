@@ -1,5 +1,6 @@
 import { TextsEditor } from "../../components/Editors";
 import { ScriptReader } from "../../components/ScriptReader";
+import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import { modelPrice } from "./shared";
 import type { RunCtx } from "./useRun";
 
@@ -8,8 +9,25 @@ export function ScriptStage({ r }: { r: RunCtx }) {
   const { detail } = r;
   if (!r.shows("script")) return null;
   return (
-    <section className="card">
+    <section className="card loading-zone" aria-busy={r.working("script")}>
       <h3>Script</h3>
+      {r.working("script") ? (
+        <div className="stage-loading">
+          <PhaseList
+            phases={[
+              { id: "writing", label: "Écriture" },
+              { id: "review", label: "Relecture comme un spectateur" },
+              { id: "rewriting", label: "Réécriture ciblée" },
+            ]}
+            current={r.jobInfo?.phase}
+          />
+          <Skeleton lines={5} />
+          <p className="small muted">
+            Écriture en cours <Elapsed startedAt={r.jobInfo?.startedAt} active />. Vous pouvez quitter cette page, l'écriture continue.
+            Gardez l'application ouverte.
+          </p>
+        </div>
+      ) : null}
       {r.editingTexts ? (
         <TextsEditor
           run={detail.id}

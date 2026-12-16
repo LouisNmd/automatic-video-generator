@@ -351,3 +351,19 @@ def test_revalidate_after_edit_only_touches_a_validated_stage(
     assert {s.stage: s.status for s in stage_states(run, settings)}["script"] == "stale"
     revalidate_after_edit(run, settings, "script")
     assert {s.stage: s.status for s in stage_states(run, settings)}["script"] == "validated"
+
+
+def test_the_fact_check_announces_its_search_then_its_report() -> None:
+    from video_pipeline import events
+
+    class Llm:
+        def research(self, *_: Any, **__: Any) -> tuple[str, list[dict[str, str]]]:
+            return "recherche", []
+
+        def parse(self, system: str, user: str, schema: type[BaseModel], **_: Any) -> Any:
+            return FactCheckResult(checks=[])
+
+    seen: list[str] = []
+    with events.listening(lambda e: seen.append(str(e["phase"])) if "phase" in e else None):
+        FactChecker(Settings(), llm=Llm())._ask(_script("Un fait."), [0])  # type: ignore[arg-type]
+    assert seen == ["search", "report"]

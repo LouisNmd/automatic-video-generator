@@ -13,6 +13,7 @@ import {
   type StageState,
 } from "../../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../../components/Confirm";
+import type { JobInfo } from "../../components/JobPanel";
 import { boardStages, hasBoard } from "../../components/SceneBoard";
 import type { RunActionBody } from "./shared";
 
@@ -28,6 +29,8 @@ export function useRun(id: string, stage?: string) {
   const seek = useRef<((t: number) => void) | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobRunning, setJobRunning] = useState(false);
+  // What the task being followed is doing, for the stages whose result it is about to bring (#229).
+  const [jobInfo, setJobInfo] = useState<JobInfo | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saved, setSaved] = useState<ScriptSaved | null>(null);
@@ -129,6 +132,8 @@ export function useRun(id: string, stage?: string) {
   }, [base, load]);
 
   const busy = jobRunning || !!detail?.locked;
+  /** True while the task being followed is in this step (``script``, ``factcheck``, ``hook``, ``voice``, ``visuals``…). */
+  const working = (step: string) => !!jobInfo?.running && jobInfo.active.includes(step);
   const scenesList: SceneView[] = detail?.scenes ?? [];
   const canValidate = currentState !== null && current !== "publish" && ["to_validate", "stale"].includes(currentState.status);
   const canRun = currentState !== null && current !== "publish" && ["ready", "failed", "stale"].includes(currentState.status);
@@ -235,7 +240,7 @@ export function useRun(id: string, stage?: string) {
 
   return {
     id, detail, error, load, ask, askText, seek, busy, base,
-    jobId, jobRunning, setJobRunning, followJob, actionError, setActionError, notice, saved, setSaved,
+    jobId, jobRunning, setJobRunning, jobInfo, setJobInfo, working, followJob, actionError, setActionError, notice, saved, setSaved,
     editingTexts, setEditingTexts, editingLook, setEditingLook, focusScene, setFocusScene,
     rewriting, setRewriting, proposal, setProposal,
     models, model, modelId, loadModels, nextCost,

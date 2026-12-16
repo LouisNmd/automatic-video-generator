@@ -3,6 +3,12 @@ import type { RunCtx } from "./useRun";
 
 /** « Scènes » (stages `keyframes` and `clips`): the scene board, or a message for a run too old to have one. */
 export function ScenesStage({ r }: { r: RunCtx }) {
+  // Key frames drawn right now: the « scene » events of the step `visuals` carry the scene number.
+  const drawing = r.working("visuals")
+    ? Object.entries(r.jobInfo?.scenes["visuals"] ?? {})
+        .filter(([id, status]) => status === "started" && /^\d+$/.test(id))
+        .map(([id]) => Number(id))
+    : [];
   if (r.inBoard) {
     return (
       <SceneBoard
@@ -14,6 +20,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         onJob={(job) => r.followJob(job)}
         onModels={() => void r.loadModels()}
         focusScene={r.focusScene}
+        drawing={drawing}
       />
     );
   }

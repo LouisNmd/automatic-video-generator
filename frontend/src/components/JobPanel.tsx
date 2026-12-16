@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type JobEvent, type JobView } from "../api/client";
 import { STEP_LABELS } from "../format";
+import { Elapsed } from "./Loading";
 
 const SCENE_STATUS: Record<string, string> = {
   started: "en cours",
@@ -17,6 +18,10 @@ export interface JobSummary {
   scenes: Record<string, Record<string, string>>;
   logs: { level: string; message: string }[];
   progress?: string;
+  /** Stable identifier of the phase the step is in (``writing``, ``review``…), when the engine gives one. */
+  phase?: string;
+  /** A real count read from the engine's own words (« dessin 4 / 13 »): the only thing a bar is drawn from. */
+  count?: { done: number; total: number };
   publish: Record<string, { status: string; url?: string; error?: string }>;
   /** The report of a drawing task (#216): counts and the scenes to take up again (displayed numbers). */
   layers?: LayersReport;
@@ -50,6 +55,8 @@ export function summarise(events: JobEvent[]): JobSummary {
   const scenes: Record<string, Record<string, string>> = {};
   const logs: { level: string; message: string }[] = [];
   let progress: string | undefined;
+  let phase: string | undefined;
+  let count: { done: number; total: number } | undefined;
   let layers: LayersReport | undefined;
   const publish: JobSummary["publish"] = {};
   for (const e of events) {
@@ -70,6 +77,9 @@ export function summarise(events: JobEvent[]): JobSummary {
       logs.push({ level: String(e.level), message: String(e.message) });
     } else if (e.type === "progress") {
       progress = String(e.detail);
+      phase = typeof e.phase === "string" ? e.phase : undefined;
+      const found = /(\d+)\s*(?:\/|sur)\s*(\d+)/.exec(progress);
+      count = found && Number(found[2]) > 0 ? { done: Number(found[1]), total: Number(found[2]) } : undefined;
     } else if (e.type === "layers_report") {
       layers = {
         drawn: Number(e.drawn ?? 0),
@@ -82,11 +92,24 @@ export function summarise(events: JobEvent[]): JobSummary {
       };
     }
   }
-  return { steps: [...steps.values()], scenes, logs, progress, publish, layers };
+  return { steps: [...steps.values()], scenes, logs, progress, phase, count, publish, layers };
+}
+
+/** What a running task lets the stages show where their result will arrive (#229). */
+export interface JobInfo {
+  running: boolean;
+  startedAt: string | null;
+  /** Steps that have started and not ended. */
+  active: string[];
+  phase: string | undefined;
+  /** Scenes (or cast ids) of each step and their status, from the events. */
+  scenes: Record<string, Record<string, string>>;
 }
 
 interface Props {
   jobId: string;
+  /** What the task is doing, for the stages (called when it changes). */
+  onInfo?: (info: JobInfo | null) => void;
   /** Called once when the task ends (the page reloads the run). */
   onEnd?: (job: JobView) => void;
   /** Proposed actions after an error (fact-check blocked…). */
@@ -96,7 +119,7 @@ interface Props {
 }
 
 /** Live progress of one task, its log, its error with the next step, and the stop button. */
-export function JobPanel({ jobId, onEnd, onResume, onOpenScene }: Props) {
+export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props) {
   const [job, setJob] = useState<JobView | null>(null);
   const [events, setEvents] = useState<JobEvent[]>([]);
   const [showLog, setShowLog] = useState(false);
@@ -135,8 +158,23 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene }: Props) {
   }, [jobId]);
 
   const summary = useMemo(() => summarise(events), [events]);
+  const running = job?.status === "running";
+  const startedAt = job?.started_at ?? null;
+  const activeKey = summary.steps
+    .filter((s) => s.status === "started")
+    .map((s) => s.step)
+    .join(",");
+  useEffect(() => {
+    if (!onInfo) return;
+    onInfo(
+      job
+        ? { running, startedAt, active: activeKey ? activeKey.split(",") : [], phase: summary.phase, scenes: summary.scenes }
+        : null,
+    );
+    // onInfo is a state setter of the page: following it would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, startedAt, activeKey, summary.phase, summary.scenes, !job]);
   if (!job) return null;
-  const running = job.status === "running";
   const clipsRunning = summary.steps.some((s) => s.step === "clips" && s.status === "started");
 
   const stop = async () => {
@@ -149,45 +187,77 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene }: Props) {
   };
 
   return (
-    <section className={`card job job-${job.status}`} aria-label={`Tâche ${job.label}`}>
-      <header className="page-header">
-        <h3>
-          {job.label}{" "}
-          <span className="pill">
-            {{ running: "en cours", done: "terminée", failed: "en échec", stopped: "arrêtée" }[job.status]}
+    <section className={`card job job-${job.status}`} aria-label={`Tâche ${job.label}`} role="status">
+      <div className="job-line">
+        <strong>{job.label}</strong>{" "}
+        <span className="pill">{{ running: "en cours", done: "terminée", failed: "en échec", stopped: "arrêtée" }[job.status]}</span>
+        {running && summary.progress ? <span className="small"> {summary.progress}</span> : null}
+        {running && summary.count ? (
+          <span className="small">
+            {" "}
+            · {summary.count.done} sur {summary.count.total}
           </span>
-        </h3>
+        ) : null}
+        {running ? (
+          <>
+            {" "}
+            <Elapsed startedAt={job.started_at} active={running} />
+          </>
+        ) : null}
         {running ? (
           <button className="danger" onClick={stop} disabled={stopping}>
             {clipsRunning ? "Arrêter le suivi" : "Arrêter"}
           </button>
         ) : null}
-      </header>
+      </div>
+      {running && summary.count ? (
+        <div
+          className="job-bar"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={summary.count.total}
+          aria-valuenow={Math.min(summary.count.done, summary.count.total)}
+          aria-label={`${summary.count.done} sur ${summary.count.total}`}
+        >
+          <span style={{ transform: `scaleX(${Math.min(1, summary.count.done / summary.count.total)})`, width: "100%" }} />
+        </div>
+      ) : null}
       {running && clipsRunning ? (
         <p className="small muted">
           Les clips déjà demandés continuent chez le fournisseur : ils seront repris sans être payés deux fois à la
           prochaine animation.
         </p>
       ) : null}
-      {summary.progress && running ? <p className="small">{summary.progress}</p> : null}
-      <ol className="job-steps">
-        {summary.steps.map((s) => (
-          <li key={s.step} className={`jstep jstep-${s.status === "started" ? "running" : s.status}`}>
-            {STEP_LABELS[s.step] ?? s.step} : {s.status === "started" ? "en cours…" : s.status === "done" ? "fait" : "échec"}
-            {s.detail ? <span className="muted"> — {s.detail}</span> : null}
-            {s.error ? <span className="error"> — {s.error}</span> : null}
-            {summary.scenes[s.step] ? (
-              <span className="scene-dots">
-                {Object.entries(summary.scenes[s.step]).map(([scene, status]) => (
-                  <span key={scene} className={`dot dot-${status}`} title={`${scene} : ${SCENE_STATUS[status] ?? status}`}>
-                    {scene}
-                  </span>
-                ))}
-              </span>
-            ) : null}
-          </li>
-        ))}
-      </ol>
+      <details className="job-details">
+        <summary className="small">Détail de la tâche</summary>
+        <ol className="job-steps">
+          {summary.steps.map((s) => (
+            <li key={s.step} className={`jstep jstep-${s.status === "started" ? "running" : s.status}`}>
+              {STEP_LABELS[s.step] ?? s.step} : {s.status === "started" ? "en cours…" : s.status === "done" ? "fait" : "échec"}
+              {s.detail ? <span className="muted"> — {s.detail}</span> : null}
+              {s.error ? <span className="error"> — {s.error}</span> : null}
+              {summary.scenes[s.step] ? (
+                <span className="scene-dots">
+                  {Object.entries(summary.scenes[s.step]).map(([scene, status]) => (
+                    <span key={scene} className={`dot dot-${status}`} title={`${scene} : ${SCENE_STATUS[status] ?? status}`}>
+                      {scene}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+        <button className="link small" onClick={() => setShowLog((v) => !v)}>
+          {showLog ? "Masquer le journal" : `Journal (${summary.logs.length} lignes)`}
+        </button>
+        {showLog ? (
+          <pre className="log">
+            {summary.logs.map((l) => `${l.level.padEnd(8)} ${l.message}`).join("\n")}
+            {job.stderr?.length ? "\n--- sortie d'erreur ---\n" + job.stderr.join("\n") : ""}
+          </pre>
+        ) : null}
+      </details>
       {summary.layers && !running ? (
         <div className="layers-report">
           <p>{layersSentence(summary.layers)}</p>
@@ -232,19 +302,10 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene }: Props) {
             <p className="small muted">Une autre commande travaille sur ce run : attendez sa fin.</p>
           ) : onResume ? (
             <div className="actions">
-              <button onClick={() => onResume(false)}>Corriger puis reprendre</button>
+              <button onClick={() => onResume(false)}>Réessayer</button>
             </div>
           ) : null}
         </div>
-      ) : null}
-      <button className="link small" onClick={() => setShowLog((v) => !v)}>
-        {showLog ? "Masquer le journal" : `Journal (${summary.logs.length} lignes)`}
-      </button>
-      {showLog ? (
-        <pre className="log">
-          {summary.logs.map((l) => `${l.level.padEnd(8)} ${l.message}`).join("\n")}
-          {job.stderr?.length ? "\n--- sortie d'erreur ---\n" + job.stderr.join("\n") : ""}
-        </pre>
       ) : null}
     </section>
   );

@@ -16,6 +16,7 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from . import events
 from .config import Settings
 from .llm import LLMClient
 
@@ -198,6 +199,7 @@ class FactChecker:
         cfg = self.settings.factcheck
         claims_text = self._claims_text(script, scenes)
         logger.info(f"Vérification des faits avec recherche web ({len(scenes)} scène(s))")
+        events.progress("factcheck", "Recherche des sources sur le web", phase="search")
 
         research, sources = self.llm.research(
             "Tu es un vérificateur de faits rigoureux, spécialiste d'histoire. "
@@ -209,6 +211,7 @@ class FactChecker:
             max_searches=cfg.max_searches,
         )
         numbered = "\n".join(f"[{i}] {s['title']} — {s['url']}" for i, s in enumerate(sources, 1))
+        events.progress("factcheck", "Rédaction des verdicts", phase="report")
         result = self.llm.parse(
             "Tu transformes une recherche de vérification des faits en rapport structuré. "
             "N'ajoute aucune information absente de la recherche.",

@@ -385,3 +385,32 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .alerts-pop ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 .alerts-pop li { margin: 0.3rem 0; }
 .alerts-close { float: right; }
+
+/* Loading states (#229): only transform and opacity move, and nothing moves for people who ask for less motion. */
+.job-slot { min-height: 3.4rem; }
+.skeleton { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+.skeleton-line { display: block; height: 0.8rem; border-radius: 4px; background: var(--line); opacity: 0.8; animation: loading-pulse 1.4s ease-in-out infinite; }
+.image-loading { display: grid; place-items: center; aspect-ratio: 9 / 16; width: 100%; max-width: 12rem; }
+.image-loading-frame { fill: none; stroke: var(--line); stroke-width: 2; stroke-dasharray: 6 5; }
+.image-loading-stroke { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 160; stroke-dashoffset: 160; animation: loading-draw 2.2s ease-in-out infinite; }
+.image-loading-pencil { fill: var(--accent); animation: loading-pencil 2.2s ease-in-out infinite; }
+.wave-loading { display: flex; align-items: center; gap: 4px; height: 2.4rem; margin: 0.5rem 0; }
+.wave-loading span { display: block; width: 5px; height: 100%; border-radius: 3px; background: var(--accent); transform-origin: center; animation: loading-wave 1s ease-in-out infinite; }
+.phase-list { list-style: none; margin: 0.3rem 0; padding: 0; }
+.phase-current { font-weight: 600; }
+.phase-todo { opacity: 0.7; }
+.dimmed { opacity: 0.35; transition: opacity 0.2s; }
+.job-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 0.25rem 0; }
+.job-bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.loading-zone[aria-busy="true"] { position: relative; }
+@keyframes loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
+@keyframes loading-wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+@keyframes loading-draw { 0% { stroke-dashoffset: 160; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes loading-pencil { 0% { transform: translate(-30px, 60px); } 70%, 100% { transform: translate(0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line, .image-loading-stroke, .image-loading-pencil, .wave-loading span { animation: none; }
+  .image-loading-stroke { stroke-dashoffset: 0; }
+  .dimmed { transition: none; }
+}
+.hook-skeletons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.skeleton-card { display: grid; gap: 0.5rem; min-height: 5rem; align-content: center; }
