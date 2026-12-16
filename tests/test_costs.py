@@ -359,3 +359,45 @@ def test_a_claude_answer_given_as_a_mapping_or_as_an_object_is_recorded_the_same
     assert plain["usd"] == pytest.approx(0.007) and mapped["usd"] == pytest.approx(0.007)
     assert plain["source"] == mapped["source"] == "tarif"
     assert priced["usd"] == 0.5 and priced["source"] == "api", "a price given by the service wins"
+
+
+def test_a_web_search_turn_paused_by_the_api_is_billed_every_time_and_the_sources_are_ranked(tmp_path: Path) -> None:
+    """Each call of a long search is a paid call: a paused turn is recorded once per answer (#215)."""
+    settings = Settings()
+    settings.anthropic_api_key = "k"
+    client = LLMClient(settings)
+
+    def cite(url: str) -> SimpleNamespace:
+        return SimpleNamespace(url=url, title=f"T {url}")
+
+    def found(url: str) -> SimpleNamespace:
+        return SimpleNamespace(url=url, title=f"F {url}")
+
+    searched = SimpleNamespace(type="web_search_tool_result", content=[found("https://a"), found("https://b")])
+    paused = SimpleNamespace(
+        id="m1",
+        stop_reason="pause_turn",
+        content=[searched, SimpleNamespace(type="text", text="Début. ", citations=[cite("https://b")])],
+        usage=SimpleNamespace(
+            input_tokens=10, output_tokens=20, server_tool_use=SimpleNamespace(web_search_requests=1)
+        ),
+    )
+    final = SimpleNamespace(
+        id="m2",
+        stop_reason="end_turn",
+        content=[SimpleNamespace(type="text", text="Fin.", citations=[cite("https://b"), cite("https://c")])],
+        usage=SimpleNamespace(input_tokens=5, output_tokens=7, server_tool_use=None),
+    )
+    answers = iter([paused, final])
+    client._client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: next(answers)))  # type: ignore[assignment]
+    run = tmp_path / "20261208_run"
+    run.mkdir()
+    with costs.context(run, "factcheck"):
+        text, sources = client.research("system", "user")
+    assert text == "Début. Fin."
+    # Most cited first (b twice, c once), then the pages found but never cited (a).
+    assert [s["url"] for s in sources] == ["https://b", "https://c", "https://a"]
+    assert sources[0]["title"] == "T https://b" and sources[2]["title"] == "F https://a"
+    entries = _entries(run / costs.COSTS)
+    assert [e["request_id"] for e in entries] == ["m1", "m2"], "both answers are billed"
+    assert entries[0]["quantity"]["web_search_requests"] == 1

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Audit d'utilité des tests** (#215, aucun changement de l'application). Outil de test de mutation `scripts/mutation_check.py` (hors CI), rapport `docs/audit-tests.md`, des tests ajoutés sur le rythme, la caméra, les coûts, la validation et les effets, et un bug latent corrigé : une réponse Claude donnée en dictionnaire était enregistrée à 0 $ (aucun appelant actuel concerné).
+
 ## 0.8.3 — décembre 2026
 
 - **CI plus rapide** (#214, aucun changement de l'application). Trois jobs en parallèle (`lint`, `test`, `demos`), tests en parallèle (`pytest -n auto`, dépendance de développement `pytest-xdist`), faux worker qui ne dort plus que sur demande, tests de rendu en petite résolution 9:16, marqueur `slow` pour la boucle locale (`-m "not slow"`). `stop` d'une tâche attend maintenant la fin de la lecture de sa sortie : il ne répond plus « en cours » pour une tâche qu'on vient d'arrêter. Le calcul du contraste du décor vivant (#217) est fait sur une image réduite (même résultat sur les tests, beaucoup plus rapide).
