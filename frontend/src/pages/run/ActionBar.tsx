@@ -97,6 +97,14 @@ export function barPlan(r: RunCtx): BarPlan {
         why: waiting ?? (open ? null : "Validez d'abord toutes les scènes."),
       };
     }
+    if (r.sheet && shown) {
+      // Nothing is validated from the contact sheet: the bar only goes back to the scene (#235).
+      return {
+        primary: { label: `Revenir à la scène ${shown.index + 1}`, onClick: () => r.setSheet(false), disabled: false },
+        secondary: [],
+        why: waiting ?? "La planche sert à comparer les images : on valide une scène à la fois.",
+      };
+    }
     const goAssemble: BarButton = {
       label: "Passer à l'assemblage",
       onClick: () => void r.go("assemble"),

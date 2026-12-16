@@ -38,6 +38,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   // The scene shown in the scene board (0-based; the address and the screen say N + 1).
+  // The contact sheet replaces the scene shown (#235); « Revenir à la scène N » in the bar closes it.
+  const [sheet, setSheet] = useState(false);
   const [sceneIndex, setSceneIndex] = useState<number | null>(scene ?? null);
   const setFocusScene = useCallback((focus: { index: number; seq: number }) => setSceneIndex(focus.index), []);
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
@@ -267,7 +269,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
   return {
     id, detail, error, load, ask, askText, seek, busy, base,
     jobId, jobRunning, setJobRunning, jobInfo, setJobInfo, working, followJob, actionError, setActionError, notice, saved, setSaved,
-    editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, setFocusScene,
+    editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, sheet, setSheet, setFocusScene,
     rewriting, setRewriting, proposal, setProposal,
     models, model, modelId, loadModels, nextCost,
     stages, current, currentState, nextStage, manualNext, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,

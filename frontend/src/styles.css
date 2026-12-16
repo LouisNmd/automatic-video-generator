@@ -469,3 +469,12 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .board-block { border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
 .scene-text { font-size: 1.05rem; margin: 0.4rem 0; }
 @media (max-width: 760px) { .scene-panel { grid-template-columns: 1fr; } .scene-media { position: static; } }
+
+/* Contact sheet (#235) */
+.strip-row { display: flex; align-items: flex-start; gap: 0.6rem; }
+.strip-row .filmstrip { flex: 1 1 auto; min-width: 0; }
+.sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; list-style: none; margin: 0.6rem 0; padding: 0; }
+.film-large { width: 100%; font-size: 0.8rem; }
+.reference { display: flex; align-items: center; gap: 0.5rem; }
+.reference-image { width: 3.5rem; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 4px; }
+.sheet-filters { margin: 0.4rem 0; }
