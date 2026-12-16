@@ -11,13 +11,16 @@ import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "results" | "settings" | "new" | "voices" | { run: string; stage?: string };
+type Page = "runs" | "costs" | "results" | "settings" | "new" | "voices" | { run: string; stage?: string } | { results: string };
 
 const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/resultats": "results", "#/nouvelle": "new", "#/voix": "voices" };
 export const pageFromHash = (hash = window.location.hash): Page => {
   // #/run/<id> or #/run/<id>/<étape> (the stage the run page shows).
   const match = /^#\/run\/([^/]+)(?:\/([a-z]+))?$/.exec(hash);
   if (match) return { run: decodeURIComponent(match[1]), stage: match[2] };
+  // #/resultats/<id>: the results page with that video's line open (#231).
+  const results = /^#\/resultats\/([^/]+)$/.exec(hash);
+  if (results) return { results: decodeURIComponent(results[1]) };
   return HASHES[hash] ?? "runs";
 };
 
@@ -60,7 +63,7 @@ export function App() {
         <a href="#/couts" aria-current={page === "costs" ? "page" : undefined}>
           Coûts
         </a>
-        <a href="#/resultats" aria-current={page === "results" ? "page" : undefined}>
+        <a href="#/resultats" aria-current={page === "results" || (typeof page === "object" && "results" in page) ? "page" : undefined}>
           Résultats
         </a>
         <a href="#/voix" aria-current={page === "voices" ? "page" : undefined}>
@@ -75,9 +78,10 @@ export function App() {
         {page === "runs" ? <RunsPage workdir={info.workdir} /> : null}
         {page === "costs" ? <CostsPage /> : null}
         {page === "results" ? <ResultsPage /> : null}
+        {typeof page === "object" && "results" in page ? <ResultsPage open={page.results} /> : null}
         {page === "new" ? <NewVideoPage /> : null}
         {page === "voices" ? <VoicesPage /> : null}
-        {typeof page === "object" ? <RunPage key={page.run} id={page.run} stage={page.stage} /> : null}
+        {typeof page === "object" && "run" in page ? <RunPage key={page.run} id={page.run} stage={page.stage} /> : null}
         {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>
     </div>

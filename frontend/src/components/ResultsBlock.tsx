@@ -50,10 +50,7 @@ export function ResultsBlock({ run }: { run: string }) {
   return (
     <section className="card results" aria-label="Résultats">
       <h3>Résultats</h3>
-      <ReachBlock results={results} />
-      {results.measured.map((platform) => (
-        <PlatformBlock key={platform} entry={results.platforms[platform]} onChoose={(id) => choose(platform, id)} />
-      ))}
+      <ResultsDetail results={results} onChoose={choose} />
       <button disabled={busy} onClick={() => void read(true)}>
         {busy ? "Lecture…" : "Actualiser"}
       </button>
@@ -62,14 +59,44 @@ export function ResultsBlock({ run }: { run: string }) {
   );
 }
 
-function PlatformBlock({ entry, onChoose }: { entry: PlatformResult; onChoose: (id: string) => void }) {
+/**
+ * Everything the platforms said about one video: the average reach on the scenes, one table per platform, the live
+ * numbers, the reason of each missing figure, the retention note and the sampling margin. Shared by the block of the
+ * video page and by the « Résultats » page (#231): one component, no second copy.
+ */
+export function ResultsDetail({
+  results,
+  onChoose,
+  reconnect = true,
+}: {
+  results: RunResults;
+  onChoose: (platform: string, id: string) => void;
+  /** Show the link to the settings under an expired authorisation (the results page says it once, at the top). */
+  reconnect?: boolean;
+}) {
+  return (
+    <>
+      <ReachBlock results={results} />
+      {results.measured.map((platform) => (
+        <PlatformBlock
+          key={platform}
+          entry={results.platforms[platform]}
+          reconnect={reconnect}
+          onChoose={(id) => onChoose(platform, id)}
+        />
+      ))}
+    </>
+  );
+}
+
+function PlatformBlock({ entry, onChoose, reconnect }: { entry: PlatformResult; onChoose: (id: string) => void; reconnect: boolean }) {
   const expired = entry.status === "expired";
   return (
     <div className="results-platform">
       <h4>{entry.label}</h4>
       {expired ? (
         <p className="warning small">
-          {entry.message} <a href="#/reglages">Reconnecter YouTube</a>
+          {entry.message} {reconnect ? <a href="#/reglages">Reconnecter YouTube</a> : null}
         </p>
       ) : entry.message ? (
         <p className="muted small">{entry.message}</p>
