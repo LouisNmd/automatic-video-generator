@@ -622,3 +622,48 @@ def test_using_the_composed_image_of_an_undrawn_scene_is_refused_in_french(
     run = _drawn_run(workdir, draw=False)
     answer = http.post(f"{_url(run, 3)}/use-composed", json={"confirmed": True})
     assert answer.status_code == 422 and "calques" in answer.json()["detail"]
+
+
+def _refuse(run: Path, layer: str, reason: str, *, forget: str | None = None) -> None:
+    """The state Louis had (16 Dec 2026): a refused drawing, so its scene was never registered (#218)."""
+    visuals = run / rs.VISUALS_DIR
+    index = LayerGenerator.load_index(visuals)
+    index.layers[layer] = index.layers[layer].model_copy(update={"refusals": [reason]})
+    if forget:
+        del index.layers[forget]
+    for number, scene in list(index.scenes.items()):
+        if layer in scene.layers:
+            del index.scenes[number]
+    (visuals / "layers" / "index.json").write_text(index.model_dump_json(indent=2), encoding="utf-8")
+
+
+@pytest.mark.slow
+def test_a_refused_drawing_of_an_unregistered_scene_is_listed_and_can_be_kept(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    _refuse(run, "face:edward", "trop de choses ont changé entre les deux dessins de la paire")
+    view = http.get(_url(run, 0)).json()
+    assert view["drawn"] is False
+    layers = {layer["id"]: layer for layer in view["layers"]}
+    assert layers["face:edward"]["status"] == "refused" and layers["face:edward"]["file"]
+    assert layers["face:edward"]["reasons"] == ["trop de choses ont changé entre les deux dessins de la paire"]
+    kept = http.put(f"/api/runs/{run.name}/layers/keep", json={"layer": "face:edward"})
+    assert kept.status_code == 200
+    after = {layer["id"]: layer for layer in http.get(_url(run, 0)).json()["layers"]}
+    assert after["face:edward"]["status"] == "kept"
+
+
+@pytest.mark.slow
+def test_a_drawing_waiting_for_its_refused_base_says_so(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    _refuse(run, "face:edward", "dessin coupé par le bord (haut)", forget="face:edward:closed")
+    layers = {layer["id"]: layer for layer in http.get(_url(run, 0)).json()["layers"]}
+    waiting = layers["face:edward:closed"]
+    assert waiting["status"] == "missing" and waiting["file"] is None
+    assert waiting["reasons"] == ["en attente de son dessin de base (face:edward)"]
+    assert waiting["scenes"] == [0], "the panel lists the drawings of its scene"

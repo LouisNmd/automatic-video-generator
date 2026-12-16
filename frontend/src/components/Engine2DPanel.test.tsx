@@ -432,3 +432,18 @@ test("the report of the refusals groups them by kind and code and is read only w
   expect(await screen.findByText(/hand_held \(2 dessins\)/)).toBeTruthy();
   expect(screen.getByText(/contact_droite de 0.2 à 0.4/)).toBeTruthy();
 });
+
+test("a scene stopped by a refused drawing shows it at once, with its reason, keep and redraw", async () => {
+  refusedView();
+  view = { ...view, drawn: false, missing_drawings: 0 };
+  panel();
+  const list = await screen.findByRole("list", { name: "Dessins refusés" });
+  // Visible without opening the folded list of the scene's drawings.
+  expect(within(list).getByRole("img", { name: "Calque refusé face:edward" })).toBeTruthy();
+  expect(within(list).getByText(/dessin coupé par le bord \(droite\)/)).toBeTruthy();
+  expect(within(list).queryByText(/decor:study/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Revérifier les dessins refusés (gratuit)" })).toBeTruthy();
+  await userEvent.click(within(list).getByRole("button", { name: "Garder ce dessin quand même" }));
+  await waitFor(() => expect(calls.find((c) => c.url.endsWith("/layers/keep"))?.body).toEqual({ layer: "face:edward" }));
+  expect(within(list).getByRole("button", { name: "Redessiner face:edward" })).toBeTruthy();
+});
