@@ -320,3 +320,165 @@ def test_validate_takes_the_run_lock(pipe: tuple[Pipeline, dict[str, list[Any]]]
     assert "script" not in rs.RunState.load(run_dir).validations
     pipeline.validate(run_dir, "script")
     assert "script" in rs.RunState.load(run_dir).validations
+
+
+# --------------------------------------------------------------------------- exact rules and edges (#215)
+
+
+def test_the_stage_after_the_last_is_none_and_every_other_has_one() -> None:
+    from video_pipeline.validation import STAGES, next_stage
+
+    assert next_stage(STAGES[-1]) is None
+    assert next_stage(STAGES[-2]) == STAGES[-1]
+    assert [next_stage(s) for s in STAGES[:-1]] == list(STAGES[1:])
+
+
+def test_the_scenes_changed_by_a_fix_are_named_one_based_in_french() -> None:
+    from video_pipeline.validation import _scenes_modified
+
+    assert _scenes_modified([2]) == "scène 3 modifiée"
+    assert _scenes_modified([0, 4]) == "scènes 1 et 5 modifiées"
+    assert _scenes_modified([0, 2, 4]) == "scènes 1, 3 et 5 modifiées"
+
+
+def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_while_automatic() -> None:
+    from video_pipeline.effects import AssemblyOptions
+    from video_pipeline.validation import _automatic_choices
+
+    automatic = AssemblyOptions()
+    assert _automatic_choices(automatic) == {"whoosh_scenes", "camera_moves", "impact_off_scenes"} | (
+        {"opening_sound"} if automatic.opening_sound else set()
+    )
+    chosen = AssemblyOptions(whoosh_scenes={1}, camera_moves={0: "in"}, impact_off_scenes={2})
+    chosen.opening_sound = not automatic.opening_sound
+    left_out = _automatic_choices(chosen) or set()
+    assert not ({"whoosh_scenes", "camera_moves", "impact_off_scenes"} & left_out)
+    assert _automatic_choices(AssemblyOptions(whoosh_scenes={1})) >= {"camera_moves", "impact_off_scenes"}  # type: ignore[operator]
+    assert "whoosh_scenes" not in (_automatic_choices(AssemblyOptions(whoosh_scenes={1})) or set())
+    assert "impact_off_scenes" not in (_automatic_choices(AssemblyOptions(impact_off_scenes={3})) or set())
+
+
+def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_path: Path) -> None:
+    from video_pipeline.validation import _selection_made
+
+    clips = tmp_path / rs.CLIPS_DIR
+    clips.mkdir()
+    (clips / "index.json").write_text("not json", encoding="utf-8")
+    assert _selection_made(tmp_path) is True, "an unreadable index never hides the stage"
+    (clips / "index.json").write_text(json.dumps({"selected": [], "scenes": {}}), encoding="utf-8")
+    assert _selection_made(tmp_path) is True, "an empty selection has nothing to make"
+    pending = {"selected": [1], "scenes": {"1": {"key": "k", "status": "pending"}}}
+    (clips / "index.json").write_text(json.dumps(pending), encoding="utf-8")
+    assert _selection_made(tmp_path) is False
+    (clips / "index.json").write_text(json.dumps({"selected": [1], "scenes": {}}), encoding="utf-8")
+    assert _selection_made(tmp_path) is False, "a chosen scene with no entry has no clip"
+    done = {"selected": [1], "scenes": {"1": {"key": "k", "status": "done"}}}
+    (clips / "index.json").write_text(json.dumps(done), encoding="utf-8")
+    assert _selection_made(tmp_path) is True
+
+
+def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> None:
+    from video_pipeline.run_state import RunState, Validation
+    from video_pipeline.validation import revalidate_after_edit
+
+    settings = Settings()
+    settings.factcheck.enabled = False
+    run = RunState(topic="t")
+    run.save(tmp_path)
+    revalidate_after_edit(tmp_path, settings, "factcheck")
+    assert "factcheck" not in RunState.load(tmp_path).validations
+    run.validations["factcheck"] = Validation(fingerprint="old")
+    run.save(tmp_path)
+    revalidate_after_edit(tmp_path, settings, "factcheck")
+    assert RunState.load(tmp_path).validations["factcheck"].fingerprint != "old"
+    with pytest.raises(ValueError, match="Étape inconnue"):
+        revalidate_after_edit(tmp_path, settings, "nope")
+
+
+def _hook_state(monkeypatch: pytest.MonkeyPatch, status: str, scenes: list[int], problems: list[str]) -> None:
+    from video_pipeline.app import hook_choice
+
+    monkeypatch.setattr(hook_choice, "read_choice", lambda run_dir: None)
+    monkeypatch.setattr(
+        hook_choice,
+        "reverification",
+        lambda run_dir, choice: hook_choice.Reverification(status=status, scenes=scenes, problems=problems),  # type: ignore[arg-type]
+    )
+
+
+def test_a_hook_that_changed_scenes_asks_to_check_them_again_naming_them_one_based(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_pipeline.validation import _settle_hook
+
+    _hook_state(monkeypatch, "pending", [0, 2], [])
+    with pytest.raises(ValueError, match=r"La scène 1, 3 a changé avec l'accroche"):
+        _settle_hook(tmp_path, Settings(), accept=False)
+
+
+def test_a_contested_claim_of_the_hook_only_passes_when_the_person_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_pipeline.validation import _settle_hook
+
+    _hook_state(monkeypatch, "contested", [0], ["Scène 1 : à vérifier."])
+    with pytest.raises(ValueError, match=r"n.est pas confirmée : Scène 1 : à vérifier\."):
+        _settle_hook(tmp_path, Settings(), accept=False)
+    report = FactCheckReport(script_hash="h", checks=[], sources=[])
+    report.save(tmp_path / rs.FACTCHECK)
+    _settle_hook(tmp_path, Settings(), accept=True)
+    assert FactCheckReport.load(tmp_path / rs.FACTCHECK).accepted_by_user is True
+    assert (tmp_path / rs.FACTCHECK_REPORT).exists(), "the readable report is rewritten with the decision"
+
+
+def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_went_further(
+    tmp_path: Path,
+) -> None:
+    from video_pipeline.run_state import RunState, Validation
+    from video_pipeline.validation import _hook_skipped
+
+    settings = Settings()
+    settings.hook.enabled = False
+    assert _hook_skipped(tmp_path, settings) is True
+    settings.hook.enabled = True
+    assert _hook_skipped(tmp_path, settings) is False, "no manifest: nothing says the run went further"
+    run = RunState(topic="t")
+    run.save(tmp_path)
+    assert _hook_skipped(tmp_path, settings) is False, "a new run does the hook stage"
+    run.validations["voice"] = Validation(fingerprint="x")
+    run.save(tmp_path)
+    assert _hook_skipped(tmp_path, settings) is True, "a later stage was validated before the hook stage existed"
+    del run.validations["voice"]
+    run.save(tmp_path)
+    (tmp_path / rs.VOICE).write_bytes(b"x")
+    assert _hook_skipped(tmp_path, settings) is True, "a run whose voice exists keeps its path"
+    (tmp_path / rs.HOOK).write_text("{}", encoding="utf-8")
+    assert _hook_skipped(tmp_path, settings) is False, "a hook.json brings the stage back"
+    (tmp_path / rs.HOOK).unlink()
+    (tmp_path / "hook_choice.json").write_text("{}", encoding="utf-8")
+    assert _hook_skipped(tmp_path, settings) is False, "so does a hook choice"
+
+
+def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_made_yet(tmp_path: Path) -> None:
+    from video_pipeline.run_state import RunState
+    from video_pipeline.validation import fingerprint
+
+    run = RunState(topic="t")
+    run.save(tmp_path)
+    (tmp_path / rs.SCRIPT).write_text(json.dumps({"scenes": []}), encoding="utf-8")
+    settings = Settings()
+    settings.clips.enabled = False
+    assert fingerprint(tmp_path, settings, "clips") is None, "switched off and never run: nothing to validate"
+    run.steps["clips"].status = "done"
+    run.save(tmp_path)
+    assert fingerprint(tmp_path, settings, "clips")
+    settings.clips.enabled = True
+    assert fingerprint(tmp_path, settings, "clips") is None, "enabled but no clips/index.json yet"
+
+
+def test_the_legacy_title_values_of_the_montage_fingerprint_never_change() -> None:
+    from video_pipeline.validation import _LEGACY_TITLE_SETTINGS
+
+    # A Montage validated before the title option was removed (#191) must stay validated: these are the values it
+    # was fingerprinted with.
+    assert _LEGACY_TITLE_SETTINGS == {"title_font_size": 70, "title_margin_v": 260, "title_seconds": 2.0}

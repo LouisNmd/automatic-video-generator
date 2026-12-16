@@ -176,3 +176,99 @@ def test_the_cuts_and_the_duration_do_not_move_with_the_new_camera(tmp_path: Pat
         lengths.append(probe_duration(out))
     assert lengths[0] == pytest.approx(lengths[1], abs=0.04)
     assert lengths[0] == pytest.approx(sum(durations), abs=0.1)
+
+
+# --------------------------------------------------------------------------- exact values and edges (#215)
+
+
+def _plan(**changes: object) -> CameraPlan:
+    values: dict[str, object] = {
+        "frames": 30,
+        "move": None,
+        "punch": 0.0,
+        "amplitude": 0.0,
+        "push": 0.0,
+        "impact_frame": None,
+        "impact_frames": 1,
+        "pause": 0,
+        "step_limit": 0.006,
+    }
+    values.update(changes)
+    return CameraPlan(**values)  # type: ignore[arg-type]
+
+
+def test_a_scene_moves_when_any_one_of_its_three_movements_is_there() -> None:
+    from video_pipeline.camera import CameraPlan as Plan
+
+    assert _plan().moves is False
+    assert _plan(amplitude=0.1).moves is True
+    assert _plan(push=0.1, impact_frame=5).moves is True
+    assert _plan(pause=3, impact_frame=5).moves is True
+    assert Plan.moves.fget(_plan(amplitude=0.0, push=0.0, pause=0)) is False  # type: ignore[attr-defined]
+
+
+def test_the_still_framing_is_the_punch_in_capped_at_the_maximum_zoom() -> None:
+    assert _plan(punch=0.08).static_zoom == pytest.approx(1.08)
+    assert _plan(punch=0.0).static_zoom == 1.0
+    assert _plan(punch=2.0).static_zoom == MAX_ZOOM
+
+
+def test_a_pause_or_a_push_without_an_impact_frame_changes_nothing() -> None:
+    from video_pipeline.camera import _clock, _ramp
+
+    assert _clock(_plan(pause=3, impact_frame=None), 7) == 7
+    assert _ramp(_plan(push=0.1, impact_frame=None), 7) == 0.0
+    assert _ramp(_plan(push=0.0, impact_frame=5, impact_frames=4), 8) == 0.0, "no push, no ramp"
+    assert _ramp(_plan(push=0.1, impact_frame=5, impact_frames=4), 7) == pytest.approx(0.5)
+
+
+def test_the_moves_use_the_configured_zoom_when_the_speed_bound_is_not_reached() -> None:
+    settings = Settings()
+    zoom = settings.assembler.ken_burns_zoom
+    long = 300  # slow enough that the bound does not shrink anything
+    assert plan_camera(settings, 0, long, "in").amplitude == pytest.approx(zoom)
+    assert plan_camera(settings, 0, long, "out").amplitude == pytest.approx(zoom)
+    assert plan_camera(settings, 0, long, "left").amplitude == pytest.approx(zoom * 0.6)
+    assert plan_camera(settings, 0, long, None).amplitude == 0.0
+
+
+def test_a_move_too_fast_for_the_bound_is_shrunk_and_stops_shrinking_once_it_fits() -> None:
+    settings = Settings()
+    fast = plan_camera(settings, 0, 12, "in")
+    assert 0 < fast.amplitude < settings.assembler.ken_burns_zoom
+    assert (
+        max(abs(b - a) for a, b in itertools.pairwise(zoom_curve(fast)))
+        <= settings.assembler.max_zoom_step * 0.6 + 1e-9
+    )
+    # Shrunk no more than needed: one 8 % step less shrinking would no longer fit under the bound.
+    from dataclasses import replace
+
+    bigger = replace(fast, amplitude=fast.amplitude / 0.92)
+    assert max(abs(b - a) for a, b in itertools.pairwise(zoom_curve(bigger))) > settings.assembler.max_zoom_step * 0.6
+
+
+def test_the_pause_of_a_scene_moving_out_lasts_the_configured_frames_or_what_is_left() -> None:
+    settings = Settings()
+    frames_wanted = settings.assembler.impact.frames
+    assert plan_camera(settings, 0, 100, "out", 20).pause == frames_wanted
+    assert plan_camera(settings, 0, 100, "out", 97).pause == 2, "frames - 1 - impact_frame, what is left"
+    assert plan_camera(settings, 0, 100, "out", 98).pause == 1
+
+
+def test_a_push_is_slowed_down_inside_the_room_the_scene_has_left() -> None:
+    settings = Settings()
+    settings.assembler.impact.zoom = 0.4  # far too big a push for the few frames that are left
+    settings.assembler.impact.frames = 2  # it can be slowed down to the room, no further
+    frames, impact = 12, 6
+    plan = plan_camera(settings, 0, frames, "in", impact)
+    room = frames - impact
+    assert plan.impact_frames == room - 1, "slowed down as much as the room allows, then the push is reduced"
+    assert plan.impact_frame + plan.impact_frames <= frames
+    assert 0 < plan.push < 0.4
+    assert max(abs(b - a) for a, b in itertools.pairwise(zoom_curve(plan))) <= settings.assembler.max_zoom_step + 1e-9
+
+
+def test_the_expression_has_a_clock_with_a_pause_only_when_there_is_an_impact_frame() -> None:
+    assert "lt(on," in zoom_expression(_plan(move="out", amplitude=0.1, pause=3, impact_frame=5))
+    assert "lt(on," not in zoom_expression(_plan(move="out", amplitude=0.1, pause=3, impact_frame=None))
+    assert "lt(on," not in zoom_expression(_plan(move="out", amplitude=0.1, pause=0, impact_frame=5))

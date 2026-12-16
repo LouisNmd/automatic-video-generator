@@ -327,3 +327,17 @@ def test_the_demo_renders_with_variants_and_the_duration_is_unchanged(tmp_path: 
         Assembler(settings).assemble(images, DURATIONS, voice, ass, out, effects=effects)
         lengths.append(probe_duration(out))
     assert lengths[0] == pytest.approx(lengths[1], abs=0.05)
+
+
+def test_a_long_sound_of_the_user_is_warned_about_only_above_the_limit(folders: tuple[Path, Path]) -> None:
+    from video_pipeline.effects import MAX_USER_SFX_SECONDS, AssemblyOptions, build_effects
+
+    from .test_edit_effects import _scenes, _settings, _timeline
+
+    _app, data = folders
+    _wav(data / "assets/sfx/whoosh/exact.wav", MAX_USER_SFX_SECONDS)
+    _wav(data / "assets/sfx/impact/long.wav", MAX_USER_SFX_SECONDS + 0.5)
+    _wav(data / "assets/sfx/riser/ok.wav", 1.5)
+    effects = build_effects(_settings(), _timeline(), _scenes(), AssemblyOptions())
+    warned = [w for w in effects.warnings if "dure" in w]
+    assert len(warned) == 1 and "long.wav" in warned[0] and "4.5 s" in warned[0] and "au-delà de 4 s" in warned[0]
