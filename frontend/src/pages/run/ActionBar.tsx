@@ -50,9 +50,19 @@ export function barPlan(r: RunCtx): BarPlan {
   });
 
   if (current === "publish") {
+    if (state.status === "locked")
+      return { ...none, why: "Validez d'abord l'assemblage." };
+    // « Terminer » is never blocked: a platform left undone is the person's choice (#232).
     return {
-      ...none,
-      why: "Publiez à la main : l'application n'envoie rien. Marquez ensuite la vidéo comme publiée.",
+      primary: {
+        label: "Terminer",
+        onClick: () => {
+          window.location.hash = "#/";
+        },
+        disabled: false,
+      },
+      secondary: [],
+      why: "Publiez à la main : l'application n'envoie rien. Marquez ensuite chaque plateforme comme publiée.",
     };
   }
   if (state.status === "locked")

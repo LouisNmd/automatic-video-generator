@@ -53,6 +53,36 @@ function CopyButton({ text, label = "Copier" }: { text: string; label?: string }
   );
 }
 
+const MEASURED = ["youtube", "instagram"];
+
+/** The ticks of the reminders live in this browser only, for this video: nothing is written in the run. */
+function useReminders(run: string, platform: string) {
+  const key = `reminders:${run}:${platform}`;
+  const [checked, setChecked] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem(key) ?? "{}") as Record<string, boolean>;
+    } catch {
+      return {};
+    }
+  });
+  const toggle = (id: string, on: boolean) =>
+    setChecked((current) => {
+      const next = { ...current, [id]: on };
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* storage unavailable: kept in memory */
+      }
+      return next;
+    });
+  return [checked, toggle] as const;
+}
+
+/** « Publiée le 14/12 » from the ISO time the server recorded (empty: just « Publiée »). */
+function publishedOn(at: string | null | undefined): string {
+  return at && at.length >= 10 ? `Publiée le ${at.slice(8, 10)}/${at.slice(5, 7)}` : "Publiée";
+}
+
 function PlatformCard({
   run,
   platform,
@@ -65,7 +95,8 @@ function PlatformCard({
   onError: (message: string) => void;
 }) {
   const [link, setLink] = useState("");
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [checked, toggle] = useReminders(run, platform.platform);
   const base = `/api/runs/${encodeURIComponent(run)}/published/${platform.platform}`;
   const openUrl = (url: string) =>
     api<Done>("/api/open-url", json("POST", { url, run })).then(
@@ -75,9 +106,8 @@ function PlatformCard({
       (e: Error) => onError(e.message),
     );
   const published = platform.published;
-  return (
-    <div className="card platform-kit" data-platform={platform.platform}>
-      <h4>{platform.label}</h4>
+  const texts = (
+    <>
       {(platform.texts ?? []).map((t) => (
         <div key={t.id} className="kit-text">
           <div className="kit-text-head">
@@ -96,91 +126,113 @@ function PlatformCard({
           {w}
         </p>
       ))}
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() =>
-            api<Done>(`/api/runs/${encodeURIComponent(run)}/reveal`, json("POST", { file: "final" })).then(
-              (a) => {
-                if (!a.done) onError(a.detail);
-              },
-              (e: Error) => onError(e.message),
-            )
-          }
-        >
-          Afficher dans le Finder
-        </button>
-        <button type="button" className="primary" onClick={() => openUrl(platform.upload_url)}>
-          Ouvrir la page d'envoi
-        </button>
-      </div>
-      <p className="muted small">{platform.upload_hint}</p>
-      <ul className="reminders">
-        {(platform.reminders ?? []).map((r) => (
-          <li key={r.id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={!!checked[r.id]}
-                onChange={(e) => setChecked({ ...checked, [r.id]: e.target.checked })}
-              />{" "}
-              {r.text}
-            </label>
-          </li>
-        ))}
-      </ul>
+    </>
+  );
+  return (
+    <div className="card platform-kit" data-platform={platform.platform}>
+      <h4>{platform.label}</h4>
       {published ? (
-        <p className="small">
-          <span className="pill pill-ok">Publiée</span>{" "}
-          {published.url ? (
-            <a
-              href={published.url}
-              onClick={(e) => {
-                e.preventDefault();
-                void openUrl(published.url ?? "");
-              }}
+        // A published platform folds: the date, the link, « Annuler »; the texts stay one click away.
+        <>
+          <p className="small">
+            <span className="pill pill-ok">{publishedOn(published.at)}</span>{" "}
+            {published.url ? (
+              <a
+                href={published.url}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void openUrl(published.url ?? "");
+                }}
+              >
+                Voir la vidéo publiée
+              </a>
+            ) : null}{" "}
+            <button
+              type="button"
+              onClick={() => api<Kit>(base, { method: "DELETE" }).then(onKit, (e: Error) => onError(e.message))}
             >
-              {published.url}
-            </a>
-          ) : null}{" "}
-          <button
-            type="button"
-            onClick={() =>
-              api<Kit>(base, { method: "DELETE" }).then(onKit, (e: Error) => onError(e.message))
-            }
-          >
-            Annuler
-          </button>
-        </p>
+              Annuler
+            </button>
+          </p>
+          {MEASURED.includes(platform.platform) ? (
+            <p className="small">
+              <a href={`#/resultats/${encodeURIComponent(run)}`}>Voir les résultats</a>
+            </p>
+          ) : (
+            <p className="muted small">TikTok n'est pas mesuré.</p>
+          )}
+          <details>
+            <summary className="small">Voir les textes</summary>
+            {texts}
+          </details>
+        </>
       ) : (
-        <div className="actions">
-          <label>
-            Lien de la publication (facultatif){" "}
-            <input type="url" value={link} placeholder="https://…" onChange={(e) => setLink(e.target.value)} />
-          </label>
-          <button
-            type="button"
-            onClick={() =>
-              api<Kit>(base, json("POST", { url: link })).then(
-                (kit) => {
-                  setLink("");
-                  onKit(kit);
-                },
-                (e: Error) => onError(e.message),
-              )
-            }
-          >
-            Marquer comme publiée
-          </button>
-        </div>
+        <>
+          <h5>1. Textes à copier</h5>
+          {texts}
+          <h5>2. Avant l'envoi</h5>
+          <ul className="reminders">
+            {(platform.reminders ?? []).map((r) => (
+              <li key={r.id}>
+                <label>
+                  <input type="checkbox" checked={!!checked[r.id]} onChange={(e) => toggle(r.id, e.target.checked)} /> {r.text}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <h5>3. Envoi</h5>
+          <div className="actions">
+            <button type="button" onClick={() => openUrl(platform.upload_url)}>
+              Ouvrir la page d'envoi
+            </button>
+          </div>
+          <p className="muted small">{platform.upload_hint}</p>
+          <h5>4. Une fois publiée</h5>
+          <div className="actions">
+            <label>
+              Lien de la publication (facultatif){" "}
+              <input
+                type="url"
+                value={link}
+                placeholder="https://…"
+                aria-invalid={linkError ? true : undefined}
+                onChange={(e) => {
+                  setLink(e.target.value);
+                  setLinkError(null);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() =>
+                api<Kit>(base, json("POST", { url: link })).then(
+                  (kit) => {
+                    setLink("");
+                    setLinkError(null);
+                    onKit(kit);
+                  },
+                  (e: Error) => setLinkError(e.message),
+                )
+              }
+            >
+              C'est publié
+            </button>
+          </div>
+          {linkError ? (
+            <p className="error small" role="alert">
+              {linkError}
+            </p>
+          ) : null}
+        </>
       )}
     </div>
   );
 }
 
 /**
- * Assisted publication (#121): nothing is sent by the app. For each platform, the texts to copy, the page to open,
- * a short reminder list (never blocking) and « Marquer comme publiée » once Louis has posted the video himself.
+ * Assisted publication (#121, #232): nothing is sent by the app. At the top the video, the cover and the progress; then
+ * one column per platform, in the order of the work: the texts to copy, the reminders of the form, the upload page,
+ * and « C'est publié » once Louis has posted the video himself.
  */
 export function PublishKit({ run, onChange }: { run: string; onChange?: () => void }) {
   const [kit, setKit] = useState<Kit | null>(null);
@@ -209,66 +261,81 @@ export function PublishKit({ run, onChange }: { run: string; onChange?: () => vo
     candidates: kit.cover?.candidates ?? [],
     exported: kit.cover?.exported ?? null,
   };
+  const platforms = kit.platforms ?? [];
+  const done = platforms.filter((p) => p.published).length;
+  const chosen = cover.candidates.find((c) => c.scene === cover.scene);
+  const reveal = (file: "final" | "cover") =>
+    api<Done>(`/api/runs/${encodeURIComponent(run)}/reveal`, json("POST", { file })).then(
+      (a) => {
+        if (!a.done) setError(a.detail);
+      },
+      (e: Error) => setError(e.message),
+    );
   return (
     <div className="publish-kit">
-      <h4>Publier à la main</h4>
-      <p className="muted small">
-        L'application ne publie rien : copiez les textes, ouvrez la page d'envoi de la plateforme et déposez la
-        vidéo. Puis cliquez sur « Marquer comme publiée ».
-      </p>
+      <div className="publish-top">
+        {kit.video ? <video className="final small-video" src={mediaUrl(run, kit.video)} controls preload="metadata" /> : null}
+        <div className="publish-top-main">
+          <h4>Publier à la main</h4>
+          <p className="muted small">
+            L'application ne publie rien : copiez les textes, ouvrez la page d'envoi de la plateforme et déposez la
+            vidéo. Puis cliquez sur « C'est publié ».
+          </p>
+          <p className="small" aria-live="polite">
+            <strong>
+              {done} sur {platforms.length} {done > 1 ? "faites" : "faite"}
+            </strong>
+          </p>
+          <div className="actions">
+            <button type="button" onClick={() => void reveal("final")}>
+              Afficher la vidéo dans le Finder
+            </button>
+            {cover.exported ? (
+              <button type="button" onClick={() => void reveal("cover")}>
+                Afficher la couverture dans le Finder
+              </button>
+            ) : null}
+          </div>
+        </div>
+        {cover.candidates.length ? (
+          <div className="cover-picker">
+            <strong>Couverture</strong>{" "}
+            <span className="muted small">
+              {chosen ? `Scène ${chosen.scene + 1}` : `Proposée : la scène ${cover.default_scene === null ? "—" : (cover.default_scene ?? 0) + 1}`}
+            </span>
+            <div className="cover-list">
+              {cover.candidates.map((c) => (
+                <button
+                  type="button"
+                  key={c.scene}
+                  className={c.scene === cover.scene ? "cover-choice selected" : "cover-choice"}
+                  aria-pressed={c.scene === cover.scene}
+                  title={c.text}
+                  onClick={() =>
+                    api<Kit>(`/api/runs/${encodeURIComponent(run)}/cover`, json("PUT", { scene: c.scene })).then(
+                      update,
+                      (e: Error) => setError(e.message),
+                    )
+                  }
+                >
+                  {c.image ? <img src={mediaUrl(run, c.image)} alt={`Scène ${c.scene + 1}`} height={64} /> : null}
+                  <span className="small">{c.scene + 1}</span>
+                </button>
+              ))}
+            </div>
+            <p className="muted small">
+              {cover.exported ? "Couverture 1080×1920 prête." : "Cliquez sur une image pour l'exporter en 1080×1920."}
+            </p>
+          </div>
+        ) : null}
+      </div>
       {error ? (
         <p className="error small" role="alert">
           {error}
         </p>
       ) : null}
-      {cover.candidates.length ? (
-        <div className="cover-picker">
-          <strong>Couverture</strong>{" "}
-          <span className="muted small">
-            Proposée : la scène {cover.default_scene === null ? "—" : (cover.default_scene ?? 0) + 1} (un personnage en gros
-            plan quand il y en a un).
-          </span>
-          <div className="cover-list">
-            {cover.candidates.map((c) => (
-              <button
-                type="button"
-                key={c.scene}
-                className={c.scene === cover.scene ? "cover-choice selected" : "cover-choice"}
-                aria-pressed={c.scene === cover.scene}
-                title={c.text}
-                onClick={() =>
-                  api<Kit>(`/api/runs/${encodeURIComponent(run)}/cover`, json("PUT", { scene: c.scene })).then(
-                    update,
-                    (e: Error) => setError(e.message),
-                  )
-                }
-              >
-                {c.image ? <img src={mediaUrl(run, c.image)} alt={`Scène ${c.scene + 1}`} height={96} /> : null}
-                <span className="small">{c.scene + 1}</span>
-              </button>
-            ))}
-          </div>
-          {cover.exported ? (
-            <p className="small">
-              Couverture 1080×1920 prête.{" "}
-              <button
-                type="button"
-                onClick={() =>
-                  api<Done>(`/api/runs/${encodeURIComponent(run)}/reveal`, json("POST", { file: "cover" })).catch(
-                    (e: Error) => setError(e.message),
-                  )
-                }
-              >
-                Afficher la couverture dans le Finder
-              </button>
-            </p>
-          ) : (
-            <p className="muted small">Cliquez sur une image pour l'exporter en 1080×1920.</p>
-          )}
-        </div>
-      ) : null}
       <div className="platform-kits">
-        {(kit.platforms ?? []).map((p) => (
+        {platforms.map((p) => (
           <PlatformCard key={p.platform} run={run} platform={p} onKit={update} onError={setError} />
         ))}
       </div>

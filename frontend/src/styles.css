@@ -436,3 +436,13 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .result-line { list-style: none; padding: 0; margin: 0.4rem 0 0 1.7rem; }
 .result-line li { margin: 0.1rem 0; }
 .result-detail { margin: 0.6rem 0 0 1.7rem; }
+
+/* « Publication » (#232): the video and the cover on top, then the platforms side by side. */
+.publish-top { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
+.publish-top .small-video { width: 140px; flex: none; }
+.publish-top-main { flex: 1; min-width: 14rem; }
+.publish-top-main h4 { margin-top: 0; }
+.publish-kit .platform-kits { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.platform-kit h5 { margin: 0.8rem 0 0.3rem; }
+.platform-kit .caption { white-space: pre-wrap; word-break: break-word; max-height: 9rem; overflow: auto; }
+@media (max-width: 980px) { .publish-kit .platform-kits { grid-template-columns: 1fr; } }
