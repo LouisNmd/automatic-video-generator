@@ -131,6 +131,8 @@ const make = (
 let current: RunDetail;
 /** The task of the run being followed, if any (« en cours » by default, with its events so far). */
 let runningJob: Record<string, unknown> | null = null;
+/** Every path asked to the fake server since the last `fake()`. */
+let seen: string[] = [];
 let calls: {
   path: string;
   method: string;
@@ -139,11 +141,13 @@ let calls: {
 
 function fake() {
   calls = [];
+  seen = [];
   globalThis.fetch = vi.fn(
     async (url: RequestInfo | URL, init?: RequestInit) => {
       const target = new URL(String(url), "http://localhost");
       const path = target.pathname;
       const method = init?.method ?? "GET";
+      seen.push(path);
       const body =
         init?.body && typeof init.body === "string"
           ? (JSON.parse(init.body) as Record<string, unknown>)
@@ -157,6 +161,18 @@ function fake() {
           );
         return new Response(JSON.stringify(runningJob ? [runningJob] : []));
       }
+      if (path.endsWith("/publish"))
+        return new Response(
+          JSON.stringify({
+            run: "r1",
+            ready: true,
+            blocker: null,
+            video: { path: "final.mp4", version: "v1" },
+            title: "T",
+            platforms: [],
+            cover: { scene: null, default_scene: null, candidates: [], exported: null },
+          }),
+        );
       if (path.endsWith("/stats"))
         return new Response(JSON.stringify({ measured: [], platforms: [] }));
       if (path === "/api/clips/models")
@@ -292,7 +308,7 @@ describe("une seule action principale par étape et par état", () => {
     ["assemble", "to_validate", "Valider et passer à la publication"],
     ["assemble", "stale", "Réassembler"],
     ["assemble", "failed", "Réassembler"],
-    ["publish", "to_validate", null],
+    ["publish", "to_validate", "Terminer"],
   ];
   it.each(cases)("%s (%s)", async (name, status, label) => {
     current = make(stagesAt(name, status), boardScenes());
@@ -693,15 +709,17 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
     for (const name of [/Liste de validation/, /Résultats/, /Publier/, /Copier/, /Couverture/, /Animation des/]) {
       expect(screen.queryByText(name)).toBeNull();
     }
-    expect(screen.queryByRole("heading", { name: "Vidéo finale" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Publier à la main" })).toBeNull();
   });
 
   it("la publication montre la vidéo, pas les réglages du montage", async () => {
     current = make(stagesAt("publish", "to_validate"), boardScenes(), { final } as Partial<RunDetail>);
     fake();
     show("publish");
-    await screen.findByRole("heading", { name: "Vidéo finale" });
+    await screen.findByRole("heading", { name: "Publier à la main" });
     expect(screen.queryByRole("heading", { name: "Réglages du montage" })).toBeNull();
+    // The results are in their own page: the video page reads no statistics at all (#232).
+    expect(seen.some((u) => u.includes("/stats"))).toBe(false);
     expect(screen.queryByLabelText("Effets du montage")).toBeNull();
   });
 
