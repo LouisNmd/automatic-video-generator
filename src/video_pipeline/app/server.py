@@ -65,7 +65,7 @@ from ..publishing.marks import mark_published, unmark_published
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, FINAL, TIMELINE, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
-from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part
+from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
 from ..timeline import Timeline
 from ..utils import probe_duration
 from ..validation import (
@@ -271,6 +271,13 @@ class SceneStatesResult(BaseModel):
 
     scenes: list[dict[str, ScenePartState]]
     stages: list[StageState]
+
+
+class SceneValidated(SceneStatesResult):
+    """The answer of the one-gesture validation of a scene: the states and the scene to open next."""
+
+    #: The next scene to validate (0-based): the first after this one, else the first left, else None.
+    next_scene: int | None = None
 
 
 class StageResult(BaseModel):
@@ -1096,6 +1103,27 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if following is not None and job_args(following, run_dir) is not None:
             job = _start(_stage_args(following, run_dir, body.model), f"Lancer : {LABELS[following]}", run, run_dir)
         return StageResult(stages=states, job=job)
+
+    @app.post("/api/runs/{run}/scenes/{index}/validate", response_model=SceneValidated)
+    def validate_scene_route(run: str, index: int) -> SceneValidated:
+        """Validate every part of one scene at once (free, all or nothing, one run lock)."""
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings = _settings()
+        before = scene_states(run_dir, settings)
+        if not 0 <= index < len(before):
+            raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {len(before)}).")
+        try:
+            with run_lock(run_dir, "validate"):
+                # Same rule as validating an image alone (#223), but only once the image exists: a refused
+                # request writes nothing.
+                if before[index]["image"].status in ("to_validate", "stale", "validated"):
+                    _start_without_clip_if_none(run_dir)
+                states, next_scene = validate_scene(run_dir, settings, index)
+                stages = stage_states(run_dir, settings)
+        except (ValueError, RunLockedError) as e:
+            raise HTTPException(409, str(e)) from e
+        return SceneValidated(scenes=states, stages=stages, next_scene=next_scene)
 
     @app.post("/api/runs/{run}/scenes/{index}/{part}/validate", response_model=SceneStatesResult)
     def validate_scene_part_route(run: str, index: int, part: str) -> SceneStatesResult:

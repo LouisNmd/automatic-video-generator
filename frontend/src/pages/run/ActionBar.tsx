@@ -84,15 +84,50 @@ export function barPlan(r: RunCtx): BarPlan {
       onClick: () => void r.runStage("assemble").then(() => r.go("assemble")),
       disabled: busy || !open,
     };
-    const why = waiting ?? (open ? null : "Validez d'abord toutes les scènes.");
+    const scenes = r.detail.scenes ?? [];
+    const shown = scenes.find((s) => s.index === r.sceneIndex) ?? null;
+    const isDone = (s: (typeof scenes)[number]) =>
+      Object.values(s.states ?? {}).every((p) => p.status === "validated" || p.status === "skipped");
+    const hint = "Raccourcis : ← → changent de scène, ⌘ Entrée valide, Espace lance la lecture.";
+    const why = waiting ?? hint;
     if (current === "keyframes" && canRun) {
       return {
         primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
         secondary: open ? [assembleButton] : [],
+        why: waiting ?? (open ? null : "Validez d'abord toutes les scènes."),
+      };
+    }
+    const goAssemble: BarButton = {
+      label: "Passer à l'assemblage",
+      onClick: () => void r.go("assemble"),
+      disabled: busy || !open,
+    };
+    if (scenes.length > 0 && scenes.every(isDone)) {
+      return { primary: goAssemble, secondary: [assembleButton], why };
+    }
+    if (!shown) return { primary: assembleButton, secondary: [], why: waiting ?? "Validez d'abord toutes les scènes." };
+    const number = shown.index + 1;
+    const after = shown.next_after ?? null;
+    if (isDone(shown)) {
+      return {
+        primary: {
+          label: after === null ? "Passer à l'assemblage" : `Aller à la scène ${after + 1}`,
+          onClick: () => (after === null ? void r.go("assemble") : r.setSceneIndex(after)),
+          disabled: busy,
+        },
+        secondary: [],
         why,
       };
     }
-    return { primary: assembleButton, secondary: [], why };
+    const label =
+      after === null
+        ? `Valider la scène ${number}, la dernière`
+        : `Valider la scène ${number} et passer à la ${after + 1}`;
+    return {
+      primary: { label, onClick: () => void r.validateScene(shown.index), disabled: busy },
+      secondary: open ? [assembleButton] : [],
+      why,
+    };
   }
   if (!r.boardMode && (current === "keyframes" || current === "clips")) {
     return none; // the message is in the stage itself (ScenesStage)

@@ -166,11 +166,13 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake();
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "Valider image de la scène 2" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Valider la scène 2/ }));
+    await waitFor(() => expect(calls.map((c) => c.path)).toContain("/api/runs/r1/scenes/1/validate"));
     await userEvent.click(screen.getByRole("button", { name: /^Scène 1 :/ }));
     await userEvent.click(screen.getByRole("button", { name: "Rouvrir image de la scène 1" }));
     const paths = calls.map((c) => c.path);
-    expect(paths).toContain("/api/runs/r1/scenes/1/image/validate");
+    expect(paths).toContain("/api/runs/r1/scenes/1/validate");
+    expect(paths.some((path) => path.endsWith("/image/validate"))).toBe(false);
     expect(paths).toContain("/api/runs/r1/scenes/0/image/reopen");
   });
 
@@ -182,7 +184,7 @@ describe("Tableau de scènes", () => {
       String(url).endsWith("/validate") ? new Response(JSON.stringify({ detail: "Validez d'abord l'image." }), { status: 409 }) : base(url, init),
     ) as unknown as typeof fetch;
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "Valider image de la scène 2" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Valider la scène 2/ }));
     expect(await screen.findByText("Validez d'abord l'image.")).toBeTruthy();
   });
 
@@ -222,8 +224,9 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake();
     show();
-    const button = await screen.findByRole("button", { name: /^Assembler la vidéo/ });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    // Not unlocked: the bar offers the validation of the scene shown, and no assembly yet.
+    expect(await screen.findByRole("button", { name: "Valider la scène 2, la dernière" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Assembler la vidéo/ })).toBeNull();
     cleanup();
     const st = stages();
     st[4] = stage("keyframes", "Images clés", "validated");
@@ -332,5 +335,85 @@ describe("Bande de vignettes (#233)", () => {
     await userEvent.type(await screen.findByLabelText("Mot clé de la scène 2"), "mot");
     await userEvent.tab();
     expect(await screen.findByText("Enregistré")).toBeTruthy();
+  });
+});
+
+describe("Validation en un geste et clavier (#234)", () => {
+  const v = { image: part("validated"), animation: part("skipped"), montage: part("validated") };
+  const todo = { image: part("to_validate"), animation: part("skipped"), montage: part("locked") };
+  const three = (a: Record<string, unknown>, b: Record<string, unknown>, c: Record<string, unknown>, after: (number | null)[]) =>
+    makeDetail([
+      scene(0, a, { next_after: after[0] } as Partial<SceneView>),
+      scene(1, b, { next_after: after[1] } as Partial<SceneView>),
+      scene(2, c, { next_after: after[2] } as Partial<SceneView>),
+    ]);
+
+  it("names the scene that will open next, with the gap before it", async () => {
+    current = three(todo, todo, v, [1, 2, 0]);
+    fake();
+    show();
+    expect(await screen.findByRole("button", { name: "Valider la scène 1 et passer à la 2" })).toBeTruthy();
+  });
+
+  it("says « la dernière » for the last scene left, and offers to go on when a scene is already validated", async () => {
+    current = three(v, todo, v, [1, null, 1]);
+    fake();
+    show();
+    expect(await screen.findByRole("button", { name: "Valider la scène 2, la dernière" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 1 :/ }));
+    expect(screen.getByRole("button", { name: "Aller à la scène 2" })).toBeTruthy();
+  });
+
+  it("offers « Passer à l'assemblage » once every scene is validated", async () => {
+    current = three(v, v, v, [null, null, null]);
+    current = { ...current, stages: stages().map((s) => (s.stage === "assemble" ? stage("assemble", "Assemblage", "ready") : s.stage === "keyframes" || s.stage === "clips" ? stage(s.stage, s.label, "validated") : s)) };
+    fake();
+    render(
+      <ConfirmProvider>
+        <RunPage id="r1" stage="scenes" />
+      </ConfirmProvider>,
+    );
+    expect(await screen.findByRole("button", { name: "Passer à l'assemblage" })).toBeTruthy();
+  });
+
+  it("validates with the keyboard and opens the scene named by the server, only once on a double press", async () => {
+    current = three(todo, todo, v, [1, 2, 0]);
+    fake();
+    const base = globalThis.fetch;
+    const sent: string[] = [];
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(url).endsWith("/scenes/0/validate")) return base(url, init);
+      sent.push(String(url));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return new Response(JSON.stringify({ scenes: [], stages: [], next_scene: 1 }));
+    }) as unknown as typeof fetch;
+    show();
+    await screen.findByRole("button", { name: /^Valider la scène 1/ });
+    await userEvent.keyboard("{Meta>}{Enter}{Enter}{/Meta}");
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Scène 2 :/ }).getAttribute("aria-current")).toBe("true"));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("changes scene with the arrows, but ignores the keys while a field has the focus", async () => {
+    current = three(todo, todo, v, [1, 2, 0]);
+    fake();
+    show();
+    await screen.findByRole("button", { name: /^Valider la scène 1/ });
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: /^Scène 2 :/ }).getAttribute("aria-current")).toBe("true");
+    await userEvent.click(screen.getByLabelText("Mot clé de la scène 2"));
+    await userEvent.keyboard("{ArrowLeft}{Meta>}{Enter}{/Meta}");
+    expect(screen.getByRole("button", { name: /^Scène 2 :/ }).getAttribute("aria-current")).toBe("true");
+    expect(calls.filter((c) => c.path.endsWith("/validate"))).toHaveLength(0);
+  });
+
+  it("no longer offers a validation button for a single part, only « Rouvrir »", async () => {
+    current = three(v, todo, v, [1, 2, 1]);
+    fake();
+    show();
+    await screen.findByRole("button", { name: /^Scène 1 :/ });
+    expect(screen.queryByRole("button", { name: /^Valider (image|montage|animation) de la scène/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 1 :/ }));
+    expect(screen.getByRole("button", { name: "Rouvrir image de la scène 1" })).toBeTruthy();
   });
 });

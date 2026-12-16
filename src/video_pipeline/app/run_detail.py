@@ -24,7 +24,7 @@ from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
 from ..quality import SOURCES_URL, QualityWarning, collect
 from ..run_lock import is_locked
-from ..scene_validation import ScenePartState, costs_by_scene, scene_states
+from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
 from ..script_models import Script
 from ..timeline import Timeline
 from ..validation import StageState, stage_states
@@ -113,6 +113,8 @@ class SceneView(BaseModel):
     selected: bool = True
     #: State of the three parts of the scene (``image``, ``animation``, ``montage``), see ``scene_validation``.
     states: dict[str, ScenePartState] = Field(default_factory=dict)
+    #: The scene that opens after this one is validated (0-based), None when it is the last one left (#234).
+    next_after: int | None = None
     #: What the scene cost (USD), in total and by step (``visuals``, ``clips``…); None when nothing was billed.
     cost_usd: float | None = None
     cost_by_step: dict[str, float] = Field(default_factory=dict)
@@ -554,6 +556,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             scene.clip.warning = hook_motion_warning(clip_file, settings.clips.hook_min_motion)
         if i < len(part_states):
             scene.states = part_states[i]
+            scene.next_after = next_scene_to_validate(part_states, i)
         scene.clip_model_choice = (clips_data.get("scene_models") or {}).get(str(i))
         scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
         scene.preview = media(run_dir, run_dir / "segments" / f"preview_{i:02d}.mp4")

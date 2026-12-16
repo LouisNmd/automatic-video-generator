@@ -19,6 +19,7 @@ validations they are derived from them (see :func:`validation.stage_states`).
 from __future__ import annotations
 
 import contextlib
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -269,6 +270,67 @@ def validate_part(run_dir: Path, settings: Settings, index: int, part: str) -> l
     states = scene_states(run_dir, settings)
     _validate_global_stage(run_dir, settings, states, part)
     return states
+
+
+def scene_done(views: dict[str, ScenePartState]) -> bool:
+    """True when every part of a scene that applies is validated."""
+    return all(view.status in ("validated", "skipped") for view in views.values())
+
+
+def next_scene_to_validate(states: list[dict[str, ScenePartState]], index: int) -> int | None:
+    """The scene to open once ``index`` is validated: the first not done after it, else the first left, else None."""
+    pending = [i for i, views in enumerate(states) if i != index and not scene_done(views)]
+    return next((i for i in pending if i > index), pending[0] if pending else None)
+
+
+def validate_scene(run_dir: Path, settings: Settings, index: int) -> tuple[list[dict[str, ScenePartState]], int | None]:
+    """Validate every part of one scene in one gesture (free): image, animation (unless skipped), montage.
+
+    All or nothing: when a part is not made yet (missing image, a clip chosen but absent), nothing is written.
+    A part already validated is left as it is, so a second call changes nothing.
+
+    Returns:
+        The states of every scene and the next scene to validate (see ``next_scene_to_validate``).
+
+    Raises:
+        ValueError: with a French message when the scene is unknown or a part cannot be validated.
+    """
+    states = scene_states(run_dir, settings)
+    if not 0 <= index < len(states):
+        raise ValueError(f"Scène inconnue : {index + 1} (la vidéo en a {len(states)}).")
+    number = index + 1
+    facts = _facts(run_dir, settings)
+    fps = _fingerprints(facts, settings, index)
+    mine = states[index]
+    if mine["image"].status == "running" or mine["animation"].status == "running":
+        raise ValueError(f"Une tâche travaille sur la scène {number} : attendez sa fin.")
+    if fps["image"] is None:
+        raise ValueError(f"L'image de la scène {number} n'est pas encore faite : dessinez-la d'abord.")
+    if mine["animation"].status != "skipped" and fps["animation"] is None:
+        raise ValueError(
+            f"Un clip est choisi pour la scène {number} mais il n'existe pas : lancez-le, "
+            "ou retirez la scène de la liste des scènes à animer."
+        )
+    if fps["montage"] is None:
+        raise ValueError(f"Le montage de la scène {number} n'est pas encore prêt.")
+    run = RunState.load(run_dir)
+    before_scenes = copy.deepcopy(run.scene_validations)
+    before_stages = copy.deepcopy(run.validations)
+    try:
+        for part in PARTS:
+            current = scene_states(run_dir, settings)[index][part]
+            if current.status in ("validated", "skipped"):
+                continue
+            validate_part(run_dir, settings, index, part)
+    except ValueError:
+        # Nothing stays half done: the scene and the global stages go back to what they were.
+        run = RunState.load(run_dir)
+        run.scene_validations = before_scenes
+        run.validations = before_stages
+        run.save(run_dir)
+        raise
+    states = scene_states(run_dir, settings)
+    return states, next_scene_to_validate(states, index)
 
 
 #: The global stage each part completes.

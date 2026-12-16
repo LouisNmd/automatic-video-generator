@@ -124,6 +124,8 @@ interface BoardProps {
   /** The scene shown (0-based), or null for the first one to validate; the page keeps it in the address. */
   selected?: number | null;
   onSelect?: (index: number) => void;
+  /** Validates a whole scene in one gesture (⌘ Entrée); the bar's button does the same. */
+  onValidate?: (index: number) => void;
 }
 
 /** Worst state of the parts of a scene, for its thumbnail (the engine decides each part; this only picks one). */
@@ -164,6 +166,7 @@ export function SceneBoard({
   drawingActive = false,
   selected = null,
   onSelect,
+  onValidate,
 }: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
@@ -255,6 +258,39 @@ export function SceneBoard({
   const scene = scenes.find((s) => s.index === shownIndex);
   const position = scenes.findIndex((s) => s.index === shownIndex);
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+  // Keyboard (#234): ← → change the scene, Espace plays or pauses, ⌘ Entrée validates. Nothing is paid by a key,
+  // and nothing happens while a field, a menu, a button (for Espace) or a dialog has the focus.
+  const here = position >= 0 ? position : 0;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName ?? "";
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || target?.isContentEditable) return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      if (event.altKey) return;
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        if (scene && !event.repeat) onValidate?.(scene.index);
+      } else if (event.metaKey || event.ctrlKey) {
+        return;
+      } else if (event.key === "ArrowLeft" && here > 0) {
+        event.preventDefault();
+        choose(scenes[here - 1].index);
+      } else if (event.key === "ArrowRight" && here < scenes.length - 1) {
+        event.preventDefault();
+        choose(scenes[here + 1].index);
+      } else if (event.key === " " && tag !== "BUTTON" && tag !== "A") {
+        const video = document.querySelector<HTMLVideoElement>(".scene-media video");
+        if (!video) return;
+        event.preventDefault();
+        if (video.paused) void video.play();
+        else video.pause();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   // The thumbnail of the scene shown stays visible when the strip scrolls (narrow window).
   const strip = useRef<HTMLOListElement>(null);
@@ -629,11 +665,6 @@ function ScenePanel({
         {status === "failed" && state?.error ? <p className="error small">{state.error}</p> : null}
         {extra}
         <div className="actions">
-          {["to_validate", "stale"].includes(status) ? (
-            <button className="small primary" disabled={busy} onClick={() => void flip(name, "validate")}>
-              Valider {PART_LABELS[name].toLowerCase()} de la scène {number}
-            </button>
-          ) : null}
           {status === "validated" ? (
             <button className="small" disabled={busy} onClick={() => void flip(name, "reopen")}>
               Rouvrir {PART_LABELS[name].toLowerCase()} de la scène {number}

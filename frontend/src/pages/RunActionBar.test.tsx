@@ -334,16 +334,14 @@ describe("une seule action principale par étape et par état", () => {
     ).toHaveLength(0);
   });
 
-  it("scène : « Assembler la vidéo » est la seule action, dite désactivée avec sa raison tant que tout n'est pas validé", async () => {
+  it("scène : l'action principale valide la scène affichée, sans assemblage tant que tout n'est pas validé", async () => {
     current = make(stagesAt("keyframes", "to_validate"), boardScenes());
     fake();
     show("keyframes");
     const region = await bar();
-    const button = region.getByRole("button", {
-      name: /^Assembler la vidéo/,
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(region.getByText("Validez d'abord toutes les scènes.")).toBeTruthy();
+    expect(region.getByRole("button", { name: /^Valider la scène \d+/ })).toBeTruthy();
+    expect(region.queryByRole("button", { name: /^Assembler la vidéo/ })).toBeNull();
+    expect(region.getByText(/⌘ Entrée valide/)).toBeTruthy();
   });
 
   it("vérification avec une affirmation fausse : la validation dit pourquoi elle est bloquée et propose deux sorties", async () => {

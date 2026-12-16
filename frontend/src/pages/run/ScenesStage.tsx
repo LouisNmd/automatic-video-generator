@@ -23,6 +23,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         drawingActive={r.working("visuals")}
         selected={r.sceneIndex}
         onSelect={r.setSceneIndex}
+        onValidate={(index) => void r.validateScene(index)}
       />
     );
   }
