@@ -501,3 +501,20 @@ def test_the_opening_sound_waits_for_a_quarter_of_a_second_after_the_first_word(
     assert _opening_instant(scenes, Timeline(voice_engine="x", scenes=[]), on) is None
     assert _opening_instant([{"staging": {}}], timeline(2.0), on) is None
     assert _opening_instant([{"staging": {"trigger": "absent"}}], timeline(2.0), on) is None
+
+
+def test_a_trigger_word_is_one_word_of_the_text_in_french_messages() -> None:
+    from video_pipeline.effects import trigger_problem
+
+    assert trigger_problem("Edward frappe la table.", "Frappe") is None, "case and punctuation do not count"
+    assert trigger_problem("Edward frappe la table.", "table") is None
+    assert (
+        trigger_problem("Edward frappe la table.", "") == "mot déclencheur vide : choisis un mot du texte de la scène"
+    )
+    assert (
+        trigger_problem("Edward frappe la table.", "frappe la") == "le mot déclencheur fait 2 mots, un seul est attendu"
+    )
+    assert (
+        trigger_problem("Edward frappe la table.", " chaise ")
+        == "le mot déclencheur « chaise » n'est pas dans le texte de la scène"
+    )

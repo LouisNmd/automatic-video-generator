@@ -429,3 +429,56 @@ def test_a_contested_claim_of_the_hook_only_passes_when_the_person_keeps_it(
     _settle_hook(tmp_path, Settings(), accept=True)
     assert FactCheckReport.load(tmp_path / rs.FACTCHECK).accepted_by_user is True
     assert (tmp_path / rs.FACTCHECK_REPORT).exists(), "the readable report is rewritten with the decision"
+
+
+def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_went_further(
+    tmp_path: Path,
+) -> None:
+    from video_pipeline.run_state import RunState, Validation
+    from video_pipeline.validation import _hook_skipped
+
+    settings = Settings()
+    settings.hook.enabled = False
+    assert _hook_skipped(tmp_path, settings) is True
+    settings.hook.enabled = True
+    assert _hook_skipped(tmp_path, settings) is False, "no manifest: nothing says the run went further"
+    run = RunState(topic="t")
+    run.save(tmp_path)
+    assert _hook_skipped(tmp_path, settings) is False, "a new run does the hook stage"
+    run.validations["voice"] = Validation(fingerprint="x")
+    run.save(tmp_path)
+    assert _hook_skipped(tmp_path, settings) is True, "a later stage was validated before the hook stage existed"
+    del run.validations["voice"]
+    run.save(tmp_path)
+    (tmp_path / rs.VOICE).write_bytes(b"x")
+    assert _hook_skipped(tmp_path, settings) is True, "a run whose voice exists keeps its path"
+    (tmp_path / rs.HOOK).write_text("{}", encoding="utf-8")
+    assert _hook_skipped(tmp_path, settings) is False, "a hook.json brings the stage back"
+    (tmp_path / rs.HOOK).unlink()
+    (tmp_path / "hook_choice.json").write_text("{}", encoding="utf-8")
+    assert _hook_skipped(tmp_path, settings) is False, "so does a hook choice"
+
+
+def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_made_yet(tmp_path: Path) -> None:
+    from video_pipeline.run_state import RunState
+    from video_pipeline.validation import fingerprint
+
+    run = RunState(topic="t")
+    run.save(tmp_path)
+    (tmp_path / rs.SCRIPT).write_text(json.dumps({"scenes": []}), encoding="utf-8")
+    settings = Settings()
+    settings.clips.enabled = False
+    assert fingerprint(tmp_path, settings, "clips") is None, "switched off and never run: nothing to validate"
+    run.steps["clips"].status = "done"
+    run.save(tmp_path)
+    assert fingerprint(tmp_path, settings, "clips")
+    settings.clips.enabled = True
+    assert fingerprint(tmp_path, settings, "clips") is None, "enabled but no clips/index.json yet"
+
+
+def test_the_legacy_title_values_of_the_montage_fingerprint_never_change() -> None:
+    from video_pipeline.validation import _LEGACY_TITLE_SETTINGS
+
+    # A Montage validated before the title option was removed (#191) must stay validated: these are the values it
+    # was fingerprinted with.
+    assert _LEGACY_TITLE_SETTINGS == {"title_font_size": 70, "title_margin_v": 260, "title_seconds": 2.0}

@@ -266,3 +266,9 @@ def test_a_push_is_slowed_down_inside_the_room_the_scene_has_left() -> None:
     assert plan.impact_frame + plan.impact_frames <= frames
     assert 0 < plan.push < 0.4
     assert max(abs(b - a) for a, b in itertools.pairwise(zoom_curve(plan))) <= settings.assembler.max_zoom_step + 1e-9
+
+
+def test_the_expression_has_a_clock_with_a_pause_only_when_there_is_an_impact_frame() -> None:
+    assert "lt(on," in zoom_expression(_plan(move="out", amplitude=0.1, pause=3, impact_frame=5))
+    assert "lt(on," not in zoom_expression(_plan(move="out", amplitude=0.1, pause=3, impact_frame=None))
+    assert "lt(on," not in zoom_expression(_plan(move="out", amplitude=0.1, pause=0, impact_frame=5))
