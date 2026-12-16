@@ -645,6 +645,13 @@
             "default": false,
             "title": "Real Person",
             "type": "boolean"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ImageVersion"
+            },
+            "title": "Versions",
+            "type": "array"
           }
         },
         "required": [
@@ -2434,6 +2441,64 @@
         "title": "HookView",
         "type": "object"
       },
+      "ImageRestored": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "redrawn_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Redrawn Scenes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "ImageRestored",
+        "type": "object"
+      },
+      "ImageVersion": {
+        "description": "An image set aside when it was replaced (#238); going back to it is free.",
+        "properties": {
+          "date": {
+            "default": "",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image": {
+            "$ref": "#/components/schemas/Media"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          }
+        },
+        "required": [
+          "id",
+          "image",
+          "kind"
+        ],
+        "title": "ImageVersion",
+        "type": "object"
+      },
       "JobError": {
         "properties": {
           "kind": {
@@ -4055,6 +4120,19 @@
         "title": "ReminderView",
         "type": "object"
       },
+      "RestoreImage": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RestoreImage",
+        "type": "object"
+      },
       "ResultsList": {
         "properties": {
           "compared": {
@@ -5330,6 +5408,13 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ImageVersion"
+            },
+            "title": "Versions",
+            "type": "array"
           },
           "words": {
             "items": {
@@ -8766,6 +8851,74 @@
           }
         },
         "summary": "Drop Image"
+      }
+    },
+    "/api/runs/{run}/images/{kind}/{name}/restore": {
+      "post": {
+        "description": "Put an older version of an image back (#238). Free, under the run lock; the current image joins the history.\n\nThe image becomes a choice of the person (like one dropped by hand): the next ``resume`` keeps it, even if\nit was made with another prompt. For a character, the shots showing it will be redrawn at the next\n``resume`` (their reference changed): they are named in ``redrawn_scenes``, nothing is paid here.",
+        "operationId": "restore_image_api_runs__run__images__kind___name__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreImage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageRestored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Image"
       }
     },
     "/api/runs/{run}/jobs": {

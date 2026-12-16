@@ -63,7 +63,7 @@ from ..publishing.cover import COVER, export_cover
 from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
 from ..run_lock import RunLockedError, run_lock
-from ..run_state import CLIPS_DIR, FINAL, TIMELINE, RunState, check_brief
+from ..run_state import CLIPS_DIR, FINAL, TIMELINE, VISUALS_DIR, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
 from ..timeline import Timeline
@@ -375,6 +375,16 @@ class SceneClipSettings(BaseModel):
     default_duration: int | None = None
     warnings: list[str] = []
     plan: Plan
+
+
+class RestoreImage(BaseModel):
+    version: str
+
+
+class ImageRestored(BaseModel):
+    plan: Plan
+    #: 0-based scenes that will be redrawn at the next resume (a character's reference changed); empty for a scene.
+    redrawn_scenes: list[int] = Field(default_factory=list)
 
 
 class ClipSelection(BaseModel):
@@ -1320,10 +1330,43 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _editable(run)
         try:
             stem = editing.image_stem(run_dir, editing.read_script(run_dir), kind, name)
-            editing.drop_image(stem, await request.body())
+            editing.drop_image(stem, await request.body(), run_dir / VISUALS_DIR)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return plan_run(run_dir, _settings(), "resume")
+
+    @app.post("/api/runs/{run}/images/{kind}/{name}/restore", response_model=ImageRestored)
+    def restore_image(run: str, kind: str, name: str, body: RestoreImage) -> ImageRestored:
+        """Put an older version of an image back (#238). Free, under the run lock; the current image joins the history.
+
+        The image becomes a choice of the person (like one dropped by hand): the next ``resume`` keeps it, even if
+        it was made with another prompt. For a character, the shots showing it will be redrawn at the next
+        ``resume`` (their reference changed): they are named in ``redrawn_scenes``, nothing is paid here.
+        """
+        from ..visuals import KeyframeGenerator
+        from ..visuals import history as image_history
+
+        run_dir = _editable(run)
+        raw = editing.read_script(run_dir)
+        try:
+            stem = editing.image_stem(run_dir, raw, kind, name)
+            visuals = run_dir / VISUALS_DIR
+            with run_lock(run_dir, "restore-image"):
+                index = KeyframeGenerator.load_index(visuals)
+                entries = index.cast if kind == "cast" else index.scenes
+                key = name if kind == "cast" else str(int(name))
+                entries[key] = image_history.restore(visuals, stem, body.version, entries.get(key))
+                KeyframeGenerator.save_index(visuals, index)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        shots = [
+            i
+            for i, scene in enumerate(raw.get("scenes") or [])
+            if kind == "cast" and name in ((scene.get("shot") or {}).get("characters") or [])
+        ]
+        return ImageRestored(plan=plan_run(run_dir, _settings(), "resume"), redrawn_scenes=shots)
 
     @app.put("/api/runs/{run}/clips/selection", response_model=Plan)
     def set_clip_selection(run: str, body: ClipSelection) -> Plan:
@@ -1660,7 +1703,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, str(e)) from e
         if not confirmed:
             return _needs_confirmation(_redraw_plan(run_dir, name))
-        editing.delete_image(stem)
+        editing.delete_image(stem, run_dir / VISUALS_DIR)
         return plan_run(run_dir, _settings(), "resume")
 
     def _redraw_plan(run_dir: Path, name: str) -> Plan:

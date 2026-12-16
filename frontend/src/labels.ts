@@ -32,3 +32,10 @@ export const HOOK_FAMILY_LABELS: Record<string, string> = {
   mysterious_object: "objet mystérieux",
   current: "accroche d'origine",
 };
+
+/** How an image set aside was obtained (#238). */
+export const IMAGE_ORIGIN_LABELS: Record<string, string> = {
+  generated: "générée",
+  composed: "composée avec les calques",
+  manuel: "déposée par vous",
+};

@@ -33,7 +33,7 @@ from ..config import Settings, resource_path
 from ..scene2d_choices import load_choices
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, Recipe, plan_recipes
-from ..visuals import CAST_DIR, KeyframeGenerator, load_script
+from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label, sha256
 from ..visuals.models import COMPOSED, MANUAL, ImageEntry
@@ -507,6 +507,7 @@ class LayerGenerator:
                 refusals += check_pair(spec.kind, base_img, img)
             hard = [r for r in refusals if not r.soft]
             if not hard or attempt == 2:
+                history.archive(visuals_dir, target.with_suffix(""))  # the drawing it replaces is kept (#238)
                 os.replace(tmp, target)
                 target.with_name(f"{target.stem}.try1.png").unlink(missing_ok=True)
                 break
@@ -644,6 +645,8 @@ class LayerGenerator:
             drawings = self._roles(scene_specs_, layers_dir, index)
             frame = compose_still(recipe, scene.staging.framing, drawings, counts=(CROWD_FAR, CROWD_NEAR))
             target = visuals_dir / f"scene_{i:02d}.png"
+            if previous is not None and previous.kind != COMPOSED:
+                history.archive(visuals_dir, target.with_suffix(""), previous)  # a paid or dropped still is kept (#238)
             for suffix in _IMAGE_SUFFIXES:
                 target.with_suffix(suffix).unlink(missing_ok=True)
             save_png(target, frame)
@@ -696,6 +699,12 @@ class LayerGenerator:
                 target = spare / f"{old.stem}.{n}{old.suffix}"
             os.replace(old, target)
             moved.append(target.name)
+            history.record(
+                visuals_dir,
+                old.with_suffix(""),
+                target,
+                KeyframeGenerator.load_index(visuals_dir).scenes.get(str(scene)),
+            )
         shown = KeyframeGenerator.load_index(visuals_dir)
         shown.scenes.pop(str(scene), None)
         KeyframeGenerator.save_index(visuals_dir, shown)

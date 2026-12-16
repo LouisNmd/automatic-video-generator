@@ -18,7 +18,8 @@ from .. import run_state as rs
 from ..config import Settings
 from ..effects import emphasis_problem
 from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, validate_script
-from ..visuals import CAST_DIR, load_script
+from ..visuals import CAST_DIR, history, load_script
+from ..visuals.models import ImageEntry
 from .store import write_json_atomic
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
@@ -255,7 +256,7 @@ def image_stem(run_dir: Path, raw: dict[str, Any], kind: str, name: str) -> Path
     raise ValueError("Cible inconnue")
 
 
-def drop_image(stem: Path, data: bytes) -> Path:
+def drop_image(stem: Path, data: bytes, visuals_dir: Path | None = None) -> Path:
     """Save an image dropped by hand; the files of the same image under another extension are removed.
 
     The engine keeps a hand-dropped image (its hash differs from the generated one), and a new
@@ -266,13 +267,30 @@ def drop_image(stem: Path, data: bytes) -> Path:
     target = stem.with_suffix(suffix)
     tmp = stem.with_name(stem.name + ".upload" + suffix)
     tmp.write_bytes(data)
+    if visuals_dir is not None:
+        history.archive(visuals_dir, stem, _index_entry(visuals_dir, stem))  # the image it replaces is kept (#238)
     for other in IMAGE_SUFFIXES:
         stem.with_suffix(other).unlink(missing_ok=True)
     tmp.replace(target)
     return target
 
 
-def delete_image(stem: Path) -> bool:
+def _index_entry(visuals_dir: Path, stem: Path) -> ImageEntry | None:
+    """What ``index.json`` remembers about the image at ``stem`` (None when nothing)."""
+    from ..visuals import KeyframeGenerator
+
+    index = KeyframeGenerator.load_index(visuals_dir)
+    place = history.place_of(visuals_dir, stem)
+    if place.startswith(f"{CAST_DIR}/"):
+        return index.cast.get(place.split("/", 1)[1])
+    digits = place.removeprefix("scene_")
+    return index.scenes.get(str(int(digits))) if digits.isdigit() else None
+
+
+def delete_image(stem: Path, visuals_dir: Path | None = None) -> bool:
+    """Take an image out of its place; with ``visuals_dir`` it is set aside in the history instead of deleted."""
+    if visuals_dir is not None:
+        return bool(history.archive(visuals_dir, stem, _index_entry(visuals_dir, stem)))
     removed = False
     for suffix in IMAGE_SUFFIXES:
         path = stem.with_suffix(suffix)

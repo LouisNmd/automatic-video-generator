@@ -797,6 +797,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/{kind}/{name}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Image
+         * @description Put an older version of an image back (#238). Free, under the run lock; the current image joins the history.
+         *
+         *     The image becomes a choice of the person (like one dropped by hand): the next ``resume`` keeps it, even if
+         *     it was made with another prompt. For a character, the shots showing it will be redrawn at the next
+         *     ``resume`` (their reference changed): they are named in ``redrawn_scenes``, nothing is paid here.
+         */
+        post: operations["restore_image_api_runs__run__images__kind___name__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/jobs": {
         parameters: {
             query?: never;
@@ -2077,6 +2101,8 @@ export interface components {
              * @default false
              */
             real_person: boolean;
+            /** Versions */
+            versions?: components["schemas"]["ImageVersion"][];
         };
         /** Check */
         Check: {
@@ -2864,6 +2890,30 @@ export interface components {
              */
             weak_subject: boolean;
         };
+        /** ImageRestored */
+        ImageRestored: {
+            plan: components["schemas"]["Plan"];
+            /** Redrawn Scenes */
+            redrawn_scenes?: number[];
+        };
+        /**
+         * ImageVersion
+         * @description An image set aside when it was replaced (#238); going back to it is free.
+         */
+        ImageVersion: {
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /** Id */
+            id: string;
+            image: components["schemas"]["Media"];
+            /** Kind */
+            kind: string;
+            /** Prompt */
+            prompt?: string | null;
+        };
         /** JobError */
         JobError: {
             /** Kind */
@@ -3580,6 +3630,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RestoreImage */
+        RestoreImage: {
+            /** Version */
+            version: string;
+        };
         /** ResultsList */
         ResultsList: {
             /** Compared */
@@ -4050,6 +4105,8 @@ export interface components {
             };
             /** Text */
             text: string;
+            /** Versions */
+            versions?: components["schemas"]["ImageVersion"][];
             /** Words */
             words?: components["schemas"]["video_pipeline__app__run_detail__Word"][];
         };
@@ -6083,6 +6140,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_image_api_runs__run__images__kind___name__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreImage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageRestored"];
                 };
             };
             /** @description Validation Error */
