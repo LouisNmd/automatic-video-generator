@@ -463,3 +463,28 @@ def test_a_sleeve_running_off_a_side_leaves_no_visible_cut_when_the_hand_moves()
                 assert (np.abs(column - cloth).max(1) < 16).all(), (
                     f"{framing} frame {i}: the sleeve stops short at x={x}"
                 )
+
+
+def test_the_open_hand_loses_the_copy_of_the_object_it_let_go() -> None:
+    """Louis, 16 Dec 2026: the open hand drawing kept the crank below it; it rose with the hand while the decor's
+    object fell elsewhere."""
+    from video_pipeline.layers.checks import matte_of
+    from video_pipeline.motion2d.recipes import attached_to_top
+
+    opened = d.hand(False)
+    cv2.rectangle(opened, (240, 700), (330, 760), (40, 90, 140), -1)  # the object, drawn apart below the hand
+    layer = matte_of(opened)
+    kept = attached_to_top(layer)
+    assert (layer[690:770, 230:340, 3] > 128).any() and not (kept[690:770, 230:340, 3] > 0).any()
+    assert (kept[300:340, 250:290, 3] > 128).all(), "the hand itself stays"
+
+
+def test_an_object_drawn_high_in_the_decor_is_reported_instead_of_flying_up() -> None:
+    from video_pipeline.layers import marks as layer_marks
+
+    held, opened = d.hand(True), d.hand(False)
+    high = d.decor_with((230, 120, 330, 180))
+    inputs = _inputs("gesture", decor=d.decor(), decor_object=high, hand=held, hand_open=opened)
+    inputs.marks["hand"] = layer_marks.gesture_marks(held, opened, d.decor(), d.decor_with())
+    with pytest.raises(RenderRefused, match="trop haut"):
+        renderer(inputs)

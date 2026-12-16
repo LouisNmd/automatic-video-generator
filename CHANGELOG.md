@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Geste sur un objet : animation cassée corrigée** (moteur 2D). La main ouverte gardait souvent une copie de l'objet lâché, dessinée sous elle : cette copie remontait avec la main pendant que l'objet du décor tombait ailleurs. Elle est maintenant retirée (seul ce qui touche le haut de l'image, la manche, est gardé). Et quand Gemini dessine l'objet du décor en hauteur (sur Anticythère : la manivelle et l'engrenage en dessin accroché au mur), l'objet partait de la main vers le mur. Ce dessin est maintenant refusé au contrôle (« objet dessiné trop haut », un nouvel essai au plus) et un tel dessin déjà accepté donne un message clair au rendu au lieu d'une animation fausse. Toutes les scènes 2D sont rendues à nouveau une fois (gratuit, `ENGINE_VERSION` 4).
+
 ## 0.8.6 — décembre 2026
 
 - **Correction : les dessins refusés du moteur 2D étaient introuvables dans l'app.** Une scène n'est enregistrée qu'une fois tous ses dessins acceptés (#218) ; tant qu'un dessin était refusé, le bloc Moteur 2D de la scène ne listait donc aucun dessin : ni l'image refusée, ni « Garder ce dessin quand même », ni « Revérifier ». Les dessins d'une scène pas encore enregistrée viennent maintenant de son plan type : le dessin refusé s'affiche, avec sa raison, et ceux qui attendent leur dessin de base le disent. Quand une scène est arrêtée par un refus, l'image refusée, sa raison, « Garder ce dessin quand même », « Redessiner » et « Revérifier les dessins refusés » apparaissent tout de suite, sans ouvrir la liste repliée.

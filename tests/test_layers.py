@@ -985,3 +985,12 @@ def test_the_measures_of_a_refused_sleeve_say_how_long_it_touches_each_side() ->
     inspected = checks.inspect_layer("hand_held", _sleeve(right=500))
     assert inspected.measures["contact_droite"] == pytest.approx(500 / d.H, abs=0.01)
     assert inspected.measures["contact_gauche"] == 0.0
+
+
+def test_a_decor_object_drawn_high_on_a_wall_is_refused() -> None:
+    """Louis, 16 Dec 2026: Gemini drew « the crank on the gear mechanism » as a picture on the wall; the hand would
+    have let the object fly up there."""
+    high = checks.inspect_pair("decor_object", d.decor(), d.decor_with((230, 120, 330, 180)))
+    assert [r.code for r in high.refusals] == ["haut"] and high.measures["centre_zone_y"] < 0.4
+    low = checks.inspect_pair("decor_object", d.decor(), d.decor_with())
+    assert low.refusals == [] and low.measures["centre_zone_y"] > 0.7
