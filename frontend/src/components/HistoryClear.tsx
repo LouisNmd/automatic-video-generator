@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError, type Schemas } from "../api/client";
+import { useConfirmText } from "./Confirm";
+
+type Usage = Schemas["Usage"];
+type Cleared = Schemas["HistoryCleared"];
+
+interface Props {
+  run: string;
+  /** One image (a scene or a character); absent = every image of the video. */
+  scope?: { kind: "scene" | "cast"; name: string };
+  busy: boolean;
+  /** Changes when the run was reloaded: the figures are read again. */
+  refresh: unknown;
+  onDone: () => void;
+  onError: (message: string) => void;
+}
+
+/** « 1,5 Mo » from a size in bytes: only the display, the server decided what is counted. */
+const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} Mo`;
+
+/**
+ * Delete the old versions of the images for good (#256). The only deletion of the history: the count and the size come
+ * from the server, and nothing is sent as « confirmed » before the person agreed to the sentence the server wrote.
+ */
+export function HistoryClear({ run, scope, busy, refresh, onDone, onError }: Props) {
+  const confirmText = useConfirmText();
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const base = `/api/runs/${encodeURIComponent(run)}/images`;
+  const url = scope ? `${base}/${scope.kind}/${encodeURIComponent(scope.name)}/history` : `${base}/history`;
+
+  useEffect(() => {
+    let alive = true;
+    api<Usage>(`${base}/history`)
+      .then((u) => alive && setUsage(u))
+      .catch(() => alive && setUsage(null));
+    return () => {
+      alive = false;
+    };
+  }, [base, refresh]);
+
+  const mine = scope
+    ? (usage?.places ?? []).filter((p) => p.kind === scope.kind && p.name === scope.name)
+    : (usage?.places ?? []);
+  const versions = mine.reduce((n, p) => n + p.versions, 0);
+  const bytes = mine.reduce((n, p) => n + p.bytes, 0);
+  const unlisted = scope ? 0 : (usage?.unlisted_files ?? 0);
+
+  const clear = useCallback(async () => {
+    try {
+      await api<Cleared>(url, { method: "DELETE" });
+      onDone(); // never reached: the server asks for a confirmation first
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 409 || !e.body.usage) {
+        onError((e as Error).message);
+        return;
+      }
+      const ok = await confirmText("Supprimer les anciennes images", e.message, "Supprimer définitivement");
+      if (!ok) return;
+      try {
+        await api<Cleared>(`${url}?confirmed=true`, { method: "DELETE" });
+        onDone();
+      } catch (e2) {
+        onError((e2 as Error).message);
+      }
+    }
+  }, [url, confirmText, onDone, onError]);
+
+  const label = scope
+    ? "Supprimer les anciennes versions de cette image"
+    : `Vider l'historique des images (${versions} version${versions > 1 ? "s" : ""}, ${megabytes(bytes)})`;
+  return (
+    <div className="history-clear">
+      <button className="small" disabled={busy || versions === 0} onClick={() => void clear()}>
+        {label}
+      </button>
+      {versions === 0 && !scope ? (
+        <p className="small muted">Aucune ancienne image à supprimer : une image remplacée est gardée ici.</p>
+      ) : null}
+      {versions > 0 ? (
+        <p className="small muted">
+          Sans retour possible : les images actuelles ne changent pas.
+          {unlisted > 0
+            ? ` ${unlisted} autre${unlisted > 1 ? "s" : ""} fichier${unlisted > 1 ? "s" : ""} déplacé${unlisted > 1 ? "s" : ""} avant l'historique ne seront pas supprimés.`
+            : ""}
+        </p>
+      ) : null}
+    </div>
+  );
+}

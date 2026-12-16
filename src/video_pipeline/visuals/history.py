@@ -179,6 +179,138 @@ def restore(visuals_dir: Path, stem: Path, version_id: str, current: ImageEntry 
     )
 
 
+class PlaceUsage(BaseModel):
+    """What the history of one place (a scene, a character, a drawing) takes on disk."""
+
+    place: str
+    #: ``scene`` (name = the 0-based index), ``cast`` (name = the character id) or ``layers`` (name = the drawing id).
+    kind: str = ""
+    name: str = ""
+    versions: int
+    bytes: int
+
+
+class Usage(BaseModel):
+    """What the history of a run takes on disk, as the server measures it (the front computes nothing)."""
+
+    versions: int = 0
+    bytes: int = 0
+    places: list[PlaceUsage] = Field(default_factory=list)
+    #: Files of ``_remplacées/`` that no entry of the history describes (set aside before #238): counted, never deleted.
+    unlisted_files: int = 0
+    unlisted_bytes: int = 0
+
+
+class Cleared(BaseModel):
+    """What :func:`clear` removed (the freed size is what the person was told before confirming)."""
+
+    files: int = 0
+    bytes: int = 0
+    unlisted_files: int = 0
+    unlisted_bytes: int = 0
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _spare_files(visuals_dir: Path) -> list[Path]:
+    spare = visuals_dir / REPLACED_DIR
+    return sorted(p for p in spare.iterdir() if p.is_file()) if spare.is_dir() else []
+
+
+def _inside_spare(visuals_dir: Path, file: Path) -> bool:
+    """Whether ``file`` really is in ``_remplacées/``: nothing else is ever deleted by :func:`clear`."""
+    try:
+        file.resolve().relative_to((visuals_dir / REPLACED_DIR).resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def _kind_and_name(place: str) -> tuple[str, str]:
+    if place.startswith("scene_") and place[6:].isdigit():
+        return "scene", str(int(place[6:]))
+    kind, _, name = place.partition("/")
+    return (kind, name) if name else ("", place)
+
+
+def usage(visuals_dir: Path, places: list[str] | None = None) -> Usage:
+    """How many old versions the run keeps and how much room they take (free, reads nothing but file sizes).
+
+    Args:
+        places: Only these places (``scene_03``, ``cast/edward``); None = the whole run.
+    """
+    history = load(visuals_dir)
+    found: list[PlaceUsage] = []
+    listed: set[Path] = set()
+    for place, items in sorted(history.images.items()):
+        files = [visuals_dir / v.file for v in items if (visuals_dir / v.file).is_file()]
+        listed.update(f.resolve() for f in files)
+        if files and (places is None or place in places):
+            kind, name = _kind_and_name(place)
+            found.append(
+                PlaceUsage(place=place, kind=kind, name=name, versions=len(files), bytes=sum(_size(f) for f in files))
+            )
+    unlisted = [f for f in _spare_files(visuals_dir) if f.resolve() not in listed] if places is None else []
+    return Usage(
+        versions=sum(p.versions for p in found),
+        bytes=sum(p.bytes for p in found),
+        places=found,
+        unlisted_files=len(unlisted),
+        unlisted_bytes=sum(_size(f) for f in unlisted),
+    )
+
+
+def clear(visuals_dir: Path, places: list[str] | None = None) -> Cleared:
+    """Delete the old versions for good: the only place where the history is ever deleted (#256).
+
+    Only files of ``_remplacées/`` that the history lists are removed, and their entries with them. The current
+    images, the index, the images dropped in place and the drawings of the 2D engine are never touched, and a file
+    of ``_remplacées/`` that no entry describes is counted (``unlisted_*``) but kept. Takes the run lock.
+
+    Args:
+        visuals_dir: The visuals folder of the run.
+        places: Only these places (``scene_03``, ``cast/edward``); None = the whole run.
+
+    Raises:
+        RunLockedError: another command is working on the run.
+    """
+    from ..run_lock import run_lock
+
+    with run_lock(visuals_dir.parent, "clear-image-history"):
+        history = load(visuals_dir)
+        result = Cleared()
+        for place in list(history.images):
+            if places is not None and place not in places:
+                continue
+            kept: list[Version] = []
+            for version in history.images[place]:
+                file = visuals_dir / version.file
+                if not file.is_file():
+                    continue  # already gone from the disk: the entry is only a stale line
+                if not _inside_spare(visuals_dir, file):
+                    kept.append(version)  # never delete a file outside the spare folder
+                    continue
+                size = _size(file)
+                file.unlink()
+                result.files += 1
+                result.bytes += size
+            if kept:
+                history.images[place] = kept
+            else:
+                del history.images[place]
+        if (visuals_dir / HISTORY).exists():
+            _save(visuals_dir, history)
+        if places is None:
+            rest = usage(visuals_dir)
+            result.unlisted_files, result.unlisted_bytes = rest.unlisted_files, rest.unlisted_bytes
+        return result
+
+
 def dump(visuals_dir: Path) -> str:
     """For tests and the CLI: the raw history."""
     return json.dumps(load(visuals_dir).model_dump(), ensure_ascii=False, indent=2)

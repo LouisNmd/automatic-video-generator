@@ -79,6 +79,7 @@ from ..validation import (
     stage_states,
     validate_stage,
 )
+from ..visuals import history as image_history
 from . import balances_api, editing, engine2d_api, hook_api, stats_api, store
 from . import keys as keystore
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
@@ -385,6 +386,18 @@ class ImageRestored(BaseModel):
     plan: Plan
     #: 0-based scenes that will be redrawn at the next resume (a character's reference changed); empty for a scene.
     redrawn_scenes: list[int] = Field(default_factory=list)
+
+
+def _megabytes(size: int) -> str:
+    """``1,5`` for 1.5 million bytes: one decimal, a French comma (the front shows what the server wrote)."""
+    return f"{size / 1_000_000:.1f}".replace(".", ",")
+
+
+class HistoryCleared(BaseModel):
+    """What was deleted for good from the history of the images (#256)."""
+
+    cleared: image_history.Cleared
+    usage: image_history.Usage
 
 
 class ClipSelection(BaseModel):
@@ -1325,6 +1338,45 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(404, "Pas de version d'origine : le script n'a pas encore été modifié")
         return original
 
+    @app.get("/api/runs/{run}/images/history", response_model=image_history.Usage)
+    def images_history(run: str) -> image_history.Usage:
+        """How many old image versions the run keeps and how much room they take (#256). Free; sizes come from here."""
+        return image_history.usage(_run(run) / VISUALS_DIR)
+
+    def _clear_history(run: str, places: list[str] | None, confirmed: bool) -> JSONResponse | HistoryCleared:
+        run_dir = _editable(run)
+        visuals = run_dir / VISUALS_DIR
+        found = image_history.usage(visuals, places)
+        if not confirmed:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": f"{found.versions} anciennes images, {_megabytes(found.bytes)} Mo, seront supprimées "
+                    "définitivement. Les images actuelles ne changent pas.",
+                    "usage": found.model_dump(),
+                },
+            )
+        try:
+            done = image_history.clear(visuals, places)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        return HistoryCleared(cleared=done, usage=image_history.usage(visuals))
+
+    @app.delete("/api/runs/{run}/images/history", response_model=HistoryCleared)
+    def clear_images_history(run: str, confirmed: bool = False) -> JSONResponse | HistoryCleared:
+        """Delete every old image version of the run for good (#256); 409 with count and size until ``confirmed``."""
+        return _clear_history(run, None, confirmed)
+
+    @app.delete("/api/runs/{run}/images/{kind}/{name}/history", response_model=HistoryCleared)
+    def clear_image_history(run: str, kind: str, name: str, confirmed: bool = False) -> JSONResponse | HistoryCleared:
+        """Same for one image (a scene or a character): the other images keep their versions."""
+        run_dir = _run(run)
+        try:
+            stem = editing.image_stem(run_dir, editing.read_script(run_dir), kind, name)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return _clear_history(run, [image_history.place_of(run_dir / VISUALS_DIR, stem)], confirmed)
+
     @app.put("/api/runs/{run}/images/{kind}/{name}", response_model=Plan)
     async def drop_image(run: str, kind: str, name: str, request: Request) -> Plan:
         run_dir = _editable(run)
@@ -1344,7 +1396,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         ``resume`` (their reference changed): they are named in ``redrawn_scenes``, nothing is paid here.
         """
         from ..visuals import KeyframeGenerator
-        from ..visuals import history as image_history
 
         run_dir = _editable(run)
         raw = editing.read_script(run_dir)
