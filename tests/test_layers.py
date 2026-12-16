@@ -437,7 +437,7 @@ def test_a_refused_first_drawing_of_a_pair_blocks_the_second(run: tuple[Path, Pa
     with pytest.raises(RuntimeError) as e:
         gen.generate(make_script(), visuals)
     assert "face_closed" not in ai.kinds()
-    assert "face:edward:closed" in str(e.value) and "base refusé" in str(e.value)
+    assert "face:edward:closed" in str(e.value) and "en attente de son dessin de base" in str(e.value)
     assert not (visuals / "scene_00.png").exists(), "a scene with a refused drawing has no composed image"
 
 
@@ -854,8 +854,9 @@ def test_the_circuit_breaker_stops_the_calls_after_four_drawings_definitely_lost
     assert len(ai.calls) == 8, "4 drawings refused twice: 8 paid calls, then nothing more"
     assert len(journal(run_dir)) == 8 and sum(x.usd for x in journal(run_dir)) == pytest.approx(8 * PRICE)
     message = str(e.value)
-    assert "Arrêt après 4 dessins" in message and "changez le style" in message and "scène" in message
-    assert message.count("refusé") >= 4
+    assert "Arrêt après 4 dessins" in message and "gardez-les s'ils sont bons" in message and "scène" in message
+    assert "changez le style" not in message
+    assert message.count("(scène") >= 4
     index = gen.load_index(visuals)
     assert sum(1 for entry in index.layers.values() if entry.refused) == 4, "the refused ones are kept and indexed"
 

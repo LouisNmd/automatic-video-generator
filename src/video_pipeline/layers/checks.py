@@ -10,7 +10,7 @@ drawing was ever refused by Gemini in those rounds, so none of the thresholds wa
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import cv2
 import numpy as np
@@ -19,7 +19,16 @@ from ..motion2d import matte as _matte
 from .analysis import Image, Mask, alpha_mask, bbox, components, difference, largest
 from .models import CUTOUT_KINDS, PAIR_KINDS, LayerKind
 
-__all__ = ["Refusal", "check_layer", "check_pair", "matte_of", "thumb_mask"]
+__all__ = [
+    "Inspection",
+    "Refusal",
+    "check_layer",
+    "check_pair",
+    "inspect_layer",
+    "inspect_pair",
+    "matte_of",
+    "thumb_mask",
+]
 
 #: At least this share of the border of a cut-out drawing is flat green.
 MIN_GREEN_BORDER = 0.35
@@ -60,6 +69,17 @@ class Refusal:
     french: str
     english: str
     soft: bool = False
+    #: What was measured when the check decided (share of green border, contact with each edge…): for the journal of
+    #: the refusals (#257), never for the decision again.
+    measures: dict[str, float] = field(default_factory=dict, compare=False, hash=False)
+
+
+@dataclass(frozen=True)
+class Inspection:
+    """The verdict of a check and everything it measured, accepted or not."""
+
+    refusals: list[Refusal]
+    measures: dict[str, float]
 
 
 def matte_of(img: Image) -> Image:
@@ -67,8 +87,8 @@ def matte_of(img: Image) -> Image:
     return _matte.matte(img).layer
 
 
-def _green_border(img: Image) -> Image | None:
-    """The border pixels that are green, or None when too few are."""
+def _border_green(img: Image) -> tuple[Image, float]:
+    """The border pixels that are green, and their share of the border."""
     h, w = img.shape[:2]
     edge = np.concatenate(
         [
@@ -78,31 +98,43 @@ def _green_border(img: Image) -> Image | None:
         ]
     ).astype(np.int32)
     green = edge[:, 1] - np.maximum(edge[:, 0], edge[:, 2]) > 150
-    if green.mean() < MIN_GREEN_BORDER:
-        return None
-    return np.asarray(edge[green], dtype=np.int32)
+    return np.asarray(edge[green], dtype=np.int32), float(green.mean())
 
 
-def _common(kind: str, img: Image, layer: Image) -> list[Refusal]:
-    """Flat green background, a single element, nothing cut by the edges."""
+def _green_border(img: Image) -> Image | None:
+    """The border pixels that are green, or None when too few are."""
+    pixels, share = _border_green(img)
+    return None if share < MIN_GREEN_BORDER else pixels
+
+
+def _common(kind: str, img: Image, layer: Image) -> tuple[list[Refusal], dict[str, float]]:
+    """Flat green background, a single element, nothing cut by the edges; and what was measured on the way."""
     refusals: list[Refusal] = []
-    green = _green_border(img)
-    if green is None:
+    pixels, share = _border_green(img)
+    measures: dict[str, float] = {"bord_vert_part": round(share, 4)}
+    if share < MIN_GREEN_BORDER:
         return [
             Refusal(
                 "fond",
                 "fond vert absent ou non uni",
                 "The background must be a flat pure green (#00FF00) all around the drawing.",
             )
-        ]
-    if float(np.median(np.abs(green - np.array([0, 255, 0])).max(1))) > 40:
+        ], measures
+    deviation = float(np.median(np.abs(pixels - np.array([0, 255, 0])).max(1)))
+    measures["ecart_median_vert"] = round(deviation, 2)
+    if deviation > 40:
         refusals.append(
             Refusal("fond", "fond vert non uni", "The green background must be perfectly flat and uniform.")
         )
     mask = alpha_mask(layer)
     if not mask.any():
-        return [*refusals, Refusal("vide", "rien n'est dessiné sur le fond vert", "Draw the requested elements.")]
+        return [
+            *refusals,
+            Refusal("vide", "rien n'est dessiné sur le fond vert", "Draw the requested elements."),
+        ], measures
     found = components(mask)
+    if len(found) > 1:
+        measures["second_sur_premier"] = round(found[1][1] / found[0][1], 4)
     if kind != "crowd" and len(found) > 1 and found[1][1] > SECOND_ELEMENT * found[0][1]:
         refusals.append(
             Refusal(
@@ -122,6 +154,11 @@ def _common(kind: str, img: Image, layer: Image) -> list[Refusal]:
         touched.add("gauche")
     if right >= w - 3:
         touched.add("droite")
+    # How long the drawing touches each edge, as a share of that side (the band is the one of the test above).
+    measures["contact_haut"] = round(float(mask[:4].any(0).mean()), 4)
+    measures["contact_bas"] = round(float(mask[-4:].any(0).mean()), 4)
+    measures["contact_gauche"] = round(float(mask[:, :4].any(1).mean()), 4)
+    measures["contact_droite"] = round(float(mask[:, -4:].any(1).mean()), 4)
     allowed = set(EDGES.get(kind, frozenset()))
     if kind in ("face", "face_closed") and (right - left) >= WIDE_BUST * w:
         allowed |= {"gauche", "droite"}
@@ -134,7 +171,7 @@ def _common(kind: str, img: Image, layer: Image) -> list[Refusal]:
                 "Keep the whole drawing inside the picture, with a margin of green on every side.",
             )
         )
-    return refusals
+    return refusals, measures
 
 
 def _walker(layer: Image) -> list[Refusal]:
@@ -170,25 +207,39 @@ def _green_ground(img: Image) -> bool:
     return float(np.mean(strip[:, 1] - np.maximum(strip[:, 0], strip[:, 2]) > 150)) >= MIN_GREEN_GROUND
 
 
-def check_layer(kind: LayerKind, img: Image) -> list[Refusal]:
-    """Check one drawing on its own. An empty list means accepted."""
+def inspect_layer(kind: LayerKind, img: Image) -> Inspection:
+    """Check one drawing on its own, and say what was measured (the journal of the refusals, #257)."""
     if kind == "decor" or kind == "decor_object":
         if _green_border(img) is not None and _green_ground(img):
-            return [
-                Refusal(
-                    "fond",
-                    "le décor est resté sur fond vert de détourage",
-                    "Draw a complete place, filling the whole picture, with no flat green background.",
-                )
-            ]
-        return []
+            return _with_measures(
+                [
+                    Refusal(
+                        "fond",
+                        "le décor est resté sur fond vert de détourage",
+                        "Draw a complete place, filling the whole picture, with no flat green background.",
+                    )
+                ],
+                {"bord_vert_part": round(_border_green(img)[1], 4)},
+            )
+        return Inspection([], {})
     if kind not in CUTOUT_KINDS:
-        return []
+        return Inspection([], {})
     layer = matte_of(img)
-    refusals = _common(kind, img, layer)
+    refusals, measures = _common(kind, img, layer)
     if kind == "walker" and not any(not r.soft and r.code != "bord" for r in refusals):
         refusals += _walker(layer)
-    return refusals
+        left, top, right, bottom = bbox(alpha_mask(layer))
+        measures["hauteur_sur_largeur"] = round((bottom - top) / max(1, right - left), 3)
+    return _with_measures(refusals, measures)
+
+
+def _with_measures(refusals: list[Refusal], measures: dict[str, float]) -> Inspection:
+    return Inspection([replace(r, measures=dict(measures)) for r in refusals], measures)
+
+
+def check_layer(kind: LayerKind, img: Image) -> list[Refusal]:
+    """Check one drawing on its own. An empty list means accepted."""
+    return inspect_layer(kind, img).refusals
 
 
 def thumb_mask(held: Image, opened: Image) -> Mask:
@@ -201,36 +252,46 @@ def thumb_mask(held: Image, opened: Image) -> Mask:
     return largest(np.asarray(cleaned > 0, dtype=np.bool_))
 
 
-def check_pair(kind: LayerKind, first: Image, second: Image) -> list[Refusal]:
-    """Check the second drawing of a pair against the first (same size, same everything but one change)."""
+def inspect_pair(kind: LayerKind, first: Image, second: Image) -> Inspection:
+    """Check the second drawing of a pair against the first, and say what was measured (#257)."""
     if kind not in PAIR_KINDS:
-        return []
+        return Inspection([], {})
     if first.shape != second.shape:
-        return [
-            Refusal(
-                "taille",
-                "les deux dessins de la paire n'ont pas la même taille",
-                "Keep exactly the same framing and size as the reference image.",
-            )
-        ]
+        return _with_measures(
+            [
+                Refusal(
+                    "taille",
+                    "les deux dessins de la paire n'ont pas la même taille",
+                    "Keep exactly the same framing and size as the reference image.",
+                )
+            ],
+            {},
+        )
     changed = difference(first, second)
     fraction = float(changed.mean())
+    measures: dict[str, float] = {"part_changee": round(fraction, 5)}
     if fraction < MIN_CHANGED:
-        return [
-            Refusal(
-                "identique",
-                "les deux dessins de la paire sont identiques : rien n'a changé",
-                "Actually make the requested change; the two drawings must differ there.",
-            )
-        ]
+        return _with_measures(
+            [
+                Refusal(
+                    "identique",
+                    "les deux dessins de la paire sont identiques : rien n'a changé",
+                    "Actually make the requested change; the two drawings must differ there.",
+                )
+            ],
+            measures,
+        )
     if fraction > MAX_CHANGED[kind]:
-        return [
-            Refusal(
-                "trop",
-                "trop de choses ont changé entre les deux dessins de la paire",
-                "Change only the requested detail. Everything else must stay exactly the same.",
-            )
-        ]
+        return _with_measures(
+            [
+                Refusal(
+                    "trop",
+                    "trop de choses ont changé entre les deux dessins de la paire",
+                    "Change only the requested detail. Everything else must stay exactly the same.",
+                )
+            ],
+            measures,
+        )
     k = int(max(15, round(first.shape[0] * 0.04))) | 1
     # The zone is made of the main changes (closed, then widened a little; two eyes are two changes): small
     # changes scattered elsewhere are "the rest of the drawing" that moved.
@@ -244,6 +305,7 @@ def check_pair(kind: LayerKind, first: Image, second: Image) -> list[Refusal]:
             kept |= part
     zone = np.asarray(cv2.dilate(kept.astype(np.uint8), np.ones((k, k), np.uint8)) > 0, dtype=np.bool_)
     outside = float((changed & ~zone).sum()) / max(1, int(changed.sum()))
+    measures["part_hors_zone"] = round(outside, 4)
     refusals: list[Refusal] = []
     if outside > MAX_OUTSIDE:
         refusals.append(
@@ -256,7 +318,10 @@ def check_pair(kind: LayerKind, first: Image, second: Image) -> list[Refusal]:
     if kind == "hand_open":
         hand = matte_of(second)
         area = int(alpha_mask(hand).sum())
-        if area and int(thumb_mask(first, second).sum()) < MIN_THUMB * area:
+        thumb = int(thumb_mask(first, second).sum())
+        if area:
+            measures["pouce_sur_main"] = round(thumb / area, 4)
+        if area and thumb < MIN_THUMB * area:
             refusals.append(
                 Refusal(
                     "pouce",
@@ -264,4 +329,9 @@ def check_pair(kind: LayerKind, first: Image, second: Image) -> list[Refusal]:
                     "The thumb must not move at all: same place, same shape, same size as in the reference.",
                 )
             )
-    return refusals
+    return _with_measures(refusals, measures)
+
+
+def check_pair(kind: LayerKind, first: Image, second: Image) -> list[Refusal]:
+    """Check the second drawing of a pair against the first (same size, same everything but one change)."""
+    return inspect_pair(kind, first, second).refusals

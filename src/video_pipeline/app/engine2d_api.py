@@ -24,6 +24,8 @@ from ..effects import trigger_problem
 from ..layers.analysis import save_png
 from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks, marks_path
 from ..layers.models import CONFIDENCE_THRESHOLD, LayerEntry, Mark, Marks
+from ..layers.refusals import RecheckResult, RefusalReport
+from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
 from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, save_choices
@@ -78,7 +80,8 @@ class MarkView(BaseModel):
 class LayerView(BaseModel):
     id: str
     kind: str
-    #: ``accepted``, ``refused``, ``manual`` (dropped by the user) or ``missing``.
+    #: ``accepted``, ``refused``, ``kept`` (refused by the check, kept by the user: ``reasons`` is then an opinion),
+    #: ``manual`` (dropped by the user) or ``missing``.
     status: str
     reasons: list[str] = Field(default_factory=list)
     #: Path under the run folder, with a version for the cache (``files/<path>?v=<version>``).
@@ -182,6 +185,12 @@ class DrawRequest(BaseModel):
     confirmed: bool = False
 
 
+class KeepResponse(BaseModel):
+    layer: LayerView
+    #: What to know before trusting the drawing: marks not computed, legs not separable.
+    warnings: list[str] = Field(default_factory=list)
+
+
 class UnplayableScene(BaseModel):
     scene: int
     why: str
@@ -245,6 +254,8 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
         if file is None
         else "refused"
         if entry.refused
+        else "kept"
+        if entry.origin == "kept"
         else "manual"
         if entry.origin == "manual"
         else "accepted"
@@ -466,8 +477,10 @@ def register(
             )
         if found.waiting:
             notes.append(
-                f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin refusé deux fois attend votre "
-                "image ou « Redessiner » ; ce bouton ne le redemande pas."
+                f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin refusé deux fois vous "
+                "attend : "
+                "« Garder ce dessin » (gratuit) s'il est bon, votre image ou « Redessiner » sinon ; ce bouton "
+                "ne le redemande pas."
             )
         from ..scene_validation import scene_states
 
@@ -573,6 +586,38 @@ def register(
     def marks_recalculate(run: str, body: LayerRef) -> None:
         run_dir = editable(run)
         recalculate_marks(run_dir, _settings_of(run_dir), body.layer)
+
+    @app.put("/api/runs/{run}/layers/keep", response_model=KeepResponse)
+    def layer_keep(run: str, body: LayerRef) -> KeepResponse:
+        """Keep a refused drawing as it is (free, no ``confirmed``): the check is an opinion, not a lock (#257)."""
+        run_dir = editable(run)
+        raw, _ = _script(run_dir)
+        visuals = run_dir / rs.VISUALS_DIR
+        try:
+            with run_lock(run_dir, "layer-keep"):
+                done = LayerGenerator(_settings_of(run_dir)).keep(raw, visuals, body.layer)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        view = _layer_view(run_dir, body.layer, LayerGenerator.load_index(visuals).layers)
+        return KeepResponse(layer=view, warnings=done.warnings)
+
+    @app.post("/api/runs/{run}/layers/recheck", response_model=RecheckResult)
+    def layers_recheck(run: str) -> RecheckResult:
+        """Check the refused drawings again with the current rules, on the files already there (free, no call)."""
+        run_dir = editable(run)
+        raw, _ = _script(run_dir)
+        try:
+            with run_lock(run_dir, "layers-recheck"):
+                return LayerGenerator(_settings_of(run_dir)).recheck(raw, run_dir / rs.VISUALS_DIR)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.get("/api/runs/{run}/layers/refusals", response_model=RefusalReport)
+    def layers_refusals(run: str) -> RefusalReport:
+        """The refusals of the run by kind of drawing and by code, with the measured values (free)."""
+        return refusal_report(run_path(run) / rs.VISUALS_DIR / LAYERS_DIR)
 
     @app.get("/api/runs/{run}/layers", response_model=list[LayerView])
     def layers_list(run: str) -> list[LayerView]:

@@ -37,7 +37,8 @@ CUTOUT_KINDS: frozenset[str] = frozenset(
 #: The kinds that are the second drawing of a pair and take the first one as reference.
 PAIR_KINDS: dict[str, str] = {"face_closed": "face", "hand_open": "hand_held", "decor_object": "decor"}
 
-Origin = Literal["generated", "manual"]
+#: ``kept``: refused by the automatic check, kept as it is by the person (#257): the check is then an opinion.
+Origin = Literal["generated", "manual", "kept"]
 MarkSource = Literal["computed", "click"]
 
 
@@ -82,7 +83,8 @@ class LayerEntry(BaseModel):
     origin: Origin = "generated"
     sha256: str | None = None
     prompt: str = ""
-    #: Why the automatic check refused the drawing, in French, once the second try was also refused.
+    #: Why the automatic check refused the drawing, in French, once the second try was also refused. A drawing
+    #: ``kept`` by the person keeps its reasons, as an opinion.
     refusals: list[str] = Field(default_factory=list)
     #: What the marks were computed from (hashes of the drawings): same key, nothing to compute again.
     marks_key: str | None = None
@@ -91,7 +93,8 @@ class LayerEntry(BaseModel):
 
     @property
     def refused(self) -> bool:
-        return bool(self.refusals)
+        """Refused by the check and not kept by the person: it blocks its pair, its scenes and the next calls."""
+        return bool(self.refusals) and self.origin != "kept"
 
 
 class SceneLayers(BaseModel):

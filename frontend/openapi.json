@@ -1067,6 +1067,43 @@
         "title": "ClipboardText",
         "type": "object"
       },
+      "CodeStats": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "french": {
+            "title": "French",
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/Spread"
+            },
+            "title": "Measures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "french",
+          "count"
+        ],
+        "title": "CodeStats",
+        "type": "object"
+      },
       "ComparisonView": {
         "properties": {
           "groups": {
@@ -2678,6 +2715,25 @@
         "title": "JobView",
         "type": "object"
       },
+      "KeepResponse": {
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/LayerView"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "title": "KeepResponse",
+        "type": "object"
+      },
       "KeyState": {
         "properties": {
           "label": {
@@ -2722,6 +2778,31 @@
           "value"
         ],
         "title": "KeyValue",
+        "type": "object"
+      },
+      "KindStats": {
+        "properties": {
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeStats"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
+          "drawings": {
+            "title": "Drawings",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "drawings"
+        ],
+        "title": "KindStats",
         "type": "object"
       },
       "KitTextView": {
@@ -4093,6 +4174,37 @@
         "title": "ReachView",
         "type": "object"
       },
+      "RecheckResult": {
+        "description": "What happened when the refused drawings were checked again with the current rules (free, no call).",
+        "properties": {
+          "accepted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted",
+            "type": "array"
+          },
+          "still_refused": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Still Refused",
+            "type": "object"
+          },
+          "unreadable": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Unreadable",
+            "type": "object"
+          }
+        },
+        "title": "RecheckResult",
+        "type": "object"
+      },
       "RecipeOption": {
         "properties": {
           "automatic": {
@@ -4178,6 +4290,25 @@
           }
         },
         "title": "RefreshRequest",
+        "type": "object"
+      },
+      "RefusalReport": {
+        "description": "The refusals of a run by kind of drawing and by code, with the values measured (free: no network).",
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindStats"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "lines": {
+            "default": 0,
+            "title": "Lines",
+            "type": "integer"
+          }
+        },
+        "title": "RefusalReport",
         "type": "object"
       },
       "ReminderView": {
@@ -6211,6 +6342,40 @@
           "url"
         ],
         "title": "SourceView",
+        "type": "object"
+      },
+      "Spread": {
+        "description": "The values measured for one quantity over several refusals.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count",
+          "low",
+          "median",
+          "high"
+        ],
+        "title": "Spread",
         "type": "object"
       },
       "StageResult": {
@@ -9380,6 +9545,56 @@
         "summary": "Layer Drop"
       }
     },
+    "/api/runs/{run}/layers/keep": {
+      "put": {
+        "description": "Keep a refused drawing as it is (free, no ``confirmed``): the check is an opinion, not a lock (#257).",
+        "operationId": "layer_keep_api_runs__run__layers_keep_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayerRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layer Keep"
+      }
+    },
     "/api/runs/{run}/layers/marks": {
       "put": {
         "operationId": "mark_set_api_runs__run__layers_marks_put",
@@ -9474,6 +9689,46 @@
         "summary": "Marks Recalculate"
       }
     },
+    "/api/runs/{run}/layers/recheck": {
+      "post": {
+        "description": "Check the refused drawings again with the current rules, on the files already there (free, no call).",
+        "operationId": "layers_recheck_api_runs__run__layers_recheck_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecheckResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layers Recheck"
+      }
+    },
     "/api/runs/{run}/layers/redraw": {
       "post": {
         "description": "Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a\ndrawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed.",
@@ -9522,6 +9777,46 @@
           }
         },
         "summary": "Layers Redraw"
+      }
+    },
+    "/api/runs/{run}/layers/refusals": {
+      "get": {
+        "description": "The refusals of the run by kind of drawing and by code, with the measured values (free).",
+        "operationId": "layers_refusals_api_runs__run__layers_refusals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layers Refusals"
       }
     },
     "/api/runs/{run}/layers/summary": {
