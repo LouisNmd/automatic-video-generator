@@ -364,17 +364,39 @@ interface CardProps {
   onSelect: (checked: boolean) => void;
 }
 
+/** Typed but not yet saved values, kept outside the component so that leaving the stage does not lose them. */
+/** The value of the text draft while the text is not being edited. */
+const NOT_EDITING = "\u0000";
+const drafts = new Map<string, { value: string; base: string }>();
+
+/** A text draft: the value typed, else ``initial``; a draft written over an older server value is ignored. */
+function useDraft(key: string, initial: string): [string, (value: string) => void] {
+  const [, refresh] = useState(0);
+  const entry = drafts.get(key);
+  const value = entry && entry.base === initial ? entry.value : initial;
+  const set = (next: string) => {
+    if (next === initial) drafts.delete(key);
+    else drafts.set(key, { value: next, base: initial });
+    refresh((n) => n + 1);
+  };
+  return [value, set];
+}
+
 function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, reload, onError, task, onJob, onSelect }: CardProps) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const i = scene.index;
   const number = i + 1;
   const askText = useConfirmText();
-  const [text, setText] = useState<string | null>(null);
-  const [keyword, setKeyword] = useState(scene.emphasis ?? "");
-  const [imagePrompt, setImagePrompt] = useState(scene.image_prompt ?? "");
-  const [motionPrompt, setMotionPrompt] = useState(scene.motion_prompt ?? "");
+  // The drafts survive a change of stage (the card is unmounted when another stage is shown, #225).
+  const draftKey = `${run}:${i}`;
+  const [draftText, setDraftText] = useDraft(`${draftKey}:text`, NOT_EDITING);
+  const text = draftText === NOT_EDITING ? null : draftText;
+  const setText = (value: string | null) => setDraftText(value ?? NOT_EDITING);
+  const [keyword, setKeyword] = useDraft(`${draftKey}:keyword`, scene.emphasis ?? "");
+  const [imagePrompt, setImagePrompt] = useDraft(`${draftKey}:image`, scene.image_prompt ?? "");
+  const [motionPrompt, setMotionPrompt] = useDraft(`${draftKey}:motion`, scene.motion_prompt ?? "");
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [duration, setDuration] = useState(scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "");
+  const [duration, setDuration] = useDraft(`${draftKey}:duration`, scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "");
   const fail = (e: unknown) => onError((e as Error).message);
 
   const patchScript = async (patch: Record<string, unknown>) => {
