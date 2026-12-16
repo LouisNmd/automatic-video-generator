@@ -486,9 +486,10 @@ def build_effects(
     kept = ranked[: cfg.sfx.max_per_video]
     if len(ranked) > len(kept):
         removed = _count_removed([sound for _, _, sound in ranked[cfg.sfx.max_per_video :]])
+        verb = "retiré" if removed.startswith("1 ") and "," not in removed else "retirés"
         effects.warnings.append(
-            f"{removed} retiré(s) : plafond de {cfg.sfx.max_per_video} bruitages automatiques par vidéo "
-            "(assembler.sfx.max_per_video) ; un whoosh choisi au Montage est toujours gardé"
+            f"{removed} {verb} : plafond de {cfg.sfx.max_per_video} bruitages automatiques par vidéo ; "
+            "un whoosh choisi à l'assemblage est toujours gardé"
         )
     effects.sounds = sorted([*effects.sounds, *(sound for _, _, sound in kept)], key=lambda sound: sound.start)
     return effects

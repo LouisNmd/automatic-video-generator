@@ -124,11 +124,11 @@ test("a mark under the threshold shows « à vérifier » and asks to click the 
   view = {
     ...view,
     layers: [layer("decor:study", { scenes: [1], marks: [{ name: "slot", label: "la fente de l'urne", x: 0.5, y: 0.5, confidence: 0.2, source: "computed", trusted: false }] })],
-    to_check: [["decor:study", "slot", "Clique sur la fente de l'urne"]],
+    to_check: [["decor:study", "slot", "Cliquez sur la fente de l'urne"]],
   };
   panel();
   expect(await screen.findByText("à vérifier")).toBeTruthy();
-  expect(screen.getByText("Clique sur la fente de l'urne")).toBeTruthy();
+  expect(screen.getByText("Cliquez sur la fente de l'urne")).toBeTruthy();
   const board = screen.getByTestId("marks-decor:study");
   board.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
   fireEvent.click(screen.getByAltText("Dessin decor:study"), { clientX: 50, clientY: 25 });
@@ -220,7 +220,7 @@ describe("a scene whose image was dropped by hand (#218)", () => {
     expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(0);
     await userEvent.click(screen.getByRole("button", { name: "Utiliser l'image composée" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByText(/visuals\/_remplacées\//)).toBeTruthy();
+    expect(screen.getByText(/dossier « _remplacées » de la vidéo/)).toBeTruthy();
     expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(0);
     view = { ...view, still_kept: null };
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Utiliser l'image composée" }));

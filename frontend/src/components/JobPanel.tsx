@@ -299,7 +299,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
               <button onClick={() => onResume(true)}>Maintenir le texte</button>
             </div>
           ) : job.error.kind === "RunLockedError" || job.error.kind === "RunBusyError" ? (
-            <p className="small muted">Une autre commande travaille sur ce run : attendez sa fin.</p>
+            <p className="small muted">Une tâche est déjà en cours sur cette vidéo : attendez sa fin.</p>
           ) : onResume ? (
             <div className="actions">
               <button onClick={() => onResume(false)}>Réessayer</button>

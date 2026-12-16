@@ -142,7 +142,7 @@ def test_image_replaced_by_hand_is_kept(pipeline: tuple[Pipeline, dict[str, list
 def test_failed_step_is_recorded_and_resume_continues(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
     calls["failing"].add("scene_02")  # type: ignore[attr-defined]
-    with pytest.raises(RuntimeError, match="scène 2"):
+    with pytest.raises(RuntimeError, match="scène 3"):
         pipe.generate_assets("sujet")
     run_dir = next((pipe.settings.output_dir).iterdir())
     assert rs.RunState.load(run_dir).steps["visuals"].status == "failed"

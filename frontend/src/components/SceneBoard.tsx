@@ -12,7 +12,7 @@ import {
   type SceneView,
   type StageState,
 } from "../api/client";
-import { formatUsd } from "../format";
+import { STEP_LABELS, formatUsd } from "../format";
 import { CAMERA_LABELS } from "../labels";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
@@ -888,7 +888,7 @@ function ScenePanel({
           ) : null}
         </p>
         {costs.length ? (
-          <p className="small muted">Coût de la scène : {costs.map(([step, usd]) => `${step} ${formatUsd(usd)}`).join(" · ")}</p>
+          <p className="small muted">Coût de la scène : {costs.map(([step, usd]) => `${STEP_LABELS[step] ?? step} ${formatUsd(usd)}`).join(" · ")}</p>
         ) : null}
 
         <div className="scene-blocks">
@@ -1059,7 +1059,7 @@ function ScenePanel({
                       ))}
                     </select>
                   </label>
-                  {effective ? <span className="small muted"> Mouvement réel : {CAMERA_LABELS[effective] ?? effective}</span> : null}
+                  {effective ? <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span> : null}
                 </>
               )}
               <div className="actions">

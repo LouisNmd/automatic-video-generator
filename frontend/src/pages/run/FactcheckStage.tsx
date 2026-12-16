@@ -30,11 +30,11 @@ export function FactcheckStage({ r }: { r: RunCtx }) {
         <>
       <h3>
         Vérification des faits{" "}
-        {check.false_count ? <span className="pill pill-error">{check.false_count} fausse(s)</span> : null}
+        {check.false_count ? <span className="pill pill-error">{check.false_count} {check.false_count === 1 ? "fausse" : "fausses"}</span> : null}
         {check.doubtful_count ? <span className="pill pill-busy">{check.doubtful_count} douteuse(s)</span> : null}
       </h3>
       {check.accepted_by_user && check.false_count ? (
-        <p className="small warn">Affirmations fausses maintenues par vous (--accept-factcheck).</p>
+        <p className="small warn">Affirmations fausses que vous avez choisi de maintenir.</p>
       ) : null}
       {check.outdated ? <p className="small muted">Le script a changé depuis : la vérification est à refaire (« Relancer »).</p> : null}
       <FactcheckPanel
