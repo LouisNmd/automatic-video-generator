@@ -179,3 +179,110 @@ def test_the_real_sdk_streams_the_schema_and_never_parses_a_cut_answer_itself(st
     assert body["stream"] is True
     assert body["max_tokens"] == 64000
     assert body["output_config"]["format"]["type"] == "json_schema"
+
+
+def _sse_events(events: list[tuple[str, dict[str, Any]]]) -> bytes:
+    import json
+
+    return b"".join(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode() for name, data in events)
+
+
+def test_research_is_streamed_so_a_large_budget_is_accepted_and_keeps_sources_and_citations() -> None:
+    """Louis, 16 Dec 2026: « Streaming is required for operations that may take longer than 10 minutes » at the
+    Vérification stage, with a ``llm.max_tokens`` above ~21,000. Through the real SDK with a fake HTTP answer."""
+    import json
+
+    import anthropic
+    import httpx2 as httpx
+
+    start = {
+        "id": "msg_r",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-sonnet-5-5",
+        "content": [],
+        "stop_reason": None,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 1},
+    }
+    result = {
+        "type": "web_search_tool_result",
+        "tool_use_id": "srv_1",
+        "content": [
+            {"type": "web_search_result", "url": "https://a.example/x", "title": "Page A", "encrypted_content": "e"}
+        ],
+    }
+    citation = {
+        "type": "web_search_result_location",
+        "url": "https://a.example/x",
+        "title": "Page A",
+        "encrypted_index": "i",
+        "cited_text": "c",
+    }
+    events = [
+        ("message_start", {"type": "message_start", "message": start}),
+        ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": result}),
+        ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+        ("content_block_start", {"type": "content_block_start", "index": 1,
+                                 "content_block": {"type": "text", "text": "", "citations": []}}),
+        ("content_block_delta", {"type": "content_block_delta", "index": 1,
+                                 "delta": {"type": "citations_delta", "citation": citation}}),
+        ("content_block_delta", {"type": "content_block_delta", "index": 1,
+                                 "delta": {"type": "text_delta", "text": "Vrai."}}),
+        ("content_block_stop", {"type": "content_block_stop", "index": 1}),
+        ("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                           "usage": {"output_tokens": 50}}),
+        ("message_stop", {"type": "message_stop"}),
+    ]  # fmt: skip
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=_sse_events(events))
+
+    settings = Settings()
+    settings.llm.max_tokens = 64000  # refused by the SDK without streaming
+    llm = LLMClient.__new__(LLMClient)
+    llm.settings = settings
+    llm._client = anthropic.Anthropic(api_key="k", http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    text, sources = llm.research("s", "u")
+    assert text == "Vrai."
+    assert sources == [{"title": "Page A", "url": "https://a.example/x"}]
+    assert bodies[0]["stream"] is True and bodies[0]["max_tokens"] == 64000
+
+
+def test_complete_is_streamed_too() -> None:
+    import anthropic
+    import httpx2 as httpx
+
+    start = {
+        "id": "msg_c",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-sonnet-5-5",
+        "content": [],
+        "stop_reason": None,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 1},
+    }
+    events = [
+        ("message_start", {"type": "message_start", "message": start}),
+        ("content_block_start", {"type": "content_block_start", "index": 0,
+                                 "content_block": {"type": "text", "text": ""}}),
+        ("content_block_delta", {"type": "content_block_delta", "index": 0,
+                                 "delta": {"type": "text_delta", "text": "ok"}}),
+        ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+        ("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                           "usage": {"output_tokens": 2}}),
+        ("message_stop", {"type": "message_stop"}),
+    ]  # fmt: skip
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=_sse_events(events))
+
+    settings = Settings()
+    settings.llm.max_tokens = 64000
+    llm = LLMClient.__new__(LLMClient)
+    llm.settings = settings
+    llm._client = anthropic.Anthropic(api_key="k", http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert llm.complete("s", "u") == "ok"

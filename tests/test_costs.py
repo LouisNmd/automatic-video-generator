@@ -23,6 +23,22 @@ from .test_clips import FakeSand, _example, _keyframes, _settings
 from .test_visuals import FakeResponse
 
 
+class _Stream:
+    """What ``messages.stream`` returns: a context manager whose final message is the answer."""
+
+    def __init__(self, message: Any) -> None:
+        self.message = message
+
+    def __enter__(self) -> _Stream:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def get_final_message(self) -> Any:
+        return self.message
+
+
 def _entries(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
@@ -79,7 +95,7 @@ def test_llm_calls_are_recorded_in_the_run_of_the_current_step(tmp_path: Path) -
         content=[SimpleNamespace(type="text", text="ok")],
         usage=SimpleNamespace(input_tokens=10, output_tokens=20, server_tool_use=None),
     )
-    client._client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: answer))  # type: ignore[assignment]
+    client._client = SimpleNamespace(messages=SimpleNamespace(stream=lambda **kwargs: _Stream(answer)))  # type: ignore[assignment]
     run = tmp_path / "20261208_run"
     run.mkdir()
     with costs.context(run, "script"):
@@ -389,7 +405,7 @@ def test_a_web_search_turn_paused_by_the_api_is_billed_every_time_and_the_source
         usage=SimpleNamespace(input_tokens=5, output_tokens=7, server_tool_use=None),
     )
     answers = iter([paused, final])
-    client._client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: next(answers)))  # type: ignore[assignment]
+    client._client = SimpleNamespace(messages=SimpleNamespace(stream=lambda **kwargs: _Stream(next(answers))))  # type: ignore[assignment]
     run = tmp_path / "20261208_run"
     run.mkdir()
     with costs.context(run, "factcheck"):
