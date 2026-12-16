@@ -910,3 +910,78 @@ def test_the_report_names_the_scenes_to_take_up_again_and_the_progress_is_sent(r
     assert report["refused_scenes"] == [4] and report["drawn"] >= 10 and report["tripped"] is False
     steps = [e["detail"] for e in seen if e["type"] == "progress" and e.get("step") == "visuals"]
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
+
+
+# --------------------------------------------------------------------------- the sleeve of a hand (#258)
+
+
+def _sleeve(opened: bool = False, *, left: int = 0, right: int = 0, bottom: bool = False) -> Any:
+    """A hand whose sleeve also runs off a side: ``left``/``right`` rows of contact (of 960), or off the bottom."""
+    img = d.hand(not opened)
+    if right:
+        d.cv2.rectangle(img, (270, 0), (d.W - 1, right), d.CLOTH, -1)
+    if left:
+        d.cv2.rectangle(img, (0, 0), (270, left), d.CLOTH, -1)
+    if bottom:
+        d.cv2.rectangle(img, (240, 330), (300, d.H - 1), d.CLOTH, -1)  # an arm hanging down off the picture
+    return img
+
+
+@pytest.mark.parametrize("kind", ["hand_held", "hand_open"])
+def test_a_sleeve_running_off_the_top_and_a_side_is_accepted_up_to_the_limit(kind: str) -> None:
+    opened = kind == "hand_open"
+    assert refusal_codes(kind, _sleeve(opened, right=220)) == [], "the sleeve leaves by the right (23 % of the side)"
+    assert refusal_codes(kind, _sleeve(opened, left=210)) == [], "the sleeve leaves by the left (21 % of the side)"
+    assert refusal_codes(kind, _sleeve(opened, left=200, right=200)) == [], "both sides at once"
+    limit = int(checks.MAX_SIDE_CONTACT * d.H)
+    assert refusal_codes(kind, _sleeve(opened, right=limit - 8)) == []
+    over = checks.check_layer(kind, _sleeve(opened, right=limit + 30))
+    assert [r.code for r in over] == ["bord"] and "droite" in over[0].french and "gauche" not in over[0].french
+
+
+@pytest.mark.parametrize("kind", ["hand_held", "hand_open"])
+def test_a_hand_cut_by_the_bottom_is_still_refused(kind: str) -> None:
+    refused = checks.check_layer(kind, _sleeve(kind == "hand_open", bottom=True))
+    assert [r.code for r in refused] == ["bord"] and "bas" in refused[0].french
+    both = checks.check_layer(kind, _sleeve(kind == "hand_open", right=220, bottom=True))
+    assert "bas" in both[0].french and "droite" not in both[0].french, "the side is fine, only the bottom is named"
+
+
+def test_the_other_kinds_are_as_strict_as_before_about_the_sides() -> None:
+    standing = d.standing()
+    standing[:, :60] = d.CLOTH
+    assert any(r.code == "bord" and "gauche" in r.french for r in checks.check_layer("standing", standing))
+    walker = d.walker()
+    walker[300:700, -40:] = d.CLOTH
+    assert "bord" in refusal_codes("walker", walker)
+    face = d.face()
+    face[:, :40] = d.CLOTH
+    assert "bord" in refusal_codes("face", face)
+    assert checks.EDGES["standing"] == frozenset({"bas"}) and checks.EDGES["face"] == frozenset({"bas"})
+    assert checks.EDGES["crowd"] == frozenset({"bas", "gauche", "droite"})
+
+
+def test_the_second_try_of_a_hand_does_not_contradict_the_sleeve_coming_from_the_top() -> None:
+    hand = next(r for r in checks.check_layer("hand_held", _sleeve(bottom=True)) if r.code == "bord").english
+    assert "only the sleeve may run off the top or a side edge" in hand and "on every side" not in hand
+    standing = d.standing()
+    standing[:, :60] = d.CLOTH
+    other = next(r for r in checks.check_layer("standing", standing) if r.code == "bord").english
+    assert other == "Keep the whole drawing inside the picture, with a margin of green on every side."
+
+
+def test_what_enters_the_cache_key_of_a_hand_did_not_change() -> None:
+    """The prompt is in the key: changing its text would make the accepted hands be redrawn, and paid again."""
+    import hashlib
+
+    gen, _ = make()
+    specs, _, _ = gen.specs(make_script())
+    digests = {s.kind: hashlib.sha256(s.prompt.encode()).hexdigest()[:16] for s in specs if s.kind.startswith("hand")}
+    assert digests == {"hand_held": "e83232f1d8e560d2", "hand_open": "5c79b7cf6f648dd2"}
+    assert "coming from the top of the picture" in next(s.prompt for s in specs if s.kind == "hand_held")
+
+
+def test_the_measures_of_a_refused_sleeve_say_how_long_it_touches_each_side() -> None:
+    inspected = checks.inspect_layer("hand_held", _sleeve(right=500))
+    assert inspected.measures["contact_droite"] == pytest.approx(500 / d.H, abs=0.01)
+    assert inspected.measures["contact_gauche"] == 0.0
