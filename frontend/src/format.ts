@@ -1,5 +1,8 @@
 /** French labels and small formatting helpers shared by the screens. */
 
+/** The number a scene carries on screen: counted from 1 everywhere (the API and the files count from 0, #224). */
+export const sceneNumber = (index: number): number => index + 1;
+
 export const STEP_LABELS: Record<string, string> = {
   script: "Script",
   factcheck: "Vérification",
@@ -7,7 +10,7 @@ export const STEP_LABELS: Record<string, string> = {
   visuals: "Images",
   captions: "Sous-titres",
   clips: "Clips",
-  assemble: "Montage",
+  assemble: "Assemblage",
 };
 
 export const STEP_ORDER = Object.keys(STEP_LABELS);

@@ -275,10 +275,13 @@ def plan_run(
         only = set(chosen) if chosen else None
         selected = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
         if selected is not None and "clips" not in force:
-            plan.notes.append(
-                f"Seules les scènes {_scenes_text(sorted(selected))} sont animées (sélection du run) ; "
-                "les autres restent des images fixes."
-            )
+            if selected:
+                plan.notes.append(
+                    f"Seules les scènes {_scenes_text(sorted(selected))} sont animées (sélection du run) ; "
+                    "les autres restent des images fixes."
+                )
+            else:
+                plan.notes.append("Aucune scène n'est choisie pour l'animation : toutes restent des images fixes.")
         clip_force = (set(chosen) if chosen else set(range(len(texts)))) if "clips" in force else set()
         try:
             clip_model_obj = get_model(settings, clip_model)

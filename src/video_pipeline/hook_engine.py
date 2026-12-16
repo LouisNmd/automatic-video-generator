@@ -335,7 +335,7 @@ def filter_problems(
         problems.append("annonce vide (« va vous surprendre »…)")
     problems += _claim_problems(entry, report)
     scene = Scene(text=entry.text, beat="hook", shot=entry.shot, claims=[entry.claim], staging=entry.staging)
-    problems += [p.replace("scène 0 : ", "") for p in staging_problems(0, scene)]
+    problems += [p.replace("scène 1 : ", "") for p in staging_problems(0, scene)]
     if not recipe_candidates(entry.staging):
         problems.append("aucun plan type possible pour cette mise en scène")
     if TURNS.search(entry.shot.motion):

@@ -1,3 +1,4 @@
+import { sceneNumber } from "../format";
 import type { RunDetail } from "../api/client";
 
 type Warning = NonNullable<RunDetail["quality"]>[number];
@@ -17,7 +18,7 @@ export function QualityPanel({ warnings, stage }: { warnings: Warning[]; stage: 
         <ul>
           {here.map((warning, index) => (
             <li key={`${warning.rule}-${index}-${warning.message}`}>
-              {warning.scene != null ? <strong>Scène {warning.scene + 1} · </strong> : null}
+              {warning.scene != null ? <strong>Scène {sceneNumber(warning.scene)} · </strong> : null}
               {warning.message}{" "}
               <a href={warning.url} target="_blank" rel="noreferrer" aria-label={`Source de la règle ${warning.rule}`}>
                 {warning.rule}

@@ -231,7 +231,7 @@ def render_scene(
         return _render_scene_2d(settings, run_dir, index, inputs, force)
     source = clip if clip is not None else visual
     if source is None:
-        raise ValueError(f"La scène {index} n'a ni image ni clip : faites d'abord l'image.")
+        raise ValueError(f"La scène {index + 1} n'a ni image ni clip : faites d'abord l'image.")
     assembler = Assembler(settings)
     chain, _clip_duration = _chain(assembler, inputs, index)
     frames, fps = inputs.frames[index], inputs.fps
@@ -277,7 +277,7 @@ def render_scene(
     if result.returncode != 0:
         new.unlink(missing_ok=True)
         logger.error(f"FFmpeg (segment {index}) : {result.stderr[-2000:]}")
-        raise RuntimeError(f"Le rendu de la scène {index} a échoué : voir le journal.")
+        raise RuntimeError(f"Le rendu de la scène {index + 1} a échoué : voir le journal.")
     new.replace(target)
     cache.scenes[str(index)] = SegmentEntry(key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target))
     cache.save(folder)
@@ -477,7 +477,7 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     if result.returncode != 0:
         new.unlink(missing_ok=True)
         logger.error(f"FFmpeg (aperçu {index}) : {result.stderr[-2000:]}")
-        raise RuntimeError(f"L'aperçu de la scène {index} a échoué : voir le journal.")
+        raise RuntimeError(f"L'aperçu de la scène {index + 1} a échoué : voir le journal.")
     new.replace(target)
     events.scene("preview", index, "done", detail=f"{length:.1f} s")
     return target

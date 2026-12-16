@@ -238,8 +238,27 @@ describe("Tableau de scènes", () => {
     );
     fake();
     show();
-    await screen.findByText(/Assemblage final/);
+    await screen.findAllByText(/Assemblage/);
     expect(calls.filter((c) => c.path.includes("assemble"))).toHaveLength(0);
+  });
+
+  it("opens on the first stage that applies, never on a skipped one, and the title matches the stepper (#224)", async () => {
+    const st: StageState[] = [
+      stage("script", "Script", "validated"),
+      stage("factcheck", "Vérification", "validated"),
+      stage("hook", "Accroche", "skipped"),
+      stage("voice", "Voix", "to_validate"),
+      stage("cast", "Personnages", "locked"),
+      stage("keyframes", "Images clés", "locked"),
+      stage("clips", "Animation", "locked"),
+      stage("assemble", "Assemblage", "locked"),
+      stage("publish", "Publication", "locked"),
+    ];
+    current = makeDetail([scene(0, undefined as never)], st);
+    fake();
+    show();
+    const voice = await screen.findByRole("button", { name: /^4\. Voix/ });
+    expect(voice.getAttribute("aria-current")).toBe("step");
   });
 
   it("opens an old run without scene states in the old view", async () => {

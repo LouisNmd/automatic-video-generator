@@ -134,8 +134,11 @@ test("the stepper shows the eight stages, locked ones cannot be opened, and the 
   expect(within(stepper).getAllByRole("button")).toHaveLength(8);
   expect(screen.getByRole("button", { name: "1. Script : à valider" }).getAttribute("aria-current")).toBe("step");
   expect((screen.getByRole("button", { name: "3. Voix : verrouillée" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(panelOf("Voix").className).toContain("stage-closed");
-  expect(panelOf("Script").className).not.toContain("stage-closed");
+  // Only the stage shown is mounted (#225): the others are not in the page at all.
+  expect(screen.queryByRole("heading", { name: "Voix" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Personnages" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Vidéo finale" })).toBeNull();
+  expect(panelOf("Script")).toBeTruthy();
 });
 
 test("clicking a stage opens its panel and the address keeps the stage", async () => {
@@ -151,7 +154,8 @@ test("clicking a stage opens its panel and the address keeps the stage", async (
   );
   await screen.findByRole("list", { name: "Étapes de la vidéo" });
   await userEvent.click(screen.getByRole("button", { name: "2. Vérification : à valider" }));
-  expect(panelOf("Vérification des faits").className).not.toContain("stage-closed");
+  expect(panelOf("Vérification des faits")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Script" })).toBeNull();
   expect(window.location.hash).toBe("#/run/20261208_roi/factcheck");
 });
 
@@ -372,4 +376,21 @@ test("a failed or stale montage offers « Réassembler », and a video already m
   );
   expect(await screen.findByRole("button", { name: "Réassembler" })).toBeTruthy();
   expect(screen.queryByText(/Choisissez la musique, les flashs et les sons/)).toBeNull();
+});
+
+test("leaving the script stage with the texts editor open asks first, and cancelling keeps the editor (#225)", async () => {
+  current = detail([{ ...baseStages[0], status: "to_validate" as const }, stage("factcheck", "Vérification", "ready"), ...baseStages.slice(2)]);
+  fakeFetch();
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
+  await userEvent.click(screen.getByRole("button", { name: /^2\. Vérification/ }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/Quitter sans enregistrer/)).toBeTruthy();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+  expect(screen.getByRole("button", { name: /^1\. Script/ }).getAttribute("aria-current")).toBe("step");
+  expect(screen.getByRole("heading", { name: "Script" })).toBeTruthy();
 });

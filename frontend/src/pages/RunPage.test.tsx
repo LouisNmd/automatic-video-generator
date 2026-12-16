@@ -119,7 +119,7 @@ beforeEach(() => {
 test("the run page shows every part of the run, with states and problems in sight", async () => {
   render(<RunPage id="20261208_roi" />);
   expect(await screen.findByRole("heading", { name: "Le roi 👑" })).toBeTruthy();
-  expect(screen.getByText(/voix de secours edge-tts/)).toBeTruthy();
+  expect(screen.getByText(/Voix de secours edge-tts/)).toBeTruthy();
   expect(screen.getByText("Images : refusé")).toBeTruthy();
   expect(screen.getByText("FAUX")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Archives" })).toBeTruthy();
@@ -127,7 +127,11 @@ test("the run page shows every part of the run, with states and problems in sigh
   expect(screen.getByText("Pas encore dessiné")).toBeTruthy();
   expect(screen.getByText("clip en cours chez le fournisseur")).toBeTruthy();
   expect(screen.getAllByText(/Accroche/).length).toBeGreaterThan(0);
-  expect(screen.getByText("6.0 s").className).toBe("error"); // far below the 35-50 s target
+  expect(screen.getByText("6 s").className).toBe("error"); // far below the 35-50 s target
+  expect(screen.getByText(/hors cible/)).toBeTruthy();
+  // The money already spent is written once in the page, in the header (#226).
+  expect(screen.getAllByText(/Dépensé/)).toHaveLength(1);
+  expect(screen.queryByText(/Coût de la vidéo/)).toBeNull();
   const image = screen.getByAltText("Image clé de la scène 0");
   expect(image.getAttribute("src")).toBe("/api/runs/20261208_roi/files/visuals/scene_00.png?v=b");
 });
@@ -290,7 +294,7 @@ test("the word count leaves out audio tags, and the mood (setting, palette) is s
   currentDetail = { ...detail, scenes: [{ ...(detail.scenes ?? [])[0], text: "Le roi [sighs] mange [laughs]." }] };
   render(<RunPage id="20261208_roi" />);
   await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  expect(await screen.findByText("Scène 0 · 3 mots")).toBeTruthy();
+  expect(await screen.findByText("Scène 1 · 3 mots")).toBeTruthy();
 
   await userEvent.type(screen.getByLabelText(/Époque et lieu/), "France, 1789");
   await userEvent.selectOptions(screen.getByLabelText("Palette"), "cold");
