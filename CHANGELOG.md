@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.7 — décembre 2026
 
 - **Geste sur un objet : animation cassée corrigée** (moteur 2D). La main ouverte gardait souvent une copie de l'objet lâché, dessinée sous elle : cette copie remontait avec la main pendant que l'objet du décor tombait ailleurs. Elle est maintenant retirée (seul ce qui touche le haut de l'image, la manche, est gardé). Et quand Gemini dessine l'objet du décor en hauteur (sur Anticythère : la manivelle et l'engrenage en dessin accroché au mur), l'objet partait de la main vers le mur. Ce dessin est maintenant refusé au contrôle (« objet dessiné trop haut », un nouvel essai au plus) et un tel dessin déjà accepté donne un message clair au rendu au lieu d'une animation fausse. Toutes les scènes 2D sont rendues à nouveau une fois (gratuit, `ENGINE_VERSION` 4).
 
