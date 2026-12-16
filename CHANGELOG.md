@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.3 — décembre 2026
 
 - **Une scène avec des calques dessinés s'anime même si son image fixe a été déposée à la main** (#218). Avant, une image jugée « déposée à la main » faisait sauter l'enregistrement de la scène : le moteur 2D ne la voyait pas et la vidéo montrait l'image fixe. Maintenant la scène est enregistrée dès que tous ses dessins sont acceptés ; l'image fixe n'est remplacée que si elle a été faite par le programme (hash identique), sinon elle est gardée et le journal le dit une fois (« scène 1 : image fixe conservée (raison) »). **Des scènes jusque-là restées fixes vont donc s'animer** au prochain rendu. Nouveau bouton « Utiliser l'image composée » (gratuit, avec confirmation) : votre image est déplacée dans `visuals/_remplacées/`, rien n'est supprimé. Pour voir votre image dans la vidéo, choisissez le mode « Image fixe ».
 - **Décor vivant : le ciel de jour ne scintille plus** (#217). Un ciel jaune-orangé, une falaise ou une roche éclairée étaient pris pour des lumières et clignotaient. Une zone chaude n'est plus une lumière que si elle est nettement plus claire que son pourtour (seuil 110 sur 255 ; mesuré : ciel +71, roches +44 à +76, fenêtres de nuit +200), et un décor dont la description dit le jour (« sunny », « morning », « blue sky »…) sans lumière artificielle ne scintille pas du tout. Pas de changement d'invite ni de schéma. **Les scènes 2D déjà rendues seront refaites** (version du moteur 2 → 3) ; coût 0 €, aucun appel d'API.
