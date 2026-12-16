@@ -257,9 +257,8 @@ describe("Tableau de scènes", () => {
     current = makeDetail([scene(0, undefined as never)], st);
     fake();
     show();
-    const title = await screen.findByRole("heading", { name: /^4\. Voix/ });
-    expect(title).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^4\. Voix/ })).toBeTruthy();
+    const voice = await screen.findByRole("button", { name: /^4\. Voix/ });
+    expect(voice.getAttribute("aria-current")).toBe("step");
   });
 
   it("opens an old run without scene states in the old view", async () => {

@@ -223,7 +223,6 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
           <strong>
             {scenes.filter(isDone).length} / {scenes.length} scènes validées
           </strong>
-          {" · "}Coût de la vidéo : <strong>{detail.cost_usd != null ? formatUsd(detail.cost_usd) : "aucun appel enregistré"}</strong>
           {month ? (
             <>
               {" · "}Mois en cours : <strong>{formatUsd(month.month_usd)}</strong>

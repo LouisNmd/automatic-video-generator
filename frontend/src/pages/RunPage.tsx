@@ -1,6 +1,4 @@
 import { JobPanel } from "../components/JobPanel";
-import { api, json } from "../api/client";
-import { formatDate } from "../format";
 import { AssembleStage } from "./run/AssembleStage";
 import { CastStage } from "./run/CastStage";
 import { FactcheckStage } from "./run/FactcheckStage";
@@ -9,7 +7,7 @@ import { PublishStage } from "./run/PublishStage";
 import { ScenesStage } from "./run/ScenesStage";
 import { ScriptStage } from "./run/ScriptStage";
 import { StageBar } from "./run/StageBar";
-import { SummaryCard } from "./run/SummaryCard";
+import { RunHeader } from "./run/RunHeader";
 import { VoiceStage } from "./run/VoiceStage";
 import { useRun, type RunCtx } from "./run/useRun";
 
@@ -22,21 +20,9 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   if (run.error) return <p className="error">{run.error}</p>;
   if (!run.detail) return <p className="muted">Chargement…</p>;
   const r = run as RunCtx;
-  const { detail } = r;
   return (
     <article className="run-page">
-      <p>
-        <a href="#/">← Vidéos</a>
-      </p>
-      <header className="page-header">
-        <div>
-          <h2>{detail.title || detail.topic || detail.id}</h2>
-          <p className="muted">
-            {detail.topic} · {formatDate(detail.created_at)} · <code>{detail.id}</code>
-          </p>
-        </div>
-        <button onClick={() => api("/api/app/open", json("POST", { run: detail.id }))}>Ouvrir dans le Finder</button>
-      </header>
+      <RunHeader r={r} />
       <StageBar r={r} />
       {r.jobId ? (
         <JobPanel
@@ -61,7 +47,6 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
           }
         />
       ) : null}
-      <SummaryCard r={r} />
       <AssembleStage r={r} />
       <FactcheckStage r={r} />
       <HookStage r={r} />

@@ -1,6 +1,6 @@
 import { hasBoard } from "../../components/SceneBoard";
 import { QualityPanel } from "../../components/QualityPanel";
-import { STAGE_STATUS_TEXT, Stepper } from "../../components/Stepper";
+import { Stepper } from "../../components/Stepper";
 import { StepBadges } from "../../components/StepBadges";
 import { SavedNotice } from "../../components/Editors";
 import { formatUsd } from "../../format";
@@ -26,10 +26,6 @@ export function StageBar({ r }: { r: RunCtx }) {
       ) : null}
       {currentState ? (
         <div className="stage-head">
-          <h3>
-            {r.viewStageTitle}{" "}
-            <span className={`pill stage-${currentState.status}`}>{STAGE_STATUS_TEXT[currentState.status] ?? currentState.status}</span>
-          </h3>
           {currentState.status === "stale" ? <p className="warn small">À revalider : {currentState.stale_reason}</p> : null}
           {currentState.status === "validated" ? (
             <p className="small muted">Cette étape est validée. Si vous la modifiez, les étapes suivantes concernées devront être revalidées.</p>
