@@ -200,18 +200,62 @@ def test_dropping_an_image_replaces_the_other_extension(app: tuple[TestClient, A
     assert http.put(f"/api/runs/{run.name}/images/scene/../x", content=png).status_code in (404, 405, 422)
 
 
-def test_redrawing_a_character_is_confirmed_with_every_shot_it_appears_in(
+def _earlier_stages_validated(monkeypatch: pytest.MonkeyPatch, until: str = "cast") -> None:
+    """The run of these tests has no fact-check: the earlier stages are said validated."""
+    from video_pipeline.app import server
+    from video_pipeline.validation import StageState, stage_states
+
+    def states(run_dir: Path, settings: Settings) -> list[StageState]:
+        views = stage_states(run_dir, settings)
+        order = [v.stage for v in views]
+        return [
+            v.model_copy(update={"status": "validated"}) if order.index(v.stage) < order.index(until) else v
+            for v in views
+        ]
+
+    monkeypatch.setattr(server, "stage_states", states)
+
+
+def test_redrawing_a_character_is_confirmed_then_starts_a_task_that_draws_it(
+    app: tuple[TestClient, AppContext, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Louis, 16 Dec 2026: « Redessiner » never started anything (it only removed the image, for a « Reprendre »
+    that the app no longer shows), so nothing was drawn and no loading was shown."""
+    http, ctx, workdir = app
+    run = full_run(workdir / "output")
+    _earlier_stages_validated(monkeypatch)
+    url = f"/api/runs/{run.name}/images/cast/roi/redraw"
+    asked = http.post(url, json={})
+    assert asked.status_code == 409
+    plan = asked.json()["plan"]
+    assert [i["label"] for i in plan["items"]] == ["Personnage roi"]
+    assert plan["items"][0]["usd_high"] == pytest.approx(0.067)
+    assert any("scènes 1, 2, 3" in note and "« Images »" in note for note in plan["notes"])
+    assert (run / "visuals" / "cast" / "roi.png").exists(), "nothing changes before the confirmation"
+
+    job = http.post(url, json={"confirmed": True})
+    assert job.status_code == 200
+    started = job.json()
+    assert started["label"] == "Redessiner roi"
+    assert wait(ctx, started["id"]).command[:4] == ["resume", str(run), "--until", "cast"]
+    assert not (run / "visuals" / "cast" / "roi.png").exists(), "set aside in the history, to be drawn again"
+    assert (run / "visuals" / "_remplacées").is_dir()
+
+
+def test_a_character_is_not_redrawn_before_the_earlier_stages_are_validated(
     app: tuple[TestClient, AppContext, Path],
 ) -> None:
     http, _, workdir = app
     run = full_run(workdir / "output")
-    asked = http.delete(f"/api/runs/{run.name}/images/cast/roi")
-    assert asked.status_code == 409
-    item = asked.json()["plan"]["items"][0]
-    assert "scènes 0, 1, 2" in item["label"] and item["usd_high"] == pytest.approx(4 * 0.067)
+    refused = http.post(f"/api/runs/{run.name}/images/cast/roi/redraw", json={"confirmed": True})
+    assert refused.status_code == 409 and "Validez d'abord" in refused.json()["detail"]
     assert (run / "visuals" / "cast" / "roi.png").exists()
-    assert http.delete(f"/api/runs/{run.name}/images/cast/roi", params={"confirmed": True}).status_code == 200
-    assert not (run / "visuals" / "cast" / "roi.png").exists()
+
+
+def test_an_unknown_character_cannot_be_redrawn(app: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    assert http.post(f"/api/runs/{run.name}/images/cast/zorro/redraw", json={}).status_code == 422
 
 
 # ------------------------------------------------------------------ plans on a real run

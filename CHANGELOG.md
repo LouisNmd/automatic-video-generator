@@ -4,6 +4,8 @@
 
 - **Correction : les dessins refusés du moteur 2D étaient introuvables dans l'app.** Une scène n'est enregistrée qu'une fois tous ses dessins acceptés (#218) ; tant qu'un dessin était refusé, le bloc Moteur 2D de la scène ne listait donc aucun dessin : ni l'image refusée, ni « Garder ce dessin quand même », ni « Revérifier ». Les dessins d'une scène pas encore enregistrée viennent maintenant de son plan type : le dessin refusé s'affiche, avec sa raison, et ceux qui attendent leur dessin de base le disent. Quand une scène est arrêtée par un refus, l'image refusée, sa raison, « Garder ce dessin quand même », « Redessiner » et « Revérifier les dessins refusés » apparaissent tout de suite, sans ouvrir la liste repliée.
 
+- **Correction : « Redessiner » un personnage ne lançait rien.** Le bouton retirait seulement l'image, en attendant un « Reprendre » que l'app n'affiche plus : aucun dessin, aucune animation de chargement. Il lance maintenant une tâche payante, confirmée avec son prix, qui redessine le personnage tout de suite (l'ancienne image va dans l'historique) ; l'étape suit la tâche et montre le dessin en cours. Les images des scènes qui le montrent se refont ensuite en relançant l'étape « Images » (le plan le dit, avec son coût).
+
 ## 0.8.5 — décembre 2026
 
 - **Correction : l'étape Vérification plantait avec « Streaming is required for operations that may take longer than 10 minutes ».** Sans streaming, le SDK d'Anthropic refuse tout appel dont la limite `llm.max_tokens` dépasse environ 21 000 tokens, quelle que soit la longueur réelle de la réponse. La vérification (recherche web) et les appels de texte simple n'étaient pas encore streamés : ils le sont maintenant, comme l'écriture du script depuis 0.8.0. Même réponse, même facturation.

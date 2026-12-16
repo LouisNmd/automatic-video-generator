@@ -378,3 +378,54 @@ test("leaving the script stage with the texts editor open asks first, and cancel
   expect(screen.getByRole("button", { name: /^1\. Script/ }).getAttribute("aria-current")).toBe("step");
   expect(screen.getByRole("heading", { name: "Script" })).toBeTruthy();
 });
+
+test("« Redessiner » a character asks to confirm its cost, then starts a task and follows it", async () => {
+  const validated = (name: string) => baseStages.find((s) => s.stage === name)!;
+  current = detail(
+    [
+      { ...validated("script"), status: "validated" as const },
+      { ...validated("factcheck"), status: "validated" as const },
+      { ...validated("voice"), status: "validated" as const },
+      stage("cast", "Personnages", "to_validate"),
+      ...baseStages.slice(4),
+    ],
+    {
+      cast: [
+        { id: "roi", name: "le roi", real_person: false, look: "old king", image: { path: "visuals/cast/roi.png", version: "1" }, image_kind: "generated", prompt: null, versions: [] },
+      ] as unknown as RunDetail["cast"],
+    },
+  );
+  window.location.hash = "#/run/20261208_roi/cast";
+  fakeFetch();
+  const base = globalThis.fetch;
+  const redraws: { confirmed: unknown }[] = [];
+  const followed: string[] = [];
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(url), "http://localhost").pathname;
+    if (path.endsWith("/images/cast/roi/redraw") && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as { confirmed: unknown };
+      redraws.push(body);
+      if (!body.confirmed) {
+        const plan = { action: "redessiner roi", items: [{ step: "visuals", label: "Personnage roi", count: 1, usd_low: 0.067, usd_high: 0.067 }], usd_low: 0.067, usd_high: 0.067, notes: [], paid: true };
+        return new Response(JSON.stringify({ detail: "Action payante : confirmez le coût estimé.", plan }), { status: 409 });
+      }
+      return new Response(JSON.stringify({ id: "j9", status: "running", label: "Redessiner roi", command: ["resume"], run: "20261208_roi", events: [] }), { status: 200 });
+    }
+    if (path.startsWith("/api/jobs/j9")) {
+      followed.push(path);
+      return new Response(JSON.stringify({ id: "j9", status: "running", label: "Redessiner roi", command: ["resume"], run: "20261208_roi", events: [] }), { status: 200 });
+    }
+    return base(url, init);
+  }) as typeof fetch;
+  render(
+    <ConfirmProvider>
+      <RunPage id="20261208_roi" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Redessiner" }));
+  const dialog = await screen.findByRole("dialog", { name: "Redessiner roi" });
+  expect(dialog.textContent).toContain("Personnage roi");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Confirmer" }));
+  await waitFor(() => expect(redraws).toEqual([{ confirmed: false }, { confirmed: true }]));
+  await waitFor(() => expect(followed.length).toBeGreaterThan(0));
+});
