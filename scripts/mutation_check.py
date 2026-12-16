@@ -149,7 +149,15 @@ def run_tests(tests: list[str], root: Path, timeout: float, pytest_args: list[st
     return done.returncode == 0
 
 
-def check(root: Path, source: str, tests: list[str], count: int = 60, seed: int = 1, timeout: float = 120.0) -> Report:
+def check(
+    root: Path,
+    source: str,
+    tests: list[str],
+    count: int = 60,
+    seed: int = 1,
+    timeout: float = 120.0,
+    pytest_args: list[str] | None = None,
+) -> Report:
     """Mute ``source`` (chemin relatif à ``root``, **une copie** du dépôt) et lance ``tests`` pour chaque mutant.
 
     Le fichier est toujours restauré, même si une exception interrompt la mesure.
