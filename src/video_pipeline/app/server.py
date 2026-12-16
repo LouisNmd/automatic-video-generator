@@ -751,6 +751,18 @@ def _start_with_no_scene_chosen(run_dir: Path) -> None:
         ClipGenerator.set_selection(clips, [], count)
 
 
+def _start_without_clip_if_none(run_dir: Path) -> None:
+    """Validating an image one by one also means « nothing chosen to animate yet » (#223).
+
+    Without it the selection stays ``None`` (every scene) and a later assembly would plan paid clips nobody asked
+    for. A run that already has clips keeps its selection: those clips were wanted.
+    """
+    clips = run_dir / CLIPS_DIR
+    if clips.is_dir() and any(clips.glob("scene_*.mp4")):
+        return
+    _start_with_no_scene_chosen(run_dir)
+
+
 def create_app(ctx: AppContext | None = None) -> FastAPI:
     ctx = ctx or AppContext()
     app = FastAPI(title="Video Generator", version=__version__, docs_url=None, redoc_url=None)
@@ -1106,6 +1118,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {count}).")
         try:
             with run_lock(run_dir, "validate"):
+                if part == "image" and action is validate_part:
+                    _start_without_clip_if_none(run_dir)
                 action(run_dir, settings, index, part)
                 states = scene_states(run_dir, settings)
                 stages = stage_states(run_dir, settings)

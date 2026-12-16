@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Une vidéo sans clip IA va jusqu'à « Publication »** (#223). Valider les images une par une choisit maintenant explicitement « aucune scène à animer » (sélection vide), comme le fait « Valider et choisir les scènes à animer » ; avant, la sélection restait « toutes les scènes » et « Assembler » pouvait proposer de payer des clips MAGI-2 jamais voulus (mesuré : 5,44 $ pour 13 scènes 2D). Quand aucune scène n'est animée et que les images clés sont validées, l'étape « Animation » est sans objet (`skipped`) : le montage, l'assemblage puis la publication se débloquent. C'est calculé à la lecture, donc **une vidéo déjà coincée se débloque seule** ; si la sélection est restée à « toutes », rouvrez puis revalidez une image. La note du plan ne dit plus « Seules les scènes  sont animées » avec une liste vide. Aucun clip n'est créé ni supprimé ; une vidéo mixte attend toujours son clip.
+
 ## 0.8.3 — décembre 2026
 
 - **CI plus rapide** (#214, aucun changement de l'application). Trois jobs en parallèle (`lint`, `test`, `demos`), tests en parallèle (`pytest -n auto`, dépendance de développement `pytest-xdist`), faux worker qui ne dort plus que sur demande, tests de rendu en petite résolution 9:16, marqueur `slow` pour la boucle locale (`-m "not slow"`). `stop` d'une tâche attend maintenant la fin de la lecture de sa sortie : il ne répond plus « en cours » pour une tâche qu'on vient d'arrêter. Le calcul du contraste du décor vivant (#217) est fait sur une image réduite (même résultat sur les tests, beaucoup plus rapide).
