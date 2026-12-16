@@ -21,7 +21,7 @@ import type { RunActionBody } from "./shared";
  * Everything the stages of the « Vidéo » page share (#225): the run and its live updates, the task being
  * followed, the stage shown, the confirmed paid actions and the drafts that must survive a change of stage.
  */
-export function useRun(id: string, stage?: string) {
+export function useRun(id: string, stage?: string, scene?: number) {
   const ask = useConfirm();
   const askText = useConfirmText();
   const [detail, setDetail] = useState<RunDetail | null>(null);
@@ -37,12 +37,14 @@ export function useRun(id: string, stage?: string) {
   // Open editors live here, not in their stage: a stage that is not shown is not mounted.
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
-  const [focusScene, setFocusScene] = useState<{ index: number; seq: number } | null>(null);
+  // The scene shown in the scene board (0-based; the address and the screen say N + 1).
+  const [sceneIndex, setSceneIndex] = useState<number | null>(scene ?? null);
+  const setFocusScene = useCallback((focus: { index: number; seq: number }) => setSceneIndex(focus.index), []);
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
   const [models, setModels] = useState<ClipModelView[]>([]);
-  const [picked, setPicked] = useState<string | null>(stage ?? null);
+  const [picked, setPicked] = useState<string | null>(stage === "scenes" ? "keyframes" : (stage ?? null));
   const [nextPlan, setNextPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
   const base = `/api/runs/${encodeURIComponent(id)}`;
 
@@ -95,9 +97,13 @@ export function useRun(id: string, stage?: string) {
   useEffect(() => {
     // The stage shown is kept in the address, so that reloading or going back shows the same one.
     if (!current || stages.length === 0) return;
-    const hash = `#/run/${encodeURIComponent(id)}/${current}`;
+    // In the scene board the address names the scene (1-based): #/run/<id>/scenes/6.
+    const hash =
+      inBoard && sceneIndex !== null
+        ? `#/run/${encodeURIComponent(id)}/scenes/${sceneIndex + 1}`
+        : `#/run/${encodeURIComponent(id)}/${inBoard ? "scenes" : current}`;
     if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
-  }, [id, current, stages.length]);
+  }, [id, current, stages.length, inBoard, sceneIndex]);
 
   const load = useCallback(
     () =>
@@ -241,7 +247,7 @@ export function useRun(id: string, stage?: string) {
   return {
     id, detail, error, load, ask, askText, seek, busy, base,
     jobId, jobRunning, setJobRunning, jobInfo, setJobInfo, working, followJob, actionError, setActionError, notice, saved, setSaved,
-    editingTexts, setEditingTexts, editingLook, setEditingLook, focusScene, setFocusScene,
+    editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, setFocusScene,
     rewriting, setRewriting, proposal, setProposal,
     models, model, modelId, loadModels, nextCost,
     stages, current, currentState, nextStage, manualNext, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,

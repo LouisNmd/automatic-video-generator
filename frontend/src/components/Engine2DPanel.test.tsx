@@ -113,7 +113,7 @@ test("a word of the text is clicked to become the trigger word", async () => {
 test("a reused drawing says where it is used before being redrawn", async () => {
   panel();
   await screen.findByText(/gros plan/);
-  await userEvent.click(screen.getByText(/Dessins de la scène/));
+  await userEvent.click(screen.getByText(/dessins de la scène/));
   expect(screen.getByText(/Utilisé par les scènes 2, 5 et 9/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Redessiner decor:study" }));
   const dialog = await screen.findByRole("dialog");

@@ -16,8 +16,8 @@ import { useRun, type RunCtx } from "./run/useRun";
  * The « Vidéo » page (#225): a frame (header, stage bar, task, summary) and one component per stage. Only the
  * stage shown is mounted; what is shared, and the drafts that must survive a change of stage, live in `useRun`.
  */
-export function RunPage({ id, stage }: { id: string; stage?: string }) {
-  const run = useRun(id, stage);
+export function RunPage({ id, stage, scene }: { id: string; stage?: string; scene?: number }) {
+  const run = useRun(id, stage, scene);
   if (run.error) return <p className="error">{run.error}</p>;
   if (!run.detail) return <p className="muted">Chargement…</p>;
   const r = run as RunCtx;

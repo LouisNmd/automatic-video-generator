@@ -554,10 +554,10 @@ describe("alertes de la page (#228)", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Voir" })[0]);
     // The board of scenes is shown, with the scene of the alert open (scene 2: index 1).
     expect(await screen.findByRole("region", { name: "Tableau de scènes" })).toBeTruthy();
-    // The card of scene 2 is the one that was opened by the click (the others stay closed).
-    expect((await screen.findByRole("button", { name: /Scène 2 \/ 3/ })).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: /Scène 1 \/ 3/ }).getAttribute("aria-expanded")).toBe("false");
-    expect(window.location.hash).toContain("/keyframes");
+    // The scene of the alert is the one shown (scene 2), and the address names it.
+    expect((await screen.findByRole("button", { name: /^Scène 2 :/ })).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Scène 1 :/ }).getAttribute("aria-current")).toBeNull();
+    await waitFor(() => expect(window.location.hash).toContain("/scenes/2"));
   });
 
   it("une affirmation fausse reste écrite dans la page, sans ouvrir la liste, avec un accès à l'étape", async () => {
@@ -682,7 +682,6 @@ describe("chargement à l'endroit où le résultat arrive (#229)", () => {
     ]);
     fake();
     show("keyframes");
-    await userEvent.click(await screen.findByRole("button", { name: /Scène 1 \/ 1/ }));
     const old = await screen.findByAltText("Image clé de la scène 1 (en cours de dessin)");
     expect(old.className).toContain("dimmed");
   });
@@ -758,6 +757,6 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
     fake();
     show("assemble");
     await userEvent.click(await screen.findByRole("button", { name: "Ouvrir la scène 2" }));
-    await waitFor(() => expect(window.location.hash).toContain("keyframes"));
+    await waitFor(() => expect(window.location.hash).toContain("/scenes/2"));
   });
 });

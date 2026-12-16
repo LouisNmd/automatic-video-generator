@@ -19,8 +19,10 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         onError={r.setActionError}
         onJob={(job) => r.followJob(job)}
         onModels={() => void r.loadModels()}
-        focusScene={r.focusScene}
         drawing={drawing}
+        drawingActive={r.working("visuals")}
+        selected={r.sceneIndex}
+        onSelect={r.setSceneIndex}
       />
     );
   }
