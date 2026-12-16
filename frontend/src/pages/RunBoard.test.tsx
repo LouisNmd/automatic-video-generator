@@ -417,3 +417,74 @@ describe("Validation en un geste et clavier (#234)", () => {
     expect(screen.getByRole("button", { name: "Rouvrir image de la scène 1" })).toBeTruthy();
   });
 });
+
+describe("Planche des scènes (#235)", () => {
+  const v = { image: part("validated"), animation: part("skipped"), montage: part("validated") };
+  const todo = { image: part("to_validate"), animation: part("skipped"), montage: part("locked") };
+  const image = (n: number) => ({ image: { path: `visuals/scene_0${n}.png`, version: "a" } }) as Partial<SceneView>;
+  const withCast = () => {
+    const d = makeDetail([
+      scene(0, v, { ...image(0), shot: { characters: ["roi"] } } as Partial<SceneView>),
+      scene(1, todo, { ...image(1), shot: { characters: ["reine"] } } as Partial<SceneView>),
+      scene(2, { image: part("failed"), animation: part("skipped"), montage: part("locked") }, { shot: { characters: ["roi", "reine"] } } as Partial<SceneView>),
+    ]);
+    return {
+      ...d,
+      cast: [
+        { id: "roi", name: "Le roi", image: { path: "visuals/cast/roi.png", version: "a" } },
+        { id: "reine", name: "La reine", image: { path: "visuals/cast/reine.png", version: "a" } },
+      ],
+    } as unknown as RunDetail;
+  };
+
+  it("switches to the sheet and back without changing the scene, and the bar goes back to the scene", async () => {
+    current = withCast();
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /^Scène 1 :/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Voir la planche" }));
+    expect(screen.getByRole("region", { name: "Planche des scènes" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Valider la scène/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Revenir à la scène 1" }));
+    expect(screen.queryByRole("region", { name: "Planche des scènes" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Scène 1 :/ }).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("filters by state with counts, hides an empty filter, and goes back to « Toutes »", async () => {
+    current = withCast();
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Voir la planche" }));
+    expect(screen.getByRole("button", { name: "Toutes (3)" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /À revalider/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "En échec (1)" }));
+    const grid = screen.getByRole("list", { name: "Images des scènes" });
+    expect(within(grid).getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Toutes (3)" }));
+    expect(within(grid).getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("shows only the scenes of a character, with the reference image first", async () => {
+    current = withCast();
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Voir la planche" }));
+    await userEvent.selectOptions(screen.getByLabelText("Filtrer par personnage"), "roi");
+    expect(within(screen.getByRole("list", { name: "Images des scènes" })).getAllByRole("button")).toHaveLength(2);
+    expect(screen.getByAltText("Référence de Le roi")).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Filtrer par personnage"), "");
+    expect(within(screen.getByRole("list", { name: "Images des scènes" })).getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("opens a scene by clicking its image, and shows the same states as the strip while drawing", async () => {
+    current = withCast();
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Voir la planche" }));
+    const grid = screen.getByRole("list", { name: "Images des scènes" });
+    expect(within(grid).getByRole("button", { name: /^Scène 3 : / }).textContent).toMatch(/échec|échoué/i);
+    await userEvent.click(within(grid).getByRole("button", { name: /^Scène 2 :/ }));
+    expect(screen.queryByRole("region", { name: "Planche des scènes" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Scène 2 :/ }).getAttribute("aria-current")).toBe("true");
+  });
+});

@@ -23,6 +23,8 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         drawingActive={r.working("visuals")}
         selected={r.sceneIndex}
         onSelect={r.setSceneIndex}
+        sheet={r.sheet}
+        onSheet={r.setSheet}
         onValidate={(index) => void r.validateScene(index)}
       />
     );

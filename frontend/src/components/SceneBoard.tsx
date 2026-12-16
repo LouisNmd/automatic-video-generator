@@ -126,6 +126,9 @@ interface BoardProps {
   onSelect?: (index: number) => void;
   /** Validates a whole scene in one gesture (⌘ Entrée); the bar's button does the same. */
   onValidate?: (index: number) => void;
+  /** The contact sheet (all the images at once) is shown instead of one scene (#235); the page keeps it for the bar. */
+  sheet?: boolean;
+  onSheet?: (on: boolean) => void;
 }
 
 /** Worst state of the parts of a scene, for its thumbnail (the engine decides each part; this only picks one). */
@@ -167,6 +170,8 @@ export function SceneBoard({
   selected = null,
   onSelect,
   onValidate,
+  sheet = false,
+  onSheet,
 }: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
@@ -268,7 +273,7 @@ export function SceneBoard({
       const tag = target?.tagName ?? "";
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || target?.isContentEditable) return;
       if (document.querySelector('[role="dialog"], dialog[open]')) return;
-      if (event.altKey) return;
+      if (event.altKey || sheet) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         if (scene && !event.repeat) onValidate?.(scene.index);
@@ -297,6 +302,66 @@ export function SceneBoard({
   useEffect(() => {
     strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [shownIndex]);
+
+  /** One scene as a button: image, number, written state, symbol and alert mark. Opens the scene. */
+  const tile = (s: SceneView, large: boolean) => {
+    const status = sceneStatus(s);
+    const isDrawing = drawing.includes(s.index);
+    const isWaiting = drawingActive && !isDrawing && !s.image;
+    const alerts = alertsOf(s.index);
+    const state = isDrawing ? "dessin en cours" : isWaiting ? "en attente de dessin" : (PART_STATUS_TEXT[status] ?? status);
+    return (
+      <button
+        type="button"
+        className={`film film-${status}${large ? " film-large" : ""}${isWaiting ? " film-waiting" : ""}${s.index === shownIndex ? " film-current" : ""}`}
+        aria-label={`Scène ${s.index + 1} : ${state}${alerts.length ? ", avec une alerte" : ""}`}
+        aria-current={s.index === shownIndex ? "true" : undefined}
+        onClick={() => {
+          choose(s.index);
+          if (large) onSheet?.(false);
+        }}
+      >
+        <span className="film-image">
+          {isDrawing ? (
+            <ImageLoading label="Dessin en cours" />
+          ) : s.image ? (
+            <img key={s.image.version} className="fade-in" src={mediaUrl(run, s.image)} alt="" loading="lazy" />
+          ) : (
+            <span className="film-empty" />
+          )}
+        </span>
+        <span className="film-num">
+          {s.index + 1}{" "}
+          <span aria-hidden="true">
+            {isDrawing ? "…" : isWaiting ? "◌" : (STATUS_SYMBOL[status] ?? "")}
+            {alerts.length ? " ⚠" : ""}
+          </span>
+        </span>
+        <span className="film-state">{state}</span>
+      </button>
+    );
+  };
+
+  // The contact sheet (#235): the same states as the strip, filtered by state or by character.
+  const [filter, setFilter] = useState("all");
+  const [character, setCharacter] = useState("");
+  const counts = (status: string) => scenes.filter((s) => sceneStatus(s) === status).length;
+  const allChoices: [string, string, number][] = [
+    ["all", "Toutes", scenes.length],
+    ["to_validate", "À valider", counts("to_validate")],
+    ["stale", "À revalider", counts("stale")],
+    ["failed", "En échec", counts("failed")],
+  ];
+  // A filter with no scene is not offered.
+  const filterChoices = allChoices.filter(([id, , n]) => id === "all" || n > 0);
+  const activeFilter = filterChoices.some(([id]) => id === filter) ? filter : "all";
+  const castChoices = (detail.cast ?? [])
+    .map((c) => ({ id: c.id, name: c.name, n: scenes.filter((s) => s.shot?.characters?.includes(c.id)).length }))
+    .filter((c) => c.n > 0);
+  const reference = character ? (detail.cast ?? []).find((c) => c.id === character) : undefined;
+  const shownScenes = scenes.filter(
+    (s) => (activeFilter === "all" || sceneStatus(s) === activeFilter) && (!character || s.shot?.characters?.includes(character)),
+  );
 
   return (
     <section className="scene-board" aria-label="Tableau de scènes">
@@ -416,46 +481,56 @@ export function SceneBoard({
         </div>
       </div>
 
-      <ol className="filmstrip" aria-label="Scènes de la vidéo" ref={strip}>
-        {scenes.map((s) => {
-          const status = sceneStatus(s);
-          const isDrawing = drawing.includes(s.index);
-          const isWaiting = drawingActive && !isDrawing && !s.image;
-          const alerts = alertsOf(s.index);
-          const state = isDrawing ? "dessin en cours" : isWaiting ? "en attente de dessin" : (PART_STATUS_TEXT[status] ?? status);
-          return (
-            <li key={s.index}>
-              <button
-                type="button"
-                className={`film film-${status}${isWaiting ? " film-waiting" : ""}${s.index === shownIndex ? " film-current" : ""}`}
-                aria-label={`Scène ${s.index + 1} : ${state}${alerts.length ? ", avec une alerte" : ""}`}
-                aria-current={s.index === shownIndex ? "true" : undefined}
-                onClick={() => choose(s.index)}
-              >
-                <span className="film-image">
-                  {isDrawing ? (
-                    <ImageLoading label="Dessin en cours" />
-                  ) : s.image ? (
-                    <img key={s.image.version} className="fade-in" src={mediaUrl(run, s.image)} alt="" loading="lazy" />
-                  ) : (
-                    <span className="film-empty" />
-                  )}
-                </span>
-                <span className="film-num">
-                  {s.index + 1}{" "}
-                  <span aria-hidden="true">
-                    {isDrawing ? "…" : isWaiting ? "◌" : (STATUS_SYMBOL[status] ?? "")}
-                    {alerts.length ? " ⚠" : ""}
-                  </span>
-                </span>
-                <span className="film-state">{state}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="strip-row">
+        {sheet ? null : (
+          <ol className="filmstrip" aria-label="Scènes de la vidéo" ref={strip}>
+            {scenes.map((s) => (
+              <li key={s.index}>{tile(s, false)}</li>
+            ))}
+          </ol>
+        )}
+        <button type="button" className="small" aria-pressed={sheet} onClick={() => onSheet?.(!sheet)}>
+          {sheet ? "Revenir à une scène" : "Voir la planche"}
+        </button>
+      </div>
 
-      {scene ? (
+      {sheet ? (
+        <section className="contact-sheet" aria-label="Planche des scènes">
+          <div className="actions sheet-filters" role="group" aria-label="Filtres de la planche">
+            {filterChoices.map(([id, label, n]) => (
+              <button key={id} type="button" className="small" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                {label} ({n})
+              </button>
+            ))}
+            {castChoices.length > 0 ? (
+              <label className="small">
+                Personnage{" "}
+                <select aria-label="Filtrer par personnage" value={character} onChange={(e) => setCharacter(e.target.value)}>
+                  <option value="">Tous les personnages</option>
+                  {castChoices.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.n})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
+          {reference?.image ? (
+            <p className="small reference">
+              <img src={mediaUrl(run, reference.image)} alt={`Référence de ${reference.name}`} className="reference-image" /> Référence de {reference.name} : les {shownScenes.length} scènes où il apparaît
+            </p>
+          ) : null}
+          <ol className="sheet-grid" aria-label="Images des scènes">
+            {shownScenes.map((s) => (
+              <li key={s.index}>{tile(s, true)}</li>
+            ))}
+          </ol>
+          {shownScenes.length === 0 ? <p className="small muted">Aucune scène ne correspond à ce filtre.</p> : null}
+        </section>
+      ) : null}
+
+      {scene && !sheet ? (
         <ScenePanel
           key={scene.index}
           run={run}
