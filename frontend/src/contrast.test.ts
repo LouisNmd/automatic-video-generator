@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+/// <reference types="vite/client" />
 
-const css = readFileSync(resolve(__dirname, "styles.css"), "utf-8");
+import css from "./styles.css?raw";
 
 /** The custom properties of a block of declarations. */
 function vars(block: string): Record<string, string> {
