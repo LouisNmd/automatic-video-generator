@@ -20,7 +20,7 @@ import hashlib
 import json
 import os
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,6 +48,10 @@ from .specs import CROWD_FAR, CROWD_NEAR, LayerError, LayerSpec, scene_specs
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_marks"]
 
 LAYERS_DIR = "layers"
+#: Circuit breaker (#216): once this many drawings of one run are definitely lost (refused twice by the checks, or the
+#: call failed), no new call is started. 4 drawings refused twice are 8 paid calls, about 0.54 $ at 0.067 $, instead of
+#: about 4.8 $ when the problem is systematic over 36 drawings. Not a setting: a small, reversible choice.
+MAX_FINAL_FAILURES = 4
 INDEX = "index.json"
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
@@ -110,6 +114,11 @@ class LayersPlan:
         return text
 
 
+def _numbers(report: LayersReport, layer_id: str) -> str:
+    """The displayed numbers (1-based) of the scenes that use a drawing, for the messages."""
+    return ", ".join(str(i + 1) for i in report.scenes_of.get(layer_id, [])) or "?"
+
+
 @dataclass
 class LayersReport:
     drawn: list[str] = field(default_factory=list)
@@ -121,6 +130,30 @@ class LayersReport:
     failed: dict[str, str] = field(default_factory=dict)
     unplayable: dict[int, str] = field(default_factory=dict)
     composed: list[int] = field(default_factory=list)
+    #: Drawings not started because the circuit breaker opened (#216).
+    skipped: list[str] = field(default_factory=list)
+    #: The circuit breaker opened: ``MAX_FINAL_FAILURES`` drawings were definitely lost in this run of the command.
+    tripped: bool = False
+    #: Scenes (index, 0-based) of each drawing of this command, to name the scenes to take up again.
+    scenes_of: dict[str, list[int]] = field(default_factory=dict)
+
+    def summary(self) -> dict[str, Any]:
+        """What the app shows after the task (#216): counts and the scenes to take up again (numbers shown, 1-based)."""
+
+        def scenes(ids: Iterable[str]) -> list[int]:
+            return sorted({i + 1 for each in ids for i in self.scenes_of.get(each, [])})
+
+        return {
+            "drawn": len(self.drawn),
+            "reused": len(self.reused) + len(self.manual),
+            "refused": sorted(self.refused),
+            "refused_scenes": scenes(self.refused),
+            "failed": sorted(self.failed),
+            "failed_scenes": scenes(self.failed),
+            "skipped": len(self.skipped),
+            "skipped_scenes": scenes(self.skipped),
+            "tripped": self.tripped,
+        }
 
 
 def _find_cast(visuals_dir: Path, character_id: str) -> Path | None:
@@ -314,8 +347,10 @@ class LayerGenerator:
         layers_dir.mkdir(parents=True, exist_ok=True)
         index = self.load_index(visuals_dir)
         report = LayersReport(unplayable=unplayable)
+        report.scenes_of = {s.id: sorted(s.scenes) for s in specs}
         by_id = {s.id: s for s in specs}
         forced = redraw or set()
+        total = len(self.plan(raw_script, visuals_dir, scenes, redraw).new)  # for « dessin k / N »
         blocked: set[str] = set()
         pending: set[str] = set()
         for level in self._levels(specs):
@@ -339,7 +374,7 @@ class LayerGenerator:
                     blocked.add(spec.id)
                 else:
                     report.reused.append(spec.id)
-            self._run_level(jobs, visuals_dir, layers_dir, index, report, blocked)
+            self._run_level(jobs, visuals_dir, layers_dir, index, report, blocked, total)
             self.save_index(visuals_dir, index)
         self._marks_pass(by_id, layers_dir, index)
         self._compose_pass(raw_script, used, specs, visuals_dir, layers_dir, index, report)
@@ -348,16 +383,37 @@ class LayerGenerator:
             f"Calques : {len(report.drawn)} dessinés, {len(report.reused) + len(report.manual)} réutilisés, "
             f"{len(report.refused)} refusés, {len(report.failed)} en échec"
         )
+        events.emit("layers_report", **report.summary())
         if report.refused or report.failed:
-            lines = [f"{k} ({' ; '.join(v)})" for k, v in report.refused.items()]
-            lines += [f"{k} ({v})" for k, v in report.failed.items()]
+            lines = [f"{k} (scène {_numbers(report, k)} : {' ; '.join(v)})" for k, v in report.refused.items()]
+            lines += [f"{k} (scène {_numbers(report, k)} : {v})" for k, v in report.failed.items()]
+            stop = ""
+            if report.tripped:
+                stop = (
+                    f"Arrêt après {MAX_FINAL_FAILURES} dessins refusés ou en échec : regardez les refusés dans "
+                    f"{layers_dir} ou changez le style, puis relancez. {len(report.skipped)} dessins n'ont pas été "
+                    "lancés. Tout ce qui était fait est gardé. "
+                )
             raise RuntimeError(
-                "Dessins non utilisables : "
+                stop
+                + "Dessins non utilisables : "
                 + " ; ".join(lines)
                 + f". Regardez-les dans {layers_dir}, déposez le vôtre à la place (même nom de fichier) "
                 "ou redemandez-le avec --redraw."
             )
         return report
+
+    def _count_final(self, report: LayersReport) -> None:
+        """A drawing is definitely lost (to call with the lock held): open the circuit breaker at the limit."""
+        if not report.tripped and len(report.refused) + len(report.failed) >= MAX_FINAL_FAILURES:
+            report.tripped = True
+            logger.error(f"Arrêt après {MAX_FINAL_FAILURES} dessins refusés ou en échec : plus aucun nouvel appel")
+
+    @staticmethod
+    def _progress(report: LayersReport, total: int) -> None:
+        """« dessin k / N » for the app (to call with the lock held); N counts the drawings to make."""
+        done = len(report.drawn) + len(report.refused) + len(report.failed)
+        events.progress("visuals", f"dessin {done} / {total}")
 
     def _adopt(self, spec: LayerSpec, layers_dir: Path, index: LayersIndex) -> None:
         """A drawing the user dropped: kept as it is, marked as theirs (its marks are recomputed)."""
@@ -382,11 +438,19 @@ class LayerGenerator:
         index: LayersIndex,
         report: LayersReport,
         blocked: set[str],
+        total: int,
     ) -> None:
         if not jobs:
             return
 
         def run(spec: LayerSpec) -> None:
+            with self._lock:
+                if report.tripped:
+                    # The breaker is open: this drawing is not started (calls already under way finish).
+                    report.skipped.append(spec.id)
+                    blocked.add(spec.id)
+                    events.scene("visuals", spec.id, "failed", error="arrêt anticipé (disjoncteur)")
+                    return
             events.scene("visuals", spec.id, "started")
             try:
                 entry = self._draw(spec, visuals_dir, layers_dir, index)
@@ -396,6 +460,7 @@ class LayerGenerator:
                 with self._lock:
                     report.failed[spec.id] = str(e)
                     blocked.add(spec.id)
+                    self._count_final(report)
                 return
             with self._lock:
                 index.layers[spec.id] = entry
@@ -404,9 +469,11 @@ class LayerGenerator:
                     report.refused[spec.id] = entry.refusals
                     blocked.add(spec.id)
                     events.scene("visuals", spec.id, "failed", error=" ; ".join(entry.refusals))
+                    self._count_final(report)
                 else:
                     report.drawn.append(spec.id)
                     events.scene("visuals", spec.id, "done", detail=entry.file)
+                self._progress(report, total)
 
         with ThreadPoolExecutor(max_workers=max(1, self.settings.visuals.max_workers)) as pool:
             list(pool.map(run, jobs))

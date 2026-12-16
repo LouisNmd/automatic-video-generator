@@ -6,6 +6,7 @@ import {
   type ClipModelView,
   type CostsReport,
   type JobView,
+  type LayersSummary,
   type Plan,
   type RunDetail,
   type SceneView,
@@ -127,10 +128,12 @@ interface BoardProps {
   /** Starts the final assembly (asked only by the user's click). */
   onAssemble: () => void;
   assembleReady: boolean;
+  /** A scene to open and show (a click in the summary of a drawing task); ``seq`` makes a repeated click count. */
+  focusScene?: { index: number; seq: number } | null;
 }
 
 /** One screen for every scene: its text, its three parts (image, animation, montage) to validate one by one. */
-export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLegacy, onAssemble, assembleReady }: BoardProps) {
+export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLegacy, onAssemble, assembleReady, focusScene }: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const scenes = detail.scenes ?? [];
@@ -139,6 +142,7 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const [assembly, setAssembly] = useState<Assembly | null>(null);
   const [month, setMonth] = useState<CostsReport | null>(null);
+  const [layers, setLayers] = useState<LayersSummary | null>(null);
 
   const loadAssembly = useCallback(
     () =>
@@ -151,6 +155,25 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
   useEffect(() => {
     void loadAssembly();
   }, [loadAssembly, detail.version]);
+  useEffect(() => {
+    api<LayersSummary>(`${base}/layers/summary`).then(
+      (l) => setLayers(l),
+      () => setLayers(null),
+    );
+  }, [base, detail.version]);
+  // Opening a scene asked from outside (a click in the report of a task): adjust during render, then scroll.
+  const [seenFocus, setSeenFocus] = useState(0);
+  if (focusScene && focusScene.seq !== seenFocus) {
+    setSeenFocus(focusScene.seq);
+    setOpen((o) => ({ ...o, [focusScene.index]: true }));
+  }
+  useEffect(() => {
+    if (!focusScene) return;
+    window.setTimeout(
+      () => document.querySelector(`[aria-label="Scène ${focusScene.index + 1}"]`)?.scrollIntoView?.({ block: "start" }),
+      50,
+    );
+  }, [focusScene]);
   useEffect(() => {
     api<CostsReport>("/api/costs").then(
       (c) => setMonth(c),
@@ -230,6 +253,21 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onLeg
             }
           >
             Dessiner les images manquantes
+          </button>
+          <button
+            disabled={busy || !layers || (layers.scenes_to_draw ?? []).length === 0}
+            title={
+              layers && (layers.scenes_2d ?? []).length === 0
+                ? "Aucune scène n'est en moteur 2D."
+                : "Dessine d'un coup les calques des scènes en moteur 2D (une confirmation avant tout paiement)."
+            }
+            onClick={() =>
+              void task("Dessiner tous les calques manquants", (confirmed) =>
+                api<JobView>(`${base}/layers/draw`, json("POST", { scenes: null, confirmed })),
+              )
+            }
+          >
+            Dessiner tous les calques manquants ({layers?.scenes_to_draw?.length ?? 0} scènes)
           </button>
           <button
             disabled={busy || toAnimate.length === 0 || !model?.key_set}

@@ -12,6 +12,7 @@ export type RunDetail = Schemas["RunDetail"];
 export type StageState = Schemas["StageState"];
 export type StageResult = Schemas["StageResult"];
 export type Plan = Schemas["Plan"];
+export type LayersSummary = Schemas["LayersSummary"];
 export type JobView = Schemas["JobView"];
 export type JobEvent = Schemas["JobEvent"] & Record<string, unknown>;
 export type ScriptPatch = Schemas["ScriptPatch"];

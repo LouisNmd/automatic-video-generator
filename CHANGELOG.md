@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **« Dessiner tous les calques manquants » + disjoncteur** (#216). Un bouton de la barre du tableau de scènes dessine d'un coup les calques de **toutes les scènes en mode « Moteur 2D »** (mode `2d`, ou aucun mode choisi et une mise en scène) ; les scènes en clip ou en image fixe ne sont ni comptées ni dessinées. Le serveur trouve la liste (`GET /api/runs/{run}/layers/summary`, gratuit) et la même liste sert au plan de la confirmation et aux `--scene` du worker ; aucune scène en 2D = 422. La confirmation donne le nombre de dessins, le coût bas/haut, les scènes impossibles, un personnage sans image de référence, un dessin refusé deux fois (non redemandé) et les images déjà validées (« à revalider »). **Disjoncteur** (`MAX_FINAL_FAILURES = 4`, pas un réglage) : après 4 dessins définitivement perdus (refusés deux fois ou en échec d'appel) plus aucun nouvel appel ; les appels déjà partis finissent ; tout ce qui est fait est gardé. Progression « dessin k / N » et rapport de fin (`layers_report`) : « 31 dessins faits, 2 scènes avec un dessin refusé (scènes 3, 7) — arrêt anticipé après 4 refus », scènes cliquables. `video-gen layers` sans option reste « toutes les scènes avec une mise en scène ».
+
 ## 0.8.2 — décembre 2026
 
 - **CI : plus de tests à chaque fusion sur `main`** (décision de Louis, 16 décembre 2026). `ci.yml` ne tourne plus que sur les PR (aucun changement de l'app).

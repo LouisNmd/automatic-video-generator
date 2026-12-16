@@ -926,6 +926,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/layers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layers Summary
+         * @description What the « Dessiner tous les calques manquants » button would do and cost. Free, no network.
+         */
+        get: operations["layers_summary_api_runs__run__layers_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/plan": {
         parameters: {
             query?: never;
@@ -2942,6 +2962,39 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /**
+         * LayersSummary
+         * @description What « Dessiner tous les calques manquants » would do (#216): free, computed without network.
+         */
+        LayersSummary: {
+            /** Blocked Scenes */
+            blocked_scenes?: number[];
+            /**
+             * Drawings
+             * @default 0
+             */
+            drawings: number;
+            /** Notes */
+            notes?: string[];
+            /** Refused Scenes */
+            refused_scenes?: number[];
+            /** Scenes 2D */
+            scenes_2d?: number[];
+            /** Scenes To Draw */
+            scenes_to_draw?: number[];
+            /** Unplayable */
+            unplayable?: components["schemas"]["UnplayableScene"][];
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /**
+             * Usd Low
+             * @default 0
+             */
+            usd_low: number;
+        };
         /** MarkMove */
         MarkMove: {
             /** Layer */
@@ -4441,6 +4494,13 @@ export interface components {
             label: string;
             /** Usd */
             usd: number;
+        };
+        /** UnplayableScene */
+        UnplayableScene: {
+            /** Scene */
+            scene: number;
+            /** Why */
+            why: string;
         };
         /** UpdateInfo */
         UpdateInfo: {
@@ -6220,6 +6280,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_summary_api_runs__run__layers_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayersSummary"];
                 };
             };
             /** @description Validation Error */

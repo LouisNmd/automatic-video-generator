@@ -730,3 +730,76 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
     assert sorted(ai.kinds()) == ["decor", "walker"]
     assert {e.step for e in journal(run_dir)} == {"visuals"} and len(journal(run_dir)) == 2
     assert (visuals / "scene_03.png").exists() and not (visuals / "scene_00.png").exists()
+
+
+# --------------------------------------------------------------------------- circuit breaker (#216)
+
+EVERYTHING_REFUSED = {
+    k: 99 for k in ("decor", "standing", "walker", "face", "face_closed", "hand_held", "hand_open", "crowd", "profile")
+}
+
+
+def test_the_circuit_breaker_stops_the_calls_after_four_drawings_definitely_lost(run: tuple[Path, Path]) -> None:
+    run_dir, visuals = run
+    settings = Settings()
+    settings.visuals.max_workers = 1
+    gen, ai = make(settings, bad=EVERYTHING_REFUSED)
+    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError) as e:
+        gen.generate(make_script(), visuals)
+    assert len(ai.calls) == 8, "4 drawings refused twice: 8 paid calls, then nothing more"
+    assert len(journal(run_dir)) == 8 and sum(x.usd for x in journal(run_dir)) == pytest.approx(8 * PRICE)
+    message = str(e.value)
+    assert "Arrêt après 4 dessins" in message and "changez le style" in message and "scène" in message
+    assert message.count("refusé") >= 4
+    index = gen.load_index(visuals)
+    assert sum(1 for entry in index.layers.values() if entry.refused) == 4, "the refused ones are kept and indexed"
+
+
+def test_the_breaker_lets_the_calls_already_under_way_finish_and_keeps_what_was_done(run: tuple[Path, Path]) -> None:
+    run_dir, visuals = run
+    settings = Settings()
+    settings.visuals.max_workers = 4
+    # Only the first kinds of the level are ruined: the good drawings made before the stop are kept and indexed.
+    gen, ai = make(settings, bad={"decor": 99, "standing": 99, "walker": 99, "crowd": 99, "profile": 99})
+    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError, match="Arrêt après 4"):
+        gen.generate(make_script(), visuals)
+    index = gen.load_index(visuals)
+    good = [k for k, entry in index.layers.items() if not entry.refused]
+    refused = len(index.layers) - len(good)
+    # 4 drawings lost, plus at most the (workers - 1) others already under way, two calls each, and the good ones
+    assert 4 <= refused <= 4 + settings.visuals.max_workers - 1
+    assert len(ai.calls) <= 2 * refused + len(good)
+    assert good and all((visuals / LAYERS_DIR / index.layers[k].file).exists() for k in good)
+    assert len(journal(run_dir)) == len(ai.calls), "every paid call is recorded"
+
+
+def test_a_rerun_after_the_breaker_does_not_pay_again_what_was_done_or_refused(run: tuple[Path, Path]) -> None:
+    run_dir, visuals = run
+    settings = Settings()
+    settings.visuals.max_workers = 1
+    gen, ai = make(settings, bad=EVERYTHING_REFUSED)
+    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+        gen.generate(make_script(), visuals)
+    before = len(ai.calls)
+    again, ai2 = make(settings, bad=EVERYTHING_REFUSED)
+    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+        again.generate(make_script(), visuals)
+    refused = {k for k, v in again.load_index(visuals).layers.items() if v.refused}
+    assert len(refused) >= 4 and len(ai2.calls) <= 8, "the four refused ones wait for the user, only new ones are tried"
+    assert before == 8
+
+
+def test_the_report_names_the_scenes_to_take_up_again_and_the_progress_is_sent(run: tuple[Path, Path]) -> None:
+    from video_pipeline import events
+
+    _, visuals = run
+    seen: list[dict[str, Any]] = []
+    settings = Settings()
+    settings.visuals.max_workers = 1
+    gen, _ = make(settings, bad={"walker": 9})
+    with events.listening(seen.append), pytest.raises(RuntimeError, match="scène 4"):
+        gen.generate(make_script(), visuals)
+    report = next(e for e in reversed(seen) if e["type"] == "layers_report")
+    assert report["refused_scenes"] == [4] and report["drawn"] >= 10 and report["tripped"] is False
+    steps = [e["detail"] for e in seen if e["type"] == "progress" and e.get("step") == "visuals"]
+    assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
