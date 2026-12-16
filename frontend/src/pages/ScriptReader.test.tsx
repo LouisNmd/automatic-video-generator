@@ -54,7 +54,6 @@ const detail = (first: StageState["status"], extra: Partial<RunDetail> = {}): Ru
       scene(0, "Le roi [sighs] mange un sandwich très long aujourd'hui même ici là, devant tout le monde.", "hook", { image_prompt: "à la main" }),
       scene(1, "Il perd tout.", "turn"),
     ],
-    checklist: [],
     missing: [],
     problems: [],
     ...extra,

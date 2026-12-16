@@ -273,6 +273,11 @@ def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
     return left_out or None
 
 
+def edit_fingerprint(run_dir: Path, settings: Settings) -> str:
+    """Public name of what the edit of the final video depends on (recorded at assembly, #230)."""
+    return _edit_choices(run_dir, settings)
+
+
 def _edit_choices(run_dir: Path, settings: Settings) -> str:
     """What the edit of the final video depends on besides the images and the voice (hashed)."""
     options = AssemblyOptions.load(run_dir)

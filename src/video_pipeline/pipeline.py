@@ -326,11 +326,13 @@ class Pipeline:
         """Write the variants of the video just assembled in the manifest (#105); never fails the assembly."""
         from . import __version__
         from .stats.variants import variants_of
+        from .validation import edit_fingerprint
 
         try:
             state = RunState.load(run_dir)
             state.variants = variants_of(run_dir, self.settings)
             state.app_version = __version__
+            state.edit_fingerprint = edit_fingerprint(run_dir, self.settings)
             state.save(run_dir)
         except Exception as e:  # a log of experiments must not cost a finished video
             logger.warning(f"Variantes non enregistrées : {e}")

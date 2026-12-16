@@ -70,7 +70,7 @@ export function barPlan(r: RunCtx): BarPlan {
     const assemble = r.stages.find((s) => s.stage === "assemble");
     const open = !!assemble && assemble.status !== "locked";
     const assembleButton: BarButton = {
-      label: "Assembler la vidéo",
+      label: "Assembler la vidéo · gratuit",
       onClick: () => void r.runStage("assemble").then(() => r.go("assemble")),
       disabled: busy || !open,
     };
@@ -114,10 +114,18 @@ export function barPlan(r: RunCtx): BarPlan {
   if (current === "assemble") {
     if (state.status === "ready")
       return {
-        primary: relaunch("Assembler la vidéo"),
+        primary: relaunch("Assembler la vidéo · gratuit"),
         secondary,
         why: waiting,
       };
+    if (canValidate && state.status === "to_validate" && detail?.assembly_outdated) {
+      // The server says a choice changed after the assembly (#230): redo the video first.
+      return {
+        primary: relaunch("Réassembler"),
+        secondary: [validate("Valider tel quel"), ...secondary],
+        why: waiting,
+      };
+    }
     if (canValidate && state.status === "to_validate") {
       return {
         primary: validate("Valider et passer à la publication"),

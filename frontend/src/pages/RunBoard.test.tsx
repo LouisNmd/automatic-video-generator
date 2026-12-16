@@ -29,7 +29,7 @@ let layersSummary: Record<string, unknown> = { scenes_2d: [], scenes_to_draw: []
 let calls: { path: string; method: string; body: unknown }[];
 
 const makeDetail = (scenes: SceneView[], st = stages()): RunDetail =>
-  ({ id: "r1", topic: "t", title: "T", steps: {}, stages: st, published: [], locked: false, cost_usd: 0.5, version: "v1", cast: [], scenes, checklist: [], missing: [], problems: [] }) as unknown as RunDetail;
+  ({ id: "r1", topic: "t", title: "T", steps: {}, stages: st, published: [], locked: false, cost_usd: 0.5, version: "v1", cast: [], scenes, missing: [], problems: [] }) as unknown as RunDetail;
 
 function fake(paid = false) {
   calls = [];
@@ -225,7 +225,7 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake();
     show();
-    const button = await screen.findByRole("button", { name: "Assembler la vidéo" });
+    const button = await screen.findByRole("button", { name: /^Assembler la vidéo/ });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     cleanup();
     const st = stages();

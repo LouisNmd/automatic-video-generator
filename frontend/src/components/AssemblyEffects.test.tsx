@@ -41,30 +41,56 @@ afterEach(() => cleanup());
 
 const open = () => render(<AssemblyEffects run="20261208_roi" scenes={scenes} disabled={false} />);
 
-test("the white flash is off by default and no scene is listed", async () => {
+test("without a flash, the summary says so and offers the turn, which saves it", async () => {
   open();
-  const flash = (await screen.findByLabelText(/Flash\s+blanc/)) as HTMLInputElement;
-  expect(flash.checked).toBe(false);
+  expect(await screen.findByText(/Aucun flash blanc/)).toBeTruthy();
   expect(screen.queryByLabelText("Scènes avec un flash")).toBeNull();
-});
-
-test("ticking the flash proposes the first scene of the turn, and the list changes it", async () => {
-  open();
-  await userEvent.click(await screen.findByLabelText(/Flash\s+blanc/));
+  await userEvent.click(screen.getByRole("button", { name: /Ajouter un flash sur le retournement \(scène 3\)/ }));
   await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2], sfx: null }]));
-  const list = await screen.findByLabelText("Scènes avec un flash");
-  expect((within(list).getByLabelText(/Scène 3 : Tout bascule/) as HTMLInputElement).checked).toBe(true);
-  expect((within(list).getByLabelText(/Scène 2 : Il revient/) as HTMLInputElement).checked).toBe(false);
-  await userEvent.click(within(list).getByLabelText(/Scène 2 : Il revient/));
-  await waitFor(() => expect(saved[1]).toEqual({ flash_scenes: [2, 1], sfx: null }));
   expect(await screen.findByText(/s'appliquent au prochain « Assembler »/)).toBeTruthy();
 });
 
-test("unticking the flash removes every flash scene", async () => {
-  current.flash_scenes = [1, 2];
+test("the flashes and whooshes are read here, each scene number opens the scene (#230)", async () => {
+  current = { ...current, flash_scenes: [1, 2], whoosh_scenes: null, whoosh_auto: [1, 2] };
+  const opened: number[] = [];
+  render(<AssemblyEffects run="20261208_roi" scenes={scenes} disabled={false} onOpenScene={(i) => opened.push(i)} />);
+  const summary = await screen.findByLabelText("Flashs et whooshs");
+  expect(summary.textContent).toContain("2 flashs blancs : scènes 2 et 3.");
+  expect(summary.textContent).toContain("2 whooshs (automatique) : scènes 2 et 3.");
+  expect(screen.queryByRole("checkbox", { name: /Flash/ })).toBeNull();
+  await userEvent.click(within(summary).getAllByRole("button", { name: "3" })[0]);
+  expect(opened).toEqual([2]);
+  expect(saved).toEqual([]); // reading changes nothing
+});
+
+test("the warning about removed flashes is shown with the settings", async () => {
+  current.warnings = ["flashs retirés en scènes 4, 5 : pas plus de 3 flashs par seconde"];
   open();
-  await userEvent.click(await screen.findByLabelText(/Flash\s+blanc/));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null }]));
+  expect(await screen.findByText(/pas plus de 3 flashs par seconde/)).toBeTruthy();
+});
+
+test("no warning, no warning text", async () => {
+  open();
+  await screen.findByText(/Aucun flash blanc/);
+  expect(screen.queryByText(/flashs par seconde/)).toBeNull();
+});
+
+test("chosen whooshes are said as chosen, and « Revenir à l'automatique » sends null (#158)", async () => {
+  current = { ...current, whoosh_scenes: [1] };
+  open();
+  expect((await screen.findByLabelText("Flashs et whooshs")).textContent).toContain("1 whoosh (choisis) : scène 2.");
+  await userEvent.click(screen.getByRole("button", { name: "Revenir à l'automatique" }));
+  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, whoosh_scenes: null }]));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Revenir à l'automatique" })).toBeNull());
+});
+
+test("without the sound design there is no whoosh, and the sound choice never sends the whooshes (#158)", async () => {
+  current = { ...current, sfx: false, whoosh_scenes: [2] };
+  open();
+  expect((await screen.findByLabelText("Flashs et whooshs")).textContent).toContain("Pas de whoosh : l'habillage sonore est désactivé.");
+  await userEvent.click(screen.getByLabelText(/Habillage sonore/));
+  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: true }]));
+  expect("whoosh_scenes" in saved[0]).toBe(false);
 });
 
 test("the sound design follows the general setting until this video chooses", async () => {
@@ -100,12 +126,25 @@ describe("music", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  test("the tracks are grouped by mood, with « Aucune musique » chosen when the default is none", async () => {
+  test("the chosen music and two others are shown, « Voir toutes les musiques » opens the groups by mood (#230)", async () => {
+    tracks = [...tracks, track("sable", "Calme", "Sable"), track("lune", "Calme", "Lune")];
+    current.music = "lune";
     open();
-    const mystery = await screen.findByRole("group", { name: "Mystère" });
-    expect(within(mystery).getAllByRole("radio")).toHaveLength(2);
-    expect(within(screen.getByRole("group", { name: "Tension" })).getAllByRole("radio")).toHaveLength(1);
-    expect((screen.getByLabelText("Aucune musique") as HTMLInputElement).checked).toBe(true);
+    await screen.findByRole("group", { name: "Musiques proposées" });
+    const shown = within(screen.getByRole("group", { name: "Musiques proposées" })).getAllByRole("radio");
+    expect(shown).toHaveLength(3);
+    expect((screen.getByLabelText(/^Lune/) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByLabelText(/^Sable/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Voir toutes les musiques \(5\)/ }));
+    expect(within(await screen.findByRole("group", { name: "Mystère" })).getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByLabelText(/^Sable/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Réduire la liste" }));
+    expect(screen.queryByLabelText(/^Sable/)).toBeNull();
+  });
+
+  test("« Aucune musique » is chosen when the default is none", async () => {
+    open();
+    expect(((await screen.findByLabelText("Aucune musique")) as HTMLInputElement).checked).toBe(true);
   });
 
   test("the default track is shown as chosen, and choosing another one saves it for the video", async () => {
@@ -153,66 +192,3 @@ describe("music", () => {
   });
 });
 
-test("there is no title on screen option any more: the first sentence is shown whole instead", async () => {
-  open();
-  await screen.findByLabelText(/Flash\s+blanc/);
-  expect(screen.queryByLabelText(/Titre à l'écran/)).toBeNull();
-});
-
-test("the first scene cannot take a flash: the opening has no fade-in", async () => {
-  open();
-  await userEvent.click(await screen.findByLabelText(/Flash\s+blanc/));
-  const list = await screen.findByLabelText("Scènes avec un flash");
-  const first = within(list).getAllByRole("checkbox")[0] as HTMLInputElement;
-  expect(first.disabled).toBe(true);
-  expect(screen.getByText(/pas de flash sur la première image/)).toBeTruthy();
-});
-
-test("the warning about removed flashes is shown next to the flash choice", async () => {
-  current.warnings = ["flashs retirés en scènes 4, 5 : pas plus de 3 flashs par seconde"];
-  open();
-  expect(await screen.findByText(/pas plus de 3 flashs par seconde/)).toBeTruthy();
-});
-
-test("no warning, no warning text", async () => {
-  open();
-  await screen.findByLabelText(/Flash\s+blanc/);
-  expect(screen.queryByText(/flashs par seconde/)).toBeNull();
-});
-
-test("whooshes are automatic by default; choosing the cuts ticks the proposal first (#158)", async () => {
-  open();
-  const automatic = (await screen.findByLabelText(/Automatique \(aux changements d'étape du récit\)/)) as HTMLInputElement;
-  expect(automatic.checked).toBe(true);
-  expect(screen.queryByLabelText("Scènes précédées d'un whoosh")).toBeNull();
-  await userEvent.click(screen.getByLabelText("Choisir les coupes"));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, whoosh_scenes: [1, 2] }]));
-  const list = await screen.findByLabelText("Scènes précédées d'un whoosh");
-  expect((within(list).getByLabelText(/Whoosh avant la scène 2 : Il revient/) as HTMLInputElement).checked).toBe(true);
-  expect(within(list).queryByLabelText(/Whoosh avant la scène 1/)).toBeNull();
-  expect(screen.getByText("Un whoosh coché est toujours gardé, même au-delà de 8 bruitages.")).toBeTruthy();
-});
-
-test("ticking and unticking a cut saves the list; the link goes back to automatic with null (#158)", async () => {
-  current = { ...current, whoosh_scenes: [1, 2] };
-  open();
-  const list = await screen.findByLabelText("Scènes précédées d'un whoosh");
-  await userEvent.click(within(list).getByLabelText(/Whoosh avant la scène 3/));
-  await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: [1] }));
-  await userEvent.click(within(await screen.findByLabelText("Scènes précédées d'un whoosh")).getByLabelText(/Whoosh avant la scène 3/));
-  await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: [1, 2] }));
-  await userEvent.click(screen.getByRole("button", { name: "Revenir à l'automatique" }));
-  await waitFor(() => expect(saved.at(-1)).toEqual({ flash_scenes: [], sfx: null, whoosh_scenes: null }));
-  await waitFor(() => expect(screen.queryByLabelText("Scènes précédées d'un whoosh")).toBeNull());
-});
-
-test("other choices never mention the whooshes, and the block is disabled without the sound design (#158)", async () => {
-  current = { ...current, sfx: false, whoosh_scenes: [2] };
-  open();
-  expect(await screen.findByText(/Cochez « Habillage sonore » pour choisir les whooshs/)).toBeTruthy();
-  const choose = screen.getByLabelText("Choisir les coupes") as HTMLInputElement;
-  expect(choose.matches(":disabled")).toBe(true);
-  await userEvent.click(screen.getByLabelText(/Habillage sonore/));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: true }]));
-  expect("whoosh_scenes" in saved[0]).toBe(false);
-});

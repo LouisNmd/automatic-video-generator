@@ -36,12 +36,16 @@ export function MusicPicker({
   fallback,
   disabled,
   onChoose,
+  compact = false,
 }: {
   value: string | null;
   fallback: string;
   disabled: boolean;
   onChoose: (music: string) => void;
+  /** Show the chosen track and two others, with « Voir toutes les musiques » (#230); the behaviour is the same. */
+  compact?: boolean;
 }) {
+  const [all, setAll] = useState(false);
   const [tracks, setTracks] = useState<MusicTrack[] | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -70,6 +74,11 @@ export function MusicPicker({
 
   if (!tracks) return null;
   const chosen = value ?? fallback;
+  const folded = compact && !all;
+  // Folded: the chosen track first, then the first others, three at most. Every track stays reachable.
+  const shown = folded
+    ? [...tracks.filter((t) => t.id === chosen), ...tracks.filter((t) => t.id !== chosen)].slice(0, 3)
+    : tracks;
   const chosenTitle =
     chosen === NONE || chosen === "" ? "aucune musique" : (tracks.find((t) => t.id === chosen)?.title ?? "musique choisie");
   return (
@@ -83,9 +92,9 @@ export function MusicPicker({
         Aucune musique
       </label>
       {tracks.length === 0 ? <p className="small muted">Aucune musique disponible.</p> : null}
-      {byMood(tracks).map(([mood, items]) => (
-        <div key={mood} role="group" aria-label={mood}>
-          <h5>{mood}</h5>
+      {(folded ? [["", shown] as [string, MusicTrack[]]] : byMood(tracks)).map(([mood, items]) => (
+        <div key={mood || "folded"} role="group" aria-label={mood || "Musiques proposées"}>
+          {mood ? <h5>{mood}</h5> : null}
           {items.some((t) => t.id === "mine") ? (
             <p className="small muted">Prenez une musique instrumentale : des paroles chantées gênent la compréhension de la voix.</p>
           ) : null}
@@ -115,6 +124,16 @@ export function MusicPicker({
           </ul>
         </div>
       ))}
+      {compact && tracks.length > shown.length ? (
+        <button type="button" className="link small" onClick={() => setAll(true)}>
+          Voir toutes les musiques ({tracks.length})
+        </button>
+      ) : null}
+      {compact && all ? (
+        <button type="button" className="link small" onClick={() => setAll(false)}>
+          Réduire la liste
+        </button>
+      ) : null}
       {chosen === "mine" || chosen.startsWith(USER_PREFIX) ? (
         <p className="small muted">
           Musique instrumentale conseillée. Une musique du commerce peut être signalée par YouTube (Content ID) : vérifiez

@@ -40,8 +40,6 @@ const detail = (stages: StageState[], extra: Partial<RunDetail> = {}): RunDetail
     cast: [],
     scenes: [],
     factcheck: null,
-    checklist: [],
-    clips_estimate: null,
     missing: [],
     problems: [],
     ...extra,
@@ -339,8 +337,8 @@ test("the montage opens without starting anything: the choices come first, then 
       <RunPage id="20261208_roi" />
     </ConfirmProvider>,
   );
-  const assemble = await screen.findByRole("button", { name: "Assembler la vidéo" });
-  expect(await screen.findByText(/Choisissez la musique, les flashs et les sons, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
+  const assemble = await screen.findByRole("button", { name: /^Assembler la vidéo/ });
+  expect(await screen.findByText(/Choisissez la musique et les sons, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
   expect(await screen.findByText(/Musique utilisée si vous ne changez rien : aucune musique\./)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lancer" })).toBeNull();
   expect(launched).toEqual([]);

@@ -137,8 +137,8 @@ def test_full_run_view(tmp_path: Path) -> None:
     assert fc.checks[1].sources == [], "a source number out of range is ignored"
     assert detail.final and detail.caption and detail.caption.endswith("Illustrations et animations générées par IA.")
     assert "#h" in detail.caption
-    assert [item.id for item in detail.checklist][:2] == ["script", "voice"]
-    assert detail.clips_estimate and detail.clips_estimate.scenes == 3
+    assert not hasattr(detail, "checklist") and not hasattr(detail, "clips_estimate"), "removed from the page (#230)"
+    assert detail.assembly_outdated is False, "no fingerprint recorded: nothing is claimed"
     assert "Images clés manquantes : scènes 2" in detail.missing
     assert detail.problems == []
 
@@ -167,6 +167,27 @@ def test_outdated_factcheck_is_flagged(tmp_path: Path) -> None:
     script["scenes"][0]["text"] = "Texte corrigé."
     (run / rs.SCRIPT).write_text(json.dumps(script))
     assert build_detail(run, Settings()).factcheck.outdated  # type: ignore[union-attr]
+
+
+def test_assembly_outdated_follows_the_edit_choices(tmp_path: Path) -> None:
+    """#230: a choice changed after the assembly says « Réassembler » from the server; before it, nothing is claimed."""
+    from video_pipeline.effects import AssemblyOptions
+    from video_pipeline.validation import edit_fingerprint
+
+    run = full_run(tmp_path / "output")
+    settings = Settings()
+    assert build_detail(run, settings).assembly_outdated is False
+    state = rs.RunState.load(run)
+    state.edit_fingerprint = edit_fingerprint(run, settings)
+    state.save(run)
+    assert build_detail(run, settings).assembly_outdated is False, "assembled with the current choices"
+    options = AssemblyOptions.load(run)
+    options.flash_scenes = [1]
+    options.save(run)
+    assert build_detail(run, settings).assembly_outdated is True
+    options.flash_scenes = []
+    options.save(run)
+    assert build_detail(run, settings).assembly_outdated is False, "going back to the same choices is not outdated"
 
 
 def test_run_api_and_media_with_range(client: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811

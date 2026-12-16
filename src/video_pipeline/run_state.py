@@ -132,6 +132,10 @@ class RunState(BaseModel):
     #: The version of the app that assembled the video (#187). Information only, never a comparison group: Louis does
     #: not freeze the app during a test, so each video says what it was made with. Empty before this field existed.
     app_version: str = ""
+    #: Fingerprint of the edit choices (music, flashes, sounds, captions, edit settings) the final video was
+    #: assembled with (#230): when it differs from the current one, the video is « to reassemble ». Empty before
+    #: this field existed.
+    edit_fingerprint: str = ""
 
     def model_post_init(self, __context: object) -> None:
         # Runs created by an older version may miss newer steps.

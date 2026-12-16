@@ -157,3 +157,15 @@ def test_the_app_version_is_recorded_with_the_variants_but_is_not_a_group(tmp_pa
     Pipeline(Settings())._record_variants(tmp_path)
     state = State.load(tmp_path)
     assert state.app_version == __version__ and "app_version" not in state.variants
+
+
+def test_the_edit_fingerprint_is_recorded_at_assembly(tmp_path: Path) -> None:
+    """#230: what the video was assembled with, so that a later change can be told from the server."""
+    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.run_state import RunState as State
+    from video_pipeline.validation import edit_fingerprint
+
+    State(topic="x").save(tmp_path)
+    assert State.load(tmp_path).edit_fingerprint == ""
+    Pipeline(Settings())._record_variants(tmp_path)
+    assert State.load(tmp_path).edit_fingerprint == edit_fingerprint(tmp_path, Settings())
