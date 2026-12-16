@@ -243,7 +243,10 @@ def _plain(value: Any) -> Any:
 
 def claude_usage(response: Any) -> dict[str, float]:
     """Billed quantities of a Claude answer (``usage``, web searches included)."""
-    usage = _plain(getattr(response, "usage", None)) or {}
+    # A mapping answer (``{"usage": {...}}``) is read like an object: ``getattr`` alone gave an empty usage, so such
+    # a call was recorded at 0 $.
+    raw = response.get("usage") if isinstance(response, Mapping) else getattr(response, "usage", None)
+    usage = _plain(raw) or {}
     quantity = {
         name: float(usage.get(name) or 0)
         for name in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")

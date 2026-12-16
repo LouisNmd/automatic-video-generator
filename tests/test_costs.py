@@ -347,3 +347,15 @@ def test_the_hook_estimate_follows_the_engine_guards() -> None:
     )
     assert (estimate.usd_low, estimate.usd_high) == (round(low, 3), round(high, 3))
     assert estimate.usd_low < estimate.usd_high
+
+
+def test_a_claude_answer_given_as_a_mapping_or_as_an_object_is_recorded_the_same_way(data: Path) -> None:
+    settings = Settings()
+    usage = {"input_tokens": 1000, "output_tokens": 500}
+    costs.record_claude(settings, "claude-sonnet-5-5", _message(**usage))
+    costs.record_claude(settings, "claude-sonnet-5-5", {"id": "m2", "usage": usage})
+    costs.record_claude(settings, "claude-sonnet-5-5", {"id": "m3", "usage": usage, "cost": 0.5})
+    plain, mapped, priced = _entries(data / costs.COSTS)
+    assert plain["usd"] == pytest.approx(0.007) and mapped["usd"] == pytest.approx(0.007)
+    assert plain["source"] == mapped["source"] == "tarif"
+    assert priced["usd"] == 0.5 and priced["source"] == "api", "a price given by the service wins"
