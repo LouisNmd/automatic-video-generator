@@ -65,6 +65,7 @@ def _scenes(emphasis: dict[int, str] | None = None, turn: int = 3) -> list[dict[
 def _settings(**off: bool) -> Settings:
     """Settings with every effect on, except the ones switched off by name (``punch=False``…)."""
     settings = Settings()
+    settings.assembler.resolution = "270x480"  # same 9:16 ratio, 16 times fewer pixels (#214)
     settings.assembler.ken_burns = False
     settings.assembler.punch_in.enabled = off.get("punch", True)
     settings.assembler.impact.enabled = off.get("impact", True)
@@ -296,7 +297,7 @@ def test_the_key_word_has_its_own_colour_and_size_in_the_captions() -> None:
 
 
 def _images(tmp_path: Path) -> list[Path]:
-    return [make_color_image(tmp_path / f"{c}.png", c, "540x960") for c in COLORS]
+    return [make_color_image(tmp_path / f"{c}.png", c, "270x480") for c in COLORS]
 
 
 def _silent_voice(path: Path, seconds: float) -> Path:
@@ -378,6 +379,7 @@ def _all_effects(tmp_path: Path) -> tuple[Settings, Effects]:
     )
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_effects_change_neither_the_duration_nor_the_cuts(tmp_path: Path) -> None:
     plain_settings = _settings(punch=False, impact=False, sfx=False, ducking=False)
@@ -392,6 +394,7 @@ def test_effects_change_neither_the_duration_nor_the_cuts(tmp_path: Path) -> Non
     assert len(_frames(fancy)) == len(_frames(plain))
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_flash_is_white_at_the_start_of_the_chosen_scene_and_only_there(tmp_path: Path) -> None:
     settings, effects = _all_effects(tmp_path)
@@ -403,6 +406,7 @@ def test_the_flash_is_white_at_the_start_of_the_chosen_scene_and_only_there(tmp_
     assert labels[start + 8] == "green", "and the scene shows its own picture after it"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_sound_design_adds_energy_on_the_cuts_and_nothing_without_it(tmp_path: Path) -> None:
     settings, effects = _all_effects(tmp_path)

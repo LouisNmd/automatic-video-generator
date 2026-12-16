@@ -205,6 +205,7 @@ def _keyframes(tmp_path: Path, count: int) -> list[Path]:
     return [make_color_image(frames / f"scene_{i:02d}.png", "red", "360x640") for i in range(count)]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_every_scene_gets_a_long_enough_clip_once(tmp_path: Path) -> None:
     settings = _settings()
@@ -240,6 +241,7 @@ def test_every_scene_gets_a_long_enough_clip_once(tmp_path: Path) -> None:
     assert sand.scenes(start) == ["scene_00"]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_task_still_running_is_resumed_not_paid_twice(tmp_path: Path) -> None:
     settings = _settings()
@@ -273,6 +275,7 @@ def test_a_task_still_running_is_resumed_not_paid_twice(tmp_path: Path) -> None:
     assert gen.load_index(tmp_path / "clips").scenes["2"].task_id == task
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_clip_dropped_by_hand_is_kept_and_key_is_required(tmp_path: Path) -> None:
     settings = _settings()
@@ -314,6 +317,7 @@ def test_command_uses_the_clips_and_fits_them_to_the_scenes(tmp_path: Path) -> N
     assert "zoompan" in graph.split(";")[1]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_render_mixes_clips_and_stills(tmp_path: Path) -> None:
     clip = make_clip(tmp_path / "clip.mp4", "green", 1.5)
@@ -504,6 +508,7 @@ class FakeWaveSpeed(FakeSand):
         return [str(False)]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path: Path) -> None:
     settings = _settings()
@@ -532,6 +537,7 @@ def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path:
 # ------------------------------------------------------- selection of scenes
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_only_the_selected_scenes_are_animated_and_paid(tmp_path: Path) -> None:
     settings = _settings()
@@ -554,6 +560,7 @@ def test_only_the_selected_scenes_are_animated_and_paid(tmp_path: Path) -> None:
     assert sand.scenes(start) == []
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_deselected_clip_is_kept_and_reselecting_it_costs_nothing(tmp_path: Path) -> None:
     settings = _settings()
@@ -604,6 +611,7 @@ def test_add_to_selection_only_when_there_is_one(tmp_path: Path) -> None:
     assert ClipGenerator.selection(tmp_path) == [0, 3]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_credits_only_mention_animations_the_video_uses(tmp_path: Path) -> None:
     settings = _settings()

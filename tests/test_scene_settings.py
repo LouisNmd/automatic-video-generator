@@ -79,6 +79,7 @@ def test_a_duration_outside_the_model_limits_is_brought_back_inside(tmp_path: Pa
     assert gen.length_for(index, 2, 3.0, model) == 4
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_chosen_model_and_duration_are_used_and_the_default_model_never_changes(tmp_path: Path) -> None:
     settings = _settings()
@@ -100,6 +101,7 @@ def test_the_chosen_model_and_duration_are_used_and_the_default_model_never_chan
     assert settings.clips.model == before
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_an_existing_clip_is_not_redone_by_a_new_choice_unless_asked(tmp_path: Path) -> None:
     settings = _settings()
@@ -123,6 +125,7 @@ def test_an_existing_clip_is_not_redone_by_a_new_choice_unless_asked(tmp_path: P
     assert [d for _, d in sand.created[start:]] == [9]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_pending_task_with_another_model_is_not_created_again(tmp_path: Path) -> None:
     settings = _settings()
@@ -285,6 +288,7 @@ def test_the_move_none_gives_a_still_scene_and_the_automatic_one_stays_alternati
     assert assembler._camera(1, 2.0, SceneEffects(camera_move="out"), False).move is None  # a clip has none
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_chosen_move_does_not_shift_the_cuts(tmp_path: Path) -> None:
     settings = Settings()

@@ -138,6 +138,7 @@ def test_frame_counts_come_from_the_cumulative_bounds_and_never_drift() -> None:
 # ------------------------------------------------------------------ segments
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_segment_has_exactly_its_frames_and_the_sum_matches_the_one_pass_render(tmp_path: Path) -> None:
     settings = _settings()
@@ -157,6 +158,7 @@ def test_a_segment_has_exactly_its_frames_and_the_sum_matches_the_one_pass_rende
     assert abs(_frames(final) - total) <= 1
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_same_key_does_not_call_ffmpeg_again_and_only_the_changed_scene_is_redone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -175,6 +177,7 @@ def test_the_same_key_does_not_call_ffmpeg_again_and_only_the_changed_scene_is_r
     assert counter.calls == 5
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_voice_that_changes_a_scene_length_redoes_the_segments_whose_frames_change(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -192,6 +195,7 @@ def test_a_voice_that_changes_a_scene_length_redoes_the_segments_whose_frames_ch
     assert redone[0] is False
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_hand_edited_segment_is_drawn_again_and_a_broken_index_is_tolerated(tmp_path: Path) -> None:
     settings = _settings()
@@ -206,6 +210,7 @@ def test_a_hand_edited_segment_is_drawn_again_and_a_broken_index_is_tolerated(tm
     assert render_scene(settings, run, 0).reused is False
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_index_holds_relative_paths_only(tmp_path: Path) -> None:
     settings = _settings()
@@ -231,6 +236,7 @@ def test_unknown_and_missing_inputs_give_french_errors(tmp_path: Path) -> None:
         render_scene(settings, run, 1)
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_scene_with_a_clip_is_rendered_from_the_clip_to_its_exact_frames(tmp_path: Path) -> None:
     from .conftest import make_clip
@@ -249,6 +255,7 @@ def test_a_scene_with_a_clip_is_rendered_from_the_clip_to_its_exact_frames(tmp_p
 # ------------------------------------------------------------------ preview
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_preview_holds_the_voice_slice_and_the_sounds_of_the_scene(tmp_path: Path) -> None:
     settings = _settings()

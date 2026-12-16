@@ -160,6 +160,7 @@ def test_worker_refuses_a_locked_run(
     assert _lines(capsys)[-1]["kind"] == "RunLockedError"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_events_reach_the_listener_and_nothing_happens_without_one(fakes: None, tmp_path: Path) -> None:
     settings = Settings()

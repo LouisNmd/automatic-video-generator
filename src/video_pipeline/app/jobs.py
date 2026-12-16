@@ -104,6 +104,9 @@ class Job:
     events: list[dict[str, Any]] = field(default_factory=list)
     stderr: deque[str] = field(default_factory=lambda: deque(maxlen=60))
     stop_requested: bool = False
+    #: The thread reading stdout: it is the one that sets the final status (stop waits for it).
+    reader: threading.Thread | None = None
+    stderr_reader: threading.Thread | None = None
 
     def view(self, events: bool = True) -> JobView:
         return JobView(
@@ -184,8 +187,10 @@ class JobRegistry:
             )
             job = Job(id=uuid.uuid4().hex[:12], label=label, command=args, run=run, process=process)
             self._jobs[job.id] = job
-        threading.Thread(target=self._read_stdout, args=(job,), daemon=True).start()
-        threading.Thread(target=self._read_stderr, args=(job,), daemon=True).start()
+        job.reader = threading.Thread(target=self._read_stdout, args=(job,), daemon=True)
+        job.reader.start()
+        job.stderr_reader = threading.Thread(target=self._read_stderr, args=(job,), daemon=True)
+        job.stderr_reader.start()
         return job
 
     def stop(self, job_id: str, grace: float = 5.0) -> Job:
@@ -200,6 +205,10 @@ class JobRegistry:
         except subprocess.TimeoutExpired:
             job.process.kill()
             job.process.wait(grace)
+        # The status is set by the reading thread once the output is read: answering before it would say
+        # « running » for a task that was just stopped (#214).
+        if job.reader is not None:
+            job.reader.join(grace)
         return job
 
     def wait(self, job_id: str, timeout: float = 60.0) -> Job:
@@ -238,15 +247,20 @@ class JobRegistry:
                 del job.events[: len(job.events) - self.max_events]
         code = job.process.wait()
         job.ended_at = datetime.now().isoformat(timespec="seconds")
+        # The end of stderr is read by another thread: wait for it, or the message of a crash would miss its
+        # last lines (and « failed » would be visible before its error is set).
+        if job.stderr_reader is not None:
+            job.stderr_reader.join(5)
         if job.stop_requested:
-            job.status = "stopped"
+            status: Literal["done", "failed", "stopped"] = "stopped"
         elif code == 0 and job.error is None:
-            job.status = "done"
+            status = "done"
         else:
-            job.status = "failed"
+            status = "failed"
             if job.error is None:
                 tail = " ".join(list(job.stderr)[-3:])
                 job.error = JobError(kind="Crash", message=f"La tâche s'est arrêtée (code {code}). {tail}".strip())
+        job.status = status  # last: whoever sees the final status sees the whole outcome
 
     @staticmethod
     def _read_stderr(job: Job) -> None:

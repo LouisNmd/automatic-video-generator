@@ -1,6 +1,7 @@
 """Stands for ``video-gen worker`` in the app tests: JSON lines on stdout, like the real one."""
 
 import json
+import os
 import sys
 import time
 
@@ -21,7 +22,9 @@ elif command == "suggest":
 elif command in ("animate", "assemble", "resume", "regenerate"):
     out(type="step", step="clips" if command != "resume" else "voice", status="started")
     out(type="log", level="INFO", message="argv " + " ".join(args))
-    if "--slow" in " ".join(args) or command == "animate":
+    # Sleeps only on request (``--slow`` or FAKE_WORKER_SLOW=1): a test that needs a task still running asks for it,
+    # every other one ends at once and checks the end (#214).
+    if "--slow" in " ".join(args) or os.environ.get("FAKE_WORKER_SLOW") == "1":
         time.sleep(30)
     out(type="result", ok=True, command=command)
 elif command == "blocked":

@@ -399,7 +399,8 @@ video-gen app                                 # fenêtre (Mac) ; --browser : nav
 # Vérifications (aussi lancées par la CI GitHub Actions sur chaque PR)
 ruff check . && ruff format --check .
 mypy
-pytest
+pytest -q -n auto            # tout, en parallèle (pytest-xdist)
+pytest -q -n auto -m "not slow"  # boucle rapide : saute les tests de plus d'une seconde (la CI les lance tous)
 ```
 
 ## Suivi des coûts

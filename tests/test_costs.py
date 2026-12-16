@@ -118,6 +118,7 @@ def _fake_elevenlabs(monkeypatch: pytest.MonkeyPatch, headers: dict[str, str]) -
         ({}, {"characters_sent": 11}),
     ],
 )
+@pytest.mark.slow
 def test_elevenlabs_characters_come_from_the_headers(
     data: Path, monkeypatch: pytest.MonkeyPatch, headers: dict[str, str], quantity: dict[str, float]
 ) -> None:
@@ -170,6 +171,7 @@ def test_a_price_given_by_the_api_wins(data: Path, tmp_path: Path, monkeypatch: 
 # ------------------------------------------------------------------ clips
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_resumed_clip_task_is_counted_once(tmp_path: Path) -> None:
     settings = _settings()

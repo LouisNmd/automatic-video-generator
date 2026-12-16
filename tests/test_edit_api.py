@@ -157,6 +157,7 @@ def test_assembly_options_wait_for_a_task_on_the_video(app: tuple[TestClient, Ap
 # ------------------------------------------------------------------ the stage « Montage »
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_changing_the_choices_makes_the_montage_to_redo(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:  # noqa: F811
     pipeline, _ = pipe
@@ -176,6 +177,7 @@ def test_changing_the_choices_makes_the_montage_to_redo(pipe: tuple[Pipeline, di
     assert statuses(run_dir, settings)["assemble"] == "validated"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_changing_an_edit_setting_makes_the_montage_to_redo(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:  # noqa: F811
     pipeline, _ = pipe
@@ -192,6 +194,7 @@ def test_changing_an_edit_setting_makes_the_montage_to_redo(pipe: tuple[Pipeline
     assert stage_states(run_dir, settings)[0].stage == "script"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_whole_pipeline_assembles_with_the_new_edit(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:  # noqa: F811
     pipeline, _ = pipe

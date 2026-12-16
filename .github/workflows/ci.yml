@@ -5,6 +5,27 @@ on:
   pull_request:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the project
+        run: pip install -e ".[dev,app]"
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Type check
+        run: mypy
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -21,16 +42,25 @@ jobs:
       - name: Install the project
         run: pip install -e ".[dev,app]"
 
-      - name: Lint
-        run: |
-          ruff check .
-          ruff format --check .
-
-      - name: Type check
-        run: mypy
-
+      # Tous les tests, sans filtre (le marqueur slow n'est qu'une étiquette pour la boucle locale).
       - name: Tests
-        run: pytest -q
+        run: pytest -q -n auto
+
+  demos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install the project
+        run: pip install -e ".[dev,app]"
 
       - name: Démo du montage (rendu sans API)
         run: python scripts/demo_edit.py demo.mp4

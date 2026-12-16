@@ -94,6 +94,7 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pipeline,
     return pipe, calls
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_generate_then_edit_only_redoes_changed_scenes(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
@@ -115,6 +116,7 @@ def test_generate_then_edit_only_redoes_changed_scenes(pipeline: tuple[Pipeline,
     assert pipe._script_gen.calls == 1  # type: ignore[union-attr]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_regenerate_one_key_frame(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
@@ -123,6 +125,7 @@ def test_regenerate_one_key_frame(pipeline: tuple[Pipeline, dict[str, list[Any]]
     assert calls["images"][4:] == ["scene_00"]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_image_replaced_by_hand_is_kept(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
@@ -134,6 +137,7 @@ def test_image_replaced_by_hand_is_kept(pipeline: tuple[Pipeline, dict[str, list
     assert (run_dir / "visuals" / "scene_01.jpg").exists()
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_failed_step_is_recorded_and_resume_continues(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, calls = pipeline
@@ -149,6 +153,7 @@ def test_failed_step_is_recorded_and_resume_continues(pipeline: tuple[Pipeline, 
     assert calls["images"][3:] == ["scene_02"]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_assemble_writes_the_final_video(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     pipe, _ = pipeline
@@ -159,6 +164,7 @@ def test_assemble_writes_the_final_video(pipeline: tuple[Pipeline, dict[str, lis
     assert "assemble  done" in pipe.status(run_dir)
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
     from .test_clips import FakeSand
@@ -189,6 +195,7 @@ def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeli
     assert g > 100 and r < 60 and b < 60, "the green clip is shown, not the key frame"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_animate_can_pick_scenes_and_assemble_keeps_the_others_still(
     pipeline: tuple[Pipeline, dict[str, list[Any]]],
