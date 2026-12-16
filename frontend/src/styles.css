@@ -428,3 +428,11 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .scene-strip .thumb { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.2rem; background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
 .scene-strip .thumb img, .scene-strip .thumb-empty { width: 54px; height: 96px; object-fit: cover; border-radius: 4px; background: var(--line); display: block; }
 @media (max-width: 760px) { .assemble-grid { flex-direction: column; } }
+
+/* « Résultats » (#231): one line per video, opening on the detail. */
+.result-head { display: flex; align-items: center; gap: 0.6rem; }
+.result-head h3 { flex: 1; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-toggle { font-size: 1.1rem; }
+.result-line { list-style: none; padding: 0; margin: 0.4rem 0 0 1.7rem; }
+.result-line li { margin: 0.1rem 0; }
+.result-detail { margin: 0.6rem 0 0 1.7rem; }
