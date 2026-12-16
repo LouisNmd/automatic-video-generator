@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AssemblyEffects } from "../../components/AssemblyEffects";
 import { formatUsd } from "../../format";
-import { ReadingWarnings } from "./ReadingWarnings";
 import type { RunCtx } from "./useRun";
 
 /** Checklist ticks are kept in the interface only (this browser), never in the run. */
@@ -34,7 +33,6 @@ export function AssembleStage({ r }: { r: RunCtx }) {
   if (!r.shows("assemble")) return null;
   return (
     <section className="card">
-      <ReadingWarnings lines={detail.reading_warnings ?? []} />
       {/* Mounted only here: it reads its data again every time the stage is shown. */}
       <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={r.busy} notMade={!detail.final} />
       <h3>Liste de validation</h3>

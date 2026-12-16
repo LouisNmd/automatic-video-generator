@@ -1,11 +1,10 @@
-import { QualityPanel } from "../../components/QualityPanel";
 import { Stepper } from "../../components/Stepper";
 import { SavedNotice } from "../../components/Editors";
 import type { RunCtx } from "./useRun";
 
 /** The frame above the stages: stepper, state of the stage shown and notices. The buttons are in the fixed `ActionBar` (#227). */
 export function StageBar({ r }: { r: RunCtx }) {
-  const { detail, stages, currentState, current } = r;
+  const { stages, currentState } = r;
   return (
     <section className="card actions-bar" aria-label="Étape en cours">
       {stages.length ? (
@@ -19,7 +18,6 @@ export function StageBar({ r }: { r: RunCtx }) {
           ) : null}
           {currentState.status === "locked" ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
           {currentState.error ? <p className="error small">{currentState.error}</p> : null}
-          <QualityPanel warnings={detail.quality ?? []} stage={current} />
         </div>
       ) : null}
       {r.actionError ? <p className="error small">{r.actionError}</p> : null}

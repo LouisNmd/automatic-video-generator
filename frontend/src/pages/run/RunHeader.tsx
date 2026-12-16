@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, json, type CostsReport } from "../../api/client";
+import { AlertsButton, type Alert } from "../../components/AlertsButton";
 import { STEP_LABELS, formatDate, formatUsd } from "../../format";
 import type { RunCtx } from "./useRun";
 
@@ -17,8 +18,19 @@ export function RunHeader({ r }: { r: RunCtx }) {
     setFailed(false);
     api<CostsReport>(`/api/costs?run=${encodeURIComponent(detail.id)}`).then(setReport, () => setFailed(true));
   };
-  const errors = Object.entries(detail.steps ?? {}).filter(([, s]) => s.error);
-  const fallback = detail.voice_engine && detail.voice_engine !== "elevenlabs" ? detail.voice_engine : null;
+  // One list from the server (#228): « bloquant » is written below the header and in its stage, the rest is in the button.
+  const all = detail.quality ?? [];
+  const blocking = all.filter((a) => a.level === "blocking");
+  const watch = all.filter((a) => a.level !== "blocking");
+  /** Opens the stage of an alert and, when it is about a scene, that scene (the board for the stages it draws). */
+  const open = (alert: Alert) => {
+    const scene = alert.scene ?? null;
+    const inBoard = r.boardMode && scene !== null && ["keyframes", "clips", "assemble"].includes(alert.stage);
+    const target = inBoard || alert.stage === "clips" ? "keyframes" : alert.stage;
+    void r.go(target).then(() => {
+      if (scene !== null) r.setFocusScene({ index: scene, seq: Date.now() });
+    });
+  };
   return (
     <>
       <p className="small">
@@ -58,6 +70,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
             </p>
           </div>
         </details>
+        <AlertsButton alerts={watch} blocking={blocking.length} stageLabel={r.labelOf} onOpen={open} />
         <details>
           <summary aria-label="Autres options de la vidéo">⋯</summary>
           <div className="run-pop">
@@ -70,12 +83,15 @@ export function RunHeader({ r }: { r: RunCtx }) {
           </div>
         </details>
       </header>
-      {fallback || errors.length || (detail.problems ?? []).length ? (
+      {blocking.length || (detail.problems ?? []).length ? (
         <div className="run-notices small">
-          {fallback ? <p className="warn">Voix de secours {fallback} : ElevenLabs n'a pas été utilisé.</p> : null}
-          {errors.map(([name, s]) => (
-            <p key={name} className="error">
-              {STEP_LABELS[name] ?? name} : {s.error}
+          {blocking.map((alert) => (
+            <p key={`${alert.stage}-${alert.message}`} className="error">
+              <strong>À corriger · </strong>
+              {alert.message}{" "}
+              <button type="button" className="link small" onClick={() => open(alert)}>
+                Ouvrir l'étape
+              </button>
             </p>
           ))}
           {(detail.problems ?? []).map((p) => (

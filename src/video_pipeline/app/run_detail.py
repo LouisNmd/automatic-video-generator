@@ -215,7 +215,9 @@ class QualityWarningView(BaseModel):
     rule: str
     message: str
     scene: int | None = None
-    #: The registry page (``docs/attention-sources.md``), opened in the browser.
+    #: ``watch`` (« à regarder ») or ``blocking`` (a failed step, a claim judged false): the stage shows it too (#228).
+    level: str = "watch"
+    #: The registry page (``docs/attention-sources.md``), opened in the browser; empty for a blocking item (no rule).
     url: str = SOURCES_URL
 
 
@@ -638,6 +640,16 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     return detail
 
 
+def _reading_issues(timeline: dict[str, Any], settings: Settings) -> list[Any]:
+    """Caption groups read too fast, with their scene (the list ``reading_warnings`` only keeps the sentences)."""
+    try:
+        return (
+            list(reading_speed(Timeline.model_validate(timeline), settings.captions)) if timeline.get("scenes") else []
+        )
+    except ValueError:
+        return []
+
+
 def _quality(
     run_dir: Path, settings: Settings, detail: RunDetail, raw: dict[str, Any], timeline: dict[str, Any]
 ) -> list[QualityWarningView]:
@@ -674,14 +686,67 @@ def _quality(
         settings,
         script,
         detail.review.issues if detail.review else [],
-        detail.reading_warnings,
+        _reading_issues(timeline, settings),
         hook,
         effect_warnings,
         music_warning,
         review_outdated=bool(detail.review and detail.review.outdated),
         timeline=voice_timeline,
     )
-    return [QualityWarningView(stage=w.stage, rule=w.rule, message=w.message, scene=w.scene) for w in found]
+    fallback = detail.voice_engine if detail.voice_engine and detail.voice_engine != "elevenlabs" else None
+    spare = (
+        [
+            QualityWarningView(
+                stage="voice",
+                rule="",
+                message=f"Voix de secours {fallback} : ElevenLabs n'a pas été utilisé.",
+                url="",
+            )
+        ]
+        if fallback
+        else []
+    )
+    return (
+        _blocking(detail)
+        + spare
+        + [
+            QualityWarningView(stage=w.stage, rule=w.rule, message=w.message, scene=w.scene, level=w.level)
+            for w in found
+        ]
+    )
+
+
+#: Step of ``manifest.json`` → stage of the stepper it belongs to, and the name given in the message.
+_STEP_STAGE: dict[str, tuple[str, str]] = {
+    "script": ("script", "Script"),
+    "factcheck": ("factcheck", "Vérification"),
+    "voice": ("voice", "Voix"),
+    "visuals": ("keyframes", "Images"),
+    "captions": ("assemble", "Sous-titres"),
+    "clips": ("clips", "Clips"),
+    "assemble": ("assemble", "Assemblage"),
+}
+
+
+def _blocking(detail: RunDetail) -> list[QualityWarningView]:
+    """What stops the video (#228): a step that failed, a claim judged false and kept as is by nobody.
+
+    These are listed with the others so that the page counts them, but the stage keeps showing them with the button
+    that fixes them: a blocking item is never visible only in the list.
+    """
+    found: list[QualityWarningView] = []
+    for name, step in (detail.steps or {}).items():
+        if step.error and name in _STEP_STAGE:
+            stage, label = _STEP_STAGE[name]
+            found.append(
+                QualityWarningView(stage=stage, rule="", message=f"{label} : {step.error}", level="blocking", url="")
+            )
+    check = detail.factcheck
+    if check is not None and check.false_count and not check.accepted_by_user:
+        n = check.false_count
+        text = "1 affirmation jugée fausse." if n == 1 else f"{n} affirmations jugées fausses."
+        found.append(QualityWarningView(stage="factcheck", rule="", message=text, level="blocking", url=""))
+    return found
 
 
 def _kind(image: Path | None, entry: dict[str, Any]) -> str:

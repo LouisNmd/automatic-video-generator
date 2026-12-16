@@ -377,3 +377,11 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 }
 .action-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
 .action-bar-left { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+/* Alerts of the run in the header (#228). */
+.alerts { position: relative; }
+.alerts-button { font-size: 0.85rem; }
+.alerts-pop { min-width: 22rem; max-width: 34rem; max-height: 60vh; overflow: auto; }
+.alerts-pop ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
+.alerts-pop li { margin: 0.3rem 0; }
+.alerts-close { float: right; }

@@ -3492,6 +3492,11 @@ export interface components {
          * @description One warning of the « Qualité » panel (#120): never blocking, with the row of the registry that sources it.
          */
         QualityWarningView: {
+            /**
+             * Level
+             * @default watch
+             */
+            level: string;
             /** Message */
             message: string;
             /** Rule */
