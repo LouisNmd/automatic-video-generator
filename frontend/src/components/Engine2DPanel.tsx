@@ -234,7 +234,7 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
   const replaceStill = async () => {
     const ok = await askText(
       `Utiliser l'image composée pour la scène ${number} ?`,
-      "Votre image est déplacée dans visuals/_remplacées/ (rien n'est supprimé) et remplacée par l'image composée à partir des calques. Gratuit.",
+      "Votre image est mise de côté dans le dossier « _remplacées » de la vidéo (rien n'est supprimé) et remplacée par l'image composée à partir des calques. Gratuit.",
       "Utiliser l'image composée",
     );
     if (!ok) return;
@@ -303,7 +303,7 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
             ) : null}
           </p>
           <div className="small">
-            <span id={`trigger-${index}`}>Mot déclencheur (clique sur un mot) :</span>{" "}
+            <span id={`trigger-${index}`}>Mot déclencheur (cliquez sur un mot) :</span>{" "}
             <span role="group" aria-labelledby={`trigger-${index}`}>
               {view.words.map((w) => (
                 <button
@@ -358,7 +358,7 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
           </div>
           {next && nextLayer ? (
             <div className="marks-ask" role="group" aria-label="Repère à vérifier">
-              <p className="small warn">{next[2].startsWith("Clique") ? next[2] : `Clique sur ${next[2]}`}</p>
+              <p className="small warn">{next[2].startsWith("Cliquez") ? next[2] : `Cliquez sur ${next[2]}`}</p>
               {inHost(<MarkBoard layer={nextLayer} url={fileUrl(nextLayer)} only={next[1]} onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)} />)}
             </div>
           ) : null}
@@ -402,8 +402,8 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksH
         </>
       ) : (
         <p className="small muted">
-          {view.mode === "clip" ? "Un clip IA sera créé seulement quand tu lanceras l'animation (payant, avec confirmation)." : "La scène reste une image fixe."}{" "}
-          Le moteur 2D garde ses dessins : tu peux y revenir.
+          {view.mode === "clip" ? "Un clip IA sera créé seulement quand vous lancerez l'animation (payant, avec confirmation)." : "La scène reste une image fixe."}{" "}
+          Le moteur 2D garde ses dessins : vous pouvez y revenir.
         </p>
       )}
     </section>

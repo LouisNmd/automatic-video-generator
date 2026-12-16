@@ -385,7 +385,7 @@ def test_without_a_factcheck_the_engine_says_what_to_do_and_leaves_the_script(
     tmp_path: Path, settings: Settings
 ) -> None:
     (tmp_path / rs.SCRIPT).write_text(json.dumps(EXAMPLE), encoding="utf-8")
-    with pytest.raises(HookError, match="Lance d'abord la vérification"):
+    with pytest.raises(HookError, match="Lancez d'abord la vérification"):
         run_hook(tmp_path, settings, FakeLLM([]))  # type: ignore[arg-type]
     assert not (tmp_path / rs.HOOK).exists()
 

@@ -758,13 +758,13 @@ def run_hook(run_dir: Path, settings: Settings, llm: LLMClient | None = None) ->
     try:
         script_raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise HookError("Pas de script lisible dans ce run : écris d'abord le script.") from e
+        raise HookError("Pas de script lisible dans cette vidéo : écrivez d'abord le script.") from e
     try:
         report = FactCheckReport.load(run_dir / rs.FACTCHECK)
     except (OSError, ValueError) as e:
         raise HookError(
-            "Pas de vérification des faits dans ce run : l'accroche ne part que d'affirmations confirmées. "
-            "Lance d'abord la vérification."
+            "Pas de vérification des faits dans cette vidéo : l'accroche ne part que d'affirmations confirmées. "
+            "Lancez d'abord la vérification."
         ) from e
     with costs.context(run_dir, "hook"):
         result = HookEngine(settings, llm).run(script_raw, report)

@@ -13,6 +13,12 @@ export const CAMERA_LABELS: Record<string, string> = {
   slow_pull_out: "lent recul",
   slow_pan: "lent panoramique",
   crash_zoom: "zoom brusque",
+  // The moves the assembly really applies to a scene (#237).
+  in: "avancée",
+  out: "recul",
+  left: "vers la gauche",
+  right: "vers la droite",
+  none: "aucun mouvement",
 };
 
 /** The families of hook the engine writes (what makes the viewer want to stay), in French. */

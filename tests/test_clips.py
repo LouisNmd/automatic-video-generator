@@ -251,7 +251,7 @@ def test_a_task_still_running_is_resumed_not_paid_twice(tmp_path: Path) -> None:
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
     sand.still_running = {"scene_01-1"}
-    with pytest.raises(RuntimeError, match="scène 1 \\(toujours en cours"):
+    with pytest.raises(RuntimeError, match="scène 2 \\(toujours en cours"):
         gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
     index = gen.load_index(tmp_path / "clips")
     assert index.scenes["1"].status == "pending" and index.scenes["1"].task_id == "scene_01-1"
@@ -266,7 +266,7 @@ def test_a_task_still_running_is_resumed_not_paid_twice(tmp_path: Path) -> None:
     # Redone on purpose but not ready in time: the old clip stays on disk, yet the new task is resumed.
     task = f"scene_02-{len(sand.created)}"
     sand.still_running = {task}
-    with pytest.raises(RuntimeError, match="scène 2"):
+    with pytest.raises(RuntimeError, match="scène 3"):
         gen.generate(script, frames, [3.0] * count, tmp_path / "clips", force={2})
     sand.still_running = set()
     start = len(sand.created)
@@ -518,7 +518,7 @@ def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path:
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
     sand.still_running = {"scene_01-1"}
-    with pytest.raises(RuntimeError, match="scène 1"):
+    with pytest.raises(RuntimeError, match="scène 2"):
         ClipGenerator(settings, client=sand).generate(script, frames, [3.0] * count, tmp_path / "clips")
     index = ClipGenerator.load_index(tmp_path / "clips")
     assert index.scenes["0"].provider == "sandai" and index.scenes["1"].status == "pending"

@@ -108,10 +108,10 @@ def test_the_warning_says_what_was_removed_and_ignores_the_chosen_whooshes(folde
     settings.assembler.sfx.max_per_video = 3
     effects = build_effects(settings, _timeline(), _scenes(), AssemblyOptions())
     (warning,) = [w for w in effects.warnings if "plafond" in w]
-    assert "whoosh" in warning and "retiré(s)" in warning and "plafond de 3 bruitages automatiques" in warning
+    assert "whoosh" in warning and " retiré" in warning and "plafond de 3 bruitages automatiques" in warning
     chosen = build_effects(settings, _timeline(), _scenes(), AssemblyOptions(whoosh_scenes=[1, 2, 3, 4]))
     removed = [w for w in chosen.warnings if "plafond" in w]
-    assert all("whoosh" not in w.split("retiré(s)")[0] for w in removed), "a chosen whoosh is never counted"
+    assert all("whoosh" not in w.split(" retiré")[0] for w in removed), "a chosen whoosh is never counted"
 
 
 def test_sounds_off_for_the_video_places_no_whoosh_but_keeps_the_choice(folders: tuple[Path, Path]) -> None:  # noqa: F811

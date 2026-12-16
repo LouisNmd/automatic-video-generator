@@ -346,7 +346,9 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
     except ValueError:
         cast, drawn = [], []
     if cast:
-        reasons["cast"] = f"personnage(s) à redessiner : {', '.join(cast)}"
+        reasons["cast"] = (
+            f"{'personnage à redessiner' if len(cast) == 1 else 'personnages à redessiner'} : {', '.join(cast)}"
+        )
     if drawn:
         reasons["keyframes"] = f"images clés à refaire : scènes {', '.join(map(str, drawn))}"
     return reasons

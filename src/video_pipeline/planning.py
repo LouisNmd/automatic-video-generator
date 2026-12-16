@@ -105,7 +105,7 @@ def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: 
         estimate = estimate.model_copy(
             update={"usd_low": round(estimate.usd_low * share, 4), "usd_high": round(estimate.usd_high * share, 4)}
         )
-        label += f" : {count} scène(s) sur {total}"
+        label += f" : {count} scène{'s' if count > 1 else ''} sur {total}"
     plan.add("factcheck", label, estimate, count=count)
 
 
@@ -343,7 +343,7 @@ def plan_layers(
     raw = _load(run_dir / rs.SCRIPT)
     plan = Plan(action="layers")
     if not isinstance(raw, dict):
-        raise ValueError("Pas de script dans ce run : lancez d'abord video-gen generate")
+        raise ValueError("Pas de script dans cette vidéo : écrivez-le d'abord.")
     found = LayerGenerator(settings).plan(
         raw, run_dir / rs.VISUALS_DIR, set(scenes) if scenes else None, set(redraw) if redraw else None, override
     )
