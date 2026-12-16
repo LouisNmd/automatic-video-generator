@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
+from loguru import logger
 
 from ..layers.analysis import Mask, alpha_mask, bbox, largest
 from ..layers.checks import matte_of, thumb_mask
@@ -34,6 +35,7 @@ from . import layer as lay
 from .ambience import Snow, chimneys, dust_motes, glow, is_daytime, smoke
 from .curves import clamp01, ease_in, ease_out, smooth
 from .layer import Image
+from .nature import Water, has_water, water_mask
 from .table import CANVAS, FRAMINGS, ROW_WIDTH, cover, ground_line, subject_scale
 from .walker import Cycle, PaperWalker, make_walker
 
@@ -148,6 +150,7 @@ class Decor:
         self.snow: list[Snow] = []
         self.chimneys: list[tuple[float, float, float]] = []
         self.dust: Image | None = None
+        self.water = self._water(words)
         if weather and "snow" in words:
             self.snow = [
                 Snow(CANVAS, 70, 2.6, 70, -14, 11, 0.55, 2.0),
@@ -165,8 +168,25 @@ class Decor:
             beam = np.asarray(cv2.GaussianBlur(np.clip((gray - 0.55) * 2.5, 0, 1), (0, 0), 25), dtype=np.float32)
             self.dust = np.asarray(beam * 255, dtype=np.uint8)
 
+    @property
+    def moves(self) -> bool:
+        """Whether anything of this decor moves (lit windows, snow, smoke, dust or water)."""
+        return bool(self.glow.box is not None or self.snow or self.chimneys or self.dust is not None or self.water)
+
+    def _water(self, words: str) -> Water | None:
+        """The sea, lake or river of the picture, when the description names water and the picture shows it (#273)."""
+        if not has_water(words):
+            return None
+        mask = water_mask(self.base)
+        if mask is None:
+            return None
+        light = (225, 240, 255) if is_daytime(words) else (190, 225, 255)  # BGR: white by day, warm cream at dusk
+        return Water(mask, light, self.base.shape[1] / 1080)
+
     def frame(self, t: float) -> Image:
         out = self.glow(t)
+        if self.water is not None:
+            self.water.apply(out, t)
         for s in self.snow:
             s.draw(out, t)
         for n, (x, y, w) in enumerate(self.chimneys):
@@ -212,8 +232,13 @@ def _subject(inputs: SceneInputs) -> tuple[Image, float, float]:
 
 
 def living_set(inputs: SceneInputs) -> Frame:
-    """The decor alone: snow, smoke, flickering windows and dust, with nothing else."""
+    """The decor alone: snow, smoke, flickering windows, dust and moving water, with nothing else."""
     decor = Decor(inputs.images["decor"], inputs.decor_text, True, inputs.framing)
+    if not decor.moves:
+        # A decor with nothing to animate stays a still picture: say so instead of letting it pass unnoticed.
+        logger.warning(
+            "Décor sans mouvement : ni mer, ni neige, ni fumée, ni poussière, ni fenêtre allumée dans ce dessin."
+        )
     return lambda i: decor.frame(i / inputs.fps)
 
 
