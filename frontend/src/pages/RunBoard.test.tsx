@@ -24,6 +24,8 @@ const stages = (): StageState[] => [
 ];
 
 let current: RunDetail;
+/** The answer of GET /layers/summary and whether the draw route wants a confirmation. */
+let layersSummary: Record<string, unknown> = { scenes_2d: [], scenes_to_draw: [], drawings: 0, usd_low: 0, usd_high: 0, notes: [] };
 let calls: { path: string; method: string; body: unknown }[];
 
 const makeDetail = (scenes: SceneView[], st = stages()): RunDetail =>
@@ -41,6 +43,11 @@ function fake(paid = false) {
     if (path === "/api/clips/models") return new Response("[]");
     if (path === "/api/costs") return new Response(JSON.stringify({ month_usd: 3.2 }));
     if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], whoosh_scenes: null, whoosh_auto: [], camera_moves: null, camera_effective: [], impact_off_scenes: null, warnings: [], sfx_default: true, music_default: "none", scenes: 2 }));
+    if (path.endsWith("/layers/summary")) return new Response(JSON.stringify(layersSummary));
+    if (path.endsWith("/layers/draw") && method === "POST") {
+      if (!body.confirmed) return new Response(JSON.stringify({ detail: "payant", plan: { usd_low: 0.4, usd_high: 0.8, items: [{ step: "layers", label: "9 dessins en calques", count: 9, usd_low: 0.4, usd_high: 0.8 }], notes: ["Scène 4 : image déjà validée, elle sera à revalider."], warnings: [], paid: true } }), { status: 409 });
+      return new Response(JSON.stringify({ id: "j2", status: "running", label: "Dessins en calques", command: [], run: "r1", events: [] }));
+    }
     if (path.endsWith("/plan")) return new Response(JSON.stringify({ usd_low: 0.2, usd_high: 0.2, items: [], notes: [], warnings: [], paid: true }));
     if (path.endsWith("/validate") && method === "POST") {
       return new Response(JSON.stringify({ scenes: [], stages: [] }));
@@ -69,6 +76,59 @@ const twoScenes = () =>
     scene(0, { image: part("validated"), animation: part("skipped"), montage: part("ready") }),
     scene(1, { image: part("to_validate"), animation: part("stale", { stale_reason: "image changée" }), montage: part("locked") }),
   ]);
+
+describe("Dessiner tous les calques", () => {
+  const some = { scenes_2d: [1, 2, 3], scenes_to_draw: [1, 3], drawings: 4, usd_low: 0.27, usd_high: 0.54, notes: [] };
+
+  it("shows the number of scenes from the server and is disabled when there is nothing to draw", async () => {
+    current = twoScenes();
+    layersSummary = { ...some, scenes_to_draw: [] };
+    fake();
+    show();
+    const none = await screen.findByRole("button", { name: /Dessiner tous les calques manquants \(0 scènes\)/ });
+    expect((none as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    layersSummary = some;
+    fake();
+    show();
+    const button = await screen.findByRole("button", { name: /Dessiner tous les calques manquants \(2 scènes\)/ });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("is disabled when no scene is in 2D mode", async () => {
+    current = twoScenes();
+    layersSummary = { scenes_2d: [], scenes_to_draw: [], drawings: 0, usd_low: 0, usd_high: 0, notes: [] };
+    fake();
+    show();
+    const button = await screen.findByRole("button", { name: /Dessiner tous les calques manquants/ });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(button.getAttribute("title")).toMatch(/Aucune scène n'est en moteur 2D/));
+  });
+
+  it("shows the confirmation (cost, notes) before any paid call, then sends scenes: null", async () => {
+    current = twoScenes();
+    layersSummary = some;
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: /Dessiner tous les calques manquants \(2 scènes\)/ }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getByText(/image déjà validée, elle sera à revalider/)).toBeTruthy();
+    expect(calls.filter((c) => c.path.endsWith("/layers/draw") && (c.body as { confirmed?: boolean }).confirmed)).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Confirmer" }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/layers/draw") && (c.body as { confirmed?: boolean }).confirmed)).toBe(true));
+    const sent = calls.filter((c) => c.path.endsWith("/layers/draw"));
+    expect(sent.every((c) => (c.body as { scenes: unknown }).scenes === null)).toBe(true);
+  });
+
+  it("never starts by itself", async () => {
+    current = twoScenes();
+    layersSummary = some;
+    fake();
+    show();
+    await screen.findByRole("button", { name: /Dessiner tous les calques manquants/ });
+    expect(calls).toHaveLength(0);
+  });
+});
 
 describe("Tableau de scènes", () => {
   it("shows statuses, reasons, cost and the step count from the API", async () => {

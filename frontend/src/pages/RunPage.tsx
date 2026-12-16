@@ -339,6 +339,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const [editingTexts, setEditingTexts] = useState(false);
   const [editingLook, setEditingLook] = useState<string | null>(null);
   const [jobRunning, setJobRunning] = useState(false);
+  const [focusScene, setFocusScene] = useState<{ index: number; seq: number } | null>(null);
   const [legacy, setLegacy] = useState(false);
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
@@ -792,6 +793,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         <JobPanel
           key={jobId}
           jobId={jobId}
+          onOpenScene={(index) => setFocusScene({ index, seq: Date.now() })}
           onEnd={(finished) => {
             setJobRunning(false);
             const motions = (finished.result as { motions?: Record<string, string> } | null)?.motions;
@@ -984,6 +986,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
             setSaved(null);
           }}
           onLegacy={() => setLegacy(true)}
+          focusScene={focusScene}
           assembleReady={(stages.find((s) => s.stage === "assemble")?.status ?? "locked") !== "locked"}
           onAssemble={() => void runStage("assemble").then(() => setPicked("assemble"))}
         />

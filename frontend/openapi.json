@@ -2838,6 +2838,70 @@
         "title": "LayerView",
         "type": "object"
       },
+      "LayersSummary": {
+        "description": "What « Dessiner tous les calques manquants » would do (#216): free, computed without network.",
+        "properties": {
+          "blocked_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Blocked Scenes",
+            "type": "array"
+          },
+          "drawings": {
+            "default": 0,
+            "title": "Drawings",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "refused_scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Refused Scenes",
+            "type": "array"
+          },
+          "scenes_2d": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes 2D",
+            "type": "array"
+          },
+          "scenes_to_draw": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes To Draw",
+            "type": "array"
+          },
+          "unplayable": {
+            "items": {
+              "$ref": "#/components/schemas/UnplayableScene"
+            },
+            "title": "Unplayable",
+            "type": "array"
+          },
+          "usd_high": {
+            "default": 0.0,
+            "title": "Usd High",
+            "type": "number"
+          },
+          "usd_low": {
+            "default": 0.0,
+            "title": "Usd Low",
+            "type": "number"
+          }
+        },
+        "title": "LayersSummary",
+        "type": "object"
+      },
       "MarkMove": {
         "properties": {
           "layer": {
@@ -6391,6 +6455,24 @@
         "title": "Total",
         "type": "object"
       },
+      "UnplayableScene": {
+        "properties": {
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene",
+          "why"
+        ],
+        "title": "UnplayableScene",
+        "type": "object"
+      },
       "UpdateInfo": {
         "properties": {
           "available": {
@@ -9034,6 +9116,46 @@
           }
         },
         "summary": "Layers Redraw"
+      }
+    },
+    "/api/runs/{run}/layers/summary": {
+      "get": {
+        "description": "What the « Dessiner tous les calques manquants » button would do and cost. Free, no network.",
+        "operationId": "layers_summary_api_runs__run__layers_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayersSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layers Summary"
       }
     },
     "/api/runs/{run}/plan": {

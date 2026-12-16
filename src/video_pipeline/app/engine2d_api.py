@@ -22,7 +22,7 @@ from ..clips import ClipGenerator
 from ..config import Settings
 from ..effects import trigger_problem
 from ..layers.analysis import save_png
-from ..layers.generator import LAYERS_DIR, LayerGenerator, _write_atomic, load_marks, marks_path
+from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks, marks_path
 from ..layers.models import CONFIDENCE_THRESHOLD, LayerEntry, Mark, Marks
 from ..planning import Plan, plan_layers
 from ..run_lock import RunLockedError, run_lock
@@ -170,8 +170,34 @@ class RedrawRequest(BaseModel):
 
 
 class DrawRequest(BaseModel):
+    #: ``None`` (the « tout dessiner » button): the scenes that are in 2D engine mode (#216), found by the server.
     scenes: list[int] | None = None
     confirmed: bool = False
+
+
+class UnplayableScene(BaseModel):
+    scene: int
+    why: str
+
+
+class LayersSummary(BaseModel):
+    """What « Dessiner tous les calques manquants » would do (#216): free, computed without network."""
+
+    #: Scenes in 2D engine mode (mode chosen « 2d », or none chosen and a staging), displayed numbers (1-based).
+    scenes_2d: list[int] = Field(default_factory=list)
+    #: Of those, the scenes that have drawings to make.
+    scenes_to_draw: list[int] = Field(default_factory=list)
+    #: Drawings to make (a shared drawing counts once).
+    drawings: int = 0
+    usd_low: float = 0.0
+    #: Counts one second try for every new drawing (a drawing refused by the checks is asked again once).
+    usd_high: float = 0.0
+    unplayable: list[UnplayableScene] = Field(default_factory=list)
+    #: Scenes where a drawing was refused twice: it waits for the user (not drawn again by this button).
+    refused_scenes: list[int] = Field(default_factory=list)
+    #: Scenes blocked because a character has no reference image yet.
+    blocked_scenes: list[int] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
 
 
 def _script(run_dir: Path) -> tuple[dict[str, Any], Script]:
@@ -391,6 +417,59 @@ def register(
     def _settings_of(run_dir: Path) -> Settings:
         return rs.settings_of_run(run_dir, settings())
 
+    def _draw_all(run_dir: Path, cfg: Settings, scenes: list[int] | None) -> tuple[list[int], Plan, LayersSummary]:
+        """The scenes of the « tout dessiner » button, its plan and its summary. One function for the summary, the
+        confirmation and the command line, so that what is shown is exactly what is launched."""
+        raw, script = _script(run_dir)
+        visuals = run_dir / rs.VISUALS_DIR
+        choices = load_choices(visuals).scenes
+        in_2d = [
+            i
+            for i, scene in enumerate(script.scenes)
+            if scene.staging is not None and choices.get(str(i), SceneChoice()).mode in (None, "2d")
+        ]
+        chosen = in_2d if scenes is None else scenes
+        summary = LayersSummary(scenes_2d=[i + 1 for i in in_2d])
+        if not chosen:
+            return [], Plan(action="layers"), summary
+        plan = plan_layers(run_dir, cfg, chosen)
+        generator = LayerGenerator(cfg)
+        specs, _, unplayable = generator.specs(raw, set(chosen), visuals)
+        found = generator.plan(raw, visuals, set(chosen))
+        missing = {c for sp in specs for c in sp.cast if _find_cast(visuals, c) is None}
+        by_id = {sp.id: sp for sp in specs}
+
+        def numbers(ids: list[str]) -> list[int]:
+            return sorted({i + 1 for each in ids for i in by_id[each].scenes})
+
+        blocked = sorted({i + 1 for sp in specs if set(sp.cast) & missing for i in sp.scenes})
+        summary.scenes_to_draw = numbers(found.new)
+        summary.drawings = len(found.new)
+        summary.usd_low, summary.usd_high = plan.usd_low, plan.usd_high
+        summary.unplayable = [UnplayableScene(scene=i + 1, why=why) for i, why in sorted(unplayable.items())]
+        summary.refused_scenes = numbers(found.waiting)
+        summary.blocked_scenes = blocked
+        notes = list(plan.notes)
+        if missing:
+            names = ", ".join(sorted(missing))
+            notes.append(
+                f"Scènes {', '.join(str(n) for n in blocked)} : le personnage {names} n'a pas encore son image de "
+                "référence, ses dessins ne partiront pas (dessinez d'abord les personnages)."
+            )
+        if found.waiting:
+            notes.append(
+                f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin refusé deux fois attend votre "
+                "image ou « Redessiner » ; ce bouton ne le redemande pas."
+            )
+        from ..scene_validation import scene_states
+
+        for state, number in zip(scene_states(run_dir, cfg), range(1, len(script.scenes) + 1), strict=False):
+            if number in summary.scenes_to_draw and state["image"].status == "validated":
+                notes.append(f"Scène {number} : image déjà validée, elle sera à revalider.")
+        plan.notes = notes
+        summary.notes = notes
+        return chosen, plan, summary
+
     @app.get("/api/runs/{run}/scenes/{index}/engine2d", response_model=Engine2DView)
     def engine_view(run: str, index: int) -> Engine2DView:
         run_dir = run_path(run)
@@ -476,15 +555,34 @@ def register(
         run_dir = editable(run)
         cfg = _settings_of(run_dir)
         try:
-            plan = plan_layers(run_dir, cfg, body.scenes)
+            if body.scenes is None:
+                scenes, plan, _ = _draw_all(run_dir, cfg, None)
+                if not scenes:
+                    raise HTTPException(
+                        422,
+                        "Aucune scène n'est en moteur 2D : choisissez le mode « Moteur 2D » d'au moins une scène "
+                        "(fiche de la scène) avant de dessiner les calques.",
+                    )
+            else:
+                scenes = body.scenes
+                plan = plan_layers(run_dir, cfg, scenes)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if plan.paid and not body.confirmed:
             return needs_confirmation(plan)
         args = ["layers", str(run_dir)]
-        for i in body.scenes or []:
+        for i in scenes:
             args += ["--scene", str(i)]
         return start(args, "Dessins en calques", run, run_dir)
+
+    @app.get("/api/runs/{run}/layers/summary", response_model=LayersSummary)
+    def layers_summary(run: str) -> LayersSummary:
+        """What the « Dessiner tous les calques manquants » button would do and cost. Free, no network."""
+        run_dir = run_path(run)
+        try:
+            return _draw_all(run_dir, _settings_of(run_dir), None)[2]
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     @app.post("/api/runs/{run}/layers/redraw", response_model=JobView)
     def layers_redraw(run: str, body: RedrawRequest) -> Any:

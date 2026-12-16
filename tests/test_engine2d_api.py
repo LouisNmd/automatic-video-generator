@@ -411,3 +411,140 @@ def test_the_montage_has_no_such_warning_once_drawn(
     run = _with_timeline(_drawn_run(workdir))
     warnings = http.get(f"/api/runs/{run.name}/assembly").json()["warnings"]
     assert not [w for w in warnings if "sans calques" in w]
+
+
+# --------------------------------------------------------------------------- « tout dessiner » (#216)
+
+
+def _modes(run: Path, **modes: str) -> None:
+    """Choose the mode of scenes (keys « s3 » = index 3)."""
+    from video_pipeline.scene2d_choices import SceneChoice, load_choices, save_choices
+
+    visuals = run / "visuals"
+    choices = load_choices(visuals)
+    for key, mode in modes.items():
+        choices.scenes[key[1:]] = SceneChoice(mode=mode)  # type: ignore[arg-type]
+    save_choices(visuals, choices)
+
+
+def _scene_args(command: list[str]) -> list[int]:
+    return [int(command[i + 1]) for i, word in enumerate(command) if word == "--scene"]
+
+
+def test_the_summary_counts_only_the_scenes_in_2d_mode_and_costs_what_the_plan_costs(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    _modes(run, s1="clip", s4="still")
+    summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
+    assert summary["scenes_2d"] == [1, 3, 4, 6, 7], "scenes 2 (clip) and 5 (still) are neither counted nor drawn"
+    assert summary["drawings"] > 0 and summary["usd_high"] > summary["usd_low"] > 0
+    assert set(summary["scenes_to_draw"]) <= set(summary["scenes_2d"])
+    free = http.get(f"/api/runs/{run.name}/layers/summary")
+    assert free.status_code == 200, "free and without network"
+
+
+def test_a_shared_decor_is_counted_once(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    planned = LayerGenerator(Settings()).plan(raw, run / "visuals")
+    assert summary["drawings"] == len(planned.new) == len(set(planned.new)), "the decor of 3 scenes: one drawing"
+
+
+def test_nothing_is_left_to_draw_after_a_full_drawing(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
+    assert summary["drawings"] == 0 and summary["scenes_to_draw"] == [] and summary["usd_high"] == 0
+
+
+def test_draw_all_asks_for_confirmation_then_launches_exactly_the_scenes_of_the_plan(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    _modes(run, s1="clip", s4="still")
+    url = f"/api/runs/{run.name}/layers/draw"
+    refused = http.post(url, json={})
+    assert refused.status_code == 409 and refused.json()["plan"]["paid"]
+    assert not ctx.jobs.running(), "nothing starts before the confirmation"
+    started = http.post(url, json={"confirmed": True})
+    assert started.status_code == 200
+    assert _scene_args(started.json()["command"]) == [0, 2, 3, 5, 6], "exactly the 2D scenes, never the clip or still"
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+def test_no_scene_in_2d_mode_is_refused_in_french(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    _modes(run, **{f"s{i}": "still" for i in range(7)})
+    res = http.post(f"/api/runs/{run.name}/layers/draw", json={"confirmed": True})
+    assert res.status_code == 422 and "Aucune scène n'est en moteur 2D" in res.json()["detail"]
+    assert not ctx.jobs.running()
+
+
+def test_the_per_scene_button_still_draws_the_scenes_it_names(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    _modes(run, s1="clip")
+    started = http.post(f"/api/runs/{run.name}/layers/draw", json={"scenes": [1], "confirmed": True})
+    assert started.status_code == 200 and _scene_args(started.json()["command"]) == [1]
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+def test_a_character_without_reference_is_named_in_the_confirmation(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    (run / "visuals" / "cast" / "edward.png").unlink()
+    summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
+    assert summary["blocked_scenes"] and any("edward" in n and "référence" in n for n in summary["notes"])
+    refused = http.post(f"/api/runs/{run.name}/layers/draw", json={})
+    assert any("edward" in n for n in refused.json()["plan"]["notes"])
+
+
+def test_a_drawing_refused_twice_is_not_asked_again_by_the_button_and_is_named(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    script = make_script()
+    run = _drawn_run(workdir, script, draw=False)
+    gen, ai = make(bad={"walker": 9})
+    ai.model = LayerGenerator(Settings()).ai.model
+    with pytest.raises(RuntimeError):
+        gen.generate(script, run / "visuals")
+    summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
+    assert summary["refused_scenes"] == [4] and summary["drawings"] == 0
+    assert any("refusé deux fois" in n for n in summary["notes"])
+
+
+def test_a_validated_image_is_announced_as_to_revalidate(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    from video_pipeline.scene_validation import validate_part
+
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    from video_pipeline.run_state import RunState
+    from video_pipeline.validation import Validation
+
+    state = RunState.load(run)
+    state.validations["cast"] = Validation(fingerprint="x")
+    state.save(run)
+    validate_part(run, Settings(), 0, "image")
+    visuals = run / "visuals"
+    index = LayerGenerator.load_index(visuals)
+    (visuals / "layers" / index.layers["decor:study"].file).unlink()
+    del index.layers["decor:study"]  # scene 1 has a drawing to make again
+    LayerGenerator.save_index(visuals, index)
+    summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
+    assert 1 in summary["scenes_to_draw"]
+    assert any("Scène 1 : image déjà validée" in n for n in summary["notes"])

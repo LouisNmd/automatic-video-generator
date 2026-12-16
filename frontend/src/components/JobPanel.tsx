@@ -18,6 +18,30 @@ export interface JobSummary {
   logs: { level: string; message: string }[];
   progress?: string;
   publish: Record<string, { status: string; url?: string; error?: string }>;
+  /** The report of a drawing task (#216): counts and the scenes to take up again (displayed numbers). */
+  layers?: LayersReport;
+}
+
+export interface LayersReport {
+  drawn: number;
+  reused: number;
+  refused_scenes: number[];
+  failed_scenes: number[];
+  skipped: number;
+  skipped_scenes: number[];
+  tripped: boolean;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** The sentence after a drawing task, from its report (never from the error text). */
+export function layersSentence(r: LayersReport): string {
+  const lost = [...new Set([...r.refused_scenes, ...r.failed_scenes])].sort((a, b) => a - b);
+  const parts = [plural(r.drawn, "dessin fait", "dessins faits")];
+  if (lost.length) parts.push(`${lost.length} scène${lost.length > 1 ? "s" : ""} avec un dessin refusé (scènes ${lost.join(", ")})`);
+  let text = parts.join(", ");
+  if (r.tripped) text += ` — arrêt anticipé après 4 refus${r.skipped ? `, ${plural(r.skipped, "dessin non lancé", "dessins non lancés")}` : ""}`;
+  return text;
 }
 
 /** What the events of a task say so far: state of each step, of each scene, and the log. */
@@ -26,6 +50,7 @@ export function summarise(events: JobEvent[]): JobSummary {
   const scenes: Record<string, Record<string, string>> = {};
   const logs: { level: string; message: string }[] = [];
   let progress: string | undefined;
+  let layers: LayersReport | undefined;
   const publish: JobSummary["publish"] = {};
   for (const e of events) {
     if (e.type === "publish") {
@@ -45,9 +70,19 @@ export function summarise(events: JobEvent[]): JobSummary {
       logs.push({ level: String(e.level), message: String(e.message) });
     } else if (e.type === "progress") {
       progress = String(e.detail);
+    } else if (e.type === "layers_report") {
+      layers = {
+        drawn: Number(e.drawn ?? 0),
+        reused: Number(e.reused ?? 0),
+        refused_scenes: (e.refused_scenes as number[] | undefined) ?? [],
+        failed_scenes: (e.failed_scenes as number[] | undefined) ?? [],
+        skipped: Number(e.skipped ?? 0),
+        skipped_scenes: (e.skipped_scenes as number[] | undefined) ?? [],
+        tripped: e.tripped === true,
+      };
     }
   }
-  return { steps: [...steps.values()], scenes, logs, progress, publish };
+  return { steps: [...steps.values()], scenes, logs, progress, publish, layers };
 }
 
 interface Props {
@@ -56,10 +91,12 @@ interface Props {
   onEnd?: (job: JobView) => void;
   /** Proposed actions after an error (fact-check blocked…). */
   onResume?: (acceptFactcheck: boolean) => void;
+  /** Opens a scene (0-based index): the scenes to take up again in a drawing report are clickable. */
+  onOpenScene?: (index: number) => void;
 }
 
 /** Live progress of one task, its log, its error with the next step, and the stop button. */
-export function JobPanel({ jobId, onEnd, onResume }: Props) {
+export function JobPanel({ jobId, onEnd, onResume, onOpenScene }: Props) {
   const [job, setJob] = useState<JobView | null>(null);
   const [events, setEvents] = useState<JobEvent[]>([]);
   const [showLog, setShowLog] = useState(false);
@@ -151,6 +188,26 @@ export function JobPanel({ jobId, onEnd, onResume }: Props) {
           </li>
         ))}
       </ol>
+      {summary.layers && !running ? (
+        <div className="layers-report">
+          <p>{layersSentence(summary.layers)}</p>
+          {(() => {
+            const lost = [
+              ...new Set([...summary.layers.refused_scenes, ...summary.layers.failed_scenes, ...summary.layers.skipped_scenes]),
+            ].sort((a, b) => a - b);
+            return lost.length && onOpenScene ? (
+              <p className="small">
+                À reprendre :{" "}
+                {lost.map((n) => (
+                  <button key={n} type="button" className="link small" onClick={() => onOpenScene(n - 1)}>
+                    Scène {n}
+                  </button>
+                ))}
+              </p>
+            ) : null;
+          })()}
+        </div>
+      ) : null}
       {Object.keys(summary.publish).length ? (
         <ul className="platform-results">
           {Object.entries(summary.publish).map(([platform, r]) => (
