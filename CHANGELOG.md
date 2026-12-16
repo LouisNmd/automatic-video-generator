@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.4 — décembre 2026
 
 - **Mains refusées à tort : la manche peut sortir par le côté** (#258). Gemini dessine le bras en diagonale : la manche sort par le haut **et** par un côté, alors que la main et l'objet sont bien dans l'image. Le contrôle accepte maintenant le haut, la gauche et la droite pour une main (le côté sur au plus 40 % de sa hauteur, le bas reste refusé). Le texte du second essai ne demande plus « une marge de vert de tous les côtés », qui contredisait la manche venant du haut. Le prompt d'une main ne change pas : aucune main déjà acceptée n'est redessinée. Pour débloquer une vidéo dont des mains ont déjà été refusées : « Revérifier les dessins refusés » (gratuit, #257).
 
