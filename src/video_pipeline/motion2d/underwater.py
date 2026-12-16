@@ -1,4 +1,4 @@
-"""The living seabed (#274): a decor seen under the water.
+"""The living seabed (#277): a decor seen under the water.
 
 Nothing of a surface is there to move, so the whole picture lives: a soft ripple bends it as the water does, pale
 shafts of light sway from above, specks drift in the water and a few bubbles rise. Pure functions of the time, fixed

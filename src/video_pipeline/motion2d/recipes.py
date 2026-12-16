@@ -155,7 +155,7 @@ class Decor:
         self.chimneys: list[tuple[float, float, float]] = []
         self.dust: Image | None = None
         self.water_area: Any = None
-        # Under the water there is no surface, no sky, no tree and no bird: the whole picture ripples instead (#274).
+        # Under the water there is no surface, no sky, no tree and no bird: the whole picture ripples instead (#277).
         self.under = Underwater(self.base.shape[:2], self.base.shape[1] / 1080) if has_underwater(words) else None
         outdoors = self.under is None
         self.water = self._water(words) if outdoors else None
@@ -200,14 +200,14 @@ class Decor:
         )
 
     def _clouds(self, words: str) -> Clouds | None:
-        """The clouds drawn in the sky of the picture, when the decor is outdoors (#274); none are ever added."""
+        """The clouds drawn in the sky of the picture, when the decor is outdoors (#277); none are ever added."""
         if self.sky is None or not has_clouds(words):
             return None
         found = cloud_mask(self.base, self.sky)
         return None if found is None else Clouds(self.base, self.sky, found, self.base.shape[1] / 1080)
 
     def _foliage(self, words: str) -> Foliage | None:
-        """The trees, bushes and grass of the picture, when the description names vegetation (#274)."""
+        """The trees, bushes and grass of the picture, when the description names vegetation (#277)."""
         if not has_foliage(words):
             return None
         mask = foliage_mask(self.base, self.water_area)

@@ -1,4 +1,4 @@
-"""Living vegetation (#274): trees, bushes and grass that sway in the wind.
+"""Living vegetation (#277): trees, bushes and grass that sway in the wind.
 
 The green paint of a decor is found in the picture (never by a model). Each mass of green sways sideways with an
 amplitude that grows with the height above its own base: the foot of a tree or of a bush does not move, its top does,

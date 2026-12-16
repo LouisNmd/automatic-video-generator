@@ -1,4 +1,4 @@
-"""Clouds, trees, birds and the seabed (#274): each effect is chosen by the words and found in the picture."""
+"""Clouds, trees, birds and the seabed (#277): each effect is chosen by the words and found in the picture."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The living sky (#274): birds that fly across it and clouds that drift.
+"""The living sky (#277): birds that fly across it and clouds that drift.
 
 The sky of a decor is found in the picture: the paint that joins the top edge through small steps of colour and stops
 at ink (a horizon, the outline of a cliff). Birds are drawn by code, as ink silhouettes that flap their wings; clouds
