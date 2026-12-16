@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Correction : « Redessiner » un personnage ne lançait rien.** Le bouton retirait seulement l'image, en attendant un « Reprendre » que l'app n'affiche plus : aucun dessin, aucune animation de chargement. Il lance maintenant une tâche payante, confirmée avec son prix, qui redessine le personnage tout de suite (l'ancienne image va dans l'historique) ; l'étape suit la tâche et montre le dessin en cours. Les images des scènes qui le montrent se refont ensuite en relançant l'étape « Images » (le plan le dit, avec son coût).
+
 ## 0.8.5 — décembre 2026
 
 - **Correction : l'étape Vérification plantait avec « Streaming is required for operations that may take longer than 10 minutes ».** Sans streaming, le SDK d'Anthropic refuse tout appel dont la limite `llm.max_tokens` dépasse environ 21 000 tokens, quelle que soit la longueur réelle de la réponse. La vérification (recherche web) et les appels de texte simple n'étaient pas encore streamés : ils le sont maintenant, comme l'écriture du script depuis 0.8.0. Même réponse, même facturation.

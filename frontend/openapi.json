@@ -4259,6 +4259,18 @@
         "title": "RecipeOption",
         "type": "object"
       },
+      "RedrawCharacter": {
+        "description": "Redraw a character's reference image (paid: ``confirmed`` after the plan).",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "RedrawCharacter",
+        "type": "object"
+      },
       "RedrawRequest": {
         "properties": {
           "confirmed": {
@@ -9014,10 +9026,10 @@
         "summary": "Hook Revert"
       }
     },
-    "/api/runs/{run}/images/cast/{name}": {
-      "delete": {
-        "description": "Remove a character's reference image: redrawn at the next \"Reprendre\", with every shot showing it.",
-        "operationId": "redraw_character_api_runs__run__images_cast__name__delete",
+    "/api/runs/{run}/images/cast/{name}/redraw": {
+      "post": {
+        "description": "Redraw a character's reference image now: a task that draws it again (paid, confirmed).\n\nThe current image is set aside in the history first (never deleted), then ``resume --until cast`` draws\nthe missing reference, so the stage page follows the task and shows the drawing in progress. The key frames\nthat show the character are not redrawn by this task: the stage « Images » is then to be made again,\nwith its own confirmation (the stages are validated one by one).",
+        "operationId": "redraw_character_api_runs__run__images_cast__name__redraw_post",
         "parameters": [
           {
             "in": "path",
@@ -9036,24 +9048,24 @@
               "title": "Name",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "confirmed",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Confirmed",
-              "type": "boolean"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedrawCharacter"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Plan"
+                  "$ref": "#/components/schemas/JobView"
                 }
               }
             },

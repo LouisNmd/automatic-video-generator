@@ -760,7 +760,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run}/images/cast/{name}": {
+    "/api/runs/{run}/images/cast/{name}/redraw": {
         parameters: {
             query?: never;
             header?: never;
@@ -769,12 +769,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
         /**
          * Redraw Character
-         * @description Remove a character's reference image: redrawn at the next "Reprendre", with every shot showing it.
+         * @description Redraw a character's reference image now: a task that draws it again (paid, confirmed).
+         *
+         *     The current image is set aside in the history first (never deleted), then ``resume --until cast`` draws
+         *     the missing reference, so the stage page follows the task and shows the drawing in progress. The key frames
+         *     that show the character are not redrawn by this task: the stage « Images » is then to be made again,
+         *     with its own confirmation (the stages are validated one by one).
          */
-        delete: operations["redraw_character_api_runs__run__images_cast__name__delete"];
+        post: operations["redraw_character_api_runs__run__images_cast__name__redraw_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3809,6 +3814,17 @@ export interface components {
             /** Why Not */
             why_not?: string | null;
         };
+        /**
+         * RedrawCharacter
+         * @description Redraw a character's reference image (paid: ``confirmed`` after the plan).
+         */
+        RedrawCharacter: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
         /** RedrawRequest */
         RedrawRequest: {
             /**
@@ -6347,11 +6363,9 @@ export interface operations {
             };
         };
     };
-    redraw_character_api_runs__run__images_cast__name__delete: {
+    redraw_character_api_runs__run__images_cast__name__redraw_post: {
         parameters: {
-            query?: {
-                confirmed?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 run: string;
@@ -6359,7 +6373,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedrawCharacter"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6367,7 +6385,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

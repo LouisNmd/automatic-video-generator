@@ -293,6 +293,12 @@ class ReviewRequest(BaseModel):
     confirmed: bool = False
 
 
+class RedrawCharacter(BaseModel):
+    """Redraw a character's reference image (paid: ``confirmed`` after the plan)."""
+
+    confirmed: bool = False
+
+
 class MotionRequest(BaseModel):
     """Rewrites the motion of one scene with Claude. The result is a proposal: nothing is saved until the texts are."""
 
@@ -1744,32 +1750,49 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, str(e)) from e
         return _merge_settings({"clips.model": body.model})
 
-    @app.delete("/api/runs/{run}/images/cast/{name}", response_model=Plan)
-    def redraw_character(run: str, name: str, confirmed: bool = False) -> Response | Plan:
-        """Remove a character's reference image: redrawn at the next "Reprendre", with every shot showing it."""
+    @app.post("/api/runs/{run}/images/cast/{name}/redraw", response_model=JobView)
+    def redraw_character(run: str, name: str, body: RedrawCharacter) -> Response | JobView:
+        """Redraw a character's reference image now: a task that draws it again (paid, confirmed).
+
+        The current image is set aside in the history first (never deleted), then ``resume --until cast`` draws
+        the missing reference, so the stage page follows the task and shows the drawing in progress. The key frames
+        that show the character are not redrawn by this task: the stage « Images » is then to be made again,
+        with its own confirmation (the stages are validated one by one).
+        """
         run_dir = _editable(run)
         try:
             stem = editing.image_stem(run_dir, editing.read_script(run_dir), "cast", name)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
-        if not confirmed:
+        _busy(run, run_dir)
+        settings = _settings()
+        states = {view.stage: view for view in stage_states(run_dir, settings)}
+        for earlier in VALIDATABLE[: VALIDATABLE.index("cast")]:
+            if states[earlier].status not in ("validated", "skipped"):
+                raise HTTPException(409, f"Validez d'abord « {LABELS[earlier]} ».")
+        if not body.confirmed:
             return _needs_confirmation(_redraw_plan(run_dir, name))
         editing.delete_image(stem, run_dir / VISUALS_DIR)
-        return plan_run(run_dir, _settings(), "resume")
+        return _start(["resume", str(run_dir), "--until", "cast"], f"Redessiner {name}", run, run_dir)
 
     def _redraw_plan(run_dir: Path, name: str) -> Plan:
         from ..costs import estimate_images
 
         raw = editing.read_script(run_dir)
         shots = [
-            i
+            i + 1
             for i, scene in enumerate(raw.get("scenes") or [])
             if name in ((scene.get("shot") or {}).get("characters") or [])
         ]
         plan = Plan(action=f"redessiner {name}")
-        label = f"Personnage {name} et les images clés des scènes {', '.join(map(str, shots)) or 'aucune'}"
-        plan.add("visuals", label, estimate_images(_settings(), 1 + len(shots)), len(shots))
-        plan.notes.append("Les plans redessinés devront aussi être réanimés (clips).")
+        plan.add("visuals", f"Personnage {name}", estimate_images(_settings(), 1), 1)
+        if shots:
+            cost = estimate_images(_settings(), len(shots))
+            plan.notes.append(
+                f"Les images des scènes {', '.join(map(str, shots))} qui le montrent ne sont pas redessinées "
+                f"maintenant : relancez ensuite l'étape « Images » (environ {cost.usd_high:.2f} $ de plus), "
+                "puis réanimez leurs clips s'il y en a."
+            )
         return plan
 
     # ------------------------------------------------------------- keys and settings

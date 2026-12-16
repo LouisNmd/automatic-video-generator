@@ -1,4 +1,4 @@
-import { api, mediaUrl, type Plan } from "../../api/client";
+import { api, json, mediaUrl, type JobView } from "../../api/client";
 import { ImageDrop, LookEditor } from "../../components/Editors";
 import { ImageVersions } from "../../components/ImageVersions";
 import { withConfirmation } from "../../components/Confirm";
@@ -13,14 +13,15 @@ export function CastStage({ r }: { r: RunCtx }) {
   // Cast ids drawn right now (« scene » events of the step `visuals` carry the character id).
   const drawing = r.working("visuals") ? Object.entries(r.jobInfo?.scenes["visuals"] ?? {}).filter(([, status]) => status === "started").map(([id]) => id) : [];
 
+  // A paid task that draws the character again; the stage then follows it (loading shown on the character).
   const redraw = async (castId: string) => {
     r.setActionError(null);
     try {
-      const plan = await withConfirmation(r.ask, `Redessiner ${castId}`, (confirmed) =>
-        api<Plan>(`${r.base}/images/cast/${encodeURIComponent(castId)}?confirmed=${confirmed}`, { method: "DELETE" }),
+      const job = await withConfirmation(r.ask, `Redessiner ${castId}`, (confirmed) =>
+        api<JobView>(`${r.base}/images/cast/${encodeURIComponent(castId)}/redraw`, json("POST", { confirmed })),
       );
-      if (plan) {
-        r.setSaved({ check: { valid: true, problems: [], duration: null, error: null }, plan });
+      if (job) {
+        r.followJob(job);
         r.load();
       }
     } catch (e) {
