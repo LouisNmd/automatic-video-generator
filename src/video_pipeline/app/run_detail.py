@@ -28,7 +28,7 @@ from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_val
 from ..script_models import Script
 from ..timeline import Timeline
 from ..validation import StageState, stage_states
-from ..visuals import CAST_DIR, CREDITS, load_script, scene_image
+from ..visuals import CAST_DIR, CREDITS, history, load_script, scene_image
 from ..visuals import INDEX as VISUALS_INDEX
 from ..visuals.images import sha256
 from ..visuals.models import MANUAL
@@ -87,6 +87,27 @@ class ClipView(BaseModel):
     warning: str | None = None
 
 
+class ImageVersion(BaseModel):
+    """An image set aside when it was replaced (#238); going back to it is free."""
+
+    id: str
+    image: Media
+    #: ``generated``, ``composed`` or ``manuel`` (dropped by hand).
+    kind: str
+    date: str = ""
+    prompt: str | None = None
+
+
+def _versions(run_dir: Path, visuals_dir: Path, stem: Path) -> list[ImageVersion]:
+    """The versions of an image, newest first (empty for a run made before the history)."""
+    out: list[ImageVersion] = []
+    for v in history.versions(visuals_dir, stem):
+        shown = media(run_dir, visuals_dir / v.file)
+        if shown is not None:
+            out.append(ImageVersion(id=v.id, image=shown, kind=v.kind, date=v.date, prompt=v.prompt or None))
+    return out
+
+
 class SceneView(BaseModel):
     index: int
     text: str
@@ -98,6 +119,8 @@ class SceneView(BaseModel):
     image: Media | None = None
     #: "generated", "manual" (dropped by hand) or "missing".
     image_kind: str = "missing"
+    #: The images this one replaced, newest first (#238).
+    versions: list[ImageVersion] = Field(default_factory=list)
     prompt: str | None = None
     #: Prompts written by the user in the app; None = the generated prompt is used.
     image_prompt: str | None = None
@@ -136,6 +159,7 @@ class CastView(BaseModel):
     look: str = ""
     image: Media | None = None
     image_kind: str = "missing"
+    versions: list[ImageVersion] = Field(default_factory=list)
     prompt: str | None = None
 
 
@@ -492,6 +516,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
                 look=str(member.get("look") or ""),
                 image=media(run_dir, image),
                 image_kind=_kind(image, entry),
+                versions=_versions(run_dir, visuals_dir, visuals_dir / CAST_DIR / str(member["id"])),
                 prompt=entry.get("prompt") or None,
             )
         )
@@ -520,6 +545,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             emphasis=raw.get("emphasis") or None,
             image=media(run_dir, image),
             image_kind=_kind(image, entry),
+            versions=_versions(run_dir, visuals_dir, visuals_dir / f"scene_{i:02d}"),
             prompt=entry.get("prompt") or None,
             image_prompt=raw.get("image_prompt") or None,
             motion_prompt=raw.get("motion_prompt") or None,

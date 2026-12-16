@@ -1,5 +1,6 @@
 import { api, mediaUrl, type Plan } from "../../api/client";
 import { ImageDrop, LookEditor } from "../../components/Editors";
+import { ImageVersions } from "../../components/ImageVersions";
 import { withConfirmation } from "../../components/Confirm";
 import { ImageLoading } from "../../components/Loading";
 import { IMAGE_KINDS } from "./shared";
@@ -80,6 +81,18 @@ export function CastStage({ r }: { r: RunCtx }) {
               >
                 {null}
               </ImageDrop>
+              <ImageVersions
+                run={detail.id}
+                kind="cast"
+                name={c.id}
+                current={c.image}
+                versions={c.versions ?? []}
+                comparedFrom={null}
+                busy={r.busy}
+                onDone={r.load}
+                onDismiss={() => undefined}
+                onError={r.setActionError}
+              />
             </figcaption>
           </figure>
         ))}

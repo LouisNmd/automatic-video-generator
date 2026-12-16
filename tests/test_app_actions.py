@@ -397,3 +397,31 @@ def test_a_crashed_task_shows_its_whole_error_as_soon_as_it_is_failed(
         job = ctx.jobs.start(["crash"], "Reprendre")
         view = wait(ctx, job.id)
         assert view.status == "failed" and view.error is not None and "boom" in view.error.message
+
+
+def test_going_back_to_an_older_image_is_free_and_listed_in_the_run(
+    app: tuple[TestClient, AppContext, Path],
+) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    original = (run / "visuals" / "scene_01.jpg").read_bytes()  # dropped by hand in the fixture
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 20
+    assert http.put(f"/api/runs/{run.name}/images/scene/1", content=png).status_code == 200
+
+    detail = http.get(f"/api/runs/{run.name}").json()
+    versions = detail["scenes"][1]["versions"]
+    assert len(versions) == 1 and versions[0]["kind"] in ("generated", "manuel")
+    assert detail["scenes"][0]["versions"] == []  # nothing replaced there: no history, no error
+
+    back = http.post(f"/api/runs/{run.name}/images/scene/1/restore", json={"version": versions[0]["id"]})
+    assert back.status_code == 200 and back.json()["redrawn_scenes"] == []
+    assert (run / "visuals" / "scene_01.jpg").read_bytes() == original
+    after = http.get(f"/api/runs/{run.name}").json()["scenes"][1]["versions"]
+    assert len(after) == 1  # the image put aside by the return is the one dropped by hand
+    assert http.post(f"/api/runs/{run.name}/images/scene/1/restore", json={"version": "v9"}).status_code == 422
+
+    # A character: the shots that show it are named, nothing is paid.
+    assert http.put(f"/api/runs/{run.name}/images/cast/roi", content=png).status_code == 200
+    (version,) = http.get(f"/api/runs/{run.name}").json()["cast"][0]["versions"]
+    restored = http.post(f"/api/runs/{run.name}/images/cast/roi/restore", json={"version": version["id"]})
+    assert restored.status_code == 200 and restored.json()["redrawn_scenes"] == [0, 1, 2]

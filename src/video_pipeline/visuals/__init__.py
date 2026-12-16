@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from .. import costs, events
 from ..config import Settings, resource_path
 from ..script_models import Script
+from . import history
 from .ai_image import GeminiImageGenerator
 from .contact_sheet import CONTACT_SHEET, write_contact_sheet
 from .images import add_label, sha256
@@ -250,7 +251,7 @@ class KeyframeGenerator:
             events.scene("visuals", name, "started")
             stem = f"{folder}/{name}" if folder else f"scene_{int(name):02d}"
             with costs.scene(name if folder else int(name)):
-                final = self._draw(prompt, output_dir / f"{stem}.png", refs(name))
+                final = self._draw(prompt, output_dir / f"{stem}.png", refs(name), output_dir, entries.get(name))
             return ImageEntry(
                 key=key, file=final.relative_to(output_dir).as_posix(), sha256=sha256(final), prompt=prompt
             )
@@ -269,8 +270,18 @@ class KeyframeGenerator:
                 errors[name] = str(e)
         return errors
 
-    def _draw(self, prompt: str, target: Path, references: list[Path]) -> Path:
-        """Generate the image, then replace the previous one whatever its extension."""
+    def _draw(
+        self,
+        prompt: str,
+        target: Path,
+        references: list[Path],
+        visuals_dir: Path | None = None,
+        previous: ImageEntry | None = None,
+    ) -> Path:
+        """Generate the image, then set the previous one aside (never delete it, #238) and put the new one in place.
+
+        A failed generation raises before anything moves: the current image and the history stay as they were.
+        """
         new = self.ai.generate(prompt, target.with_name(target.stem + ".new.png"), references)
         label = self.settings.visuals.label
         if label:
@@ -278,6 +289,8 @@ class KeyframeGenerator:
             add_label(new, labelled, label, resource_path(self.settings.captions.fonts_dir))
             new.unlink()
             new = labelled
+        if visuals_dir is not None:
+            history.archive(visuals_dir, target.with_suffix(""), previous)
         for suffix in _IMAGE_SUFFIXES:
             target.with_suffix(suffix).unlink(missing_ok=True)
         new.replace(target)

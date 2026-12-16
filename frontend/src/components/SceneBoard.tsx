@@ -16,6 +16,7 @@ import { STEP_LABELS, formatUsd } from "../format";
 import { CAMERA_LABELS } from "../labels";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
+import { ImageVersions } from "./ImageVersions";
 import { ImageLoading } from "./Loading";
 import { PreviewPlayer } from "./PreviewPlayer";
 import { Engine2DPanel } from "./Engine2DPanel";
@@ -667,6 +668,8 @@ function ScenePanel({
   // The marks to check open large in place of the image (#233): the 2D panel renders them into this element.
   const [marksHost, setMarksHost] = useState<HTMLDivElement | null>(null);
   const [marksOpen, setMarksOpen] = useState(false);
+  // Number of versions when the person asked for a redraw (#238): one more means « old and new side by side ».
+  const [comparedFrom, setComparedFrom] = useState<number | null>(null);
   const [duration, setDuration] = useDraft(`${draftKey}:duration`, scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "");
   const fail = (e: unknown) => onError((e as Error).message);
   const redrawPrice = usePrice(`${base}/plan?action=regenerate&step=visuals&scenes=${i}`, version);
@@ -1002,15 +1005,28 @@ function ScenePanel({
                 <button
                   className="small"
                   disabled={busy}
-                  onClick={() =>
+                  onClick={() => {
+                    setComparedFrom((scene.versions ?? []).length);
                     void task(`Redessiner l'image de la scène ${number}`, (confirmed) =>
                       api<JobView>(`${base}/jobs`, json("POST", { action: "regenerate", step: "visuals", scenes: [i], confirmed })),
-                    )
-                  }
+                    );
+                  }}
                 >
                   Redessiner l'image{redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
                 </button>
               </div>
+              <ImageVersions
+                run={run}
+                kind="scene"
+                name={String(i)}
+                current={scene.image}
+                versions={scene.versions ?? []}
+                comparedFrom={comparedFrom}
+                busy={busy}
+                onDone={reload}
+                onDismiss={() => setComparedFrom(null)}
+                onError={onError}
+              />
               <details>
                 <summary className="small">Prompt de l'image</summary>
                 <label className="small">
