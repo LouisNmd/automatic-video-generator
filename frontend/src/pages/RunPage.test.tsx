@@ -68,6 +68,10 @@ const detail: RunDetail = {
     false_count: 1,
     doubtful_count: 0,
   },
+  quality: [
+    { stage: "keyframes", rule: "", message: "Images : refusé", level: "blocking", url: "" },
+    { stage: "voice", rule: "", message: "Voix de secours edge-tts : ElevenLabs n'a pas été utilisé.", level: "watch", url: "" },
+  ],
   checklist: [{ id: "voice", label: "voice.mp3 → naturel", file: "voice.mp3", detail: null }],
   clips_estimate: null,
   missing: ["Vidéo finale pas encore assemblée"],
@@ -118,8 +122,11 @@ beforeEach(() => {
 test("the run page shows every part of the run, with states and problems in sight", async () => {
   render(<RunPage id="20261208_roi" />);
   expect(await screen.findByRole("heading", { name: "Le roi 👑" })).toBeTruthy();
-  expect(screen.getByText(/Voix de secours edge-tts/)).toBeTruthy();
+  // A blocking item is written in the page; the others are one click away in the alerts button (#228).
   expect(screen.getByText("Images : refusé")).toBeTruthy();
+  expect(screen.queryByText(/Voix de secours edge-tts/)).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: /1 à regarder · 1 à corriger/ }));
+  expect(screen.getByText(/Voix de secours edge-tts/)).toBeTruthy();
   expect(screen.getByText("FAUX")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Archives" })).toBeTruthy();
   expect(screen.getAllByText(/Accroche/).length).toBeGreaterThan(0);

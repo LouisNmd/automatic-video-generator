@@ -1,4 +1,3 @@
-import { ReadingWarnings } from "./ReadingWarnings";
 import { VoicePlayer } from "./VoicePlayer";
 import type { RunCtx } from "./useRun";
 
@@ -9,7 +8,6 @@ export function VoiceStage({ r }: { r: RunCtx }) {
     <section className="card">
       <h3>Voix</h3>
       <VoicePlayer run={r.detail.id} detail={r.detail} seekRef={r.seek} />
-      <ReadingWarnings lines={r.detail.reading_warnings ?? []} />
     </section>
   );
 }

@@ -496,3 +496,81 @@ describe("le tableau reprend ce que faisait l'ancienne vue", () => {
     expect(calls.some((c) => c.path.endsWith("/jobs"))).toBe(false);
   });
 });
+
+describe("alertes de la page (#228)", () => {
+  const withQuality = (quality: Record<string, unknown>[], at = "voice", status: StageState["status"] = "to_validate") =>
+    make(stagesAt(at, status), boardScenes(), { quality } as Partial<RunDetail>);
+
+  it("une étape sans problème n'affiche plus aucun bloc « Qualité », ni bouton d'alertes", async () => {
+    current = withQuality([]);
+    fake();
+    show("voice");
+    await screen.findByRole("region", { name: "Actions de l'étape" });
+    expect(screen.queryByText("Qualité")).toBeNull();
+    expect(screen.queryByText(/Aucun avertissement/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /à regarder/ })).toBeNull();
+  });
+
+  it("depuis n'importe quelle étape, le bouton du haut compte les points, et un clic ouvre la bonne étape et la bonne scène", async () => {
+    current = withQuality(
+      [
+        { stage: "keyframes", rule: "R1", message: "l'ouverture est lente", scene: 1, level: "watch", url: "https://example.org/r" },
+        { stage: "script", rule: "R3", message: "la chute s'étire", level: "watch", url: "https://example.org/r" },
+      ],
+      "keyframes",
+    );
+    fake();
+    show("script");
+    // Not in the stage any more: the alerts are in the header only.
+    expect(screen.queryByText(/l'ouverture est lente/)).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: /2 à regarder/ }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Voir" })[0]);
+    // The board of scenes is shown, with the scene of the alert open (scene 2: index 1).
+    expect(await screen.findByRole("region", { name: "Tableau de scènes" })).toBeTruthy();
+    // The card of scene 2 is the one that was opened by the click (the others stay closed).
+    expect((await screen.findByRole("button", { name: /Scène 2 \/ 3/ })).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: /Scène 1 \/ 3/ }).getAttribute("aria-expanded")).toBe("false");
+    expect(window.location.hash).toContain("/keyframes");
+  });
+
+  it("une affirmation fausse reste écrite dans la page, sans ouvrir la liste, avec un accès à l'étape", async () => {
+    current = withQuality(
+      [{ stage: "factcheck", rule: "", message: "1 affirmation jugée fausse.", level: "blocking", url: "" }],
+      "factcheck",
+    );
+    fake();
+    show("script");
+    expect(await screen.findByText("1 affirmation jugée fausse.")).toBeTruthy();
+    expect(screen.getByText("À corriger ·")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir l'étape" }));
+    await waitFor(() => expect(window.location.hash).toContain("/factcheck"));
+  });
+
+  it("le même message n'apparaît pas deux fois dans la page", async () => {
+    current = withQuality(
+      [
+        { stage: "factcheck", rule: "", message: "1 affirmation jugée fausse.", level: "blocking", url: "" },
+        { stage: "voice", rule: "R7", message: "trop vite à lire", scene: 0, level: "watch", url: "https://example.org/r" },
+      ],
+      "voice",
+    );
+    fake();
+    show("voice");
+    await screen.findByText("1 affirmation jugée fausse.");
+    expect(screen.getAllByText("1 affirmation jugée fausse.")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: /1 à regarder · 1 à corriger/ }));
+    expect(screen.getAllByText("1 affirmation jugée fausse.")).toHaveLength(1); // the list holds the other kind only
+    expect(screen.getAllByText(/trop vite à lire/)).toHaveLength(1);
+  });
+
+  it("aucun avertissement ne désactive une validation", async () => {
+    current = withQuality(
+      [{ stage: "voice", rule: "R7", message: "trop vite à lire", scene: 0, level: "watch", url: "https://example.org/r" }],
+      "voice",
+    );
+    fake();
+    show("voice");
+    const region = await bar();
+    expect((region.getByRole("button", { name: "Valider et continuer" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

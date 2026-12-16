@@ -19,7 +19,7 @@ from .timeline import Timeline
 #: The page of the registry that every warning points to (GitHub renders the table; a row has no anchor).
 SOURCES_URL = "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
 
-_SCENE_PREFIX = re.compile(r"^\s*[Ss]cène \d+ ?: ?")
+_SCENE_PREFIX = re.compile(r"^\s*[Ss]cène \d+ ?[:,] ?")
 
 #: Review issue kinds → the rule they check. Everything about the hook is R2 (open question), what misleads is R11.
 _REVIEW_RULES: dict[str, str] = {
@@ -41,6 +41,9 @@ class QualityWarning:
     message: str
     #: Scene (0-based) it is about, when it is about one.
     scene: int | None = None
+    #: ``watch`` (« à regarder »: the checks of this module) or ``blocking`` (a failed step, a false claim: the page
+    #: also shows it in its stage, #228). Nothing here ever disables a validation.
+    level: str = "watch"
 
     def __post_init__(self) -> None:
         # The panel writes « Scène N » itself: a message with its own « scène N : » would say it twice (#224).
@@ -123,7 +126,7 @@ def collect(
     settings: Settings,
     script: Script | None,
     review_issues: list[Any],
-    reading_warnings: list[str],
+    reading_warnings: list[Any],
     hook_clip_warning: str | None,
     effect_warnings: list[str],
     music_warning: str | None,
@@ -132,8 +135,9 @@ def collect(
 ) -> list[QualityWarning]:
     """Every warning of the run, in the order of the stepper. A check without its data gives nothing.
 
-    ``review_issues``: items with ``scene``, ``kind``, ``kind_label``, ``explanation`` (the review of the script as a
-    viewer, #109/#100); an outdated review (a spoken text changed since) says nothing about the script as it is now.
+    ``reading_warnings``: ``ReadingSpeedIssue`` items (or bare messages). ``review_issues``: items with ``scene``,
+    ``kind``, ``kind_label``, ``explanation`` (the review of the script as a viewer, #109/#100); an outdated review
+    (a spoken text changed since) says nothing about the script as it is now.
     """
     found: list[QualityWarning] = []
     if script is not None:
@@ -142,7 +146,12 @@ def collect(
         for issue in review_issues:
             rule = _REVIEW_RULES.get(issue.kind, "R5")
             found.append(QualityWarning("script", rule, f"{issue.kind_label} : {issue.explanation}", issue.scene))
-    found += [QualityWarning("voice", "R7", message) for message in reading_warnings]
+    for item in reading_warnings:
+        # A reading-speed issue knows its scene (#228); a bare message (older callers) does not.
+        if isinstance(item, str):
+            found.append(QualityWarning("voice", "R7", item))
+        else:
+            found.append(QualityWarning("voice", "R7", item.message, item.scene))
     if script is not None and timeline is not None:
         found += staging_warnings(script, timeline)
     if timeline is not None:

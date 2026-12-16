@@ -797,11 +797,6 @@ function BoardCard({ run, scene, busy, models, assembly, open, total, onToggle, 
                   </label>
                 )}
               </div>
-              {(assembly?.warnings ?? []).map((w) => (
-                <p key={w} className="warn small">
-                  {w}
-                </p>
-              ))}
               <div className="actions">
                 <button className="small" disabled={busy} onClick={() => void preview()}>
                   Aperçu de la scène {number}
