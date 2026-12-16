@@ -14,7 +14,14 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.clips import ClipEntry, ClipGenerator
 from video_pipeline.config import Settings
 from video_pipeline.run_state import RunState, Validation
-from video_pipeline.scene_validation import costs_by_scene, reopen_part, scene_states, validate_part
+from video_pipeline.scene_validation import (
+    costs_by_scene,
+    next_scene_to_validate,
+    reopen_part,
+    scene_states,
+    validate_part,
+    validate_scene,
+)
 from video_pipeline.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
@@ -272,3 +279,131 @@ def test_cost_of_scenes_plus_the_rest_is_the_run_total(app: tuple[TestClient, Ap
     scenes = sum(s["cost_usd"] or 0 for s in detail["scenes"])
     assert detail["scenes"][1]["cost_by_step"] == {"visuals": 0.067}
     assert round(scenes + 0.01, 4) == detail["cost_usd"]
+
+
+# --- One gesture: a whole scene at once (#234) ---------------------------------------------------------------------
+
+
+def _none_animated(run: Path, count: int = 3) -> None:
+    ClipGenerator.set_selection(run / rs.CLIPS_DIR, [], count)
+
+
+def _statuses(run: Path, i: int) -> dict[str, str]:
+    return {part: view.status for part, view in scene_states(run, Settings())[i].items()}
+
+
+def test_a_2d_scene_is_validated_in_one_gesture_and_names_the_next_one(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    _none_animated(run)
+    states, following = validate_scene(run, Settings(), 0)
+    assert {part: view.status for part, view in states[0].items()} == {
+        "image": "validated",
+        "animation": "skipped",
+        "montage": "validated",
+    }
+    assert following == 1
+
+
+def test_a_scene_with_a_ready_clip_validates_its_three_parts(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    ClipGenerator.set_selection(run / rs.CLIPS_DIR, [1], 3)
+    _clip(run, 1)
+    states, _ = validate_scene(run, Settings(), 1)
+    assert {part: view.status for part, view in states[1].items()} == {
+        "image": "validated",
+        "animation": "validated",
+        "montage": "validated",
+    }
+
+
+def test_a_missing_clip_refuses_the_whole_scene_and_writes_nothing(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    ClipGenerator.set_selection(run / rs.CLIPS_DIR, [1], 3)  # chosen, but no clip
+    before = (run / rs.MANIFEST).read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="clip est choisi pour la scène 2"):
+        validate_scene(run, Settings(), 1)
+    assert (run / rs.MANIFEST).read_text(encoding="utf-8") == before
+    assert _statuses(run, 1)["image"] == "to_validate"
+
+
+def test_a_missing_image_refuses_the_scene(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    _none_animated(run)
+    for image in (run / rs.VISUALS_DIR).glob("scene_01.*"):
+        image.unlink()
+    with pytest.raises(ValueError, match="image de la scène 2 n'est pas encore faite"):
+        validate_scene(run, Settings(), 1)
+    assert RunState.load(run).scene_validations == {}
+
+
+def test_a_stale_scene_is_validated_again(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    _none_animated(run)
+    validate_scene(run, Settings(), 0)
+    (run / rs.VISUALS_DIR / "scene_00.png").write_bytes(b"another drawing")
+    assert _statuses(run, 0)["image"] == "stale"
+    validate_scene(run, Settings(), 0)
+    assert set(_statuses(run, 0).values()) == {"validated", "skipped"}
+
+
+def test_a_second_call_changes_nothing(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    _none_animated(run)
+    validate_scene(run, Settings(), 0)
+    once = RunState.load(run).scene_validations
+    validate_scene(run, Settings(), 0)
+    assert RunState.load(run).scene_validations == once
+
+
+def test_the_next_scene_is_the_one_after_then_the_first_left_then_none(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    _none_animated(run)
+    settings = Settings()
+    _, following = validate_scene(run, settings, 1)  # in the middle: the one after
+    assert following == 2
+    _, following = validate_scene(run, settings, 2)  # the last one, with a hole before: back to the first left
+    assert following == 0
+    states, following = validate_scene(run, settings, 0)  # everything done
+    assert following is None
+    assert next_scene_to_validate(states, 0) is None
+
+
+def test_the_last_scene_validated_unlocks_the_assembly_even_without_any_clip(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    (run / rs.FINAL).unlink()
+    settings = _no_factcheck()
+    _validated_upstream(run, settings)
+    _none_animated(run)
+    for i in range(3):
+        validate_scene(run, settings, i)
+    status = {v.stage: v.status for v in stage_states(run, settings)}
+    assert status["keyframes"] == "validated"
+    assert status["clips"] == "skipped"
+    assert status["assemble"] in ("ready", "to_validate")
+
+
+def test_the_route_validates_a_scene_and_names_the_next_one(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _ctx, workdir = app
+    run = _run(workdir)
+    base = f"/api/runs/{run.name}/scenes"
+    assert http.post(f"{base}/9/validate").status_code == 422
+    ok = http.post(f"{base}/0/validate")
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["next_scene"] == 1
+    assert body["scenes"][0]["image"]["status"] == "validated"
+    assert body["scenes"][0]["montage"]["status"] == "validated"
+    # the route is a gesture of its own: the one-part routes still exist
+    assert http.post(f"{base}/0/image/reopen").status_code == 200
+
+
+def test_the_route_refuses_a_scene_without_image_and_writes_nothing(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _ctx, workdir = app
+    run = _run(workdir)
+    for image in (run / rs.VISUALS_DIR).glob("scene_01.*"):
+        image.unlink()
+    refused = http.post(f"/api/runs/{run.name}/scenes/1/validate")
+    assert refused.status_code == 409
+    assert "image de la scène 2" in refused.json()["detail"]
+    assert RunState.load(run).scene_validations == {}
+    assert ClipGenerator.selection(run / rs.CLIPS_DIR) is None  # nothing written, not even the selection

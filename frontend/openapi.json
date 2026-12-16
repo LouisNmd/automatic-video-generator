@@ -5070,6 +5070,45 @@
         "title": "SceneStatesResult",
         "type": "object"
       },
+      "SceneValidated": {
+        "description": "The answer of the one-gesture validation of a scene: the states and the scene to open next.",
+        "properties": {
+          "next_scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Scene"
+          },
+          "scenes": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/ScenePartState"
+              },
+              "type": "object"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenes",
+          "stages"
+        ],
+        "title": "SceneValidated",
+        "type": "object"
+      },
       "SceneView": {
         "properties": {
           "animation_shown": {
@@ -5222,6 +5261,17 @@
               }
             ],
             "title": "Motion Prompt Default"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
           },
           "preview": {
             "anyOf": [
@@ -9746,6 +9796,55 @@
           }
         },
         "summary": "Preview Scene"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/validate": {
+      "post": {
+        "description": "Validate every part of one scene at once (free, all or nothing, one run lock).",
+        "operationId": "validate_scene_route_api_runs__run__scenes__index__validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneValidated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Scene Route"
       }
     },
     "/api/runs/{run}/scenes/{index}/{part}/reopen": {

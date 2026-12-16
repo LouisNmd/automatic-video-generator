@@ -224,6 +224,26 @@ export function useRun(id: string, stage?: string, scene?: number) {
     }
   };
 
+  /**
+   * Validates every part of a scene in one gesture (#234) and opens the scene the server names next. A second
+   * press while the first is running does nothing.
+   */
+  const validatingScene = useRef(false);
+  const validateScene = async (index: number) => {
+    if (validatingScene.current) return;
+    validatingScene.current = true;
+    setActionError(null);
+    try {
+      const result = await api<{ next_scene?: number | null }>(`${base}/scenes/${index}/validate`, json("POST", {}));
+      if (result.next_scene !== null && result.next_scene !== undefined) setSceneIndex(result.next_scene);
+      load();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      validatingScene.current = false;
+    }
+  };
+
   const onSaved = (result: ScriptSaved) => {
     setSaved(result);
     load();
@@ -253,7 +273,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     stages, current, currentState, nextStage, manualNext, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
     canValidate, canRun, shows, go, labelOf,
     scenesList,
-    runAction, runStage, reviewScript, rewriteForDuration, rewriteMotion, validateCurrent,
+    runAction, runStage, reviewScript, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
     onSaved, onFactcheckFixed, guardEdit,
   };
 }

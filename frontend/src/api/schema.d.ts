@@ -1132,6 +1132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Scene Route
+         * @description Validate every part of one scene at once (free, all or nothing, one run lock).
+         */
+        post: operations["validate_scene_route_api_runs__run__scenes__index__validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/{part}/reopen": {
         parameters: {
             query?: never;
@@ -3955,6 +3975,20 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["StageState"][];
         };
+        /**
+         * SceneValidated
+         * @description The answer of the one-gesture validation of a scene: the states and the scene to open next.
+         */
+        SceneValidated: {
+            /** Next Scene */
+            next_scene?: number | null;
+            /** Scenes */
+            scenes: {
+                [key: string]: components["schemas"]["ScenePartState"];
+            }[];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+        };
         /** SceneView */
         SceneView: {
             /**
@@ -3997,6 +4031,8 @@ export interface components {
             motion_prompt?: string | null;
             /** Motion Prompt Default */
             motion_prompt_default?: string | null;
+            /** Next After */
+            next_after?: number | null;
             preview?: components["schemas"]["Media"] | null;
             /** Prompt */
             prompt?: string | null;
@@ -6696,6 +6732,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_scene_route_api_runs__run__scenes__index__validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneValidated"];
                 };
             };
             /** @description Validation Error */
