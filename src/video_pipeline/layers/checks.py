@@ -43,6 +43,8 @@ WALKER_ASPECT = 1.4
 WIDE_BUST = 0.85
 #: A changed zone smaller than this share of the picture is « empty », bigger than the per-kind maximum is « huge ».
 MIN_CHANGED = 2e-4
+#: The object of a decor pair is put down by the hand: the centre of the change must be at least this low (#267).
+MIN_OBJECT_Y = 0.40
 MAX_CHANGED: dict[str, float] = {"face_closed": 0.06, "hand_open": 0.30, "decor_object": 0.08}
 #: Share of the picture that may differ outside the changed zone.
 MAX_OUTSIDE = 0.05  # share of the changed pixels that may lie outside the main changes
@@ -340,6 +342,20 @@ def inspect_pair(kind: LayerKind, first: Image, second: Image) -> Inspection:
                 "Same position, same size, same outlines, same colours, same background, except the requested change.",
             )
         )
+    if kind == "decor_object" and kept.any():
+        rows = np.where(kept.any(axis=1))[0]
+        centre = (rows[0] + rows[-1]) / 2 / first.shape[0]
+        measures["centre_zone_y"] = round(float(centre), 4)
+        if centre < MIN_OBJECT_Y:
+            refusals.append(
+                Refusal(
+                    "haut",
+                    "l'objet est dessiné trop haut (au mur ou dans le ciel) : "
+                    "il doit être posé sur une table ou au sol",
+                    "Put the object on a table or on the ground, in the lower part of the picture, clearly visible; "
+                    "not on a wall, a shelf high up or in a picture.",
+                )
+            )
     if kind == "hand_open":
         hand = matte_of(second)
         area = int(alpha_mask(hand).sum())

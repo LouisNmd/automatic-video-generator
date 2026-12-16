@@ -52,6 +52,9 @@ ROW_BOTTOM = {"far": 0.69, "near": 1.10}
 ROW_COUNT = {"far": 7, "near": 4}
 #: The gesture: the hand comes in this long before the trigger word and leaves this long after it (seconds).
 GESTURE_IN, GESTURE_OUT, DROP = 1.4, 0.9, 0.35
+#: The object is put down on a surface: the centre of what changes in the decor must be at least this low in it
+#: (a share of its height). Higher, it is on a wall or in the sky, and the object would fly up there (#267).
+MIN_SPOT_Y = 0.40
 #: First scene: share of the arrival or of the hand's way already done on the first frame, agitation of the crowd
 #: from the first frame, how long the closed eyes of the opening stay closed and how long they take to open (s),
 #: where the walker stands on the first frame (share of the width) and how much stronger the breathing is.
@@ -98,6 +101,24 @@ class SceneInputs:
 
 
 # ---------------------------------------------------------------------------------------------------- the decor
+
+
+def attached_to_top(layer: Image) -> Image:
+    """Keep only what is joined to the top edge (a hand comes from the top by its sleeve); else the biggest part.
+
+    The parts are read on the solid pixels (the faint edge of the matte joins everything); the soft edge around the
+    kept parts stays.
+    """
+    count, labels, stats, _ = cv2.connectedComponentsWithStats((layer[..., 3] > 128).astype(np.uint8))
+    if count <= 2:
+        return layer
+    top = {int(v) for v in np.unique(labels[0]) if v}
+    keep = top or {1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))}
+    kept = np.isin(labels, list(keep)).astype(np.uint8)
+    near = cv2.dilate(kept, np.ones((7, 7), np.uint8)) > 0
+    out = layer.copy()
+    out[~near] = 0
+    return out
 
 
 def _decor_canvas(decor: Image, framing: str) -> Image:
@@ -425,7 +446,9 @@ def gesture(inputs: SceneInputs) -> Frame:
         raise RenderRefused(
             "L'objet tenu dans la main n'a pas été repéré : placez les repères à la main (écran Calques)."
         )
-    layer_held, layer_open = matte_of(held), matte_of(opened)
+    # The open hand often keeps a copy of the object it let go, detached below it: only the hand is kept, or that
+    # copy would move with the hand while the decor's object falls elsewhere (#267).
+    layer_held, layer_open = matte_of(held), attached_to_top(matte_of(opened))
     hand_alpha = alpha_mask(layer_held)
     h, w = held.shape[:2]
     thumb = thumb_mask(held, opened)
@@ -435,6 +458,12 @@ def gesture(inputs: SceneInputs) -> Frame:
     if not target.any():
         raise RenderRefused("L'objet du décor n'a pas été repéré : refaites le dessin du décor avec l'objet.")
     tx0, ty0, tx1, ty1 = bbox(target)
+    if (ty0 + ty1) / 2 < MIN_SPOT_Y * placed.shape[0]:
+        raise RenderRefused(
+            "L'objet du décor est dessiné trop haut (au mur ou dans le ciel) : la main ne peut pas l'y poser et il "
+            "s'envolerait. Redessinez « décor avec l'objet » (l'objet posé sur une table ou au sol), ou choisissez "
+            "un autre plan."
+        )
     sprite = np.zeros((ty1 - ty0, tx1 - tx0, 4), np.uint8)
     sub = target[ty0:ty1, tx0:tx1]
     sprite[..., :3] = placed[ty0:ty1, tx0:tx1]
