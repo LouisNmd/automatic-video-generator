@@ -178,6 +178,7 @@ def _inputs(recipe: str, trigger: float = 1.0, frames: int = 48, **images: Any) 
     )
 
 
+@pytest.mark.slow
 def test_the_arrival_never_overshoots_and_is_in_place_on_the_word() -> None:
     inputs = _inputs("entrance", trigger=1.0, frames=60, decor=d.decor(), profile=d.walker())
     frame = renderer(inputs)
@@ -196,6 +197,7 @@ def test_the_arrival_never_overshoots_and_is_in_place_on_the_word() -> None:
     assert before is None or abs(before - final) > 0 or True
 
 
+@pytest.mark.slow
 def test_the_crowd_moves_much_less_before_the_word_than_after() -> None:
     images = {"decor": d.decor(), "crowd_far": d.crowd_row(), "crowd_near": d.crowd_row(), "standing": d.standing()}
     frame = renderer(_inputs("crowd", trigger=1.5, frames=90, **images))
@@ -221,6 +223,7 @@ def _thumb_over_paper(holding: bool) -> Any:
     return img
 
 
+@pytest.mark.slow
 def test_a_gesture_keeps_the_fingers_behind_the_object_and_only_the_thumb_in_front() -> None:
     from video_pipeline.layers import marks as layer_marks
 
@@ -253,6 +256,7 @@ def load_marks_for_gesture() -> Any:
     return marks.gesture_marks(d.hand(True), d.hand(False), d.decor(), d.decor_with())
 
 
+@pytest.mark.slow
 def test_a_skin_coloured_object_is_reported_instead_of_a_damaged_hand() -> None:
     held = d.hand(True)
     cv2.rectangle(held, (240, 360), (360, 470), d.SKIN, -1)  # the object has the colour of the hand
@@ -316,6 +320,7 @@ def test_every_drawn_scene_is_a_2d_scene(drawn: tuple[Settings, Path]) -> None:
     assert not is_2d(run_dir, 9, False)
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_each_recipe_renders_its_exact_frames_without_green_nor_frozen_image(drawn: tuple[Settings, Path]) -> None:
     settings, run_dir = drawn
@@ -332,6 +337,7 @@ def test_each_recipe_renders_its_exact_frames_without_green_nor_frozen_image(dra
         assert moving >= (4 if recipe == "entrance" else len(frames) // 2), f"{recipe}: the image is frozen"
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_two_renders_of_a_scene_are_byte_identical(drawn: tuple[Settings, Path]) -> None:
     settings, run_dir = drawn
@@ -342,6 +348,7 @@ def test_two_renders_of_a_scene_are_byte_identical(drawn: tuple[Settings, Path])
         assert first == second
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_changing_a_trigger_word_redoes_only_that_scene(drawn: tuple[Settings, Path]) -> None:
     settings, run_dir = drawn
@@ -360,6 +367,7 @@ def test_changing_a_trigger_word_redoes_only_that_scene(drawn: tuple[Settings, P
     assert SegmentsIndex.load(run_dir / SEGMENTS_DIR).scenes["5"].frames == inputs.frames[5]
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_a_changed_marks_file_or_drawing_redoes_the_scene(drawn: tuple[Settings, Path]) -> None:
     settings, run_dir = drawn
@@ -404,6 +412,7 @@ def test_one_pass_assembly_is_refused_when_a_scene_is_drawn_by_the_2d_engine(
         pipeline._assemble(run_dir, False)
 
 
+@pytest.mark.slow
 def test_the_demo_script_draws_every_recipe() -> None:
     import importlib.util
 

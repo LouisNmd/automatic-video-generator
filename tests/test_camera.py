@@ -148,11 +148,12 @@ def test_the_scene_without_ken_burns_gets_only_the_framing_and_the_push() -> Non
 # ------------------------------------------------------------------ real renders
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_cuts_and_the_duration_do_not_move_with_the_new_camera(tmp_path: Path) -> None:
     durations = [1.0, 1.2, 1.1, 1.3, 1.0]
     images = [
-        make_color_image(tmp_path / f"s{i}.png", c, "1080x1920")
+        make_color_image(tmp_path / f"s{i}.png", c, "270x480")
         for i, c in enumerate(["red", "blue", "green", "yellow", "magenta"])
     ]
     voice = make_tone(tmp_path / "v.mp3", sum(durations))
@@ -162,6 +163,7 @@ def test_the_cuts_and_the_duration_do_not_move_with_the_new_camera(tmp_path: Pat
     for effects_on in (False, True):
         settings = Settings()
         settings.assembler.fps = 30
+        settings.assembler.resolution = "270x480"  # same 9:16 ratio (#214)
         settings.assembler.punch_in.enabled = effects_on
         settings.assembler.impact.enabled = effects_on
         effects = (

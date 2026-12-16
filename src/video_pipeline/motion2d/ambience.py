@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+from typing import Any
 
 import cv2
 import numpy as np
@@ -64,14 +65,23 @@ def _contrast(gray: NDArray[np.float32], zone: NDArray[np.bool_], area: int) -> 
     reach = int(0.5 * math.sqrt(area) + 15)
     a, b = max(0, int(ys.min()) - reach - 1), int(ys.max()) + reach + 2
     c, d = max(0, int(xs.min()) - reach - 1), int(xs.max()) + reach + 2
-    inner = zone[a:b, c:d].astype(np.uint8)
+    crop: Any = gray[a:b, c:d]
+    inner: Any = zone[a:b, c:d].astype(np.uint8)
+    # A sky is huge and its ring wider still: measure at a reduced size (about 20 px of reach), the mean of a
+    # ring does not need every pixel and the full-size dilation took seconds.
+    shrink = max(1, reach // 20)
+    if shrink > 1:
+        small = (max(1, inner.shape[1] // shrink), max(1, inner.shape[0] // shrink))
+        crop = cv2.resize(crop, small, interpolation=cv2.INTER_AREA)
+        inner = cv2.resize(inner, small, interpolation=cv2.INTER_NEAREST)
+        reach = max(1, reach // shrink)
     size = 2 * reach + 1
     grown = cv2.dilate(inner, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))).astype(bool)
-    ring = grown & ~inner.astype(bool)
-    crop = gray[a:b, c:d]
-    if not ring.any():
+    mask = inner.astype(bool)
+    ring = grown & ~mask
+    if not ring.any() or not mask.any():
         return 255.0
-    return float(crop[inner.astype(bool)].mean() - crop[ring].mean())
+    return float(crop[mask].mean() - crop[ring].mean())
 
 
 TWO_PI = 2 * math.pi

@@ -191,6 +191,7 @@ def _frame_white(video: Path, seconds: float) -> int:
     return sum(1 for i in range(0, len(raw), 3) if min(raw[i : i + 3]) > 200)
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_first_half_second_shows_the_sentence_and_the_length_and_cuts_do_not_change(tmp_path: Path) -> None:
     image = make_color_image(tmp_path / "blue.png", "blue", size="1080x1920")

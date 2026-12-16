@@ -305,6 +305,7 @@ def test_preparing_cuts_fades_converts_levels_and_writes_the_notes(tmp_path: Pat
 # ------------------------------------------------------------------ a real render
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_the_demo_renders_with_variants_and_the_duration_is_unchanged(tmp_path: Path) -> None:
     from video_pipeline.utils import probe_duration
@@ -313,7 +314,8 @@ def test_the_demo_renders_with_variants_and_the_duration_is_unchanged(tmp_path: 
 
     settings = Settings()
     settings.assembler.fps = 30
-    images = [make_color_image(tmp_path / f"s{i}.png", "red", "1080x1920") for i in range(len(DURATIONS))]
+    settings.assembler.resolution = "270x480"  # same 9:16 ratio (#214)
+    images = [make_color_image(tmp_path / f"s{i}.png", "red", "270x480") for i in range(len(DURATIONS))]
     voice = make_tone(tmp_path / "v.mp3", sum(DURATIONS))
     ass = tmp_path / "c.ass"
     ass.write_text("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n", encoding="utf-8")

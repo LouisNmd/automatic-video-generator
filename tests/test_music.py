@@ -208,6 +208,7 @@ def test_the_music_has_fades_a_start_and_loops(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ the pipeline
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_music_never_changes_the_duration(tmp_path: Path) -> None:
     image = make_color_image(tmp_path / "a.png", "red")
@@ -224,6 +225,7 @@ def test_music_never_changes_the_duration(tmp_path: Path) -> None:
     assert probe_duration(with_music) == pytest.approx(probe_duration(plain), abs=0.1)
 
 
+@pytest.mark.slow
 def test_the_choice_is_part_of_the_montage_stage(pipe: tuple[Pipeline, dict[str, list]], shipped: Path) -> None:  # noqa: F811
     from video_pipeline.validation import _edit_choices
 
@@ -266,6 +268,7 @@ def test_the_credit_line_goes_in_credits_and_caption_only_when_asked(
     assert post.caption.endswith("Musique : Titre brume – Artiste (CC0)") and "Images :" not in post.caption
 
 
+@pytest.mark.slow
 def test_the_cli_choice_is_saved_before_assembling(pipe: tuple[Pipeline, dict[str, list]], shipped: Path) -> None:  # noqa: F811
     pipeline, _ = pipe
     run_dir = pipeline.generate_assets("sujet")
@@ -371,6 +374,7 @@ def test_the_settings_form_labels_the_new_settings(app: tuple[TestClient, AppCon
 # ------------------------------------------------------------------ the preparation script
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_prepare_music_builds_catalogue_and_licences_from_verified_tracks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -404,6 +408,7 @@ def test_prepare_music_builds_catalogue_and_licences_from_verified_tracks(
     assert "https://x.test/ok" in (folder / "LICENSES.md").read_text(encoding="utf-8")
 
 
+@pytest.mark.slow
 @requires_ffmpeg
 def test_prepare_music_needs_the_no_vocals_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import importlib.util

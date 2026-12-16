@@ -73,7 +73,10 @@ def test_suggestions_are_a_task_with_a_result(app: tuple[TestClient, AppContext,
     assert wait(ctx, job["id"]).result == {"themes": [{"title": "Le roi", "hook": "h", "angle": "a"}]}
 
 
-def test_a_double_click_never_starts_two_paid_tasks(app: tuple[TestClient, AppContext, Path]) -> None:
+def test_a_double_click_never_starts_two_paid_tasks(
+    app: tuple[TestClient, AppContext, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_WORKER_SLOW", "1")  # the first task must still be running at the second click
     http, ctx, workdir = app
     run = full_run(workdir / "output")
     http.put("/api/settings", json={"values": {"use_elevenlabs": False, "factcheck": {"enabled": False}}})
@@ -91,6 +94,18 @@ def test_a_double_click_never_starts_two_paid_tasks(app: tuple[TestClient, AppCo
     stopped = http.post(f"/api/jobs/{first.json()['id']}/stop").json()
     assert stopped["status"] == "stopped"
     assert http.get("/api/jobs", params={"run": run.name}).json()[0]["status"] == "stopped"
+
+
+def test_stopping_a_task_always_answers_stopped_even_under_load(
+    app: tuple[TestClient, AppContext, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The answer of a stop never says « running » (the reading thread is awaited), 20 times in a row (#214)."""
+    _, ctx, _ = app
+    monkeypatch.setenv("FAKE_WORKER_SLOW", "1")
+    for _ in range(20):
+        job = ctx.jobs.start(["resume", "x"], "Reprendre")
+        assert ctx.jobs.stop(job.id, grace=5).status == "stopped"
+        assert job.ended_at is not None
 
 
 def test_a_run_locked_by_another_command_is_refused(app: tuple[TestClient, AppContext, Path]) -> None:
@@ -300,7 +315,7 @@ def test_the_chosen_model_reaches_the_worker_and_the_default_can_change(
         f"/api/runs/{run.name}/jobs", json={"action": "animate", "model": "wan-3.0", "confirmed": True}
     ).json()
     assert job["command"][-2:] == ["--model", "wan-3.0"]
-    wait(ctx, job["id"])
+    assert wait(ctx, job["id"]).status == "done"
 
     assert http.put("/api/clips/default-model", json={"model": "nope"}).status_code == 422
     saved = http.put("/api/clips/default-model", json={"model": "wan-3.0"})
@@ -371,3 +386,14 @@ def test_rewriting_a_motion_is_confirmed_and_only_proposes(app: tuple[TestClient
 
     assert http.post(url, json={"confirmed": True, "hint": "x" * 301}).status_code == 422
     assert http.post(f"/api/runs/{run.name}/scenes/99/motion", json={"confirmed": True}).status_code == 422
+
+
+def test_a_crashed_task_shows_its_whole_error_as_soon_as_it_is_failed(
+    app: tuple[TestClient, AppContext, Path],
+) -> None:
+    """« failed » is never visible before its error and the end of stderr (#214: seen under load)."""
+    _, ctx, _ = app
+    for _ in range(30):
+        job = ctx.jobs.start(["crash"], "Reprendre")
+        view = wait(ctx, job.id)
+        assert view.status == "failed" and view.error is not None and "boom" in view.error.message

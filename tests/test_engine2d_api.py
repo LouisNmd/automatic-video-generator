@@ -48,6 +48,7 @@ def _url(run: Path, index: int) -> str:
     return f"/api/runs/{run.name}/scenes/{index}/engine2d"
 
 
+@pytest.mark.slow
 def test_the_panel_shows_the_plan_with_its_reason_the_words_and_the_drawings(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -84,6 +85,7 @@ def test_an_old_script_without_a_description_keeps_the_old_screen(
     assert http.get(_url(run, 99)).status_code == 422
 
 
+@pytest.mark.slow
 def test_the_trigger_word_is_free_stored_outside_the_script_and_asks_for_no_drawing(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -106,6 +108,7 @@ def test_the_trigger_word_is_free_stored_outside_the_script_and_asks_for_no_draw
     assert not ctx.jobs.running()
 
 
+@pytest.mark.slow
 def test_a_plan_type_that_needs_drawings_is_announced_with_its_cost_and_paid_only_once_confirmed(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -126,6 +129,7 @@ def test_a_plan_type_that_needs_drawings_is_announced_with_its_cost_and_paid_onl
         ctx.jobs.stop(job.id, grace=1)
 
 
+@pytest.mark.slow
 def test_a_plan_type_with_all_its_drawings_is_free_and_automatic_can_come_back(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -144,6 +148,7 @@ def test_a_plan_type_with_all_its_drawings_is_free_and_automatic_can_come_back(
         ctx.jobs.stop(job.id, grace=1)
 
 
+@pytest.mark.slow
 def test_the_mode_never_deletes_a_clip_and_never_starts_one(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -168,6 +173,7 @@ def test_the_mode_never_deletes_a_clip_and_never_starts_one(
     assert (clips / "scene_03.mp4").exists()
 
 
+@pytest.mark.slow
 def test_a_mark_outside_the_drawing_is_refused_and_a_hand_placed_mark_is_kept(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -202,6 +208,7 @@ def test_a_mark_outside_the_drawing_is_refused_and_a_hand_placed_mark_is_kept(
     assert fresh is not None and fresh.points["eye_left"].source == "computed"
 
 
+@pytest.mark.slow
 def test_a_mark_under_the_threshold_is_listed_to_check_with_its_french_name(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -218,6 +225,7 @@ def test_a_mark_under_the_threshold_is_listed_to_check_with_its_french_name(
     assert ["face:edward", "neck", "la base du cou"] in view["to_check"] and view["threshold"] == 0.4
 
 
+@pytest.mark.slow
 def test_redrawing_a_shared_drawing_warns_and_a_pair_is_redrawn_together(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -251,6 +259,7 @@ def test_missing_drawings_are_drawn_only_once_the_plan_is_confirmed(
         ctx.jobs.stop(job.id, grace=1)
 
 
+@pytest.mark.slow
 def test_a_dropped_image_replaces_a_drawing_and_is_marked_as_the_users(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -270,6 +279,7 @@ def test_a_dropped_image_replaces_a_drawing_and_is_marked_as_the_users(
     assert np.asarray(png).size
 
 
+@pytest.mark.slow
 def test_the_choice_changes_only_the_image_state_of_its_scene(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -335,6 +345,7 @@ def test_the_view_says_when_the_drawings_of_the_scene_are_not_made_and_what_they
     assert undrawn["missing_drawings"] > 0 and undrawn["draw_usd"] > 0
 
 
+@pytest.mark.slow
 def test_the_view_says_when_the_scene_is_drawn(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -368,6 +379,7 @@ def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
     assert not rendered
 
 
+@pytest.mark.slow
 def test_a_drawn_2d_scene_is_not_refused(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -404,6 +416,7 @@ def test_the_montage_warns_about_2d_scenes_without_drawings_without_blocking(
     ]
 
 
+@pytest.mark.slow
 def test_the_montage_has_no_such_warning_once_drawn(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -454,6 +467,7 @@ def test_a_shared_decor_is_counted_once(app: tuple[TestClient, AppContext, Path]
     assert summary["drawings"] == len(planned.new) == len(set(planned.new)), "the decor of 3 scenes: one drawing"
 
 
+@pytest.mark.slow
 def test_nothing_is_left_to_draw_after_a_full_drawing(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
@@ -511,6 +525,7 @@ def test_a_character_without_reference_is_named_in_the_confirmation(
     assert any("edward" in n for n in refused.json()["plan"]["notes"])
 
 
+@pytest.mark.slow
 def test_a_drawing_refused_twice_is_not_asked_again_by_the_button_and_is_named(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -526,6 +541,7 @@ def test_a_drawing_refused_twice_is_not_asked_again_by_the_button_and_is_named(
     assert any("refusé deux fois" in n for n in summary["notes"])
 
 
+@pytest.mark.slow
 def test_a_validated_image_is_announced_as_to_revalidate(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -564,6 +580,7 @@ def _dropped_run(workdir: Path) -> Path:
     return run
 
 
+@pytest.mark.slow
 def test_a_scene_with_an_image_dropped_by_hand_says_so_and_still_animates(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
@@ -577,6 +594,7 @@ def test_a_scene_with_an_image_dropped_by_hand_says_so_and_still_animates(
     assert not is_2d(run, 3, False), "« Image fixe » shows the dropped image"
 
 
+@pytest.mark.slow
 def test_using_the_composed_image_needs_a_confirmation_and_moves_the_file_aside(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:

@@ -30,6 +30,7 @@ def _movement(frame: Any, first: int = 0, last: int = 6) -> float:
     return float(np.mean([_gap(frame(i + 1), frame(i)) for i in range(first, last)]))
 
 
+@pytest.mark.slow
 def test_the_arrival_is_already_in_view_and_moving_on_the_first_frame() -> None:
     images = {"decor": d.decor(), "profile": d.walker()}
     plain = renderer(_inputs("entrance", False, **images))
@@ -41,6 +42,7 @@ def test_the_arrival_is_already_in_view_and_moving_on_the_first_frame() -> None:
     assert _gap(on_word, renderer(_inputs("entrance", False, **images))(36)) < 1.5, "still in place on the word"
 
 
+@pytest.mark.slow
 def test_the_walker_is_already_in_the_frame_and_walking_from_the_first_frame() -> None:
     images = {"decor": d.decor(), "walker": d.walker()}
     plain = renderer(_inputs("crossing", False, **images))
@@ -49,6 +51,7 @@ def test_the_walker_is_already_in_the_frame_and_walking_from_the_first_frame() -
     assert _movement(opening, 0, 8) > 0.3
 
 
+@pytest.mark.slow
 def test_the_crowd_is_clearly_agitated_from_the_start() -> None:
     images = {"decor": d.decor(), "crowd_far": d.crowd_row(), "crowd_near": d.crowd_row(), "standing": d.standing()}
     plain = renderer(_inputs("crowd", False, trigger=2.0, frames=90, **images))
@@ -56,6 +59,7 @@ def test_the_crowd_is_clearly_agitated_from_the_start() -> None:
     assert _movement(opening, 0, 20) > 1.5 * _movement(plain, 0, 20)
 
 
+@pytest.mark.slow
 def test_a_standing_character_breathes_more_visibly_from_the_start() -> None:
     images = {"decor": d.decor(), "standing": d.standing()}
     plain = renderer(_inputs("presence", False, **images))
@@ -76,6 +80,7 @@ def test_the_eyes_open_at_once_and_the_head_does_not_turn() -> None:
     assert white(frame(12)) > 500
 
 
+@pytest.mark.slow
 def test_the_hand_is_already_moving_on_the_first_frame_and_lets_go_on_the_word() -> None:
     held, opened = d.hand(True), d.hand(False)
     marks = layer_marks.gesture_marks(held, opened, d.decor(), d.decor_with())
@@ -96,6 +101,7 @@ def test_the_hand_is_already_moving_on_the_first_frame_and_lets_go_on_the_word()
     assert _gap(opening(release), plain(release)) < 0.5, "the object lands on the same frame as before"
 
 
+@pytest.mark.slow
 def test_the_living_set_moves_from_the_first_frame() -> None:
     inputs = _inputs("living_set", True, decor=d.decor())
     inputs.decor_text = "a snowy village street with roofs"
