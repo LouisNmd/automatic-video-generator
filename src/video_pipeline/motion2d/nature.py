@@ -1,4 +1,4 @@
-"""The living sea (#271): waves that slide and glints that twinkle on the water of a decor.
+"""The living sea (#273): waves that slide and glints that twinkle on the water of a decor.
 
 A decor drawn by Gemini is one flat picture: before this module a sea, a lake or a river stayed frozen for the whole
 scene, while only snow, smoke, dust and lit windows moved. The water is found **in the picture** (never by a model:

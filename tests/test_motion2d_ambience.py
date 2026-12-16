@@ -94,7 +94,7 @@ def test_a_synthetic_sunset_has_no_flickering_zone() -> None:
     cv2.circle(img, (600, 1500), 70, _hsv(12, 145, 104), -1)
     core, halo = warm(img)
     assert core.max() == 0 and halo.max() == 0
-    # No water word: a decor that names the sea now has moving water (#271), which is not what this test looks at.
+    # No water word: a decor that names the sea now has moving water (#273), which is not what this test looks at.
     assert _all_equal(_frames(img, "a sunset over the hills"))
 
 

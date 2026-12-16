@@ -174,7 +174,7 @@ class Decor:
         return bool(self.glow.box is not None or self.snow or self.chimneys or self.dust is not None or self.water)
 
     def _water(self, words: str) -> Water | None:
-        """The sea, lake or river of the picture, when the description names water and the picture shows it (#271)."""
+        """The sea, lake or river of the picture, when the description names water and the picture shows it (#273)."""
         if not has_water(words):
             return None
         mask = water_mask(self.base)
