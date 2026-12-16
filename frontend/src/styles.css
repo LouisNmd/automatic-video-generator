@@ -414,3 +414,17 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 }
 .hook-skeletons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .skeleton-card { display: grid; gap: 0.5rem; min-height: 5rem; align-content: center; }
+
+/* « Assemblage » (#230): the video on the left, the settings on the right; the strip of scenes below. */
+.assemble-grid { display: flex; gap: 1.5rem; align-items: flex-start; }
+.assemble-video { flex: none; }
+.assemble-video .final { width: auto; height: min(62vh, 480px); aspect-ratio: 9 / 16; display: block; }
+.assemble-settings { flex: 1; min-width: 0; }
+.assemble-settings h3, .assemble-video h3 { margin-top: 0; }
+.effects-summary { list-style: none; padding: 0; margin: 0.4rem 0; }
+.effects-summary li { margin: 0.2rem 0; }
+.scene-strip { margin-top: 1rem; }
+.scene-strip ul { list-style: none; display: flex; gap: 0.5rem; padding: 0 0 0.4rem; margin: 0; overflow-x: auto; }
+.scene-strip .thumb { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.2rem; background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
+.scene-strip .thumb img, .scene-strip .thumb-empty { width: 54px; height: 96px; object-fit: cover; border-radius: 4px; background: var(--line); display: block; }
+@media (max-width: 760px) { .assemble-grid { flex-direction: column; } }

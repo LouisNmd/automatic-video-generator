@@ -17,7 +17,6 @@ import { CAMERA_LABELS } from "../labels";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
 import { ImageLoading } from "./Loading";
-import { AssemblyEffects } from "./AssemblyEffects";
 import { Engine2DPanel } from "./Engine2DPanel";
 
 export const PARTS = ["image", "animation", "montage"] as const;
@@ -373,10 +372,6 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
       </div>
 
       <div className="board-bar card">
-        <details>
-          <summary>Réglages globaux du montage (musique, sons, titre)</summary>
-          <AssemblyEffects run={run} scenes={scenes} disabled={busy} notMade={!detail.final} />
-        </details>
         {waiting.length ? (
           <p className="small">
             Scènes à valider :{" "}

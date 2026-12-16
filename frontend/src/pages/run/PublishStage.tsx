@@ -3,10 +3,10 @@ import { PublishKit } from "../../components/PublishKit";
 import { ResultsBlock } from "../../components/ResultsBlock";
 import type { RunCtx } from "./useRun";
 
-/** « Vidéo finale »: the video, the publication kit and the results, for the assembly and publication stages. */
+/** « Publication » (stage `publish`): the video, the publication kit and the results. Not shown at the assembly (#230). */
 export function PublishStage({ r }: { r: RunCtx }) {
   const { detail } = r;
-  if (!detail.final || !r.shows("assemble", "publish")) return null;
+  if (!detail.final || !r.shows("publish")) return null;
   return (
     <section className="card">
       <h3>Vidéo finale</h3>

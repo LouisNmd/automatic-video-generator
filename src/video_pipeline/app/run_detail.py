@@ -9,7 +9,6 @@ for a missing or broken file.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import hashlib
 import json
 from collections.abc import AsyncIterator
@@ -24,7 +23,6 @@ from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
 from ..quality import SOURCES_URL, QualityWarning, collect
-from ..review import ChecklistItem, ClipsEstimate, clips_estimate, validation_checklist
 from ..run_lock import is_locked
 from ..scene_validation import ScenePartState, costs_by_scene, scene_states
 from ..script_models import Script
@@ -273,8 +271,10 @@ class RunDetail(BaseModel):
     cast: list[CastView] = Field(default_factory=list)
     scenes: list[SceneView] = Field(default_factory=list)
     factcheck: FactcheckView | None = None
-    checklist: list[ChecklistItem] = Field(default_factory=list)
-    clips_estimate: ClipsEstimate | None = None
+    #: True when a choice of the Montage (music, flashes, sounds, captions, edit settings) changed after the video
+    #: was assembled: « Réassembler » becomes the main action (#230). False for a video assembled before the
+    #: fingerprint was recorded (nothing is known, nothing is claimed).
+    assembly_outdated: bool = False
     #: What the run does not have yet, in French.
     missing: list[str] = Field(default_factory=list)
     #: Files that could not be read, in French.
@@ -628,10 +628,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             recheck_usd=recheck_usd,
         )
 
-    detail.checklist = validation_checklist(run_dir, settings)
-    if settings.clips.enabled and timings:
-        with contextlib.suppress(ValueError):
-            detail.clips_estimate = clips_estimate(run_dir, settings)
+    detail.assembly_outdated = _assembly_outdated(run_dir, settings, detail)
     try:
         detail.quality = _quality(run_dir, settings, detail, script, timeline)
     except Exception as e:  # the panel must never stop the page from opening
@@ -714,6 +711,20 @@ def _quality(
             for w in found
         ]
     )
+
+
+def _assembly_outdated(run_dir: Path, settings: Settings, detail: RunDetail) -> bool:
+    """True when the edit choices are no longer those the final video was assembled with (#230)."""
+    from ..run_state import RunState
+    from ..validation import edit_fingerprint
+
+    if detail.final is None:
+        return False
+    try:
+        recorded = RunState.load(run_dir).edit_fingerprint
+        return bool(recorded) and recorded != edit_fingerprint(run_dir, settings)
+    except Exception:  # a hint must never stop the page from opening
+        return False
 
 
 #: Step of ``manifest.json`` → stage of the stepper it belongs to, and the name given in the message.

@@ -686,47 +686,6 @@
         "title": "Check",
         "type": "object"
       },
-      "ChecklistItem": {
-        "description": "One thing to check before animating and assembling.",
-        "properties": {
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "file": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "label"
-        ],
-        "title": "ChecklistItem",
-        "type": "object"
-      },
       "ChoiceRequest": {
         "properties": {
           "accepted_edits": {
@@ -1072,45 +1031,6 @@
           "text"
         ],
         "title": "ClipboardText",
-        "type": "object"
-      },
-      "ClipsEstimate": {
-        "description": "Clips that ``assemble`` / ``animate`` would ask for: number, seconds and price (USD).",
-        "properties": {
-          "dollars": {
-            "title": "Dollars",
-            "type": "number"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "price_per_second": {
-            "title": "Price Per Second",
-            "type": "number"
-          },
-          "provider": {
-            "title": "Provider",
-            "type": "string"
-          },
-          "scenes": {
-            "title": "Scenes",
-            "type": "integer"
-          },
-          "seconds": {
-            "title": "Seconds",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "scenes",
-          "seconds",
-          "dollars",
-          "model",
-          "provider",
-          "price_per_second"
-        ],
-        "title": "ClipsEstimate",
         "type": "object"
       },
       "ComparisonView": {
@@ -4411,6 +4331,11 @@
       },
       "RunDetail": {
         "properties": {
+          "assembly_outdated": {
+            "default": false,
+            "title": "Assembly Outdated",
+            "type": "boolean"
+          },
           "brief": {
             "default": "",
             "title": "Brief",
@@ -4433,23 +4358,6 @@
             },
             "title": "Cast",
             "type": "array"
-          },
-          "checklist": {
-            "items": {
-              "$ref": "#/components/schemas/ChecklistItem"
-            },
-            "title": "Checklist",
-            "type": "array"
-          },
-          "clips_estimate": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClipsEstimate"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "cost_usd": {
             "anyOf": [

@@ -2075,20 +2075,6 @@ export interface components {
              */
             level: "ok" | "warning" | "error";
         };
-        /**
-         * ChecklistItem
-         * @description One thing to check before animating and assembling.
-         */
-        ChecklistItem: {
-            /** Detail */
-            detail?: string | null;
-            /** File */
-            file?: string | null;
-            /** Id */
-            id: string;
-            /** Label */
-            label: string;
-        };
         /** ChoiceRequest */
         ChoiceRequest: {
             /** Accepted Edits */
@@ -2208,24 +2194,6 @@ export interface components {
         ClipboardText: {
             /** Text */
             text: string;
-        };
-        /**
-         * ClipsEstimate
-         * @description Clips that ``assemble`` / ``animate`` would ask for: number, seconds and price (USD).
-         */
-        ClipsEstimate: {
-            /** Dollars */
-            dollars: number;
-            /** Model */
-            model: string;
-            /** Price Per Second */
-            price_per_second: number;
-            /** Provider */
-            provider: string;
-            /** Scenes */
-            scenes: number;
-            /** Seconds */
-            seconds: number;
         };
         /** ComparisonView */
         ComparisonView: {
@@ -3729,6 +3697,11 @@ export interface components {
         /** RunDetail */
         RunDetail: {
             /**
+             * Assembly Outdated
+             * @default false
+             */
+            assembly_outdated: boolean;
+            /**
              * Brief
              * @default
              */
@@ -3737,9 +3710,6 @@ export interface components {
             caption?: string | null;
             /** Cast */
             cast?: components["schemas"]["CastView"][];
-            /** Checklist */
-            checklist?: components["schemas"]["ChecklistItem"][];
-            clips_estimate?: components["schemas"]["ClipsEstimate"] | null;
             /** Cost Usd */
             cost_usd?: number | null;
             /** Created At */

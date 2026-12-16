@@ -10,6 +10,7 @@ const detail: RunDetail = {
   max_scene_words: 18,
   max_hook_words: 12,
   brief: "",
+  assembly_outdated: false,
   created_at: "2026-12-08T10:00:00",
   title: "Le roi 👑",
   description: "d",
@@ -72,8 +73,6 @@ const detail: RunDetail = {
     { stage: "keyframes", rule: "", message: "Images : refusé", level: "blocking", url: "" },
     { stage: "voice", rule: "", message: "Voix de secours edge-tts : ElevenLabs n'a pas été utilisé.", level: "watch", url: "" },
   ],
-  checklist: [{ id: "voice", label: "voice.mp3 → naturel", file: "voice.mp3", detail: null }],
-  clips_estimate: null,
   missing: ["Vidéo finale pas encore assemblée"],
   problems: [],
 };
@@ -149,15 +148,6 @@ test("clicking a scene plays it from its start and highlights the word heard", a
   await waitFor(() => expect(words()[1].className).toContain("word-active"), { timeout: 4000 });
   expect(words()[0].className).toContain("word-past");
   expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalled();
-});
-
-test("checklist ticks stay in the interface, not in the run", async () => {
-  render(<RunPage id="20261208_roi" />);
-  const box = await screen.findByRole("checkbox", { name: /voice.mp3/ });
-  await userEvent.click(box);
-  expect((box as HTMLInputElement).checked).toBe(true);
-  expect(JSON.parse(window.localStorage.getItem("checklist:20261208_roi") ?? "{}")).toEqual({ voice: true });
-  expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.every(([, init]) => !init?.method)).toBe(true);
 });
 
 test("hash routes", () => {

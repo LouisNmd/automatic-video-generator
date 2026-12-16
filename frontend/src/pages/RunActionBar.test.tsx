@@ -122,7 +122,6 @@ const make = (
       },
     ],
     scenes,
-    checklist: [],
     missing: [],
     problems: [],
     target_duration: [35, 50],
@@ -158,6 +157,8 @@ function fake() {
           );
         return new Response(JSON.stringify(runningJob ? [runningJob] : []));
       }
+      if (path.endsWith("/stats"))
+        return new Response(JSON.stringify({ measured: [], platforms: [] }));
       if (path === "/api/clips/models")
         return new Response(JSON.stringify(models));
       if (path === "/api/costs")
@@ -287,7 +288,7 @@ describe("une seule action principale par étape et par état", () => {
     ["voice", "stale", "Relancer"],
     ["cast", "to_validate", "Valider et continuer"],
     ["cast", "stale", "Relancer"],
-    ["assemble", "ready", "Assembler la vidéo"],
+    ["assemble", "ready", "Assembler la vidéo · gratuit"],
     ["assemble", "to_validate", "Valider et passer à la publication"],
     ["assemble", "stale", "Réassembler"],
     ["assemble", "failed", "Réassembler"],
@@ -323,7 +324,7 @@ describe("une seule action principale par étape et par état", () => {
     show("keyframes");
     const region = await bar();
     const button = region.getByRole("button", {
-      name: "Assembler la vidéo",
+      name: /^Assembler la vidéo/,
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(region.getByText("Validez d'abord toutes les scènes.")).toBeTruthy();
@@ -676,5 +677,69 @@ describe("chargement à l'endroit où le résultat arrive (#229)", () => {
     const { container } = show("script");
     await screen.findByRole("region", { name: "Actions de l'étape" });
     expect(container.querySelector(".job-slot")).not.toBeNull(); // present with no task at all
+  });
+});
+
+
+describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
+  const final = { path: "final.mp4", version: "v1" };
+
+  it("l'assemblage n'a ni kit de publication, ni résultats, ni liste de validation, ni estimation de clips", async () => {
+    current = make(stagesAt("assemble", "to_validate"), boardScenes(), { final } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    await screen.findByRole("heading", { name: "Réglages du montage" });
+    expect(screen.getByRole("heading", { name: "Vidéo assemblée" })).toBeTruthy();
+    for (const name of [/Liste de validation/, /Résultats/, /Publier/, /Copier/, /Couverture/, /Animation des/]) {
+      expect(screen.queryByText(name)).toBeNull();
+    }
+    expect(screen.queryByRole("heading", { name: "Vidéo finale" })).toBeNull();
+  });
+
+  it("la publication montre la vidéo, pas les réglages du montage", async () => {
+    current = make(stagesAt("publish", "to_validate"), boardScenes(), { final } as Partial<RunDetail>);
+    fake();
+    show("publish");
+    await screen.findByRole("heading", { name: "Vidéo finale" });
+    expect(screen.queryByRole("heading", { name: "Réglages du montage" })).toBeNull();
+    expect(screen.queryByLabelText("Effets du montage")).toBeNull();
+  });
+
+  it("avant le premier assemblage : les réglages et « Assembler la vidéo · gratuit », pas de lecteur vide", async () => {
+    current = make(stagesAt("assemble", "ready"), boardScenes());
+    fake();
+    const { container } = show("assemble");
+    await screen.findByRole("heading", { name: "Réglages du montage" });
+    expect(container.querySelector("video")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Vidéo assemblée" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Assembler la vidéo · gratuit" })).toBeTruthy();
+  });
+
+  it("un réglage changé après l'assemblage : « Réassembler » devient l'action principale et une ligne le dit", async () => {
+    current = make(stagesAt("assemble", "to_validate"), boardScenes(), { final, assembly_outdated: true } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    expect(await screen.findByText(/Un réglage a changé depuis l'assemblage/)).toBeTruthy();
+    const region = await bar();
+    expect(region.getByRole("button", { name: "Réassembler" }).className).toContain("primary");
+    expect(region.queryByRole("button", { name: /Valider et passer à la publication/ })).toBeNull();
+    expect(region.getByRole("button", { name: "Valider tel quel" }).className).not.toContain("primary");
+  });
+
+  it("à jour : « Valider la vidéo et passer à la publication » reste l'action principale, sans ligne d'alerte", async () => {
+    current = make(stagesAt("assemble", "to_validate"), boardScenes(), { final, assembly_outdated: false } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    const region = await bar();
+    expect(region.getByRole("button", { name: "Valider et passer à la publication" }).className).toContain("primary");
+    expect(screen.queryByText(/Un réglage a changé/)).toBeNull();
+  });
+
+  it("une rangée de vignettes ouvre la scène dans l'étape Scènes", async () => {
+    current = make(stagesAt("assemble", "to_validate"), boardScenes(), { final } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    await userEvent.click(await screen.findByRole("button", { name: "Ouvrir la scène 2" }));
+    await waitFor(() => expect(window.location.hash).toContain("keyframes"));
   });
 });

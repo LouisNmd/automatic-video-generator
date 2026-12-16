@@ -1,56 +1,64 @@
-import { useState } from "react";
+import { mediaUrl } from "../../api/client";
 import { AssemblyEffects } from "../../components/AssemblyEffects";
-import { formatUsd } from "../../format";
+import { sceneNumber } from "../../format";
 import type { RunCtx } from "./useRun";
 
-/** Checklist ticks are kept in the interface only (this browser), never in the run. */
-function useChecklist(run: string) {
-  const key = `checklist:${run}`;
-  const [ticked, setTicked] = useState<Record<string, boolean>>(() => {
-    try {
-      return JSON.parse(window.localStorage.getItem(key) ?? "{}") as Record<string, boolean>;
-    } catch {
-      return {};
-    }
-  });
-  const toggle = (id: string) =>
-    setTicked((current) => {
-      const next = { ...current, [id]: !current[id] };
-      try {
-        window.localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        /* storage unavailable: kept in memory */
-      }
-      return next;
-    });
-  return [ticked, toggle] as const;
-}
-
-/** « Assemblage » (stage `assemble`): the sound and flash choices, the assembly button and the checklist. */
+/**
+ * « Assemblage » (stage `assemble`): the video on the left, the music and the sound design on the right (#230).
+ * Nothing about publication or results is here: that is the next stage. The action (assemble, reassemble, validate)
+ * is in the fixed bar; this page only says what it will do.
+ */
 export function AssembleStage({ r }: { r: RunCtx }) {
   const { detail } = r;
-  const [ticked, toggle] = useChecklist(r.id);
   if (!r.shows("assemble")) return null;
+  const made = !!detail.final;
+  const openScene = (index: number) =>
+    void r.go("keyframes").then(() => r.setFocusScene({ index, seq: Date.now() }));
   return (
-    <section className="card">
-      {/* Mounted only here: it reads its data again every time the stage is shown. */}
-      <AssemblyEffects run={detail.id} scenes={detail.scenes ?? []} disabled={r.busy} notMade={!detail.final} />
-      <h3>Liste de validation</h3>
-      <ul className="checklist">
-        {(detail.checklist ?? []).map((item) => (
-          <li key={item.id}>
-            <label>
-              <input type="checkbox" checked={!!ticked[item.id]} onChange={() => toggle(item.id)} /> {item.label}
-              {item.detail ? <span className="muted"> — {item.detail}</span> : null}
-            </label>
-          </li>
-        ))}
-      </ul>
-      {detail.clips_estimate ? (
-        <p className="small muted">
-          Animation des {detail.clips_estimate.scenes} images clés ({detail.clips_estimate.model} via {detail.clips_estimate.provider}) :{" "}
-          {detail.clips_estimate.seconds} s, ~{formatUsd(detail.clips_estimate.dollars)}
-        </p>
+    <section className="card assemble-stage">
+      <div className="assemble-grid">
+        {made && detail.final ? (
+          <div className="assemble-video">
+            <h3>Vidéo assemblée</h3>
+            <video className="final" src={mediaUrl(detail.id, detail.final)} controls preload="metadata" />
+          </div>
+        ) : null}
+        <div className="assemble-settings">
+          <h3>Réglages du montage</h3>
+          {made && detail.assembly_outdated ? (
+            <p className="warning small" role="status">
+              Un réglage a changé depuis l'assemblage : réassemblez la vidéo pour qu'il compte.
+            </p>
+          ) : null}
+          {/* Mounted only here: it reads its data again every time the stage is shown. */}
+          <AssemblyEffects
+            run={detail.id}
+            scenes={detail.scenes ?? []}
+            disabled={r.busy}
+            notMade={!made}
+            onOpenScene={openScene}
+          />
+        </div>
+      </div>
+      {r.boardMode ? (
+        <div className="scene-strip" role="group" aria-label="Aller à une scène">
+          <p className="small muted">Ouvrir une scène :</p>
+          <ul>
+            {(detail.scenes ?? []).map((scene) => (
+              <li key={scene.index}>
+                <button
+                  type="button"
+                  className="thumb"
+                  aria-label={`Ouvrir la scène ${sceneNumber(scene.index)}`}
+                  onClick={() => openScene(scene.index)}
+                >
+                  {scene.image ? <img src={mediaUrl(detail.id, scene.image)} alt="" loading="lazy" /> : <span className="thumb-empty" />}
+                  <span className="small">{sceneNumber(scene.index)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </section>
   );
