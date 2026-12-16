@@ -31,7 +31,7 @@ from ..layers.analysis import Mask, alpha_mask, bbox, largest
 from ..layers.checks import matte_of, thumb_mask
 from ..layers.models import Marks
 from . import layer as lay
-from .ambience import Snow, chimneys, dust_motes, glow, smoke
+from .ambience import Snow, chimneys, dust_motes, glow, is_daytime, smoke
 from .curves import clamp01, ease_in, ease_out, smooth
 from .layer import Image
 from .table import CANVAS, FRAMINGS, ROW_WIDTH, cover, ground_line, subject_scale
@@ -123,7 +123,7 @@ class Decor:
     def __init__(self, image: Image, text: str, weather: bool, framing: str) -> None:
         self.base = _decor_canvas(image, framing)
         words = text.lower()
-        self.glow = glow(self.base, 1.0)
+        self.glow = glow(self.base, 0.0 if is_daytime(words) else 1.0)
         self.snow: list[Snow] = []
         self.chimneys: list[tuple[float, float, float]] = []
         self.dust: Image | None = None
