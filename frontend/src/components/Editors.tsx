@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
-import { formatUsd } from "../format";
+import { formatUsd, sceneNumber } from "../format";
 
 export const CAMERAS: Record<string, string> = {
   static: "plan fixe",
@@ -312,7 +312,7 @@ export function TextsEditor({
         return (
           <fieldset key={scene.index} className="scene-texts">
             <legend>
-              Scène {scene.index} · {spokenWords(draft.text).length} mots
+              Scène {sceneNumber(scene.index)} · {spokenWords(draft.text).length} mots
             </legend>
             <label>
               Texte lu

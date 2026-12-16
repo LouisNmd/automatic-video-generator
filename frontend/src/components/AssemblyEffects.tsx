@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, json, type SceneView } from "../api/client";
+import { sceneNumber } from "../format";
 import { MusicPicker } from "./MusicPicker";
 
 interface Assembly {
@@ -129,7 +130,7 @@ export function AssemblyEffects({
                   disabled={disabled || scene.index === 0}
                   onChange={() => toggleScene(scene.index)}
                 />{" "}
-                Scène {scene.index} : {scene.text}
+                Scène {sceneNumber(scene.index)} : {scene.text}
                 {scene.index === 0 ? <span className="muted"> (pas de flash sur la première image)</span> : null}
               </label>
             </li>
@@ -183,7 +184,7 @@ export function AssemblyEffects({
                         checked={whooshChosen.includes(scene.index)}
                         onChange={() => toggleWhoosh(scene.index)}
                       />{" "}
-                      Whoosh avant la scène {scene.index} : {scene.text}
+                      Whoosh avant la scène {sceneNumber(scene.index)} : {scene.text}
                     </label>
                   </li>
                 ))}

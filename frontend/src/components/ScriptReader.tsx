@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { RunDetail } from "../api/client";
+import { sceneNumber } from "../format";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
 import { spokenText, spokenWords } from "./Editors";
 
@@ -139,7 +140,7 @@ export function ScriptReader({
                 {(review.issues ?? []).map((issue) => (
                   <li key={`${issue.scene}-${issue.kind}-${issue.explanation}`}>
                     <button className="link" onClick={() => goTo(issue.scene)}>
-                      Scène {issue.scene}
+                      Scène {sceneNumber(issue.scene)}
                     </button>{" "}
                     <span className="pill">{issue.kind_label}</span> {issue.explanation}
                     {issue.suggestion ? <span className="muted"> Piste : {issue.suggestion}</span> : null}
@@ -175,7 +176,7 @@ export function ScriptReader({
                 {item.fact}{" "}
                 {(item.scenes ?? []).map((index) => (
                   <button key={index} className="link" onClick={() => goTo(index)}>
-                    Scène {index}
+                    Scène {sceneNumber(index)}
                   </button>
                 ))}
               </li>
@@ -206,10 +207,10 @@ export function ScriptReader({
             key={scene.index}
             id={`script-scene-${scene.index}`}
             className="script-scene"
-            aria-label={`Scène ${scene.index} du script`}
+            aria-label={`Scène ${sceneNumber(scene.index)} du script`}
           >
             <p className="small">
-              <strong>Scène {scene.index}</strong>
+              <strong>Scène {sceneNumber(scene.index)}</strong>
               {scene.beat ? <span className="pill">{BEAT_LABELS[scene.beat] ?? scene.beat}</span> : null}
               <span className={overLimit(i) ? "error" : "muted"}>
                 {" "}

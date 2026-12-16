@@ -600,7 +600,7 @@ class ClipGenerator:
         required = [i for i in range(len(script.scenes)) if (only is None or i in only) and i in chosen]
         missing = sorted(set(errors) | {i for i in required if clip_file(output_dir, i) is None})
         if missing:
-            details = " ; ".join(f"scène {i} ({errors.get(i, 'aucun clip')})" for i in missing)
+            details = " ; ".join(f"scène {i + 1} ({errors.get(i, 'aucun clip')})" for i in missing)
             raise RuntimeError(
                 f"Clips manquants : {details}. Relancez la même commande : les clips encore en cours sont repris "
                 "sans être payés deux fois. Pour un refus, modifiez le plan (shot) dans script.json."

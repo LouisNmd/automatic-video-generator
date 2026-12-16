@@ -44,7 +44,7 @@ LABELS: dict[str, str] = {
     "cast": "Personnages",
     "keyframes": "Images clés",
     "clips": "Animation",
-    "assemble": "Montage",
+    "assemble": "Assemblage",
     "publish": "Publication",
 }
 

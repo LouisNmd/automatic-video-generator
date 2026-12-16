@@ -83,7 +83,7 @@ export function hasBoard(detail: RunDetail): boolean {
 
 /**
  * The stages of the stepper when the board is shown: « Images clés » and « Animation » become one « Scènes » step
- * (« 5 / 9 scènes validées »), and « Montage » is « Assemblage final ». The engine decides every status.
+ * (« 5 / 9 scènes validées »), and the assembly stage is « Assemblage ». The engine decides every status.
  */
 export function boardStages(stages: StageState[], scenes: SceneView[]): StageState[] {
   const keyframes = stages.find((s) => s.stage === "keyframes");
@@ -109,7 +109,7 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
   for (const stage of stages) {
     if (stage.stage === "keyframes") out.push(board);
     else if (stage.stage === "clips") continue;
-    else if (stage.stage === "assemble") out.push({ ...stage, label: "Assemblage final" });
+    else if (stage.stage === "assemble") out.push({ ...stage, label: "Assemblage" });
     else out.push(stage);
   }
   return out;

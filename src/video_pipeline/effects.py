@@ -407,7 +407,7 @@ def build_effects(
             effects.scenes[index].camera_move = move
     if 0 in options.flash_scenes:
         # The opening has no fade-in, not even a white one: the first image must be readable at once (#110).
-        effects.warnings.append("pas de flash en scène 0 : la première image doit être lisible tout de suite")
+        effects.warnings.append("pas de flash en scène 1 : la première image doit être lisible tout de suite")
     flashes, flash_warnings = limit_flashes([i for i in options.flash_scenes if 0 < i < count], starts)
     effects.warnings += flash_warnings
     for index in flashes:

@@ -25,7 +25,7 @@ import { ResultsBlock } from "../components/ResultsBlock";
 import { QualityPanel } from "../components/QualityPanel";
 import { STAGE_STATUS_TEXT, Stepper } from "../components/Stepper";
 import { StepBadges } from "../components/StepBadges";
-import { STEP_LABELS, formatDate, formatUsd } from "../format";
+import { STEP_LABELS, formatDate, formatUsd, sceneNumber } from "../format";
 import { activeIndex, clock, flattenWords } from "../timeline";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
 import { ScriptReader } from "../components/ScriptReader";
@@ -210,7 +210,7 @@ function SceneCard({
       </div>
       <div className="scene-body">
         <header>
-          <strong>Scène {scene.index}</strong>
+          <strong>Scène {sceneNumber(scene.index)}</strong>
           {select ? (
             <label className="scene-select small">
               <input
@@ -383,13 +383,18 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
   const [picked, setPicked] = useState<string | null>(stage ?? null);
   const [nextPlan, setNextPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
   const stages: StageState[] = detail?.stages ?? [];
-  const firstOpen = stages.find((s) => s.status !== "validated")?.stage ?? stages[stages.length - 1]?.stage ?? null;
+  // A stage that does not apply (« skipped ») is never opened by itself (#224).
+  const firstOpen =
+    stages.find((s) => s.status !== "validated" && s.status !== "skipped")?.stage ?? stages[stages.length - 1]?.stage ?? null;
   const current = picked && stages.some((s) => s.stage === picked) ? picked : firstOpen;
   const boardMode = !!detail && !legacy && hasBoard(detail);
   const inBoard = boardMode && (current === "keyframes" || current === "clips");
   const viewStages = boardMode ? boardStages(stages, detail?.scenes ?? []) : stages;
   const viewCurrent = inBoard ? "scenes" : current;
   const currentIndex = stages.findIndex((s) => s.stage === current);
+  // The title carries the number and the name the stepper shows: the same list feeds both (#224).
+  const viewIndex = viewStages.findIndex((s) => s.stage === viewCurrent);
+  const viewStageTitle = viewIndex >= 0 ? `${viewIndex + 1}. ${viewStages[viewIndex].label}` : "";
   const currentState = currentIndex >= 0 ? stages[currentIndex] : null;
   // A stage that does not apply to this video (« Accroche » switched off, or a run made before it) is passed.
   const nextStage = currentIndex >= 0 ? (stages.slice(currentIndex + 1).find((s) => s.status !== "skipped")?.stage ?? null) : null;
@@ -717,7 +722,7 @@ export function RunPage({ id, stage }: { id: string; stage?: string }) {
         {currentState ? (
           <div className="stage-head">
             <h3>
-              {inBoard ? "Scènes" : `${currentIndex + 1}. ${currentState.label}`}{" "}
+              {viewStageTitle}{" "}
               <span className={`pill stage-${currentState.status}`}>
                 {STAGE_STATUS_TEXT[currentState.status] ?? currentState.status}
               </span>

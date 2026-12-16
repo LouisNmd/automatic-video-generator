@@ -94,13 +94,13 @@ const open = () =>
 test("the script is readable without a click: spoken text without audio tags, beat in French, cast, claims", async () => {
   current = detail("to_validate");
   open();
-  const first = await screen.findByLabelText("Scène 0 du script");
+  const first = await screen.findByLabelText("Scène 1 du script");
   expect(within(first).getByText(/Le roi mange un sandwich/)).toBeTruthy();
   expect(first.textContent).not.toContain("[sighs]");
   expect(within(first).getByText("Accroche")).toBeTruthy();
   expect(within(first).getByText("Le roi est mort en 1700.")).toBeTruthy();
   expect(within(first).getByText(/Avec : Le roi/)).toBeTruthy();
-  expect(within(screen.getByLabelText("Scène 1 du script")).getByText("Retournement")).toBeTruthy();
+  expect(within(screen.getByLabelText("Scène 2 du script")).getByText("Retournement")).toBeTruthy();
   expect(screen.getAllByText("personne réelle").length).toBeGreaterThan(0);
   expect(screen.getAllByText(/Une couronne dorée/).length).toBeGreaterThan(0);
 });
@@ -110,13 +110,13 @@ test("the header gives the estimated duration, the words, the target and the eng
   open();
   expect(await screen.findByText(/~42 s · 18 mots \(cible 35-50 s\)/)).toBeTruthy();
   expect(within(screen.getByLabelText("Avertissements sur le script")).getByText("Le hook fait 14 mots (12 maximum).")).toBeTruthy();
-  expect(within(screen.getByLabelText("Scène 0 du script")).getByText("15 mots : trop long")).toBeTruthy();
+  expect(within(screen.getByLabelText("Scène 1 du script")).getByText("15 mots : trop long")).toBeTruthy();
 });
 
 test("a scene over the limit is marked, and the plan is folded by default", async () => {
   current = detail("to_validate");
   open();
-  const first = await screen.findByLabelText("Scène 0 du script");
+  const first = await screen.findByLabelText("Scène 1 du script");
   expect(within(first).getByText(/trop long/)).toBeTruthy();
   const plan = first.querySelector("details") as HTMLDetailsElement;
   expect(plan.open).toBe(false);
@@ -145,17 +145,17 @@ test("while a task runs on the video, editing is off but reading stays", async (
   const button = (await screen.findByRole("button", { name: "Modifier le script" })) as HTMLButtonElement;
   await waitFor(() => expect(button.disabled).toBe(true));
   expect(screen.getByText("Une tâche est en cours sur cette vidéo.")).toBeTruthy();
-  expect(screen.getByLabelText("Scène 0 du script")).toBeTruthy();
+  expect(screen.getByLabelText("Scène 1 du script")).toBeTruthy();
 });
 
 test("the button opens the editor in place of the reading, and saving comes back to the reading", async () => {
   current = detail("to_validate");
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  expect(screen.queryByLabelText("Scène 0 du script")).toBeNull();
+  expect(screen.queryByLabelText("Scène 1 du script")).toBeNull();
   await userEvent.click(await screen.findByRole("button", { name: "Enregistrer les textes" }));
   await waitFor(() => expect(saves).toBe(1));
-  expect(await screen.findByLabelText("Scène 0 du script")).toBeTruthy();
+  expect(await screen.findByLabelText("Scène 1 du script")).toBeTruthy();
 });
 
 const review = {
@@ -180,7 +180,7 @@ test("the Script stage shows what the viewer must understand and the reading, wi
   expect(within(box).getByText(/Réécrit automatiquement/)).toBeTruthy();
   expect(within(box).getByText(/Qui est « il » \?/)).toBeTruthy();
   expect(within(box).getByText(/Pas comprise à l'écoute : Il aime une divorcée\./)).toBeTruthy();
-  expect(within(screen.getByLabelText("Scène 1 du script")).getByText("qui est-ce ?")).toBeTruthy();
+  expect(within(screen.getByLabelText("Scène 2 du script")).getByText("qui est-ce ?")).toBeTruthy();
   expect(within(box).queryByText("Le texte a changé depuis la relecture.")).toBeNull();
 });
 
@@ -223,10 +223,10 @@ test("the key word of a scene is picked out in the script", async () => {
     ],
   } as Partial<RunDetail>);
   open();
-  const first = await screen.findByLabelText("Scène 0 du script");
+  const first = await screen.findByLabelText("Scène 1 du script");
   const mark = first.querySelector("mark.emphasis");
   expect(mark?.textContent).toBe("Soudain");
-  expect(screen.getByLabelText("Scène 1 du script").querySelector("mark")).toBeNull();
+  expect(screen.getByLabelText("Scène 2 du script").querySelector("mark")).toBeNull();
 });
 
 test("the editor has a « Mot clé » field per scene, sent only when it changed", async () => {

@@ -48,6 +48,8 @@ input { font: inherit; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px 
 .content { padding: 1.4rem 2rem; max-width: 1100px; }
 .center { max-width: 720px; margin: 10vh auto; padding: 0 1rem; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
+/* An element marked hidden stays hidden even when a rule gives it a display (#224). */
+[hidden] { display: none !important; }
 .actions { display: flex; gap: 0.5rem; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }

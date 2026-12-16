@@ -379,7 +379,7 @@ def test_rewriting_a_motion_is_confirmed_and_only_proposes(app: tuple[TestClient
     assert asked.json()["plan"]["action"] == "motion"
 
     job = http.post(url, json={"hint": "  plus   de\nfoule  ", "confirmed": True}).json()
-    assert job["label"] == "Réécrire le mouvement (scène 1)"
+    assert job["label"] == "Réécrire le mouvement (scène 2)"
     assert job["command"] == ["regenerate", str(run), "motion", "--scene", "1", "--propose", "--hint=plus de foule"]
     wait(ctx, job["id"])
     assert (run / "script.json").read_text(encoding="utf-8") == before, "the app saves nothing itself"
