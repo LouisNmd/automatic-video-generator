@@ -410,6 +410,9 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
                 view.status = "validated"
         if scenes and stage in ("keyframes", "clips", "assemble"):
             _follow_scenes(view, scenes, stage)
+        if stage == "clips" and scenes and _nothing_to_animate(view, scenes, states):
+            # Every scene is a still or a 2D scene: no clip is wanted, so the stage has no object (#223).
+            view.status, view.stale_reason = "skipped", None
         chain_ok = chain_ok and view.status in ("validated", "skipped")
         states.append(view)
     return states
@@ -422,6 +425,20 @@ def _scene_states(run_dir: Path, settings: Settings, running: str | None) -> lis
         return scene_states(run_dir, settings, running)
     except (OSError, ValueError):
         return []
+
+
+def _nothing_to_animate(view: StageState, scenes: list[dict[str, Any]], states: list[StageState]) -> bool:
+    """True when no scene is animated and the key frames are validated: ``clips`` is then without object.
+
+    Computed at reading time, so a video already validated scene by scene is unblocked without any migration; a
+    scene that goes back to « Clip IA » makes the animation count again.
+    """
+    if view.status in ("running", "failed"):
+        return False
+    if not all(views["animation"].status == "skipped" for views in scenes):
+        return False
+    keyframes = next((earlier for earlier in states if earlier.stage == "keyframes"), None)
+    return keyframes is not None and keyframes.status == "validated"
 
 
 def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str) -> None:
