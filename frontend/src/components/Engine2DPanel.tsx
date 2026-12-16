@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, json, runFileUrl, type JobView } from "../api/client";
 import type { components } from "../api/schema";
@@ -83,7 +84,7 @@ export function MarkBoard({
         setDrag(null);
       }}
     >
-      {url ? <img src={url} alt={`Dessin ${layer.id}`} style={{ maxWidth: "16rem", display: "block" }} draggable={false} /> : null}
+      {url ? <img src={url} alt={`Dessin ${layer.id}`} style={{ maxWidth: "min(100%, 270px)", display: "block" }} draggable={false} /> : null}
       {marks.map((m) => {
         const [x, y] = live[m.name] ?? [m.x, m.y];
         return (
@@ -125,10 +126,16 @@ interface Props {
   reload: () => void;
   onError: (message: string | null) => void;
   onJob: (job: JobView) => void;
+  /** Where the marks open large, in place of the image (#233); inline when absent. */
+  marksHost?: HTMLElement | null;
+  /** Told when the marks are shown large, so that the panel can hide the image. */
+  onMarksOpen?: (open: boolean) => void;
+  /** Told the mode of the scene (« 2d », « clip », « still »), once known. */
+  onMode?: (mode: string | null) => void;
 }
 
 /** The 2D engine of a scene: mode, plan type, trigger word, marks and drawings. The server computes everything. */
-export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Props) {
+export function Engine2DPanel({ run, index, busy, reload, onError, onJob, marksHost = null, onMarksOpen, onMode }: Props) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const url = `${base}/scenes/${index}/engine2d`;
   const number = index + 1;
@@ -142,6 +149,16 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
     api<RawView>(url).then((raw) => setView(complete(raw)), (e: Error) => onError(e.message));
   }, [url, onError]);
   useEffect(load, [load]);
+  const mode = view?.available ? view.mode : null;
+  useEffect(() => onMode?.(mode), [mode, onMode]);
+  const marksShown =
+    !!view?.available &&
+    view.mode === "2d" &&
+    (checking || view.to_check.some(([id]) => view.layers.some((l) => l.id === id && l.scenes.includes(index))));
+  useEffect(() => {
+    onMarksOpen?.(marksShown && marksHost !== null);
+    return () => onMarksOpen?.(false);
+  }, [marksShown, marksHost, onMarksOpen]);
 
   if (!view || !view.available) return null;
 
@@ -238,6 +255,8 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
   const nextLayer = next ? layerById(next[0]) : undefined;
   const mine = view.layers.filter((l) => l.scenes.includes(index));
   const notDrawn = view.mode === "2d" && !view.drawn;
+  /** The marks open large in place of the image when a host is given (#233), else right here. */
+  const inHost = (node: React.ReactNode) => (marksHost ? createPortal(node, marksHost) : node);
   const cost = (n: number, usd: number) => (n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "");
 
   return (
@@ -283,7 +302,6 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
               </button>
             ) : null}
           </p>
-          {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
           <div className="small">
             <span id={`trigger-${index}`}>Mot déclencheur (clique sur un mot) :</span>{" "}
             <span role="group" aria-labelledby={`trigger-${index}`}>
@@ -341,7 +359,7 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
           {next && nextLayer ? (
             <div className="marks-ask" role="group" aria-label="Repère à vérifier">
               <p className="small warn">{next[2].startsWith("Clique") ? next[2] : `Clique sur ${next[2]}`}</p>
-              <MarkBoard layer={nextLayer} url={fileUrl(nextLayer)} only={next[1]} onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)} />
+              {inHost(<MarkBoard layer={nextLayer} url={fileUrl(nextLayer)} only={next[1]} onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)} />)}
             </div>
           ) : null}
           {checking
@@ -353,12 +371,13 @@ export function Engine2DPanel({ run, index, busy, reload, onError, onJob }: Prop
                       Recalculer les repères de {l.id}
                     </button>
                   </p>
-                  <MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => void mark(l.id, name, x, y)} />
+                  {inHost(<MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => void mark(l.id, name, x, y)} />)}
                 </div>
               ))
             : null}
           <details>
-            <summary className="small">Dessins de la scène ({mine.length})</summary>
+            <summary className="small">Pourquoi ce plan et dessins de la scène ({mine.length})</summary>
+            {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
             <ul className="layers">
               {mine.map((l) => (
                 <li key={l.id} aria-label={`Dessin ${l.id}`}>

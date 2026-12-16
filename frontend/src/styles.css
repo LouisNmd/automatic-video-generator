@@ -446,3 +446,26 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .platform-kit h5 { margin: 0.8rem 0 0.3rem; }
 .platform-kit .caption { white-space: pre-wrap; word-break: break-word; max-height: 9rem; overflow: auto; }
 @media (max-width: 980px) { .publish-kit .platform-kits { grid-template-columns: 1fr; } }
+
+/* Scene board (#233): a strip of thumbnails, then one scene at a time. */
+.filmstrip { display: flex; gap: 0.4rem; list-style: none; margin: 0.6rem 0; padding: 0 0 0.3rem; overflow-x: auto; }
+.filmstrip li { flex: 0 0 auto; }
+.film { display: flex; flex-direction: column; align-items: center; width: 4.4rem; padding: 0.2rem; background: var(--panel); border: 2px solid var(--line); border-radius: 6px; color: var(--text); font-size: 0.72rem; cursor: pointer; }
+.film-current { border-color: var(--accent); }
+.film-validated { border-style: solid; }
+.film-to_validate, .film-stale { border-style: dashed; }
+.film-failed { border-color: var(--err); }
+.film-waiting .film-image { border: 1px dotted var(--muted); }
+.film-image { display: block; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: var(--bg); border-radius: 3px; }
+.film-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.film-empty { display: block; width: 100%; height: 100%; }
+.film-num { font-weight: 600; }
+.film-state { color: var(--muted); line-height: 1.1; text-align: center; min-height: 2.2em; }
+.scene-panel { display: grid; grid-template-columns: minmax(200px, 270px) 1fr; gap: 1rem; align-items: start; }
+.scene-media { position: sticky; top: 0.5rem; }
+.scene-media .scene-image, .scene-media .scene-preview { width: 100%; max-width: 270px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; display: block; }
+.scene-media .dimmed { opacity: 0.45; }
+.scene-blocks { display: grid; gap: 0.6rem; }
+.board-block { border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+.scene-text { font-size: 1.05rem; margin: 0.4rem 0; }
+@media (max-width: 760px) { .scene-panel { grid-template-columns: 1fr; } .scene-media { position: static; } }

@@ -493,11 +493,14 @@ export function ImageDrop({
   disabled,
   onDone,
   beforeSave,
+  label = "Remplacer l'image…",
   children,
 }: {
   url: string;
   disabled?: boolean;
   onDone: () => void;
+  /** The text of the button that opens the file chooser. */
+  label?: string;
   /** Asked before replacing the image; false cancels (the stage is already validated). */
   beforeSave?: () => Promise<boolean>;
   children: React.ReactNode;
@@ -533,7 +536,7 @@ export function ImageDrop({
       {children}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void send(e.target.files?.[0])} />
       <button className="link small" disabled={disabled} onClick={() => input.current?.click()}>
-        Remplacer l'image…
+        {label}
       </button>
       {error ? <p className="error small">{error}</p> : null}
     </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   json,
@@ -35,14 +35,6 @@ export const PART_STATUS_TEXT: Record<string, string> = {
   stale: "à revalider",
   skipped: "non animée",
 };
-
-type Filter = "all" | "to_validate" | "stale" | "failed";
-const FILTERS: [Filter, string][] = [
-  ["all", "Toutes"],
-  ["to_validate", "À valider"],
-  ["stale", "À revalider"],
-  ["failed", "En échec"],
-];
 
 const MOVES: [string, string][] = [
   ["auto", "Automatique"],
@@ -127,18 +119,56 @@ interface BoardProps {
   onModels: () => void;
   /** Scenes whose key frame is being drawn right now (from the task's events): their image area shows it (#229). */
   drawing?: number[];
-  /** A scene to open and show (a click in the summary of a drawing task); ``seq`` makes a repeated click count. */
-  focusScene?: { index: number; seq: number } | null;
+  /** True while a drawing task runs: scenes without an image that are not being drawn yet are waiting (#233). */
+  drawingActive?: boolean;
+  /** The scene shown (0-based), or null for the first one to validate; the page keeps it in the address. */
+  selected?: number | null;
+  onSelect?: (index: number) => void;
 }
 
-/** One screen for every scene: its text, its three parts (image, animation, montage) to validate one by one. */
-export function SceneBoard({ detail, busy, models, onJob, reload, onError, onModels, focusScene, drawing = [] }: BoardProps) {
+/** Worst state of the parts of a scene, for its thumbnail (the engine decides each part; this only picks one). */
+const STATUS_ORDER = ["failed", "running", "stale", "to_validate", "ready", "locked", "validated"];
+function sceneStatus(scene: SceneView): string {
+  const statuses = PARTS.map((part): string => partState(scene, part)?.status ?? "locked").filter((status) => status !== "skipped");
+  return STATUS_ORDER.find((status) => statuses.includes(status)) ?? "validated";
+}
+/** A mark that goes with the words, so that the state is never given by colour alone. */
+const STATUS_SYMBOL: Record<string, string> = { failed: "!", running: "…", stale: "↻", to_validate: "●", ready: "○", locked: "–", validated: "✓" };
+
+/** The price of an action read from the plan route (free); null while unknown or when nothing is paid. */
+function usePrice(path: string, version: string | undefined): number | null {
+  const [price, setPrice] = useState<{ path: string; usd: number } | null>(null);
+  useEffect(() => {
+    api<Plan>(path).then(
+      (plan) => setPrice({ path, usd: plan.usd_high }),
+      () => setPrice(null),
+    );
+  }, [path, version]);
+  return price && price.path === path && price.usd > 0 ? price.usd : null;
+}
+
+/**
+ * The scenes, one at a time (#233): a strip of thumbnails with the state of each scene, then the scene chosen with its
+ * image, its text and its three blocks (movement, image, montage). The engine decides every state; the strip and the
+ * panel only show them.
+ */
+export function SceneBoard({
+  detail,
+  busy,
+  models,
+  onJob,
+  reload,
+  onError,
+  onModels,
+  drawing = [],
+  drawingActive = false,
+  selected = null,
+  onSelect,
+}: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const scenes = detail.scenes ?? [];
   const ask = useConfirm();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [open, setOpen] = useState<Record<number, boolean>>({});
   const [assembly, setAssembly] = useState<Assembly | null>(null);
   const [month, setMonth] = useState<CostsReport | null>(null);
   const [layers, setLayers] = useState<LayersSummary | null>(null);
@@ -160,19 +190,6 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
       () => setLayers(null),
     );
   }, [base, detail.version]);
-  // Opening a scene asked from outside (a click in the report of a task): adjust during render, then scroll.
-  const [seenFocus, setSeenFocus] = useState(0);
-  if (focusScene && focusScene.seq !== seenFocus) {
-    setSeenFocus(focusScene.seq);
-    setOpen((o) => ({ ...o, [focusScene.index]: true }));
-  }
-  useEffect(() => {
-    if (!focusScene) return;
-    window.setTimeout(
-      () => document.querySelector(`[aria-label="Scène ${focusScene.index + 1}"]`)?.scrollIntoView?.({ block: "start" }),
-      50,
-    );
-  }, [focusScene]);
   useEffect(() => {
     api<CostsReport>("/api/costs").then(
       (c) => setMonth(c),
@@ -180,8 +197,19 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
     );
   }, [detail.version]);
 
-  const fail = (e: unknown) => onError((e as Error).message);
+  const waiting = scenes.filter((s) => !isDone(s));
+  const known = selected !== null && scenes.some((s) => s.index === selected);
+  // The next scene to validate: one with a part to validate, to revalidate or failed, else the first not done.
+  const toValidate = waiting.filter((s) => ["to_validate", "stale", "failed"].includes(sceneStatus(s)));
+  const nextWaiting = toValidate[0] ?? waiting[0];
+  const shownIndex = known ? selected : (nextWaiting?.index ?? scenes[0]?.index ?? 0);
+  // Opening on the first scene to validate pins it (and the address), so that validating it does not jump by itself.
+  useEffect(() => {
+    if (!known && scenes.length > 0) onSelect?.(shownIndex);
+  }, [known, scenes.length, shownIndex, onSelect]);
+  const choose = (index: number) => onSelect?.(index);
 
+  const fail = (e: unknown) => onError((e as Error).message);
   const task = async (title: string, send: (confirmed: boolean) => Promise<JobView>, warning?: string) => {
     onError(null);
     try {
@@ -205,7 +233,7 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
     }
   };
 
-  const select = async (index: number, checked: boolean) => {
+  const selectOne = async (index: number, checked: boolean) => {
     onError(null);
     const chosen = new Set(scenes.filter((s) => s.selected).map((s) => s.index));
     if (checked) chosen.add(index);
@@ -220,21 +248,26 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
 
   const missingImages = scenes.filter((s) => !s.image).map((s) => s.index);
   const toAnimate = scenes.filter((s) => s.selected && s.clip?.status === "missing").map((s) => s.index);
+  const toDraw = layers?.scenes_to_draw ?? [];
   const model = models.find((m) => m.default);
-
-  const shown = scenes.filter((s) => {
-    if (filter === "all") return true;
-    return PARTS.some((part) => partState(s, part)?.status === filter);
-  });
-  const waiting = scenes.filter((s) => !isDone(s));
   const pending = scenes.filter((s) => s.clip?.status === "pending");
+  const alertsOf = (index: number) => (detail.quality ?? []).filter((a) => a.scene === index);
+  const scene = scenes.find((s) => s.index === shownIndex);
+  const position = scenes.findIndex((s) => s.index === shownIndex);
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+  // The thumbnail of the scene shown stays visible when the strip scrolls (narrow window).
+  const strip = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [shownIndex]);
 
   return (
     <section className="scene-board" aria-label="Tableau de scènes">
       <div className="board-head">
         <p className="small">
           <strong>
-            {scenes.filter(isDone).length} / {scenes.length} scènes validées
+            {scenes.filter(isDone).length} sur {scenes.length} validées
           </strong>
           {month ? (
             <>
@@ -242,56 +275,58 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
             </>
           ) : null}
         </p>
-        <div className="actions" role="group" aria-label="Filtrer les scènes">
-          {FILTERS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={filter === id ? "small primary" : "small"}
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="actions">
-          <button
-            disabled={busy || missingImages.length === 0}
-            onClick={() =>
-              void task("Dessiner les images manquantes", (confirmed) =>
-                api<JobView>(`${base}/jobs`, json("POST", { action: "regenerate", step: "visuals", scenes: missingImages, confirmed })),
-              )
-            }
-          >
-            Dessiner les images manquantes
-          </button>
-          <button
-            disabled={busy || !layers || (layers.scenes_to_draw ?? []).length === 0}
-            title={
-              layers && (layers.scenes_2d ?? []).length === 0
-                ? "Aucune scène n'est en moteur 2D."
-                : "Dessine d'un coup les calques des scènes en moteur 2D (une confirmation avant tout paiement)."
-            }
-            onClick={() =>
-              void task("Dessiner tous les calques manquants", (confirmed) =>
-                api<JobView>(`${base}/layers/draw`, json("POST", { scenes: null, confirmed })),
-              )
-            }
-          >
-            Dessiner tous les calques manquants ({layers?.scenes_to_draw?.length ?? 0} scènes)
-          </button>
-          <button
-            disabled={busy || toAnimate.length === 0 || !model?.key_set}
-            onClick={() =>
-              void task("Animer les scènes cochées", (confirmed) =>
-                api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
-              )
-            }
-          >
-            Animer les scènes cochées ({toAnimate.length})
-          </button>
-        </div>
+        {missingImages.length > 0 || toDraw.length > 0 || toAnimate.length > 0 ? (
+          <div className="actions board-group-actions" role="group" aria-label="Actions groupées">
+            {missingImages.length > 0 ? (
+              <span className="small">
+                {missingImages.length} {plural(missingImages.length, "image manquante", "images manquantes")} ·{" "}
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void task("Dessiner les images manquantes", (confirmed) =>
+                      api<JobView>(`${base}/jobs`, json("POST", { action: "regenerate", step: "visuals", scenes: missingImages, confirmed })),
+                    )
+                  }
+                >
+                  Dessiner les images manquantes
+                </button>
+              </span>
+            ) : null}
+            {toDraw.length > 0 ? (
+              <span className="small">
+                {toDraw.length} {plural(toDraw.length, "scène sans calques", "scènes sans calques")}
+                {layers && layers.usd_high > 0 ? ` · ≈ ${formatUsd(layers.usd_high)}` : ""} ·{" "}
+                <button
+                  disabled={busy}
+                  title="Dessine d'un coup les calques des scènes en moteur 2D (une confirmation avant tout paiement)."
+                  onClick={() =>
+                    void task("Dessiner tous les calques manquants", (confirmed) =>
+                      api<JobView>(`${base}/layers/draw`, json("POST", { scenes: null, confirmed })),
+                    )
+                  }
+                >
+                  Dessiner tous les calques manquants ({toDraw.length} {plural(toDraw.length, "scène", "scènes")})
+                </button>
+              </span>
+            ) : null}
+            {toAnimate.length > 0 ? (
+              <span className="small">
+                {toAnimate.length} {plural(toAnimate.length, "scène à animer", "scènes à animer")}
+                {model && !model.key_set ? " · clé du modèle manquante" : ""} ·{" "}
+                <button
+                  disabled={busy || !model?.key_set}
+                  onClick={() =>
+                    void task("Animer les scènes cochées", (confirmed) =>
+                      api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
+                    )
+                  }
+                >
+                  Animer les scènes cochées ({toAnimate.length})
+                </button>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <div className="actions">
           <label className="small">
             Modèle d'animation par défaut{" "}
@@ -345,66 +380,94 @@ export function SceneBoard({ detail, busy, models, onJob, reload, onError, onMod
         </div>
       </div>
 
-      {shown.length === 0 ? <p className="muted">Aucune scène ne correspond à ce filtre.</p> : null}
-      <div className="board-cards">
-        {shown.map((scene) => (
-          <BoardCard
-            key={scene.index}
-            run={run}
-            scene={scene}
-            busy={busy}
-            drawing={drawing.includes(scene.index)}
-            models={models}
-            assembly={assembly}
-            open={!!open[scene.index]}
-            onToggle={() => setOpen((o) => ({ ...o, [scene.index]: !o[scene.index] }))}
-            onJob={onJob}
-            reload={() => {
-              reload();
-              void loadAssembly();
-            }}
-            onError={onError}
-            task={task}
-            total={scenes.length}
-            onSelect={(checked) => void select(scene.index, checked)}
-          />
-        ))}
-      </div>
-
-      <div className="board-bar card">
-        {waiting.length ? (
-          <p className="small">
-            Scènes à valider :{" "}
-            {waiting.map((s) => (
+      <ol className="filmstrip" aria-label="Scènes de la vidéo" ref={strip}>
+        {scenes.map((s) => {
+          const status = sceneStatus(s);
+          const isDrawing = drawing.includes(s.index);
+          const isWaiting = drawingActive && !isDrawing && !s.image;
+          const alerts = alertsOf(s.index);
+          const state = isDrawing ? "dessin en cours" : isWaiting ? "en attente de dessin" : (PART_STATUS_TEXT[status] ?? status);
+          return (
+            <li key={s.index}>
               <button
-                key={s.index}
                 type="button"
-                className="link small"
-                onClick={() => {
-                  setFilter("all");
-                  setOpen((o) => ({ ...o, [s.index]: true }));
-                }}
+                className={`film film-${status}${isWaiting ? " film-waiting" : ""}${s.index === shownIndex ? " film-current" : ""}`}
+                aria-label={`Scène ${s.index + 1} : ${state}${alerts.length ? ", avec une alerte" : ""}`}
+                aria-current={s.index === shownIndex ? "true" : undefined}
+                onClick={() => choose(s.index)}
               >
-                {s.index + 1}{" "}
+                <span className="film-image">
+                  {isDrawing ? (
+                    <ImageLoading label="Dessin en cours" />
+                  ) : s.image ? (
+                    <img key={s.image.version} className="fade-in" src={mediaUrl(run, s.image)} alt="" loading="lazy" />
+                  ) : (
+                    <span className="film-empty" />
+                  )}
+                </span>
+                <span className="film-num">
+                  {s.index + 1}{" "}
+                  <span aria-hidden="true">
+                    {isDrawing ? "…" : isWaiting ? "◌" : (STATUS_SYMBOL[status] ?? "")}
+                    {alerts.length ? " ⚠" : ""}
+                  </span>
+                </span>
+                <span className="film-state">{state}</span>
               </button>
-            ))}
-          </p>
-        ) : null}
-      </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      {scene ? (
+        <ScenePanel
+          key={scene.index}
+          run={run}
+          scene={scene}
+          busy={busy}
+          drawing={drawing.includes(scene.index)}
+          models={models}
+          assembly={assembly}
+          alerts={alertsOf(scene.index).map((a) => a.message)}
+          version={detail.version}
+          total={scenes.length}
+          previous={position > 0 ? scenes[position - 1].index : null}
+          next={position >= 0 && position < scenes.length - 1 ? scenes[position + 1].index : null}
+          onChoose={choose}
+          onJob={onJob}
+          reload={() => {
+            reload();
+            void loadAssembly();
+          }}
+          onError={onError}
+          task={task}
+          onSelect={(checked) => void selectOne(scene.index, checked)}
+        />
+      ) : null}
+      {nextWaiting && scene && nextWaiting.index !== scene.index ? (
+        <p className="small">
+          <button type="button" className="link small" onClick={() => choose(nextWaiting.index)}>
+            Aller à la prochaine scène à valider (scène {nextWaiting.index + 1})
+          </button>
+        </p>
+      ) : null}
     </section>
   );
 }
 
-interface CardProps {
+interface PanelProps {
   drawing: boolean;
   run: string;
   scene: SceneView;
   busy: boolean;
   models: ClipModelView[];
   assembly: Assembly | null;
-  open: boolean;
+  alerts: string[];
+  version: string | undefined;
   total: number;
-  onToggle: () => void;
+  previous: number | null;
+  next: number | null;
+  onChoose: (index: number) => void;
   onJob: (job: JobView) => void;
   reload: () => void;
   onError: (message: string | null) => void;
@@ -430,12 +493,31 @@ function useDraft(key: string, initial: string): [string, (value: string) => voi
   return [value, set];
 }
 
-function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, onToggle, reload, onError, task, onJob, onSelect }: CardProps) {
+
+function ScenePanel({
+  run,
+  scene,
+  busy,
+  drawing,
+  models,
+  assembly,
+  alerts,
+  version,
+  total,
+  previous,
+  next,
+  onChoose,
+  reload,
+  onError,
+  task,
+  onJob,
+  onSelect,
+}: PanelProps) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const i = scene.index;
   const number = i + 1;
   const askText = useConfirmText();
-  // The drafts survive a change of stage (the card is unmounted when another stage is shown, #225).
+  // The drafts survive a change of scene or stage (only the scene shown is mounted).
   const draftKey = `${run}:${i}`;
   const [draftText, setDraftText] = useDraft(`${draftKey}:text`, NOT_EDITING);
   const text = draftText === NOT_EDITING ? null : draftText;
@@ -444,13 +526,20 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
   const [imagePrompt, setImagePrompt] = useDraft(`${draftKey}:image`, scene.image_prompt ?? "");
   const [motionPrompt, setMotionPrompt] = useDraft(`${draftKey}:motion`, scene.motion_prompt ?? "");
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [mode, setMode] = useState<string | null>(null);
+  // The marks to check open large in place of the image (#233): the 2D panel renders them into this element.
+  const [marksHost, setMarksHost] = useState<HTMLDivElement | null>(null);
+  const [marksOpen, setMarksOpen] = useState(false);
   const [duration, setDuration] = useDraft(`${draftKey}:duration`, scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "");
   const fail = (e: unknown) => onError((e as Error).message);
+  const redrawPrice = usePrice(`${base}/plan?action=regenerate&step=visuals&scenes=${i}`, version);
 
   const patchScript = async (patch: Record<string, unknown>) => {
     onError(null);
     try {
       await api(`${base}/script`, json("PUT", { scenes: [{ index: i, ...patch }] }));
+      setSaved("Enregistré");
       reload();
     } catch (e) {
       fail(e);
@@ -491,6 +580,7 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
     try {
       const result = await api<{ warnings?: string[] }>(`${base}/clips/scenes/${i}`, json("PUT", body));
       setWarnings(result.warnings ?? []);
+      setSaved("Enregistré");
       reload();
     } catch (e) {
       fail(e);
@@ -502,6 +592,7 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
     try {
       const flash = assembly?.flash_scenes ?? [];
       await api(`${base}/assembly`, json("PUT", { flash_scenes: flash, ...body }));
+      setSaved("Enregistré");
       reload();
     } catch (e) {
       fail(e);
@@ -513,6 +604,8 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
   const effective = assembly?.camera_effective?.[i];
   const whoosh = assembly?.whoosh_scenes ?? assembly?.whoosh_auto ?? [];
   const impactOff = (assembly?.impact_off_scenes ?? []).includes(i);
+  // The 2D engine has no zoom and no camera move (#180): a setting without effect is not offered.
+  const is2d = mode === "2d";
 
   const preview = async () => {
     onError(null);
@@ -524,13 +617,13 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
     }
   };
 
-  const part = (name: Part, extra?: React.ReactNode) => {
+  const part = (name: Part, label: string, extra?: React.ReactNode) => {
     const state = partState(scene, name);
     const status = state?.status ?? "locked";
     return (
       <fieldset className="board-part" aria-label={`${PART_LABELS[name]} de la scène ${number}`}>
         <legend>
-          {PART_LABELS[name]} <span className={`pill stage-${status}`}>{PART_STATUS_TEXT[status] ?? status}</span>
+          {label} <span className={`pill stage-${status}`}>{PART_STATUS_TEXT[status] ?? status}</span>
         </legend>
         {status === "stale" && state?.stale_reason ? <p className="warn small">À revalider : {state.stale_reason}</p> : null}
         {status === "failed" && state?.error ? <p className="error small">{state.error}</p> : null}
@@ -554,96 +647,222 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
   // The paid clip settings only concern a scene in the « Clip IA » mode (or with a clip that wins): the server decides.
   const animationShown = scene.animation_shown ?? true;
   const model = models.find((m) => m.id === (scene.clip_model_choice ?? models.find((m) => m.default)?.id));
+  const hasClip = !!scene.clip?.media;
+  const clipPrice = usePrice(
+    animationShown ? `${base}/plan?action=${hasClip ? "regenerate&step=clips" : "animate"}&scenes=${i}${model ? `&model=${encodeURIComponent(model.id)}` : ""}` : `${base}/plan?action=none`,
+    version,
+  );
   const costs = Object.entries(scene.cost_by_step ?? {});
+  const ownStatuses = PARTS.filter((name) => name !== "animation" || animationShown);
 
   return (
-    <article className="scene board-card" aria-label={`Scène ${number}`}>
-      <header>
-        <button type="button" className="link" aria-expanded={open} onClick={onToggle}>
-          <strong>
-            Scène {number} / {total}
-          </strong>{" "}
-          {open ? "▾" : "▸"}
-        </button>
-        <span className="muted small">{scene.text}</span>
-        {PARTS.filter((name) => name !== "animation" || animationShown).map((name) => {
-          const status = partState(scene, name)?.status ?? "locked";
-          return (
-            <span key={name} className={`pill stage-${status}`}>
-              {PART_LABELS[name]} : {PART_STATUS_TEXT[status] ?? status}
-            </span>
-          );
-        })}
-        {scene.cost_usd != null ? <span className="small muted">{formatUsd(scene.cost_usd)}</span> : null}
-      </header>
-      {open ? (
-        <div className="board-body">
-          {text === null ? (
-            <p className="scene-text">
-              {scene.text}{" "}
-              <button className="small" disabled={busy} onClick={() => setText(scene.text)}>
-                Modifier le texte
-              </button>
-            </p>
+    <article className="scene scene-panel" aria-label={`Scène ${number}`}>
+      <div className="scene-media">
+        <div ref={setMarksHost} className="marks-host" />
+        {marksOpen ? null : scene.preview ? (
+          <video
+            key={scene.preview.version}
+            className="scene-preview"
+            src={mediaUrl(run, scene.preview)}
+            controls
+            preload="metadata"
+            aria-label={`Aperçu animé de la scène ${number}`}
+          />
+        ) : drawing ? (
+          // The old image stays, dimmed, until the new one arrives (never an empty area).
+          scene.image ? (
+            <>
+              <img className="scene-image dimmed" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number} (en cours de dessin)`} />
+              <span className="small muted">Dessin en cours…</span>
+            </>
           ) : (
-            <div>
-              <textarea aria-label={`Texte de la scène ${number}`} value={text} onChange={(e) => setText(e.target.value)} rows={3} />
-              <div className="actions">
-                <button className="small primary" onClick={() => void saveText()}>
-                  Enregistrer le texte
-                </button>
-                <button className="small" onClick={() => setText(null)}>
-                  Annuler
-                </button>
-              </div>
-            </div>
-          )}
-          <p className="small">
-            Durée : {scene.duration != null ? `${scene.duration.toFixed(1)} s` : "–"} · Mot clé :{" "}
-            <input
-              aria-label={`Mot clé de la scène ${number}`}
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onBlur={() => keyword !== (scene.emphasis ?? "") && void patchScript({ emphasis: keyword })}
-            />
+            <ImageLoading label="Dessin en cours" />
+          )
+        ) : scene.image ? (
+          <img key={scene.image.version} className="scene-image fade-in" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number}`} />
+        ) : (
+          <span className="thumb-empty scene-image">Image manquante</span>
+        )}
+      </div>
+      <div className="scene-side">
+        <header className="scene-head">
+          <div className="actions">
+            <button type="button" className="small" disabled={previous === null} onClick={() => previous !== null && onChoose(previous)}>
+              ← Scène précédente
+            </button>
+            <strong>
+              Scène {number} / {total}
+            </strong>
+            <button type="button" className="small" disabled={next === null} onClick={() => next !== null && onChoose(next)}>
+              Scène suivante →
+            </button>
+          </div>
+          <div className="actions">
+            {ownStatuses.map((name) => {
+              const status = partState(scene, name)?.status ?? "locked";
+              return (
+                <span key={name} className={`pill stage-${status}`}>
+                  {PART_LABELS[name]} : {PART_STATUS_TEXT[status] ?? status}
+                </span>
+              );
+            })}
+            {scene.cost_usd != null ? <span className="small muted">{formatUsd(scene.cost_usd)}</span> : null}
+          </div>
+          <p className="small muted">
+            {scene.start != null ? `Au temps ${scene.start.toFixed(1)} s · ` : ""}durée {scene.duration != null ? `${scene.duration.toFixed(1)} s` : "–"}
           </p>
-          {costs.length ? (
-            <p className="small muted">
-              Coût de la scène : {costs.map(([step, usd]) => `${step} ${formatUsd(usd)}`).join(" · ")}
-            </p>
+        </header>
+        {text === null ? (
+          <p className="scene-text">
+            {scene.text}{" "}
+            <button className="small" disabled={busy} onClick={() => setText(scene.text)}>
+              Modifier le texte
+            </button>
+          </p>
+        ) : (
+          <div>
+            <textarea aria-label={`Texte de la scène ${number}`} value={text} onChange={(e) => setText(e.target.value)} rows={3} />
+            <div className="actions">
+              <button className="small primary" onClick={() => void saveText()}>
+                Enregistrer le texte
+              </button>
+              <button className="small" onClick={() => setText(null)}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        )}
+        {alerts.map((message) => (
+          <p key={message} className="warn small" role="status">
+            ⚠ {message}
+          </p>
+        ))}
+        <p className="small">
+          Mot clé :{" "}
+          <input
+            aria-label={`Mot clé de la scène ${number}`}
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            onBlur={() => keyword !== (scene.emphasis ?? "") && void patchScript({ emphasis: keyword })}
+          />{" "}
+          {saved ? (
+            <span className="small muted" role="status">
+              {saved}
+            </span>
           ) : null}
+        </p>
+        {costs.length ? (
+          <p className="small muted">Coût de la scène : {costs.map(([step, usd]) => `${step} ${formatUsd(usd)}`).join(" · ")}</p>
+        ) : null}
 
-          <Engine2DPanel run={run} index={i} busy={busy} reload={reload} onError={onError} onJob={onJob} />
+        <div className="scene-blocks">
+          <fieldset className="board-block" aria-label={`Mouvement de la scène ${number}`}>
+            <legend>Mouvement</legend>
+            <Engine2DPanel
+              run={run}
+              index={i}
+              busy={busy}
+              reload={reload}
+              onError={onError}
+              onJob={onJob}
+              marksHost={marksHost}
+              onMarksOpen={setMarksOpen}
+              onMode={setMode}
+            />
+            {animationShown
+              ? part(
+                  "animation",
+                  "Clip IA",
+                  <>
+                    <label className="small">
+                      <input type="checkbox" checked={scene.selected} disabled={busy} onChange={(e) => onSelect(e.target.checked)} /> Animer cette scène
+                    </label>
+                    {partState(scene, "animation")?.status === "skipped" ? (
+                      <p className="small muted">Scène non animée : l'image reste fixe.</p>
+                    ) : null}
+                    <label className="small">
+                      Modèle{" "}
+                      <select
+                        aria-label={`Modèle d'animation de la scène ${number}`}
+                        value={scene.clip_model_choice ?? ""}
+                        disabled={busy}
+                        onChange={(e) => void saveClip({ model: e.target.value || null })}
+                      >
+                        <option value="">Modèle par défaut</option>
+                        {models.map((m) => (
+                          <option key={m.id} value={m.id} disabled={!m.key_set}>
+                            {m.label}
+                            {m.key_set ? "" : " · clé manquante"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>{" "}
+                    <label className="small">
+                      Durée (s){" "}
+                      <input
+                        type="number"
+                        aria-label={`Durée du clip de la scène ${number}`}
+                        value={duration}
+                        min={model?.min_duration}
+                        max={model?.max_duration}
+                        disabled={busy}
+                        onChange={(e) => setDuration(e.target.value)}
+                        onBlur={() => void saveClip({ duration: duration === "" ? null : Number(duration) })}
+                      />
+                    </label>
+                    {warnings.map((w) => (
+                      <p key={w} className="warn small" role="status">
+                        {w}
+                      </p>
+                    ))}
+                    <label className="small">
+                      Prompt d'animation{" "}
+                      <textarea
+                        rows={3}
+                        value={motionPrompt || scene.motion_prompt_default || ""}
+                        onChange={(e) => setMotionPrompt(e.target.value)}
+                        onBlur={() => motionPrompt !== (scene.motion_prompt ?? "") && void patchScript({ motion_prompt: motionPrompt })}
+                      />
+                    </label>
+                    <div className="actions">
+                      <button
+                        className="small"
+                        disabled={busy}
+                        onClick={() =>
+                          void task(`Réécrire l'animation (scène ${number})`, (confirmed) =>
+                            api<JobView>(`${base}/scenes/${i}/motion`, json("POST", { hint: null, confirmed })),
+                          )
+                        }
+                      >
+                        Réécrire l'animation
+                      </button>
+                      <button
+                        className="small"
+                        disabled={busy || (!!model && !model.key_set)}
+                        onClick={() =>
+                          void task(`${hasClip ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
+                            api<JobView>(
+                              `${base}/jobs`,
+                              json("POST", { action: hasClip ? "regenerate" : "animate", step: hasClip ? "clips" : undefined, scenes: [i], model: model?.id, confirmed }),
+                            ),
+                          )
+                        }
+                      >
+                        {hasClip ? "Refaire le clip" : "Animer cette scène"}
+                        {clipPrice ? ` · ≈ ${formatUsd(clipPrice)}` : ""}
+                      </button>
+                    </div>
+                    {scene.clip?.media ? <video className="clip" src={mediaUrl(run, scene.clip.media)} controls muted preload="none" /> : null}
+                  </>,
+                )
+              : null}
+          </fieldset>
 
           {part(
             "image",
-            <>
-              <ImageDrop url={`${base}/images/scene/${i}`} disabled={busy} onDone={reload}>
-                {drawing ? (
-                  <>
-                    {/* The old image stays, dimmed, until the new one arrives (never an empty area). */}
-                    {scene.image ? <img className="dimmed" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number} (en cours de dessin)`} /> : <ImageLoading label="Dessin en cours" />}
-                    {scene.image ? <span className="small muted">Dessin en cours…</span> : null}
-                  </>
-                ) : scene.image ? (
-                  <img src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number}`} />
-                ) : (
-                  <span className="thumb-empty">Image manquante</span>
-                )}
-              </ImageDrop>
-              <label className="small">
-                Prompt de l'image{" "}
-                <textarea
-                  rows={3}
-                  value={imagePrompt || scene.image_prompt_default || ""}
-                  onChange={(e) => setImagePrompt(e.target.value)}
-                  onBlur={() => imagePrompt !== (scene.image_prompt ?? "") && void patchScript({ image_prompt: imagePrompt })}
-                />
-              </label>
+            "Image",
+            <ImageDrop url={`${base}/images/scene/${i}`} disabled={busy} onDone={reload} label="Remplacer par un fichier…">
               <div className="actions">
-                <button className="small" disabled={busy || !scene.image_prompt} onClick={() => void patchScript({ image_prompt: "" })}>
-                  Revenir au prompt généré
-                </button>
                 <button
                   className="small"
                   disabled={busy}
@@ -653,120 +872,60 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
                     )
                   }
                 >
-                  Redessiner l'image
+                  Redessiner l'image{redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
                 </button>
               </div>
-            </>,
-          )}
-
-          {animationShown && part(
-            "animation",
-            <>
-              <label className="small">
-                <input type="checkbox" checked={scene.selected} disabled={busy} onChange={(e) => onSelect(e.target.checked)} /> Animer cette scène
-              </label>
-              {partState(scene, "animation")?.status === "skipped" ? (
-                <p className="small muted">Scène non animée : l'image reste fixe.</p>
-              ) : null}
-              <label className="small">
-                Modèle{" "}
-                <select
-                  aria-label={`Modèle d'animation de la scène ${number}`}
-                  value={scene.clip_model_choice ?? ""}
-                  disabled={busy}
-                  onChange={(e) => void saveClip({ model: e.target.value || null })}
-                >
-                  <option value="">Modèle par défaut</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id} disabled={!m.key_set}>
-                      {m.label}
-                      {m.key_set ? "" : " · clé manquante"}
-                    </option>
-                  ))}
-                </select>
-              </label>{" "}
-              <label className="small">
-                Durée (s){" "}
-                <input
-                  type="number"
-                  aria-label={`Durée du clip de la scène ${number}`}
-                  value={duration}
-                  min={model?.min_duration}
-                  max={model?.max_duration}
-                  disabled={busy}
-                  onChange={(e) => setDuration(e.target.value)}
-                  onBlur={() => void saveClip({ duration: duration === "" ? null : Number(duration) })}
-                />
-              </label>
-              {warnings.map((w) => (
-                <p key={w} className="warn small" role="status">
-                  {w}
-                </p>
-              ))}
-              <label className="small">
-                Prompt d'animation{" "}
-                <textarea
-                  rows={3}
-                  value={motionPrompt || scene.motion_prompt_default || ""}
-                  onChange={(e) => setMotionPrompt(e.target.value)}
-                  onBlur={() => motionPrompt !== (scene.motion_prompt ?? "") && void patchScript({ motion_prompt: motionPrompt })}
-                />
-              </label>
-              <div className="actions">
-                <button
-                  className="small"
-                  disabled={busy}
-                  onClick={() =>
-                    void task(`Réécrire l'animation (scène ${number})`, (confirmed) =>
-                      api<JobView>(`${base}/scenes/${i}/motion`, json("POST", { hint: null, confirmed })),
-                    )
-                  }
-                >
-                  Réécrire l'animation
-                </button>
-                <button
-                  className="small"
-                  disabled={busy || (!!model && !model.key_set)}
-                  onClick={() =>
-                    void task(`${scene.clip?.media ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
-                      api<JobView>(
-                        `${base}/jobs`,
-                        json("POST", { action: scene.clip?.media ? "regenerate" : "animate", step: scene.clip?.media ? "clips" : undefined, scenes: [i], model: model?.id, confirmed }),
-                      ),
-                    )
-                  }
-                >
-                  {scene.clip?.media ? "Refaire le clip" : "Animer cette scène"}
-                </button>
-              </div>
-              {scene.clip?.media ? <video className="clip" src={mediaUrl(run, scene.clip.media)} controls muted preload="none" /> : null}
-            </>,
+              <details>
+                <summary className="small">Prompt de l'image</summary>
+                <label className="small">
+                  Prompt de l'image{" "}
+                  <textarea
+                    rows={3}
+                    value={imagePrompt || scene.image_prompt_default || ""}
+                    onChange={(e) => setImagePrompt(e.target.value)}
+                    onBlur={() => imagePrompt !== (scene.image_prompt ?? "") && void patchScript({ image_prompt: imagePrompt })}
+                  />
+                </label>
+                <div className="actions">
+                  <button className="small" disabled={busy || !scene.image_prompt} onClick={() => void patchScript({ image_prompt: "" })}>
+                    Revenir au prompt généré
+                  </button>
+                </div>
+              </details>
+            </ImageDrop>,
           )}
 
           {part(
             "montage",
+            "Montage",
             <>
-              <label className="small">
-                Caméra{" "}
-                <select
-                  aria-label={`Caméra de la scène ${number}`}
-                  value={cameraChoice}
-                  disabled={busy || !assembly}
-                  onChange={(e) => {
-                    const next = { ...(assembly?.camera_moves ?? {}) };
-                    if (e.target.value === "auto") delete next[String(i)];
-                    else next[String(i)] = e.target.value;
-                    void saveAssembly({ camera_moves: next });
-                  }}
-                >
-                  {MOVES.map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {effective ? <span className="small muted"> Mouvement réel : {CAMERA_LABELS[effective] ?? effective}</span> : null}
+              {is2d ? (
+                <p className="small muted">Une scène en moteur 2D n'a ni zoom ni mouvement de caméra.</p>
+              ) : (
+                <>
+                  <label className="small">
+                    Caméra{" "}
+                    <select
+                      aria-label={`Caméra de la scène ${number}`}
+                      value={cameraChoice}
+                      disabled={busy || !assembly}
+                      onChange={(e) => {
+                        const next = { ...(assembly?.camera_moves ?? {}) };
+                        if (e.target.value === "auto") delete next[String(i)];
+                        else next[String(i)] = e.target.value;
+                        void saveAssembly({ camera_moves: next });
+                      }}
+                    >
+                      {MOVES.map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {effective ? <span className="small muted"> Mouvement réel : {CAMERA_LABELS[effective] ?? effective}</span> : null}
+                </>
+              )}
               <div className="actions">
                 <label className="small">
                   <input
@@ -812,11 +971,10 @@ function BoardCard({ run, scene, busy, drawing, models, assembly, open, total, o
                   Aperçu de la scène {number}
                 </button>
               </div>
-              {scene.preview ? <video className="clip" src={mediaUrl(run, scene.preview)} controls preload="none" /> : null}
             </>,
           )}
         </div>
-      ) : null}
+      </div>
     </article>
   );
 }

@@ -11,13 +11,17 @@ import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "results" | "settings" | "new" | "voices" | { run: string; stage?: string } | { results: string };
+type Page = "runs" | "costs" | "results" | "settings" | "new" | "voices" | { run: string; stage?: string; scene?: number } | { results: string };
 
 const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/resultats": "results", "#/nouvelle": "new", "#/voix": "voices" };
 export const pageFromHash = (hash = window.location.hash): Page => {
   // #/run/<id> or #/run/<id>/<étape> (the stage the run page shows).
-  const match = /^#\/run\/([^/]+)(?:\/([a-z]+))?$/.exec(hash);
-  if (match) return { run: decodeURIComponent(match[1]), stage: match[2] };
+  // #/run/<id>/scenes/<n>: the scene board on scene n (1-based in the address, 0-based inside).
+  const match = /^#\/run\/([^/]+)(?:\/([a-z]+)(?:\/(\d+))?)?$/.exec(hash);
+  if (match) {
+    const scene = match[3] ? Number(match[3]) - 1 : undefined;
+    return { run: decodeURIComponent(match[1]), stage: match[2], ...(scene !== undefined && scene >= 0 ? { scene } : {}) };
+  }
   // #/resultats/<id>: the results page with that video's line open (#231).
   const results = /^#\/resultats\/([^/]+)$/.exec(hash);
   if (results) return { results: decodeURIComponent(results[1]) };
@@ -81,7 +85,7 @@ export function App() {
         {typeof page === "object" && "results" in page ? <ResultsPage open={page.results} /> : null}
         {page === "new" ? <NewVideoPage /> : null}
         {page === "voices" ? <VoicesPage /> : null}
-        {typeof page === "object" && "run" in page ? <RunPage key={page.run} id={page.run} stage={page.stage} /> : null}
+        {typeof page === "object" && "run" in page ? <RunPage key={page.run} id={page.run} stage={page.stage} scene={page.scene} /> : null}
         {page === "settings" ? <SettingsPage info={info} onInfo={setInfo} /> : null}
       </main>
     </div>

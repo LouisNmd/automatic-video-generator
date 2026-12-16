@@ -80,13 +80,14 @@ const twoScenes = () =>
 describe("Dessiner tous les calques", () => {
   const some = { scenes_2d: [1, 2, 3], scenes_to_draw: [1, 3], drawings: 4, usd_low: 0.27, usd_high: 0.54, notes: [] };
 
-  it("shows the number of scenes from the server and is disabled when there is nothing to draw", async () => {
+  it("shows the number of scenes from the server and no button when there is nothing to draw", async () => {
     current = twoScenes();
     layersSummary = { ...some, scenes_to_draw: [] };
     fake();
     show();
-    const none = await screen.findByRole("button", { name: /Dessiner tous les calques manquants \(0 scènes\)/ });
-    expect((none as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole("region", { name: "Tableau de scènes" });
+    await waitFor(() => expect(calls).toHaveLength(0));
+    expect(screen.queryByRole("button", { name: /Dessiner tous les calques manquants/ })).toBeNull();
     cleanup();
     layersSummary = some;
     fake();
@@ -95,14 +96,13 @@ describe("Dessiner tous les calques", () => {
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   });
 
-  it("is disabled when no scene is in 2D mode", async () => {
+  it("shows no button when no scene is in 2D mode", async () => {
     current = twoScenes();
     layersSummary = { scenes_2d: [], scenes_to_draw: [], drawings: 0, usd_low: 0, usd_high: 0, notes: [] };
     fake();
     show();
-    const button = await screen.findByRole("button", { name: /Dessiner tous les calques manquants/ });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    await waitFor(() => expect(button.getAttribute("title")).toMatch(/Aucune scène n'est en moteur 2D/));
+    await screen.findByRole("region", { name: "Tableau de scènes" });
+    expect(screen.queryByRole("button", { name: /Dessiner tous les calques manquants/ })).toBeNull();
   });
 
   it("shows the confirmation (cost, notes) before any paid call, then sends scenes: null", async () => {
@@ -136,12 +136,13 @@ describe("Tableau de scènes", () => {
     fake();
     show();
     expect(await screen.findByRole("region", { name: "Tableau de scènes" })).toBeTruthy();
-    expect(screen.getAllByText(/0 \/ 2 scènes validées/).length).toBeGreaterThan(0);
-    expect(screen.getByText("Animation : non animée")).toBeTruthy();
+    expect(screen.getByText(/0 sur 2 validées/)).toBeTruthy();
+    // Opens on the first scene to validate (scene 2).
     expect(screen.getByText("Image : à valider")).toBeTruthy();
     expect(screen.getByText("Animation : à revalider")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Scène 2 \/ 2/ }));
     expect(screen.getByText(/À revalider : image changée/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 1 :/ }));
+    expect(screen.getByText("Animation : non animée")).toBeTruthy();
     expect(screen.getByText(/Mois en cours/)).toBeTruthy();
   });
 
@@ -152,10 +153,10 @@ describe("Tableau de scènes", () => {
     ]);
     fake();
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /Scène 1 \/ 2/ }));
-    await userEvent.click(screen.getByRole("button", { name: /Scène 2 \/ 2/ }));
+    await screen.findByRole("region", { name: "Tableau de scènes" });
     expect(screen.queryByRole("group", { name: "Animation de la scène 1" })).toBeNull();
     expect(screen.queryByLabelText("Modèle d'animation de la scène 1")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 2 :/ }));
     expect(screen.getByRole("group", { name: "Animation de la scène 2" })).toBeTruthy();
     expect(screen.getByLabelText("Modèle d'animation de la scène 2")).toBeTruthy();
     expect(screen.getAllByText(/^Animation :/)).toHaveLength(1);
@@ -165,9 +166,8 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake();
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Valider image de la scène 2" }));
-    await userEvent.click(screen.getByRole("button", { name: /Scène 1 \/ 2/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Valider image de la scène 2" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 1 :/ }));
     await userEvent.click(screen.getByRole("button", { name: "Rouvrir image de la scène 1" }));
     const paths = calls.map((c) => c.path);
     expect(paths).toContain("/api/runs/r1/scenes/1/image/validate");
@@ -182,8 +182,7 @@ describe("Tableau de scènes", () => {
       String(url).endsWith("/validate") ? new Response(JSON.stringify({ detail: "Validez d'abord l'image." }), { status: 409 }) : base(url, init),
     ) as unknown as typeof fetch;
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Valider image de la scène 2" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Valider image de la scène 2" }));
     expect(await screen.findByText("Validez d'abord l'image.")).toBeTruthy();
   });
 
@@ -191,12 +190,11 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake(true);
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Redessiner l'image" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Redessiner l'image/ }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(calls.filter((c) => (c.body as { confirmed?: boolean })?.confirmed)).toHaveLength(0);
-    await userEvent.click(screen.getByRole("button", { name: "Redessiner l'image" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Redessiner l'image/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Confirmer" }));
     await waitFor(() => expect(calls.some((c) => (c.body as { confirmed?: boolean })?.confirmed)).toBe(true));
   });
@@ -205,8 +203,7 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake();
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /Scène 2 \/ 2/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Modifier le texte" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Modifier le texte" }));
     const box = screen.getByLabelText("Texte de la scène 2");
     await userEvent.clear(box);
     await userEvent.type(box, "Autre");
@@ -267,5 +264,73 @@ describe("Tableau de scènes", () => {
     show();
     await screen.findAllByText("Scènes");
     expect(screen.queryByRole("region", { name: "Tableau de scènes" })).toBeNull();
+  });
+});
+
+describe("Bande de vignettes (#233)", () => {
+  const three = () =>
+    makeDetail([
+      scene(0, { image: part("validated"), animation: part("skipped"), montage: part("validated") }, { image: { path: "visuals/scene_00.png", version: "a" } } as Partial<SceneView>),
+      scene(1, { image: part("to_validate"), animation: part("locked"), montage: part("locked") }, { image: { path: "visuals/scene_01.png", version: "a" } } as Partial<SceneView>),
+      scene(2, { image: part("failed", { error: "Dessin refusé" }), animation: part("locked"), montage: part("locked") }),
+    ]);
+
+  it("shows one thumbnail per scene with its state, opens on the first scene to validate and counts the validated ones", async () => {
+    current = three();
+    fake();
+    show();
+    expect(await screen.findByRole("button", { name: "Scène 1 : validée" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Scène 2 : à valider/ }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Scène 3 : /i }).textContent).toMatch(/échec|échoué/i);
+    expect(screen.getByText(/1 sur 3 validées/)).toBeTruthy();
+  });
+
+  it("opens directly on the scene of the address (1-based in the address)", async () => {
+    current = three();
+    fake();
+    render(
+      <ConfirmProvider>
+        <RunPage id="r1" stage="scenes" scene={2} />
+      </ConfirmProvider>,
+    );
+    expect((await screen.findByRole("button", { name: /^Scène 3 : / })).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("article", { name: "Scène 3" })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe("#/run/r1/scenes/3"));
+  });
+
+  it("marks the scene being drawn, and the ones waiting, while the images are drawn", async () => {
+    current = makeDetail([
+      scene(0, { image: part("to_validate"), animation: part("locked"), montage: part("locked") }, { image: { path: "visuals/scene_00.png", version: "a" } } as Partial<SceneView>),
+      scene(1, { image: part("running"), animation: part("locked"), montage: part("locked") }),
+      scene(2, { image: part("running"), animation: part("locked"), montage: part("locked") }),
+    ]);
+    current = { ...current, stages: stages().map((s) => (s.stage === "keyframes" ? stage("keyframes", "Images clés", "running") : s)) };
+    fake();
+    show();
+    // Without a task being followed nothing is « en cours »: the strip only says the state the engine gives.
+    expect(await screen.findByRole("button", { name: /^Scène 2 : / })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /dessin en cours/ })).toBeNull();
+  });
+
+  it("keeps a prompt being typed when the scene changes and comes back", async () => {
+    current = three();
+    fake();
+    show();
+    await userEvent.click(await screen.findByText("Prompt de l'image", { selector: "summary" }));
+    const box = screen.getByRole("textbox", { name: /Prompt de l'image/ });
+    await userEvent.type(box, "un chat");
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 1 : / }));
+    await userEvent.click(screen.getByRole("button", { name: /^Scène 2 : / }));
+    await userEvent.click(screen.getByText("Prompt de l'image", { selector: "summary" }));
+    expect((screen.getByRole("textbox", { name: /Prompt de l'image/ }) as HTMLTextAreaElement).value).toContain("un chat");
+  });
+
+  it("says « Enregistré » after a keyword is saved", async () => {
+    current = three();
+    fake();
+    show();
+    await userEvent.type(await screen.findByLabelText("Mot clé de la scène 2"), "mot");
+    await userEvent.tab();
+    expect(await screen.findByText("Enregistré")).toBeTruthy();
   });
 });
