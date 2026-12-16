@@ -7,6 +7,7 @@ instant give the same pixels. Nothing draws at random.
 from __future__ import annotations
 
 import math
+import re
 
 import cv2
 import numpy as np
@@ -14,7 +15,64 @@ from numpy.typing import NDArray
 
 from .layer import Canvas, Image
 
-__all__ = ["Glow", "Snow", "chimneys", "dust_motes", "flick", "glow", "smoke", "warm"]
+__all__ = ["Glow", "Snow", "chimneys", "dust_motes", "flick", "glow", "is_daytime", "smoke", "warm"]
+
+MIN_LIGHT_CONTRAST = 110.0
+"""Brightness (0-255) a warm zone must have over its ring to count as a light (#217).
+
+Measured on a drawing of Louis: the sunset sky is +71, three lit rocks +44, +49, +76 (as small as a real window,
+0.2 to 0.55 % of the image, so size alone does not tell them apart); a sunlit ochre wall +8; night windows on a dark
+wall (synthetic) +200. 110 sits between the brightest non-light (76) and the windows. A real window is much
+brighter than the wall around it; a sky, a cliff or a lit rock is only a little brighter than its surroundings.
+There is deliberately no "touches the top edge" rule: the sky of that drawing does not touch it."""
+
+_DAY_WORDS = (
+    "day",
+    "daytime",
+    "sunny",
+    "sunlit",
+    "sunshine",
+    "morning",
+    "noon",
+    "midday",
+    "afternoon",
+    "blue sky",
+    "clear sky",
+)
+_LIGHT_WORDS = (
+    "night", "dusk", "evening", "candle", "lantern", "lamp", "torch", "fire", "fireplace", "lit window", "lit windows"
+)  # fmt: skip
+
+
+def _has_word(text: str, words: tuple[str, ...]) -> bool:
+    return any(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
+
+
+def is_daytime(text: str) -> bool:
+    """True when the decor description says daylight and names no artificial light (whole words, any case).
+
+    ``birthday``, ``holiday`` or ``today`` do not count as ``day``. Nothing said means False: the decor keeps
+    flickering as before.
+    """
+    words = text.lower()
+    return _has_word(words, _DAY_WORDS) and not _has_word(words, _LIGHT_WORDS)
+
+
+def _contrast(gray: NDArray[np.float32], zone: NDArray[np.bool_], area: int) -> float:
+    """Mean brightness of ``zone`` minus the mean of its ring (the zone grown by ``0.5*sqrt(area)+15`` px)."""
+    ys, xs = np.where(zone)
+    reach = int(0.5 * math.sqrt(area) + 15)
+    a, b = max(0, int(ys.min()) - reach - 1), int(ys.max()) + reach + 2
+    c, d = max(0, int(xs.min()) - reach - 1), int(xs.max()) + reach + 2
+    inner = zone[a:b, c:d].astype(np.uint8)
+    size = 2 * reach + 1
+    grown = cv2.dilate(inner, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))).astype(bool)
+    ring = grown & ~inner.astype(bool)
+    crop = gray[a:b, c:d]
+    if not ring.any():
+        return 255.0
+    return float(crop[inner.astype(bool)].mean() - crop[ring].mean())
+
 
 TWO_PI = 2 * math.pi
 
@@ -54,12 +112,15 @@ def warm(img: Image) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
     count, labels, stats, _ = cv2.connectedComponentsWithStats(
         cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((4 * q + 1, 4 * q + 1), np.uint8))
     )
+    gray = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
     core = np.zeros(mask.shape, np.float32)
     halo = core.copy()
     limit = 0.0012 * min(h * w, (w * 16 / 9) * w, (h * 9 / 16) * h)
     for i in range(1, count):
         area = stats[i, cv2.CC_STAT_AREA]
         if area < max(400, limit * 0.8):
+            continue
+        if _contrast(gray, labels == i, int(area)) < MIN_LIGHT_CONTRAST:
             continue
         zone = (labels == i).astype(np.float32)
         core = np.maximum(core, cv2.GaussianBlur(zone, (0, 0), 3))
@@ -105,6 +166,9 @@ class Glow:
 
 def glow(img: Image, amp: float = 1.0) -> Glow:
     """The flickering version of ``img`` (a BGR or BGRA decor)."""
+    if amp <= 0:  # daylight: nothing flickers, the zones are not even looked for
+        empty = np.zeros(img.shape[:2], np.float32)
+        return Glow(img, empty, empty, 0.0)
     core, halo = warm(img)
     return Glow(img, core, halo, amp)
 
