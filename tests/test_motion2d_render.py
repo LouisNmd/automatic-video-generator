@@ -425,3 +425,41 @@ def test_the_demo_script_draws_every_recipe() -> None:
         assert "decor" in images
         if recipe in ("closeup", "gesture"):
             assert found
+
+
+def test_a_sleeve_running_off_a_side_leaves_no_visible_cut_when_the_hand_moves() -> None:
+    """#258: the checks now accept a sleeve that leaves by a side as well as by the top.
+
+    The gesture only moves the hand vertically and the drawing is bigger than the picture (the framing zooms in), so
+    the sleeve reaches the sides of the video at every moment: no sharp edge of the drawing shows inside the picture.
+    Synthetic drawings (like every drawing of the tests): what a real Gemini sleeve does is for the first real run.
+    """
+    from tests import test_layers_drawings as d
+    from video_pipeline.layers import marks
+    from video_pipeline.motion2d.recipes import SceneInputs, renderer
+    from video_pipeline.motion2d.table import CANVAS
+
+    def with_sleeve(img: Any) -> Any:
+        cv2.rectangle(img, (270, 0), (d.W - 1, 220), d.CLOTH, -1)  # leaves by the right, 23 % of the side
+        cv2.rectangle(img, (0, 0), (270, 200), d.CLOTH, -1)  # and by the left, 21 %
+        return img
+
+    held, opened = with_sleeve(d.hand(True)), with_sleeve(d.hand(False))
+    found = {"hand": marks.gesture_marks(held, opened, d.decor(), d.decor_with())}
+    images = {"decor": d.decor(), "decor_object": d.decor_with(), "hand": held, "hand_open": opened}
+    cloth = np.array(d.CLOTH, dtype=np.int32)
+    for framing in ("medium", "close_up"):
+        setup = SceneInputs(
+            recipe="gesture", framing=framing, frames=120, fps=30, trigger=1.8,
+            images=images, marks=found, decor_text="", opening=False,
+        )  # type: ignore[arg-type]  # fmt: skip
+        frame = renderer(setup)
+        for i in (45, 54, 60):  # the hand is in, lets go, is still there: moving or at rest
+            picture = frame(i)
+            top = picture[:60]
+            assert top.shape[1] == CANVAS.width
+            for x in (0, 1, CANVAS.width - 2, CANVAS.width - 1):
+                column = top[:, x].astype(np.int32)
+                assert (np.abs(column - cloth).max(1) < 16).all(), (
+                    f"{framing} frame {i}: the sleeve stops short at x={x}"
+                )

@@ -49,16 +49,34 @@ MAX_OUTSIDE = 0.05  # share of the changed pixels that may lie outside the main 
 MAIN_CHANGE_SHARE = 0.25  # a change is a main one when it is at least this fraction of the biggest
 #: The thumb is at least this share of the hand.
 MIN_THUMB = 0.03
+#: The most a hand's sleeve may touch one of the **sides** of the picture, as a share of the height of that side
+#: (#258). Gemini draws the arm on the diagonal: the sleeve runs off the top **and** off a side, while the hand and
+#: the object stay well inside. Measured with the real checks on two drawings of Louis (768 × 1376, December 16, 2026):
+#: the crank handle touches the right side over 23 % of its height, the statuette the left side over 21.5 % (top: 35 %
+#: and 23 %); the two prototype hands touch no side. 40 % leaves room for a wider sleeve while a wrist or a hand cut
+#: by the side (the whole arm along the edge) stays refused. The bottom is never allowed. To be calibrated with the
+#: report of the refusals (``video-gen layers RUN --report``, measure ``contact_gauche`` / ``contact_droite``).
+MAX_SIDE_CONTACT = 0.40
+#: The kinds whose sleeve may leave the picture by a side (within ``MAX_SIDE_CONTACT``).
+SLEEVE_KINDS: frozenset[str] = frozenset({"hand_held", "hand_open"})
 #: Edges a cut-out may touch, by kind.
 EDGES: dict[str, frozenset[str]] = {
     "face": frozenset({"bas"}),
     "face_closed": frozenset({"bas"}),
-    "hand_held": frozenset({"haut"}),
-    "hand_open": frozenset({"haut"}),
+    "hand_held": frozenset({"haut", "gauche", "droite"}),
+    "hand_open": frozenset({"haut", "gauche", "droite"}),
     "crowd": frozenset({"bas", "gauche", "droite"}),
     # A subject seen from the waist up (« plan américain »): the picture may cut it at the bottom.
     "standing": frozenset({"bas"}),
 }
+
+
+#: What the second try of a hand is told when the check cut the drawing: the prompt of a hand asks for a sleeve
+#: « coming from the top of the picture », so « a margin of green on every side » would contradict it (#258).
+SLEEVE_EDGE_REASON = (
+    "The hand and the held object stay fully inside the picture with a green margin; "
+    "only the sleeve may run off the top or a side edge, never the bottom."
+)
 
 
 @dataclass(frozen=True)
@@ -162,13 +180,20 @@ def _common(kind: str, img: Image, layer: Image) -> tuple[list[Refusal], dict[st
     allowed = set(EDGES.get(kind, frozenset()))
     if kind in ("face", "face_closed") and (right - left) >= WIDE_BUST * w:
         allowed |= {"gauche", "droite"}
-    cut = sorted(touched - allowed)
+    cut = set(touched - allowed)
+    if kind in SLEEVE_KINDS:
+        # A sleeve may leave by a side, but not along it: too long a contact is the hand or the wrist being cut.
+        cut |= {
+            side for side in ("gauche", "droite") if side in touched and measures[f"contact_{side}"] > MAX_SIDE_CONTACT
+        }
     if cut:
         refusals.append(
             Refusal(
                 "bord",
-                f"dessin coupé par le bord ({', '.join(cut)})",
-                "Keep the whole drawing inside the picture, with a margin of green on every side.",
+                f"dessin coupé par le bord ({', '.join(sorted(cut))})",
+                SLEEVE_EDGE_REASON
+                if kind in SLEEVE_KINDS
+                else "Keep the whole drawing inside the picture, with a margin of green on every side.",
             )
         )
     return refusals, measures
