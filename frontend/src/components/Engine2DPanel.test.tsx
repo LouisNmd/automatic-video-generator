@@ -444,6 +444,33 @@ test("a scene stopped by a refused drawing shows it at once, with its reason, ke
   expect(within(list).queryByText(/decor:study/)).toBeNull();
   expect(screen.getByRole("button", { name: "Revérifier les dessins refusés (gratuit)" })).toBeTruthy();
   await userEvent.click(within(list).getByRole("button", { name: "Garder ce dessin quand même" }));
-  await waitFor(() => expect(calls.find((c) => c.url.endsWith("/layers/keep"))?.body).toEqual({ layer: "face:edward" }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.url.endsWith("/layers/keep"))?.body).toEqual({ layer: "face:edward" }),
+  );
   expect(within(list).getByRole("button", { name: "Redessiner face:edward" })).toBeTruthy();
+});
+
+test("the layers are read again when a task ends, without any click (#269)", async () => {
+  const noop = () => undefined; // stable, like in the app
+  const screenOf = (busy: boolean) => (
+    <ConfirmProvider>
+      <Engine2DPanel run="r1" index={1} busy={busy} reload={noop} onError={noop} onJob={noop} />
+    </ConfirmProvider>
+  );
+  const { rerender } = render(screenOf(false));
+  await screen.findByText(/gros plan/);
+  const reads = () => calls.filter((c) => c.method === "GET" && c.url.endsWith("/scenes/1/engine2d")).length;
+  rerender(screenOf(true)); // a drawing task starts: nothing to read yet
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const first = reads();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(reads()).toBe(first);
+  view = {
+    ...view,
+    layers: [layer("decor:study", { status: "accepted", scenes: [1] })],
+  };
+  rerender(screenOf(false)); // the task is over
+  await waitFor(() => expect(reads()).toBe(first + 1));
+  await userEvent.click(await screen.findByText(/dessins de la scène/));
+  expect((await screen.findAllByText(/decor:study/)).length).toBeGreaterThan(0);
 });
