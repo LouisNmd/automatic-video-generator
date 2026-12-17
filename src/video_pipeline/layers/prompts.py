@@ -132,8 +132,3 @@ def decor(style: str, script: Script, staging: Staging) -> str:
 
 def closed_eyes() -> str:
     return REDRAW.format(change="both eyes are closed")
-
-
-def with_reason(prompt: str, reasons: list[str]) -> str:
-    """The second try: the same prompt, with what was wrong the first time."""
-    return _join(prompt, "The previous drawing was refused for this reason: " + " ; ".join(reasons) + ". Fix it.")

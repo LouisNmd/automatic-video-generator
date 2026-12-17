@@ -75,6 +75,8 @@ class FakeGemini:
         self.bad = bad or {}
         self.calls: list[tuple[str, str, list[Path]]] = []
         self.manual_first: set[str] = set()
+        #: Kinds whose call fails with an error (a technical failure, not a refused drawing).
+        self.failing: set[str] = set()
 
     @staticmethod
     def kind(prompt: str) -> str:
@@ -99,6 +101,8 @@ class FakeGemini:
     def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
         kind = self.kind(prompt)
         self.calls.append((kind, prompt, list(references or [])))
+        if kind in self.failing:
+            raise RuntimeError("le service ne répond pas")
         tries = sum(1 for k, _, _ in self.calls if k == kind)
         ruined = tries <= self.bad.get(kind, 0)
         pictures = {
@@ -150,8 +154,8 @@ def test_the_plan_counts_the_drawings_and_stays_under_three_per_scene(run: tuple
     plan = gen.plan(make_script(), visuals)
     assert len(plan.new) == 11 and plan.reused == [] and plan.scenes == list(range(7))
     assert plan.per_scene == pytest.approx(11 / 7) and plan.per_scene <= 3
-    assert plan.extra == 11
-    assert "jusqu'à 11 dessins de plus" in plan.label()
+    assert plan.extra == 0, "one call per drawing since #275: the cost is exact"
+    assert "de plus" not in plan.label()
     assert ai.calls == [], "a plan never draws"
     assert not (visuals / LAYERS_DIR).exists(), "a plan never writes"
 
@@ -366,53 +370,51 @@ def test_using_the_composed_image_is_refused_while_a_drawing_is_missing(run: tup
 
 
 @pytest.mark.slow
-def test_a_refused_drawing_is_asked_again_once_with_the_reason_and_both_calls_are_paid(run: tuple[Path, Path]) -> None:
+def test_a_refused_drawing_is_asked_once_kept_in_place_and_listed(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     gen, ai = make(bad={"standing": 1})
     with costs.context(run_dir, "visuals"):
-        report = gen.generate(make_script(), visuals)
-    assert not report.refused and len(ai.calls) == 12
-    standing_calls = [c for c in ai.calls if c[0] == "standing"]
-    assert len(standing_calls) == 3, "edward and elizabeth, and the second try of the first one"
-    retry = next(c[1] for c in standing_calls if "refused for this reason" in c[1])
-    assert "refused for this reason" in retry and "green" in retry
-    assert len(journal(run_dir)) == 12 and sum(e.usd for e in journal(run_dir)) == pytest.approx(12 * PRICE)
-    assert gen.load_index(visuals).layers["standing:elizabeth"].refusals == []
+        report = gen.generate(make_script(), visuals)  # does not raise: a refusal is not a failure
+    assert len(ai.calls) == 11, "one call per drawing, never a second try"
+    assert list(report.refused) == ["standing:elizabeth"] and not report.failed
+    assert len(journal(run_dir)) == 11 and sum(e.usd for e in journal(run_dir)) == pytest.approx(11 * PRICE)
+    entry = gen.load_index(visuals).layers["standing:elizabeth"]
+    assert entry.refused and (visuals / LAYERS_DIR / entry.file).exists(), "the drawing is in place"
+    assert not (visuals / LAYERS_DIR / "_refusés").exists(), "nothing is set aside any more"
+    assert [f["id"] for f in report.flagged] == ["standing:elizabeth"]
+    assert report.flagged[0]["scenes"] == [6] and report.flagged[0]["reasons"]
 
 
 @pytest.mark.slow
-def test_a_second_refusal_stops_there_shows_the_drawing_and_is_not_paid_again(run: tuple[Path, Path]) -> None:
+def test_a_refused_drawing_is_neither_drawn_nor_paid_again_by_a_rerun(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     gen, ai = make(bad={"walker": 9})
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError, match="walker:baldwin"):
+    with costs.context(run_dir, "visuals"):
         gen.generate(make_script(), visuals)
-    assert ai.kinds().count("walker") == 2, "one call and one second try, never a third"
+    assert ai.kinds().count("walker") == 1
     entry = gen.load_index(visuals).layers["walker:baldwin"]
     assert entry.refused and "fond vert" in " ".join(entry.refusals)
-    assert (visuals / LAYERS_DIR / entry.file).exists(), "the refused drawing is kept to be shown"
     paid = len(journal(run_dir))
-    # a rerun neither draws it again nor pays: it waits for the user
     again, ai2 = make(bad={"walker": 9})
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         again.generate(make_script(), visuals)
     assert "walker" not in ai2.kinds() and len(journal(run_dir)) == paid
-    assert again.plan(make_script(), visuals).waiting == ["walker:baldwin"]
-    # a redraw on purpose is a new paid call, with one second try again
+    assert again.plan(make_script(), visuals).waiting == []
+    # a redraw on purpose is one new paid call
     third, ai3 = make(bad={"walker": 9})
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         third.generate(make_script(), visuals, redraw={"walker:baldwin"})
-    assert ai3.kinds().count("walker") == 2
+    assert ai3.kinds().count("walker") == 1
 
 
 @pytest.mark.slow
-def test_a_refused_first_drawing_of_a_pair_blocks_the_second(run: tuple[Path, Path]) -> None:
+def test_a_refused_first_drawing_of_a_pair_does_not_hold_back_the_second(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, ai = make(bad={"face": 9})
-    with pytest.raises(RuntimeError) as e:
-        gen.generate(make_script(), visuals)
-    assert "face_closed" not in ai.kinds()
-    assert "face:edward:closed" in str(e.value) and "en attente de son dessin de base" in str(e.value)
-    assert not (visuals / "scene_00.png").exists(), "a scene with a refused drawing has no composed image"
+    report = gen.generate(make_script(), visuals)
+    assert "face_closed" in ai.kinds()
+    assert "face:edward" in report.refused and not report.waiting
+    assert (visuals / "scene_00.png").exists(), "a scene with a drawing to check is composed all the same"
 
 
 @pytest.mark.slow
@@ -714,7 +716,6 @@ def test_the_prompts_carry_the_fixed_texts_of_the_project() -> None:
     assert "drawn smaller" not in layer_prompts.walker("STYLE", script, script.cast[0])
     assert child
     assert "No character" in layer_prompts.decor("STYLE", script, script.scenes[0].staging)  # type: ignore[arg-type]
-    assert "refused for this reason: no green" in layer_prompts.with_reason("P", ["no green"])
 
 
 @pytest.mark.slow
@@ -752,7 +753,7 @@ def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
     args = build_parser().parse_args(["layers", str(run_dir), "--plan"])
     run_command(args, Settings())
     printed = capsys.readouterr().out
-    assert "11 dessins en calques" in printed and "0.74 à 1.47 $" in printed
+    assert "11 dessins en calques" in printed and "0.74 à 0.74 $" in printed
     assert not (visuals / LAYERS_DIR).exists() and not (run_dir / "costs.jsonl").exists()
 
 
@@ -775,61 +776,48 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
 # --------------------------------------------------------------------------- circuit breaker (#216)
 
 EVERYTHING_REFUSED = {k: 99 for k in ("decor", "standing", "walker", "face", "face_closed", "crowd", "profile")}
+EVERYTHING_FAILS = {"decor", "standing", "walker", "face", "face_closed", "crowd", "profile"}
 
 
-def test_the_circuit_breaker_stops_the_calls_after_four_drawings_definitely_lost(run: tuple[Path, Path]) -> None:
+def test_refused_drawings_never_open_the_circuit_breaker(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     settings = Settings()
     settings.visuals.max_workers = 1
     gen, ai = make(settings, bad=EVERYTHING_REFUSED)
+    with costs.context(run_dir, "visuals"):
+        report = gen.generate(make_script(), visuals)
+    assert len(ai.calls) == 11 and not report.tripped and not report.failed
+    assert len(journal(run_dir)) == 11
+    assert sum(1 for entry in gen.load_index(visuals).layers.values() if entry.refused) >= 10
+
+
+def test_the_circuit_breaker_stops_the_calls_after_four_technical_failures(run: tuple[Path, Path]) -> None:
+    run_dir, visuals = run
+    settings = Settings()
+    settings.visuals.max_workers = 1
+    gen, ai = make(settings)
+    ai.failing = set(EVERYTHING_FAILS)
     with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError) as e:
         gen.generate(make_script(), visuals)
-    assert len(ai.calls) == 8, "4 drawings refused twice: 8 paid calls, then nothing more"
-    assert len(journal(run_dir)) == 8 and sum(x.usd for x in journal(run_dir)) == pytest.approx(8 * PRICE)
-    message = str(e.value)
-    assert "Arrêt après 4 dessins" in message and "gardez-les s'ils sont bons" in message and "scène" in message
-    assert "changez le style" not in message
-    assert message.count("(scène") >= 4
-    index = gen.load_index(visuals)
-    assert sum(1 for entry in index.layers.values() if entry.refused) == 4, "the refused ones are kept and indexed"
+    assert len(ai.calls) == 4, "4 failed calls, then nothing more"
+    assert "Arrêt après 4 dessins" in str(e.value)
 
 
-def test_the_breaker_lets_the_calls_already_under_way_finish_and_keeps_what_was_done(run: tuple[Path, Path]) -> None:
-    run_dir, visuals = run
-    settings = Settings()
-    settings.visuals.max_workers = 4
-    # Only the first kinds of the level are ruined: the good drawings made before the stop are kept and indexed.
-    gen, ai = make(settings, bad={"decor": 99, "standing": 99, "walker": 99, "crowd": 99, "profile": 99})
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError, match="Arrêt après 4"):
-        gen.generate(make_script(), visuals)
-    index = gen.load_index(visuals)
-    good = [k for k, entry in index.layers.items() if not entry.refused]
-    refused = len(index.layers) - len(good)
-    # 4 drawings lost, plus at most the (workers - 1) others already under way, two calls each, and the good ones
-    assert 4 <= refused <= 4 + settings.visuals.max_workers - 1
-    assert len(ai.calls) <= 2 * refused + len(good)
-    assert good and all((visuals / LAYERS_DIR / index.layers[k].file).exists() for k in good)
-    assert len(journal(run_dir)) == len(ai.calls), "every paid call is recorded"
-
-
-def test_a_rerun_after_the_breaker_does_not_pay_again_what_was_done_or_refused(run: tuple[Path, Path]) -> None:
+def test_a_rerun_does_not_pay_again_what_was_done_or_flagged(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     settings = Settings()
     settings.visuals.max_workers = 1
     gen, ai = make(settings, bad=EVERYTHING_REFUSED)
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         gen.generate(make_script(), visuals)
-    before = len(ai.calls)
     again, ai2 = make(settings, bad=EVERYTHING_REFUSED)
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         again.generate(make_script(), visuals)
-    refused = {k for k, v in again.load_index(visuals).layers.items() if v.refused}
-    assert len(refused) >= 4 and len(ai2.calls) <= 8, "the four refused ones wait for the user, only new ones are tried"
-    assert before == 8
+    assert len(ai.calls) == 11 and ai2.calls == []
 
 
 @pytest.mark.slow
-def test_the_report_names_the_scenes_to_take_up_again_and_the_progress_is_sent(run: tuple[Path, Path]) -> None:
+def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tuple[Path, Path]) -> None:
     from video_pipeline import events
 
     _, visuals = run
@@ -837,10 +825,11 @@ def test_the_report_names_the_scenes_to_take_up_again_and_the_progress_is_sent(r
     settings = Settings()
     settings.visuals.max_workers = 1
     gen, _ = make(settings, bad={"walker": 9})
-    with events.listening(seen.append), pytest.raises(RuntimeError, match="scène 4"):
+    with events.listening(seen.append):
         gen.generate(make_script(), visuals)
     report = next(e for e in reversed(seen) if e["type"] == "layers_report")
     assert report["refused_scenes"] == [4] and report["drawn"] >= 10 and report["tripped"] is False
+    assert [f["id"] for f in report["flagged"]] == ["walker:baldwin"]
     steps = [e["detail"] for e in seen if e["type"] == "progress" and e.get("step") == "visuals"]
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
 

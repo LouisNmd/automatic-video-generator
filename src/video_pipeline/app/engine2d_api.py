@@ -35,6 +35,7 @@ from ..visuals import load_script
 from ..visuals.images import sha256
 from . import editing
 from .jobs import JobView
+from .layers_review import ReviewItem, layers_review
 
 __all__ = ["register"]
 
@@ -208,14 +209,16 @@ class LayersSummary(BaseModel):
     #: Drawings to make (a shared drawing counts once).
     drawings: int = 0
     usd_low: float = 0.0
-    #: Counts one second try for every new drawing (a drawing refused by the checks is asked again once).
+    #: The exact cost: one call per drawing (#275), so the same as ``usd_low`` unless the sizes differ.
     usd_high: float = 0.0
     unplayable: list[UnplayableScene] = Field(default_factory=list)
-    #: Scenes where a drawing was refused twice: it waits for the user (not drawn again by this button).
+    #: Scenes where a drawing is « to check »: it is kept, not drawn again by this button.
     refused_scenes: list[int] = Field(default_factory=list)
     #: Scenes blocked because a character has no reference image yet.
     blocked_scenes: list[int] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+    #: The « Dessins à vérifier » of the run (#275): refused by the check, kept all the same.
+    review: list[ReviewItem] = Field(default_factory=list)
 
 
 def _script(run_dir: Path) -> tuple[dict[str, Any], Script]:
@@ -247,7 +250,7 @@ def _partner(layer_id: str, entries: dict[str, LayerEntry]) -> str | None:
 
 
 def _unusable(layer_id: str, entries: dict[str, LayerEntry]) -> bool:
-    return layer_id not in entries or entries[layer_id].refused
+    return layer_id not in entries
 
 
 def _missing_view(layer_id: str, kind: str, base: str | None, scene: int) -> LayerView:
@@ -372,9 +375,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         scene_layers is not None
         and scene_layers.recipe == current
         and bool(ids)
-        and all(
-            i in entries and not entries[i].refused and (visuals / LAYERS_DIR / entries[i].file).exists() for i in ids
-        )
+        and all(i in entries and (visuals / LAYERS_DIR / entries[i].file).exists() for i in ids)
     )
     return Engine2DView(
         available=True,
@@ -494,7 +495,7 @@ def register(
             if scene.staging is not None and choices.get(str(i), SceneChoice()).mode in (None, "2d")
         ]
         chosen = in_2d if scenes is None else scenes
-        summary = LayersSummary(scenes_2d=[i + 1 for i in in_2d])
+        summary = LayersSummary(scenes_2d=[i + 1 for i in in_2d], review=layers_review(run_dir))
         if not chosen:
             return [], Plan(action="layers"), summary
         plan = plan_layers(run_dir, cfg, chosen)
@@ -512,7 +513,10 @@ def register(
         summary.drawings = len(found.new)
         summary.usd_low, summary.usd_high = plan.usd_low, plan.usd_high
         summary.unplayable = [UnplayableScene(scene=i + 1, why=why) for i, why in sorted(unplayable.items())]
-        summary.refused_scenes = numbers(found.waiting)
+        index_now = LayerGenerator.load_index(visuals)
+        summary.refused_scenes = sorted(
+            {i + 1 for sp in specs if (e := index_now.layers.get(sp.id)) is not None and e.refused for i in sp.scenes}
+        )
         summary.blocked_scenes = blocked
         notes = list(plan.notes)
         if missing:
@@ -521,12 +525,10 @@ def register(
                 f"Scènes {', '.join(str(n) for n in blocked)} : le personnage {names} n'a pas encore son image de "
                 "référence, ses dessins ne partiront pas (dessinez d'abord les personnages)."
             )
-        if found.waiting:
+        if summary.refused_scenes:
             notes.append(
-                f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin refusé deux fois vous "
-                "attend : "
-                "« Garder ce dessin » (gratuit) s'il est bon, votre image ou « Redessiner » sinon ; ce bouton "
-                "ne le redemande pas."
+                f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin à vérifier vous attend "
+                "(« Garder ce dessin quand même », gratuit, ou « Redessiner ») ; ce bouton ne le redemande pas."
             )
         from ..scene_validation import scene_states
 

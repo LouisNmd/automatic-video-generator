@@ -245,9 +245,9 @@ class Pipeline:
         """Draw the layers of the 2D engine (Gemini, paid) and compose the free still image of each scene.
 
         Only the scenes with a staging are drawn; the others keep their key frame. A drawing already made is never
-        paid again, and a refused one is asked once more, then left to the user.
+        paid again; each one is asked once, and one that the check refused is kept and listed for the user (#275).
         """
-        from .layers.generator import LayerGenerator
+        from .layers.generator import LayerGenerator, flagged_lines
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "layers"):
@@ -256,6 +256,8 @@ class Pipeline:
                 report = LayerGenerator(self.settings).generate(raw, run_dir / rs.VISUALS_DIR, scenes, redraw)
             for index, why in sorted(report.unplayable.items()):
                 logger.warning(f"Scène {index + 1} : {why}")
+            for line in flagged_lines(report.flagged):
+                print(line)
         return run_dir
 
     def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:

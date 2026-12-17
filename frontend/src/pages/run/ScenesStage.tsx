@@ -1,3 +1,4 @@
+import { LayersReview } from "../../components/LayersReview";
 import { HistoryClear } from "../../components/HistoryClear";
 import { SceneBoard } from "../../components/SceneBoard";
 import type { RunCtx } from "./useRun";
@@ -13,6 +14,14 @@ export function ScenesStage({ r }: { r: RunCtx }) {
   if (r.inBoard) {
     return (
       <>
+        <LayersReview
+          run={r.detail.id}
+          items={r.detail.layers_review ?? []}
+          busy={r.busy}
+          reload={r.load}
+          onError={r.setActionError}
+          onJob={(job) => r.followJob(job)}
+        />
         <SceneBoard
           detail={r.detail}
           busy={r.busy}

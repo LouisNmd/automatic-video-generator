@@ -452,7 +452,7 @@ def test_the_summary_counts_only_the_scenes_in_2d_mode_and_costs_what_the_plan_c
     _modes(run, s1="clip", s4="still")
     summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
     assert summary["scenes_2d"] == [1, 3, 4, 6, 7], "scenes 2 (clip) and 5 (still) are neither counted nor drawn"
-    assert summary["drawings"] > 0 and summary["usd_high"] > summary["usd_low"] > 0
+    assert summary["drawings"] > 0 and summary["usd_high"] >= summary["usd_low"] > 0
     assert set(summary["scenes_to_draw"]) <= set(summary["scenes_2d"])
     free = http.get(f"/api/runs/{run.name}/layers/summary")
     assert free.status_code == 200, "free and without network"
@@ -526,7 +526,7 @@ def test_a_character_without_reference_is_named_in_the_confirmation(
 
 
 @pytest.mark.slow
-def test_a_drawing_refused_twice_is_not_asked_again_by_the_button_and_is_named(
+def test_a_flagged_drawing_is_not_asked_again_by_the_button_and_is_named(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
@@ -534,11 +534,11 @@ def test_a_drawing_refused_twice_is_not_asked_again_by_the_button_and_is_named(
     run = _drawn_run(workdir, script, draw=False)
     gen, ai = make(bad={"walker": 9})
     ai.model = LayerGenerator(Settings()).ai.model
-    with pytest.raises(RuntimeError):
-        gen.generate(script, run / "visuals")
+    gen.generate(script, run / "visuals")
     summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
     assert summary["refused_scenes"] == [4] and summary["drawings"] == 0
-    assert any("refusé deux fois" in n for n in summary["notes"])
+    assert any("à vérifier" in n for n in summary["notes"])
+    assert [item["id"] for item in summary["review"]] == ["walker:baldwin"]
 
 
 @pytest.mark.slow
@@ -656,7 +656,7 @@ def test_a_refused_drawing_of_an_unregistered_scene_is_listed_and_can_be_kept(
 
 
 @pytest.mark.slow
-def test_a_drawing_waiting_for_its_refused_base_says_so(
+def test_a_drawing_whose_base_is_flagged_is_simply_to_draw_not_waiting(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
@@ -665,8 +665,9 @@ def test_a_drawing_waiting_for_its_refused_base_says_so(
     layers = {layer["id"]: layer for layer in http.get(_url(run, 0)).json()["layers"]}
     waiting = layers["face:edward:closed"]
     assert waiting["status"] == "missing" and waiting["file"] is None
-    assert waiting["reasons"] == ["en attente de son dessin de base (face:edward)"]
+    assert waiting["reasons"] == [], "a base « à vérifier » is a drawing like another (#275): no wait"
     assert waiting["scenes"] == [0], "the panel lists the drawings of its scene"
+    assert layers["face:edward"]["status"] == "refused", "the base itself is the one to check"
 
 
 def test_a_scene_of_the_removed_gesture_plan_is_a_fixed_image_with_its_message(

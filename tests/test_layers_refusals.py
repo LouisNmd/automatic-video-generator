@@ -33,56 +33,42 @@ SCRIPT = make_script()
 
 
 def _refuse_face(run: tuple[Path, Path]) -> tuple[LayerGenerator, object, Path, Path]:
-    """A run where the base drawing of the face pair is refused twice (and so is its partner's wait)."""
+    """A run where the base drawing of the face pair is refused: kept in place and listed (one call, #275)."""
     run_dir, visuals = run
     settings = Settings()
     settings.visuals.max_workers = 1
     gen, ai = make(settings, bad={"face": 9})
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         gen.generate(SCRIPT, visuals)
     return gen, ai, run_dir, visuals
 
 
-def test_every_try_of_a_refused_drawing_leaves_a_line_with_its_measures_and_nothing_is_deleted(
+def test_a_refused_drawing_leaves_one_line_with_its_measures_and_nothing_is_set_aside(
     run: tuple[Path, Path],
 ) -> None:
     gen, _ai, run_dir, visuals = _refuse_face(run)
     layers = visuals / LAYERS_DIR
     lines = [x for x in refusals.read_journal(layers) if x["layer"] == "face:edward"]
-    assert [x["attempt"] for x in lines] == [1, 2], "one line per try"
+    assert [x["attempt"] for x in lines] == [1], "one call, one line"
     first = lines[0]
     assert first["kind"] == "face" and first["date"]
     assert first["refusals"][0]["code"] and first["refusals"][0]["french"]
     assert "bord_vert_part" in first["measures"], "the values measured are kept, not only the verdict"
-    assert (layers / refusals.REFUSALS).read_text(encoding="utf-8").count("\n") >= 2
+    assert (layers / refusals.REFUSALS).read_text(encoding="utf-8").count("\n") >= 1
     assert str(run_dir) not in (layers / refusals.REFUSALS).read_text(encoding="utf-8"), "no absolute path in a run"
-    # The first try is set aside, the second is the drawing; no .try file is left and nothing was deleted.
-    spare = sorted((layers / "_refusés").glob("*.essai1*.png"))
-    assert len(spare) == 1 and spare[0].stat().st_size > 0
-    assert not list(layers.glob("*.try*.png"))
+    # The only try is the drawing: nothing is set aside, no .new file is left.
+    assert not (layers / "_refusés").exists() and not list(layers.glob("*.new*.png"))
     assert (layers / gen.load_index(visuals).layers["face:edward"].file).is_file()
 
 
-def test_the_first_try_of_a_second_refused_drawing_gets_its_own_name(tmp_path: Path) -> None:
-    tmp = tmp_path / "a.try1.png"
-    tmp.write_bytes(b"1")
-    first = LayerGenerator._set_aside(tmp, tmp_path, "face_edward")
-    tmp.write_bytes(b"2")
-    second = LayerGenerator._set_aside(tmp, tmp_path, "face_edward")
-    assert first != second and first.read_bytes() == b"1" and second.read_bytes() == b"2"
-
-
-def test_a_drawing_waiting_for_its_base_is_not_counted_as_refused_and_the_stop_message_says_what_to_do(
-    run: tuple[Path, Path],
-) -> None:
+def test_a_refused_base_is_flagged_and_its_pair_is_drawn_all_the_same(run: tuple[Path, Path]) -> None:
     _, visuals = run
-    gen, _ = make(bad={"face": 9})
-    with pytest.raises(RuntimeError) as e:
-        gen.generate(SCRIPT, visuals)
-    assert "en attente de son dessin de base" in str(e.value) and "Garder ce dessin" in str(e.value)
+    gen, ai = make(bad={"face": 9})
+    report = gen.generate(SCRIPT, visuals)
     index = gen.load_index(visuals)
-    assert [k for k, v in index.layers.items() if v.refused] == ["face:edward"]
-    assert "face:edward:closed" not in index.layers, "never drawn, never paid"
+    assert index.layers["face:edward"].refused
+    assert "face:edward:closed" in index.layers and "face_closed" in ai.kinds()
+    assert "face:edward" in [f["id"] for f in report.flagged]
 
 
 def test_the_waiting_drawings_do_not_open_the_circuit_breaker(run: tuple[Path, Path]) -> None:
@@ -96,7 +82,7 @@ def test_the_waiting_drawings_do_not_open_the_circuit_breaker(run: tuple[Path, P
     assert report.summary()["waiting"] == [f"x{i}" for i in range(6)] and report.summary()["failed"] == []
 
 
-def test_keeping_a_refused_drawing_is_free_unblocks_its_pair_and_is_never_drawn_again(run: tuple[Path, Path]) -> None:
+def test_keeping_a_refused_drawing_is_free_and_it_is_never_drawn_again(run: tuple[Path, Path]) -> None:
     gen, ai, run_dir, visuals = _refuse_face(run)
     paid = len(journal(run_dir))
     index = gen.load_index(visuals)
@@ -110,11 +96,9 @@ def test_keeping_a_refused_drawing_is_free_unblocks_its_pair_and_is_never_drawn_
 
     calls = len(ai.calls)
     ai.bad = {}
-    with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):  # a closed face can fail its pair check
+    with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):
         gen.generate(SCRIPT, visuals)
-    kinds = ai.kinds()[calls:]
-    assert "face_closed" in kinds, "the pair that waited for its base is now drawn"
-    assert "face" not in kinds, "a kept drawing is never drawn again by « Tout dessiner » nor by a second try"
+    assert "face" not in ai.kinds()[calls:], "a kept drawing is never drawn again by « Tout dessiner »"
     assert gen.load_index(visuals).layers["face:edward"].origin == "kept"
 
     # Only an explicit redraw replaces it, and the old file goes to the history first.
@@ -147,11 +131,11 @@ def test_rechecking_accepts_what_passes_now_without_any_call_and_leaves_the_kept
     settings.visuals.max_workers = 1
     gen, ai = make(settings)
     _strict(monkeypatch)
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         gen.generate(SCRIPT, visuals)
     index = gen.load_index(visuals)
     refused = sorted(k for k, v in index.layers.items() if v.refused)
-    assert len(refused) == 4
+    assert len(refused) == 8
     gen.keep(SCRIPT, visuals, refused[0])
     index = gen.load_index(visuals)
     index.layers[refused[1]].origin = "manual"  # as if the person had dropped their own file
@@ -176,13 +160,13 @@ def test_rechecking_keeps_the_refusal_with_the_new_reasons_and_measures(
     settings.visuals.max_workers = 1
     gen, _ = make(settings)
     _strict(monkeypatch)
-    with costs.context(run_dir, "visuals"), pytest.raises(RuntimeError):
+    with costs.context(run_dir, "visuals"):
         gen.generate(SCRIPT, visuals)
     before = len(refusals.read_journal(visuals / LAYERS_DIR))
     found = gen.recheck(SCRIPT, visuals)
-    assert found.accepted == [] and len(found.still_refused) == 4
+    assert found.accepted == [] and len(found.still_refused) == 8
     new = refusals.read_journal(visuals / LAYERS_DIR)[before:]
-    assert len(new) == 4 and {x["attempt"] for x in new} == {0}, "a recheck is journaled as try 0"
+    assert len(new) == 8 and {x["attempt"] for x in new} == {0}, "a recheck is journaled as try 0"
     assert all(x["measures"] for x in new)
 
 
@@ -229,8 +213,7 @@ def _refused_run(workdir: Path) -> Path:
     settings.visuals.max_workers = 1
     gen, ai = make(settings, bad={"face": 9})
     ai.model = LayerGenerator(Settings()).ai.model
-    with pytest.raises(RuntimeError):
-        gen.generate(SCRIPT, visuals)
+    gen.generate(SCRIPT, visuals)
     return run_dir
 
 

@@ -2999,6 +2999,13 @@
             "title": "Refused Scenes",
             "type": "array"
           },
+          "review": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "Review",
+            "type": "array"
+          },
           "scenes_2d": {
             "items": {
               "type": "integer"
@@ -4496,6 +4503,65 @@
         "title": "ReviewIssueView",
         "type": "object"
       },
+      "ReviewItem": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "ReviewItem",
+        "type": "object"
+      },
       "ReviewRequest": {
         "description": "Reads the script as a viewer would (one Claude call). Paid, so confirmed like every paid action.",
         "properties": {
@@ -4771,6 +4837,13 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "layers_review": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "Layers Review",
+            "type": "array"
           },
           "locked": {
             "default": false,
