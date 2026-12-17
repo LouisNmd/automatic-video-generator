@@ -499,7 +499,7 @@ class ClipGenerator:
     def generate(
         self,
         raw_script: dict[str, Any],
-        keyframes: list[Path],
+        keyframes: list[Path | None],
         durations: list[float],
         output_dir: Path,
         force: set[int] | None = None,
@@ -539,6 +539,10 @@ class ClipGenerator:
             if only is not None and i not in only:
                 continue
             if i not in chosen:
+                continue
+            if frame is None:
+                # A 2D scene has no key frame (#271): a clip starts from one, so it is drawn first, on request.
+                blocked[i] = "pas d'image clé : dessinez-la d'abord (« Dessiner l'image clé »)"
                 continue
             prompt = motion_prompt(script, scene, self.settings.clips.motion_style)
             model_i = self.model_for(index, i, model)
@@ -717,7 +721,7 @@ class ClipGenerator:
         self,
         index: ClipsIndex,
         output_dir: Path,
-        keyframes: list[Path],
+        keyframes: list[Path | None],
         todo: dict[int, tuple[str, str, int, str, ClipModel]],
         force: set[int],
     ) -> dict[int, str]:
@@ -747,7 +751,9 @@ class ClipGenerator:
                         else "plan modifié ou forcé"
                     )
                     logger.warning(f"Scène {i} : tâche {entry.task_id} abandonnée ({reason})")
-                task_id = client.create(prompt, keyframes[i], length)
+                frame = keyframes[i]
+                assert frame is not None  # a scene without key frame is blocked before it reaches here
+                task_id = client.create(prompt, frame, length)
                 costs.record_clip(
                     self.settings,
                     client.name,

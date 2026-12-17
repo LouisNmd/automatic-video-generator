@@ -63,7 +63,7 @@ def _roles(
         entry = index.layers[layer_id]
         path = layers_dir / entry.file
         hashes.append(f"{layer_id}:{hashlib.sha256(path.read_bytes()).hexdigest()}")
-        role = {"hand_held": "hand", "hand_open": "hand_open", "face_closed": "face_closed"}.get(entry.kind, entry.kind)
+        role: str = entry.kind
         if entry.kind == "crowd":
             role = "crowd_far" if layer_id.endswith(":far") else "crowd_near"
         images.setdefault(role, load_bgr(path))

@@ -28,6 +28,7 @@ from .effects import AssemblyOptions, sfx_folder, sfx_signature
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
+from .scene2d_choices import load_choices, resolved_mode
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
 from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 
@@ -229,10 +230,16 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
         raw = _raw_script(run_dir)
         if raw is None:
             return None
-        frames = [scene_image(visuals, i) for i in range(len(raw.get("scenes", [])))]
-        if not frames or any(frame is None for frame in frames):
+        scenes = raw.get("scenes", [])
+        choices = load_choices(visuals)
+        # A scene of the 2D engine has no key frame (#271): it does not hold the stage back, and when none exists
+        # the digest is the one an old run had.
+        wanted = [i for i in range(len(scenes)) if resolved_mode(scenes[i], choices.scenes.get(str(i))) != "2d"]
+        frames = [scene_image(visuals, i) for i in range(len(scenes))]
+        if not frames or any(frames[i] is None for i in wanted):
             return None
-        return _digest("keyframes", [_sha(frame) for frame in frames if frame is not None])
+        shas = [_sha(frame) for frame in frames if frame is not None]
+        return _digest("keyframes", shas if shas else "2d")
     if stage == "clips":
         if not settings.clips.enabled:
             return _digest("désactivés") if _ran(run_dir, "clips") else None

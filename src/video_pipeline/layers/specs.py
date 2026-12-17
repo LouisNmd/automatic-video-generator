@@ -87,19 +87,8 @@ def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[
         specs.append(spec)
         return spec
 
-    def place(with_object: bool = False) -> LayerSpec:
-        base = add(LayerSpec(f"decor:{staging.decor_id}", "decor", prompts.decor(style, script, staging)))
-        if not with_object:
-            return base
-        return add(
-            LayerSpec(
-                f"decor:{staging.decor_id}+{slug(staging.object)}@{slug(staging.target)}",
-                "decor_object",
-                prompts.decor(style, script, staging, with_object=True),
-                refs=[base.id],
-                base=base.id,
-            )
-        )
+    def place() -> LayerSpec:
+        return add(LayerSpec(f"decor:{staging.decor_id}", "decor", prompts.decor(style, script, staging)))
 
     if recipe == "crossing":
         carrying = staging.object if staging.subject == "character" else ""
@@ -171,31 +160,6 @@ def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[
             )
         )
         place()
-    elif recipe == "gesture":
-        if not staging.object or not staging.target:
-            raise LayerError(f"scène {index + 1} : un geste demande staging.object et staging.target")
-        empty = place()
-        placed = place(with_object=True)
-        held = add(
-            LayerSpec(
-                f"hand:{slug(staging.object)}",
-                "hand_held",
-                prompts.hand(
-                    style, script, staging.object, held=True, angle="from the same angle as in reference image 1"
-                ),
-                refs=[placed.id],
-            )
-        )
-        add(
-            LayerSpec(
-                f"hand:{slug(staging.object)}:open",
-                "hand_open",
-                prompts.hand_open(),
-                refs=[held.id],
-                base=held.id,
-            )
-        )
-        del empty
     elif recipe == "living_set":
         place()
     elif recipe == "presence":

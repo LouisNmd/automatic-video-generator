@@ -81,27 +81,6 @@ def test_the_eyes_open_at_once_and_the_head_does_not_turn() -> None:
 
 
 @pytest.mark.slow
-def test_the_hand_is_already_moving_on_the_first_frame_and_lets_go_on_the_word() -> None:
-    held, opened = d.hand(True), d.hand(False)
-    marks = layer_marks.gesture_marks(held, opened, d.decor(), d.decor_with())
-
-    def make(opening: bool) -> Any:
-        inputs = _inputs(
-            "gesture", opening, trigger=2.5, frames=120, decor=d.decor(), decor_object=d.decor_with(),
-            hand=held, hand_open=opened,
-        )  # fmt: skip
-        inputs.marks["hand"] = marks
-        return renderer(inputs)
-
-    plain, opening = make(False), make(True)
-    assert _gap(plain(0), plain(3)) < 0.01, "an ordinary gesture starts on a still decor"
-    assert _gap(opening(0), plain(0)) > 1, "the hand is already in the picture"
-    assert _movement(opening) > 0.3
-    release = int(2.5 * 30) + 12
-    assert _gap(opening(release), plain(release)) < 0.5, "the object lands on the same frame as before"
-
-
-@pytest.mark.slow
 def test_the_living_set_moves_from_the_first_frame() -> None:
     inputs = _inputs("living_set", True, decor=d.decor())
     inputs.decor_text = "a snowy village street with roofs"

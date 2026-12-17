@@ -42,9 +42,6 @@ def drawings(recipe: str) -> tuple[dict[str, object], dict[str, object]]:
     elif recipe == "closeup":
         base.update(face=d.face(), face_closed=d.face(False))
         found["face"] = marks.face_marks(d.face(), d.face(False), False)
-    elif recipe == "gesture":
-        base.update(decor_object=d.decor_with(), hand=d.hand(True), hand_open=d.hand(False))
-        found["hand"] = marks.gesture_marks(d.hand(True), d.hand(False), d.decor(), d.decor_with())
     return base, found
 
 

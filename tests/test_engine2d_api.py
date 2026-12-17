@@ -59,7 +59,7 @@ def test_the_panel_shows_the_plan_with_its_reason_the_words_and_the_drawings(
     assert "gros plan" in view["reason"] and view["recipe_manual"] is False
     assert [w["text"] for w in view["words"]][:2] == ["Edward", "fixe"]
     assert {o["recipe"] for o in view["options"]} == {
-        "crossing", "crowd", "entrance", "closeup", "gesture", "living_set", "presence"
+        "crossing", "crowd", "entrance", "closeup", "living_set", "presence"
     }  # fmt: skip
     assert next(o for o in view["options"] if o["current"])["recipe"] == "closeup"
     kinds = {layer["kind"]: layer for layer in view["layers"]}
@@ -667,3 +667,20 @@ def test_a_drawing_waiting_for_its_refused_base_says_so(
     assert waiting["status"] == "missing" and waiting["file"] is None
     assert waiting["reasons"] == ["en attente de son dessin de base (face:edward)"]
     assert waiting["scenes"] == [0], "the panel lists the drawings of its scene"
+
+
+def test_a_scene_of_the_removed_gesture_plan_is_a_fixed_image_with_its_message(
+    app: Any,  # noqa: F811
+) -> None:
+    """#279: an object scene has no plan type: Image fixe, and an old « gesture » choice says it was removed."""
+    http, _ctx, workdir = app
+    script = make_script()
+    script["scenes"][1]["staging"].update(subject="object", object="a folded paper ballot")
+    run = _drawn_run(workdir, script, draw=False)
+    view = http.get(_url(run, 1)).json()
+    assert view["mode"] == "still" and view["recipe"] is None and view["notice"] is None
+    choices = run / "visuals" / "layers" / "choices.json"
+    choices.parent.mkdir(parents=True, exist_ok=True)
+    choices.write_text(json.dumps({"scenes": {"1": {"mode": "2d", "recipe": "gesture"}}}), encoding="utf-8")
+    view = http.get(_url(run, 1)).json()
+    assert view["mode"] == "still" and "a été retiré" in view["notice"] and "Clip IA" in view["notice"]

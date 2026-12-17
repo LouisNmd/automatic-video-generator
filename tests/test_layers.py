@@ -10,7 +10,6 @@ import pytest
 
 pytest.importorskip("cv2")
 
-import numpy as np
 
 from video_pipeline import costs
 from video_pipeline.config import Settings
@@ -51,24 +50,14 @@ def _scene(text: str, trigger: str, characters: list[str], decor_id: str, **stag
 
 
 def make_script() -> dict[str, Any]:
-    """Seven scenes, one per recipe, sharing three decors: 14 drawings, 2 per scene on average."""
+    """Seven scenes sharing three decors: 11 drawings, under 2 per scene on average (no gesture since #279)."""
     script = json.loads(json.dumps(EXAMPLE))
     script["scenes"] = [
         _scene("Edward fixe la plume.", "plume", ["edward"], "study", framing="close_up"),  # closeup
         _scene("La place est vide.", "place", [], "square", subject="scenery", action="none", framing="wide"),
         _scene("Wallis arrive enfin.", "arrive", ["wallis"], "study", action="arrives"),  # entrance
         _scene("Baldwin traverse la place.", "traverse", ["baldwin"], "square", action="moves"),  # crossing
-        _scene(
-            "Elle glisse le bulletin.",
-            "bulletin",
-            [],
-            "desk",
-            subject="object",
-            action="manipulates",
-            framing="close_up",
-            object="a folded paper ballot",
-            target="the wooden desk",
-        ),  # gesture
+        _scene("Edward se tait.", "tait", ["edward"], "desk", framing="close_up"),  # closeup
         _scene("La foule explose.", "explose", ["elizabeth"], "square", subject="group", action="cheers"),  # crowd
         _scene("Edward attend.", "attend", ["edward"], "study"),  # presence
     ]
@@ -91,16 +80,10 @@ class FakeGemini:
     def kind(prompt: str) -> str:
         if "both eyes are closed" in prompt:
             return "face_closed"
-        if "lets go of what it held" in prompt:
-            return "hand_open"
-        if "is now on" in prompt:
-            return "decor_object"
         if "Strict side profile, full body, caught mid-stride" in prompt:
             return "walker"
         if "from the chest up" in prompt:
             return "face"
-        if "single hand" in prompt:
-            return "hand_held"
         if "of a crowd" in prompt:
             return "crowd"
         if "just arriving" in prompt:
@@ -122,10 +105,7 @@ class FakeGemini:
             "walker": d.walker,
             "face": lambda: d.face(True),
             "face_closed": lambda: d.face(False),
-            "hand_held": lambda: d.hand(True),
-            "hand_open": lambda: d.hand(False),
             "decor": d.decor,
-            "decor_object": d.decor_with,
             "crowd": d.crowd_row,
             "profile": d.standing,
             "standing": d.standing,
@@ -168,10 +148,10 @@ def test_the_plan_counts_the_drawings_and_stays_under_three_per_scene(run: tuple
     _, visuals = run
     gen, ai = make()
     plan = gen.plan(make_script(), visuals)
-    assert len(plan.new) == 14 and plan.reused == [] and plan.scenes == list(range(7))
-    assert plan.per_scene == 2.0 <= 3
-    assert plan.extra == 14
-    assert "jusqu'à 14 dessins de plus" in plan.label()
+    assert len(plan.new) == 11 and plan.reused == [] and plan.scenes == list(range(7))
+    assert plan.per_scene == pytest.approx(11 / 7) and plan.per_scene <= 3
+    assert plan.extra == 11
+    assert "jusqu'à 11 dessins de plus" in plan.label()
     assert ai.calls == [], "a plan never draws"
     assert not (visuals / LAYERS_DIR).exists(), "a plan never writes"
 
@@ -197,7 +177,7 @@ def test_each_recipe_asks_for_the_drawings_of_the_table(run: tuple[Path, Path]) 
     assert by_scene[1] == ["decor"]
     assert by_scene[2] == sorted(["profile", "decor"])
     assert by_scene[3] == sorted(["walker", "decor"])
-    assert by_scene[4] == sorted(["decor", "decor_object", "hand_held", "hand_open"])
+    assert by_scene[4] == sorted(["face", "face_closed", "decor"])
     assert by_scene[5] == sorted(["crowd", "crowd", "standing", "decor"])
     assert by_scene[6] == sorted(["standing", "decor"])
 
@@ -211,17 +191,17 @@ def test_everything_is_drawn_once_paid_once_and_nothing_is_paid_again_on_a_rerun
     gen, ai = make()
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert len(report.drawn) == 14 and not report.refused and not report.failed
-    assert len(ai.calls) == 14
+    assert len(report.drawn) == 11 and not report.refused and not report.failed
+    assert len(ai.calls) == 11
     entries = journal(run_dir)
-    assert len(entries) == 14 and sum(e.usd for e in entries) == pytest.approx(14 * PRICE)
+    assert len(entries) == 11 and sum(e.usd for e in entries) == pytest.approx(11 * PRICE)
     assert {e.step for e in entries} == {"visuals"}
     # a decor shared by three scenes is attributed to the first of them
     again, ai2 = make()
     with costs.context(run_dir, "visuals"):
         report2 = again.generate(make_script(), visuals)
-    assert ai2.calls == [] and len(report2.reused) == 14 and report2.drawn == []
-    assert len(journal(run_dir)) == 14
+    assert ai2.calls == [] and len(report2.reused) == 11 and report2.drawn == []
+    assert len(journal(run_dir)) == 11
     assert again.plan(make_script(), visuals).new == []
 
 
@@ -236,11 +216,6 @@ def test_pairs_take_the_first_drawing_as_reference_and_ask_for_one_single_change
         "Redraw this exact image with one single change"
     )
     assert "Same position, same size, same outlines, same colours, same background." in closed[1]
-    held = next(c for c in ai.calls if c[0] == "hand_held")
-    assert any(p.name.startswith("decor_desk_folded_paper_ballot") for p in held[2]), (
-        "the object is seen as in the decor"
-    )
-    assert "from the same angle" in held[1]
     assert (visuals / "cast" / "edward.png") in next(c for c in ai.calls if c[0] == "face")[2]
 
 
@@ -258,7 +233,6 @@ def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run
     found = load_marks(layers, walker)
     assert found is not None and found.points["hip"].x < 1 and (layers / "walker_baldwin.marks.json").exists()
     assert load_marks(layers, index.layers["face:edward"]) is not None
-    assert load_marks(layers, index.layers["hand:folded-paper-ballot"]) is not None
     assert load_marks(layers, index.layers["decor:study"]) is None
     assert not list(layers.glob("*.try*.png")), "no temporary drawing is left"
 
@@ -279,7 +253,7 @@ def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Pat
     entry = index.scenes["3"]
     assert KeyframeGenerator._keep(visuals, index.scenes, "3", "scene_03", "another-key", forced=False) is True
     assert entry.kind == COMPOSED
-    assert len(journal(run_dir)) == 14, "composing costs nothing"
+    assert len(journal(run_dir)) == 11, "composing costs nothing"
     # a second run composes nothing again
     again, _ = make()
     assert again.generate(make_script(), visuals).composed == []
@@ -397,12 +371,12 @@ def test_a_refused_drawing_is_asked_again_once_with_the_reason_and_both_calls_ar
     gen, ai = make(bad={"standing": 1})
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert not report.refused and len(ai.calls) == 15
+    assert not report.refused and len(ai.calls) == 12
     standing_calls = [c for c in ai.calls if c[0] == "standing"]
     assert len(standing_calls) == 3, "edward and elizabeth, and the second try of the first one"
     retry = next(c[1] for c in standing_calls if "refused for this reason" in c[1])
     assert "refused for this reason" in retry and "green" in retry
-    assert len(journal(run_dir)) == 15 and sum(e.usd for e in journal(run_dir)) == pytest.approx(15 * PRICE)
+    assert len(journal(run_dir)) == 12 and sum(e.usd for e in journal(run_dir)) == pytest.approx(12 * PRICE)
     assert gen.load_index(visuals).layers["standing:elizabeth"].refusals == []
 
 
@@ -527,7 +501,7 @@ def test_a_scene_that_needs_a_character_and_has_none_cannot_be_played_and_the_ot
     gen, _ = make()
     report = gen.generate(script, visuals)
     assert list(report.unplayable) == [3] and "personnage" in report.unplayable[3]
-    assert "walker:baldwin" not in gen.load_index(visuals).layers and len(report.drawn) == 13
+    assert "walker:baldwin" not in gen.load_index(visuals).layers and len(report.drawn) == 10
 
 
 @pytest.mark.slow
@@ -551,7 +525,6 @@ def test_good_drawings_are_accepted() -> None:
     assert refusal_codes("walker", d.walker()) == []
     assert refusal_codes("standing", d.standing()) == []
     assert refusal_codes("face", d.face()) == []
-    assert refusal_codes("hand_held", d.hand(True)) == []
     assert refusal_codes("crowd", d.crowd_row()) == []
     assert refusal_codes("decor", d.decor()) == []
 
@@ -582,11 +555,6 @@ def test_a_drawing_cut_by_the_edge_is_refused_except_where_it_may_be() -> None:
     refusals = checks.check_layer("standing", cut)
     assert any(r.code == "bord" and "gauche" in r.french for r in refusals)
     assert refusal_codes("face", d.face()) == [], "the bottom of a bust may touch the edge"
-    top_cut = d.hand(True)
-    assert refusal_codes("hand_held", top_cut) == [], "the top of an arm may touch the edge"
-    bottom_cut = d.hand(True)
-    bottom_cut[-80:, 230:310] = d.CLOTH
-    assert any("bas" in r.french for r in checks.check_layer("hand_held", bottom_cut))
 
 
 def test_a_walker_without_empty_space_between_the_legs_is_a_paper_cutout() -> None:
@@ -617,19 +585,6 @@ def test_a_pair_with_the_wrong_change_is_refused_with_the_reason() -> None:
     refusals = checks.check_pair("face_closed", d.face(True), moved)
     assert "reste" in [r.code for r in refusals]
     assert "same position" in refusals[0].english.lower()
-
-
-def test_the_thumb_must_stay_where_it_is_between_the_two_hands() -> None:
-    assert checks.check_pair("hand_open", d.hand(True), d.hand(False)) == []
-    assert checks.thumb_mask(d.hand(True), d.hand(False)).sum() > 0
-    # A hand redrawn elsewhere keeps nothing in place: refused (the check only sees a hand that moved as a whole).
-    moved = np.roll(d.hand(False), 150, axis=1)
-    assert checks.check_pair("hand_open", d.hand(True), moved) != []
-
-
-def test_the_empty_decor_pair_is_checked_like_the_others() -> None:
-    assert checks.check_pair("decor_object", d.decor(), d.decor_with()) == []
-    assert [r.code for r in checks.check_pair("decor_object", d.decor(), d.decor())] == ["identique"]
 
 
 # --------------------------------------------------------------------------- marks
@@ -701,25 +656,6 @@ def test_a_silhouette_without_ears_gives_no_confidence() -> None:
     assert found.flags["ears"] is False and found.confidence == 0.0
 
 
-@pytest.mark.slow
-def test_the_object_its_target_and_its_tilt_come_from_the_differences() -> None:
-    found = marks.gesture_marks(d.hand(True), d.hand(False), d.decor(), d.decor_with((230, 760, 330, 820)))
-    assert found.flags["object"] and found.flags["target"] and found.flags["thumb"]
-    target = found.points["target_center"]
-    assert target.x * d.W == pytest.approx(280, abs=8) and target.y * d.H == pytest.approx(790, abs=8)
-    assert found.points["target_base"].y * d.H == pytest.approx(820, abs=8)
-    assert found.points["object_in_hand"].y * d.H == pytest.approx(415, abs=25)
-    assert abs(found.values["tilt"]) <= 45 and 0 <= found.values["tilt_overlap"] <= 1
-
-
-def test_the_object_zone_is_the_difference_between_the_two_decors() -> None:
-    # The shadow rule is ported from the prototype but needs real drawings to be judged (see the PR).
-    changed, obj, confidence = marks._object_zone(d.decor(), d.decor_with((230, 760, 330, 820)))
-    ys, xs = np.where(obj)
-    assert (xs.min(), xs.max(), ys.min(), ys.max()) == pytest.approx((230, 330, 760, 820), abs=6)
-    assert changed.sum() >= obj.sum() and 0 < confidence <= 1
-
-
 def test_a_clicked_mark_is_never_recomputed_and_a_weak_mark_asks_for_a_click() -> None:
     previous = Marks(
         points={"hip": Mark(x=0.1, y=0.2, confidence=0.1, source="click"), "knee": Mark(x=0.3, y=0.3, confidence=0.9)}
@@ -785,7 +721,6 @@ def test_the_prompts_carry_the_fixed_texts_of_the_project() -> None:
 def test_every_recipe_composes_an_image_of_the_video_size() -> None:
     drawings: dict[str, Any] = {
         "decor": d.decor(),
-        "decor_object": d.decor_with(),
         "walker": d.walker(),
         "profile": d.standing(),
         "standing": d.standing(),
@@ -793,7 +728,7 @@ def test_every_recipe_composes_an_image_of_the_video_size() -> None:
         "crowd_far": d.crowd_row(),
         "crowd_near": d.crowd_row(),
     }
-    for recipe in ("crossing", "crowd", "entrance", "closeup", "gesture", "living_set", "presence"):
+    for recipe in ("crossing", "crowd", "entrance", "closeup", "living_set", "presence"):
         frame = compose_still(recipe, "medium", drawings)  # type: ignore[arg-type]
         assert frame.shape == (CANVAS.height, CANVAS.width, 3)
     with pytest.raises(KeyError):
@@ -817,7 +752,7 @@ def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
     args = build_parser().parse_args(["layers", str(run_dir), "--plan"])
     run_command(args, Settings())
     printed = capsys.readouterr().out
-    assert "14 dessins en calques" in printed and "0.94 à 1.88 $" in printed
+    assert "11 dessins en calques" in printed and "0.74 à 1.47 $" in printed
     assert not (visuals / LAYERS_DIR).exists() and not (run_dir / "costs.jsonl").exists()
 
 
@@ -839,9 +774,7 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
 
 # --------------------------------------------------------------------------- circuit breaker (#216)
 
-EVERYTHING_REFUSED = {
-    k: 99 for k in ("decor", "standing", "walker", "face", "face_closed", "hand_held", "hand_open", "crowd", "profile")
-}
+EVERYTHING_REFUSED = {k: 99 for k in ("decor", "standing", "walker", "face", "face_closed", "crowd", "profile")}
 
 
 def test_the_circuit_breaker_stops_the_calls_after_four_drawings_definitely_lost(run: tuple[Path, Path]) -> None:
@@ -912,41 +845,6 @@ def test_the_report_names_the_scenes_to_take_up_again_and_the_progress_is_sent(r
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
 
 
-# --------------------------------------------------------------------------- the sleeve of a hand (#258)
-
-
-def _sleeve(opened: bool = False, *, left: int = 0, right: int = 0, bottom: bool = False) -> Any:
-    """A hand whose sleeve also runs off a side: ``left``/``right`` rows of contact (of 960), or off the bottom."""
-    img = d.hand(not opened)
-    if right:
-        d.cv2.rectangle(img, (270, 0), (d.W - 1, right), d.CLOTH, -1)
-    if left:
-        d.cv2.rectangle(img, (0, 0), (270, left), d.CLOTH, -1)
-    if bottom:
-        d.cv2.rectangle(img, (240, 330), (300, d.H - 1), d.CLOTH, -1)  # an arm hanging down off the picture
-    return img
-
-
-@pytest.mark.parametrize("kind", ["hand_held", "hand_open"])
-def test_a_sleeve_running_off_the_top_and_a_side_is_accepted_up_to_the_limit(kind: str) -> None:
-    opened = kind == "hand_open"
-    assert refusal_codes(kind, _sleeve(opened, right=220)) == [], "the sleeve leaves by the right (23 % of the side)"
-    assert refusal_codes(kind, _sleeve(opened, left=210)) == [], "the sleeve leaves by the left (21 % of the side)"
-    assert refusal_codes(kind, _sleeve(opened, left=200, right=200)) == [], "both sides at once"
-    limit = int(checks.MAX_SIDE_CONTACT * d.H)
-    assert refusal_codes(kind, _sleeve(opened, right=limit - 8)) == []
-    over = checks.check_layer(kind, _sleeve(opened, right=limit + 30))
-    assert [r.code for r in over] == ["bord"] and "droite" in over[0].french and "gauche" not in over[0].french
-
-
-@pytest.mark.parametrize("kind", ["hand_held", "hand_open"])
-def test_a_hand_cut_by_the_bottom_is_still_refused(kind: str) -> None:
-    refused = checks.check_layer(kind, _sleeve(kind == "hand_open", bottom=True))
-    assert [r.code for r in refused] == ["bord"] and "bas" in refused[0].french
-    both = checks.check_layer(kind, _sleeve(kind == "hand_open", right=220, bottom=True))
-    assert "bas" in both[0].french and "droite" not in both[0].french, "the side is fine, only the bottom is named"
-
-
 def test_the_other_kinds_are_as_strict_as_before_about_the_sides() -> None:
     standing = d.standing()
     standing[:, :60] = d.CLOTH
@@ -961,36 +859,8 @@ def test_the_other_kinds_are_as_strict_as_before_about_the_sides() -> None:
     assert checks.EDGES["crowd"] == frozenset({"bas", "gauche", "droite"})
 
 
-def test_the_second_try_of_a_hand_does_not_contradict_the_sleeve_coming_from_the_top() -> None:
-    hand = next(r for r in checks.check_layer("hand_held", _sleeve(bottom=True)) if r.code == "bord").english
-    assert "only the sleeve may run off the top or a side edge" in hand and "on every side" not in hand
+def test_the_second_try_of_a_cut_drawing_asks_for_a_margin_on_every_side() -> None:
     standing = d.standing()
     standing[:, :60] = d.CLOTH
     other = next(r for r in checks.check_layer("standing", standing) if r.code == "bord").english
     assert other == "Keep the whole drawing inside the picture, with a margin of green on every side."
-
-
-def test_what_enters_the_cache_key_of_a_hand_did_not_change() -> None:
-    """The prompt is in the key: changing its text would make the accepted hands be redrawn, and paid again."""
-    import hashlib
-
-    gen, _ = make()
-    specs, _, _ = gen.specs(make_script())
-    digests = {s.kind: hashlib.sha256(s.prompt.encode()).hexdigest()[:16] for s in specs if s.kind.startswith("hand")}
-    assert digests == {"hand_held": "e83232f1d8e560d2", "hand_open": "5c79b7cf6f648dd2"}
-    assert "coming from the top of the picture" in next(s.prompt for s in specs if s.kind == "hand_held")
-
-
-def test_the_measures_of_a_refused_sleeve_say_how_long_it_touches_each_side() -> None:
-    inspected = checks.inspect_layer("hand_held", _sleeve(right=500))
-    assert inspected.measures["contact_droite"] == pytest.approx(500 / d.H, abs=0.01)
-    assert inspected.measures["contact_gauche"] == 0.0
-
-
-def test_a_decor_object_drawn_high_on_a_wall_is_refused() -> None:
-    """Louis, 16 Dec 2026: Gemini drew « the crank on the gear mechanism » as a picture on the wall; the hand would
-    have let the object fly up there."""
-    high = checks.inspect_pair("decor_object", d.decor(), d.decor_with((230, 120, 330, 180)))
-    assert [r.code for r in high.refusals] == ["haut"] and high.measures["centre_zone_y"] < 0.4
-    low = checks.inspect_pair("decor_object", d.decor(), d.decor_with())
-    assert low.refusals == [] and low.measures["centre_zone_y"] > 0.7

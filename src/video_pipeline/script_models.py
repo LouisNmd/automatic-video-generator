@@ -115,7 +115,7 @@ class Staging(BaseModel):
     subject: Subject = Field(
         description=(
             "Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, "
-            "montré en gros dans un geste), scenery (le décor seul, sans personnage)."
+            "montré en gros : image fixe ou clip), scenery (le décor seul, sans personnage)."
         )
     )
     action: Action = Field(
@@ -128,7 +128,7 @@ class Staging(BaseModel):
     trigger: str = Field(
         description=(
             "UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le "
-            "mot, l'objet est lâché sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, "
+            "mot, la foule explose sur le mot. Si le mot revient dans la phrase, "
             "c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), "
             "mais ils peuvent être égaux."
         )
@@ -147,14 +147,11 @@ class Staging(BaseModel):
     )
     object: str = Field(
         default="",
-        description="En anglais : l'objet du geste (ex : 'a sealed envelope'). Vide s'il n'y en a pas.",
+        description="En anglais : l'objet montré ou manipulé (ex : 'a sealed envelope'). Vide s'il n'y en a pas.",
     )
-    target: str = Field(
-        default="",
-        description=(
-            "En anglais : où l'objet arrive (ex : 'the ballot box slot', 'the red cushion'). Vide s'il n'y en a pas."
-        ),
-    )
+    #: Where an object ends up: ignored since the « gesture » plan was removed (#279). Still read in old scripts,
+    #: no longer asked of Claude (hidden from its schema, like ``image_prompt``).
+    target: Annotated[str, SkipJsonSchema()] = ""
     ambience: Ambience = Field(
         default="none",
         description="Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.",
@@ -409,8 +406,6 @@ def staging_problems(index: int, scene: Scene) -> list[str]:
     wants_object = staging.subject == "object" or staging.action == "manipulates"
     if wants_object and not staging.object.strip():
         problems.append(f"scène {index} : staging.object vide alors que la scène montre ou manipule un objet")
-    if staging.subject == "object" and not staging.target.strip():
-        problems.append(f"scène {index} : staging.target vide : un geste sur un objet dit où l'objet arrive")
     if staging.subject == "scenery" and scene.shot.characters:
         problems.append(f"scène {index} : staging.subject « scenery » mais shot.characters n'est pas vide")
     return problems

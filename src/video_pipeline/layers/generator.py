@@ -695,14 +695,6 @@ class LayerGenerator:
             partner = f"{spec.id}:closed"
             files = [own, *([layers_dir / index.layers[partner].file] if partner in index.layers else [])]
             return files if len(files) == 2 and files[1].exists() else None
-        if spec.kind == "hand_held":
-            opened = index.layers.get(f"{spec.id}:open")
-            placed = index.layers.get(spec.refs[0]) if spec.refs else None
-            empty = index.layers.get(specs[spec.refs[0]].base or "") if spec.refs and spec.refs[0] in specs else None
-            if opened is None or placed is None or empty is None:
-                return None
-            files = [own, layers_dir / opened.file, layers_dir / empty.file, layers_dir / placed.file]
-            return files if all(f.exists() for f in files) else None
         return None
 
     @staticmethod
@@ -719,12 +711,6 @@ class LayerGenerator:
             return marks_mod.standing_marks(layer)
         if spec.kind == "face":
             return marks_mod.face_marks(own, load_bgr(layers_dir / index.layers[f"{spec.id}:closed"].file), spec.animal)
-        if spec.kind == "hand_held":
-            opened = load_bgr(layers_dir / index.layers[f"{spec.id}:open"].file)
-            placed_id = spec.refs[0]
-            placed = load_bgr(layers_dir / index.layers[placed_id].file)
-            empty = load_bgr(layers_dir / index.layers[specs[placed_id].base or ""].file)
-            return marks_mod.gesture_marks(own, opened, empty, placed)
         return None
 
     # ------------------------------------------------------------------ still image of the scene
@@ -890,8 +876,6 @@ class LayerGenerator:
                 out["crowd_far" if spec.id.endswith(":far") else "crowd_near"] = load_bgr(path)
             elif spec.kind == "decor":
                 out["decor"] = load_bgr(path)
-            elif spec.kind == "decor_object":
-                out["decor_object"] = load_bgr(path)
             elif spec.kind in ("walker", "profile", "standing", "face"):
                 out.setdefault(spec.kind, load_bgr(path))
         return out

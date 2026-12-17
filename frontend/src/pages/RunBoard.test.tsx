@@ -192,11 +192,11 @@ describe("Tableau de scènes", () => {
     current = twoScenes();
     fake(true);
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /^Redessiner l'image/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^(Redessiner l'image|Dessiner l'image clé)/ }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(calls.filter((c) => (c.body as { confirmed?: boolean })?.confirmed)).toHaveLength(0);
-    await userEvent.click(screen.getByRole("button", { name: /^Redessiner l'image/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^(Redessiner l'image|Dessiner l'image clé)/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Confirmer" }));
     await waitFor(() => expect(calls.some((c) => (c.body as { confirmed?: boolean })?.confirmed)).toBe(true));
   });
