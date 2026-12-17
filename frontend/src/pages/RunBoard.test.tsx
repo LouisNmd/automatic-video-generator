@@ -376,7 +376,7 @@ describe("Validation en un geste et clavier (#234)", () => {
     expect(await screen.findByRole("button", { name: "Passer à l'assemblage" })).toBeTruthy();
   });
 
-  it("says which earlier stage locks the assembly and goes there, instead of a grey button (#278)", async () => {
+  it("says which earlier stage locks the assembly and goes there, instead of a grey button (#283)", async () => {
     current = three(v, v, v, [null, null, null]);
     current = {
       ...current,

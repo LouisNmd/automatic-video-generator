@@ -80,7 +80,7 @@ export function barPlan(r: RunCtx): BarPlan {
     const assemble = r.stages.find((s) => s.stage === "assemble");
     const open = !!assemble && assemble.status !== "locked";
     // The assembly is locked while an earlier stage is not validated (a script edited after its validation, say):
-    // the bar says which one and takes the person there, instead of a grey button with no reason (#278).
+    // the bar says which one and takes the person there, instead of a grey button with no reason (#283).
     const blocker = open
       ? null
       : (r.stages.find(
