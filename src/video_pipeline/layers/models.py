@@ -23,19 +23,22 @@ LayerKind = Literal[
     "standing",  # one character standing, on green
     "face",  # a face or bust, front, eyes open
     "face_closed",  # the same, eyes closed (pair of ``face``)
-    "hand_held",  # a hand holding an object, on green
-    "hand_open",  # the same hand, open (pair of ``hand_held``)
     "crowd",  # a row of people on green (far row, near row)
     "decor",  # a place with no character
-    "decor_object",  # the same place with the object where it ends up (pair of ``decor``)
+    # Read-only: drawings of the « gesture » plan, removed in #279. They stay in the ``index.json`` of old runs (and
+    # their files on disk), but nothing plans, checks, redraws or lists them any more.
+    "hand_held",
+    "hand_open",
+    "decor_object",
 ]
 
+#: The kinds that only exist in old runs (#279): loaded, never used.
+LEGACY_KINDS: frozenset[str] = frozenset({"hand_held", "hand_open", "decor_object"})
+
 #: The kinds drawn on a flat green background and cut out by the matte.
-CUTOUT_KINDS: frozenset[str] = frozenset(
-    {"walker", "profile", "standing", "face", "face_closed", "hand_held", "hand_open", "crowd"}
-)
+CUTOUT_KINDS: frozenset[str] = frozenset({"walker", "profile", "standing", "face", "face_closed", "crowd"})
 #: The kinds that are the second drawing of a pair and take the first one as reference.
-PAIR_KINDS: dict[str, str] = {"face_closed": "face", "hand_open": "hand_held", "decor_object": "decor"}
+PAIR_KINDS: dict[str, str] = {"face_closed": "face"}
 
 #: ``kept``: refused by the automatic check, kept as it is by the person (#257): the check is then an opinion.
 Origin = Literal["generated", "manual", "kept"]

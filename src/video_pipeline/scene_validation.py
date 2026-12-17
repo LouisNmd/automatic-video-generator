@@ -34,6 +34,7 @@ from .clips import ClipGenerator, ClipsIndex, clip_file
 from .config import Settings
 from .effects import AssemblyOptions, auto_whoosh_scenes
 from .run_state import RunState, Validation
+from .scene2d_choices import load_choices, resolved_mode
 from .visuals import KeyframeGenerator, load_script, scene_image
 from .visuals.images import sha256
 from .visuals.prompts import motion_prompt
@@ -80,6 +81,8 @@ class _Facts(BaseModel):
     scene_durations: dict[str, int] = {}
     #: The 2D engine choices of a scene (mode, plan type, trigger word), in their stored form (#181).
     engine: dict[int, str] = {}
+    #: Scenes the 2D engine draws (no key frame, #271): « made » without an image file.
+    two_d: set[int] = set()
 
 
 def _cache_redo(run_dir: Path, settings: Settings, raw: dict[str, Any], index: Any) -> tuple[set[int], set[int]]:
@@ -103,6 +106,15 @@ def _cache_redo(run_dir: Path, settings: Settings, raw: dict[str, Any], index: A
     except (ValueError, OSError):
         pass
     return image_redo, clip_redo
+
+
+def _two_d_scenes(scenes: list[Any], choices: Any) -> set[int]:
+    """The scenes whose mode is « 2d » (the single rule of ``scene2d_choices.resolved_mode``)."""
+    found: set[int] = set()
+    for i, raw in enumerate(scenes):
+        if resolved_mode(raw, choices.scenes.get(str(i))) == "2d":
+            found.add(i)
+    return found
 
 
 def _facts(run_dir: Path, settings: Settings) -> _Facts:
@@ -132,11 +144,10 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
         facts.images[i] = sha256(frame) if frame is not None else None
         found = clip_file(run_dir / rs.CLIPS_DIR, i)
         facts.clip_files[i] = sha256(found) if found is not None else None
-    from .scene2d_choices import load_choices
-
     for key, choice in load_choices(visuals).scenes.items():
         if key.isdigit():
             facts.engine[int(key)] = choice.model_dump_json()
+    facts.two_d = _two_d_scenes(scenes, load_choices(visuals))
     facts.image_redo, facts.clip_redo = _cache_redo(run_dir, settings, raw, index)
     options = AssemblyOptions.load(run_dir)
     facts.flash = set(options.flash_scenes)
@@ -156,7 +167,7 @@ def _length(facts: _Facts, settings: Settings, i: int) -> int | None:
 
 
 def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | None]:
-    image = facts.images.get(i)
+    image = facts.images.get(i) or ("2d" if i in facts.two_d else None)
     engine = facts.engine.get(i)
     # An old run, or a scene that follows the engine, keeps the fingerprint it always had.
     image_fp = (_digest("image", image, engine) if engine else _digest("image", image)) if image else None

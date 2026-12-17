@@ -205,6 +205,12 @@ export function Engine2DPanel({
     );
   }, [url, onError]);
   useEffect(load, [load]);
+  // The end of a task (drawing, preview, recheck…) changes the layers: read the view again, without any click (#269).
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current && !busy) load();
+    wasBusy.current = busy;
+  }, [busy, load]);
   const mode = view?.available ? view.mode : null;
   useEffect(() => onMode?.(mode), [mode, onMode]);
   const marksShown =
@@ -251,7 +257,6 @@ export function Engine2DPanel({
       fail(e);
     }
   };
-
 
   /** Keep a refused drawing as it is: free, no confirmation, the check becomes an opinion (#257). */
   const keep = async (layer: Layer) => {
@@ -384,6 +389,11 @@ export function Engine2DPanel({
           ))}
         </select>
       </label>
+      {view.notice ? (
+        <p className="small" role="status">
+          {view.notice}
+        </p>
+      ) : null}
       {view.mode === "2d" ? (
         <>
           <p className="small">

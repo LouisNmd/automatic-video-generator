@@ -125,28 +125,9 @@ def crowd(style: str, script: Script, characters: list[Character], rank: str, co
     )
 
 
-def hand(style: str, script: Script, thing: str, held: bool, angle: str) -> str:
-    """A hand coming from the top of the picture: holding the object, then (pair) open."""
-    what = (
-        f"Draw a single hand and the start of its sleeve coming from the top of the picture, holding {thing} "
-        f"between thumb and fingers, seen {angle}."
-    )
-    return _join(style.strip(), _setting(script), what, GREEN_RULE)
-
-
-def hand_open(change_target: str = "") -> str:
-    return REDRAW.format(change="the hand opens and lets go of what it held: the thumb does not move")
-
-
-def decor(style: str, script: Script, staging: Staging, with_object: bool = False) -> str:
-    """A place with no character; the second drawing of the pair has the object where it ends up."""
-    text = _join(style.strip(), _setting(script), f"A place: {staging.decor}.", NO_CHARACTER)
-    if with_object:
-        return _join(
-            REDRAW.format(change=f"{staging.object} is now on {staging.target}"),
-            f"{staging.object} is seen from the same angle as the one held by the hand.",
-        )
-    return text
+def decor(style: str, script: Script, staging: Staging) -> str:
+    """A place with no character."""
+    return _join(style.strip(), _setting(script), f"A place: {staging.decor}.", NO_CHARACTER)
 
 
 def closed_eyes() -> str:
