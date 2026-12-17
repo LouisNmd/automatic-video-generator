@@ -211,6 +211,27 @@ def test_the_last_image_validated_validates_the_key_frames_stage(tmp_path: Path)
     assert {v.stage: v.status for v in stage_states(run, settings)}["keyframes"] == "validated"
 
 
+def test_scenes_validated_while_an_earlier_stage_was_stale_unlock_the_key_frames_once_it_is_revalidated(
+    tmp_path: Path,
+) -> None:
+    """A script edited after its validation, scenes validated meanwhile, then the script revalidated (#283)."""
+    run = _run(tmp_path)
+    settings = _no_factcheck()
+    _validated_upstream(run, settings)
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    raw["scenes"][0]["text"] += " Encore un mot."
+    (run / rs.SCRIPT).write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    assert {v.stage: v.status for v in stage_states(run, settings)}["script"] == "stale"
+    for i in range(3):
+        validate_part(run, settings, i, "image")
+    states = {v.stage: v.status for v in stage_states(run, settings)}
+    assert states["keyframes"] != "validated", "an earlier stage is stale: nothing can be validated yet"
+    for stage in ("script", "factcheck", "voice", "cast"):
+        validate_stage(run, settings, stage, accept_factcheck=True)
+    states = {v.stage: v.status for v in stage_states(run, settings)}
+    assert states["keyframes"] == "validated", "every scene already said yes: no second validation is asked"
+
+
 def test_a_reopened_scene_downgrades_the_validated_global_stage(tmp_path: Path) -> None:
     run = _run(tmp_path)
     settings = _no_factcheck()

@@ -376,6 +376,29 @@ describe("Validation en un geste et clavier (#234)", () => {
     expect(await screen.findByRole("button", { name: "Passer à l'assemblage" })).toBeTruthy();
   });
 
+  it("says which earlier stage locks the assembly and goes there, instead of a grey button (#283)", async () => {
+    current = three(v, v, v, [null, null, null]);
+    current = {
+      ...current,
+      stages: stages().map((s) =>
+        s.stage === "script"
+          ? { ...stage("script", "Script", "stale"), stale_reason: "Script modifié depuis la validation" }
+          : s.stage === "keyframes" || s.stage === "clips"
+            ? stage(s.stage, s.label, "validated")
+            : s,
+      ),
+    };
+    fake();
+    render(
+      <ConfirmProvider>
+        <RunPage id="r1" stage="scenes" />
+      </ConfirmProvider>,
+    );
+    expect(await screen.findByRole("button", { name: "Aller à l'étape « Script »" })).toBeTruthy();
+    expect(screen.getByText(/L'assemblage est verrouillé : l'étape « Script » est à revalider/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Passer à l'assemblage" })).toBeNull();
+  });
+
   it("validates with the keyboard and opens the scene named by the server, only once on a double press", async () => {
     current = three(todo, todo, v, [1, 2, 0]);
     fake();
