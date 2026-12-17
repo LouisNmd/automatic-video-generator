@@ -416,7 +416,7 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
             else:
                 view.status = "validated"
         if scenes and stage in ("keyframes", "clips", "assemble"):
-            _follow_scenes(view, scenes, stage)
+            _follow_scenes(view, scenes, stage, chain_ok)
         if stage == "clips" and scenes and _nothing_to_animate(view, scenes, states):
             # Every scene is a still or a 2D scene: no clip is wanted, so the stage has no object (#223).
             view.status, view.stale_reason = "skipped", None
@@ -448,8 +448,14 @@ def _nothing_to_animate(view: StageState, scenes: list[dict[str, Any]], states: 
     return keyframes is not None and keyframes.status == "validated"
 
 
-def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str) -> None:
-    """The global stage as the scenes see it: only ever a downgrade, never a validation by itself."""
+def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str, chain_ok: bool = False) -> None:
+    """The global stage as the scenes see it: a downgrade, or a validation the scenes already made (#283).
+
+    The last scene validated validates its stage only if every earlier stage is validated at that moment
+    (``scene_validation._validate_global_stage``). A script edited after its validation, then revalidated once the
+    scenes were done, used to leave « Images clés » to validate for ever and the Montage locked: the scenes had all
+    said yes, and nothing asked again. Computed at reading time, like ``_nothing_to_animate``, so nothing is migrated.
+    """
     from .scene_validation import derived_stage_status
 
     derived = derived_stage_status(scenes, stage)
@@ -466,6 +472,8 @@ def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str) -
     if view.status == "validated" and status != "validated":
         view.status = "stale" if status == "stale" else "to_validate"
         view.stale_reason = reason
+    elif view.status == "to_validate" and status == "validated" and chain_ok:
+        view.status = "validated"
 
 
 # ------------------------------------------------------------------ validation
