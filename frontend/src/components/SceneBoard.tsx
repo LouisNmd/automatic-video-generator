@@ -123,6 +123,9 @@ interface BoardProps {
   drawing?: number[];
   /** True while a drawing task runs: scenes without an image that are not being drawn yet are waiting (#233). */
   drawingActive?: boolean;
+  /** Status of each drawing of the running task, by drawing id, and what it is doing in words (#272). */
+  layerStatus?: Record<string, string>;
+  taskText?: string | null;
   /** The scene shown (0-based), or null for the first one to validate; the page keeps it in the address. */
   selected?: number | null;
   onSelect?: (index: number) => void;
@@ -136,11 +139,21 @@ interface BoardProps {
 /** Worst state of the parts of a scene, for its thumbnail (the engine decides each part; this only picks one). */
 const STATUS_ORDER = ["failed", "running", "stale", "to_validate", "ready", "locked", "validated"];
 function sceneStatus(scene: SceneView): string {
-  const statuses = PARTS.map((part): string => partState(scene, part)?.status ?? "locked").filter((status) => status !== "skipped");
+  const statuses = PARTS.map((part): string => partState(scene, part)?.status ?? "locked").filter(
+    (status) => status !== "skipped",
+  );
   return STATUS_ORDER.find((status) => statuses.includes(status)) ?? "validated";
 }
 /** A mark that goes with the words, so that the state is never given by colour alone. */
-const STATUS_SYMBOL: Record<string, string> = { failed: "!", running: "…", stale: "↻", to_validate: "●", ready: "○", locked: "–", validated: "✓" };
+const STATUS_SYMBOL: Record<string, string> = {
+  failed: "!",
+  running: "…",
+  stale: "↻",
+  to_validate: "●",
+  ready: "○",
+  locked: "–",
+  validated: "✓",
+};
 
 /** The price of an action read from the plan route (free); null while unknown or when nothing is paid. */
 function usePrice(path: string, version: string | undefined): number | null {
@@ -169,6 +182,8 @@ export function SceneBoard({
   onModels,
   drawing = [],
   drawingActive = false,
+  layerStatus = {},
+  taskText = null,
   selected = null,
   onSelect,
   onValidate,
@@ -249,7 +264,10 @@ export function SceneBoard({
     if (checked) chosen.add(index);
     else chosen.delete(index);
     try {
-      await api(`${base}/clips/selection`, json("PUT", { scenes: chosen.size === scenes.length ? null : [...chosen].sort((a, b) => a - b) }));
+      await api(
+        `${base}/clips/selection`,
+        json("PUT", { scenes: chosen.size === scenes.length ? null : [...chosen].sort((a, b) => a - b) }),
+      );
       reload();
     } catch (e) {
       fail(e);
@@ -311,7 +329,11 @@ export function SceneBoard({
     const isDrawing = drawing.includes(s.index);
     const isWaiting = drawingActive && !isDrawing && !s.image;
     const alerts = alertsOf(s.index);
-    const state = isDrawing ? "dessin en cours" : isWaiting ? "en attente de dessin" : (PART_STATUS_TEXT[status] ?? status);
+    const state = isDrawing
+      ? "dessin en cours"
+      : isWaiting
+        ? "en attente de dessin"
+        : (PART_STATUS_TEXT[status] ?? status);
     return (
       <button
         type="button"
@@ -366,7 +388,9 @@ export function SceneBoard({
     .filter((c) => c.n > 0);
   const reference = character ? (detail.cast ?? []).find((c) => c.id === character) : undefined;
   const shownScenes = scenes.filter(
-    (s) => (activeFilter === "all" || sceneStatus(s) === activeFilter) && (!character || s.shot?.characters?.includes(character)),
+    (s) =>
+      (activeFilter === "all" || sceneStatus(s) === activeFilter) &&
+      (!character || s.shot?.characters?.includes(character)),
   );
 
   return (
@@ -391,7 +415,10 @@ export function SceneBoard({
                   disabled={busy}
                   onClick={() =>
                     void task("Dessiner les images manquantes", (confirmed) =>
-                      api<JobView>(`${base}/jobs`, json("POST", { action: "regenerate", step: "visuals", scenes: missingImages, confirmed })),
+                      api<JobView>(
+                        `${base}/jobs`,
+                        json("POST", { action: "regenerate", step: "visuals", scenes: missingImages, confirmed }),
+                      ),
                     )
                   }
                 >
@@ -405,14 +432,17 @@ export function SceneBoard({
                 {layers && layers.usd_high > 0 ? ` · ≈ ${formatUsd(layers.usd_high)}` : ""} ·{" "}
                 <button
                   disabled={busy}
-                  title="Dessine d'un coup les calques des scènes en moteur 2D (une confirmation avant tout paiement)."
+                  title="Dessine les calques manquants des scènes en moteur 2D, les compose, puis lance leur aperçu (une confirmation avant tout paiement)."
                   onClick={() =>
-                    void task("Dessiner tous les calques manquants", (confirmed) =>
-                      api<JobView>(`${base}/layers/draw`, json("POST", { scenes: null, confirmed })),
+                    void task("Lancer l'animation 2D des scènes", (confirmed) =>
+                      api<JobView>(
+                        `${base}/layers/draw`,
+                        json("POST", { scenes: null, then_preview: true, confirmed }),
+                      ),
                     )
                   }
                 >
-                  Dessiner tous les calques manquants ({toDraw.length} {plural(toDraw.length, "scène", "scènes")})
+                  Lancer l'animation 2D des {toDraw.length} {plural(toDraw.length, "scène", "scènes")}
                 </button>
               </span>
             ) : null}
@@ -423,12 +453,12 @@ export function SceneBoard({
                 <button
                   disabled={busy || !model?.key_set}
                   onClick={() =>
-                    void task("Animer les scènes cochées", (confirmed) =>
+                    void task("Générer les clips IA des scènes cochées", (confirmed) =>
                       api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
                     )
                   }
                 >
-                  Animer les scènes cochées ({toAnimate.length})
+                  Générer les clips IA ({toAnimate.length})
                 </button>
               </span>
             ) : null}
@@ -440,7 +470,9 @@ export function SceneBoard({
             <select
               value={model?.id ?? ""}
               disabled={busy || models.length === 0}
-              onChange={(e) => void api("/api/clips/default-model", json("PUT", { model: e.target.value })).then(onModels, fail)}
+              onChange={(e) =>
+                void api("/api/clips/default-model", json("PUT", { model: e.target.value })).then(onModels, fail)
+              }
             >
               {models.map((m) => (
                 <option key={m.id} value={m.id} disabled={!m.key_set}>
@@ -451,7 +483,7 @@ export function SceneBoard({
             </select>
           </label>
           <span className="small" id="animate-choice">
-            Animer :
+            Clips IA :
           </span>
           <span role="group" aria-labelledby="animate-choice" className="actions">
             <button type="button" className="small" disabled={busy} onClick={() => void selectScenes(null)}>
@@ -520,14 +552,24 @@ export function SceneBoard({
         <section className="contact-sheet" aria-label="Planche des scènes">
           <div className="actions sheet-filters" role="group" aria-label="Filtres de la planche">
             {filterChoices.map(([id, label, n]) => (
-              <button key={id} type="button" className="small" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              <button
+                key={id}
+                type="button"
+                className="small"
+                aria-pressed={filter === id}
+                onClick={() => setFilter(id)}
+              >
                 {label} ({n})
               </button>
             ))}
             {castChoices.length > 0 ? (
               <label className="small">
                 Personnage{" "}
-                <select aria-label="Filtrer par personnage" value={character} onChange={(e) => setCharacter(e.target.value)}>
+                <select
+                  aria-label="Filtrer par personnage"
+                  value={character}
+                  onChange={(e) => setCharacter(e.target.value)}
+                >
                   <option value="">Tous les personnages</option>
                   {castChoices.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -540,7 +582,12 @@ export function SceneBoard({
           </div>
           {reference?.image ? (
             <p className="small reference">
-              <img src={mediaUrl(run, reference.image)} alt={`Référence de ${reference.name}`} className="reference-image" /> Référence de {reference.name} : les {shownScenes.length} scènes où il apparaît
+              <img
+                src={mediaUrl(run, reference.image)}
+                alt={`Référence de ${reference.name}`}
+                className="reference-image"
+              />{" "}
+              Référence de {reference.name} : les {shownScenes.length} scènes où il apparaît
             </p>
           ) : null}
           <ol className="sheet-grid" aria-label="Images des scènes">
@@ -559,6 +606,8 @@ export function SceneBoard({
           scene={scene}
           busy={busy}
           drawing={drawing.includes(scene.index)}
+          layerStatus={layerStatus}
+          taskText={taskText}
           models={models}
           assembly={assembly}
           alerts={alertsOf(scene.index).map((a) => a.message)}
@@ -591,6 +640,8 @@ export function SceneBoard({
 
 interface PanelProps {
   drawing: boolean;
+  layerStatus: Record<string, string>;
+  taskText: string | null;
   run: string;
   scene: SceneView;
   busy: boolean;
@@ -629,12 +680,13 @@ function useDraft(key: string, initial: string): [string, (value: string) => voi
   return [value, set];
 }
 
-
 function ScenePanel({
   run,
   scene,
   busy,
   drawing,
+  layerStatus,
+  taskText,
   models,
   assembly,
   alerts,
@@ -670,7 +722,10 @@ function ScenePanel({
   const [marksOpen, setMarksOpen] = useState(false);
   // Number of versions when the person asked for a redraw (#238): one more means « old and new side by side ».
   const [comparedFrom, setComparedFrom] = useState<number | null>(null);
-  const [duration, setDuration] = useDraft(`${draftKey}:duration`, scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "");
+  const [duration, setDuration] = useDraft(
+    `${draftKey}:duration`,
+    scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "",
+  );
   const fail = (e: unknown) => onError((e as Error).message);
   const redrawPrice = usePrice(`${base}/plan?action=regenerate&step=visuals&scenes=${i}`, version);
 
@@ -738,7 +793,8 @@ function ScenePanel({
     }
   };
 
-  const toggleIn = (list: number[], on: boolean) => (on ? [...new Set([...list, i])] : list.filter((n) => n !== i)).sort((a, b) => a - b);
+  const toggleIn = (list: number[], on: boolean) =>
+    (on ? [...new Set([...list, i])] : list.filter((n) => n !== i)).sort((a, b) => a - b);
   const cameraChoice = assembly?.camera_moves?.[String(i)] ?? "auto";
   const effective = assembly?.camera_effective?.[i];
   const whoosh = assembly?.whoosh_scenes ?? assembly?.whoosh_auto ?? [];
@@ -764,7 +820,9 @@ function ScenePanel({
         <legend>
           {label} <span className={`pill stage-${status}`}>{PART_STATUS_TEXT[status] ?? status}</span>
         </legend>
-        {status === "stale" && state?.stale_reason ? <p className="warn small">À revalider : {state.stale_reason}</p> : null}
+        {status === "stale" && state?.stale_reason ? (
+          <p className="warn small">À revalider : {state.stale_reason}</p>
+        ) : null}
         {status === "failed" && state?.error ? <p className="error small">{state.error}</p> : null}
         {extra}
         <div className="actions">
@@ -783,7 +841,9 @@ function ScenePanel({
   const model = models.find((m) => m.id === (scene.clip_model_choice ?? models.find((m) => m.default)?.id));
   const hasClip = !!scene.clip?.media;
   const clipPrice = usePrice(
-    animationShown ? `${base}/plan?action=${hasClip ? "regenerate&step=clips" : "animate"}&scenes=${i}${model ? `&model=${encodeURIComponent(model.id)}` : ""}` : `${base}/plan?action=none`,
+    animationShown
+      ? `${base}/plan?action=${hasClip ? "regenerate&step=clips" : "animate"}&scenes=${i}${model ? `&model=${encodeURIComponent(model.id)}` : ""}`
+      : `${base}/plan?action=none`,
     version,
   );
   const costs = Object.entries(scene.cost_by_step ?? {});
@@ -806,14 +866,23 @@ function ScenePanel({
           // The old image stays, dimmed, until the new one arrives (never an empty area).
           scene.image ? (
             <>
-              <img className="scene-image dimmed" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number} (en cours de dessin)`} />
+              <img
+                className="scene-image dimmed"
+                src={mediaUrl(run, scene.image)}
+                alt={`Image clé de la scène ${number} (en cours de dessin)`}
+              />
               <span className="small muted">Dessin en cours…</span>
             </>
           ) : (
             <ImageLoading label="Dessin en cours" />
           )
         ) : scene.image ? (
-          <img key={scene.image.version} className="scene-image fade-in" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number}`} />
+          <img
+            key={scene.image.version}
+            className="scene-image fade-in"
+            src={mediaUrl(run, scene.image)}
+            alt={`Image clé de la scène ${number}`}
+          />
         ) : (
           <span className="thumb-empty scene-image">
             {is2d ? "Pas d'image clé : cette scène est dessinée par le moteur 2D" : "Cette scène n'a pas d'image clé"}
@@ -823,13 +892,23 @@ function ScenePanel({
       <div className="scene-side">
         <header className="scene-head">
           <div className="actions">
-            <button type="button" className="small" disabled={previous === null} onClick={() => previous !== null && onChoose(previous)}>
+            <button
+              type="button"
+              className="small"
+              disabled={previous === null}
+              onClick={() => previous !== null && onChoose(previous)}
+            >
               ← Scène précédente
             </button>
             <strong>
               Scène {number} / {total}
             </strong>
-            <button type="button" className="small" disabled={next === null} onClick={() => next !== null && onChoose(next)}>
+            <button
+              type="button"
+              className="small"
+              disabled={next === null}
+              onClick={() => next !== null && onChoose(next)}
+            >
               Scène suivante →
             </button>
           </div>
@@ -845,12 +924,17 @@ function ScenePanel({
             {scene.cost_usd != null ? <span className="small muted">{formatUsd(scene.cost_usd)}</span> : null}
           </div>
           <p className="small">
-            <button type="button" className="small" onClick={() => onPlayNeighbours(previous ?? scene.index, next ?? scene.index)}>
+            <button
+              type="button"
+              className="small"
+              onClick={() => onPlayNeighbours(previous ?? scene.index, next ?? scene.index)}
+            >
               Lire avec les scènes voisines
             </button>
           </p>
           <p className="small muted">
-            {scene.start != null ? `Au temps ${scene.start.toFixed(1)} s · ` : ""}durée {scene.duration != null ? `${scene.duration.toFixed(1)} s` : "–"}
+            {scene.start != null ? `Au temps ${scene.start.toFixed(1)} s · ` : ""}durée{" "}
+            {scene.duration != null ? `${scene.duration.toFixed(1)} s` : "–"}
           </p>
         </header>
         {text === null ? (
@@ -862,7 +946,12 @@ function ScenePanel({
           </p>
         ) : (
           <div>
-            <textarea aria-label={`Texte de la scène ${number}`} value={text} onChange={(e) => setText(e.target.value)} rows={3} />
+            <textarea
+              aria-label={`Texte de la scène ${number}`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={3}
+            />
             <div className="actions">
               <button className="small primary" onClick={() => void saveText()}>
                 Enregistrer le texte
@@ -893,7 +982,10 @@ function ScenePanel({
           ) : null}
         </p>
         {costs.length ? (
-          <p className="small muted">Coût de la scène : {costs.map(([step, usd]) => `${STEP_LABELS[step] ?? step} ${formatUsd(usd)}`).join(" · ")}</p>
+          <p className="small muted">
+            Coût de la scène :{" "}
+            {costs.map(([step, usd]) => `${STEP_LABELS[step] ?? step} ${formatUsd(usd)}`).join(" · ")}
+          </p>
         ) : null}
 
         <div className="scene-blocks">
@@ -909,6 +1001,8 @@ function ScenePanel({
               marksHost={marksHost}
               onMarksOpen={setMarksOpen}
               onMode={setMode}
+              layerStatus={layerStatus}
+              taskText={taskText}
             />
             {animationShown
               ? part(
@@ -916,7 +1010,13 @@ function ScenePanel({
                   "Clip IA",
                   <>
                     <label className="small">
-                      <input type="checkbox" checked={scene.selected} disabled={busy} onChange={(e) => onSelect(e.target.checked)} /> Animer cette scène
+                      <input
+                        type="checkbox"
+                        checked={scene.selected}
+                        disabled={busy}
+                        onChange={(e) => onSelect(e.target.checked)}
+                      />{" "}
+                      Générer le clip IA de cette scène
                     </label>
                     {partState(scene, "animation")?.status === "skipped" ? (
                       <p className="small muted">Scène non animée : l'image reste fixe.</p>
@@ -962,7 +1062,10 @@ function ScenePanel({
                         rows={3}
                         value={motionPrompt || scene.motion_prompt_default || ""}
                         onChange={(e) => setMotionPrompt(e.target.value)}
-                        onBlur={() => motionPrompt !== (scene.motion_prompt ?? "") && void patchScript({ motion_prompt: motionPrompt })}
+                        onBlur={() =>
+                          motionPrompt !== (scene.motion_prompt ?? "") &&
+                          void patchScript({ motion_prompt: motionPrompt })
+                        }
                       />
                     </label>
                     <div className="actions">
@@ -984,16 +1087,24 @@ function ScenePanel({
                           void task(`${hasClip ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
                             api<JobView>(
                               `${base}/jobs`,
-                              json("POST", { action: hasClip ? "regenerate" : "animate", step: hasClip ? "clips" : undefined, scenes: [i], model: model?.id, confirmed }),
+                              json("POST", {
+                                action: hasClip ? "regenerate" : "animate",
+                                step: hasClip ? "clips" : undefined,
+                                scenes: [i],
+                                model: model?.id,
+                                confirmed,
+                              }),
                             ),
                           )
                         }
                       >
-                        {hasClip ? "Refaire le clip" : "Animer cette scène"}
+                        {hasClip ? "Refaire le clip IA" : "Générer le clip IA"}
                         {clipPrice ? ` · ≈ ${formatUsd(clipPrice)}` : ""}
                       </button>
                     </div>
-                    {scene.clip?.media ? <video className="clip" src={mediaUrl(run, scene.clip.media)} controls muted preload="none" /> : null}
+                    {scene.clip?.media ? (
+                      <video className="clip" src={mediaUrl(run, scene.clip.media)} controls muted preload="none" />
+                    ) : null}
                   </>,
                 )
               : null}
@@ -1002,22 +1113,34 @@ function ScenePanel({
           {part(
             "image",
             "Image",
-            <ImageDrop url={`${base}/images/scene/${i}`} disabled={busy} onDone={reload} label="Remplacer par un fichier…">
-              <div className="actions">
-                <button
-                  className="small"
-                  disabled={busy}
-                  onClick={() => {
-                    setComparedFrom((scene.versions ?? []).length);
-                    void task(`${scene.image ? "Redessiner l'image" : "Dessiner l'image clé"} de la scène ${number}`, (confirmed) =>
-                      api<JobView>(`${base}/jobs`, json("POST", { action: "regenerate", step: "visuals", scenes: [i], confirmed })),
-                    );
-                  }}
-                >
-                  {scene.image ? "Redessiner l'image" : "Dessiner l'image clé"}
-                  {redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
-                </button>
-              </div>
+            <ImageDrop
+              url={`${base}/images/scene/${i}`}
+              disabled={busy}
+              onDone={reload}
+              label="Remplacer par un fichier…"
+            >
+              {is2d ? null : (
+                <div className="actions">
+                  <button
+                    className="small"
+                    disabled={busy}
+                    onClick={() => {
+                      setComparedFrom((scene.versions ?? []).length);
+                      void task(
+                        `${scene.image ? "Redessiner l'image" : "Dessiner l'image clé"} de la scène ${number}`,
+                        (confirmed) =>
+                          api<JobView>(
+                            `${base}/jobs`,
+                            json("POST", { action: "regenerate", step: "visuals", scenes: [i], confirmed }),
+                          ),
+                      );
+                    }}
+                  >
+                    {scene.image ? "Redessiner l'image" : "Dessiner l'image clé"}
+                    {redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
+                  </button>
+                </div>
+              )}
               <ImageVersions
                 run={run}
                 kind="scene"
@@ -1038,11 +1161,17 @@ function ScenePanel({
                     rows={3}
                     value={imagePrompt || scene.image_prompt_default || ""}
                     onChange={(e) => setImagePrompt(e.target.value)}
-                    onBlur={() => imagePrompt !== (scene.image_prompt ?? "") && void patchScript({ image_prompt: imagePrompt })}
+                    onBlur={() =>
+                      imagePrompt !== (scene.image_prompt ?? "") && void patchScript({ image_prompt: imagePrompt })
+                    }
                   />
                 </label>
                 <div className="actions">
-                  <button className="small" disabled={busy || !scene.image_prompt} onClick={() => void patchScript({ image_prompt: "" })}>
+                  <button
+                    className="small"
+                    disabled={busy || !scene.image_prompt}
+                    onClick={() => void patchScript({ image_prompt: "" })}
+                  >
                     Revenir au prompt généré
                   </button>
                 </div>
@@ -1078,7 +1207,9 @@ function ScenePanel({
                       ))}
                     </select>
                   </label>
-                  {effective ? <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span> : null}
+                  {effective ? (
+                    <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span>
+                  ) : null}
                 </>
               )}
               <div className="actions">
@@ -1087,7 +1218,9 @@ function ScenePanel({
                     type="checkbox"
                     checked={(assembly?.flash_scenes ?? []).includes(i)}
                     disabled={busy || !assembly}
-                    onChange={(e) => void saveAssembly({ flash_scenes: toggleIn(assembly?.flash_scenes ?? [], e.target.checked) })}
+                    onChange={(e) =>
+                      void saveAssembly({ flash_scenes: toggleIn(assembly?.flash_scenes ?? [], e.target.checked) })
+                    }
                   />{" "}
                   Flash blanc
                 </label>
@@ -1105,7 +1238,11 @@ function ScenePanel({
                     type="checkbox"
                     checked={impactOff}
                     disabled={busy || !assembly}
-                    onChange={(e) => void saveAssembly({ impact_off_scenes: toggleIn(assembly?.impact_off_scenes ?? [], e.target.checked) })}
+                    onChange={(e) =>
+                      void saveAssembly({
+                        impact_off_scenes: toggleIn(assembly?.impact_off_scenes ?? [], e.target.checked),
+                      })
+                    }
                   />{" "}
                   Sans impact sur le mot clé
                 </label>

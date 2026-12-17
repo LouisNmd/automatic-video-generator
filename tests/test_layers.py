@@ -773,6 +773,45 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
     assert (visuals / "scene_03.png").exists() and not (visuals / "scene_00.png").exists()
 
 
+def test_launching_draws_then_renders_the_preview_of_each_scene_in_the_same_task(
+    run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_pipeline.pipeline import Pipeline
+
+    run_dir, _ = run
+    _write_run(run_dir)
+    ai = FakeGemini(Settings())
+    monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
+    previews: list[int] = []
+    monkeypatch.setattr("video_pipeline.scene_render.render_preview", lambda s, r, n: previews.append(n) or r)
+    Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
+    assert sorted(ai.kinds()) == ["decor", "walker"] and previews == [3]
+
+
+def test_a_failed_drawing_does_not_launch_the_preview(run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    from video_pipeline.pipeline import Pipeline
+
+    run_dir, _ = run
+    _write_run(run_dir)
+    ai = FakeGemini(Settings())
+    ai.failing = set(EVERYTHING_FAILS)
+    monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
+    previews: list[int] = []
+    monkeypatch.setattr("video_pipeline.scene_render.render_preview", lambda s, r, n: previews.append(n) or r)
+    with pytest.raises(RuntimeError):
+        Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
+    assert previews == []
+
+
+def test_the_plan_names_the_scenes_a_shared_drawing_also_changes(run: tuple[Path, Path]) -> None:
+    from video_pipeline.planning import plan_layers
+
+    run_dir, _ = run
+    _write_run(run_dir)
+    plan = plan_layers(run_dir, Settings(), [3])  # scene 4 draws the « square » decor, shared with scene 2 and 6
+    assert any("decor:square" in n and "scènes 2, 4, 6" in n for n in plan.notes)
+
+
 # --------------------------------------------------------------------------- circuit breaker (#216)
 
 EVERYTHING_REFUSED = {k: 99 for k in ("decor", "standing", "walker", "face", "face_closed", "crowd", "profile")}
@@ -830,8 +869,15 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
     report = next(e for e in reversed(seen) if e["type"] == "layers_report")
     assert report["refused_scenes"] == [4] and report["drawn"] >= 10 and report["tripped"] is False
     assert [f["id"] for f in report["flagged"]] == ["walker:baldwin"]
-    steps = [e["detail"] for e in seen if e["type"] == "progress" and e.get("step") == "visuals"]
+    steps = [
+        e["detail"]
+        for e in seen
+        if e["type"] == "progress" and e.get("step") == "visuals" and e.get("phase") == "drawing"
+    ]
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
+    assert any(e.get("phase") == "compose" for e in seen if e["type"] == "progress")
+    drawings = {e["scene"]: e["status"] for e in seen if e["type"] == "scene" and isinstance(e["scene"], str)}
+    assert drawings["walker:baldwin"] == "done", "each drawing says started then done (#272)"
 
 
 def test_the_other_kinds_are_as_strict_as_before_about_the_sides() -> None:

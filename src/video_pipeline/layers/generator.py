@@ -97,6 +97,9 @@ class LayersPlan:
     unplayable: dict[int, str] = field(default_factory=dict)
     #: Scenes of the plan (those with a description that can be drawn).
     scenes: list[int] = field(default_factory=list)
+    #: For each new drawing: every scene of the whole script that uses it (0-based), and the drawing it is made from.
+    used_by: dict[str, list[int]] = field(default_factory=dict)
+    bases: dict[str, str] = field(default_factory=dict)
 
     @property
     def extra(self) -> int:
@@ -346,6 +349,16 @@ class LayerGenerator:
                 plan.waiting.append(spec.id)
             else:
                 plan.reused.append(spec.id)
+        if plan.new:
+            # A drawing is shared by every scene that names it, also those outside this plan (#272).
+            every, _, _ = self.specs(raw_script, None, visuals_dir, override)
+            full = {s.id: s for s in every}
+            for layer_id in plan.new:
+                found = full.get(layer_id)
+                if found is not None:
+                    plan.used_by[layer_id] = sorted(found.scenes)
+                    if found.base:
+                        plan.bases[layer_id] = found.base
         return plan
 
     # ------------------------------------------------------------------ drawing
@@ -404,6 +417,7 @@ class LayerGenerator:
                         report.refused[spec.id] = entry.refusals
             self._run_level(jobs, visuals_dir, layers_dir, index, report, blocked, total)
             self.save_index(visuals_dir, index)
+        events.progress("visuals", "Composition…", phase="compose")
         self._marks_pass(by_id, layers_dir, index)
         self._compose_pass(raw_script, used, specs, visuals_dir, layers_dir, index, report)
         self.save_index(visuals_dir, index)
@@ -459,7 +473,7 @@ class LayerGenerator:
     def _progress(report: LayersReport, total: int) -> None:
         """« dessin k / N » for the app (to call with the lock held); N counts the drawings to make."""
         done = len(report.drawn) + len(report.failed)
-        events.progress("visuals", f"dessin {done} / {total}")
+        events.progress("visuals", f"dessin {done} / {total}", phase="drawing")
 
     def _adopt(self, spec: LayerSpec, layers_dir: Path, index: LayersIndex) -> None:
         """A drawing the user dropped: kept as it is, marked as theirs (its marks are recomputed)."""

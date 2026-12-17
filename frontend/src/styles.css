@@ -502,3 +502,12 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .version-thumb[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
 .version-thumb img { width: 100%; height: auto; border-radius: 4px; }
 .version-large { max-width: 20rem; }
+
+/* « Lancer l'animation 2D » (#272): a drawing being made (old image dimmed, pencil on top) and the menu of free actions. */
+.thumb-making { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.thumb-making .thumb-pencil { position: absolute; top: 0; left: 0; display: block; opacity: 0.9; pointer-events: none; }
+.pick-layer { display: grid; gap: 0.4rem; }
+.pick-layer .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.more-actions { display: inline-block; }
+.more-actions > summary { cursor: pointer; padding: 0.25rem 0.5rem; }
+.more-actions[open] > .actions { margin-top: 0.4rem; }

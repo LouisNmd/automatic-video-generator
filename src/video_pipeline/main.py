@@ -143,6 +143,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="DESSIN",
         help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. walker:baldwin) ; payant, répétable",
     )
+    lay.add_argument(
+        "--then-preview",
+        action="store_true",
+        help="Puis rendre l'aperçu de chaque scène dessinée (gratuit), dans la même tâche",
+    )
     lay.add_argument("--plan", action="store_true", help="Seulement afficher ce qui serait dessiné et son coût")
     lay.add_argument(
         "--report",
@@ -394,7 +399,10 @@ def run_command(
                 print(note)
             return args.run_dir
         return pipeline.layers(
-            args.run_dir, scenes=set(args.scenes) if args.scenes else None, redraw=set(args.redraw or [])
+            args.run_dir,
+            scenes=set(args.scenes) if args.scenes else None,
+            redraw=set(args.redraw or []),
+            then_preview=args.then_preview,
         )
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)

@@ -77,7 +77,7 @@ const twoScenes = () =>
     scene(1, { image: part("to_validate"), animation: part("stale", { stale_reason: "image changée" }), montage: part("locked") }),
   ]);
 
-describe("Dessiner tous les calques", () => {
+describe("Lancer l'animation 2D des scènes", () => {
   const some = { scenes_2d: [1, 2, 3], scenes_to_draw: [1, 3], drawings: 4, usd_low: 0.27, usd_high: 0.54, notes: [] };
 
   it("shows the number of scenes from the server and no button when there is nothing to draw", async () => {
@@ -87,12 +87,12 @@ describe("Dessiner tous les calques", () => {
     show();
     await screen.findByRole("region", { name: "Tableau de scènes" });
     await waitFor(() => expect(calls).toHaveLength(0));
-    expect(screen.queryByRole("button", { name: /Dessiner tous les calques manquants/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Lancer l'animation 2D des/ })).toBeNull();
     cleanup();
     layersSummary = some;
     fake();
     show();
-    const button = await screen.findByRole("button", { name: /Dessiner tous les calques manquants \(2 scènes\)/ });
+    const button = await screen.findByRole("button", { name: /Lancer l'animation 2D des 2 scènes/ });
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   });
 
@@ -102,7 +102,7 @@ describe("Dessiner tous les calques", () => {
     fake();
     show();
     await screen.findByRole("region", { name: "Tableau de scènes" });
-    expect(screen.queryByRole("button", { name: /Dessiner tous les calques manquants/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Lancer l'animation 2D des/ })).toBeNull();
   });
 
   it("shows the confirmation (cost, notes) before any paid call, then sends scenes: null", async () => {
@@ -110,7 +110,7 @@ describe("Dessiner tous les calques", () => {
     layersSummary = some;
     fake();
     show();
-    await userEvent.click(await screen.findByRole("button", { name: /Dessiner tous les calques manquants \(2 scènes\)/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Lancer l'animation 2D des 2 scènes/ }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getByText(/image déjà validée, elle sera à revalider/)).toBeTruthy();
     expect(calls.filter((c) => c.path.endsWith("/layers/draw") && (c.body as { confirmed?: boolean }).confirmed)).toHaveLength(0);
@@ -125,7 +125,7 @@ describe("Dessiner tous les calques", () => {
     layersSummary = some;
     fake();
     show();
-    await screen.findByRole("button", { name: /Dessiner tous les calques manquants/ });
+    await screen.findByRole("button", { name: /Lancer l'animation 2D des/ });
     expect(calls).toHaveLength(0);
   });
 });
