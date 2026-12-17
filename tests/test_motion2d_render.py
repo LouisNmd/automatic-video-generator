@@ -33,7 +33,7 @@ from . import test_layers_drawings as d
 from .conftest import make_tone, requires_ffmpeg
 from .test_layers import EXAMPLE, make, make_script, run  # noqa: F401
 
-RECIPE_OF_SCENE = ["closeup", "living_set", "entrance", "crossing", "gesture", "crowd", "presence"]
+RECIPE_OF_SCENE = ["closeup", "living_set", "entrance", "crossing", "closeup", "crowd", "presence"]
 
 
 # --------------------------------------------------------------------------- a whole run drawn by the fake Gemini
@@ -208,64 +208,6 @@ def test_the_crowd_moves_much_less_before_the_word_than_after() -> None:
     assert motion(40, 80) > 2.5 * motion(0, 30)
 
 
-def _thumb_over_paper(holding: bool) -> Any:
-    """A hand whose thumb lies over the top right corner of the object it holds."""
-    img = d.green()
-    cv2.rectangle(img, (230, 0), (310, 260), d.CLOTH, -1)
-    cv2.ellipse(img, (270, 320), (70, 60), 0, 0, 360, d.SKIN, -1, cv2.LINE_AA)
-    if holding:
-        cv2.rectangle(img, (240, 360), (360, 470), (235, 235, 240), -1)
-        cv2.rectangle(img, (240, 360), (360, 470), d.INK, 3)
-    else:
-        for k in range(3):
-            cv2.rectangle(img, (215 + k * 22, 380), (235 + k * 22, 450), d.SKIN, -1)
-    cv2.ellipse(img, (320, 380), (24, 45), 20, 0, 360, d.SKIN, -1, cv2.LINE_AA)
-    return img
-
-
-@pytest.mark.slow
-def test_a_gesture_keeps_the_fingers_behind_the_object_and_only_the_thumb_in_front() -> None:
-    from video_pipeline.layers import marks as layer_marks
-
-    held, opened = _thumb_over_paper(True), _thumb_over_paper(False)
-    inputs = _inputs("gesture", trigger=1.2, frames=90, decor=d.decor(), decor_object=d.decor_with(),
-                     hand=held, hand_open=opened)  # fmt: skip
-    inputs.marks["hand"] = layer_marks.gesture_marks(held, opened, d.decor(), d.decor_with())
-    frame = renderer(inputs)
-    scale = max(CANVAS.width / 540, CANVAS.height / 960) * FRAMINGS["medium"].background
-    dx, dy = (CANVAS.width - 540 * scale) / 2, (CANVAS.height - 960 * scale) / 2
-
-    def pixel(img: Any, x: float, y: float) -> Any:
-        return img[int(y * scale + dy), int(x * scale + dx)].astype(int)
-
-    before = frame(int(1.2 * 30) - 1)
-    assert np.abs(pixel(before, 325, 400) - np.array(d.SKIN)).sum() < 45, "the thumb is in front of the object"
-    assert np.abs(pixel(before, 290, 435) - np.array([40, 40, 220])).sum() < 45, "the object is in front of the rest"
-    red = np.abs(before.astype(int) - np.array([40, 40, 220])).sum(2) < 40
-    landed = frame(int(1.2 * 30) + 20)
-    landed_red = np.abs(landed.astype(int) - np.array([40, 40, 220])).sum(2) < 40
-    assert red.any() and landed_red.any()
-    w1, h1 = np.ptp(np.where(red)[1]), np.ptp(np.where(red)[0])
-    w2, h2 = np.ptp(np.where(landed_red)[1]), np.ptp(np.where(landed_red)[0])
-    assert abs(w1 - w2) / w2 < 0.15 and abs(h1 - h2) / h2 < 0.15, "the object keeps its shape before and after"
-
-
-def load_marks_for_gesture() -> Any:
-    from video_pipeline.layers import marks
-
-    return marks.gesture_marks(d.hand(True), d.hand(False), d.decor(), d.decor_with())
-
-
-@pytest.mark.slow
-def test_a_skin_coloured_object_is_reported_instead_of_a_damaged_hand() -> None:
-    held = d.hand(True)
-    cv2.rectangle(held, (240, 360), (360, 470), d.SKIN, -1)  # the object has the colour of the hand
-    inputs = _inputs("gesture", decor=d.decor(), decor_object=d.decor_with(), hand=held, hand_open=d.hand(False))
-    inputs.marks["hand"] = load_marks_for_gesture()
-    with pytest.raises(RenderRefused, match="peau"):
-        renderer(inputs)
-
-
 def test_a_missing_drawing_is_a_french_error() -> None:
     with pytest.raises(RenderRefused, match="personnage"):
         renderer(_inputs("presence", decor=d.decor()))
@@ -305,7 +247,7 @@ def test_the_decor_lives_with_a_fixed_seed() -> None:
 
 
 def test_every_recipe_has_a_renderer() -> None:
-    assert set(RECIPES) == {"crossing", "crowd", "entrance", "closeup", "gesture", "living_set", "presence"}
+    assert set(RECIPES) == {"crossing", "crowd", "entrance", "closeup", "living_set", "presence"}
     assert ENGINE_VERSION >= 2
 
 
@@ -423,68 +365,5 @@ def test_the_demo_script_draws_every_recipe() -> None:
     for recipe in RECIPES:
         images, found = module.drawings(recipe)
         assert "decor" in images
-        if recipe in ("closeup", "gesture"):
+        if recipe == "closeup":
             assert found
-
-
-def test_a_sleeve_running_off_a_side_leaves_no_visible_cut_when_the_hand_moves() -> None:
-    """#258: the checks now accept a sleeve that leaves by a side as well as by the top.
-
-    The gesture only moves the hand vertically and the drawing is bigger than the picture (the framing zooms in), so
-    the sleeve reaches the sides of the video at every moment: no sharp edge of the drawing shows inside the picture.
-    Synthetic drawings (like every drawing of the tests): what a real Gemini sleeve does is for the first real run.
-    """
-    from tests import test_layers_drawings as d
-    from video_pipeline.layers import marks
-    from video_pipeline.motion2d.recipes import SceneInputs, renderer
-    from video_pipeline.motion2d.table import CANVAS
-
-    def with_sleeve(img: Any) -> Any:
-        cv2.rectangle(img, (270, 0), (d.W - 1, 220), d.CLOTH, -1)  # leaves by the right, 23 % of the side
-        cv2.rectangle(img, (0, 0), (270, 200), d.CLOTH, -1)  # and by the left, 21 %
-        return img
-
-    held, opened = with_sleeve(d.hand(True)), with_sleeve(d.hand(False))
-    found = {"hand": marks.gesture_marks(held, opened, d.decor(), d.decor_with())}
-    images = {"decor": d.decor(), "decor_object": d.decor_with(), "hand": held, "hand_open": opened}
-    cloth = np.array(d.CLOTH, dtype=np.int32)
-    for framing in ("medium", "close_up"):
-        setup = SceneInputs(
-            recipe="gesture", framing=framing, frames=120, fps=30, trigger=1.8,
-            images=images, marks=found, decor_text="", opening=False,
-        )  # type: ignore[arg-type]  # fmt: skip
-        frame = renderer(setup)
-        for i in (45, 54, 60):  # the hand is in, lets go, is still there: moving or at rest
-            picture = frame(i)
-            top = picture[:60]
-            assert top.shape[1] == CANVAS.width
-            for x in (0, 1, CANVAS.width - 2, CANVAS.width - 1):
-                column = top[:, x].astype(np.int32)
-                assert (np.abs(column - cloth).max(1) < 16).all(), (
-                    f"{framing} frame {i}: the sleeve stops short at x={x}"
-                )
-
-
-def test_the_open_hand_loses_the_copy_of_the_object_it_let_go() -> None:
-    """Louis, 16 Dec 2026: the open hand drawing kept the crank below it; it rose with the hand while the decor's
-    object fell elsewhere."""
-    from video_pipeline.layers.checks import matte_of
-    from video_pipeline.motion2d.recipes import attached_to_top
-
-    opened = d.hand(False)
-    cv2.rectangle(opened, (240, 700), (330, 760), (40, 90, 140), -1)  # the object, drawn apart below the hand
-    layer = matte_of(opened)
-    kept = attached_to_top(layer)
-    assert (layer[690:770, 230:340, 3] > 128).any() and not (kept[690:770, 230:340, 3] > 0).any()
-    assert (kept[300:340, 250:290, 3] > 128).all(), "the hand itself stays"
-
-
-def test_an_object_drawn_high_in_the_decor_is_reported_instead_of_flying_up() -> None:
-    from video_pipeline.layers import marks as layer_marks
-
-    held, opened = d.hand(True), d.hand(False)
-    high = d.decor_with((230, 120, 330, 180))
-    inputs = _inputs("gesture", decor=d.decor(), decor_object=high, hand=held, hand_open=opened)
-    inputs.marks["hand"] = layer_marks.gesture_marks(held, opened, d.decor(), d.decor_with())
-    with pytest.raises(RenderRefused, match="trop haut"):
-        renderer(inputs)

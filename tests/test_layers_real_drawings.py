@@ -45,8 +45,6 @@ def codes(kind: LayerKind, name: str) -> list[tuple[str, bool]]:
         ("crowd", "foule_dos"),
         ("face", "chat_yeux_ouverts"),
         ("face_closed", "chat_yeux_fermes"),
-        ("hand_held", "main_enveloppe"),
-        ("hand_open", "main_ouverte"),
         ("decor", "decor_montagnes"),
     ],
 )
@@ -63,7 +61,6 @@ def test_a_long_dress_is_a_soft_remark_not_a_failure() -> None:
 
 def test_the_pairs_differ_only_where_they_should() -> None:
     assert checks.check_pair("face_closed", drawing("chat_yeux_ouverts"), drawing("chat_yeux_fermes")) == []
-    assert checks.check_pair("hand_open", drawing("main_enveloppe"), drawing("main_ouverte")) == []
 
 
 @pytest.mark.parametrize("name", ["marcheur_caisse", "marcheur_garcon", "marcheur_soldat", "marcheur_canne"])

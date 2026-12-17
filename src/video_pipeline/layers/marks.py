@@ -18,20 +18,18 @@ from __future__ import annotations
 import itertools
 import math
 from dataclasses import dataclass
-from typing import Any
 
 import cv2
 import numpy as np
 
-from .analysis import Image, Mask, alpha_mask, bbox, components, difference, largest, runs
-from .checks import matte_of, thumb_mask
+from .analysis import Image, Mask, alpha_mask, bbox, components, runs
+from .checks import matte_of
 from .models import CONFIDENCE_THRESHOLD, Mark, Marks
 
 __all__ = [
     "WalkerRig",
     "animal_marks",
     "face_marks",
-    "gesture_marks",
     "merge",
     "standing_marks",
     "walker_marks",
@@ -426,148 +424,6 @@ def face_marks(open_: Image, closed: Image, animal: bool = False) -> Marks:
     if not animal:
         marks.points["neck"] = _point(mid[0], mid[1] + 2.0 * distance, shape, confidence)
     marks.confidence = round(min(m.confidence for m in marks.points.values() if m.source == "computed"), 3)
-    return marks
-
-
-def _hue_vector(hsv: Any) -> Any:
-    return np.stack([np.cos(hsv[..., 0] * math.pi / 90), np.sin(hsv[..., 0] * math.pi / 90)], -1)
-
-
-def _object_zone(empty: Image, placed: Image) -> tuple[Mask, Mask, float]:
-    """The object placed on its support: what changes between the two decors, minus the shadow it casts.
-
-    A zone whose hue is closer to the support than to the object is a shadow. Returns the whole changed zone,
-    the object alone, and a confidence (the share of the zone that is the object).
-    """
-    changed = largest(difference(empty, placed, 22))
-    if not changed.any():
-        return changed, changed, 0.0
-    k = np.ones((7, 7), np.uint8)
-    zone = (cv2.dilate(changed.astype(np.uint8), k) > 0) & np.asarray(
-        cv2.GaussianBlur(cv2.absdiff(empty, placed).max(2), (3, 3), 0) > 16
-    )
-    zone = np.asarray(
-        cv2.morphologyEx(zone.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0, dtype=np.bool_
-    )
-    hsv_a = cv2.cvtColor(cv2.GaussianBlur(empty, (3, 3), 0), cv2.COLOR_BGR2HSV).astype(np.int32)
-    hsv_b = cv2.cvtColor(cv2.GaussianBlur(placed, (3, 3), 0), cv2.COLOR_BGR2HSV).astype(np.int32)
-    vivid = zone & (hsv_b[..., 1] > 90) & (hsv_b[..., 2] > 110) & (hsv_a[..., 1] < 90)
-    if int(vivid.sum()) < 20:
-        return changed, largest(zone), 0.5
-    target = np.median(_hue_vector(hsv_b)[vivid], 0)
-
-    def angle(u: Any, v: Any) -> Any:
-        return np.arccos(np.clip((u * v).sum(-1), -1, 1))
-
-    shadow = (
-        (hsv_a[..., 1] > 90)
-        & (hsv_b[..., 1] > 60)
-        & (angle(_hue_vector(hsv_b), _hue_vector(hsv_a)) < 0.65 * angle(_hue_vector(hsv_a), target))
-    )
-    outside = cv2.dilate((~zone).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
-    obj = zone & ~(shadow & outside)
-    obj = np.asarray(
-        cv2.morphologyEx(obj.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0, dtype=np.bool_
-    )
-    obj = largest(obj)
-    return changed, obj, _clip(float(obj.sum()) / max(1, int(zone.sum())) * 1.2)
-
-
-def _tilt(held: Mask, placed: Mask) -> tuple[float, float]:
-    """Rotation (degrees) that best overlaps the held object and the placed one, and how well (0 to 1)."""
-
-    def solid(mask: Mask) -> Mask:
-        hull_pts = np.vstack(
-            [
-                c
-                for c in cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
-                if len(c) > 30
-            ]
-        )
-        out = np.zeros(mask.shape, np.uint8)
-        cv2.drawContours(out, [cv2.convexHull(hull_pts)], -1, 1, -1)
-        return np.asarray(out, dtype=np.uint8)
-
-    def normalise(z: Any) -> Any:
-        ys, xs = np.where(z > 0)
-        x0, x1, y1 = xs.min(), xs.max(), ys.max()
-        s = 200 / max(1, x1 - x0)
-        return np.asarray(
-            cv2.warpAffine(z, np.array([[s, 0, 20 - x0 * s], [0, s, 280 - y1 * s]], np.float32), (240, 300))
-        )
-
-    try:
-        a = cv2.copyMakeBorder(
-            np.asarray(solid(held), dtype=np.uint8), 300, 300, 300, 300, cv2.BORDER_CONSTANT, value=0
-        )
-        b = normalise(solid(placed))
-    except ValueError:
-        return 0.0, 0.0
-    ys, xs = np.where(a)
-    center = (float(xs.mean()), float(ys.mean()))
-    h, w = a.shape
-    best = (0.0, 0.0)
-    for r in np.arange(-45, 45.5, 0.5):
-        q = normalise(cv2.warpAffine(a, cv2.getRotationMatrix2D(center, -float(r), 1), (w, h), flags=cv2.INTER_NEAREST))
-        inter = float((q & b).sum() / max(1, (q | b).sum()))
-        best = max(best, (inter, float(r)))
-    return best[1], best[0]
-
-
-def gesture_marks(held: Image, opened: Image, empty: Image, placed: Image) -> Marks:
-    """Marks of a gesture: the object in the hand, where it ends up, its tilt and the thumb.
-
-    Args:
-        held: the hand holding the object (BGR, green background).
-        opened: the same hand, open.
-        empty: the decor without the object.
-        placed: the decor with the object where it ends up.
-    """
-    shape = held.shape
-    marks = Marks()
-    layer_held, layer_open = matte_of(held), matte_of(opened)
-    # The held object: in the drawing of the held hand, not in the open one.
-    obj = (
-        difference(held, opened)
-        & alpha_mask(layer_held)
-        & (cv2.dilate(layer_open[..., 3], np.ones((9, 9), np.uint8)) < 60)
-    )
-    obj = largest(
-        np.asarray(
-            cv2.morphologyEx(obj.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)) > 0, dtype=np.bool_
-        )
-    )
-    thumb = thumb_mask(held, opened)
-    marks.flags["thumb"] = bool(thumb.any())
-    if thumb.any():
-        ys, xs = np.where(thumb)
-        marks.points["thumb"] = _point(float(xs.mean()), float(ys.mean()), shape, 1.0)
-        marks.values["thumb_area"] = round(float(thumb.sum()) / (shape[0] * shape[1]), 6)
-    if not obj.any() or empty.shape != placed.shape:
-        marks.flags["object"] = False
-        marks.confidence = 0.0
-        return marks
-    x0, y0, x1, y1 = bbox(obj)
-    marks.flags["object"] = True
-    marks.points["object_in_hand"] = _point((x0 + x1) / 2, (y0 + y1) / 2, shape, 1.0)
-    marks.values["object_width"] = round((x1 - x0) / shape[0], 5)
-    changed, target, zone_conf = _object_zone(empty, placed)
-    if not target.any():
-        marks.flags["target"] = False
-        marks.confidence = 0.0
-        return marks
-    tx0, ty0, tx1, ty1 = bbox(target)
-    th, tw = empty.shape[:2]
-    marks.flags["target"] = True
-    marks.points["target_center"] = _point((tx0 + tx1) / 2, (ty0 + ty1) / 2, (th, tw), zone_conf)
-    marks.points["target_base"] = _point((tx0 + tx1) / 2, ty1, (th, tw), zone_conf)
-    marks.values["target_width"] = round((tx1 - tx0) / th, 5)
-    tilt, overlap = _tilt(obj, target)
-    marks.values["tilt"] = round(tilt, 1)
-    marks.values["tilt_overlap"] = round(overlap, 3)
-    marks.points["object_base"] = _point((x0 + x1) / 2, y1, shape, _clip(overlap))
-    marks.confidence = round(min(m.confidence for m in marks.points.values()), 3)
-    del changed
     return marks
 
 

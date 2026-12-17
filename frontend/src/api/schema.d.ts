@@ -2634,6 +2634,8 @@ export interface components {
              * @default still
              */
             mode_automatic: string;
+            /** Notice */
+            notice?: string | null;
             /** Options */
             options?: components["schemas"]["RecipeOption"][];
             /** Reason */
@@ -4754,25 +4756,19 @@ export interface components {
             framing: "close_up" | "medium" | "wide";
             /**
              * Object
-             * @description En anglais : l'objet du geste (ex : 'a sealed envelope'). Vide s'il n'y en a pas.
+             * @description En anglais : l'objet montré ou manipulé (ex : 'a sealed envelope'). Vide s'il n'y en a pas.
              * @default
              */
             object: string;
             /**
              * Subject
-             * @description Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros dans un geste), scenery (le décor seul, sans personnage).
+             * @description Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros : image fixe ou clip), scenery (le décor seul, sans personnage).
              * @enum {string}
              */
             subject: "character" | "group" | "object" | "scenery";
             /**
-             * Target
-             * @description En anglais : où l'objet arrive (ex : 'the ballot box slot', 'the red cushion'). Vide s'il n'y en a pas.
-             * @default
-             */
-            target: string;
-            /**
              * Trigger
-             * @description UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le mot, l'objet est lâché sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), mais ils peuvent être égaux.
+             * @description UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), mais ils peuvent être égaux.
              */
             trigger: string;
         };

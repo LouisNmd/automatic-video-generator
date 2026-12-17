@@ -16,8 +16,6 @@ from .timeline import SceneTiming
 
 __all__ = [
     "ARRIVAL_LEAD",
-    "GESTURE_LEAD",
-    "GESTURE_TAIL",
     "MAX_IN_A_ROW",
     "RECIPE_LABELS",
     "Recipe",
@@ -29,7 +27,7 @@ __all__ = [
 ]
 
 #: The recipes the engine plays (#180), in the order of the table.
-Recipe = Literal["crossing", "crowd", "entrance", "closeup", "gesture", "living_set", "presence"]
+Recipe = Literal["crossing", "crowd", "entrance", "closeup", "living_set", "presence"]
 
 #: French labels for the app (identifiers stay in English in the code).
 RECIPE_LABELS: dict[str, str] = {
@@ -37,7 +35,6 @@ RECIPE_LABELS: dict[str, str] = {
     "crowd": "Foule en couches",
     "entrance": "Entrée en scène",
     "closeup": "Gros plan vivant",
-    "gesture": "Geste sur un objet",
     "living_set": "Décor vivant",
     "presence": "Présence",
 }
@@ -47,14 +44,16 @@ MAX_IN_A_ROW = 2
 
 #: Time the recipe needs around the trigger word (seconds), to be refined with the render of #180.
 ARRIVAL_LEAD = 0.7  # an arrival is « in place » on the word: it needs this long before it
-GESTURE_LEAD = 1.4  # a gesture lets go of the object on the word: the hand comes in before…
-GESTURE_TAIL = 1.3  # …and the hand leaves after
 
 
 def candidates(staging: Staging) -> list[Recipe]:
-    """The recipes that fit the description, best first (the second choice serves the variety rule)."""
+    """The recipes that fit the description, best first (the second choice serves the variety rule).
+
+    An object shown large has none since #279: the « gesture » plan was removed, such a scene is a still image
+    (the empty list), which the user can turn into an AI clip.
+    """
     if staging.subject == "object":
-        return ["gesture"]
+        return []
     if staging.subject == "scenery":
         return ["living_set"]
     if staging.subject == "group":
@@ -70,7 +69,8 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
     """First possible choice for every scene, never more than ``MAX_IN_A_ROW`` times in a row the same recipe.
 
     When the first choice would come back too often the next one is taken; with no next choice the first is kept.
-    A scene without description (a script written before the engine) gets ``None`` and breaks the run.
+    A scene without description (a script written before the engine) gets ``None`` and breaks the run; an object
+    scene gets ``None`` too (a fixed image, #279).
     """
     chosen: list[Recipe | None] = []
     for staging in scenes:
@@ -78,6 +78,9 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
             chosen.append(None)
             continue
         options = candidates(staging)
+        if not options:
+            chosen.append(None)  # an object scene: no plan type, a fixed image (#279)
+            continue
         recent = chosen[-MAX_IN_A_ROW:]
         free = [r for r in options if len(recent) < MAX_IN_A_ROW or recent != [r] * MAX_IN_A_ROW]
         chosen.append((free or options)[0])
@@ -86,10 +89,9 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
 
 def reason(staging: Staging, recipe: Recipe) -> str:
     """Why this recipe, in French, for the app (« personnage qui arrive : entrée en scène »)."""
-    first = candidates(staging)[0]
-    if staging.subject == "object":
-        why = "objet dans un geste"
-    elif staging.subject == "scenery":
+    options = candidates(staging)
+    first = options[0] if options else recipe
+    if staging.subject == "scenery":
         why = "décor seul"
     elif staging.subject == "group":
         why = "groupe qui acclame" if staging.action == "cheers" else "groupe"
@@ -130,15 +132,4 @@ def timing_problems(index: int, staging: Staging, recipe: Recipe | None, timing:
             f"scène {index + 1} : le mot déclencheur {word} tombe à {instant:.1f} s : "
             f"l'arrivée a besoin d'environ {ARRIVAL_LEAD} s avant le mot"
         )
-    if recipe == "gesture":
-        if instant < GESTURE_LEAD:
-            problems.append(
-                f"scène {index + 1} : le mot déclencheur {word} tombe à {instant:.1f} s : "
-                f"le geste a besoin d'environ {GESTURE_LEAD} s avant le mot"
-            )
-        if timing.duration - instant < GESTURE_TAIL:
-            problems.append(
-                f"scène {index + 1} : le mot déclencheur {word} tombe trop tard ({instant:.1f} s sur "
-                f"{timing.duration:.1f} s) : le geste a besoin d'environ {GESTURE_TAIL} s après le mot"
-            )
     return problems
