@@ -304,7 +304,7 @@ class Pipeline:
                 assemble_from_segments(self.settings, run_dir, output, music.path, music.start, music_gain)
                 if self.settings.assembler.from_segments
                 else self.assembler.assemble(
-                    visuals,
+                    self._stills(visuals),
                     [scene.duration for scene in timeline.scenes],
                     run_dir / rs.VOICE,
                     run_dir / rs.CAPTIONS,
@@ -351,7 +351,18 @@ class Pipeline:
         if lines or path.exists():
             path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
-    def _full_refresh(self, run_dir: Path, accept_factcheck: bool) -> tuple[Timeline, list[Path]]:
+    @staticmethod
+    def _stills(visuals: list[Path | None]) -> list[Path]:
+        """The images of the classic assembly: a scene without key frame (2D engine, #271) cannot be shown by it."""
+        missing = [str(i + 1) for i, frame in enumerate(visuals) if frame is None]
+        if missing:
+            raise ValueError(
+                f"Scènes {', '.join(missing)} : pas d'image clé, et le montage classique en a besoin. "
+                "Activez assembler.from_segments (moteur 2D) ou dessinez l'image clé de ces scènes."
+            )
+        return [frame for frame in visuals if frame is not None]
+
+    def _full_refresh(self, run_dir: Path, accept_factcheck: bool) -> tuple[Timeline, list[Path | None]]:
         timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
         assert timeline is not None
         return timeline, visuals
@@ -362,7 +373,7 @@ class Pipeline:
         force: dict[str, set[int] | None],
         accept_factcheck: bool = False,
         until: str | None = None,
-    ) -> tuple[Timeline | None, list[Path]]:
+    ) -> tuple[Timeline | None, list[Path | None]]:
         """Run every asset step; each one only redoes what changed or is forced.
 
         With ``until``, the steps after that stage are not run at all (their timeline or images are None or empty).
@@ -630,7 +641,7 @@ class Pipeline:
 
     def _step_visuals(
         self, run_dir: Path, state: RunState, script: dict[str, Any], force: set[int], cast_only: bool = False
-    ) -> list[Path]:
+    ) -> list[Path | None]:
         if cast_only:
             # Only the characters: the step stays « pending » until the key frames are drawn too.
             events.step("visuals", "started")
@@ -648,7 +659,7 @@ class Pipeline:
             state,
             "visuals",
             lambda: self.visuals.generate(script, run_dir / rs.VISUALS_DIR, force),
-            lambda paths: f"{len(paths)} images clés",
+            lambda paths: f"{sum(p is not None for p in paths)} images clés",
         )
 
     def _step_clips(
@@ -656,7 +667,7 @@ class Pipeline:
         run_dir: Path,
         state: RunState,
         timeline: Timeline,
-        visuals: list[Path],
+        visuals: list[Path | None],
         force: set[int],
         only: set[int] | None = None,
         model: ClipModel | None = None,

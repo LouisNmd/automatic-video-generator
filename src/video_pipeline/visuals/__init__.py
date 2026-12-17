@@ -30,6 +30,7 @@ from pydantic import ValidationError
 
 from .. import costs, events
 from ..config import Settings, resource_path
+from ..scene2d_choices import load_choices, resolved_mode
 from ..script_models import Script
 from . import history
 from .ai_image import GeminiImageGenerator
@@ -88,8 +89,11 @@ class KeyframeGenerator:
 
     def generate(
         self, raw_script: dict[str, Any], output_dir: Path, force: set[int] | None = None, cast_only: bool = False
-    ) -> list[Path]:
-        """Make sure every character and every scene has its image, and return the key frames in order.
+    ) -> list[Path | None]:
+        """Make sure every character and every 2D-free scene has its image, and return the key frames in order.
+
+        A scene that the 2D engine draws (``resolved_mode`` = « 2d ») gets no key frame (#271): its slot is ``None``
+        and an existing image is left untouched. ``force`` always wins.
 
         Args:
             raw_script: content of ``script.json``.
@@ -131,7 +135,11 @@ class KeyframeGenerator:
         # 2. Then one key frame per scene, with its characters' images as references.
         scene_jobs: dict[str, tuple[str, str]] = {}
         references: dict[str, list[Path]] = {}
+        skipped = self.skipped(output_dir, script, force)
         for i, scene in enumerate(script.scenes):
+            if i in skipped:
+                events.scene("visuals", i, "skipped")
+                continue
             refs = [_find(output_dir, f"{CAST_DIR}/{c.id}") for c in scene_cast(script, scene)]
             if any(ref is None for ref in refs):
                 missing = [c.id for c, ref in zip(scene_cast(script, scene), refs, strict=True) if ref is None]
@@ -159,7 +167,8 @@ class KeyframeGenerator:
         sheet = write_contact_sheet(output_dir, script, index, self.settings.visuals.style)
         logger.info(
             f"Visuels : {len(cast_jobs)} personnages et {len(scene_jobs)} images clés générés, "
-            f"{len(script.scenes) - len(scene_jobs)} inchangés. Planche contact : {sheet}"
+            f"{len(script.scenes) - len(scene_jobs) - len(skipped)} inchangés, {len(skipped)} en moteur 2D (sans image "
+            f"clé). Planche contact : {sheet}"
         )
         if errors:
             raise RuntimeError(
@@ -168,7 +177,17 @@ class KeyframeGenerator:
                 + ". Modifiez le plan (shot) ou le look dans script.json, ou déposez votre image dans visuals/, "
                 "puis relancez resume."
             )
-        return [scene_image(output_dir, i) for i in range(len(script.scenes))]  # type: ignore[misc]
+        return [scene_image(output_dir, i) for i in range(len(script.scenes))]
+
+    @staticmethod
+    def skipped(output_dir: Path, script: Script, force: set[int]) -> set[int]:
+        """The scenes that get no key frame: those of the 2D engine, unless forced (#271)."""
+        choices = load_choices(output_dir)
+        return {
+            i
+            for i, scene in enumerate(script.scenes)
+            if i not in force and resolved_mode(scene, choices.scenes.get(str(i))) == "2d"
+        }
 
     def plan(
         self, raw_script: dict[str, Any], output_dir: Path, force: set[int] | None = None
@@ -190,7 +209,10 @@ class KeyframeGenerator:
             if not self._keep(output_dir, index.cast, member.id, f"{CAST_DIR}/{member.id}", key, False, quiet=True):
                 cast.append(member.id)
         scenes: list[int] = []
+        skipped = self.skipped(output_dir, script, force)
         for i, scene in enumerate(script.scenes):
+            if i in skipped:
+                continue
             members = scene_cast(script, scene)
             refs = [_find(output_dir, f"{CAST_DIR}/{c.id}") for c in members]
             if any(c.id in cast for c in members) or any(ref is None for ref in refs):

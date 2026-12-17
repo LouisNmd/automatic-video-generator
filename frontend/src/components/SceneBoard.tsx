@@ -815,7 +815,9 @@ function ScenePanel({
         ) : scene.image ? (
           <img key={scene.image.version} className="scene-image fade-in" src={mediaUrl(run, scene.image)} alt={`Image clé de la scène ${number}`} />
         ) : (
-          <span className="thumb-empty scene-image">Image manquante</span>
+          <span className="thumb-empty scene-image">
+            {is2d ? "Pas d'image clé : cette scène est dessinée par le moteur 2D" : "Cette scène n'a pas d'image clé"}
+          </span>
         )}
       </div>
       <div className="scene-side">
@@ -1007,12 +1009,13 @@ function ScenePanel({
                   disabled={busy}
                   onClick={() => {
                     setComparedFrom((scene.versions ?? []).length);
-                    void task(`Redessiner l'image de la scène ${number}`, (confirmed) =>
+                    void task(`${scene.image ? "Redessiner l'image" : "Dessiner l'image clé"} de la scène ${number}`, (confirmed) =>
                       api<JobView>(`${base}/jobs`, json("POST", { action: "regenerate", step: "visuals", scenes: [i], confirmed })),
                     );
                   }}
                 >
-                  Redessiner l'image{redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
+                  {scene.image ? "Redessiner l'image" : "Dessiner l'image clé"}
+                  {redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
                 </button>
               </div>
               <ImageVersions

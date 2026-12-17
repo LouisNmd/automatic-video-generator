@@ -81,6 +81,19 @@ def _scenes_text(indexes: list[int]) -> str:
     return ", ".join(str(i) for i in indexes)
 
 
+def _no_keyframe_note(raw: dict[str, Any], visuals_dir: Path, force: set[int] | None = None) -> str | None:
+    """The note telling which scenes get no key frame because the 2D engine draws them (#271)."""
+    try:
+        skipped = KeyframeGenerator.skipped(visuals_dir, load_script(raw), force or set())
+    except ValueError:
+        return None
+    if not skipped:
+        return None
+    numbers = _scenes_text([i + 1 for i in sorted(skipped)])
+    noun = "Scène" if len(skipped) == 1 else "Scènes"
+    return f"{noun} {numbers} en moteur 2D : pas d'image clé (leurs calques se dessinent à part)."
+
+
 def _load(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
@@ -246,6 +259,11 @@ def plan_run(
     except ValueError as e:
         plan.notes.append(str(e))
         cast, drawn = [], []
+    else:
+        forced = set(force["visuals"] or range(len(texts))) if "visuals" in force else None
+        note = _no_keyframe_note(raw, run_dir / rs.VISUALS_DIR, forced)
+        if note:
+            plan.notes.append(note)
     if cast or drawn:
         parts = []
         if cast:
@@ -393,6 +411,10 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
         if not isinstance(raw, dict):
             return plan
         cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR)
+        if stage == "keyframes":
+            note = _no_keyframe_note(raw, run_dir / rs.VISUALS_DIR)
+            if note:
+                plan.notes.append(note)
         if stage == "cast" and cast:
             plan.add(
                 "visuals", f"Personnages : {', '.join(cast)}", costs.estimate_images(settings, len(cast)), len(cast)
