@@ -79,6 +79,21 @@ export function barPlan(r: RunCtx): BarPlan {
   if (r.inBoard) {
     const assemble = r.stages.find((s) => s.stage === "assemble");
     const open = !!assemble && assemble.status !== "locked";
+    // The assembly is locked while an earlier stage is not validated (a script edited after its validation, say):
+    // the bar says which one and takes the person there, instead of a grey button with no reason (#278).
+    const blocker = open
+      ? null
+      : (r.stages.find(
+          (s) => s.stage !== "assemble" && s.stage !== "publish" && s.status !== "validated" && s.status !== "skipped",
+        ) ?? null);
+    const blockedWhy = blocker
+      ? `L'assemblage est verrouillé : l'étape « ${blocker.label} » est ${
+          blocker.status === "stale" ? "à revalider" : blocker.status === "to_validate" ? "à valider" : "à faire"
+        }${blocker.stale_reason ? ` (${blocker.stale_reason})` : ""}.`
+      : null;
+    const goBlocker: BarButton | null = blocker
+      ? { label: `Aller à l'étape « ${blocker.label} »`, onClick: () => void r.go(blocker.stage), disabled: busy }
+      : null;
     const assembleButton: BarButton = {
       label: "Assembler la vidéo · gratuit",
       onClick: () => void r.runStage("assemble").then(() => r.go("assemble")),
@@ -90,6 +105,7 @@ export function barPlan(r: RunCtx): BarPlan {
       Object.values(s.states ?? {}).every((p) => p.status === "validated" || p.status === "skipped");
     const hint = "Raccourcis : ← → changent de scène, ⌘ Entrée valide, Espace lance la lecture.";
     const why = waiting ?? hint;
+    const whyDone = waiting ?? blockedWhy ?? hint;
     if (current === "keyframes" && canRun) {
       return {
         primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
@@ -111,7 +127,8 @@ export function barPlan(r: RunCtx): BarPlan {
       disabled: busy || !open,
     };
     if (scenes.length > 0 && scenes.every(isDone)) {
-      return { primary: goAssemble, secondary: [assembleButton], why };
+      if (goBlocker) return { primary: goBlocker, secondary: [], why: whyDone };
+      return { primary: goAssemble, secondary: [assembleButton], why: whyDone };
     }
     if (!shown) return { primary: assembleButton, secondary: [], why: waiting ?? "Validez d'abord toutes les scènes." };
     const number = shown.index + 1;
@@ -119,12 +136,22 @@ export function barPlan(r: RunCtx): BarPlan {
     if (isDone(shown)) {
       return {
         primary: {
-          label: after === null ? "Passer à l'assemblage" : `Aller à la scène ${after + 1}`,
-          onClick: () => (after === null ? void r.go("assemble") : r.setSceneIndex(after)),
+          label:
+            after === null
+              ? goBlocker
+                ? goBlocker.label
+                : "Passer à l'assemblage"
+              : `Aller à la scène ${after + 1}`,
+          onClick: () =>
+            after === null
+              ? goBlocker
+                ? goBlocker.onClick()
+                : void r.go("assemble")
+              : r.setSceneIndex(after),
           disabled: busy,
         },
         secondary: [],
-        why,
+        why: after === null ? whyDone : why,
       };
     }
     const label =

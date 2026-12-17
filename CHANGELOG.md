@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Correction : « Passer à l'assemblage » restait grisé, sans raison affichée, alors que toutes les scènes étaient validées** (#278). L'assemblage reste verrouillé tant qu'une étape précédente (Script, Vérification, Voix…) n'est pas validée : un script modifié après sa validation la repasse « à revalider », et la voix et l'assemblage restent alors verrouillés quelle que soit l'avancée des scènes. Le tableau de scènes ne le disait pas. Une fois toutes les scènes validées, la barre nomme maintenant l'étape qui bloque (avec la raison) et propose « Aller à l'étape « … » ».
+
 - **Décor vivant en extérieur : nuages, végétation, oiseaux et fonds marins** (moteur 2D, #277). Après la mer (#273), un décor en plein air bouge davantage, toujours à partir de ce que dit la description du décor **et** de ce que montre le dessin : les **nuages** dessinés dans le ciel dérivent lentement (rien n'est inventé dans un ciel vide ; le soleil et la lune, ronds et lumineux, restent fixes) ; les **arbres, herbes et buissons verts** ondulent au vent, le pied planté ; quelques **oiseaux** (mouettes si une mer et un ciel sont nommés) traversent le ciel et passent derrière les falaises ; un décor **sous l'eau** (fond marin, récif, épave immergée) ondule doucement tout entier, avec rais de lumière, particules et bulles. Aucun modèle local, aucun appel payant, aucun changement de réglage : les scènes déjà rendues sont refaites gratuitement (`ENGINE_VERSION` 6). Limites connues : seule la végétation verte est repérée (un buisson dessiné ocre au soleil couchant reste immobile) ; non mesuré sur le Mac de Louis.
 
 ## 0.8.8 — décembre 2026
