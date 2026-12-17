@@ -87,7 +87,8 @@ def _decor(text: str, img: np.ndarray | None = None) -> Decor:
 
 
 def test_the_water_moves_and_only_the_water() -> None:
-    decor = _decor(SEA_TEXT)
+    # No sky word: the birds of #277 (a sea under a sky) would fly over the sky rows this test keeps still.
+    decor = _decor("a calm blue Mediterranean lake with rocks")
     a, b = decor.frame(0.0), decor.frame(1.1)
     changed = np.abs(a.astype(int) - b.astype(int)).sum(axis=2) > 0
     assert changed.any(), "the sea must move between two instants"

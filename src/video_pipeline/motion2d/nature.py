@@ -15,7 +15,6 @@ alone. When the result is too small to be a sea, nothing moves: leaving the pict
 from __future__ import annotations
 
 import math
-import re
 from typing import Any
 
 import cv2
@@ -23,6 +22,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .layer import Image
+from .words import has_word
 
 __all__ = ["Glints", "Water", "has_water", "water_mask"]
 
@@ -45,8 +45,7 @@ WAVE_SECONDS = 3.4
 
 def has_water(text: str) -> bool:
     """True when the decor description names water (whole words: ``seabed`` or ``portrait`` do not count)."""
-    words = text.lower()
-    return any(re.search(rf"\b{re.escape(w)}\b", words) for w in WATER_WORDS)
+    return has_word(text, WATER_WORDS)
 
 
 def _calm(gray: NDArray[np.uint8], value: NDArray[np.uint8]) -> NDArray[np.uint8]:

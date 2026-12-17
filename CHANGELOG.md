@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Décor vivant en extérieur : nuages, végétation, oiseaux et fonds marins** (moteur 2D, #277). Après la mer (#273), un décor en plein air bouge davantage, toujours à partir de ce que dit la description du décor **et** de ce que montre le dessin : les **nuages** dessinés dans le ciel dérivent lentement (rien n'est inventé dans un ciel vide ; le soleil et la lune, ronds et lumineux, restent fixes) ; les **arbres, herbes et buissons verts** ondulent au vent, le pied planté ; quelques **oiseaux** (mouettes si une mer et un ciel sont nommés) traversent le ciel et passent derrière les falaises ; un décor **sous l'eau** (fond marin, récif, épave immergée) ondule doucement tout entier, avec rais de lumière, particules et bulles. Aucun modèle local, aucun appel payant, aucun changement de réglage : les scènes déjà rendues sont refaites gratuitement (`ENGINE_VERSION` 6). Limites connues : seule la végétation verte est repérée (un buisson dessiné ocre au soleil couchant reste immobile) ; non mesuré sur le Mac de Louis.
+
 ## 0.8.8 — décembre 2026
 
 - **Décor vivant : la mer, les lacs et les rivières bougent enfin** (moteur 2D, #273). Une scène de décor seul sur une côte ou au bord de l'eau (Anticythère : l'île au coucher du soleil) restait une image fixe, car le moteur ne savait animer que la neige, la fumée, la poussière et les fenêtres allumées. Quand la description du lieu nomme de l'eau (mer, océan, lac, rivière, baie, port…), le moteur repère l'eau dans le dessin, fait glisser ses rangées en vagues (plus fines vers l'horizon) et fait scintiller des reflets ; le bateau, la rive, les falaises et le ciel ne bougent pas. Gratuit, sans appel à un modèle. Un décor où rien ne peut s'animer l'écrit maintenant dans les journaux (« Décor sans mouvement »). Pas encore animés : ciel et nuages, végétation, oiseaux, décor sous l'eau. Toutes les scènes 2D sont rendues à nouveau une fois (gratuit, `ENGINE_VERSION` 5).
