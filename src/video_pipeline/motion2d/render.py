@@ -30,7 +30,7 @@ from ..script_models import Scene
 from ..staging import trigger_instant
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
-from .recipes import RECIPES, SceneInputs, renderer
+from .recipes import RECIPES, RenderRefused, SceneInputs, renderer
 from .table import CANVAS, FRAMINGS, ROW_WIDTH
 from .writer import FrameWriter
 
@@ -47,9 +47,11 @@ PROGRESS_EVERY = 15
 class SceneSetup:
     """What a 2D scene is made of: its recipe, drawings, marks and the cache key of the segment."""
 
-    def __init__(self, inputs: SceneInputs, key_parts: list[Any]) -> None:
+    def __init__(self, inputs: SceneInputs, key_parts: list[Any], to_check: list[str] | None = None) -> None:
         self.inputs = inputs
         self.key_parts = key_parts
+        #: The drawings of the scene that the check refused and that are kept all the same (#275).
+        self.to_check = to_check or []
 
 
 def _roles(
@@ -83,7 +85,7 @@ def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | 
         return None  # the user took this scene away from the engine: the classic path draws it
     for layer_id in scene.layers:
         entry = index.layers.get(layer_id)
-        if entry is None or entry.refused or not (layers_dir / entry.file).exists():
+        if entry is None or not (layers_dir / entry.file).exists():
             return None
     return list(scene.layers)
 
@@ -155,7 +157,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
     if setup.opening:
         # Only the first scene: the other segments keep the key they had (nothing is drawn again for them).
         parts.append("opening")
-    return SceneSetup(setup, parts)
+    return SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
 
 
 def segment_key_2d(setup: SceneSetup, flash: str) -> str:
@@ -176,7 +178,16 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
         MotionUnavailableError: when NumPy or OpenCV are missing.
     """
     require()
-    frame = renderer(setup.inputs)
+    try:
+        frame = renderer(setup.inputs)
+    except RenderRefused as e:
+        if not setup.to_check:
+            raise
+        # A drawing kept although the check refused it may be the cause: say which one and what to do (#275).
+        raise RenderRefused(
+            f"{e} Un dessin de cette scène est « à vérifier » ({', '.join(setup.to_check)}) : « Garder ce dessin "
+            "quand même » ne règle pas ce problème ; redessinez-le, ou déposez votre propre image à sa place."
+        ) from e
     inputs = setup.inputs
     previous: Any = None
 

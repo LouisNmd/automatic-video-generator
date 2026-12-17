@@ -51,6 +51,15 @@ def write_journal(layers_dir: Path, line: dict[str, Any], lock: threading.Lock |
         logger.warning(f"Journal des refus non écrit : {e}")
 
 
+def latest_measures(layers_dir: Path, layer_id: str) -> dict[str, float]:
+    """What the last check of a drawing measured (empty when the journal has nothing on it)."""
+    found: dict[str, float] = {}
+    for line in read_journal(layers_dir):
+        if line.get("layer") == layer_id and isinstance(line.get("measures"), dict):
+            found = {str(k): float(v) for k, v in line["measures"].items() if isinstance(v, (int, float))}
+    return found
+
+
 def read_journal(layers_dir: Path) -> list[dict[str, Any]]:
     """The lines of the journal that can be read (a run without one, or a damaged line, is never an error)."""
     path = layers_dir / REFUSALS

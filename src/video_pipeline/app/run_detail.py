@@ -35,6 +35,7 @@ from ..visuals.models import MANUAL
 from ..visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
 from .costs_report import run_total
 from .editing import ScriptCheck, check_script
+from .layers_review import ReviewItem, layers_review
 from .runs import PublicationSummary, StepSummary
 
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
@@ -296,6 +297,8 @@ class RunDetail(BaseModel):
     caption: str | None = None
     cast: list[CastView] = Field(default_factory=list)
     scenes: list[SceneView] = Field(default_factory=list)
+    #: The « Dessins à vérifier » of the 2D engine (#275): drawings the check refused and that were kept all the same.
+    layers_review: list[ReviewItem] = Field(default_factory=list)
     factcheck: FactcheckView | None = None
     #: True when a choice of the Montage (music, flashes, sounds, captions, edit settings) changed after the video
     #: was assembled: « Réassembler » becomes the main action (#230). False for a video assembled before the
@@ -457,6 +460,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     except (OSError, ValueError) as e:
         problems.append(f"manifest.json illisible : {e}")
 
+    detail.layers_review = layers_review(run_dir)
     script = _json(run_dir / rs.SCRIPT, problems)
     if not isinstance(script, dict):
         script = {}

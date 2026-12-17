@@ -3212,6 +3212,8 @@ export interface components {
             notes?: string[];
             /** Refused Scenes */
             refused_scenes?: number[];
+            /** Review */
+            review?: components["schemas"]["ReviewItem"][];
             /** Scenes 2D */
             scenes_2d?: number[];
             /** Scenes To Draw */
@@ -3937,6 +3939,26 @@ export interface components {
             /** Suggestion */
             suggestion: string;
         };
+        /** ReviewItem */
+        ReviewItem: {
+            /** File */
+            file?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Reasons */
+            reasons?: string[];
+            /** Scenes */
+            scenes?: number[];
+            /**
+             * Shared
+             * @default false
+             */
+            shared: boolean;
+            /** Version */
+            version?: string | null;
+        };
         /**
          * ReviewRequest
          * @description Reads the script as a viewer would (one Claude call). Paid, so confirmed like every paid action.
@@ -4039,6 +4061,8 @@ export interface components {
             hashtags?: string[];
             /** Id */
             id: string;
+            /** Layers Review */
+            layers_review?: components["schemas"]["ReviewItem"][];
             /**
              * Locked
              * @default false
