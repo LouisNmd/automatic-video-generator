@@ -75,4 +75,8 @@ def resolved_mode(scene: Any, choice: SceneChoice | None = None) -> Mode:
     if choice is not None and choice.mode is not None:
         return choice.mode
     staging = scene.get("staging") if isinstance(scene, dict) else getattr(scene, "staging", None)
-    return "2d" if staging is not None else "still"
+    if staging is None:
+        return "still"
+    subject = staging.get("subject") if isinstance(staging, dict) else getattr(staging, "subject", None)
+    # An object shown large has no plan type since #279 (the « gesture » plan was removed): a fixed image.
+    return "still" if subject == "object" else "2d"

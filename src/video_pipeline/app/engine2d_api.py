@@ -142,6 +142,8 @@ class Engine2DView(BaseModel):
     #: Set when the scene animates from its layers but the still image is another one (dropped by hand, #218):
     #: the reason, in French. The button « Utiliser l'image composée » is offered then.
     still_kept: str | None = None
+    #: A French sentence when the scene's old plan type no longer exists (#279), else None.
+    notice: str | None = None
 
 
 class UseComposed(BaseModel):
@@ -234,13 +236,11 @@ def _urls(run_dir: Path, entry: LayerEntry) -> tuple[str | None, str | None]:
 def _partner(layer_id: str, entries: dict[str, LayerEntry]) -> str | None:
     """The drawing a pair must be redrawn with (the two must match)."""
     entry = entries[layer_id]
-    if entry.kind in ("face_closed", "hand_open") or layer_id.endswith((":closed", ":open")):
+    if entry.kind == "face_closed" or layer_id.endswith((":closed", ":open")):
         base = layer_id.rsplit(":", 1)[0]
         return base if base in entries else None
     if entry.kind == "face":
         other = f"{layer_id}:closed"
-    elif entry.kind == "hand_held":
-        other = f"{layer_id}:open"
     else:
         return None
     return other if other in entries else None
@@ -354,6 +354,19 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         options.append(option)
     words = [Word(index=n, text=w) for n, w in enumerate(scene.text.split())]
     default_mode = resolved_mode(scene)
+    mode = resolved_mode(scene, choice)
+    notice: str | None = None
+    if automatic is None and staging.subject == "object":
+        # The « gesture » plan was removed (#279): an object scene has no plan type, it is a fixed image.
+        retired = choice.recipe == "gesture" or (scene_layers is not None and scene_layers.recipe == "gesture")
+        if retired:
+            notice = (
+                "Le plan « Geste sur un objet » a été retiré : cette scène est maintenant une image fixe. "
+                "Vous pouvez la passer en Clip IA."
+            )
+        if mode == "2d":
+            mode = "still"
+            notice = notice or "Ce plan n'existe plus : cette scène est une image fixe."
     mine = next((o for o in options if o.current), None)
     drawn = (
         scene_layers is not None
@@ -365,8 +378,9 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     )
     return Engine2DView(
         available=True,
-        mode=resolved_mode(scene, choice),
+        mode=mode,
         mode_automatic=default_mode,
+        notice=notice,
         recipe=current,
         recipe_automatic=automatic,
         recipe_manual=bool(choice.recipe),

@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 
 from ..motion2d import matte as _matte
-from .analysis import Image, Mask, alpha_mask, bbox, components, difference, largest
+from .analysis import Image, alpha_mask, bbox, components, difference
 from .models import CUTOUT_KINDS, PAIR_KINDS, LayerKind
 
 __all__ = [
@@ -27,7 +27,6 @@ __all__ = [
     "inspect_layer",
     "inspect_pair",
     "matte_of",
-    "thumb_mask",
 ]
 
 #: At least this share of the border of a cut-out drawing is flat green.
@@ -43,42 +42,18 @@ WALKER_ASPECT = 1.4
 WIDE_BUST = 0.85
 #: A changed zone smaller than this share of the picture is « empty », bigger than the per-kind maximum is « huge ».
 MIN_CHANGED = 2e-4
-#: The object of a decor pair is put down by the hand: the centre of the change must be at least this low (#267).
-MIN_OBJECT_Y = 0.40
-MAX_CHANGED: dict[str, float] = {"face_closed": 0.06, "hand_open": 0.30, "decor_object": 0.08}
+MAX_CHANGED: dict[str, float] = {"face_closed": 0.06}
 #: Share of the picture that may differ outside the changed zone.
 MAX_OUTSIDE = 0.05  # share of the changed pixels that may lie outside the main changes
 MAIN_CHANGE_SHARE = 0.25  # a change is a main one when it is at least this fraction of the biggest
-#: The thumb is at least this share of the hand.
-MIN_THUMB = 0.03
-#: The most a hand's sleeve may touch one of the **sides** of the picture, as a share of the height of that side
-#: (#258). Gemini draws the arm on the diagonal: the sleeve runs off the top **and** off a side, while the hand and
-#: the object stay well inside. Measured with the real checks on two drawings of Louis (768 × 1376, December 16, 2026):
-#: the crank handle touches the right side over 23 % of its height, the statuette the left side over 21.5 % (top: 35 %
-#: and 23 %); the two prototype hands touch no side. 40 % leaves room for a wider sleeve while a wrist or a hand cut
-#: by the side (the whole arm along the edge) stays refused. The bottom is never allowed. To be calibrated with the
-#: report of the refusals (``video-gen layers RUN --report``, measure ``contact_gauche`` / ``contact_droite``).
-MAX_SIDE_CONTACT = 0.40
-#: The kinds whose sleeve may leave the picture by a side (within ``MAX_SIDE_CONTACT``).
-SLEEVE_KINDS: frozenset[str] = frozenset({"hand_held", "hand_open"})
 #: Edges a cut-out may touch, by kind.
 EDGES: dict[str, frozenset[str]] = {
     "face": frozenset({"bas"}),
     "face_closed": frozenset({"bas"}),
-    "hand_held": frozenset({"haut", "gauche", "droite"}),
-    "hand_open": frozenset({"haut", "gauche", "droite"}),
     "crowd": frozenset({"bas", "gauche", "droite"}),
     # A subject seen from the waist up (« plan américain »): the picture may cut it at the bottom.
     "standing": frozenset({"bas"}),
 }
-
-
-#: What the second try of a hand is told when the check cut the drawing: the prompt of a hand asks for a sleeve
-#: « coming from the top of the picture », so « a margin of green on every side » would contradict it (#258).
-SLEEVE_EDGE_REASON = (
-    "The hand and the held object stay fully inside the picture with a green margin; "
-    "only the sleeve may run off the top or a side edge, never the bottom."
-)
 
 
 @dataclass(frozen=True)
@@ -183,19 +158,12 @@ def _common(kind: str, img: Image, layer: Image) -> tuple[list[Refusal], dict[st
     if kind in ("face", "face_closed") and (right - left) >= WIDE_BUST * w:
         allowed |= {"gauche", "droite"}
     cut = set(touched - allowed)
-    if kind in SLEEVE_KINDS:
-        # A sleeve may leave by a side, but not along it: too long a contact is the hand or the wrist being cut.
-        cut |= {
-            side for side in ("gauche", "droite") if side in touched and measures[f"contact_{side}"] > MAX_SIDE_CONTACT
-        }
     if cut:
         refusals.append(
             Refusal(
                 "bord",
                 f"dessin coupé par le bord ({', '.join(sorted(cut))})",
-                SLEEVE_EDGE_REASON
-                if kind in SLEEVE_KINDS
-                else "Keep the whole drawing inside the picture, with a margin of green on every side.",
+                "Keep the whole drawing inside the picture, with a margin of green on every side.",
             )
         )
     return refusals, measures
@@ -236,7 +204,7 @@ def _green_ground(img: Image) -> bool:
 
 def inspect_layer(kind: LayerKind, img: Image) -> Inspection:
     """Check one drawing on its own, and say what was measured (the journal of the refusals, #257)."""
-    if kind == "decor" or kind == "decor_object":
+    if kind == "decor":
         if _green_border(img) is not None and _green_ground(img):
             return _with_measures(
                 [
@@ -267,16 +235,6 @@ def _with_measures(refusals: list[Refusal], measures: dict[str, float]) -> Inspe
 def check_layer(kind: LayerKind, img: Image) -> list[Refusal]:
     """Check one drawing on its own. An empty list means accepted."""
     return inspect_layer(kind, img).refusals
-
-
-def thumb_mask(held: Image, opened: Image) -> Mask:
-    """What does not move between the closed and the open hand: the thumb, kept over the object by the render."""
-    hand_open = matte_of(opened)
-    steady = np.asarray(cv2.GaussianBlur(cv2.absdiff(held, opened).max(2), (5, 5), 0) <= 22, dtype=np.bool_)
-    still = (steady & alpha_mask(hand_open)).astype(np.uint8)
-    k = int(max(5, round(held.shape[0] * 0.011))) | 1
-    cleaned = cv2.morphologyEx(still, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
-    return largest(np.asarray(cleaned > 0, dtype=np.bool_))
 
 
 def inspect_pair(kind: LayerKind, first: Image, second: Image) -> Inspection:
@@ -342,34 +300,6 @@ def inspect_pair(kind: LayerKind, first: Image, second: Image) -> Inspection:
                 "Same position, same size, same outlines, same colours, same background, except the requested change.",
             )
         )
-    if kind == "decor_object" and kept.any():
-        rows = np.where(kept.any(axis=1))[0]
-        centre = (rows[0] + rows[-1]) / 2 / first.shape[0]
-        measures["centre_zone_y"] = round(float(centre), 4)
-        if centre < MIN_OBJECT_Y:
-            refusals.append(
-                Refusal(
-                    "haut",
-                    "l'objet est dessiné trop haut (au mur ou dans le ciel) : "
-                    "il doit être posé sur une table ou au sol",
-                    "Put the object on a table or on the ground, in the lower part of the picture, clearly visible; "
-                    "not on a wall, a shelf high up or in a picture.",
-                )
-            )
-    if kind == "hand_open":
-        hand = matte_of(second)
-        area = int(alpha_mask(hand).sum())
-        thumb = int(thumb_mask(first, second).sum())
-        if area:
-            measures["pouce_sur_main"] = round(thumb / area, 4)
-        if area and thumb < MIN_THUMB * area:
-            refusals.append(
-                Refusal(
-                    "pouce",
-                    "le pouce a bougé entre les deux dessins : il doit rester exactement au même endroit",
-                    "The thumb must not move at all: same place, same shape, same size as in the reference.",
-                )
-            )
     return _with_measures(refusals, measures)
 
 

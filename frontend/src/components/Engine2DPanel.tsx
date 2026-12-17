@@ -258,7 +258,6 @@ export function Engine2DPanel({
     }
   };
 
-
   /** Keep a refused drawing as it is: free, no confirmation, the check becomes an opinion (#257). */
   const keep = async (layer: Layer) => {
     onError(null);
@@ -390,6 +389,11 @@ export function Engine2DPanel({
           ))}
         </select>
       </label>
+      {view.notice ? (
+        <p className="small" role="status">
+          {view.notice}
+        </p>
+      ) : null}
       {view.mode === "2d" ? (
         <>
           <p className="small">

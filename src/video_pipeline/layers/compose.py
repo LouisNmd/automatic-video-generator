@@ -72,7 +72,7 @@ def compose_still(
         recipe: the plan type of the scene.
         framing: ``close_up``, ``medium`` or ``wide``.
         drawings: the BGR drawings by role: ``decor`` always; ``walker``, ``profile``, ``standing`` or ``face``
-            for the subject; ``crowd_far`` / ``crowd_near`` for a crowd; ``decor_object`` for a gesture.
+            for the subject; ``crowd_far`` / ``crowd_near`` for a crowd.
         counts: people in the far and near rows of a crowd.
 
     Returns:
@@ -81,8 +81,6 @@ def compose_still(
     Raises:
         KeyError: if a drawing the recipe needs is missing.
     """
-    if recipe == "gesture":
-        return _cover(drawings["decor_object"])
     if recipe == "closeup":
         frame = _cover(drawings["decor"], CLOSEUP_BLUR)
         left, top, right, bottom = bbox(alpha_mask(matte_of(drawings["face"])))

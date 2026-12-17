@@ -406,7 +406,7 @@ test("the report of the refusals groups them by kind and code and is read only w
           lines: 2,
           kinds: [
             {
-              kind: "hand_held",
+              kind: "standing",
               drawings: 2,
               codes: [
                 {
@@ -429,7 +429,7 @@ test("the report of the refusals groups them by kind and code and is read only w
   await userEvent.click(screen.getByText(/dessins de la scène/));
   expect(calls.some((c) => c.url.endsWith("/layers/refusals"))).toBe(false);
   await userEvent.click(screen.getByText("Refus des contrôles dans cette vidéo"));
-  expect(await screen.findByText(/hand_held \(2 dessins\)/)).toBeTruthy();
+  expect(await screen.findByText(/standing \(2 dessins\)/)).toBeTruthy();
   expect(screen.getByText(/contact_droite de 0.2 à 0.4/)).toBeTruthy();
 });
 

@@ -36,8 +36,8 @@ const baseView = {
   warnings: [],
   current: "Un roi pose sa plume.",
   finalists: [
-    { entry: entry(1, "Il garde la clé."), recipe: "gesture", recipe_label: "Geste sur un objet", edit_count: 2, essential_count: 1, edits },
-    { entry: entry(2, "Pourquoi cette clé ?", { form: "question", family: "mysterious_object" }), recipe: "gesture", recipe_label: "Geste sur un objet", edit_count: 0, essential_count: 0, edits: [] },
+    { entry: entry(1, "Il garde la clé."), recipe: "presence", recipe_label: "Présence", edit_count: 2, essential_count: 1, edits },
+    { entry: entry(2, "Pourquoi cette clé ?", { form: "question", family: "mysterious_object" }), recipe: "presence", recipe_label: "Présence", edit_count: 0, essential_count: 0, edits: [] },
   ],
   current_card: { entry: entry(0, "Un roi pose sa plume.", { source: "current", family: "current" }), recipe: "closeup", recipe_label: "Gros plan vivant", edit_count: 0, essential_count: 0, edits: [] },
   others: [{ ...entry(5, "En 1896, il part.", { status: "refused", reasons: ["contient une année"] }) }],
@@ -90,7 +90,7 @@ test("the cards show the sentence, the image, the plan type, the noise, the ques
   show();
   expect(await screen.findByText("Il garde la clé.")).toBeTruthy();
   expect(screen.getAllByText("Un homme tient une clé de fer.").length).toBe(3);
-  expect(screen.getAllByText("Geste sur un objet").length).toBe(2);
+  expect(screen.getAllByText("Présence").length).toBe(2);
   expect(screen.getAllByText("des vagues").length).toBe(3);
   expect(screen.getAllByText("Pourquoi garde-t-il cette clé ?").length).toBe(3);
   expect(screen.getByText("2 dont 1 indispensable")).toBeTruthy();

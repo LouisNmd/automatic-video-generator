@@ -34,7 +34,7 @@ def _entry(entry_id: int, edits: list[Edit], claim: str = "Une clé existe.", te
         light="dawn",
     )
     staging = Staging(
-        subject="object", action="none", framing="close_up", trigger="clé", decor="a harbour", decor_id="harbour"
+        subject="character", action="reacts", framing="close_up", trigger="clé", decor="a harbour", decor_id="harbour"
     )
     return HookEntry(
         id=entry_id, text=text, family="mysterious_object", form="statement", claim=claim, claim_scene=1,
@@ -340,7 +340,7 @@ def test_api_view_gives_the_plan_type_the_edit_counts_and_the_preview(
     make_run(target)
     view = http.get(f"/api/runs/{target.name}/hook").json()
     card = view["finalists"][0]
-    assert card["recipe_label"] == "Geste sur un objet"
+    assert card["recipe_label"] == "Gros plan vivant"
     assert card["edit_count"] == 2 and card["essential_count"] == 1
     assert view["current_card"] is None and view["previous"] == []
     answer = http.post(

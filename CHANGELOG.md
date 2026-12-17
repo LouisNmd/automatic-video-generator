@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Plan « Geste sur un objet » supprimé** (#279). Plus de recette, de mains ni de décor avec objet : une scène d'objet est une image fixe par défaut (vous pouvez la passer en Clip IA) et Claude ne demande plus `target`. Les anciens runs restent lisibles (aucun fichier touché) ; leurs validations de scènes concernées sont à revalider. Plans restants : traversée, foule, entrée, gros plan, décor vivant, présence.
 - **Plus d'image clé pour les scènes en moteur 2D** (#271). La génération des images clés (CLI, app, plan de coût) saute les scènes que le moteur 2D dessine : ≈ 0,07 $ économisés par scène. Une image déjà dessinée reste intacte. Une scène passée en « Image fixe » ou « Clip IA » sans image clé propose « Dessiner l'image clé » (confirmation du coût). Règle unique : `scene2d_choices.resolved_mode`.
 - **Moteur 2D : la liste des calques se rafraîchit à la fin de la tâche** (#269). Après « Dessiner les calques », « Redessiner », « Revérifier » ou « Garder », la liste d'une scène se met à jour seule, sans cliquer sur le mot déclencheur.
 

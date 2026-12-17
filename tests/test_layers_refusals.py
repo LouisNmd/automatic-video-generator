@@ -190,33 +190,33 @@ def test_the_report_groups_by_kind_and_code_and_old_runs_have_none(tmp_path: Pat
     layers = tmp_path / "layers"
     assert refusals.report(layers).lines == 0 and "Aucun refus" in refusals.render(refusals.report(layers))
     line = {
-        "layer": "hand:a",
-        "kind": "hand_held",
+        "layer": "standing:a",
+        "kind": "standing",
         "attempt": 1,
         "refusals": [{"code": "bord", "french": "dessin coupé par le bord (droite)", "soft": False}],
         "measures": {"contact_droite": 0.2},
     }
     refusals.write_journal(layers, line)
-    refusals.write_journal(layers, line | {"layer": "hand:b", "measures": {"contact_droite": 0.4}})
+    refusals.write_journal(layers, line | {"layer": "standing:b", "measures": {"contact_droite": 0.4}})
     (layers / refusals.REFUSALS).open("a", encoding="utf-8").write("not json\n")  # a damaged line is skipped
     found = refusals.report(layers)
-    assert found.lines == 2 and [k.kind for k in found.kinds] == ["hand_held"]
+    assert found.lines == 2 and [k.kind for k in found.kinds] == ["standing"]
     kind = found.kinds[0]
     assert kind.drawings == 2 and kind.codes[0].code == "bord" and kind.codes[0].count == 2
     spread = kind.codes[0].measures[0]
     assert (spread.low, spread.median, spread.high) == (0.2, pytest.approx(0.3), 0.4)
     text = refusals.render(found)
-    assert "hand_held (2 dessins)" in text and "bord : 2 fois" in text and "contact_droite" in text
+    assert "standing (2 dessins)" in text and "bord : 2 fois" in text and "contact_droite" in text
 
 
 def test_the_checks_say_what_they_measured() -> None:
     cut = d.walker()
     cut[:, :6] = (30, 30, 30)  # a drawing running off the left edge
-    inspected = checks.inspect_layer("hand_held", cut)
+    inspected = checks.inspect_layer("standing", cut)
     assert any(r.code == "bord" for r in inspected.refusals)
     assert inspected.measures["contact_gauche"] > 0 and "bord_vert_part" in inspected.measures
     assert all(r.measures == inspected.measures for r in inspected.refusals)
-    assert [r.code for r in checks.check_layer("hand_held", cut)] == [r.code for r in inspected.refusals]
+    assert [r.code for r in checks.check_layer("standing", cut)] == [r.code for r in inspected.refusals]
 
 
 # ---------------------------------------------------------------------------------------------- the app
@@ -283,3 +283,20 @@ def test_a_new_origin_is_an_addition_old_indexes_load(tmp_path: Path) -> None:
     entry = LayerEntry.model_validate({"key": "k", "kind": "decor", "file": "decor_x.png", "refusals": ["x"]})
     assert entry.origin == "generated" and entry.refused
     assert LayerEntry.model_validate({**entry.model_dump(), "origin": "kept"}).refused is False
+
+
+def test_the_index_of_an_old_run_with_a_gesture_still_loads(tmp_path: Path) -> None:
+    """#279: the drawings of the removed « gesture » plan stay readable (and on disk), nothing plans them any more."""
+    from video_pipeline.layers.models import LEGACY_KINDS, LayersIndex
+
+    raw = {
+        "layers": {
+            "hand:crank": {"key": "k", "kind": "hand_held", "file": "hand_crank.png", "sha256": "a"},
+            "hand:crank:open": {"key": "k", "kind": "hand_open", "file": "hand_crank_open.png", "sha256": "b"},
+            "decor:desk+crank@gear": {"key": "k", "kind": "decor_object", "file": "d.png", "sha256": "c"},
+        },
+        "scenes": {"14": {"recipe": "gesture", "layers": ["decor:desk+crank@gear", "hand:crank"]}},
+    }
+    index = LayersIndex.model_validate(raw)
+    assert {e.kind for e in index.layers.values()} == LEGACY_KINDS
+    assert checks.check_layer("hand_held", d.decor()) == [], "a legacy kind is never checked"

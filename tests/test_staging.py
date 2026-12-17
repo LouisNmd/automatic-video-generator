@@ -15,8 +15,6 @@ from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Scene, Script, Staging, staging_problems, validate_script
 from video_pipeline.staging import (
     ARRIVAL_LEAD,
-    GESTURE_LEAD,
-    GESTURE_TAIL,
     candidates,
     plan_recipes,
     reason,
@@ -46,7 +44,7 @@ def stage(subject: str, action: str = "none", framing: str = "medium", **extra: 
 @pytest.mark.parametrize(
     ("staging", "expected"),
     [
-        (stage("object", "manipulates"), ["gesture"]),
+        (stage("object", "manipulates"), []),
         (stage("scenery"), ["living_set"]),
         (stage("group", "cheers"), ["crowd"]),
         (stage("group", "reacts"), ["crowd", "crossing", "entrance"]),
@@ -78,7 +76,8 @@ def test_never_more_than_two_in_a_row_the_same_recipe() -> None:
 
 def test_without_a_second_choice_the_first_is_kept() -> None:
     assert plan_recipes([stage("group", "cheers")] * 4) == ["crowd"] * 4
-    assert plan_recipes([stage("object", "manipulates")] * 3) == ["gesture"] * 3
+    # An object has no plan type since #279 (the gesture was removed): a fixed image, which the engine never plays.
+    assert plan_recipes([stage("object", "manipulates")] * 3) == [None] * 3
 
 
 def test_the_plan_is_deterministic_and_a_missing_description_breaks_the_run() -> None:
@@ -116,7 +115,7 @@ def test_the_mayor_cat_video_gives_the_distribution_of_the_prototype() -> None:
         "closeup": 4,
         "living_set": 2,
         "presence": 2,
-        "gesture": 2,
+        None: 2,
         "entrance": 1,
         "crossing": 1,
     }
@@ -212,31 +211,18 @@ def test_an_arrival_too_early_is_a_warning() -> None:
     assert timing_problems(0, staging, "presence", early) == [], "the other recipes ignore the trigger"
 
 
-def test_a_gesture_needs_time_before_and_after() -> None:
-    staging = stage("object", "manipulates", trigger="bulletin")
-    early = timing("Elle glisse son bulletin dans l'urne", [0.0, 0.3, 0.6, 0.9, 1.2, 1.5], 3.0)
-    late = timing("Elle glisse son bulletin dans l'urne", [0.0, 0.4, 0.8, 2.3, 2.5, 2.7], 3.0)
-    ok = timing("Elle glisse son bulletin dans l'urne", [0.0, 0.4, 0.8, 1.5, 1.7, 1.9], 3.5)
-    assert any(f"{GESTURE_LEAD}" in p for p in timing_problems(1, staging, "gesture", early))
-    assert any("trop tard" in p and f"{GESTURE_TAIL}" in p for p in timing_problems(1, staging, "gesture", late))
-    assert timing_problems(1, staging, "gesture", ok) == []
-    assert timing_problems(1, stage("object", trigger="absent"), "gesture", ok)[0].endswith(
-        "introuvable dans le texte lu"
-    )
-
-
 def test_the_quality_panel_collects_the_timing_warnings_under_r16() -> None:
     data = json.loads(json.dumps(EXAMPLE))
     script = Script.model_validate(data)
-    # scene 11 (« Son frère devient roi… ») arrives on « héritière », which is late: no warning; scene 5 is a gesture
-    words = script.scenes[5].text.split()
-    starts = [0.1 * i for i in range(len(words))]
+    # scene 11 is an entrance: with every word read at once, its trigger word falls before the arrival can be in place
+    words = script.scenes[11].text.split()
+    starts = [0.0 for _ in words]
     timeline = Timeline(
         voice_engine="test",
-        scenes=[timing(script.scenes[5].text, starts, 4.0).model_copy(update={"index": 5})],
+        scenes=[timing(script.scenes[11].text, starts, 4.0).model_copy(update={"index": 11})],
     )
     found = quality.staging_warnings(script, timeline)
-    assert found and {w.rule for w in found} == {"R16"} and all(w.stage == "voice" and w.scene == 5 for w in found)
+    assert found and {w.rule for w in found} == {"R16"} and all(w.stage == "voice" and w.scene == 11 for w in found)
     assert quality.staging_warnings(script, Timeline(voice_engine="test", scenes=[])) == []
 
 
@@ -247,7 +233,6 @@ def test_the_quality_panel_collects_the_timing_warnings_under_r16() -> None:
     ("staging", "message"),
     [
         ({"subject": "object", "action": "manipulates", "target": "the desk"}, "staging.object vide"),
-        ({"subject": "object", "action": "manipulates", "object": "a pen"}, "staging.target vide"),
         ({"subject": "character", "action": "manipulates"}, "staging.object vide"),
         ({"decor": " "}, "staging.decor vide"),
         ({"decor_id": "Village Square"}, "staging.decor_id « Village Square » invalide"),
@@ -264,14 +249,13 @@ def test_a_scenery_scene_shows_nobody() -> None:
     assert any("scenery" in p for p in staging_problems(0, s))
 
 
-def test_a_consistent_gesture_has_no_problem() -> None:
+def test_an_object_scene_needs_no_target_any_more() -> None:
     s = scene(
         "Elle glisse le bulletin.",
         trigger="bulletin",
         subject="object",
         action="manipulates",
         object="a ballot",
-        target="the slot",
     )
     assert staging_problems(0, s) == []
 
@@ -289,3 +273,21 @@ def test_claude_is_never_offered_rain_and_gets_the_closed_lists() -> None:
     for word in ("Mise en scène", "trigger", "decor_id", "cheers", "manipulates", "close_up", "pas de pluie"):
         assert word in prompt
     assert "R16" not in prompt, "the comment lines are stripped before the prompt is sent"
+
+
+# --- the « gesture » plan was removed (#279) -------------------------------------------------------------------
+
+
+def test_an_object_scene_has_no_plan_type_and_is_a_fixed_image_by_default() -> None:
+    from video_pipeline.scene2d_choices import SceneChoice, resolved_mode
+
+    staging = stage("object", "manipulates", object="a pen")
+    assert candidates(staging) == [] and plan_recipes([staging]) == [None]
+    assert resolved_mode({"staging": staging.model_dump()}) == "still"
+    assert resolved_mode({"staging": staging.model_dump()}, SceneChoice(mode="clip")) == "clip"
+
+
+def test_the_target_is_no_longer_asked_of_claude_but_old_scripts_still_load() -> None:
+    schema = Script.model_json_schema()
+    assert "target" not in schema["$defs"]["Staging"]["properties"]
+    assert stage("object", "manipulates", object="a pen", target="the desk").target == "the desk"
