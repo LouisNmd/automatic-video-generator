@@ -28,7 +28,7 @@ from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
 from ..run_lock import RunLockedError, run_lock
-from ..scene2d_choices import SceneChoice, load_choices, save_choices
+from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, plan_recipes, reason
 from ..visuals import load_script
@@ -353,7 +353,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
             option.usd_high = plan_layers(run_dir, settings, [index], None, {index: recipe}).usd_high
         options.append(option)
     words = [Word(index=n, text=w) for n, w in enumerate(scene.text.split())]
-    default_mode = "2d" if staging is not None else "still"
+    default_mode = resolved_mode(scene)
     mine = next((o for o in options if o.current), None)
     drawn = (
         scene_layers is not None
@@ -365,7 +365,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     )
     return Engine2DView(
         available=True,
-        mode=choice.mode or default_mode,
+        mode=resolved_mode(scene, choice),
         mode_automatic=default_mode,
         recipe=current,
         recipe_automatic=automatic,

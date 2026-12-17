@@ -10,11 +10,11 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-__all__ = ["CHOICES", "Choices", "SceneChoice", "choice_of", "load_choices", "save_choices"]
+__all__ = ["CHOICES", "Choices", "SceneChoice", "choice_of", "load_choices", "resolved_mode", "save_choices"]
 
 CHOICES = "choices.json"
 Mode = Literal["2d", "clip", "still"]
@@ -64,3 +64,15 @@ def save_choices(visuals_dir: Path, choices: Choices) -> None:
 
 def choice_of(visuals_dir: Path, index: int) -> SceneChoice:
     return load_choices(visuals_dir).scenes.get(str(index), SceneChoice())
+
+
+def resolved_mode(scene: Any, choice: SceneChoice | None = None) -> Mode:
+    """The mode a scene really has: the user's choice, else « 2d » when the script describes it, else « still » (#271).
+
+    The single place that decides it, shared by the scene view, the 2D render and the key-frame generator, so that
+    they cannot disagree about whether a key frame is needed. A 2D scene has none: its drawings are made apart.
+    """
+    if choice is not None and choice.mode is not None:
+        return choice.mode
+    staging = scene.get("staging") if isinstance(scene, dict) else getattr(scene, "staging", None)
+    return "2d" if staging is not None else "still"

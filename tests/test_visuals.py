@@ -22,6 +22,15 @@ EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_t
 
 
 def _example() -> dict[str, Any]:
+    """The example script as a script without staging: every scene gets a key frame (the pre-2D-engine format)."""
+    script = json.loads(json.dumps(EXAMPLE))
+    for scene in script["scenes"]:
+        scene.pop("staging", None)
+    return script
+
+
+def _staged() -> dict[str, Any]:
+    """The example script as it is: every scene has a staging, so the 2D engine draws it (#271)."""
     return json.loads(json.dumps(EXAMPLE))
 
 
@@ -282,3 +291,60 @@ def test_caption_says_the_illustrations_are_generated(
     content = PostContent.from_run(tmp_path)
     assert content.ai_images and content.credits == []
     assert "Illustrations générées par IA." in content.caption
+
+
+# ------------------------------------------------- no key frame for 2D scenes (#271)
+
+
+def test_a_2d_scene_gets_no_key_frame_but_its_cast_is_drawn(
+    tmp_path: Path, generator: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    gen, ai = generator
+    script = _staged()
+    frames = gen.generate(script, tmp_path / "visuals")
+    assert frames == [None] * len(script["scenes"])
+    assert all(not c[0].startswith("scene_") for c in ai.calls)
+    assert sorted(c[0] for c in ai.calls) == ["baldwin", "edward", "elizabeth", "wallis"]
+    assert gen.plan(script, tmp_path / "visuals") == ([], [])
+
+
+def test_a_scene_taken_out_of_the_engine_draws_its_key_frame(
+    tmp_path: Path, generator: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
+
+    gen, ai = generator
+    script = _staged()
+    out = tmp_path / "visuals"
+    save_choices(out, Choices(scenes={"2": SceneChoice(mode="still")}))
+    frames = gen.generate(script, out)
+    assert [i for i, f in enumerate(frames) if f is not None] == [2]
+    assert [c for c in ai.names() if c.startswith("scene_")] == ["scene_02"]
+
+
+def test_force_draws_a_2d_scene_and_an_existing_key_frame_is_kept(
+    tmp_path: Path, generator: tuple[KeyframeGenerator, FakeAI]
+) -> None:
+    gen, ai = generator
+    script = _staged()
+    out = tmp_path / "visuals"
+    gen.generate(script, out)
+    start = len(ai.calls)
+    frames = gen.generate(script, out, force={4})
+    assert ai.names(start) == ["scene_04"]
+    assert frames[4] is not None and frames[3] is None
+    start = len(ai.calls)
+    first = frames[4].read_bytes()
+    gen.generate(script, out)  # nothing forced: the existing key frame stays as it is, nothing is drawn
+    assert len(ai.calls) == start
+    assert frames[4].read_bytes() == first
+
+
+def test_resolved_mode_follows_the_choice_then_the_staging() -> None:
+    from video_pipeline.scene2d_choices import SceneChoice, resolved_mode
+
+    script = Script.model_validate(EXAMPLE)
+    assert resolved_mode(script.scenes[0]) == "2d"
+    assert resolved_mode(script.scenes[0], SceneChoice(mode="clip")) == "clip"
+    assert resolved_mode({"text": "x"}) == "still"
+    assert resolved_mode({"staging": {"subject": "person"}}) == "2d"

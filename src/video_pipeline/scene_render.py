@@ -231,7 +231,10 @@ def render_scene(
         return _render_scene_2d(settings, run_dir, index, inputs, force)
     source = clip if clip is not None else visual
     if source is None:
-        raise ValueError(f"La scène {index + 1} n'a ni image ni clip : faites d'abord l'image.")
+        raise ValueError(
+            f"La scène {index + 1} n'a ni image ni clip : dessinez d'abord son image clé "
+            "(bouton « Dessiner l'image clé »)."
+        )
     assembler = Assembler(settings)
     chain, _clip_duration = _chain(assembler, inputs, index)
     frames, fps = inputs.frames[index], inputs.fps
