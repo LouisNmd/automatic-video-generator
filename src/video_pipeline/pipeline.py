@@ -241,11 +241,21 @@ class Pipeline:
         with events.listening(self.on_event), run_lock(run_dir, "preview"):
             return render_preview(self.settings, run_dir, scene)
 
-    def layers(self, run_dir: Path, scenes: set[int] | None = None, redraw: set[str] | None = None) -> Path:
+    def layers(
+        self,
+        run_dir: Path,
+        scenes: set[int] | None = None,
+        redraw: set[str] | None = None,
+        then_preview: bool = False,
+    ) -> Path:
         """Draw the layers of the 2D engine (Gemini, paid) and compose the free still image of each scene.
 
         Only the scenes with a staging are drawn; the others keep their key frame. A drawing already made is never
         paid again; each one is asked once, and one that the check refused is kept and listed for the user (#275).
+
+        With ``then_preview`` the preview of each scene drawn is rendered afterwards in the same task, under the same
+        lock (free, #272). A drawing that failed stops the task before it (``generate`` raises), and a scene that
+        stays unplayable is skipped with its reason.
         """
         from .layers.generator import LayerGenerator, flagged_lines
 
@@ -258,6 +268,16 @@ class Pipeline:
                 logger.warning(f"Scène {index + 1} : {why}")
             for line in flagged_lines(report.flagged):
                 print(line)
+            if then_preview:
+                from .scene_render import render_preview
+
+                for number in sorted(
+                    {i for each in report.scenes_of.values() for i in each} if scenes is None else scenes
+                ):
+                    if number in report.unplayable:
+                        continue
+                    events.progress("visuals", f"Aperçu de la scène {number + 1}…", phase="preview")
+                    render_preview(self.settings, run_dir, number)
         return run_dir
 
     def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:

@@ -11,6 +11,20 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         .filter(([id, status]) => status === "started" && /^\d+$/.test(id))
         .map(([id]) => Number(id))
     : [];
+  // The drawings of the running task (« visuals » events with a drawing id) and what it is doing, in words (#272).
+  const layerStatus = Object.fromEntries(
+    Object.entries(r.jobInfo?.scenes["visuals"] ?? {}).filter(([id]) => !/^\d+$/.test(id)),
+  );
+  const info = r.jobInfo;
+  const taskText = !info?.running
+    ? null
+    : info.phase === "drawing" && info.count
+      ? `Dessin des calques… ${info.count.done} sur ${info.count.total}`
+      : info.phase === "compose"
+        ? "Composition…"
+        : info.phase === "preview"
+          ? "Aperçu…"
+          : null;
   if (r.inBoard) {
     return (
       <>
@@ -32,6 +46,8 @@ export function ScenesStage({ r }: { r: RunCtx }) {
           onModels={() => void r.loadModels()}
           drawing={drawing}
           drawingActive={r.working("visuals")}
+          layerStatus={layerStatus}
+          taskText={taskText}
           selected={r.sceneIndex}
           onSelect={r.setSceneIndex}
           sheet={r.sheet}

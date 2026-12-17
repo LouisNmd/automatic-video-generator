@@ -109,22 +109,47 @@ def test_the_trigger_word_is_free_stored_outside_the_script_and_asks_for_no_draw
 
 
 @pytest.mark.slow
-def test_a_plan_type_that_needs_drawings_is_announced_with_its_cost_and_paid_only_once_confirmed(
+def test_a_plan_type_only_saves_the_choice_and_never_draws_or_asks_confirmation(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, ctx, workdir = app
     run = _drawn_run(workdir)
-    refused = http.put(_url(run, 6), json={"recipe": "entrance"})  # a character who arrives needs a new drawing
-    assert refused.status_code == 409
-    plan = refused.json()["plan"]
-    assert plan["paid"] and plan["usd_high"] > 0 and any("dessin" in i["label"] for i in plan["items"])
-    assert load_choices(run / "visuals").scenes == {}, "nothing is stored before the confirmation"
-    options = http.get(_url(run, 6)).json()["options"]
-    assert next(o for o in options if o["recipe"] == "entrance")["new_drawings"] >= 1
-    done = http.put(_url(run, 6), json={"recipe": "entrance", "confirmed": True})
-    assert done.status_code == 200 and done.json()["job"] is not None
+    done = http.put(_url(run, 6), json={"recipe": "entrance"})  # a character who arrives needs a new drawing
+    assert done.status_code == 200, "free since #272: only « Lancer l'animation 2D » pays"
+    assert done.json()["job"] is None and not ctx.jobs.running()
     assert load_choices(run / "visuals").scenes["6"].recipe == "entrance"
-    assert done.json()["view"]["recipe"] == "entrance" and done.json()["view"]["recipe_manual"] is True
+    options = done.json()["view"]["options"]
+    assert next(o for o in options if o["recipe"] == "entrance")["new_drawings"] >= 1, "the cost is shown, not paid"
+
+
+@pytest.mark.slow
+def test_launching_the_2d_animation_asks_confirmation_then_runs_one_task_with_the_preview(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    http.put(_url(run, 6), json={"recipe": "entrance"})
+    refused = http.post(f"/api/runs/{run.name}/layers/draw", json={"scenes": [6], "then_preview": True})
+    assert refused.status_code == 409 and refused.json()["plan"]["paid"]
+    assert not ctx.jobs.running()
+    started = http.post(
+        f"/api/runs/{run.name}/layers/draw", json={"scenes": [6], "then_preview": True, "confirmed": True}
+    )
+    assert started.status_code == 200
+    command = started.json()["command"]
+    assert "--then-preview" in command and _scene_args(command) == [6]
+    for job in ctx.jobs.running():
+        ctx.jobs.stop(job.id, grace=1)
+
+
+@pytest.mark.slow
+def test_nothing_to_draw_launches_the_preview_only_without_confirmation(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    started = http.post(f"/api/runs/{run.name}/layers/draw", json={"scenes": [0], "then_preview": True})
+    assert started.status_code == 200 and "--then-preview" in started.json()["command"]
     for job in ctx.jobs.running():
         ctx.jobs.stop(job.id, grace=1)
 

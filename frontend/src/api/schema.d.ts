@@ -1171,8 +1171,8 @@ export interface paths {
         get: operations["engine_view_api_runs__run__scenes__index__engine2d_get"];
         /**
          * Engine Set
-         * @description Change the mode, the plan type or the trigger word of a scene. Only a plan type that needs new drawings
-         *     pays (409 with the plan until ``confirmed``); the other choices are free.
+         * @description Change the mode, the plan type or the trigger word of a scene. Always free (#272): a new plan type only
+         *     saves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D ».
          */
         put: operations["engine_set_api_runs__run__scenes__index__engine2d_put"];
         post?: never;
@@ -2548,6 +2548,11 @@ export interface components {
             confirmed: boolean;
             /** Scenes */
             scenes?: number[] | null;
+            /**
+             * Then Preview
+             * @default false
+             */
+            then_preview: boolean;
         };
         /**
          * Edit
@@ -2638,6 +2643,11 @@ export interface components {
             notice?: string | null;
             /** Options */
             options?: components["schemas"]["RecipeOption"][];
+            /**
+             * Preview Made
+             * @default false
+             */
+            preview_made: boolean;
             /** Reason */
             reason?: string | null;
             /** Recipe */

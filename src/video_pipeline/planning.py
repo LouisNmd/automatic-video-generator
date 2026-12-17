@@ -353,7 +353,8 @@ def plan_layers(
 ) -> Plan:
     """What ``video-gen layers`` would draw (layered drawings of the 2D engine) and its cost, calling nothing.
 
-    The high bound counts one second try for every new drawing (a drawing refused by the checks is asked once more).
+    One call per drawing (#275), so the cost is exact. The notes name the scenes a shared drawing also changes and
+    the pairs that are drawn together (#272).
     """
     from .layers.generator import LayerGenerator
 
@@ -374,6 +375,19 @@ def plan_layers(
         len(found.new),
     )
     plan.notes.extend(f"Scène {i + 1} : {why}" for i, why in sorted(found.unplayable.items()))
+    asked = set(scenes) if scenes else None
+    for layer_id in found.new:
+        used = found.used_by.get(layer_id, [])
+        outside = [i for i in used if asked is not None and i not in asked]
+        if outside and len(used) > 1:
+            numbers = ", ".join(str(i + 1) for i in used)
+            plan.notes.append(f"Le dessin {layer_id} sert aussi les scènes {numbers} : elles seront toutes modifiées.")
+        base = found.bases.get(layer_id)
+        if base and base in found.new:
+            plan.notes.append(
+                f"Le dessin {layer_id} se fait à partir de {base} : les deux sont redessinés ensemble, "
+                "leur coût est compté."
+            )
     return plan
 
 

@@ -67,24 +67,6 @@ beforeEach(() => {
     const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
     calls.push({ url: String(url), method, body });
     if (method === "PUT" && String(url).endsWith("/engine2d")) {
-      if (body.recipe === "entrance" && !body.confirmed) {
-        return new Response(
-          JSON.stringify({
-            detail: "Action payante",
-            plan: {
-              action: "layers",
-              items: [],
-              scenes: [],
-              usd_low: 0.13,
-              usd_high: 0.27,
-              notes: [],
-              warnings: [],
-              paid: true,
-            },
-          }),
-          { status: 409 },
-        );
-      }
       view = {
         ...view,
         ...(body.trigger !== undefined ? { trigger: body.trigger, trigger_manual: body.trigger !== null } : {}),
@@ -120,18 +102,16 @@ test("the plan type is shown with its reason and the cost of the drawings it wou
   expect(screen.queryByText("Revenir au choix automatique")).toBeNull();
 });
 
-test("a plan type that needs drawings asks for confirmation with the cost, then is applied", async () => {
+test("changing the plan type only saves the choice: free, no confirmation, no drawing, and the cost is shown", async () => {
   panel();
   await screen.findByText(/gros plan/);
   await userEvent.selectOptions(screen.getByLabelText("Plan type de la scène 2"), "entrance");
-  expect(await screen.findByRole("dialog")).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
-  await waitFor(() =>
-    expect(calls.some((c) => c.method === "PUT" && c.body.confirmed === true && c.body.recipe === "entrance")).toBe(
-      true,
-    ),
-  );
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.body.recipe === "entrance")).toBe(true));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(calls.some((c) => c.url.endsWith("/layers/draw"))).toBe(false);
+  expect(calls.find((c) => c.method === "PUT" && c.body.recipe === "entrance")?.body.confirmed).toBeFalsy();
   expect(await screen.findByText("Revenir au choix automatique")).toBeTruthy();
+  expect(screen.getByText(/dessinera 2 dessins \(≈/)).toBeTruthy();
 });
 
 test("a word of the text is clicked to become the trigger word", async () => {
@@ -148,9 +128,83 @@ test("a reused drawing says where it is used before being redrawn", async () => 
   await screen.findByText(/gros plan/);
   await userEvent.click(screen.getByText(/dessins de la scène/));
   expect(screen.getByText(/Utilisé par les scènes 2, 5 et 9/)).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Redessiner decor:study" }));
+  await userEvent.click(screen.getByRole("button", { name: "Redessiner l'image" }));
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("utilisé par les scènes 2, 5 et 9");
+});
+
+test("one launch button and one redraw button per scene, no duplicate", async () => {
+  panel();
+  await screen.findByText(/gros plan/);
+  expect(screen.getAllByRole("button", { name: /Lancer l'animation 2D|lancer l'animation/ })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Redessiner l'image" })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: /Prévisualiser la scène/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Dessiner les calques \(/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Redessiner (decor|face)/ })).toBeNull();
+});
+
+test("the free actions are in one « Plus d'actions » menu, and « Escape » closes it", async () => {
+  view = { ...view, recipe_manual: true, still_kept: "image déposée à la main" };
+  panel();
+  await screen.findByText(/gros plan/);
+  const summary = screen.getByText("Plus d'actions");
+  expect(summary.getAttribute("aria-expanded")).toBe("false");
+  const menu = summary.closest("details") as HTMLDetailsElement;
+  for (const name of ["Vérifier les repères", "Revenir au choix automatique", "Utiliser l'image composée"]) {
+    expect(within(menu).getByRole("button", { name })).toBeTruthy();
+  }
+  fireEvent.click(summary);
+  await waitFor(() => expect(summary.getAttribute("aria-expanded")).toBe("true"));
+  fireEvent.keyDown(menu, { key: "Escape" });
+  await waitFor(() => expect(summary.getAttribute("aria-expanded")).toBe("false"));
+});
+
+test("the launch label follows the state: to draw, to launch, to launch again", async () => {
+  view = { ...view, missing_drawings: 2, draw_usd: 0.13, drawn: false };
+  const first = panel();
+  expect(await screen.findByRole("button", { name: /Dessiner les calques et lancer l'animation \(≈/ })).toBeTruthy();
+  first.unmount();
+  view = { ...view, missing_drawings: 0, drawn: true, preview_made: false };
+  const second = panel();
+  expect(await screen.findByRole("button", { name: "Lancer l'animation 2D" })).toBeTruthy();
+  second.unmount();
+  view = { ...view, preview_made: true };
+  panel();
+  expect(await screen.findByRole("button", { name: "Relancer l'animation 2D" })).toBeTruthy();
+});
+
+test("nothing to draw: launching sends one request with then_preview and asks no confirmation", async () => {
+  panel();
+  await userEvent.click(await screen.findByRole("button", { name: /Lancer l'animation 2D/ }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/layers/draw"))).toBe(true));
+  expect(calls.find((c) => c.url.endsWith("/layers/draw"))?.body).toEqual({
+    scenes: [1],
+    then_preview: true,
+    confirmed: false,
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a drawing being made shows the old image dimmed with a text, never an empty area", async () => {
+  render(
+    <ConfirmProvider>
+      <Engine2DPanel
+        run="r1"
+        index={1}
+        busy={true}
+        reload={() => undefined}
+        onError={() => undefined}
+        onJob={() => undefined}
+        layerStatus={{ "decor:study": "started" }}
+        taskText="Dessin des calques… 1 sur 2"
+      />
+    </ConfirmProvider>,
+  );
+  await screen.findByText(/gros plan/);
+  const old = (await screen.findAllByAltText("Calque decor:study (en cours de dessin)"))[0];
+  expect(old.className).toContain("dimmed");
+  expect(screen.getAllByText("Dessin en cours…").length).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: "Dessin des calques… 1 sur 2" })).toHaveProperty("disabled", true);
 });
 
 test("a mark under the threshold shows « à vérifier » and asks to click the named element", async () => {
@@ -281,14 +335,14 @@ describe("a 2D scene whose drawings are not made", () => {
     }) as typeof fetch;
     panel();
     expect(await screen.findByText(/ne sont pas dessinés/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Prévisualiser la scène 2/ })).toHaveProperty("disabled", true);
-    await userEvent.click(screen.getByRole("button", { name: /Dessiner les calques \(3 dessins/ }));
+    expect(screen.queryByRole("button", { name: /Prévisualiser la scène/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Dessiner les calques et lancer l'animation \(≈/ }));
     const confirm = await screen.findByRole("button", { name: /Confirmer|Continuer|Payer|Lancer/ });
     expect(calls.filter((c) => c.url.endsWith("/layers/draw"))).toHaveLength(1);
     await userEvent.click(confirm);
     await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/layers/draw"))).toHaveLength(2));
     const last = calls.filter((c) => c.url.endsWith("/layers/draw")).pop()!;
-    expect(last.body).toEqual({ scenes: [1], confirmed: true });
+    expect(last.body).toEqual({ scenes: [1], then_preview: true, confirmed: true });
   });
 
   it("does not offer to draw a scene in the still mode", async () => {
@@ -433,21 +487,21 @@ test("the report of the refusals groups them by kind and code and is read only w
   expect(screen.getByText(/contact_droite de 0.2 à 0.4/)).toBeTruthy();
 });
 
-test("a scene stopped by a refused drawing shows it at once, with its reason, keep and redraw", async () => {
+test("a refused drawing is visible at once with its reason, preselected for « Redessiner l'image », and can be kept", async () => {
   refusedView();
   view = { ...view, drawn: false, missing_drawings: 0 };
   panel();
-  const list = await screen.findByRole("list", { name: "Dessins refusés" });
-  // Visible without opening the folded list of the scene's drawings.
-  expect(within(list).getByRole("img", { name: "Calque refusé face:edward" })).toBeTruthy();
-  expect(within(list).getByText(/dessin coupé par le bord \(droite\)/)).toBeTruthy();
-  expect(within(list).queryByText(/decor:study/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Revérifier les dessins refusés (gratuit)" })).toBeTruthy();
-  await userEvent.click(within(list).getByRole("button", { name: "Garder ce dessin quand même" }));
+  const group = await screen.findByRole("group", { name: "Dessin à redessiner" });
+  expect(within(group).getByText(/dessin coupé par le bord \(droite\)/)).toBeTruthy();
+  expect((within(group).getByRole("radio", { name: /face:edward/ }) as HTMLInputElement).checked).toBe(true);
+  await userEvent.click(within(group).getByRole("button", { name: "Garder ce dessin quand même" }));
   await waitFor(() =>
     expect(calls.find((c) => c.url.endsWith("/layers/keep"))?.body).toEqual({ layer: "face:edward" }),
   );
-  expect(within(list).getByRole("button", { name: "Redessiner face:edward" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Redessiner l'image" }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.url.endsWith("/layers/redraw"))?.body).toMatchObject({ layers: ["face:edward"] }),
+  );
 });
 
 test("the layers are read again when a task ends, without any click (#269)", async () => {

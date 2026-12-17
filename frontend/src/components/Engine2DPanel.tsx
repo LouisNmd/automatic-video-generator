@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import { formatUsd } from "../format";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
+import { ImageLoading } from "./Loading";
 
 type RawView = components["schemas"]["Engine2DView"];
 type RawLayer = components["schemas"]["LayerView"];
@@ -50,6 +51,74 @@ const STATUS_TEXT: Record<string, string> = {
   manual: "déposé à la main",
   missing: "à dessiner",
 };
+
+/** A drawing's thumbnail; while the task draws it, the old image is dimmed with the pencil and a text (#272). */
+function Thumb({
+  layer,
+  url,
+  making,
+  waiting,
+  width,
+}: {
+  layer: { id: string };
+  url: string | null;
+  making: boolean;
+  waiting: boolean;
+  width: string;
+}) {
+  if (making) {
+    return (
+      <span className="thumb-making" aria-busy="true">
+        {url ? (
+          <img
+            className="dimmed"
+            src={url}
+            alt={`Calque ${layer.id} (en cours de dessin)`}
+            style={{ maxWidth: width }}
+          />
+        ) : null}
+        <span className="thumb-pencil" style={{ width }}>
+          <ImageLoading />
+        </span>
+        <span className="small muted" role="status" aria-live="polite">
+          Dessin en cours…
+        </span>
+      </span>
+    );
+  }
+  if (!url) return <span className="thumb-empty">{waiting ? "En attente" : "À dessiner"}</span>;
+  return (
+    <>
+      <img src={url} alt={`Calque ${layer.id}`} style={{ maxWidth: width }} />
+      {waiting ? <span className="small muted">En attente</span> : null}
+    </>
+  );
+}
+
+/** « Plus d'actions »: the free actions in one menu (a native ``details``: Enter and Space open it, Escape closes it). */
+export function MoreActions({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDetailsElement>(null);
+  return (
+    <details
+      ref={ref}
+      className="more-actions"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          setOpen(false);
+          ref.current?.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary className="small" aria-expanded={open} aria-label={label}>
+        Plus d'actions
+      </summary>
+      <div className="actions">{children}</div>
+    </details>
+  );
+}
 
 /** « 2, 5 et 9 » (scene numbers, counted from 1). */
 export function sceneList(indexes: number[]): string {
@@ -173,6 +242,10 @@ interface Props {
   onMarksOpen?: (open: boolean) => void;
   /** Told the mode of the scene (« 2d », « clip », « still »), once known. */
   onMode?: (mode: string | null) => void;
+  /** Status of each drawing being made by the running task (from its events): ``started``, ``done``, ``failed`` (#272). */
+  layerStatus?: Record<string, string>;
+  /** What the running task is doing, in words (« Dessin des calques… 2 sur 5 »), when the server says (#272). */
+  taskText?: string | null;
 }
 
 /** The 2D engine of a scene: mode, plan type, trigger word, marks and drawings. The server computes everything. */
@@ -186,6 +259,8 @@ export function Engine2DPanel({
   marksHost = null,
   onMarksOpen,
   onMode,
+  layerStatus = {},
+  taskText = null,
 }: Props) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const url = `${base}/scenes/${index}/engine2d`;
@@ -194,6 +269,7 @@ export function Engine2DPanel({
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
   const ask = useConfirm();
   const askText = useConfirmText();
   const fail = (e: unknown) => onError((e as Error).message);
@@ -319,22 +395,14 @@ export function Engine2DPanel({
     }
   };
 
-  const draw = async () => {
+  /** « Lancer l'animation 2D »: draw what is missing (paid, confirmed), compose, then render the preview: one task. */
+  const launch = async () => {
     onError(null);
     try {
-      const job = await withConfirmation(ask, `Dessiner les calques de la scène ${number}`, (confirmed) =>
-        api<JobView>(`${base}/layers/draw`, json("POST", { scenes: [index], confirmed })),
+      const job = await withConfirmation(ask, `Lancer l'animation 2D de la scène ${number}`, (confirmed) =>
+        api<JobView>(`${base}/layers/draw`, json("POST", { scenes: [index], then_preview: true, confirmed })),
       );
       if (job) onJob(job);
-    } catch (e) {
-      fail(e);
-    }
-  };
-
-  const preview = async () => {
-    onError(null);
-    try {
-      onJob(await api<JobView>(`${base}/scenes/${index}/preview`, json("POST", {})));
     } catch (e) {
       fail(e);
     }
@@ -364,8 +432,17 @@ export function Engine2DPanel({
   const nextLayer = next ? layerById(next[0]) : undefined;
   const mine = view.layers.filter((l) => l.scenes.includes(index));
   const notDrawn = view.mode === "2d" && !view.drawn;
-  // Refused drawings are shown right here, not only in the folded list: keeping one is the usual way out (#257).
+  const chosen = view.options.find((o) => o.recipe === view.recipe);
+  const making = (id: string) => layerStatus[id] === "started";
   const refused = mine.filter((l) => l.status === "refused" && l.file);
+  const pickedLayer = mine.find((l) => l.id === pick) ?? refused[0] ?? mine[0];
+  const launchLabel =
+    view.missing_drawings > 0
+      ? `Dessiner les calques et lancer l'animation (≈ ${formatUsd(view.draw_usd)})`
+      : view.preview_made
+        ? "Relancer l'animation 2D"
+        : "Lancer l'animation 2D";
+  // Refused drawings are shown right here, not only in the folded list: keeping one is the usual way out (#257).
   /** The marks open large in place of the image when a host is given (#233), else right here. */
   const inHost = (node: React.ReactNode) => (marksHost ? createPortal(node, marksHost) : node);
   const cost = (n: number, usd: number) => (n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "");
@@ -413,16 +490,13 @@ export function Engine2DPanel({
                   </option>
                 ))}
               </select>
-            </label>{" "}
-            {view.recipe_manual ? (
-              <button
-                className="small"
-                disabled={busy}
-                onClick={() => void change("Revenir au choix automatique", { recipe: null })}
-              >
-                Revenir au choix automatique
-              </button>
-            ) : null}
+            </label>
+            <span className="small muted" id={`plan-cost-${index}`}>
+              {" "}
+              {chosen && chosen.new_drawings
+                ? `Choisir ce plan ne coûte rien. « Lancer l'animation 2D » dessinera ${chosen.new_drawings} dessin${chosen.new_drawings > 1 ? "s" : ""} (≈ ${formatUsd(chosen.usd_high)}).`
+                : "Choisir ce plan ne coûte rien ; aucun nouveau dessin n'est à faire."}
+            </span>
           </p>
           <div className="small">
             <span id={`trigger-${index}`}>Mot déclencheur (cliquez sur un mot) :</span>{" "}
@@ -456,9 +530,6 @@ export function Engine2DPanel({
                 Image déposée à la main : conservée. La vidéo animera les calques ; pour voir votre image dans la vidéo,
                 choisissez le mode « Image fixe ». <span className="muted">({view.still_kept})</span>
               </p>
-              <button className="small" disabled={busy} onClick={() => void replaceStill()}>
-                Utiliser l'image composée
-              </button>
             </div>
           ) : null}
           {notDrawn ? (
@@ -470,49 +541,84 @@ export function Engine2DPanel({
                   ? " Un dessin a été refusé : gardez-le s'il est bon (gratuit), sinon redessinez-le ou déposez votre image ci-dessous."
                   : ""}
               </p>
-              {refused.length ? (
-                <ul className="layers" aria-label="Dessins refusés">
-                  {refused.map((l) => (
-                    <li key={l.id} aria-label={`Dessin refusé ${l.id}`}>
-                      {fileUrl(l) ? (
-                        <a href={fileUrl(l) ?? ""} target="_blank" rel="noreferrer">
-                          <img src={fileUrl(l) ?? ""} alt={`Calque refusé ${l.id}`} style={{ maxWidth: "8rem" }} />
-                        </a>
-                      ) : null}
-                      <span className="small">
-                        {l.id} : {l.reasons.join(" ; ") || "refusé"}
-                      </span>{" "}
-                      <button className="small" disabled={busy} onClick={() => void keep(l)}>
-                        Garder ce dessin quand même
-                      </button>{" "}
-                      <button className="small" disabled={busy} onClick={() => void redraw(l)}>
-                        Redessiner {l.id}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {refused.length ? (
+            </div>
+          ) : null}
+          <div className="actions">
+            <button className="small primary" disabled={busy} onClick={() => void launch()}>
+              {busy && taskText ? taskText : launchLabel}
+            </button>
+            <button
+              className="small"
+              disabled={busy || !pickedLayer}
+              onClick={() => pickedLayer && void redraw(pickedLayer)}
+            >
+              Redessiner l'image
+            </button>
+            <MoreActions label={`Plus d'actions de la scène ${number}`}>
+              {mine.some((l) => l.status === "refused") ? (
                 <button className="small" disabled={busy} onClick={() => void recheck()}>
                   Revérifier les dessins refusés (gratuit)
                 </button>
               ) : null}
-              {view.missing_drawings > 0 ? (
-                <button className="small primary" disabled={busy} onClick={() => void draw()}>
-                  Dessiner les calques ({view.missing_drawings} dessin{view.missing_drawings > 1 ? "s" : ""}, ≈{" "}
-                  {formatUsd(view.draw_usd)})
+              <button className="small" aria-pressed={checking} onClick={() => setChecking(!checking)}>
+                Vérifier les repères
+              </button>
+              {view.recipe_manual ? (
+                <button
+                  className="small"
+                  disabled={busy}
+                  onClick={() => void change("Revenir au choix automatique", { recipe: null })}
+                >
+                  Revenir au choix automatique
                 </button>
               ) : null}
-            </div>
-          ) : null}
-          <div className="actions">
-            <button className="small" disabled={busy || notDrawn} onClick={() => void preview()}>
-              Prévisualiser la scène {number}
-            </button>
-            <button className="small" aria-pressed={checking} onClick={() => setChecking(!checking)}>
-              Vérifier les repères
-            </button>
+              {view.still_kept ? (
+                <button className="small" disabled={busy} onClick={() => void replaceStill()}>
+                  Utiliser l'image composée
+                </button>
+              ) : null}
+            </MoreActions>
           </div>
+          {busy && taskText ? (
+            <p className="small" role="status" aria-live="polite">
+              {taskText}
+            </p>
+          ) : null}
+          {mine.length ? (
+            <fieldset className="small pick-layer" aria-busy={mine.some((l) => making(l.id))}>
+              <legend>Dessin à redessiner</legend>
+              {mine.map((l) => (
+                <div key={l.id} className="pick">
+                  <label>
+                    <input
+                      type="radio"
+                      name={`pick-${index}`}
+                      checked={pickedLayer?.id === l.id}
+                      disabled={busy}
+                      onChange={() => setPick(l.id)}
+                    />{" "}
+                    <Thumb
+                      layer={l}
+                      url={fileUrl(l)}
+                      making={making(l.id)}
+                      waiting={layerStatus[l.id] === "waiting"}
+                      width="4rem"
+                    />{" "}
+                    {l.id}
+                  </label>
+                  {l.status === "refused" && l.file ? (
+                    <span className="small">
+                      {" "}
+                      {l.reasons.join(" ; ") || "refusé"}{" "}
+                      <button type="button" className="small" disabled={busy} onClick={() => void keep(l)}>
+                        Garder ce dessin quand même
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </fieldset>
+          ) : null}
           {next && nextLayer ? (
             <div className="marks-ask" role="group" aria-label="Repère à vérifier">
               <p className="small warn">{next[2].startsWith("Cliquez") ? next[2] : `Cliquez sur ${next[2]}`}</p>
@@ -544,16 +650,6 @@ export function Engine2DPanel({
           <details>
             <summary className="small">Pourquoi ce plan et dessins de la scène ({mine.length})</summary>
             {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
-            {mine.some((l) => l.status === "refused") && !(notDrawn && refused.length) ? (
-              <p className="small">
-                <button className="small" disabled={busy} onClick={() => void recheck()}>
-                  Revérifier les dessins refusés (gratuit)
-                </button>{" "}
-                <span className="muted">
-                  Rejoue le contrôle sur les dessins déjà faits ; rien n'est redessiné ni payé.
-                </span>
-              </p>
-            ) : null}
             {note ? (
               <p className="small" role="status">
                 {note}
@@ -570,33 +666,24 @@ export function Engine2DPanel({
                       reload();
                     }}
                   >
-                    {fileUrl(l) ? (
-                      <img src={fileUrl(l) ?? ""} alt={`Calque ${l.id}`} style={{ maxWidth: "6rem" }} />
-                    ) : (
-                      <span className="thumb-empty">À dessiner</span>
-                    )}
+                    <Thumb
+                      layer={l}
+                      url={fileUrl(l)}
+                      making={making(l.id)}
+                      waiting={layerStatus[l.id] === "waiting"}
+                      width="6rem"
+                    />
                   </ImageDrop>
                   <span className="small">
                     {l.id} · {STATUS_TEXT[l.status] ?? l.status}
                     {l.reasons.length ? ` (${l.reasons.join(" ; ")})` : ""}
                   </span>
-                  {l.status === "refused" && l.file ? (
-                    <>
-                      {" "}
-                      <button className="small" disabled={busy} onClick={() => void keep(l)}>
-                        Garder ce dessin quand même
-                      </button>
-                    </>
-                  ) : null}
                   {l.reused_in.length ? (
                     <span className="small muted"> Utilisé par les scènes {sceneList(l.scenes)}.</span>
                   ) : null}
                   {l.counted_at != null && l.counted_at !== index ? (
                     <span className="small muted"> Coût compté à la scène {l.counted_at + 1}.</span>
-                  ) : null}{" "}
-                  <button className="small" disabled={busy} onClick={() => void redraw(l)}>
-                    Redessiner {l.id}
-                  </button>
+                  ) : null}
                 </li>
               ))}
             </ul>

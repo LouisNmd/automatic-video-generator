@@ -102,6 +102,8 @@ export interface JobInfo {
   /** Steps that have started and not ended. */
   active: string[];
   phase: string | undefined;
+  /** The last « k sur N » the engine said, when it said one (#272). */
+  count?: { done: number; total: number };
   /** Scenes (or cast ids) of each step and their status, from the events. */
   scenes: Record<string, Record<string, string>>;
 }
@@ -168,7 +170,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
     if (!onInfo) return;
     onInfo(
       job
-        ? { running, startedAt, active: activeKey ? activeKey.split(",") : [], phase: summary.phase, scenes: summary.scenes }
+        ? { running, startedAt, active: activeKey ? activeKey.split(",") : [], phase: summary.phase, count: summary.count, scenes: summary.scenes }
         : null,
     );
     // onInfo is a state setter of the page: following it would loop.

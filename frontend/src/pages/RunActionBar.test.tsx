@@ -507,7 +507,7 @@ describe("le tableau reprend ce que faisait l'ancienne vue", () => {
 
     const selection = () =>
       calls.filter((c) => c.path.endsWith("/clips/selection")).at(-1)?.body;
-    const choice = within(screen.getByRole("group", { name: "Animer :" }));
+    const choice = within(screen.getByRole("group", { name: "Clips IA :" }));
     await userEvent.click(choice.getByRole("button", { name: "Aucune" }));
     // The scene whose clip runs at the provider (1) stays selected.
     await waitFor(() => expect(selection()).toEqual({ scenes: [1] }));

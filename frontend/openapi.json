@@ -1481,6 +1481,11 @@
               }
             ],
             "title": "Scenes"
+          },
+          "then_preview": {
+            "default": false,
+            "title": "Then Preview",
+            "type": "boolean"
           }
         },
         "title": "DrawRequest",
@@ -1623,6 +1628,11 @@
             },
             "title": "Options",
             "type": "array"
+          },
+          "preview_made": {
+            "default": false,
+            "title": "Preview Made",
+            "type": "boolean"
           },
           "reason": {
             "anyOf": [
@@ -10322,7 +10332,7 @@
         "summary": "Engine View"
       },
       "put": {
-        "description": "Change the mode, the plan type or the trigger word of a scene. Only a plan type that needs new drawings\npays (409 with the plan until ``confirmed``); the other choices are free.",
+        "description": "Change the mode, the plan type or the trigger word of a scene. Always free (#272): a new plan type only\nsaves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D ».",
         "operationId": "engine_set_api_runs__run__scenes__index__engine2d_put",
         "parameters": [
           {

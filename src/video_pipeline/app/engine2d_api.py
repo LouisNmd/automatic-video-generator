@@ -145,6 +145,8 @@ class Engine2DView(BaseModel):
     still_kept: str | None = None
     #: A French sentence when the scene's old plan type no longer exists (#279), else None.
     notice: str | None = None
+    #: True when the preview of the scene exists (« Relancer l'animation 2D » instead of « Lancer », #272).
+    preview_made: bool = False
 
 
 class UseComposed(BaseModel):
@@ -162,7 +164,7 @@ class EngineChoice(BaseModel):
 
 class EngineResult(BaseModel):
     view: Engine2DView
-    #: The free drawing task started by a new plan type (composing the still, and drawing if confirmed).
+    #: Kept for older callers: no task starts from this route any more (#272).
     job: JobView | None = None
 
 
@@ -186,6 +188,9 @@ class DrawRequest(BaseModel):
     #: ``None`` (the « tout dessiner » button): the scenes that are in 2D engine mode (#216), found by the server.
     scenes: list[int] | None = None
     confirmed: bool = False
+    #: « Lancer l'animation 2D » (#272): draw what is missing, compose, then render the preview of each scene, in one
+    #: task. Nothing to draw: the preview only (free, no confirmation).
+    then_preview: bool = False
 
 
 class KeepResponse(BaseModel):
@@ -396,6 +401,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         drawn=drawn,
         missing_drawings=mine.new_drawings if mine else 0,
         draw_usd=mine.usd_high if mine else 0.0,
+        preview_made=(run_dir / "segments" / f"preview_{index:02d}.mp4").is_file(),
         still_kept=generator.still_kept(visuals, index) if scene_layers is not None and drawn else None,
     )
 
@@ -570,8 +576,8 @@ def register(
 
     @app.put("/api/runs/{run}/scenes/{index}/engine2d", response_model=EngineResult)
     def engine_set(run: str, index: int, body: EngineChoice) -> Any:
-        """Change the mode, the plan type or the trigger word of a scene. Only a plan type that needs new drawings
-        pays (409 with the plan until ``confirmed``); the other choices are free."""
+        """Change the mode, the plan type or the trigger word of a scene. Always free (#272): a new plan type only
+        saves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D »."""
         run_dir = editable(run)
         cfg = _settings_of(run_dir)
         raw, script = _script(run_dir)
@@ -590,10 +596,6 @@ def register(
             if index in found.unplayable:
                 raise HTTPException(422, found.unplayable[index])
             asked = body.recipe
-            plan = plan_layers(run_dir, cfg, [index], None, {index: body.recipe})
-            if plan.paid and not body.confirmed:
-                plan.notes.append(f"Scène {index + 1} : {len(found.new)} dessin(s) à faire pour ce plan type.")
-                return needs_confirmation(plan)
         if "trigger" in fields and body.trigger is not None:
             problem = trigger_problem(scene.text, body.trigger)
             if problem:
@@ -618,13 +620,7 @@ def register(
                     _set_selection(run_dir, index, len(script.scenes), body.mode == "clip")
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
-        job = None
-        if "recipe" in fields:
-            # Composing the still of the new plan type is free; the new drawings (confirmed) are drawn first.
-            job = start(
-                ["layers", str(run_dir), "--scene", str(index)], f"Calques de la scène {index + 1}", run, run_dir
-            )
-        return EngineResult(view=build_view(run_dir, cfg, index), job=job)
+        return EngineResult(view=build_view(run_dir, cfg, index))
 
     @app.put("/api/runs/{run}/layers/marks", response_model=None)
     def mark_set(run: str, body: MarkMove) -> None:
@@ -698,6 +694,9 @@ def register(
         args = ["layers", str(run_dir)]
         for i in scenes:
             args += ["--scene", str(i)]
+        if body.then_preview:
+            args.append("--then-preview")
+            return start(args, "Animation 2D", run, run_dir)
         return start(args, "Dessins en calques", run, run_dir)
 
     @app.get("/api/runs/{run}/layers/summary", response_model=LayersSummary)
