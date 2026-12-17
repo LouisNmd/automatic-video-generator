@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.9 — décembre 2026
 
 - **Un seul bouton « Lancer l'animation 2D »** (#272). Il dessine les calques manquants (une confirmation avec le coût), les compose et lance l'aperçu en une seule tâche ; rien à dessiner : aperçu direct, gratuit. Même bouton pour tout le groupe (« Lancer l'animation 2D des N scènes »). « Redessiner l'image » s'applique à un dessin choisi parmi les miniatures ; le menu « Plan type » ne fait plus qu'enregistrer le choix et annonce le coût ; les actions gratuites sont dans « Plus d'actions » ; un dessin en cours montre l'ancienne image atténuée avec un crayon ; les boutons de clips IA deviennent « Générer le clip IA ». Le plan nomme les scènes touchées par un dessin partagé et les paires. À vérifier par Louis : le rendu de l'animation sur son Mac, et que le premier vrai lancement ne demande qu'une confirmation et n'enchaîne l'aperçu qu'après le dernier dessin.
 - **Calques : un seul essai, « Dessins à vérifier »** (#275). Un dessin refusé par le contrôle n'est plus redemandé (plus de second appel payé, plus de dossier `_refusés/`) : il reste en place, il est noté, et il apparaît dans « Dessins à vérifier » (étape Scènes, panneau de la scène, ligne de commande) avec « Garder ce dessin quand même » (gratuit) et « Redessiner ». Il ne bloque plus sa paire, l'aperçu ni la génération des autres dessins ; le disjoncteur ne compte que les échecs techniques. Le coût annoncé est exact. À vérifier par Louis : le rendu réel des dessins refusés (par exemple les 5 de l'Anticythère).
