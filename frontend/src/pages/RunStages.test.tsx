@@ -362,21 +362,58 @@ test("a failed or stale montage offers « Réassembler », and a video already m
   expect(screen.queryByText(/Choisissez la musique, les flashs et les sons/)).toBeNull();
 });
 
-test("leaving the script stage with the texts editor open asks first, and cancelling keeps the editor (#225)", async () => {
-  current = detail([{ ...baseStages[0], status: "to_validate" as const }, stage("factcheck", "Vérification", "ready"), ...baseStages.slice(2)]);
+const openTexts = async (statuses = [{ ...baseStages[0], status: "to_validate" as const }, stage("factcheck", "Vérification", "ready")]) => {
+  current = detail([...statuses, ...baseStages.slice(2)]);
   fakeFetch();
+  const base = globalThis.fetch;
+  const writes: string[] = [];
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(url), "http://localhost").pathname;
+    if (init?.method && !path.endsWith("/script/check")) writes.push(`${init.method} ${path.replace("/api/runs/20261208_roi", "")}`);
+    if (path.endsWith("/script") && init?.method === "PUT") {
+      return new Response(JSON.stringify({ check: { valid: true }, plan: {}, clip_plan: {} }), { status: 200 });
+    }
+    return base(url, init);
+  }) as typeof fetch;
   render(
     <ConfirmProvider>
       <RunPage id="20261208_roi" />
     </ConfirmProvider>,
   );
   await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
+  return writes;
+};
+
+test("an editor opened without a change asks nothing (#311)", async () => {
+  await openTexts();
+  await userEvent.click(screen.getByRole("button", { name: /^2\. Vérification/ }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("unsaved changes are asked about before leaving, and cancelling keeps the editor (#311)", async () => {
+  const writes = await openTexts();
+  await userEvent.type(screen.getByLabelText("Titre"), " !");
   await userEvent.click(screen.getByRole("button", { name: /^2\. Vérification/ }));
   const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByText(/Quitter sans enregistrer/)).toBeTruthy();
+  expect(within(dialog).getByText(/modifications non enregistrées/)).toBeTruthy();
   await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
   expect(screen.getByRole("button", { name: /^1\. Script/ }).getAttribute("aria-current")).toBe("step");
   expect(screen.getByRole("heading", { name: "Script" })).toBeTruthy();
+  expect(writes).toEqual([]);
+});
+
+test.each([
+  ["Continuer sans enregistrer", ["POST /stages/script/validate"]],
+  ["Enregistrer puis continuer", ["PUT /script", "POST /stages/script/validate"]],
+  ["Annuler", []],
+])("« Valider » sends nothing before the answer: %s (#311)", async (choice, expected) => {
+  const writes = await openTexts();
+  await userEvent.type(screen.getByLabelText("Titre"), " !");
+  await userEvent.click(screen.getByRole("button", { name: /^Valider/ }));
+  const dialog = await screen.findByRole("dialog");
+  expect(writes).toEqual([]);
+  await userEvent.click(within(dialog).getByRole("button", { name: choice }));
+  await waitFor(() => expect(writes).toEqual(expected));
 });
 
 test("« Redessiner » a character asks to confirm its cost, then starts a task and follows it", async () => {

@@ -703,6 +703,25 @@ interface PanelProps {
 const NOT_EDITING = "\u0000";
 const drafts = new Map<string, { value: string; base: string }>();
 
+/**
+ * The typed and not yet saved drafts of the scenes of a run (spoken text, animation): they survive the panel, so the
+ * page asks about them even when their scene is not shown (#311).
+ */
+export function sceneDrafts(run: string, scenes: SceneView[]) {
+  return scenes.flatMap((scene) => {
+    const key = `${run}:${scene.index}`;
+    const fields = [
+      { id: `${key}:text`, saved: scene.text, patch: (value: string) => ({ text: value }) },
+      { id: `${key}:shot-motion`, saved: scene.shot?.motion ?? "", patch: (value: string) => ({ shot: { motion: value } }) },
+    ];
+    return fields.flatMap(({ id, saved, patch }) => {
+      const entry = drafts.get(id);
+      if (!entry || entry.value === saved || entry.value === NOT_EDITING) return [];
+      return [{ patch: { index: scene.index, ...patch(entry.value) }, discard: () => void drafts.delete(id) }];
+    });
+  });
+}
+
 /** A text draft: the value typed, else ``initial``; a draft written over an older server value is ignored. */
 function useDraft(key: string, initial: string): [string, (value: string) => void] {
   const [, refresh] = useState(0);

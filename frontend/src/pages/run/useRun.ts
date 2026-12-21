@@ -12,9 +12,10 @@ import {
   type StageResult,
   type StageState,
 } from "../../api/client";
-import { useConfirm, useConfirmText, withConfirmation } from "../../components/Confirm";
+import { useAskUnsaved, useConfirm, useConfirmText, withConfirmation } from "../../components/Confirm";
+import type { Draft } from "../../components/drafts";
 import type { JobInfo } from "../../components/JobPanel";
-import { boardStages, hasBoard } from "../../components/SceneBoard";
+import { boardStages, hasBoard, sceneDrafts } from "../../components/SceneBoard";
 import type { RunActionBody } from "./shared";
 
 /**
@@ -24,6 +25,9 @@ import type { RunActionBody } from "./shared";
 export function useRun(id: string, stage?: string, scene?: number) {
   const ask = useConfirm();
   const askText = useConfirmText();
+  const askUnsaved = useAskUnsaved();
+  // Editors with unsaved changes (#311): filled by ``useUnsaved``.
+  const drafts = useRef(new Map<string, Draft>());
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seek = useRef<((t: number) => void) | null>(null);
@@ -149,14 +153,46 @@ export function useRun(id: string, stage?: string, scene?: number) {
   /** True when this stage is shown (every stage while the run has none yet). */
   const shows = (...names: string[]) => stages.length === 0 || names.includes(current ?? "");
 
-  /** Shows a stage; an open editor of the stage left would lose its draft, so it is asked first. */
-  const go = async (name: string) => {
-    if ((editingTexts && name !== "script") || (editingLook !== null && name !== "cast")) {
-      const ok = await askText("Quitter sans enregistrer ?", "Les modifications en cours dans cette étape seront perdues.", "Quitter");
-      if (!ok) return;
-      setEditingTexts(false);
-      setEditingLook(null);
+  /**
+   * Before anything is sent or left behind: when an editor holds unsaved changes, asks whether to save them first,
+   * drop them or stop. False = do nothing at all.
+   */
+  const confirmLeave = async () => {
+    const scenesDrafts = sceneDrafts(id, detail?.scenes ?? []);
+    const open = [
+      ...[...drafts.current.values()],
+      ...scenesDrafts.map(
+        ({ patch, discard }): Draft => ({
+          discard,
+          save: () =>
+            api(`${base}/script`, json("PUT", { scenes: [patch] })).then(
+              () => {
+                discard();
+                load();
+                return true;
+              },
+              (e: Error) => {
+                setActionError(e.message);
+                return false;
+              },
+            ),
+        }),
+      ),
+    ];
+    if (open.length === 0) return true;
+    const answer = await askUnsaved();
+    if (answer === "cancel") return false;
+    for (const draft of open) {
+      if (answer === "discard") draft.discard();
+      else if (!(await draft.save())) return false;
     }
+    drafts.current.clear();
+    return true;
+  };
+
+  /** Shows a stage; the unsaved changes of the stage left are asked about first. */
+  const go = async (name: string) => {
+    if (name !== current && !(await confirmLeave())) return;
     setPicked(name);
   };
 
@@ -178,14 +214,23 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const post = (path: string, body: Record<string, unknown>) => (confirmed: boolean) =>
     api<JobView>(`${base}${path}`, json("POST", { ...body, confirmed }));
 
-  const runAction = (body: RunActionBody, title: string, warning?: string) => startJob(title, post("/jobs", { ...body }), warning);
-  const runStage = (name: string) => startJob(`Lancer « ${labelOf(name)} »`, post(`/stages/${name}/run`, { model: modelId }));
-  const reviewScript = () => startJob("Relire le script", post("/script/review", {}));
+  const guarded = async (start: () => Promise<void>) => {
+    if (await confirmLeave()) await start();
+  };
+  const runAction = (body: RunActionBody, title: string, warning?: string) =>
+    guarded(() => startJob(title, post("/jobs", { ...body }), warning));
+  const runStage = (name: string) =>
+    guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post(`/stages/${name}/run`, { model: modelId })));
+  const reviewScript = () => guarded(() => startJob("Relire le script", post("/script/review", {})));
   const rewriteForDuration = ([low, high]: [number, number]) =>
-    startJob(`Réécrire le script en ${low}-${high} s`, post("/jobs", { action: "regenerate", step: "script", duration: [low, high] }));
+    guarded(() =>
+      startJob(`Réécrire le script en ${low}-${high} s`, post("/jobs", { action: "regenerate", step: "script", duration: [low, high] })),
+    );
   const rewriteMotion = (scene: number, hint: string) =>
-    startJob(`Réécrire l'animation (scène ${scene + 1})`, post(`/scenes/${scene}/motion`, { hint: hint.trim() || null }), undefined, () =>
-      setRewriting(scene),
+    guarded(() =>
+      startJob(`Réécrire l'animation (scène ${scene + 1})`, post(`/scenes/${scene}/motion`, { hint: hint.trim() || null }), undefined, () =>
+        setRewriting(scene),
+      ),
     );
   const followJob = (job: JobView | null | undefined) => {
     if (job) {
@@ -197,7 +242,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
 
   /** Validates the stage shown; with a next stage, it is started at once (its cost confirmed first). */
   const validateCurrent = async (acceptFactcheck = false) => {
-    if (!current || !currentState) return;
+    if (!current || !currentState || !(await confirmLeave())) return;
     const title = nextStage
       ? `Valider « ${currentState.label} » et lancer « ${labelOf(nextStage)} »`
       : `Valider « ${currentState.label} »`;
@@ -218,7 +263,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
           setJobId(result.job.id);
           setJobRunning(true);
         }
-        await go(nextStage ?? current);
+        // The drafts were dealt with before the request: nothing is asked a second time.
+        setPicked(nextStage ?? current);
         load();
       }
     } catch (e) {
@@ -234,6 +280,10 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const validateScene = async (index: number) => {
     if (validatingScene.current) return;
     validatingScene.current = true;
+    if (!(await confirmLeave())) {
+      validatingScene.current = false;
+      return;
+    }
     setActionError(null);
     try {
       const result = await api<{ next_scene?: number | null }>(`${base}/scenes/${index}/validate`, json("POST", {}));
@@ -276,7 +326,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     canValidate, canRun, shows, go, labelOf,
     scenesList,
     runAction, runStage, reviewScript, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
-    onSaved, onFactcheckFixed, guardEdit,
+    onSaved, onFactcheckFixed, guardEdit, drafts,
   };
 }
 

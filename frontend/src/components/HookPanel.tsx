@@ -10,6 +10,7 @@ import {
   type JobView,
 } from "../api/client";
 import { useConfirm, withConfirmation } from "./Confirm";
+import { useUnsaved } from "./drafts";
 import { HOOK_FAMILY_LABELS } from "../labels";
 
 interface Props {
@@ -168,19 +169,23 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
     setAccepted(on ? [...new Set([...accepted, index])].sort() : accepted.filter((i) => i !== index));
 
   const confirmChoice = async () => {
-    if (!body || !(await beforeSave())) return;
+    if (!body || !(await beforeSave())) return false;
     setWorking(true);
     setError(null);
     try {
       setResult(await api<HookChoiceResult>(`${base}/choice`, json("PUT", body)));
       await load();
       changed();
+      return true;
     } catch (e) {
       setError(message(e));
+      return false;
     } finally {
       setWorking(false);
     }
   };
+  // A sentence chosen or typed and not confirmed yet is lost when the stage is left.
+  useUnsaved("hook", pick !== null && result === null, confirmChoice, () => setPick(null));
 
   const recheck = async () => {
     setError(null);

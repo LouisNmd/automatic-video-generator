@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
+import { useUnsaved } from "./drafts";
 import { formatUsd, sceneNumber } from "../format";
 
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
@@ -179,11 +180,27 @@ export function TextsEditor({
   };
 
   const save = async () => {
-    if (beforeSave && !(await beforeSave())) return;
-    await api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) =>
-      setError(e.message),
+    if (beforeSave && !(await beforeSave())) return false;
+    return api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(
+      (result) => {
+        onSaved(result);
+        return true;
+      },
+      (e: Error) => {
+        setError(e.message);
+        return false;
+      },
     );
   };
+  const dirty =
+    title !== value.title ||
+    description !== value.description ||
+    hashtags !== value.hashtags.join(" ") ||
+    setting !== value.setting ||
+    palette !== (value.palette || "warm") ||
+    emotion !== (value.emotion || "") ||
+    JSON.stringify(scenes) !== JSON.stringify(value.scenes.map(draftOf));
+  useUnsaved("texts", dirty, save, onCancel);
 
   return (
     <div className="editor texts">
@@ -261,7 +278,7 @@ export function TextsEditor({
       {notice ? <p className="small muted">{notice}</p> : null}
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <button className="primary" onClick={save} disabled={disabled || check?.valid === false}>
+        <button className="primary" onClick={() => void save()} disabled={disabled || check?.valid === false}>
           Enregistrer les textes
         </button>
         <button onClick={onCancel}>Annuler</button>
@@ -275,11 +292,19 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
   const [error, setError] = useState<string | null>(null);
   const patch: ScriptPatch = { scenes: [], cast: [{ id: value.id, look }] };
   const save = async () => {
-    if (beforeSave && !(await beforeSave())) return;
-    await api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(onSaved, (e: Error) =>
-      setError(e.message),
+    if (beforeSave && !(await beforeSave())) return false;
+    return api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(
+      (result) => {
+        onSaved(result);
+        return true;
+      },
+      (e: Error) => {
+        setError(e.message);
+        return false;
+      },
     );
   };
+  useUnsaved(`look:${value.id}`, look !== (value.look ?? ""), save, onCancel);
   return (
     <div className="editor">
       <label>
@@ -289,7 +314,7 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
       <p className="small muted">Changer l'apparence redessine le personnage et tous les plans où il apparaît.</p>
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <button className="primary" onClick={save} disabled={disabled}>
+        <button className="primary" onClick={() => void save()} disabled={disabled}>
           Enregistrer
         </button>
         <button onClick={onCancel}>Annuler</button>
