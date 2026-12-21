@@ -19,7 +19,7 @@ import { ImageDrop } from "./Editors";
 import { ImageVersions } from "./ImageVersions";
 import { ImageLoading } from "./Loading";
 import { PreviewPlayer } from "./PreviewPlayer";
-import { ImagePlan } from "./ScenePlan";
+import { ImagePlan, MotionPlan } from "./ScenePlan";
 import { Engine2DPanel } from "./Engine2DPanel";
 
 export const PARTS = ["image", "animation", "montage"] as const;
@@ -111,6 +111,9 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
 }
 
 interface BoardProps {
+  /** The animation Claude proposed for a scene: put in its draft, saved only by the user. */
+  proposal?: { scene: number; motion: string; seq: number } | null;
+  onRewrite?: (scene: number, hint: string) => void;
   detail: RunDetail;
   busy: boolean;
   models: ClipModelView[];
@@ -190,6 +193,8 @@ export function SceneBoard({
   onValidate,
   sheet = false,
   onSheet,
+  proposal,
+  onRewrite,
 }: BoardProps) {
   const run = detail.id;
   const base = `/api/runs/${encodeURIComponent(run)}`;
@@ -605,6 +610,9 @@ export function SceneBoard({
           key={scene.index}
           run={run}
           scene={scene}
+          cast={detail.cast ?? []}
+          proposal={proposal}
+          onRewrite={onRewrite}
           busy={busy}
           drawing={drawing.includes(scene.index)}
           layerStatus={layerStatus}
@@ -640,6 +648,9 @@ export function SceneBoard({
 }
 
 interface PanelProps {
+  cast: NonNullable<RunDetail["cast"]>;
+  proposal?: { scene: number; motion: string; seq: number } | null;
+  onRewrite?: (scene: number, hint: string) => void;
   drawing: boolean;
   layerStatus: Record<string, string>;
   taskText: string | null;
@@ -702,6 +713,9 @@ function ScenePanel({
   task,
   onJob,
   onSelect,
+  cast,
+  proposal,
+  onRewrite,
 }: PanelProps) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const i = scene.index;
@@ -715,6 +729,7 @@ function ScenePanel({
   const [keyword, setKeyword] = useDraft(`${draftKey}:keyword`, scene.emphasis ?? "");
   const [imagePrompt, setImagePrompt] = useDraft(`${draftKey}:image`, scene.image_prompt ?? "");
   const [motionPrompt, setMotionPrompt] = useDraft(`${draftKey}:motion`, scene.motion_prompt ?? "");
+  const [motion, setMotion] = useDraft(`${draftKey}:shot-motion`, scene.shot?.motion ?? "");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
   const [mode, setMode] = useState<string | null>(null);
@@ -1057,8 +1072,19 @@ function ScenePanel({
                         {w}
                       </p>
                     ))}
+                    <MotionPlan
+                      scene={scene}
+                      busy={busy}
+                      draft={motion}
+                      setDraft={setMotion}
+                      proposal={proposal}
+                      onRewrite={onRewrite}
+                      onSave={patchScript}
+                    />
+                    <details>
+                      <summary className="small">Prompt complet de l'animation</summary>
                     <label className="small">
-                      Prompt d'animation{" "}
+                      Prompt complet de l'animation{" "}
                       <textarea
                         rows={3}
                         value={motionPrompt || scene.motion_prompt_default || ""}
@@ -1069,18 +1095,18 @@ function ScenePanel({
                         }
                       />
                     </label>
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="small"
+                          disabled={busy || !scene.motion_prompt}
+                          onClick={() => void patchScript({ motion_prompt: "" })}
+                        >
+                          Revenir au prompt d'animation généré
+                        </button>
+                      </div>
+                    </details>
                     <div className="actions">
-                      <button
-                        className="small"
-                        disabled={busy}
-                        onClick={() =>
-                          void task(`Réécrire l'animation (scène ${number})`, (confirmed) =>
-                            api<JobView>(`${base}/scenes/${i}/motion`, json("POST", { hint: null, confirmed })),
-                          )
-                        }
-                      >
-                        Réécrire l'animation
-                      </button>
                       <button
                         className="small"
                         disabled={busy || (!!model && !model.key_set)}
@@ -1115,7 +1141,7 @@ function ScenePanel({
             "image",
             "Image",
             <>
-            <ImagePlan base={base} scene={scene} busy={busy} version={version} onSave={patchScript} />
+            <ImagePlan base={base} scene={scene} busy={busy} version={version} cast={cast} onSave={patchScript} />
             <ImageDrop
               url={`${base}/images/scene/${i}`}
               disabled={busy}

@@ -2,14 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
 import { formatUsd, sceneNumber } from "../format";
 
-export const CAMERAS: Record<string, string> = {
-  static: "plan fixe",
-  slow_push_in: "lente avancée",
-  slow_pull_out: "lent recul",
-  slow_pan: "lent panoramique",
-  crash_zoom: "zoom brusque (révélation)",
-};
-
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
 function useLiveCheck(run: string, patch: ScriptPatch | null) {
   const [check, setCheck] = useState<ScriptCheck | null>(null);
@@ -77,17 +69,6 @@ interface EditorProps<T> {
   beforeSave?: () => Promise<boolean>;
 }
 
-/** The prompt field of a scene patch: nothing when unchanged, "" to give back the generated prompt. */
-function promptChange(
-  draft: string,
-  start: string,
-  generated: string | null | undefined,
-  field: "image_prompt" | "motion_prompt",
-): Partial<Record<"image_prompt" | "motion_prompt", string>> {
-  if (draft === start) return {};
-  return { [field]: draft === (generated ?? "") ? "" : draft };
-}
-
 /** The text the voice reads: audio tags such as [sighs] are directions, not spoken. */
 export function spokenText(text: string): string {
   return text.replace(/\s*\[[^\]]*\]/g, "").trim();
@@ -98,27 +79,11 @@ export function spokenWords(text: string): string[] {
   return spokenText(text).split(/\s+/).filter(Boolean);
 }
 
-/** What the editor starts from for a prompt: the one the user wrote, else the generated one. */
-function startOf(stored: string | null | undefined, generated: string | null | undefined): string {
-  return stored ?? generated ?? "";
-}
-
 /** The fields of one scene the editor changes. */
 interface SceneDraft {
   text: string;
   /** Mot clé de la scène (facultatif). */
   emphasis: string;
-  /** Image de départ : ce que l'on voit à la première image. */
-  frame: string;
-  /** Animation : ce qui se passe pendant la scène. */
-  shotMotion: string;
-  camera: string;
-  light: string;
-  characters: string[];
-  /** Prompt complet de l'image clé (replié dans l'éditeur). */
-  imagePrompt: string;
-  /** Prompt complet de l'animation (replié dans l'éditeur). */
-  motionPrompt: string;
 }
 
 const PALETTE_LABELS: Record<string, string> = {
@@ -148,39 +113,21 @@ function draftOf(scene: SceneView): SceneDraft {
   return {
     text: scene.text,
     emphasis: scene.emphasis ?? "",
-    frame: scene.shot?.frame ?? "",
-    shotMotion: scene.shot?.motion ?? "",
-    camera: scene.shot?.camera ?? "static",
-    light: scene.shot?.light ?? "",
-    characters: scene.shot?.characters ?? [],
-    imagePrompt: startOf(scene.image_prompt, scene.image_prompt_default),
-    motionPrompt: startOf(scene.motion_prompt, scene.motion_prompt_default),
   };
 }
 
 /**
  * Every text of a run in one view, saved with one click: title, publication, mood, and each scene's
- * text, shot and prompts. The scenes stay in place: nothing is added, removed or reordered.
+ * text and key word. What is seen and what moves is edited in « Scènes » (#291). The scenes stay in place: nothing is added, removed or reordered.
  */
 export function TextsEditor({
   run,
   value,
-  castIds = [],
-  clipPrice,
-  onRewrite,
-  proposal,
   onSaved,
   onCancel,
   disabled,
   beforeSave,
-}: EditorProps<TextsValue> & {
-  /** Price of the animation model per second, as shown ("0,0800 $/s"); empty when unknown. */
-  clipPrice?: string;
-  /** Asks Claude for a new animation of one scene (scene index, free hint). The result comes back as ``proposal``. */
-  onRewrite?: (scene: number, hint: string) => void;
-  /** The animation Claude proposed for a scene: put in the draft, saved only with « Enregistrer les textes ». */
-  proposal?: { scene: number; motion: string; seq: number } | null;
-}) {
+}: EditorProps<TextsValue>) {
   const [title, setTitle] = useState(value.title);
   const [description, setDescription] = useState(value.description);
   const [hashtags, setHashtags] = useState(value.hashtags.join(" "));
@@ -190,21 +137,9 @@ export function TextsEditor({
   const [scenes, setScenes] = useState<SceneDraft[]>(() => value.scenes.map(draftOf));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [hints, setHints] = useState<Record<number, string>>({});
 
   const change = (i: number, changes: Partial<SceneDraft>) =>
     setScenes((list) => list.map((draft, j) => (j === i ? { ...draft, ...changes } : draft)));
-
-  // A new proposal (its seq) is put in the draft once, during render: the draft stays free to change afterwards.
-  const [appliedSeq, setAppliedSeq] = useState<number | null>(null);
-  if (proposal && proposal.seq !== appliedSeq) {
-    setAppliedSeq(proposal.seq);
-    const at = value.scenes.findIndex((scene) => scene.index === proposal.scene);
-    if (at >= 0) {
-      setScenes((list) => list.map((draft, j) => (j === at ? { ...draft, shotMotion: proposal.motion } : draft)));
-      setNotice(`Proposition de Claude pour la scène ${proposal.scene + 1} : relisez-la, puis enregistrez les textes.`);
-    }
-  }
 
   const patch: ScriptPatch = {
     title,
@@ -216,23 +151,11 @@ export function TextsEditor({
     emotion: emotion !== (value.emotion || "") ? emotion : undefined,
     scenes: value.scenes.map((scene, i) => {
       const draft = scenes[i];
-      // A prompt is sent only when it changed; a prompt equal to the generated one gives the generated one back.
       return {
         index: scene.index,
         text: draft.text,
         // Only a changed key word is sent ("" removes it).
         ...(draft.emphasis.trim() !== (scene.emphasis ?? "") ? { emphasis: draft.emphasis.trim() } : {}),
-        shot: scene.shot
-          ? {
-              frame: draft.frame,
-              motion: draft.shotMotion,
-              camera: draft.camera as never,
-              light: draft.light,
-              characters: draft.characters,
-            }
-          : null,
-        ...promptChange(draft.imagePrompt, startOf(scene.image_prompt, scene.image_prompt_default), scene.image_prompt_default, "image_prompt"),
-        ...promptChange(draft.motionPrompt, startOf(scene.motion_prompt, scene.motion_prompt_default), scene.motion_prompt_default, "motion_prompt"),
       };
     }),
     cast: [],
@@ -322,128 +245,17 @@ export function TextsEditor({
               Mot clé (facultatif, 3 mots au plus, tel qu'écrit dans le texte)
               <input value={draft.emphasis} onChange={(e) => change(i, { emphasis: e.target.value })} />
             </label>
-            <p className="small muted">
-              Il s'affiche d'une autre couleur dans les sous-titres, avec un bref zoom et un son d'impact.
-            </p>
             <p className="small">
               <button className="small" disabled={disabled} onClick={() => restoreText(i)}>
                 Revenir au texte d'origine
-              </button>
-            </p>
-            <fieldset className="shot-block">
-              <legend>1. Image de départ</legend>
-              {scene.shot ? (
-                <>
-                  <label>
-                    Ce que l'on voit à la première image (en anglais)
-                    <textarea value={draft.frame} onChange={(e) => change(i, { frame: e.target.value })} rows={2} />
-                  </label>
-                  <div className="row">
-                    <label>
-                      Caméra
-                      <select value={draft.camera} onChange={(e) => change(i, { camera: e.target.value })}>
-                        {Object.entries(CAMERAS).map(([k, label]) => (
-                          <option key={k} value={k}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Lumière
-                      <input value={draft.light} onChange={(e) => change(i, { light: e.target.value })} />
-                    </label>
-                  </div>
-                  <fieldset className="row">
-                    <legend>Personnages présents</legend>
-                    {castIds.map((id) => (
-                      <label key={id}>
-                        <input
-                          type="checkbox"
-                          checked={draft.characters.includes(id)}
-                          onChange={() =>
-                            change(i, {
-                              characters: draft.characters.includes(id)
-                                ? draft.characters.filter((x) => x !== id)
-                                : [...draft.characters, id],
-                            })
-                          }
-                        />{" "}
-                        {id}
-                      </label>
-                    ))}
-                  </fieldset>
-                </>
-              ) : null}
-              <p className="small muted">
-                Modifier l'image redessine l'image clé (payant) et refait son clip à l'animation.
-              </p>
-              <details>
-                <summary className="small">Prompt complet de l'image</summary>
-                <label>
-                  Prompt de l'image clé (en anglais)
-                  <textarea value={draft.imagePrompt} onChange={(e) => change(i, { imagePrompt: e.target.value })} rows={4} />
-                </label>
-              </details>
-            </fieldset>
-
-            <fieldset className="shot-block">
-              <legend>2. Animation</legend>
-              <label>
-                Ce qui se passe pendant la scène, de l'image de départ à la pose finale (en anglais)
-                <textarea value={draft.shotMotion} onChange={(e) => change(i, { shotMotion: e.target.value })} rows={3} />
-              </label>
-              {draft.shotMotion.trim() ? null : (
-                <p className="small">Pas de mouvement écrit : le clip garde l'ancien prompt à petits mouvements.</p>
-              )}
-              <p className="small muted">
-                Modifier l'animation ne refait que le clip{clipPrice ? ` (${clipPrice}, à l'animation)` : " (payant, à l'animation)"} ;
-                l'image reste.
-              </p>
-              {onRewrite ? (
-                <div className="rewrite">
-                  <label className="small">
-                    Consigne pour Claude (facultatif, 300 caractères au plus)
-                    <input
-                      type="text"
-                      maxLength={300}
-                      value={hints[i] ?? ""}
-                      onChange={(e) => setHints((list) => ({ ...list, [i]: e.target.value }))}
-                    />
-                  </label>
-                  <button className="small" disabled={disabled} onClick={() => onRewrite(scene.index, hints[i] ?? "")}>
-                    Réécrire l'animation avec Claude
-                  </button>
-                  <p className="small muted">
-                    La proposition remplace le texte de l'animation ici ; rien n'est enregistré avant « Enregistrer les textes ».
-                  </p>
-                </div>
-              ) : null}
-              <details>
-                <summary className="small">Prompt complet de l'animation</summary>
-                <label>
-                  Prompt du mouvement du clip (en anglais)
-                  <textarea value={draft.motionPrompt} onChange={(e) => change(i, { motionPrompt: e.target.value })} rows={3} />
-                </label>
-              </details>
-            </fieldset>
-            <p className="small">
-              <button
-                className="small"
-                disabled={disabled}
-                onClick={() =>
-                  change(i, { imagePrompt: scene.image_prompt_default ?? "", motionPrompt: scene.motion_prompt_default ?? "" })
-                }
-              >
-                Revenir aux prompts générés
               </button>
             </p>
           </fieldset>
         );
       })}
       <p className="small muted">
-        Les personnages du plan restent envoyés comme références. Modifier l'image redessine l'image clé et son clip ;
-        modifier l'animation ne refait que le clip. Une modification du texte lu refait toute la voix.
+        Une modification du texte lu refait toute la voix. L'image de départ et l'animation de chaque scène se modifient à
+        l'étape « Scènes ».
       </p>
       <CheckResult check={check} />
       {notice ? <p className="small muted">{notice}</p> : null}

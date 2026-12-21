@@ -342,6 +342,29 @@ describe("Bande de vignettes (#233)", () => {
     await waitFor(() => expect(calls.find((c) => c.path === "/api/clipboard")?.body).toEqual({ text: "STYLE COMMUN. Film frame: un roi." }));
   });
 
+  it("edits the shot of a scene, and its animation only in clip mode (#291)", async () => {
+    current = three();
+    current.cast = [{ id: "roi", name: "Le roi" }] as never;
+    fake();
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Le roi" }));
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith("/script"))?.body).toEqual({ scenes: [{ index: 1, shot: { characters: ["roi"] } }] }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Animation de la scène 2" }), "He bows.");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer l'animation" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path.endsWith("/script")).at(-1)?.body).toEqual({ scenes: [{ index: 1, shot: { motion: "He bows." } }] }),
+    );
+  });
+
+  it("has no animation fields for a scene that is not an AI clip (#291)", async () => {
+    current = three();
+    current.scenes = (current.scenes ?? []).map((s) => ({ ...s, animation_shown: false }));
+    fake();
+    show();
+    expect(await screen.findByRole("textbox", { name: "Description de l'image de la scène 2" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Animation de la scène 2" })).toBeNull();
+  });
+
   it("says « Enregistré » after a keyword is saved", async () => {
     current = three();
     fake();

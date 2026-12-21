@@ -350,3 +350,21 @@ def test_the_prompt_of_a_scene_is_the_one_the_engine_sends(client: tuple[TestCli
     assert answer["prompt"] == keyframe_prompt(style, script, script.scenes[0])
     assert answer["common"] == common_prompt(style, script)
     assert http.get(f"/api/runs/{run.name}/scenes/99/prompt").status_code == 422
+
+
+def test_a_shot_edited_from_the_scenes_changes_only_that_shot(client: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, tmp_path = client
+    workdir = tmp_path / "work"
+    run = make_run(workdir / "output", "20261201_100000_roi")
+    example = Path(__file__).parent.parent / "examples" / "script_example.json"
+    (run / rs.SCRIPT).write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    assert http.put("/api/app/workdir", json={"path": str(workdir)}).status_code == 200
+    before = json.loads(example.read_text(encoding="utf-8"))
+
+    patch = {"scenes": [{"index": 0, "shot": {"motion": "He bows."}}]}
+    assert http.put(f"/api/runs/{run.name}/script", json=patch).status_code == 200
+
+    after = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    assert after["scenes"][0]["shot"] == before["scenes"][0]["shot"] | {"motion": "He bows."}
+    assert after["scenes"][1:] == before["scenes"][1:]
+    assert (run / "script.original.json").exists()
