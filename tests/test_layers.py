@@ -17,7 +17,7 @@ from video_pipeline.layers import analysis, checks, marks
 from video_pipeline.layers import prompts as layer_prompts
 from video_pipeline.layers.compose import CANVAS, compose_still
 from video_pipeline.layers.generator import LAYERS_DIR, LayerGenerator, load_marks
-from video_pipeline.layers.models import CONFIDENCE_THRESHOLD, Mark, Marks
+from video_pipeline.layers.models import Mark, Marks
 from video_pipeline.visuals import KeyframeGenerator
 from video_pipeline.visuals.images import sha256
 from video_pipeline.visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
@@ -50,15 +50,15 @@ def _scene(text: str, trigger: str, characters: list[str], decor_id: str, **stag
 
 
 def make_script() -> dict[str, Any]:
-    """Seven scenes sharing three decors: 11 drawings, under 2 per scene on average (no gesture since #279)."""
+    """Seven scenes sharing three decors: 6 drawings (3 decors, 2 profiles, 1 standing)."""
     script = json.loads(json.dumps(EXAMPLE))
     script["scenes"] = [
-        _scene("Edward fixe la plume.", "plume", ["edward"], "study", framing="close_up"),  # closeup
+        _scene("Edward fixe la plume.", "plume", ["edward"], "study", framing="close_up"),  # presence
         _scene("La place est vide.", "place", [], "square", subject="scenery", action="none", framing="wide"),
         _scene("Wallis arrive enfin.", "arrive", ["wallis"], "study", action="arrives"),  # entrance
-        _scene("Baldwin traverse la place.", "traverse", ["baldwin"], "square", action="moves"),  # crossing
-        _scene("Edward se tait.", "tait", ["edward"], "desk", framing="close_up"),  # closeup
-        _scene("La foule explose.", "explose", ["elizabeth"], "square", subject="group", action="cheers"),  # crowd
+        _scene("Baldwin traverse la place.", "traverse", ["baldwin"], "square", action="moves"),  # entrance
+        _scene("Edward se tait.", "tait", ["edward"], "desk", framing="close_up"),  # presence
+        _scene("La foule explose.", "explose", ["elizabeth"], "square", subject="group", action="cheers"),  # living set
         _scene("Edward attend.", "attend", ["edward"], "study"),  # presence
     ]
     return script
@@ -80,14 +80,6 @@ class FakeGemini:
 
     @staticmethod
     def kind(prompt: str) -> str:
-        if "both eyes are closed" in prompt:
-            return "face_closed"
-        if "Strict side profile, full body, caught mid-stride" in prompt:
-            return "walker"
-        if "from the chest up" in prompt:
-            return "face"
-        if "of a crowd" in prompt:
-            return "crowd"
         if "just arriving" in prompt:
             return "profile"
         if "standing" in prompt:
@@ -105,18 +97,10 @@ class FakeGemini:
             raise RuntimeError("le service ne répond pas")
         tries = sum(1 for k, _, _ in self.calls if k == kind)
         ruined = tries <= self.bad.get(kind, 0)
-        pictures = {
-            "walker": d.walker,
-            "face": lambda: d.face(True),
-            "face_closed": lambda: d.face(False),
-            "decor": d.decor,
-            "crowd": d.crowd_row,
-            "profile": d.standing,
-            "standing": d.standing,
-        }
+        pictures = {"decor": d.decor, "profile": d.standing, "standing": d.standing}
         img = d.decor(3) if ruined and kind != "decor" else pictures[kind]()
         if ruined and kind == "decor":
-            img = d.walker()  # a decor that kept its green background
+            img = d.standing()  # a decor that kept its green background
         analysis.save_png(target, img)
         costs.record("gemini", PRICE, model=self.model, quantity={"images": 1.0}, settings=self.settings)
         return target
@@ -152,8 +136,8 @@ def test_the_plan_counts_the_drawings_and_stays_under_three_per_scene(run: tuple
     _, visuals = run
     gen, ai = make()
     plan = gen.plan(make_script(), visuals)
-    assert len(plan.new) == 11 and plan.reused == [] and plan.scenes == list(range(7))
-    assert plan.per_scene == pytest.approx(11 / 7) and plan.per_scene <= 3
+    assert len(plan.new) == 6 and plan.reused == [] and plan.scenes == list(range(7))
+    assert plan.per_scene == pytest.approx(6 / 7) and plan.per_scene <= 3
     assert plan.extra == 0, "one call per drawing since #275: the cost is exact"
     assert "de plus" not in plan.label()
     assert ai.calls == [], "a plan never draws"
@@ -177,13 +161,8 @@ def test_each_recipe_asks_for_the_drawings_of_the_table(run: tuple[Path, Path]) 
         for i in s.scenes:
             by_scene[i].append(s.kind)
     by_scene = {i: sorted(kinds) for i, kinds in by_scene.items()}
-    assert by_scene[0] == sorted(["face", "face_closed", "decor"])
-    assert by_scene[1] == ["decor"]
-    assert by_scene[2] == sorted(["profile", "decor"])
-    assert by_scene[3] == sorted(["walker", "decor"])
-    assert by_scene[4] == sorted(["face", "face_closed", "decor"])
-    assert by_scene[5] == sorted(["crowd", "crowd", "standing", "decor"])
-    assert by_scene[6] == sorted(["standing", "decor"])
+    presence, entrance = ["decor", "standing"], ["decor", "profile"]
+    assert [by_scene[i] for i in range(7)] == [presence, ["decor"], entrance, entrance, presence, ["decor"], presence]
 
 
 # --------------------------------------------------------------------------- generation, cost, reuse
@@ -195,32 +174,18 @@ def test_everything_is_drawn_once_paid_once_and_nothing_is_paid_again_on_a_rerun
     gen, ai = make()
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert len(report.drawn) == 11 and not report.refused and not report.failed
-    assert len(ai.calls) == 11
+    assert len(report.drawn) == 6 and not report.refused and not report.failed
+    assert len(ai.calls) == 6
     entries = journal(run_dir)
-    assert len(entries) == 11 and sum(e.usd for e in entries) == pytest.approx(11 * PRICE)
+    assert len(entries) == 6 and sum(e.usd for e in entries) == pytest.approx(6 * PRICE)
     assert {e.step for e in entries} == {"visuals"}
     # a decor shared by three scenes is attributed to the first of them
     again, ai2 = make()
     with costs.context(run_dir, "visuals"):
         report2 = again.generate(make_script(), visuals)
-    assert ai2.calls == [] and len(report2.reused) == 11 and report2.drawn == []
-    assert len(journal(run_dir)) == 11
+    assert ai2.calls == [] and len(report2.reused) == 6 and report2.drawn == []
+    assert len(journal(run_dir)) == 6
     assert again.plan(make_script(), visuals).new == []
-
-
-@pytest.mark.slow
-def test_pairs_take_the_first_drawing_as_reference_and_ask_for_one_single_change(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    gen, ai = make()
-    gen.generate(make_script(), visuals)
-    layers = visuals / LAYERS_DIR
-    closed = next(c for c in ai.calls if c[0] == "face_closed")
-    assert layers / "face_edward.png" in closed[2] and closed[1].startswith(
-        "Redraw this exact image with one single change"
-    )
-    assert "Same position, same size, same outlines, same colours, same background." in closed[1]
-    assert (visuals / "cast" / "edward.png") in next(c for c in ai.calls if c[0] == "face")[2]
 
 
 @pytest.mark.slow
@@ -233,10 +198,10 @@ def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run
     assert str(visuals) not in raw and "/home" not in raw
     index = gen.load_index(visuals)
     assert all("/" not in e.file and (layers / e.file).exists() for e in index.layers.values())
-    walker = index.layers["walker:baldwin"]
-    found = load_marks(layers, walker)
-    assert found is not None and found.points["hip"].x < 1 and (layers / "walker_baldwin.marks.json").exists()
-    assert load_marks(layers, index.layers["face:edward"]) is not None
+    profile = index.layers["profile:baldwin:arrives"]
+    found = load_marks(layers, profile)
+    assert found is not None and found.points["ground"].y < 1
+    assert (layers / "profile_baldwin_arrives.marks.json").exists()
     assert load_marks(layers, index.layers["decor:study"]) is None
     assert not list(layers.glob("*.try*.png")), "no temporary drawing is left"
 
@@ -257,7 +222,7 @@ def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Pat
     entry = index.scenes["3"]
     assert KeyframeGenerator._keep(visuals, index.scenes, "3", "scene_03", "another-key", forced=False) is True
     assert entry.kind == COMPOSED
-    assert len(journal(run_dir)) == 11, "composing costs nothing"
+    assert len(journal(run_dir)) == 6, "composing costs nothing"
     # a second run composes nothing again
     again, _ = make()
     assert again.generate(make_script(), visuals).composed == []
@@ -375,70 +340,35 @@ def test_a_refused_drawing_is_asked_once_kept_in_place_and_listed(run: tuple[Pat
     gen, ai = make(bad={"standing": 1})
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)  # does not raise: a refusal is not a failure
-    assert len(ai.calls) == 11, "one call per drawing, never a second try"
-    assert list(report.refused) == ["standing:elizabeth"] and not report.failed
-    assert len(journal(run_dir)) == 11 and sum(e.usd for e in journal(run_dir)) == pytest.approx(11 * PRICE)
-    entry = gen.load_index(visuals).layers["standing:elizabeth"]
+    assert len(ai.calls) == 6, "one call per drawing, never a second try"
+    assert list(report.refused) == ["standing:edward"] and not report.failed
+    assert len(journal(run_dir)) == 6 and sum(e.usd for e in journal(run_dir)) == pytest.approx(6 * PRICE)
+    entry = gen.load_index(visuals).layers["standing:edward"]
     assert entry.refused and (visuals / LAYERS_DIR / entry.file).exists(), "the drawing is in place"
     assert not (visuals / LAYERS_DIR / "_refusés").exists(), "nothing is set aside any more"
-    assert [f["id"] for f in report.flagged] == ["standing:elizabeth"]
-    assert report.flagged[0]["scenes"] == [6] and report.flagged[0]["reasons"]
+    assert [f["id"] for f in report.flagged] == ["standing:edward"]
+    assert report.flagged[0]["scenes"] == [1, 5, 7] and report.flagged[0]["reasons"]
 
 
 @pytest.mark.slow
 def test_a_refused_drawing_is_neither_drawn_nor_paid_again_by_a_rerun(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
-    gen, ai = make(bad={"walker": 9})
+    gen, ai = make(bad={"standing": 9})
     with costs.context(run_dir, "visuals"):
         gen.generate(make_script(), visuals)
-    assert ai.kinds().count("walker") == 1
-    entry = gen.load_index(visuals).layers["walker:baldwin"]
+    assert ai.kinds().count("standing") == 1
+    entry = gen.load_index(visuals).layers["standing:edward"]
     assert entry.refused and "fond vert" in " ".join(entry.refusals)
     paid = len(journal(run_dir))
-    again, ai2 = make(bad={"walker": 9})
+    again, ai2 = make(bad={"standing": 9})
     with costs.context(run_dir, "visuals"):
         again.generate(make_script(), visuals)
-    assert "walker" not in ai2.kinds() and len(journal(run_dir)) == paid
-    assert again.plan(make_script(), visuals).waiting == []
+    assert "standing" not in ai2.kinds() and len(journal(run_dir)) == paid
     # a redraw on purpose is one new paid call
-    third, ai3 = make(bad={"walker": 9})
+    third, ai3 = make(bad={"standing": 9})
     with costs.context(run_dir, "visuals"):
-        third.generate(make_script(), visuals, redraw={"walker:baldwin"})
-    assert ai3.kinds().count("walker") == 1
-
-
-@pytest.mark.slow
-def test_a_refused_first_drawing_of_a_pair_does_not_hold_back_the_second(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    gen, ai = make(bad={"face": 9})
-    report = gen.generate(make_script(), visuals)
-    assert "face_closed" in ai.kinds()
-    assert "face:edward" in report.refused and not report.waiting
-    assert (visuals / "scene_00.png").exists(), "a scene with a drawing to check is composed all the same"
-
-
-@pytest.mark.slow
-def test_a_walker_that_cannot_be_separated_becomes_a_paper_cutout_without_a_second_try(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    gen, ai = make()
-    ai.generate  # noqa: B018 - the fake is replaced below by one that draws a long dress
-    original = d.walker
-
-    class Dress(FakeGemini):
-        def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
-            if self.kind(prompt) == "walker":
-                self.calls.append(("walker", prompt, []))
-                analysis.save_png(target, d.walker(dress=True))
-                return target
-            return super().generate(prompt, target, references)
-
-    settings = Settings()
-    ai2 = Dress(settings)
-    report = LayerGenerator(settings, ai=ai2).generate(make_script(), visuals)  # type: ignore[arg-type]
-    assert ai2.kinds().count("walker") == 1 and not report.refused
-    found = load_marks(visuals / LAYERS_DIR, gen.load_index(visuals).layers["walker:baldwin"])
-    assert found is not None and found.flags["paper_cutout"] is True and found.confidence == 0.0
-    assert original is d.walker
+        third.generate(make_script(), visuals, redraw={"standing:edward"})
+    assert ai3.kinds().count("standing") == 1
 
 
 # --------------------------------------------------------------------------- drawings dropped by hand
@@ -448,38 +378,23 @@ def test_a_walker_that_cannot_be_separated_becomes_a_paper_cutout_without_a_seco
 def test_a_drawing_dropped_by_the_user_wins_and_its_marks_are_computed(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     layers = visuals / LAYERS_DIR
-    analysis.save_png(layers / "walker_baldwin.png", d.walker(shift=20))
+    name = "profile_baldwin_arrives.png"
+    analysis.save_png(layers / name, d.standing(120))
     gen, ai = make()
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert "walker" not in ai.kinds() and "walker:baldwin" in report.manual
-    entry = gen.load_index(visuals).layers["walker:baldwin"]
+    assert ai.kinds().count("profile") == 1 and "profile:baldwin:arrives" in report.manual
+    entry = gen.load_index(visuals).layers["profile:baldwin:arrives"]
     assert entry.origin == "manual"
     found = load_marks(layers, entry)
-    assert found is not None and found.points["crotch"].x == pytest.approx((300 + 20) / d.W, abs=0.03)
+    assert found is not None
     # an image replaced after the first run is also kept and its marks recomputed
-    analysis.save_png(layers / "walker_baldwin.png", d.walker(shift=-30))
+    analysis.save_png(layers / name, d.standing(200))
     again, ai2 = make()
     again.generate(make_script(), visuals)
-    assert "walker" not in ai2.kinds()
-    moved = load_marks(layers, again.load_index(visuals).layers["walker:baldwin"])
-    assert moved is not None and moved.points["crotch"].x < found.points["crotch"].x
-
-
-@pytest.mark.slow
-def test_a_drawing_dropped_in_the_middle_of_a_pair_is_the_reference_of_the_second(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    layers = visuals / LAYERS_DIR
-    analysis.save_png(layers / "face_edward.png", d.face(True))
-    gen, ai = make()
-    gen.generate(make_script(), visuals)
-    assert "face" not in ai.kinds()
-    closed = next(c for c in ai.calls if c[0] == "face_closed")
-    assert layers / "face_edward.png" in closed[2]
-    # the user replaces the first drawing: the second is drawn again from the new one (paid, announced by the plan)
-    analysis.save_png(layers / "face_edward.png", d.face(True, shift=4))
-    again, _ = make()
-    assert "face:edward:closed" in again.plan(make_script(), visuals).new
+    assert ai2.calls == []
+    wider = load_marks(layers, again.load_index(visuals).layers["profile:baldwin:arrives"])
+    assert wider is not None and wider.values["width"] > found.values["width"]
 
 
 def test_old_runs_are_left_alone(run: tuple[Path, Path]) -> None:
@@ -503,7 +418,7 @@ def test_a_scene_that_needs_a_character_and_has_none_cannot_be_played_and_the_ot
     gen, _ = make()
     report = gen.generate(script, visuals)
     assert list(report.unplayable) == [3] and "personnage" in report.unplayable[3]
-    assert "walker:baldwin" not in gen.load_index(visuals).layers and len(report.drawn) == 10
+    assert "profile:baldwin:arrives" not in gen.load_index(visuals).layers and len(report.drawn) == 5
 
 
 @pytest.mark.slow
@@ -524,10 +439,8 @@ def refusal_codes(kind: Any, img: Any) -> list[str]:
 
 
 def test_good_drawings_are_accepted() -> None:
-    assert refusal_codes("walker", d.walker()) == []
     assert refusal_codes("standing", d.standing()) == []
-    assert refusal_codes("face", d.face()) == []
-    assert refusal_codes("crowd", d.crowd_row()) == []
+    assert refusal_codes("profile", d.standing()) == []
     assert refusal_codes("decor", d.decor()) == []
 
 
@@ -548,7 +461,6 @@ def test_two_separate_elements_are_refused() -> None:
     img = d.standing()
     img[300:600, 20:120] = d.CLOTH
     assert "elements" in refusal_codes("standing", img)
-    assert "elements" not in refusal_codes("crowd", img), "a crowd is made of several people"
 
 
 def test_a_drawing_cut_by_the_edge_is_refused_except_where_it_may_be() -> None:
@@ -556,91 +468,18 @@ def test_a_drawing_cut_by_the_edge_is_refused_except_where_it_may_be() -> None:
     cut[:, :60] = d.CLOTH
     refusals = checks.check_layer("standing", cut)
     assert any(r.code == "bord" and "gauche" in r.french for r in refusals)
-    assert refusal_codes("face", d.face()) == [], "the bottom of a bust may touch the edge"
-
-
-def test_a_walker_without_empty_space_between_the_legs_is_a_paper_cutout() -> None:
-    refusals = checks.check_layer("walker", d.walker(dress=True))
-    assert [(r.code, r.soft) for r in refusals] == [("jambes", True)]
-    assert "papier découpé" in refusals[0].french
-
-
-def test_a_walker_wider_than_tall_is_a_paper_cutout() -> None:
-    img = d.green()
-    d.cv2.rectangle(img, (40, 400), (500, 700), d.CLOTH, -1)
-    refusals = checks.check_layer("walker", img)
-    assert [(r.code, r.soft) for r in refusals] == [("aspect", True)]
 
 
 def test_a_decor_that_kept_a_green_background_is_refused() -> None:
-    assert [r.code for r in checks.check_layer("decor", d.walker())] == ["fond"]
-
-
-def test_a_pair_with_the_wrong_change_is_refused_with_the_reason() -> None:
-    eyes = ("face_closed", d.face(True))
-    assert [r.code for r in checks.check_pair(eyes[0], eyes[1], d.face(False))] == []
-    assert [r.code for r in checks.check_pair("face_closed", d.face(True), d.face(True))] == ["identique"]
-    assert [r.code for r in checks.check_pair("face_closed", d.face(True), d.standing())] == ["trop"]
-    assert [r.code for r in checks.check_pair("face_closed", d.face(True), d.face(True)[:-10])] == ["taille"]
-    moved = d.face(False)
-    moved[200:224, 40:64] = (0, 0, 200)  # another change, far from the eyes, small
-    refusals = checks.check_pair("face_closed", d.face(True), moved)
-    assert "reste" in [r.code for r in refusals]
-    assert "same position" in refusals[0].english.lower()
+    assert [r.code for r in checks.check_layer("decor", d.standing())] == ["fond"]
 
 
 # --------------------------------------------------------------------------- marks
 
 
-def test_the_walker_marks_follow_the_proportions_of_the_prototype() -> None:
-    layer = checks.matte_of(d.walker())
-    found = marks.walker_marks(layer)
-    height = d.WALKER_GROUND - d.WALKER_TOP
-    crotch = found.points["crotch"]
-    assert crotch.y * d.H == pytest.approx(d.WALKER_CROTCH_Y, abs=20)
-    hip = found.points["hip"]
-    expected_hip = (crotch.y * d.H - 0.149 * height + d.WALKER_GROUND - 0.434 * height) / 2
-    assert hip.y * d.H == pytest.approx(expected_hip, abs=2)
-    ankle = found.points["ankle"]
-    assert ankle.y * d.H == pytest.approx(d.WALKER_GROUND - 0.098 * height, abs=2)
-    knee = found.points["knee"]
-    assert knee.y * d.H == pytest.approx(hip.y * d.H + 0.36 * (d.WALKER_GROUND - hip.y * d.H), abs=2)
-    assert hip.y < knee.y < ankle.y
-    leg = found.values["leg"]
-    assert 0.74 * leg <= found.values["step"] <= 0.91 * leg
-    assert found.flags == {"paper_cutout": False, "accessory": False, "free_hands": False} or not found.flags.get(
-        "paper_cutout"
-    )
-    assert found.confidence >= CONFIDENCE_THRESHOLD
-
-
 def test_the_marks_are_the_same_every_time() -> None:
-    layer = checks.matte_of(d.walker())
-    assert marks.walker_marks(layer).model_dump() == marks.walker_marks(layer).model_dump()
-    a, b = d.face(True), d.face(False)
-    assert marks.face_marks(a, b).model_dump() == marks.face_marks(a, b).model_dump()
-
-
-def test_a_walker_that_cannot_be_separated_has_no_leg_marks_and_no_confidence() -> None:
-    found = marks.walker_marks(checks.matte_of(d.walker(dress=True)))
-    assert found.flags["paper_cutout"] is True and found.confidence == 0.0
-    assert "crotch" not in found.points and "ground" in found.points
-
-
-def test_the_eyes_and_the_neck_come_from_the_pair() -> None:
-    found = marks.face_marks(d.face(True), d.face(False))
-    left, right = found.points["eye_left"], found.points["eye_right"]
-    assert left.x * d.W == pytest.approx(200, abs=6) and right.x * d.W == pytest.approx(340, abs=6)
-    assert left.y * d.H == pytest.approx(640, abs=6)
-    distance = (right.x - left.x) * d.W
-    neck = found.points["neck"]
-    assert neck.y * d.H == pytest.approx(640 + 2 * distance, abs=8) and neck.x * d.W == pytest.approx(270, abs=6)
-    assert found.confidence > CONFIDENCE_THRESHOLD
-
-
-def test_eyes_that_cannot_be_found_ask_for_a_click() -> None:
-    found = marks.face_marks(d.face(True), d.face(True))
-    assert found.confidence == 0.0 and found.flags["eyes"] is False
+    layer = checks.matte_of(d.standing())
+    assert marks.standing_marks(layer).model_dump() == marks.standing_marks(layer).model_dump()
 
 
 def test_the_ears_of_an_animal_give_the_head_and_the_neck() -> None:
@@ -682,20 +521,19 @@ def test_a_click_survives_a_new_calculation_in_the_run(run: tuple[Path, Path]) -
     gen, _ = make()
     gen.generate(make_script(), visuals)
     layers = visuals / LAYERS_DIR
-    entry = gen.load_index(visuals).layers["face:edward"]
+    entry = gen.load_index(visuals).layers["standing:edward"]
     stored = load_marks(layers, entry)
     assert stored is not None
-    stored.points["eye_left"] = Mark(x=0.11, y=0.22, confidence=1.0, source="click")
-    (layers / "face_edward.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
+    stored.points["ground"] = Mark(x=0.11, y=0.22, confidence=1.0, source="click")
+    (layers / "standing_edward.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
     entry.marks_key = None  # force the calculation again
-    gen.save_index(
-        visuals,
-        gen.load_index(visuals).model_copy(update={"layers": {**gen.load_index(visuals).layers, "face:edward": entry}}),
-    )
+    index = gen.load_index(visuals)
+    index.layers["standing:edward"] = entry
+    gen.save_index(visuals, index)
     again, _ = make()
     again.generate(make_script(), visuals)
-    kept = load_marks(layers, again.load_index(visuals).layers["face:edward"])
-    assert kept is not None and kept.points["eye_left"].x == 0.11 and kept.points["eye_left"].source == "click"
+    kept = load_marks(layers, again.load_index(visuals).layers["standing:edward"])
+    assert kept is not None and kept.points["ground"].x == 0.11 and kept.points["ground"].source == "click"
 
 
 # --------------------------------------------------------------------------- prompts and still image
@@ -705,35 +543,21 @@ def test_the_prompts_carry_the_fixed_texts_of_the_project() -> None:
     from video_pipeline.script_models import Script
 
     script = Script.model_validate(EXAMPLE)
-    walker = layer_prompts.walker("STYLE", script, script.cast[0])
-    assert walker.endswith(layer_prompts.GREEN_RULE) and layer_prompts.WALKER_RULE in walker
+    standing = layer_prompts.standing("STYLE", script, script.cast[0])
+    assert standing.endswith(layer_prompts.GREEN_RULE)
     assert (
         "#00FF00" in layer_prompts.GREEN_RULE and "Nothing in the drawn elements is green" in layer_prompts.GREEN_RULE
     )
-    carrying = layer_prompts.walker("STYLE", script, script.cast[0], carrying="a walking cane")
-    assert "carries a walking cane" in carrying and "both hands are open" not in carrying
-    child = layer_prompts.walker("STYLE", script, script.cast[3])
-    assert "drawn smaller" not in layer_prompts.walker("STYLE", script, script.cast[0])
-    assert child
     assert "No character" in layer_prompts.decor("STYLE", script, script.scenes[0].staging)  # type: ignore[arg-type]
 
 
 @pytest.mark.slow
-def test_every_recipe_composes_an_image_of_the_video_size() -> None:
-    drawings: dict[str, Any] = {
-        "decor": d.decor(),
-        "walker": d.walker(),
-        "profile": d.standing(),
-        "standing": d.standing(),
-        "face": d.face(),
-        "crowd_far": d.crowd_row(),
-        "crowd_near": d.crowd_row(),
-    }
-    for recipe in ("crossing", "crowd", "entrance", "closeup", "living_set", "presence"):
-        frame = compose_still(recipe, "medium", drawings)  # type: ignore[arg-type]
-        assert frame.shape == (CANVAS.height, CANVAS.width, 3)
+def test_every_framing_composes_an_image_of_the_video_size() -> None:
+    drawings: dict[str, Any] = {"decor": d.decor(), "standing": d.standing()}
+    for framing in ("close_up", "medium", "wide"):
+        assert compose_still(framing, drawings).shape == (CANVAS.height, CANVAS.width, 3)
     with pytest.raises(KeyError):
-        compose_still("closeup", "close_up", {"decor": d.decor()})
+        compose_still("medium", {"standing": d.standing()})
 
 
 # --------------------------------------------------------------------------- command and plan
@@ -753,7 +577,7 @@ def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
     args = build_parser().parse_args(["layers", str(run_dir), "--plan"])
     run_command(args, Settings())
     printed = capsys.readouterr().out
-    assert "11 dessins en calques" in printed and "0.74 à 0.74 $" in printed
+    assert "6 dessins en calques" in printed and "0.40 à 0.40 $" in printed
     assert not (visuals / LAYERS_DIR).exists() and not (run_dir / "costs.jsonl").exists()
 
 
@@ -768,7 +592,7 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
     monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
     args = build_parser().parse_args(["layers", str(run_dir), "--scene", "3"])
     run_command(args, Settings())
-    assert sorted(ai.kinds()) == ["decor", "walker"]
+    assert sorted(ai.kinds()) == ["decor", "profile"]
     assert {e.step for e in journal(run_dir)} == {"visuals"} and len(journal(run_dir)) == 2
     assert (visuals / "scene_03.png").exists() and not (visuals / "scene_00.png").exists()
 
@@ -785,7 +609,7 @@ def test_launching_draws_then_renders_the_preview_of_each_scene_in_the_same_task
     previews: list[int] = []
     monkeypatch.setattr("video_pipeline.scene_render.render_preview", lambda s, r, n: previews.append(n) or r)
     Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
-    assert sorted(ai.kinds()) == ["decor", "walker"] and previews == [3]
+    assert sorted(ai.kinds()) == ["decor", "profile"] and previews == [3]
 
 
 def test_a_failed_drawing_does_not_launch_the_preview(run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -814,8 +638,8 @@ def test_the_plan_names_the_scenes_a_shared_drawing_also_changes(run: tuple[Path
 
 # --------------------------------------------------------------------------- circuit breaker (#216)
 
-EVERYTHING_REFUSED = {k: 99 for k in ("decor", "standing", "walker", "face", "face_closed", "crowd", "profile")}
-EVERYTHING_FAILS = {"decor", "standing", "walker", "face", "face_closed", "crowd", "profile"}
+EVERYTHING_REFUSED = {k: 99 for k in ("decor", "standing", "profile")}
+EVERYTHING_FAILS = {"decor", "standing", "profile"}
 
 
 def test_refused_drawings_never_open_the_circuit_breaker(run: tuple[Path, Path]) -> None:
@@ -825,9 +649,9 @@ def test_refused_drawings_never_open_the_circuit_breaker(run: tuple[Path, Path])
     gen, ai = make(settings, bad=EVERYTHING_REFUSED)
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert len(ai.calls) == 11 and not report.tripped and not report.failed
-    assert len(journal(run_dir)) == 11
-    assert sum(1 for entry in gen.load_index(visuals).layers.values() if entry.refused) >= 10
+    assert len(ai.calls) == 6 and not report.tripped and not report.failed
+    assert len(journal(run_dir)) == 6
+    assert sum(1 for entry in gen.load_index(visuals).layers.values() if entry.refused) == 6
 
 
 def test_the_circuit_breaker_stops_the_calls_after_four_technical_failures(run: tuple[Path, Path]) -> None:
@@ -852,7 +676,7 @@ def test_a_rerun_does_not_pay_again_what_was_done_or_flagged(run: tuple[Path, Pa
     again, ai2 = make(settings, bad=EVERYTHING_REFUSED)
     with costs.context(run_dir, "visuals"):
         again.generate(make_script(), visuals)
-    assert len(ai.calls) == 11 and ai2.calls == []
+    assert len(ai.calls) == 6 and ai2.calls == []
 
 
 @pytest.mark.slow
@@ -863,12 +687,12 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
     seen: list[dict[str, Any]] = []
     settings = Settings()
     settings.visuals.max_workers = 1
-    gen, _ = make(settings, bad={"walker": 9})
+    gen, _ = make(settings, bad={"standing": 9})
     with events.listening(seen.append):
         gen.generate(make_script(), visuals)
     report = next(e for e in reversed(seen) if e["type"] == "layers_report")
-    assert report["refused_scenes"] == [4] and report["drawn"] >= 10 and report["tripped"] is False
-    assert [f["id"] for f in report["flagged"]] == ["walker:baldwin"]
+    assert report["refused_scenes"] == [1, 5, 7] and report["drawn"] == 6 and report["tripped"] is False
+    assert [f["id"] for f in report["flagged"]] == ["standing:edward"]
     steps = [
         e["detail"]
         for e in seen
@@ -877,21 +701,15 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
     assert any(e.get("phase") == "compose" for e in seen if e["type"] == "progress")
     drawings = {e["scene"]: e["status"] for e in seen if e["type"] == "scene" and isinstance(e["scene"], str)}
-    assert drawings["walker:baldwin"] == "done", "each drawing says started then done (#272)"
+    assert drawings["standing:edward"] == "done", "each drawing says started then done (#272)"
 
 
 def test_the_other_kinds_are_as_strict_as_before_about_the_sides() -> None:
     standing = d.standing()
     standing[:, :60] = d.CLOTH
     assert any(r.code == "bord" and "gauche" in r.french for r in checks.check_layer("standing", standing))
-    walker = d.walker()
-    walker[300:700, -40:] = d.CLOTH
-    assert "bord" in refusal_codes("walker", walker)
-    face = d.face()
-    face[:, :40] = d.CLOTH
-    assert "bord" in refusal_codes("face", face)
-    assert checks.EDGES["standing"] == frozenset({"bas"}) and checks.EDGES["face"] == frozenset({"bas"})
-    assert checks.EDGES["crowd"] == frozenset({"bas", "gauche", "droite"})
+    assert "bord" in refusal_codes("profile", standing)
+    assert checks.EDGES["standing"] == frozenset({"bas"})
 
 
 def test_the_second_try_of_a_cut_drawing_asks_for_a_margin_on_every_side() -> None:

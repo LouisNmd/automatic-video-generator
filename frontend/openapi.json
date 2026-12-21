@@ -2917,17 +2917,6 @@
             "title": "Marks",
             "type": "array"
           },
-          "partner": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partner"
-          },
           "reasons": {
             "items": {
               "type": "string"
@@ -9831,7 +9820,7 @@
     },
     "/api/runs/{run}/layers/redraw": {
       "post": {
-        "description": "Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a\ndrawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed.",
+        "description": "Draw again one or more drawings. A drawing used by other scenes\nsays so in the plan. Paid: 409 with the plan until confirmed.",
         "operationId": "layers_redraw_api_runs__run__layers_redraw_post",
         "parameters": [
           {

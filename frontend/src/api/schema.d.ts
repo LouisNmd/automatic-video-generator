@@ -1029,8 +1029,8 @@ export interface paths {
         put?: never;
         /**
          * Layers Redraw
-         * @description Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a
-         *     drawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed.
+         * @description Draw again one or more drawings. A drawing used by other scenes
+         *     says so in the plan. Paid: 409 with the plan until confirmed.
          */
         post: operations["layers_redraw_api_runs__run__layers_redraw_post"];
         delete?: never;
@@ -3191,8 +3191,6 @@ export interface components {
             kind: string;
             /** Marks */
             marks?: components["schemas"]["MarkView"][];
-            /** Partner */
-            partner?: string | null;
             /** Reasons */
             reasons?: string[];
             /** Reused In */

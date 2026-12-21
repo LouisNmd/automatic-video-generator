@@ -1,64 +1,27 @@
-"""Marks computed from the drawings (#179): where the hip, the knee, the eyes, the object and its target are.
+"""Marks computed from the drawings (#179): the ground point and size of a cut-out, the ears and tail of an animal.
 
 Nothing here is typed by hand. Every mark carries a confidence (0 to 1); under ``CONFIDENCE_THRESHOLD`` the app
-asks for a click (#181) and a clicked mark is never recomputed over (``merge``). Formulas and constants come from
-the prototype (``auto.py``, ``seg.py``, ``arms.py``, ``marks.py``, ``t5.py``), validated by the user on three
-walkers and confirmed without retouching on two others.
+asks for a click (#181) and a clicked mark is never recomputed over (``merge``). Constants come from the prototype,
+validated by the user.
 
-Not done here, on purpose: the separation of the legs and the garment along the ink lines and the cutting of the
-arms produce **masks**, not points, and only serve the render: they stay with the render engine (#180), which
-reads the points below (``hip``, ``crotch``, ``hand_near``…). ``flags["free_hands"]`` tells whether the arms swing.
-
-Conventions: x over the width, y over the height of the drawing (0 to 1); lengths over the height; a walker is
-drawn facing LEFT (the render mirrors it to make it walk to the right).
+Conventions: x over the width, y over the height of the drawing (0 to 1); lengths over the height.
 """
 
 from __future__ import annotations
 
-import itertools
 import math
-from dataclasses import dataclass
 
 import cv2
 import numpy as np
 
-from .analysis import Image, Mask, alpha_mask, bbox, components, runs
-from .checks import matte_of
+from .analysis import Image, alpha_mask, bbox
 from .models import CONFIDENCE_THRESHOLD, Mark, Marks
 
 __all__ = [
-    "WalkerRig",
     "animal_marks",
-    "face_marks",
     "merge",
     "standing_marks",
-    "walker_marks",
-    "walker_rig",
 ]
-
-# Proportions of a walker (share of its height), from the prototype.
-HIP_ABOVE_GROUND = 0.434
-HIP_ABOVE_CROTCH = 0.149
-ANKLE_ABOVE_GROUND = 0.098
-KNEE_DEPTH = 0.36  # share of the hip-ground distance
-KNEE_BEHIND = 0.028  # of the height, behind the front edge of the leg
-STEP_RANGE = (0.74, 0.91)  # of the leg length
-MIN_GAP_DEPTH = 0.22  # the empty space between the legs is at least this share of the height tall
-ACCESSORY_AREA = 0.0018  # of the height squared
-
-
-@dataclass(frozen=True)
-class WalkerRig:
-    """The walker's geometry in pixels, before it is turned into relative marks."""
-
-    crotch: tuple[float, float]
-    hip: tuple[float, float]
-    ground: int
-    top: int
-    height: int
-    gap_depth: float
-    gap_width: float
-    front: Mask
 
 
 def _point(x: float, y: float, shape: tuple[int, ...], confidence: float) -> Mark:
@@ -72,197 +35,6 @@ def _point(x: float, y: float, shape: tuple[int, ...], confidence: float) -> Mar
 
 def _clip(value: float) -> float:
     return float(np.clip(value, 0.0, 1.0))
-
-
-def walker_rig(layer: Image) -> WalkerRig | None:
-    """The crotch of a walker drawn in profile: the highest point of the empty space that opens downwards between
-    the two legs. None when the legs cannot be told apart (long dress, legs together): paper cut-out."""
-    alpha = alpha_mask(layer)
-    if not alpha.any():
-        return None
-    left, top, right, bottom = bbox(alpha)
-    height = bottom - 1 - top
-    if height < 1.4 * (right - left):
-        return None
-    ground = bottom - 1
-    best: tuple[int, float, int] | None = None
-    widest = 0  # the stride opening: the apex of the inverted V is always narrow, the feet are not
-    for y in range(ground - int(0.10 * height), top + int(0.35 * height), -1):
-        found = [r for r in runs(alpha[y]) if r[1] - r[0] > 0.03 * height]
-        if len(found) < 2:
-            break
-        gap, a, b = max((b0 - a1, a1, b0) for (_, a1), (b0, _) in itertools.pairwise(found))
-        widest = max(widest, gap)
-        best = (y, (a + b) / 2, gap)
-    if best is None or (ground - best[0]) / height < MIN_GAP_DEPTH:
-        return None
-    cy, cx, _ = best
-    gap = widest
-    hip = (cx, (cy - HIP_ABOVE_CROTCH * height + ground - HIP_ABOVE_GROUND * height) / 2)
-    below = np.zeros_like(alpha)
-    below[cy + 2 :] = alpha[cy + 2 :]
-    front = below.copy()
-    front[:, round(cx) :] = False
-    return WalkerRig((float(cx), float(cy)), hip, ground, top, height, (ground - cy) / height, gap / height, front)
-
-
-def _hands(layer: Image, rig: WalkerRig, accessory: bool) -> tuple[tuple[float, float], tuple[float, float]] | None:
-    """Two free hands, of the colour of the face, at hip height; otherwise the arms stay fixed."""
-    if accessory:
-        return None
-    bgr = layer[..., :3]
-    alpha = alpha_mask(layer)
-    ycc = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
-    skin = (
-        (ycc[..., 1] > 140)
-        & (ycc[..., 1] < 180)
-        & (ycc[..., 2] > 95)
-        & (ycc[..., 2] < 128)
-        & (ycc[..., 0] > 70)
-        & (layer[..., 3] > 200)
-    ).astype(np.uint8)
-    skin = np.asarray(
-        cv2.morphologyEx(
-            cv2.morphologyEx(skin, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)),
-            cv2.MORPH_CLOSE,
-            np.ones((11, 11), np.uint8),
-        ),
-        dtype=np.uint8,
-    )
-    ht = rig.height
-    face = skin.copy()
-    face[int(rig.top + 0.24 * ht) :] = 0
-    if int(face.sum()) < 50:
-        return None
-    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
-    face_color = np.median(lab[face > 0], 0)
-    close = np.linalg.norm((cv2.GaussianBlur(lab, (0, 0), 3) - face_color) * np.array([0.6, 1, 1]), axis=2) < 19
-    skin = np.asarray(
-        cv2.morphologyEx((skin.astype(bool) & close).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((11, 11), np.uint8)),
-        dtype=np.uint8,
-    )
-    count, _, stats, centroids = cv2.connectedComponentsWithStats(skin)
-    found = []
-    for i in range(1, count):
-        w_, h_, area = stats[i, cv2.CC_STAT_WIDTH], stats[i, cv2.CC_STAT_HEIGHT], stats[i, cv2.CC_STAT_AREA]
-        cy = centroids[i][1]
-        if (
-            area > 0.0008 * ht * ht
-            and rig.top + 0.45 * ht < cy < rig.top + 0.72 * ht
-            and h_ < 0.16 * ht
-            and w_ < 0.12 * ht
-        ):
-            found.append((int(area), (float(centroids[i][0]), float(cy))))
-    found = sorted(found, key=lambda q: -q[0])[:2]
-    found.sort(key=lambda q: q[1][0])
-    del alpha
-    if len(found) < 2 or not (found[0][1][0] < rig.hip[0] - 0.04 * ht and found[1][1][0] > rig.hip[0] + 0.04 * ht):
-        return None
-    return found[0][1], found[1][1]
-
-
-def _accessory(alpha: Mask, rig: WalkerRig) -> tuple[tuple[float, float], tuple[float, float]] | None:
-    """A thin element that touches the ground in front of the leg (a cane): its tip and its top."""
-    parts = components(rig.front)
-    if len(parts) < 2:
-        return None
-    ground, ht = rig.ground, rig.height
-    for part, area in parts[1:]:
-        ys, xs = np.where(part)
-        if area <= ACCESSORY_AREA * ht * ht or ys.max() < ground - 0.06 * ht:
-            continue
-        cy = int(rig.crotch[1])
-        widths = [r[1] - r[0] for y in range(cy + 6, min(cy + 80, part.shape[0])) for r in runs(part[y])]
-        if not widths:
-            continue
-        median = float(np.median(widths))
-        tip = (float(xs[ys > ys.max() - 8].mean()), float(ys.max()))
-        y = cy + 2
-        x = (
-            float(np.mean(np.where(part[min(cy + 4, part.shape[0] - 1)])[0]))
-            if part[min(cy + 4, part.shape[0] - 1)].any()
-            else tip[0]
-        )
-        while y > 0:
-            near = [r for r in runs(alpha[y]) if r[0] - 3 <= x <= r[1] + 3]
-            if not near or near[0][1] - near[0][0] > 1.7 * median + 4:
-                break
-            x = (near[0][0] + near[0][1]) / 2
-            y -= 1
-        return tip, (x, float(y))
-    return None
-
-
-def walker_marks(layer: Image) -> Marks:
-    """Marks of a walker (premultiplied BGRA, facing left); ``flags["paper_cutout"]`` when the legs are not separable.
-
-    The confidence of a walker is new in this ticket (the prototype had none): it is the smaller of the depth and
-    the width of the empty space between the legs, each brought to 0..1 (0.22 of the height deep and 0.04 wide is
-    the least that was ever seen on a drawing the user judged good). Not yet checked against a refused drawing.
-    """
-    alpha = alpha_mask(layer)
-    left, top, right, bottom = bbox(alpha)
-    shape = layer.shape
-    marks = Marks(
-        points={"ground": _point((left + right) / 2, bottom - 1, shape, 1.0)},
-        values={"height": round((bottom - top) / shape[0], 5), "width": round((right - left) / shape[0], 5)},
-    )
-    rig = walker_rig(layer)
-    if rig is None:
-        marks.flags["paper_cutout"] = True
-        marks.confidence = 0.0
-        return marks
-    ht = rig.height
-    cx, cy = rig.crotch
-    hx, hy = rig.hip
-    confidence = min(_clip((rig.gap_depth - MIN_GAP_DEPTH) / 0.10 + 0.5), _clip(rig.gap_width / (0.04 * 1.0)))
-    marks.points["crotch"] = _point(cx, cy, shape, confidence)
-    marks.points["hip"] = _point(hx, hy, shape, confidence)
-    # Ankle: 9.8 % of the height above the ground, in the middle of the front leg.
-    row = round(rig.ground - ANKLE_ABOVE_GROUND * ht)
-    leg_runs = [r for r in runs(rig.front[row]) if r[1] - r[0] > 0.02 * ht]
-    ankle_conf = confidence if leg_runs else 0.0
-    ax = (leg_runs[0][0] + leg_runs[0][1]) / 2 if leg_runs else cx
-    marks.points["ankle"] = _point(ax, row, shape, ankle_conf)
-    # Knee: 36 % of the way from the hip to the ground, a little behind the front edge of the leg.
-    ky = hy + KNEE_DEPTH * (rig.ground - hy)
-    foot_rows = np.where(rig.front[int(rig.ground - 0.10 * ht) : rig.ground + 1].any(1))[0]
-    foot_x = np.where(rig.front[int(rig.ground - 0.10 * ht) : rig.ground + 1])[1]
-    foot_left = float(foot_x.min()) if foot_x.size else cx
-    del foot_rows
-    edges = []
-    for y in range(int(ky) - 12, int(ky) + 13):
-        found = [r for r in runs(alpha[y]) if r[1] - r[0] > 0.06 * ht and r[1] > foot_left and r[0] < cx]
-        if found:
-            edges.append(min(found, key=lambda r: abs(r[0] - (hx + ax) / 2))[0])
-    knee_conf = confidence if len(edges) >= 5 else min(confidence, 0.3)
-    kx = (float(np.median(edges)) + KNEE_BEHIND * ht) if edges else (hx + ax) / 2
-    marks.points["knee"] = _point(kx, ky, shape, knee_conf)
-    # Step length, toe to toe, kept between 74 and 91 % of the leg.
-    rear = np.zeros_like(alpha)
-    rear[int(cy) + 2 :, round(cx) :] = alpha[int(cy) + 2 :, round(cx) :]
-    ry, rx = np.where(rear)
-    rear_toe = float(rx[ry > rig.ground - 0.06 * ht].min()) if rx.size else foot_left
-    leg_length = math.hypot(hx - kx, hy - ky) + math.hypot(kx - ax, ky - row)
-    raw = rear_toe - foot_left
-    marks.values["leg"] = round(leg_length / shape[0], 5)
-    marks.values["step"] = round(
-        float(np.clip(raw, STEP_RANGE[0] * leg_length, STEP_RANGE[1] * leg_length)) / shape[0], 5
-    )
-    inside = 0.55 * leg_length <= raw <= 1.05 * leg_length
-    # Accessory (a cane) and free hands.
-    accessory = _accessory(alpha, rig)
-    marks.flags["accessory"] = accessory is not None
-    if accessory is not None:
-        marks.points["accessory_tip"] = _point(*accessory[0], shape, 1.0)
-        marks.points["accessory_top"] = _point(*accessory[1], shape, 1.0)
-    hands = _hands(layer, rig, accessory is not None)
-    marks.flags["free_hands"] = hands is not None
-    if hands is not None:
-        marks.points["hand_far"] = _point(*hands[0], shape, 0.8)
-        marks.points["hand_near"] = _point(*hands[1], shape, 0.8)
-    marks.confidence = round(min(m.confidence for m in marks.points.values()) * (1.0 if inside else 0.6), 3)
-    return marks
 
 
 def standing_marks(layer: Image) -> Marks:
@@ -385,45 +157,6 @@ def animal_marks(layer: Image, profile: bool) -> Marks:
         marks.points["tail"] = _point(*tail, shape, confidence)
         marks.values["tail_radius"] = round(math.sqrt(best_area / math.pi) / shape[0], 5)
     marks.confidence = round(confidence, 3)
-    return marks
-
-
-def _eye_boxes(open_: Image, closed: Image) -> list[tuple[int, int, int, int]]:
-    """The two eyes: the two biggest zones that differ between the open and the closed eyes."""
-    diff = cv2.GaussianBlur(cv2.absdiff(open_, closed).max(2), (9, 9), 0)
-    k = cv2.morphologyEx((diff > 25).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
-    count, _, stats, _ = cv2.connectedComponentsWithStats(k)
-    best = sorted(range(1, count), key=lambda i: -int(stats[i, cv2.CC_STAT_AREA]))[:2]
-    boxes = [tuple(int(v) for v in stats[i][:4]) for i in sorted(best, key=lambda i: int(stats[i, cv2.CC_STAT_LEFT]))]
-    return [(b[0], b[1], b[2], b[3]) for b in boxes]
-
-
-def face_marks(open_: Image, closed: Image, animal: bool = False) -> Marks:
-    """Marks of a face drawn twice (eyes open, then closed): both eyes, and the neck two eye-distances below.
-
-    ``open_`` and ``closed`` are the BGR drawings. For an animal the ears give the head and the neck.
-    """
-    shape = open_.shape
-    layer = matte_of(open_)
-    marks = animal_marks(layer, profile=False) if animal else standing_marks(layer)
-    boxes = _eye_boxes(open_, closed)
-    if len(boxes) < 2:
-        marks.flags["eyes"] = False
-        marks.confidence = 0.0
-        return marks
-    centers = [np.array([b[0] + b[2] / 2, b[1] + b[3] / 2]) for b in boxes]
-    areas = [b[2] * b[3] for b in boxes]
-    distance = float(np.hypot(*(centers[1] - centers[0])))
-    level = abs(centers[0][1] - centers[1][1]) < 0.25 * distance
-    confidence = _clip(min(areas) / max(areas)) * (1.0 if level else 0.5)
-    mid = (centers[0] + centers[1]) / 2
-    marks.flags["eyes"] = True
-    marks.points["eye_left"] = _point(centers[0][0], centers[0][1], shape, confidence)
-    marks.points["eye_right"] = _point(centers[1][0], centers[1][1], shape, confidence)
-    marks.values["eye_distance"] = round(distance / shape[0], 5)
-    if not animal:
-        marks.points["neck"] = _point(mid[0], mid[1] + 2.0 * distance, shape, confidence)
-    marks.confidence = round(min(m.confidence for m in marks.points.values() if m.source == "computed"), 3)
     return marks
 
 

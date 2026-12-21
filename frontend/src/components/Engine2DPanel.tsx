@@ -382,7 +382,6 @@ export function Engine2DPanel({
   const redraw = async (layer: Layer) => {
     const lines: string[] = [];
     if (layer.reused_in.length) lines.push(`Ce dessin est utilisé par les scènes ${sceneList(layer.scenes)}.`);
-    if (layer.partner) lines.push(`Il va avec ${layer.partner} : les deux seront redessinés ensemble.`);
     if (lines.length && !(await askText(`Redessiner ${layer.id} ?`, lines.join(" "), "Continuer"))) return;
     onError(null);
     try {

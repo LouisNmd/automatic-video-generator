@@ -23,14 +23,14 @@ from ..config import Settings
 from ..effects import trigger_problem
 from ..layers.analysis import save_png
 from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks, marks_path
-from ..layers.models import CONFIDENCE_THRESHOLD, LayerEntry, Mark, Marks
+from ..layers.models import CONFIDENCE_THRESHOLD, CUTOUT_KINDS, LayerEntry, Mark, Marks
 from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
 from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
 from ..script_models import Script
-from ..staging import RECIPE_LABELS, plan_recipes, reason
+from ..staging import RECIPE_LABELS, RETIRED, plan_recipes, reason
 from ..visuals import load_script
 from ..visuals.images import sha256
 from . import editing
@@ -42,26 +42,11 @@ __all__ = ["register"]
 #: What the user is asked to click, in French, by mark name (« Clique sur … »).
 MARK_LABELS: dict[str, str] = {
     "ground": "le sol sous les pieds",
-    "crotch": "l'entrejambe (là où les jambes se séparent)",
-    "hip": "la hanche",
-    "knee": "le genou",
-    "ankle": "la cheville",
-    "accessory_tip": "le bout de la canne",
-    "accessory_top": "la poignée de la canne",
-    "hand_near": "la main du premier plan",
-    "hand_far": "la main de l'arrière-plan",
-    "eye_left": "l'œil gauche",
-    "eye_right": "l'œil droit",
     "neck": "la base du cou",
     "ear_left": "l'oreille gauche",
     "ear_right": "l'oreille droite",
     "head": "le centre de la tête",
     "tail": "le bout de la queue",
-    "thumb": "le pouce",
-    "object_in_hand": "l'objet tenu dans la main",
-    "object_base": "le bas de l'objet tenu",
-    "target_center": "le centre de l'endroit où l'objet arrive",
-    "target_base": "le bas de l'endroit où l'objet arrive",
     "top": "le haut de la tête",
 }
 MODES = ("2d", "clip", "still")
@@ -92,7 +77,6 @@ class LayerView(BaseModel):
     scenes: list[int] = Field(default_factory=list)
     reused_in: list[int] = Field(default_factory=list)
     counted_at: int | None = None
-    partner: str | None = None
     marks: list[MarkView] = Field(default_factory=list)
     #: Marks under the confidence threshold: the app asks to click them, one at a time.
     to_check: list[str] = Field(default_factory=list)
@@ -241,32 +225,9 @@ def _urls(run_dir: Path, entry: LayerEntry) -> tuple[str | None, str | None]:
     return f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}", sha256(path)[:12]
 
 
-def _partner(layer_id: str, entries: dict[str, LayerEntry]) -> str | None:
-    """The drawing a pair must be redrawn with (the two must match)."""
-    entry = entries[layer_id]
-    if entry.kind == "face_closed" or layer_id.endswith((":closed", ":open")):
-        base = layer_id.rsplit(":", 1)[0]
-        return base if base in entries else None
-    if entry.kind == "face":
-        other = f"{layer_id}:closed"
-    else:
-        return None
-    return other if other in entries else None
-
-
-def _unusable(layer_id: str, entries: dict[str, LayerEntry]) -> bool:
-    return layer_id not in entries
-
-
-def _missing_view(layer_id: str, kind: str, base: str | None, scene: int) -> LayerView:
-    """A drawing not made yet: « à dessiner », or waiting for the drawing it is made from (refused or not made)."""
-    return LayerView(
-        id=layer_id,
-        kind=kind,
-        status="missing",
-        reasons=[f"en attente de son dessin de base ({base})"] if base else [],
-        scenes=[scene],
-    )
+def _missing_view(layer_id: str, kind: str, scene: int) -> LayerView:
+    """A drawing not made yet: « à dessiner »."""
+    return LayerView(id=layer_id, kind=kind, status="missing", scenes=[scene])
 
 
 def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) -> LayerView:
@@ -305,7 +266,6 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
         version=version,
         scenes=list(entry.scenes),
         counted_at=min(entry.scenes) if entry.scenes else None,
-        partner=_partner(layer_id, entries),
         marks=marks,
         to_check=[m.name for m in marks if not m.trusted],
     )
@@ -330,21 +290,15 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     entries = layers_index.layers
     if scene_layers is not None and scene_layers.recipe == current:
         ids = scene_layers.layers
-        missing: dict[str, tuple[str, str | None]] = {}
+        missing: dict[str, str] = {}
     else:
         # A scene is registered only once all its drawings are accepted (#218): until then, its drawings come from
         # the specs of its plan type, so that a refused one can be seen, kept or redrawn from this panel.
         specs, _, _ = generator.specs(raw, {index}, visuals, {index: current} if current else None)
         ids = [spec.id for spec in specs]
-        missing = {
-            spec.id: (str(spec.kind), spec.base if spec.base and _unusable(spec.base, entries) else None)
-            for spec in specs
-            if spec.id not in entries
-        }
+        missing = {spec.id: str(spec.kind) for spec in specs if spec.id not in entries}
     views = [
-        _layer_view(run_dir, i, entries)
-        if i in entries
-        else _missing_view(i, *missing.get(i, (i.split(":")[0], None)), index)
+        _layer_view(run_dir, i, entries) if i in entries else _missing_view(i, missing.get(i, i.split(":")[0]), index)
         for i in ids
     ]
     shared = {v.id: [s for s in v.scenes if s != index] for v in views}
@@ -375,6 +329,9 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         if mode == "2d":
             mode = "still"
             notice = notice or "Ce plan n'existe plus : cette scène est une image fixe."
+    asked_before = (choice.recipe, scene_layers.recipe if scene_layers is not None else None)
+    if current and any(recipe in RETIRED for recipe in asked_before):
+        notice = f"Ce plan n'existe plus : la scène utilise « {RECIPE_LABELS[current]} »."
     mine = next((o for o in options if o.current), None)
     drawn = (
         scene_layers is not None
@@ -450,15 +407,15 @@ def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
     entry = index.layers.get(layer)
     if entry is None or layer not in by_id:
         raise HTTPException(422, f"Dessin inconnu : {layer}")
+    if by_id[layer].kind not in CUTOUT_KINDS:
+        raise HTTPException(422, "Ce dessin n'a pas de repères.")
     layers_dir = visuals / LAYERS_DIR
     try:
         with run_lock(run_dir, "marks"):
             try:
-                fresh = generator._compute_marks(by_id[layer], by_id, layers_dir, index)
+                fresh = generator._compute_marks(by_id[layer], layers_dir)
             except Exception as e:  # an unreadable drawing: a French message, nothing is lost
                 raise HTTPException(422, f"Repères non calculés : {e}") from e
-            if fresh is None:
-                raise HTTPException(422, "Ce dessin n'a pas de repères.")
             _atomic_marks(layers_dir, entry, fresh)
     except RunLockedError as e:
         raise HTTPException(409, str(e)) from e
@@ -710,8 +667,8 @@ def register(
 
     @app.post("/api/runs/{run}/layers/redraw", response_model=JobView)
     def layers_redraw(run: str, body: RedrawRequest) -> Any:
-        """Draw again one or more drawings. A pair is always drawn again as a pair (the two must match), and a
-        drawing used by other scenes says so in the plan. Paid: 409 with the plan until confirmed."""
+        """Draw again one or more drawings. A drawing used by other scenes
+        says so in the plan. Paid: 409 with the plan until confirmed."""
         run_dir = editable(run)
         cfg = _settings_of(run_dir)
         found = LayerGenerator.load_index(run_dir / rs.VISUALS_DIR)
@@ -719,9 +676,8 @@ def register(
         for layer in body.layers:
             if layer not in found.layers:
                 raise HTTPException(422, f"Dessin inconnu : {layer}")
-            for each in (layer, _partner(layer, found.layers)):
-                if each and each not in ids:
-                    ids.append(each)
+            if layer not in ids:
+                ids.append(layer)
         scenes = sorted({s for each in ids for s in found.layers[each].scenes})
         try:
             plan = plan_layers(run_dir, cfg, scenes, ids)
@@ -731,8 +687,6 @@ def register(
             others = [s + 1 for s in found.layers[each].scenes]
             if len(others) > 1:
                 plan.notes.append(f"{each} est utilisé par les scènes {', '.join(str(n) for n in others)}.")
-        if len(ids) > len(set(body.layers)):
-            plan.notes.append("Les deux dessins d'une paire sont refaits ensemble : ils doivent se correspondre.")
         if plan.paid and not body.confirmed:
             return needs_confirmation(plan)
         args = ["layers", str(run_dir)]

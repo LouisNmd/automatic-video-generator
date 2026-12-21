@@ -9,7 +9,7 @@ sent twice for the same answer: every drawing is written to the index the moment
 drawn again until the prompt changes, the user drops their own image, or a redraw is asked.
 
 Files (``<run>/visuals/layers/``): ``index.json``, ``<name>.png``, ``<name>.marks.json``. Paths are relative.
-A drawing the user drops in that folder always wins, even in the middle of a pair; its marks are recomputed.
+A drawing the user drops in that folder always wins; its marks are recomputed.
 At the end, a still image of each scene is composed from its layers for free (``compose``) and saved as the image
 of the scene (``visuals/scene_NN.png``), unless the user dropped their own.
 """
@@ -20,7 +20,7 @@ import hashlib
 import json
 import os
 import threading
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -33,18 +33,18 @@ from .. import costs, events
 from ..config import Settings, resource_path
 from ..scene2d_choices import load_choices
 from ..script_models import Script
-from ..staging import RECIPE_LABELS, Recipe, plan_recipes
+from ..staging import RECIPE_LABELS, RETIRED, Recipe, plan_recipes
 from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label, sha256
 from ..visuals.models import COMPOSED, MANUAL, ImageEntry
 from . import marks as marks_mod
 from .analysis import load_bgr, save_png
-from .checks import Inspection, inspect_layer, inspect_pair, matte_of
+from .checks import Inspection, inspect_layer, matte_of
 from .compose import compose_still
-from .models import LayerEntry, LayersIndex, Marks, SceneLayers
+from .models import CUTOUT_KINDS, LayerEntry, LayersIndex, Marks, SceneLayers
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
-from .specs import CROWD_FAR, CROWD_NEAR, LayerError, LayerSpec, scene_specs
+from .specs import LayerError, LayerSpec, scene_specs
 
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_marks"]
 
@@ -91,15 +91,12 @@ class LayersPlan:
     reused: list[str] = field(default_factory=list)
     #: Drawings dropped by the user: kept, their marks recomputed.
     manual: list[str] = field(default_factory=list)
-    #: Refused drawings that wait for the user (not drawn again by themselves).
-    waiting: list[str] = field(default_factory=list)
     #: Scenes the 2D engine cannot draw, with the reason (French).
     unplayable: dict[int, str] = field(default_factory=dict)
     #: Scenes of the plan (those with a description that can be drawn).
     scenes: list[int] = field(default_factory=list)
-    #: For each new drawing: every scene of the whole script that uses it (0-based), and the drawing it is made from.
+    #: For each new drawing: every scene of the whole script that uses it (0-based).
     used_by: dict[str, list[int]] = field(default_factory=dict)
-    bases: dict[str, str] = field(default_factory=dict)
 
     @property
     def extra(self) -> int:
@@ -130,8 +127,6 @@ class LayersReport:
     manual: list[str] = field(default_factory=list)
     #: Drawings refused by the check but kept (id → reasons in French): « Dessins à vérifier » (#275).
     refused: dict[str, list[str]] = field(default_factory=dict)
-    #: Drawings that wait for their base drawing (not made because the base call failed): not lost (#257).
-    waiting: dict[str, str] = field(default_factory=dict)
     #: Drawings that could not be made (id → error).
     failed: dict[str, str] = field(default_factory=dict)
     unplayable: dict[int, str] = field(default_factory=dict)
@@ -161,8 +156,6 @@ class LayersReport:
             "flagged": self.flagged,
             "failed": sorted(self.failed),
             "failed_scenes": scenes(self.failed),
-            "waiting": sorted(self.waiting),
-            "waiting_scenes": scenes(self.waiting),
             "skipped": len(self.skipped),
             "skipped_scenes": scenes(self.skipped),
             "tripped": self.tripped,
@@ -216,7 +209,7 @@ class LayerGenerator:
         if visuals_dir is not None:
             for key, choice in load_choices(visuals_dir).scenes.items():
                 if choice.recipe:
-                    asked[int(key)] = choice.recipe
+                    asked[int(key)] = RETIRED.get(choice.recipe, choice.recipe)
         asked.update(override or {})
         for i, recipe in asked.items():
             if 0 <= i < len(chosen) and chosen[i] is not None and recipe in RECIPE_LABELS:
@@ -256,22 +249,6 @@ class LayerGenerator:
                     merged[spec.id] = spec
         return list(merged.values()), used, unplayable
 
-    @staticmethod
-    def _levels(specs: Sequence[LayerSpec]) -> list[list[LayerSpec]]:
-        """Group the specs by depth: a drawing waits for the drawings it takes as references."""
-        depth: dict[str, int] = {}
-        by_id = {s.id: s for s in specs}
-
-        def level(spec: LayerSpec) -> int:
-            if spec.id not in depth:
-                depth[spec.id] = 1 + max((level(by_id[r]) for r in spec.refs if r in by_id), default=-1)
-            return depth[spec.id]
-
-        out: dict[int, list[LayerSpec]] = {}
-        for spec in specs:
-            out.setdefault(level(spec), []).append(spec)
-        return [out[k] for k in sorted(out)]
-
     def _model_key(self) -> str:
         return f"{self.ai.model}|{self.settings.visuals.image_size}"
 
@@ -283,11 +260,6 @@ class LayerGenerator:
             if ref is None:
                 return None
             shas.append(sha256(ref))
-        for ref_id in spec.refs:
-            entry = index.layers.get(ref_id)
-            if entry is None or not (layers_dir / entry.file).exists():
-                return None
-            shas.append(sha256(layers_dir / entry.file))
         return _key(self._model_key(), spec.prompt, *shas)
 
     def _decide(
@@ -297,7 +269,6 @@ class LayerGenerator:
         layers_dir: Path,
         index: LayersIndex,
         forced: set[str],
-        pending: set[str],
     ) -> str:
         """``draw``, ``keep`` or ``manual``."""
         path = layers_dir / spec.file
@@ -309,8 +280,6 @@ class LayerGenerator:
         if path.exists() and (entry is None or entry.sha256 != sha256(path) or entry.origin == "manual"):
             return "manual"
         if not path.exists() or entry is None:
-            return "draw"
-        if any(ref in pending for ref in spec.refs):
             return "draw"
         key = self._key(spec, visuals_dir, layers_dir, index)
         if key is None or entry.key != key:
@@ -330,7 +299,6 @@ class LayerGenerator:
         layers_dir = visuals_dir / LAYERS_DIR
         index = self.load_index(visuals_dir)
         plan = LayersPlan(unplayable=unplayable, scenes=used)
-        pending: set[str] = set()
         casts = {c for s in specs for c in s.cast}
         # A character whose reference image is missing blocks its drawings; the plan counts them as to draw.
         missing = {c for c in casts if _find_cast(visuals_dir, c) is None}
@@ -338,15 +306,12 @@ class LayerGenerator:
             decision = (
                 "draw"
                 if set(spec.cast) & missing
-                else self._decide(spec, visuals_dir, layers_dir, index, redraw or set(), pending)
+                else self._decide(spec, visuals_dir, layers_dir, index, redraw or set())
             )
             if decision == "draw":
                 plan.new.append(spec.id)
-                pending.add(spec.id)
             elif decision == "manual":
                 plan.manual.append(spec.id)
-            elif decision == "waiting":
-                plan.waiting.append(spec.id)
             else:
                 plan.reused.append(spec.id)
         if plan.new:
@@ -357,8 +322,6 @@ class LayerGenerator:
                 found = full.get(layer_id)
                 if found is not None:
                     plan.used_by[layer_id] = sorted(found.scenes)
-                    if found.base:
-                        plan.bases[layer_id] = found.base
         return plan
 
     # ------------------------------------------------------------------ drawing
@@ -392,31 +355,21 @@ class LayerGenerator:
         by_id = {s.id: s for s in specs}
         forced = redraw or set()
         total = len(self.plan(raw_script, visuals_dir, scenes, redraw).new)  # for « dessin k / N »
-        blocked: set[str] = set()
-        pending: set[str] = set()
-        for level in self._levels(specs):
-            jobs: list[LayerSpec] = []
-            for spec in level:
-                # A base that is « to check » is a drawing like another: only a base that failed holds the pair back.
-                blocker = [r for r in spec.refs if r in blocked]
-                if blocker:
-                    blocked.add(spec.id)
-                    report.waiting[spec.id] = f"en attente de son dessin de base ({', '.join(blocker)})"
-                    continue
-                decision = self._decide(spec, visuals_dir, layers_dir, index, forced, pending)
-                if decision == "manual":
-                    self._adopt(spec, layers_dir, index)
-                    report.manual.append(spec.id)
-                elif decision == "draw":
-                    jobs.append(spec)
-                    pending.add(spec.id)
-                else:
-                    report.reused.append(spec.id)
-                    entry = index.layers.get(spec.id)
-                    if entry is not None and entry.refused:
-                        report.refused[spec.id] = entry.refusals
-            self._run_level(jobs, visuals_dir, layers_dir, index, report, blocked, total)
-            self.save_index(visuals_dir, index)
+        jobs: list[LayerSpec] = []
+        for spec in specs:
+            decision = self._decide(spec, visuals_dir, layers_dir, index, forced)
+            if decision == "manual":
+                self._adopt(spec, layers_dir, index)
+                report.manual.append(spec.id)
+            elif decision == "draw":
+                jobs.append(spec)
+            else:
+                report.reused.append(spec.id)
+                entry = index.layers.get(spec.id)
+                if entry is not None and entry.refused:
+                    report.refused[spec.id] = entry.refusals
+        self._run_jobs(jobs, visuals_dir, layers_dir, index, report, total)
+        self.save_index(visuals_dir, index)
         events.progress("visuals", "Composition…", phase="compose")
         self._marks_pass(by_id, layers_dir, index)
         self._compose_pass(raw_script, used, specs, visuals_dir, layers_dir, index, report)
@@ -427,9 +380,8 @@ class LayerGenerator:
             f"{len(report.refused)} refusés, {len(report.failed)} en échec"
         )
         events.emit("layers_report", **report.summary())
-        if report.failed or report.waiting:
+        if report.failed:
             lines = [f"{k} (scène {_numbers(report, k)} : {v})" for k, v in report.failed.items()]
-            lines += [f"{k} (scène {_numbers(report, k)} : {v})" for k, v in report.waiting.items()]
             stop = ""
             if report.tripped:
                 stop = (
@@ -490,14 +442,13 @@ class LayerGenerator:
             marks_key=previous.marks_key if previous and previous.sha256 == sha256(path) else None,
         )
 
-    def _run_level(
+    def _run_jobs(
         self,
         jobs: list[LayerSpec],
         visuals_dir: Path,
         layers_dir: Path,
         index: LayersIndex,
         report: LayersReport,
-        blocked: set[str],
         total: int,
     ) -> None:
         if not jobs:
@@ -508,7 +459,6 @@ class LayerGenerator:
                 if report.tripped:
                     # The breaker is open: this drawing is not started (calls already under way finish).
                     report.skipped.append(spec.id)
-                    blocked.add(spec.id)
                     events.scene("visuals", spec.id, "failed", error="arrêt anticipé (disjoncteur)")
                     return
             events.scene("visuals", spec.id, "started")
@@ -519,7 +469,6 @@ class LayerGenerator:
                 events.scene("visuals", spec.id, "failed", error=str(e))
                 with self._lock:
                     report.failed[spec.id] = str(e)
-                    blocked.add(spec.id)
                     self._count_final(report)
                 return
             with self._lock:
@@ -543,18 +492,15 @@ class LayerGenerator:
             if ref is None:
                 raise ValueError(f"image de référence manquante : {character_id} (dessinez d'abord les personnages)")
             references.append(ref)
-        for ref_id in spec.refs:
-            references.append(layers_dir / index.layers[ref_id].file)
         key = self._key(spec, visuals_dir, layers_dir, index)
         assert key is not None
-        base_img = load_bgr(layers_dir / index.layers[spec.base].file) if spec.base else None
         target = layers_dir / spec.file
         tmp = target.with_name(f"{target.stem}.new.png")
         first_scene = min(spec.scenes) if spec.scenes else None
         with costs.scene(first_scene):
             self.ai.generate(spec.prompt, tmp, references)
         img = load_bgr(tmp)
-        inspected = self._inspect(spec, img, base_img)
+        inspected = inspect_layer(spec.kind, img)
         self._journal(layers_dir, spec, 1, inspected)
         hard = [r for r in inspected.refusals if not r.soft]
         if hard:
@@ -571,15 +517,6 @@ class LayerGenerator:
             refusals=[r.french for r in hard],
             scenes=sorted(spec.scenes),
         )
-
-    @staticmethod
-    def _inspect(spec: LayerSpec, img: Any, base_img: Any) -> Inspection:
-        """The check of one try: on its own, then against the base drawing of a pair."""
-        alone = inspect_layer(spec.kind, img)
-        if base_img is None:
-            return alone
-        pair = inspect_pair(spec.kind, base_img, img)
-        return Inspection([*alone.refusals, *pair.refusals], {**alone.measures, **pair.measures})
 
     def _journal(self, layers_dir: Path, spec: LayerSpec, attempt: int, inspected: Inspection) -> None:
         """Append one line to ``refusals.jsonl`` when a try had something to say: codes, reasons, measures (#257)."""
@@ -604,8 +541,8 @@ class LayerGenerator:
         """Keep a refused drawing as it is (free): the check becomes an opinion, not a lock.
 
         The drawing becomes ``kept``: usable, its marks computed like those of an accepted one, its reasons kept to be
-        shown. It unblocks the drawings that wait for it (a pair, a decor with an object) and is never drawn again
-        by ``generate``; only an explicit redraw replaces it (the old file goes to the history).
+        shown. It is never drawn again by ``generate``; only an explicit redraw replaces it (the old file goes to the
+        history).
 
         Raises:
             ValueError: in French, when the drawing is unknown, has no file, or is not refused.
@@ -629,12 +566,10 @@ class LayerGenerator:
         warnings: list[str] = []
         self._marks_pass(by_id, layers_dir, index)
         found = load_marks(layers_dir, entry)
-        if found is None and self._mark_inputs(by_id[layer_id], by_id, layers_dir, index) is not None:
+        if found is None and by_id[layer_id].kind in CUTOUT_KINDS:
             warnings.append(
                 "Les repères de ce dessin n'ont pas pu être calculés : placez-les à la main dans le panneau."
             )
-        if found is not None and found.flags.get("paper_cutout"):
-            warnings.append("Les jambes ne sont pas séparées : le personnage sera animé en papier découpé.")
         self.save_index(visuals_dir, index)
         mine = [i for i in used if i in entry.scenes]
         if mine:
@@ -658,11 +593,8 @@ class LayerGenerator:
             if entry is None or entry.origin != "generated" or not entry.refused:
                 continue
             path = layers_dir / entry.file
-            base_entry = index.layers.get(spec.base) if spec.base else None
             try:
-                img = load_bgr(path)
-                base_img = load_bgr(layers_dir / base_entry.file) if base_entry else None
-                inspected = self._inspect(spec, img, base_img)
+                inspected = inspect_layer(spec.kind, load_bgr(path))
             except Exception as e:  # a missing or unreadable file: said, nothing is lost
                 result.unreadable[spec.id] = str(e)
                 continue
@@ -685,57 +617,30 @@ class LayerGenerator:
     # ------------------------------------------------------------------ marks
 
     def _marks_pass(self, specs: dict[str, LayerSpec], layers_dir: Path, index: LayersIndex) -> None:
-        """Compute the marks of every accepted drawing whose inputs changed. A clicked mark is kept."""
+        """Compute the marks of every cut-out drawing that changed. A clicked mark is kept."""
         for spec in specs.values():
             entry = index.layers.get(spec.id)
-            if entry is None or not (layers_dir / entry.file).exists():
+            own = layers_dir / spec.file
+            if spec.kind not in CUTOUT_KINDS or entry is None or not (layers_dir / entry.file).exists():
                 continue
-            inputs = self._mark_inputs(spec, specs, layers_dir, index)
-            if inputs is None:
-                continue
-            key = _key(*(sha256(p) for p in inputs))
+            key = _key(sha256(own))
             if entry.marks_key == key and marks_path(layers_dir, entry).exists():
                 continue
             try:
-                fresh = self._compute_marks(spec, specs, layers_dir, index)
+                fresh = self._compute_marks(spec, layers_dir)
             except Exception as e:  # a drawing the analysis cannot read must not stop the others
                 logger.warning(f"{spec.id} : repères non calculés ({e})")
-                continue
-            if fresh is None:
                 continue
             fresh = marks_mod.merge(fresh, load_marks(layers_dir, entry))
             _write_atomic(marks_path(layers_dir, entry), fresh.model_dump_json(indent=2))
             entry.marks_key = key
 
     @staticmethod
-    def _mark_inputs(
-        spec: LayerSpec, specs: dict[str, LayerSpec], layers_dir: Path, index: LayersIndex
-    ) -> list[Path] | None:
-        """The drawings the marks of ``spec`` are computed from, or None when it has no marks or one is missing."""
-        own = layers_dir / spec.file
-        if spec.kind in ("walker", "profile", "standing", "crowd"):
-            return [own]
-        if spec.kind == "face":
-            partner = f"{spec.id}:closed"
-            files = [own, *([layers_dir / index.layers[partner].file] if partner in index.layers else [])]
-            return files if len(files) == 2 and files[1].exists() else None
-        return None
-
-    @staticmethod
-    def _compute_marks(
-        spec: LayerSpec, specs: dict[str, LayerSpec], layers_dir: Path, index: LayersIndex
-    ) -> Marks | None:
-        own = load_bgr(layers_dir / spec.file)
-        if spec.kind == "walker":
-            return marks_mod.walker_marks(matte_of(own))
-        if spec.kind in ("profile", "standing", "crowd"):
-            layer = matte_of(own)
-            if spec.animal:
-                return marks_mod.animal_marks(layer, profile=spec.kind == "profile")
-            return marks_mod.standing_marks(layer)
-        if spec.kind == "face":
-            return marks_mod.face_marks(own, load_bgr(layers_dir / index.layers[f"{spec.id}:closed"].file), spec.animal)
-        return None
+    def _compute_marks(spec: LayerSpec, layers_dir: Path) -> Marks:
+        layer = matte_of(load_bgr(layers_dir / spec.file))
+        if spec.animal:
+            return marks_mod.animal_marks(layer, profile=spec.kind == "profile")
+        return marks_mod.standing_marks(layer)
 
     # ------------------------------------------------------------------ still image of the scene
 
@@ -786,7 +691,7 @@ class LayerGenerator:
                 index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids)
                 continue
             drawings = self._roles(scene_specs_, layers_dir, index)
-            frame = compose_still(recipe, scene.staging.framing, drawings, counts=(CROWD_FAR, CROWD_NEAR))
+            frame = compose_still(scene.staging.framing, drawings)
             target = visuals_dir / f"scene_{i:02d}.png"
             if previous is not None and previous.kind != COMPOSED:
                 history.archive(visuals_dir, target.with_suffix(""), previous)  # a paid or dropped still is kept (#238)
@@ -892,12 +797,7 @@ class LayerGenerator:
         out: dict[str, Any] = {}
         for spec in specs:
             path = layers_dir / index.layers[spec.id].file
-            if spec.kind == "crowd":
-                out["crowd_far" if spec.id.endswith(":far") else "crowd_near"] = load_bgr(path)
-            elif spec.kind == "decor":
-                out["decor"] = load_bgr(path)
-            elif spec.kind in ("walker", "profile", "standing", "face"):
-                out.setdefault(spec.kind, load_bgr(path))
+            out.setdefault(spec.kind, load_bgr(path))
         return out
 
     # ------------------------------------------------------------------ files

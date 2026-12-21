@@ -141,7 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--redraw",
         action="append",
         metavar="DESSIN",
-        help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. walker:baldwin) ; payant, répétable",
+        help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. standing:baldwin) ; payant, répétable",
     )
     lay.add_argument(
         "--then-preview",

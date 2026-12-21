@@ -46,16 +46,16 @@ def stage(subject: str, action: str = "none", framing: str = "medium", **extra: 
     [
         (stage("object", "manipulates"), []),
         (stage("scenery"), ["living_set"]),
-        (stage("group", "cheers"), ["crowd"]),
-        (stage("group", "reacts"), ["crowd", "crossing", "entrance"]),
-        (stage("group", "moves"), ["crowd", "crossing", "entrance"]),
-        (stage("character", "moves"), ["crossing", "entrance"]),
-        (stage("character", "arrives"), ["entrance", "crossing"]),
-        (stage("character", "reacts", "close_up"), ["closeup", "presence"]),
-        (stage("character", "manipulates", "close_up"), ["closeup", "presence"]),
-        (stage("character", "reacts", "medium"), ["presence", "closeup"]),
-        (stage("character", "none", "wide"), ["presence", "closeup"]),
-        (stage("character", "cheers", "wide"), ["presence", "closeup"]),
+        (stage("group", "cheers"), ["living_set"]),
+        (stage("group", "reacts"), ["living_set"]),
+        (stage("group", "moves"), ["living_set"]),
+        (stage("character", "moves"), ["entrance", "presence"]),
+        (stage("character", "arrives"), ["entrance", "presence"]),
+        (stage("character", "reacts", "close_up"), ["presence", "entrance"]),
+        (stage("character", "manipulates", "close_up"), ["presence", "entrance"]),
+        (stage("character", "reacts", "medium"), ["presence", "entrance"]),
+        (stage("character", "none", "wide"), ["presence", "entrance"]),
+        (stage("character", "cheers", "wide"), ["presence", "entrance"]),
     ],
 )
 def test_the_table_row_by_row(staging: Staging, expected: list[str]) -> None:
@@ -63,26 +63,27 @@ def test_the_table_row_by_row(staging: Staging, expected: list[str]) -> None:
 
 
 def test_the_action_decides_before_the_framing_for_a_character_that_moves() -> None:
-    assert candidates(stage("character", "moves", "close_up"))[0] == "crossing"
+    assert candidates(stage("character", "moves", "close_up"))[0] == "entrance"
 
 
 # --- the variety rule ------------------------------------------------------------------------------------------
 
 
 def test_never_more_than_two_in_a_row_the_same_recipe() -> None:
-    same = [stage("group", "reacts")] * 6
-    assert plan_recipes(same) == ["crowd", "crowd", "crossing", "crowd", "crowd", "crossing"]
+    same = [stage("character", "reacts")] * 6
+    assert plan_recipes(same) == ["presence", "presence", "entrance", "presence", "presence", "entrance"]
 
 
 def test_without_a_second_choice_the_first_is_kept() -> None:
-    assert plan_recipes([stage("group", "cheers")] * 4) == ["crowd"] * 4
+    assert plan_recipes([stage("group", "cheers")] * 4) == ["living_set"] * 4
     # An object has no plan type since #279 (the gesture was removed): a fixed image, which the engine never plays.
     assert plan_recipes([stage("object", "manipulates")] * 3) == [None] * 3
 
 
 def test_the_plan_is_deterministic_and_a_missing_description_breaks_the_run() -> None:
-    scenes: list[Staging | None] = [stage("group")] * 2 + [None] + [stage("group")] * 2
-    assert plan_recipes(scenes) == plan_recipes(scenes) == ["crowd", "crowd", None, "crowd", "crowd"]
+    scenes: list[Staging | None] = [stage("character")] * 2 + [None] + [stage("character")] * 2
+    expected = ["presence", "presence", None, "presence", "presence"]
+    assert plan_recipes(scenes) == plan_recipes(scenes) == expected
 
 
 #: The 17 scenes of the « chat maire » video, described by hand in the prototype (plan.py): subject, action, framing.
@@ -110,20 +111,12 @@ MAYOR_CAT = [
 def test_the_mayor_cat_video_gives_the_distribution_of_the_prototype() -> None:
     chosen = plan_recipes([stage(*row) for row in MAYOR_CAT])
     assert len(chosen) == 17
-    assert Counter(chosen) == {
-        "crowd": 5,
-        "closeup": 4,
-        "living_set": 2,
-        "presence": 2,
-        None: 2,
-        "entrance": 1,
-        "crossing": 1,
-    }
+    assert Counter(chosen) == {"living_set": 8, "presence": 6, None: 2, "entrance": 1}
 
 
 def test_the_reason_is_in_french_and_names_the_second_choice() -> None:
     assert reason(stage("character", "arrives"), "entrance") == "personnage qui arrive : entrée en scène"
-    assert "deuxième choix" in reason(stage("group", "reacts"), "crossing")
+    assert "deuxième choix" in reason(stage("character", "reacts"), "entrance")
 
 
 # --- old scripts -----------------------------------------------------------------------------------------------
