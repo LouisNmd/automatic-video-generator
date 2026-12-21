@@ -18,7 +18,6 @@ __all__ = [
     "CHILD",
     "FPS_DEFAULT",
     "FRAMINGS",
-    "ROW_WIDTH",
     "Framing",
     "box",
     "cover",
@@ -31,8 +30,6 @@ CANVAS = Canvas(1080, 1920)
 FPS_DEFAULT = 30
 #: A child is this share of an adult.
 CHILD = 0.82
-#: Width of one person in a row of a crowd, as a share of the width: far row, middle row, front row.
-ROW_WIDTH = {"far": 0.162, "middle": 0.20, "near": 0.306}
 
 
 @dataclass(frozen=True)

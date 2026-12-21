@@ -27,6 +27,8 @@ FPS, FRAMES, TRIGGER = 30, 120, 1.8
 
 
 def drawings(recipe: str) -> dict[str, object]:
+    if recipe == "living_scene":
+        return {"scene": d.decor()}
     base: dict[str, object] = {"decor": d.decor()}
     if recipe == "entrance":
         base["profile"] = d.standing()
@@ -41,7 +43,7 @@ def main() -> None:
     for recipe, opening in [(r, o) for r in RECIPES for o in (False, True)]:
         images = drawings(recipe)
         name = f"ouverture-{recipe}" if opening else recipe
-        text = "a snowy village street" if recipe == "living_set" else ""
+        text = "a snowy village street" if recipe in ("living_set", "living_scene") else ""
         setup = SceneInputs(
             recipe=recipe,
             framing="medium",

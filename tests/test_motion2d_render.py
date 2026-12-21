@@ -165,7 +165,7 @@ def test_the_decor_lives_with_a_fixed_seed() -> None:
 
 
 def test_every_recipe_has_a_renderer() -> None:
-    assert set(RECIPES) == {"entrance", "living_set", "presence"}
+    assert set(RECIPES) == {"entrance", "living_set", "living_scene", "presence"}
     assert ENGINE_VERSION >= 2
 
 
@@ -281,14 +281,14 @@ def test_the_demo_script_draws_every_recipe() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     for recipe in RECIPES:
-        assert "decor" in module.drawings(recipe)
+        assert {"decor", "scene"} & set(module.drawings(recipe))
 
 
-@pytest.mark.parametrize(("retired", "plays"), [("crowd", True), ("crossing", False), ("closeup", False)])
+@pytest.mark.parametrize(("retired", "plays"), [("crowd", False), ("crossing", False), ("closeup", False)])
 def test_a_scene_drawn_for_a_removed_plan_keeps_its_drawings(
     drawn: tuple[Settings, Path], retired: str, plays: bool
 ) -> None:
-    """#296: nothing is deleted or paid; a crowd plays its decor as a living set, the others wait to be drawn."""
+    """#296: nothing is deleted or paid; each waits for the drawing of its new plan."""
     _, run_dir = drawn
     visuals = run_dir / rs.VISUALS_DIR
     index = LayerGenerator.load_index(visuals)
@@ -308,5 +308,5 @@ def test_a_choice_of_a_removed_plan_falls_back_without_being_rewritten(drawn: tu
     save_choices(visuals, Choices(scenes={k: SceneChoice(recipe=v) for k, v in choices.items()}))
     raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
     found = LayerGenerator.recipes(load_script(raw), visuals)
-    assert [found[0], found[2], found[5]] == ["presence", "entrance", "living_set"]
+    assert [found[0], found[2], found[5]] == ["presence", "entrance", "living_scene"]
     assert {k: v.recipe for k, v in load_choices(visuals).scenes.items()} == choices

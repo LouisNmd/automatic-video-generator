@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from ..script_models import Character, Scene, Script
 from ..staging import Recipe
+from ..visuals.prompts import scene_cast
 from . import prompts
 from .models import LayerKind
 
@@ -88,6 +89,8 @@ def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[
         place()
     elif recipe == "living_set":
         place()
+    elif recipe == "living_scene":
+        add(_whole_picture(style, script, index))
     elif recipe == "presence":
         character = _first(script, scene, index, recipe)
         add(
@@ -103,6 +106,26 @@ def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[
     else:  # pragma: no cover - the recipes are a closed list
         raise LayerError(f"scène {index + 1} : plan inconnu « {recipe} »")
     return _unique(specs)
+
+
+def _whole_picture(style: str, script: Script, index: int) -> LayerSpec:
+    """The one drawing of « Décor vivant avec personnage »: ``scene:<first scene asking for the same picture>``.
+
+    Two scenes share it only when they would send exactly the same request; the id then does not depend on which
+    scenes are being drawn, so it is made (and paid) once.
+    """
+
+    def request(number: int) -> tuple[str, list[str]] | None:
+        scene = script.scenes[number]
+        if scene.staging is None:
+            return None
+        ids = [c.id for c in scene_cast(script, scene)]
+        return prompts.living_scene(style, script, scene, scene.staging), ids
+
+    mine = request(index)
+    assert mine is not None
+    first = next(i for i in range(index + 1) if request(i) == mine)
+    return LayerSpec(f"scene:{first}", "scene", mine[0], cast=mine[1])
 
 
 def _unique(specs: list[LayerSpec]) -> list[LayerSpec]:

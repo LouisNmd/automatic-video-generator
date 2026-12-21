@@ -15,6 +15,10 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from ..motion2d import matte as _matte
+from ..motion2d.ambience import warm
+from ..motion2d.foliage import foliage_mask
+from ..motion2d.nature import water_mask
+from ..motion2d.sky import cloud_mask, sky_mask
 from .analysis import Image, alpha_mask, bbox, components
 from .models import CUTOUT_KINDS, LayerKind
 
@@ -157,6 +161,25 @@ def _green_ground(img: Image) -> bool:
     return float(np.mean(strip[:, 1] - np.maximum(strip[:, 0], strip[:, 2]) > 150)) >= MIN_GREEN_GROUND
 
 
+#: A whole picture with nothing to animate (#290): listed « à vérifier », never blocking, never drawn again by itself.
+NOTHING_MOVES = Refusal(
+    "immobile",
+    "aucune zone animable trouvée (ni nuage, ni eau, ni feuillage, ni lumière)",
+    "Show a large cloudy sky, water, green foliage or lit windows around the characters.",
+)
+
+
+def _has_movable_zone(img: Image) -> bool:
+    """Whether the engine finds, in the picture itself, something it could move."""
+    sky = sky_mask(img)
+    return (
+        (sky is not None and cloud_mask(img, sky) is not None)  # an empty sky moves nothing: no cloud is added
+        or water_mask(img) is not None
+        or foliage_mask(img) is not None
+        or bool(warm(img)[0].max() > 0)
+    )
+
+
 def inspect_layer(kind: LayerKind, img: Image) -> Inspection:
     """Check one drawing on its own, and say what was measured (the journal of the refusals, #257)."""
     if kind == "decor":
@@ -172,6 +195,8 @@ def inspect_layer(kind: LayerKind, img: Image) -> Inspection:
                 {"bord_vert_part": round(_border_green(img)[1], 4)},
             )
         return Inspection([], {})
+    if kind == "scene":
+        return Inspection([] if _has_movable_zone(img) else [NOTHING_MOVES], {})
     if kind not in CUTOUT_KINDS:
         return Inspection([], {})
     layer = matte_of(img)

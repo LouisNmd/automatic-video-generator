@@ -50,7 +50,8 @@ def compose_still(framing: str, drawings: dict[str, Image]) -> Image:
 
     Args:
         framing: ``close_up``, ``medium`` or ``wide``.
-        drawings: the BGR drawings by role: ``decor`` always, ``profile`` or ``standing`` for the subject.
+        drawings: the BGR drawings by role: ``scene`` alone (a whole picture), else ``decor``, with ``profile`` or
+            ``standing`` for the subject.
 
     Returns:
         a BGR image of ``CANVAS`` size.
@@ -58,6 +59,8 @@ def compose_still(framing: str, drawings: dict[str, Image]) -> Image:
     Raises:
         KeyError: without a decor.
     """
+    if "scene" in drawings:
+        return _cover(drawings["scene"])  # the characters are already in the picture (#290)
     frame = _cover(drawings["decor"])
     for role in ("profile", "standing"):
         if role in drawings:

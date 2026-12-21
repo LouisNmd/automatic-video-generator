@@ -1,4 +1,4 @@
-"""The three plan types of the 2D engine (#180, #296): entrance, living set, presence.
+"""The plan types of the 2D engine (#180, #296, #290): entrance, living set, living scene, presence.
 
 A recipe is a function of the time: ``renderer(inputs)`` returns a function ``frame(i) -> BGR image``. Nothing here
 draws at random, calls an API or depends on the order of the frames, so two renders give the same pixels. The
@@ -6,6 +6,8 @@ formulas and constants are the ones of the prototype that Louis validated (« cl
 
 * **Entrance**: the subject slides in and is *in place on the trigger word*, with no bounce and no squash.
 * **Living set** and **presence**: the decor alone, or one character that breathes and moves a little.
+* **Living scene**: one picture holding the place *and* the characters. They never move; the place lives around the
+  zones the person placed on them.
 
 The first scene of a video (``SceneInputs.opening``) is played with the action under way from the first frame
 (#191): the arrival starts in view, the character breathes and the cloth moves from the start.
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import cv2
@@ -59,7 +61,7 @@ class SceneInputs:
     fps: int
     #: Seconds from the start of the scene at which the trigger word is heard (None: not found, the recipe guesses).
     trigger: float | None
-    #: ``decor``, ``profile``, ``standing``.
+    #: ``decor``, ``profile``, ``standing``, ``scene``.
     images: dict[str, Image]
     #: The decor description of the script (English): words such as « snow » switch the weather on.
     decor_text: str = ""
@@ -69,6 +71,8 @@ class SceneInputs:
     #: The first scene of the video (#191): something of the subject already moves on the very first frame, so that
     #: the three first seconds do not start on a still picture. Only the first scene is concerned.
     opening: bool = False
+    #: Zones to leave alone in a whole picture: ``(x, y, radius)``, x over the width, y and radius over the height.
+    protect: list[tuple[float, float, float]] = field(default_factory=list)
 
     @property
     def tm(self) -> float:
@@ -77,6 +81,27 @@ class SceneInputs:
 
 
 # ---------------------------------------------------------------------------------------------------- the decor
+
+
+#: The protected disc is a little wider than the zone placed, with a soft edge (both as shares of its radius).
+PROTECT_MARGIN, PROTECT_FEATHER = 1.15, 0.20
+
+
+def _protection(picture: tuple[int, ...], circles: list[tuple[float, float, float]]) -> Image | None:
+    """Weight (0-255) of the untouched picture, on the canvas, for the zones placed on a drawing."""
+    if not circles:
+        return None
+    h, w = picture[:2]
+    scale = cover((h, w), FRAMINGS["medium"].background)  # the placement of ``_decor_canvas`` for this plan
+    x0, y0 = (round(w * scale) - CANVAS.width) // 2, (round(h * scale) - CANVAS.height) // 2
+    yy, xx = np.mgrid[0 : CANVAS.height, 0 : CANVAS.width].astype(np.float32)
+    out = np.zeros((CANVAS.height, CANVAS.width), np.float32)
+    for x, y, r in circles:
+        radius = max(1.0, r * h * scale)
+        distance = np.hypot(xx - (x * w * scale - x0), yy - (y * h * scale - y0))
+        edge = (radius * (PROTECT_MARGIN + PROTECT_FEATHER) - distance) / (radius * PROTECT_FEATHER)
+        np.maximum(out, np.clip(edge, 0, 1), out=out)
+    return np.asarray(np.round(out * 255), dtype=np.uint8)
 
 
 def _decor_canvas(decor: Image, framing: str) -> Image:
@@ -99,8 +124,19 @@ class Decor:
     shows (chimneys), never at random; every particle has a fixed seed.
     """
 
-    def __init__(self, image: Image, text: str, weather: bool, framing: str) -> None:
+    def __init__(
+        self,
+        image: Image,
+        text: str,
+        weather: bool,
+        framing: str,
+        keep: Image | None = None,
+        calm: bool = False,
+    ) -> None:
+        """``keep``: weight of the zones no effect may touch. ``calm``: only the effects that move no shape."""
         self.base = _decor_canvas(image, framing)
+        self.keep = keep
+        self.hole: Any = None if keep is None else keep > 0
         words = text.lower()
         self.glow = glow(self.base, 0.0 if is_daytime(words) else 1.0)
         self.snow: list[Snow] = []
@@ -108,14 +144,17 @@ class Decor:
         self.dust: Image | None = None
         self.water_area: Any = None
         # Under the water there is no surface, no sky, no tree and no bird: the whole picture ripples instead (#277).
-        self.under = Underwater(self.base.shape[:2], self.base.shape[1] / 1080) if has_underwater(words) else None
-        outdoors = self.under is None
-        self.water = self._water(words) if outdoors else None
-        self.foliage = self._foliage(words) if outdoors else None
+        under = has_underwater(words)
+        self.under = Underwater(self.base.shape[:2], self.base.shape[1] / 1080) if under and not calm else None
+        outdoors = not under
+        self.water = self._water(words) if outdoors and not calm else None
+        self.foliage = self._foliage(words) if outdoors and not calm else None
         self.sky = sky_mask(self.base) if outdoors and (has_birds(words) or has_clouds(words)) else None
+        if self.sky is not None and self.hole is not None:
+            self.sky[self.hole] = 0
         self.birds = (
             Birds(self.sky, self.base.shape[:2], self.base.shape[1] / 1080)
-            if self.sky is not None and has_birds(words)
+            if self.sky is not None and has_birds(words) and not calm
             else None
         )
         self.clouds = self._clouds(words)
@@ -125,7 +164,7 @@ class Decor:
                 Snow(CANVAS, 45, 4.2, 120, -22, 12, 0.8, 0.8),
                 Snow(CANVAS, 18, 7.5, 210, -36, 13, 0.9, 3.0),
             ]
-        if weather:
+        if weather and not calm:
             self.chimneys = (
                 chimneys(np.asarray(cv2.cvtColor(self.base, cv2.COLOR_BGR2BGRA), dtype=np.uint8))
                 if "village" in words or "roof" in words or "chimney" in words
@@ -162,7 +201,10 @@ class Decor:
         """The trees, bushes and grass of the picture, when the description names vegetation (#277)."""
         if not has_foliage(words):
             return None
-        mask = foliage_mask(self.base, self.water_area)
+        exclude = self.water_area
+        if self.hole is not None:
+            exclude = np.where(self.hole, 255, 0 if exclude is None else exclude).astype(np.uint8)
+        mask = foliage_mask(self.base, exclude)
         return None if mask is None else Foliage(mask, self.base.shape[1] / 1080)
 
     def _water(self, words: str) -> Water | None:
@@ -172,6 +214,8 @@ class Decor:
         mask = water_mask(self.base)
         if mask is None:
             return None
+        if self.hole is not None:
+            mask[self.hole] = 0
         self.water_area = mask
         light = (225, 240, 255) if is_daytime(words) else (190, 225, 255)  # BGR: white by day, warm cream at dusk
         return Water(mask, light, self.base.shape[1] / 1080)
@@ -200,7 +244,19 @@ class Decor:
             beam = np.asarray(self.dust, dtype=np.float32) / np.float32(255)
             specks = dust_motes(out.shape[:2], beam, t)
             out[:] = cv2.add(out, cv2.merge([np.asarray(specks * 0.9, dtype=np.uint8)] * 3))
+        if self.keep is not None:
+            self._restore(out)
         return out
+
+    def _restore(self, out: Image) -> None:
+        """Put the picture itself back over the protected zones: inside them, not a pixel has changed."""
+        x, y, w, h = cv2.boundingRect(np.asarray(self.keep, dtype=np.uint8))
+        if not w or not h:
+            return
+        area = (slice(y, y + h), slice(x, x + w))
+        alpha = np.asarray(self.keep, dtype=np.uint16)[area][..., None]
+        mixed = self.base[area].astype(np.uint16) * alpha + out[area].astype(np.uint16) * (255 - alpha)
+        out[area] = ((mixed + 127) // 255).astype(np.uint8)
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
@@ -240,6 +296,22 @@ def living_set(inputs: SceneInputs) -> Frame:
         logger.warning(
             "Décor sans mouvement : ni mer, ni neige, ni fumée, ni poussière, ni fenêtre allumée dans ce dessin."
         )
+    return lambda i: decor.frame(i / inputs.fps)
+
+
+def living_scene(inputs: SceneInputs) -> Frame:
+    """One picture with its characters (#290): the place lives, the protected zones do not change.
+
+    Without a zone on a character, a colour could be taken for water or leaves and ripple: only the effects that
+    deform nothing are kept (snow, dust, flickering lights, drifting clouds).
+    """
+    picture = inputs.images["scene"]
+    keep = _protection(picture.shape, inputs.protect)
+    if keep is None:
+        logger.warning("Aucune zone protégée sur le personnage : eau, feuillage, oiseaux et fumée restent immobiles.")
+    decor = Decor(picture, inputs.decor_text, True, "medium", keep=keep, calm=keep is None)
+    if not decor.moves:
+        logger.warning("Décor sans mouvement : rien à animer dans ce dessin.")
     return lambda i: decor.frame(i / inputs.fps)
 
 
@@ -295,6 +367,7 @@ def entrance(inputs: SceneInputs) -> Frame:
 RECIPES: dict[str, Callable[[SceneInputs], Frame]] = {
     "entrance": entrance,
     "living_set": living_set,
+    "living_scene": living_scene,
     "presence": presence,
 }
 

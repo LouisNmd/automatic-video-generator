@@ -21,6 +21,7 @@ LayerKind = Literal[
     "profile",  # one character or animal in profile, standing or arriving, on green
     "standing",  # one character standing, on green
     "decor",  # a place with no character
+    "scene",  # a whole picture, place and characters together, no green (#290)
     # Read-only: drawings of removed plans (« gesture » in #279; crossing, crowd and close-up in #296). They stay in
     # the ``index.json`` of old runs (and their files on disk), but nothing plans, checks, redraws or lists them.
     "walker",

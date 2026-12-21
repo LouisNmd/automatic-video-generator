@@ -86,7 +86,12 @@ function Thumb({
       </span>
     );
   }
-  if (!url) return <span className="thumb-empty">{waiting ? "En attente" : "À dessiner"}</span>;
+  if (!url)
+    return (
+      <span className="thumb-empty">
+        {waiting ? "En attente" : "À dessiner"}
+      </span>
+    );
   return (
     <>
       <img src={url} alt={`Calque ${layer.id}`} style={{ maxWidth: width }} />
@@ -96,7 +101,13 @@ function Thumb({
 }
 
 /** « Plus d'actions »: the free actions in one menu (a native ``details``: Enter and Space open it, Escape closes it). */
-export function MoreActions({ label, children }: { label: string; children: React.ReactNode }) {
+export function MoreActions({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDetailsElement>(null);
   return (
@@ -127,6 +138,9 @@ export function sceneList(indexes: number[]): string {
   return `${numbers.slice(0, -1).join(", ")} et ${numbers[numbers.length - 1]}`;
 }
 
+/** Zones of a whole picture, one per character (the server accepts no other name). */
+const ZONES = ["person_1", "person_2", "person_3", "person_4"];
+
 const STEP = 0.01;
 const BIG_STEP = 0.05;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -137,20 +151,29 @@ export function MarkBoard({
   url,
   onMove,
   only,
+  onAdd,
 }: {
   layer: Layer;
   url: string | null;
   onMove: (name: string, x: number, y: number) => void;
+  /** A click on the picture itself places something new there (the protected zones, #290). */
+  onAdd?: (x: number, y: number) => void;
   /** Only this mark is shown (the one the app asks to click). */
   only?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [live, setLive] = useState<Record<string, [number, number]>>({});
-  const at = (event: { clientX: number; clientY: number }): [number, number] => {
+  const at = (event: {
+    clientX: number;
+    clientY: number;
+  }): [number, number] => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect || !rect.width || !rect.height) return [0.5, 0.5];
-    return [clamp((event.clientX - rect.left) / rect.width), clamp((event.clientY - rect.top) / rect.height)];
+    return [
+      clamp((event.clientX - rect.left) / rect.width),
+      clamp((event.clientY - rect.top) / rect.height),
+    ];
   };
   const marks = layer.marks.filter((m) => !only || m.name === only);
   return (
@@ -158,11 +181,20 @@ export function MarkBoard({
       ref={box}
       className="mark-board"
       data-testid={`marks-${layer.id}`}
-      style={{ position: "relative", display: "inline-block", touchAction: "none" }}
+      style={{
+        position: "relative",
+        display: "inline-block",
+        touchAction: "none",
+      }}
       onClick={(e) => {
-        if (!only || (e.target !== e.currentTarget && (e.target as HTMLElement).tagName !== "IMG")) return;
+        if (
+          e.target !== e.currentTarget &&
+          (e.target as HTMLElement).tagName !== "IMG"
+        )
+          return;
         const [x, y] = at(e);
-        onMove(only, x, y);
+        if (only) onMove(only, x, y);
+        else onAdd?.(x, y);
       }}
       onPointerMove={(e) => drag && setLive((l) => ({ ...l, [drag]: at(e) }))}
       onPointerUp={(e) => {
@@ -181,6 +213,28 @@ export function MarkBoard({
           draggable={false}
         />
       ) : null}
+      {marks.map((m) => {
+        if (m.radius == null) return null;
+        const [x, y] = live[m.name] ?? [m.x, m.y];
+        return (
+          <span
+            key={`zone-${m.name}`}
+            data-testid={`zone-${m.name}`}
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: `${x * 100}%`,
+              top: `${y * 100}%`,
+              height: `${m.radius * 200}%`,
+              aspectRatio: "1",
+              transform: "translate(-50%, -50%)",
+              borderRadius: "50%",
+              border: "2px dashed currentColor",
+              pointerEvents: "none",
+            }}
+          />
+        );
+      })}
       {marks.map((m) => {
         const [x, y] = live[m.name] ?? [m.x, m.y];
         return (
@@ -292,7 +346,10 @@ export function Engine2DPanel({
   const marksShown =
     !!view?.available &&
     view.mode === "2d" &&
-    (checking || view.to_check.some(([id]) => view.layers.some((l) => l.id === id && l.scenes.includes(index))));
+    (checking ||
+      view.to_check.some(([id]) =>
+        view.layers.some((l) => l.id === id && l.scenes.includes(index)),
+      ));
   useEffect(() => {
     onMarksOpen?.(marksShown && marksHost !== null);
     return () => onMarksOpen?.(false);
@@ -315,10 +372,19 @@ export function Engine2DPanel({
     }
   };
 
-  const mark = async (layer: string, name: string, x: number, y: number) => {
+  const mark = async (
+    layer: string,
+    name: string,
+    x: number,
+    y: number,
+    radius?: number,
+  ) => {
     onError(null);
     try {
-      await api(`${base}/layers/marks`, json("PUT", { layer, name, x, y }));
+      await api(
+        `${base}/layers/marks`,
+        json("PUT", { layer, name, x, y, radius }),
+      );
       load();
     } catch (e) {
       fail(e);
@@ -338,7 +404,10 @@ export function Engine2DPanel({
   const keep = async (layer: Layer) => {
     onError(null);
     try {
-      const done = await api<Kept>(`${base}/layers/keep`, json("PUT", { layer: layer.id }));
+      const done = await api<Kept>(
+        `${base}/layers/keep`,
+        json("PUT", { layer: layer.id }),
+      );
       const warnings = done.warnings ?? [];
       setNote(
         `${layer.id} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.` +
@@ -355,7 +424,10 @@ export function Engine2DPanel({
   const recheck = async () => {
     onError(null);
     try {
-      const found = await api<Rechecked>(`${base}/layers/recheck`, json("POST", {}));
+      const found = await api<Rechecked>(
+        `${base}/layers/recheck`,
+        json("POST", {}),
+      );
       const accepted = found.accepted ?? [];
       const still = Object.keys(found.still_refused ?? {});
       setNote(
@@ -363,7 +435,8 @@ export function Engine2DPanel({
           ? `${accepted.length} dessin${accepted.length > 1 ? "s" : ""} accepté${accepted.length > 1 ? "s" : ""} avec les règles actuelles : ${accepted.join(", ")}. Rien n'a été payé.`
           : "Aucun dessin refusé ne passe avec les règles actuelles. Rien n'a été payé.",
       );
-      if (still.length) setNote((n) => `${n ?? ""} Toujours refusés : ${still.join(", ")}.`);
+      if (still.length)
+        setNote((n) => `${n ?? ""} Toujours refusés : ${still.join(", ")}.`);
       load();
       reload();
     } catch (e) {
@@ -381,12 +454,25 @@ export function Engine2DPanel({
 
   const redraw = async (layer: Layer) => {
     const lines: string[] = [];
-    if (layer.reused_in.length) lines.push(`Ce dessin est utilisé par les scènes ${sceneList(layer.scenes)}.`);
-    if (lines.length && !(await askText(`Redessiner ${layer.id} ?`, lines.join(" "), "Continuer"))) return;
+    if (layer.reused_in.length)
+      lines.push(
+        `Ce dessin est utilisé par les scènes ${sceneList(layer.scenes)}.`,
+      );
+    if (
+      lines.length &&
+      !(await askText(`Redessiner ${layer.id} ?`, lines.join(" "), "Continuer"))
+    )
+      return;
     onError(null);
     try {
-      const job = await withConfirmation(ask, `Redessiner ${layer.id}`, (confirmed) =>
-        api<JobView>(`${base}/layers/redraw`, json("POST", { layers: [layer.id], confirmed })),
+      const job = await withConfirmation(
+        ask,
+        `Redessiner ${layer.id}`,
+        (confirmed) =>
+          api<JobView>(
+            `${base}/layers/redraw`,
+            json("POST", { layers: [layer.id], confirmed }),
+          ),
       );
       if (job) onJob(job);
     } catch (e) {
@@ -398,8 +484,14 @@ export function Engine2DPanel({
   const launch = async () => {
     onError(null);
     try {
-      const job = await withConfirmation(ask, `Lancer l'animation 2D de la scène ${number}`, (confirmed) =>
-        api<JobView>(`${base}/layers/draw`, json("POST", { scenes: [index], then_preview: true, confirmed })),
+      const job = await withConfirmation(
+        ask,
+        `Lancer l'animation 2D de la scène ${number}`,
+        (confirmed) =>
+          api<JobView>(
+            `${base}/layers/draw`,
+            json("POST", { scenes: [index], then_preview: true, confirmed }),
+          ),
       );
       if (job) onJob(job);
     } catch (e) {
@@ -416,7 +508,10 @@ export function Engine2DPanel({
     if (!ok) return;
     onError(null);
     try {
-      const done = await api<Result>(`${url}/use-composed`, json("POST", { confirmed: true }));
+      const done = await api<Result>(
+        `${url}/use-composed`,
+        json("POST", { confirmed: true }),
+      );
       setView(complete(done.view));
       reload();
     } catch (e) {
@@ -424,9 +519,12 @@ export function Engine2DPanel({
     }
   };
 
-  const fileUrl = (layer: Layer) => (layer.file ? runFileUrl(run, layer.file, layer.version ?? undefined) : null);
+  const fileUrl = (layer: Layer) =>
+    layer.file ? runFileUrl(run, layer.file, layer.version ?? undefined) : null;
   const layerById = (id: string) => view.layers.find((l) => l.id === id);
-  const pending = view.to_check.filter(([id]) => view.layers.some((l) => l.id === id && l.scenes.includes(index)));
+  const pending = view.to_check.filter(([id]) =>
+    view.layers.some((l) => l.id === id && l.scenes.includes(index)),
+  );
   const next = pending[0];
   const nextLayer = next ? layerById(next[0]) : undefined;
   const mine = view.layers.filter((l) => l.scenes.includes(index));
@@ -443,19 +541,31 @@ export function Engine2DPanel({
         : "Lancer l'animation 2D";
   // Refused drawings are shown right here, not only in the folded list: keeping one is the usual way out (#257).
   /** The marks open large in place of the image when a host is given (#233), else right here. */
-  const inHost = (node: React.ReactNode) => (marksHost ? createPortal(node, marksHost) : node);
-  const cost = (n: number, usd: number) => (n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "");
+  const inHost = (node: React.ReactNode) =>
+    marksHost ? createPortal(node, marksHost) : node;
+  const cost = (n: number, usd: number) =>
+    n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "";
 
   return (
-    <section className="board-part engine2d" aria-label={`Moteur 2D de la scène ${number}`}>
-      <h4>Moteur 2D {pending.length ? <span className="pill stage-stale">à vérifier</span> : null}</h4>
+    <section
+      className="board-part engine2d"
+      aria-label={`Moteur 2D de la scène ${number}`}
+    >
+      <h4>
+        Moteur 2D{" "}
+        {pending.length ? (
+          <span className="pill stage-stale">à vérifier</span>
+        ) : null}
+      </h4>
       <label className="small">
         Mode{" "}
         <select
           aria-label={`Mode de la scène ${number}`}
           value={view.mode}
           disabled={busy}
-          onChange={(e) => void change("Changer le mode", { mode: e.target.value })}
+          onChange={(e) =>
+            void change("Changer le mode", { mode: e.target.value })
+          }
         >
           {MODES.map(([value, label]) => (
             <option key={value} value={value}>
@@ -479,13 +589,23 @@ export function Engine2DPanel({
                 aria-label={`Plan type de la scène ${number}`}
                 value={view.recipe ?? ""}
                 disabled={busy}
-                onChange={(e) => void change("Changer le plan type", { recipe: e.target.value })}
+                onChange={(e) =>
+                  void change("Changer le plan type", {
+                    recipe: e.target.value,
+                  })
+                }
               >
                 {view.options.map((o) => (
-                  <option key={o.recipe} value={o.recipe} disabled={!o.playable}>
+                  <option
+                    key={o.recipe}
+                    value={o.recipe}
+                    disabled={!o.playable}
+                  >
                     {o.label}
                     {o.automatic ? " · choix automatique" : ""}
-                    {o.playable ? cost(o.new_drawings, o.usd_high) : ` · impossible : ${o.why_not ?? ""}`}
+                    {o.playable
+                      ? cost(o.new_drawings, o.usd_high)
+                      : ` · impossible : ${o.why_not ?? ""}`}
                   </option>
                 ))}
               </select>
@@ -498,7 +618,9 @@ export function Engine2DPanel({
             </span>
           </p>
           <div className="small">
-            <span id={`trigger-${index}`}>Mot déclencheur (cliquez sur un mot) :</span>{" "}
+            <span id={`trigger-${index}`}>
+              Mot déclencheur (cliquez sur un mot) :
+            </span>{" "}
             <span role="group" aria-labelledby={`trigger-${index}`}>
               {view.words.map((w) => (
                 <button
@@ -507,7 +629,11 @@ export function Engine2DPanel({
                   className="small word"
                   aria-pressed={view.trigger === w.text}
                   disabled={busy}
-                  onClick={() => void change("Changer le mot déclencheur", { trigger: w.text })}
+                  onClick={() =>
+                    void change("Changer le mot déclencheur", {
+                      trigger: w.text,
+                    })
+                  }
                 >
                   {w.text}
                 </button>
@@ -517,7 +643,9 @@ export function Engine2DPanel({
               <button
                 className="small"
                 disabled={busy}
-                onClick={() => void change("Revenir au choix automatique", { trigger: null })}
+                onClick={() =>
+                  void change("Revenir au choix automatique", { trigger: null })
+                }
               >
                 Revenir au mot automatique
               </button>
@@ -526,16 +654,18 @@ export function Engine2DPanel({
           {view.still_kept ? (
             <div className="small" role="status">
               <p>
-                Image déposée à la main : conservée. La vidéo animera les calques ; pour voir votre image dans la vidéo,
-                choisissez le mode « Image fixe ». <span className="muted">({view.still_kept})</span>
+                Image déposée à la main : conservée. La vidéo animera les
+                calques ; pour voir votre image dans la vidéo, choisissez le
+                mode « Image fixe ».{" "}
+                <span className="muted">({view.still_kept})</span>
               </p>
             </div>
           ) : null}
           {notDrawn ? (
             <div className="warn small" role="status">
               <p>
-                Les calques de cette scène ne sont pas dessinés : sans eux, l'aperçu et la vidéo montreraient l'image
-                fixe.
+                Les calques de cette scène ne sont pas dessinés : sans eux,
+                l'aperçu et la vidéo montreraient l'image fixe.
                 {view.missing_drawings === 0
                   ? " Un dessin a été refusé : gardez-le s'il est bon (gratuit), sinon redessinez-le ou déposez votre image ci-dessous."
                   : ""}
@@ -543,7 +673,11 @@ export function Engine2DPanel({
             </div>
           ) : null}
           <div className="actions">
-            <button className="small primary" disabled={busy} onClick={() => void launch()}>
+            <button
+              className="small primary"
+              disabled={busy}
+              onClick={() => void launch()}
+            >
               {busy && taskText ? taskText : launchLabel}
             </button>
             <button
@@ -555,24 +689,40 @@ export function Engine2DPanel({
             </button>
             <MoreActions label={`Plus d'actions de la scène ${number}`}>
               {mine.some((l) => l.status === "refused") ? (
-                <button className="small" disabled={busy} onClick={() => void recheck()}>
+                <button
+                  className="small"
+                  disabled={busy}
+                  onClick={() => void recheck()}
+                >
                   Revérifier les dessins refusés (gratuit)
                 </button>
               ) : null}
-              <button className="small" aria-pressed={checking} onClick={() => setChecking(!checking)}>
+              <button
+                className="small"
+                aria-pressed={checking}
+                onClick={() => setChecking(!checking)}
+              >
                 Vérifier les repères
               </button>
               {view.recipe_manual ? (
                 <button
                   className="small"
                   disabled={busy}
-                  onClick={() => void change("Revenir au choix automatique", { recipe: null })}
+                  onClick={() =>
+                    void change("Revenir au choix automatique", {
+                      recipe: null,
+                    })
+                  }
                 >
                   Revenir au choix automatique
                 </button>
               ) : null}
               {view.still_kept ? (
-                <button className="small" disabled={busy} onClick={() => void replaceStill()}>
+                <button
+                  className="small"
+                  disabled={busy}
+                  onClick={() => void replaceStill()}
+                >
                   Utiliser l'image composée
                 </button>
               ) : null}
@@ -584,7 +734,10 @@ export function Engine2DPanel({
             </p>
           ) : null}
           {mine.length ? (
-            <fieldset className="small pick-layer" aria-busy={mine.some((l) => making(l.id))}>
+            <fieldset
+              className="small pick-layer"
+              aria-busy={mine.some((l) => making(l.id))}
+            >
               <legend>Dessin à redessiner</legend>
               {mine.map((l) => (
                 <div key={l.id} className="pick">
@@ -609,7 +762,12 @@ export function Engine2DPanel({
                     <span className="small">
                       {" "}
                       {l.reasons.join(" ; ") || "refusé"}{" "}
-                      <button type="button" className="small" disabled={busy} onClick={() => void keep(l)}>
+                      <button
+                        type="button"
+                        className="small"
+                        disabled={busy}
+                        onClick={() => void keep(l)}
+                      >
                         Garder ce dessin quand même
                       </button>
                     </span>
@@ -618,9 +776,88 @@ export function Engine2DPanel({
               ))}
             </fieldset>
           ) : null}
+          {mine
+            .filter((l) => l.kind === "scene" && l.file)
+            .map((l) => {
+              const free = ZONES.find(
+                (name) => !l.marks.some((m) => m.name === name),
+              );
+              return (
+                <div
+                  key={l.id}
+                  className="small"
+                  role="group"
+                  aria-label="Zones protégées"
+                >
+                  <p>
+                    Protéger les personnages : cliquez sur chacun dans le
+                    dessin. Rien ne bouge à l'intérieur d'un cercle.
+                  </p>
+                  {inHost(
+                    <MarkBoard
+                      layer={l}
+                      url={fileUrl(l)}
+                      onMove={(name, x, y) => void mark(l.id, name, x, y)}
+                      onAdd={(x, y) =>
+                        free && !busy && void mark(l.id, free, x, y)
+                      }
+                    />,
+                  )}
+                  {l.marks.map((m) => (
+                    <label key={m.name}>
+                      Taille de la zone : {m.label}{" "}
+                      <input
+                        type="range"
+                        min={0.03}
+                        max={0.5}
+                        step={0.01}
+                        defaultValue={m.radius ?? 0.15}
+                        disabled={busy}
+                        onPointerUp={(e) =>
+                          void mark(
+                            l.id,
+                            m.name,
+                            m.x,
+                            m.y,
+                            Number(e.currentTarget.value),
+                          )
+                        }
+                        onKeyUp={(e) =>
+                          void mark(
+                            l.id,
+                            m.name,
+                            m.x,
+                            m.y,
+                            Number(e.currentTarget.value),
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
+                  {l.marks.length ? (
+                    <button
+                      type="button"
+                      className="small"
+                      disabled={busy}
+                      onClick={() => void recalc(l.id)}
+                    >
+                      Retirer les zones protégées
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
           {next && nextLayer ? (
-            <div className="marks-ask" role="group" aria-label="Repère à vérifier">
-              <p className="small warn">{next[2].startsWith("Cliquez") ? next[2] : `Cliquez sur ${next[2]}`}</p>
+            <div
+              className="marks-ask"
+              role="group"
+              aria-label="Repère à vérifier"
+            >
+              <p className="small warn">
+                {next[2].startsWith("Cliquez")
+                  ? next[2]
+                  : `Cliquez sur ${next[2]}`}
+              </p>
               {inHost(
                 <MarkBoard
                   layer={nextLayer}
@@ -632,23 +869,37 @@ export function Engine2DPanel({
             </div>
           ) : null}
           {checking
-            ? mine.map((l) => (
-                <div key={l.id} className="marks-check">
-                  <p className="small">
-                    {l.id}{" "}
-                    <button className="small" disabled={busy} onClick={() => void recalc(l.id)}>
-                      Recalculer les repères de {l.id}
-                    </button>
-                  </p>
-                  {inHost(
-                    <MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => void mark(l.id, name, x, y)} />,
-                  )}
-                </div>
-              ))
+            ? mine
+                .filter((l) => l.kind !== "scene")
+                .map((l) => (
+                  <div key={l.id} className="marks-check">
+                    <p className="small">
+                      {l.id}{" "}
+                      <button
+                        className="small"
+                        disabled={busy}
+                        onClick={() => void recalc(l.id)}
+                      >
+                        Recalculer les repères de {l.id}
+                      </button>
+                    </p>
+                    {inHost(
+                      <MarkBoard
+                        layer={l}
+                        url={fileUrl(l)}
+                        onMove={(name, x, y) => void mark(l.id, name, x, y)}
+                      />,
+                    )}
+                  </div>
+                ))
             : null}
           <details>
-            <summary className="small">Pourquoi ce plan et dessins de la scène ({mine.length})</summary>
-            {view.reason ? <p className="small muted">Pourquoi : {view.reason}</p> : null}
+            <summary className="small">
+              Pourquoi ce plan et dessins de la scène ({mine.length})
+            </summary>
+            {view.reason ? (
+              <p className="small muted">Pourquoi : {view.reason}</p>
+            ) : null}
             {note ? (
               <p className="small" role="status">
                 {note}
@@ -678,17 +929,29 @@ export function Engine2DPanel({
                     {l.reasons.length ? ` (${l.reasons.join(" ; ")})` : ""}
                   </span>
                   {l.reused_in.length ? (
-                    <span className="small muted"> Utilisé par les scènes {sceneList(l.scenes)}.</span>
+                    <span className="small muted">
+                      {" "}
+                      Utilisé par les scènes {sceneList(l.scenes)}.
+                    </span>
                   ) : null}
                   {l.counted_at != null && l.counted_at !== index ? (
-                    <span className="small muted"> Coût compté à la scène {l.counted_at + 1}.</span>
+                    <span className="small muted">
+                      {" "}
+                      Coût compté à la scène {l.counted_at + 1}.
+                    </span>
                   ) : null}
                 </li>
               ))}
             </ul>
-            <details onToggle={(e) => e.currentTarget.open && void loadReport()}>
-              <summary className="small">Refus des contrôles dans cette vidéo</summary>
-              {report && report.lines === 0 ? <p className="small muted">Aucun refus enregistré.</p> : null}
+            <details
+              onToggle={(e) => e.currentTarget.open && void loadReport()}
+            >
+              <summary className="small">
+                Refus des contrôles dans cette vidéo
+              </summary>
+              {report && report.lines === 0 ? (
+                <p className="small muted">Aucun refus enregistré.</p>
+              ) : null}
               {(report?.kinds ?? []).map((k) => (
                 <div key={k.kind} className="small">
                   <strong>
@@ -701,7 +964,8 @@ export function Engine2DPanel({
                         {(c.measures ?? []).map((m) => (
                           <span key={m.name} className="muted">
                             {" "}
-                            · {m.name} de {m.low} à {m.high} (médiane {m.median})
+                            · {m.name} de {m.low} à {m.high} (médiane {m.median}
+                            )
                           </span>
                         ))}
                       </li>

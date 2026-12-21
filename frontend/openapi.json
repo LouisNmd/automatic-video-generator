@@ -3050,6 +3050,17 @@
             "title": "Name",
             "type": "string"
           },
+          "radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius"
+          },
           "x": {
             "title": "X",
             "type": "number"
@@ -3081,6 +3092,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius"
           },
           "source": {
             "title": "Source",

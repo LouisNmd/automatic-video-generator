@@ -40,6 +40,15 @@ from .layers_review import ReviewItem, layers_review
 __all__ = ["register"]
 
 #: What the user is asked to click, in French, by mark name (« Clique sur … »).
+#: Names of the zones placed on a whole picture, one per character (#290).
+ZONE_NAMES = tuple(f"person_{n}" for n in range(1, 5))
+#: Radius of a zone, relative to the height of the drawing: the default, the smallest and the largest.
+ZONE_RADIUS, ZONE_MIN, ZONE_MAX = 0.15, 0.03, 0.5
+NO_ZONE_NOTICE = (
+    "Aucune zone protégée : pour ne déformer aucun personnage, l'eau, le feuillage, les oiseaux et la fumée restent "
+    "immobiles. Cliquez sur chaque personnage dans le dessin pour le protéger."
+)
+
 MARK_LABELS: dict[str, str] = {
     "ground": "le sol sous les pieds",
     "neck": "la base du cou",
@@ -48,6 +57,7 @@ MARK_LABELS: dict[str, str] = {
     "head": "le centre de la tête",
     "tail": "le bout de la queue",
     "top": "le haut de la tête",
+    **{name: f"le personnage {n}" for n, name in enumerate(ZONE_NAMES, 1)},
 }
 MODES = ("2d", "clip", "still")
 
@@ -61,6 +71,8 @@ class MarkView(BaseModel):
     #: ``computed`` or ``click`` (« à la main »).
     source: str
     trusted: bool
+    #: Size of a protected zone (relative to the height); None for a point mark.
+    radius: float | None = None
 
 
 class LayerView(BaseModel):
@@ -157,6 +169,8 @@ class MarkMove(BaseModel):
     name: str
     x: float
     y: float
+    #: Only for the zones of a whole picture (#290); None keeps the size it had.
+    radius: float | None = None
 
 
 class LayerRef(BaseModel):
@@ -249,6 +263,7 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
         MarkView(
             name=name,
             label=MARK_LABELS.get(name, name),
+            radius=found.values.get(f"{name}_radius") if found else None,
             x=m.x,
             y=m.y,
             confidence=m.confidence,
@@ -329,6 +344,12 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         if mode == "2d":
             mode = "still"
             notice = notice or "Ce plan n'existe plus : cette scène est une image fixe."
+    if (
+        notice is None
+        and current == "living_scene"
+        and any(v.kind == "scene" and v.file and not v.marks for v in views)
+    ):
+        notice = NO_ZONE_NOTICE
     asked_before = (choice.recipe, scene_layers.recipe if scene_layers is not None else None)
     if current and any(recipe in RETIRED for recipe in asked_before):
         notice = f"Ce plan n'existe plus : la scène utilise « {RECIPE_LABELS[current]} »."
@@ -381,13 +402,19 @@ def move_mark(run_dir: Path, body: MarkMove) -> None:
     entry = index.layers.get(body.layer)
     if entry is None:
         raise HTTPException(422, f"Dessin inconnu : {body.layer}")
-    if body.name not in MARK_LABELS:
+    zone = body.name in ZONE_NAMES
+    if body.name not in MARK_LABELS or zone != (entry.kind == "scene"):
         raise HTTPException(422, f"Repère inconnu : {body.name}")
+    if body.radius is not None and not ZONE_MIN <= body.radius <= ZONE_MAX:
+        raise HTTPException(422, f"La taille d'une zone est comprise entre {ZONE_MIN} et {ZONE_MAX} (hauteur = 1).")
     layers_dir = visuals / LAYERS_DIR
     try:
         with run_lock(run_dir, "marks"):
             marks = load_marks(layers_dir, entry) or Marks()
             marks.points[body.name] = Mark(x=round(body.x, 5), y=round(body.y, 5), confidence=1.0, source="click")
+            if zone:
+                key = f"{body.name}_radius"
+                marks.values[key] = round(body.radius or marks.values.get(key, ZONE_RADIUS), 5)
             marks.confidence = round(
                 min(m.confidence if m.source == "computed" else 1.0 for m in marks.points.values()), 3
             )
@@ -407,6 +434,14 @@ def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
     entry = index.layers.get(layer)
     if entry is None or layer not in by_id:
         raise HTTPException(422, f"Dessin inconnu : {layer}")
+    if by_id[layer].kind == "scene":
+        # Nothing is computed on a whole picture: « recalculer » removes the zones the person placed.
+        try:
+            with run_lock(run_dir, "marks"):
+                marks_path(visuals / LAYERS_DIR, entry).unlink(missing_ok=True)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        return
     if by_id[layer].kind not in CUTOUT_KINDS:
         raise HTTPException(422, "Ce dessin n'a pas de repères.")
     layers_dir = visuals / LAYERS_DIR
