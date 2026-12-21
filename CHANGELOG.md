@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Nombres en chiffres dans les sous-titres** (#304). « mille neuf cent quarante-cinq » s'affiche « 1945 » ; la voix et le script ne changent pas. Réglage « Nombres en chiffres dans les sous-titres » (activé). Une vidéo déjà assemblée passe « à réassembler » (gratuit) ; les vidéos publiées ne sont pas touchées.
 - **L'étape Script ne contient plus que le texte** (#291). « Image de départ » et « Animation » (réservée aux scènes en « Clip IA ») se modifient dans la fiche de la scène, à l'étape Scènes. « Réécrire l'animation » depuis une scène affiche enfin la proposition de Claude (elle était perdue, bien que payée) ; elle n'est enregistrée qu'avec « Enregistrer l'animation ».
 - **Style commun et description de l'image sont séparés** (#293). Un prompt d'image écrit à la main ne fait plus perdre le style, la palette, l'époque et le lieu : ils sont toujours envoyés. La fiche de scène montre le style commun, la description de l'image et le prompt complet envoyé à Gemini, avec « Copier ». Les scènes qui avaient un prompt écrit à la main sont à redessiner (coût annoncé avant) ; les autres ne changent pas.
 - **Scènes d'objet : vous choisissez** (#289). Elles restent en image fixe par défaut, mais le menu « Plan type » propose maintenant tous les plans, et le plan choisi est bien appliqué (avant, il était ignoré). Un plan à personnage sur une scène sans personnage le dit, sans l'interdire. L'image clé de la scène est conservée.
