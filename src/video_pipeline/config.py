@@ -352,6 +352,8 @@ class CaptionsConfig(BaseModel):
     max_chars_per_group: int = 16
     #: Reading speed (characters per second) above which a caption group is reported (a warning, never a block).
     max_cps: float = Field(default=20.0, gt=0)
+    #: Show those warnings at all (changes nothing in the video).
+    warn_reading: bool = True
     #: Numbers written in words are shown in digits (``numbers_fr``, #304). The voice and the script do not change.
     digits: bool = True
 

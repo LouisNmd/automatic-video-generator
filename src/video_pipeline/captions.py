@@ -186,9 +186,13 @@ def group_words(words: list[WordTiming], max_words: int, max_chars: int) -> list
 _AUDIO_TAG = re.compile(r"^\[[^\]]*\]$")
 
 
+#: From this length a word is what makes its group long: the advice is about the word, else about the voice.
+LONG_WORD_CHARS = 14
+
+
 @dataclass(frozen=True)
-class ReadingSpeedIssue:
-    """A caption group that stays on screen too briefly for its length (never blocking)."""
+class GroupSpeed:
+    """How fast one group of words must be read."""
 
     scene: int
     group: int
@@ -196,13 +200,30 @@ class ReadingSpeedIssue:
     chars: int
     seconds: float
     cps: float
+
+
+@dataclass(frozen=True)
+class ReadingSpeedIssue:
+    """The groups of one scene that stay on screen too briefly for their length (never blocking)."""
+
+    scene: int
+    #: The fastest of them.
+    worst: GroupSpeed
+    count: int
     limit: float
 
     @property
     def message(self) -> str:
+        groups = "1 groupe se lit" if self.count == 1 else f"{self.count} groupes se lisent"
+        long_word = any(len(word) >= LONG_WORD_CHARS for word in self.worst.text.split())
+        advice = (
+            "Remplacez le mot long par un mot plus court, ou raccourcissez la phrase."
+            if long_word
+            else "La voix va vite ici : ralentissez-la (réglage de la vitesse de la voix)."
+        )
         return (
-            f"scène {self.scene + 1}, groupe « {self.text} » : {self.cps:.0f} caractères par seconde "
-            f"(limite {self.limit:g}), difficile à lire. Allongez la phrase ou raccourcissez-la."
+            f"scène {self.scene + 1} : {groups} trop vite (jusqu'à {self.worst.cps:.0f} caractères par seconde, "
+            f"limite {self.limit:g}), surtout « {self.worst.text} ». {advice}"
         )
 
 
@@ -211,8 +232,8 @@ def group_cps(chars: int, seconds: float) -> float:
     return chars / seconds if seconds > 0 else float("inf")
 
 
-def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpeedIssue]:
-    """Groups of words read faster than ``config.max_cps``, from the real timings (same groups as the ASS file).
+def group_speeds(timeline: Timeline, config: CaptionsConfig) -> list[GroupSpeed]:
+    """The reading speed of every group of words, from the real timings (same groups as the ASS file).
 
     A group is on screen from its first word to the start of the next group (or its last word's end), the
     duration :func:`build_ass` uses. Audio tags and the punctuation that is not displayed do not count.
@@ -220,14 +241,12 @@ def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpe
     timeline = displayed(timeline, config)[0]  # what is read on screen
     scene_of: dict[int, int] = {}
     words: list[WordTiming] = []
-    issues: list[ReadingSpeedIssue] = []
+    speeds: list[GroupSpeed] = []
     opening = opening_of(timeline)
     if opening is not None:
         # The whole sentence is on screen for the whole scene (#191): one group, over the duration of the scene.
         shown = " ".join(_clean(w.text) for w in opening.words)
-        cps = group_cps(len(shown), opening.end)
-        if cps > config.max_cps:
-            issues.append(ReadingSpeedIssue(0, 0, shown, len(shown), round(opening.end, 2), cps, config.max_cps))
+        speeds.append(GroupSpeed(0, 0, shown, len(shown), round(opening.end, 2), group_cps(len(shown), opening.end)))
     for scene in timeline.scenes:
         if opening is not None and scene.index == 0:
             continue
@@ -240,13 +259,28 @@ def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpe
     for g, group in enumerate(groups):
         end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
         shown = " ".join(_clean(w.text) for w in group if _clean(w.text))
-        seconds = end - group[0].start
-        cps = group_cps(len(shown), seconds)
-        if shown and cps > config.max_cps:
-            issues.append(
-                ReadingSpeedIssue(scene_of[id(group[0])], g, shown, len(shown), round(seconds, 2), cps, config.max_cps)
+        if shown:
+            seconds = end - group[0].start
+            speeds.append(
+                GroupSpeed(
+                    scene_of[id(group[0])], g, shown, len(shown), round(seconds, 2), group_cps(len(shown), seconds)
+                )
             )
-    return issues
+    return speeds
+
+
+def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpeedIssue]:
+    """One warning per scene with groups read faster than ``config.max_cps`` (none with ``warn_reading`` off)."""
+    if not config.warn_reading:
+        return []
+    fast: dict[int, list[GroupSpeed]] = {}
+    for speed in group_speeds(timeline, config):
+        if speed.cps > config.max_cps:
+            fast.setdefault(speed.scene, []).append(speed)
+    return [
+        ReadingSpeedIssue(scene, max(speeds, key=lambda s: s.cps), len(speeds), config.max_cps)
+        for scene, speeds in sorted(fast.items())
+    ]
 
 
 def build_ass(

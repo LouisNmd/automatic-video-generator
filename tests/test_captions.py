@@ -214,7 +214,8 @@ def test_reading_speed_flags_a_fast_group_with_its_scene() -> None:
     ]
     issues = reading_speed(_timeline(slow + fast, split=2), CaptionsConfig(words_per_group=2, max_chars_per_group=30))
     assert [i.scene for i in issues] == [1]
-    assert issues[0].text == "CONSTANTINOPLE ABDIQUE" and issues[0].cps > 20
+    assert issues[0].worst.text == "CONSTANTINOPLE ABDIQUE" and issues[0].worst.cps > 20
+    assert "mot plus court" in issues[0].message
     assert "scène 2" in issues[0].message and "CONSTANTINOPLE ABDIQUE" in issues[0].message
 
 
@@ -225,6 +226,24 @@ def test_reading_speed_accepts_a_slow_group_and_respects_the_limit() -> None:
     assert reading_speed(_timeline(words), CaptionsConfig()) == []
     # 5 characters in 1.0 s = 5 cps: flagged only with a stricter limit.
     assert reading_speed(_timeline(words), CaptionsConfig(max_cps=4))
+
+
+def test_reading_speed_gives_one_warning_per_scene_with_the_worst_group() -> None:
+    from video_pipeline.captions import reading_speed
+
+    words = [
+        WordTiming(text="Le", start=0.0, end=2.0),
+        WordTiming(text="roi.", start=2.0, end=4.0),
+        WordTiming(text="Il", start=4.0, end=4.05),
+        WordTiming(text="fuit.", start=4.05, end=4.3),
+        WordTiming(text="Très", start=4.3, end=4.35),
+        WordTiming(text="vite.", start=4.35, end=4.4),
+    ]
+    timeline = _timeline(words, split=2)
+    (issue,) = reading_speed(timeline, CaptionsConfig())
+    assert (issue.scene, issue.count, issue.worst.text) == (1, 2, "TRÈS VITE")
+    assert "2 groupes" in issue.message and "ralentissez" in issue.message
+    assert reading_speed(timeline, CaptionsConfig(warn_reading=False)) == []
 
 
 def test_reading_speed_ignores_audio_tags() -> None:
