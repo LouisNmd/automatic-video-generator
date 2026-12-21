@@ -1,3 +1,4 @@
+import { DraftsContext } from "../components/drafts";
 import { JobPanel } from "../components/JobPanel";
 import { ActionBar } from "./run/ActionBar";
 import { AssembleStage } from "./run/AssembleStage";
@@ -22,6 +23,7 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
   if (!run.detail) return <p className="muted">Chargement…</p>;
   const r = run as RunCtx;
   return (
+    <DraftsContext.Provider value={r.drafts}>
     <article className="run-page">
       <RunHeader r={r} />
       <StageBar r={r} />
@@ -61,5 +63,6 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
       <PublishStage r={r} />
       <ActionBar r={r} />
     </article>
+    </DraftsContext.Provider>
   );
 }

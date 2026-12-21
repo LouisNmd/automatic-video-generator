@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, json, type FactcheckFixed, type RunDetail } from "../api/client";
 import { formatUsd } from "../format";
+import { useUnsaved } from "./drafts";
 import { spokenWords } from "./Editors";
 
 interface Props {
@@ -46,7 +47,7 @@ function SceneFix({
 
   const save = async () => {
     setError(null);
-    if (!(await beforeSave())) return;
+    if (!(await beforeSave())) return false;
     setWorking(true);
     try {
       const result = await api<FactcheckFixed>(
@@ -55,12 +56,17 @@ function SceneFix({
       );
       saved(result);
       onClose();
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
       setWorking(false);
     }
   };
+  const initialClaims = (scene?.claims ?? []).length ? (scene?.claims ?? []) : [scene?.text ?? ""];
+  const dirty = text !== (scene?.text ?? "") || JSON.stringify(claims) !== JSON.stringify(initialClaims);
+  useUnsaved(`factcheck:${index}`, dirty, save, onClose);
 
   return (
     <div className="fix-editor">

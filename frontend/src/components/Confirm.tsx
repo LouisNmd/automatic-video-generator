@@ -19,7 +19,11 @@ type Ask = (title: string, plan: Plan, warning?: string) => Promise<boolean>;
 /** A yes/no question without a cost. */
 type AskText = (title: string, message: string, confirmLabel?: string) => Promise<boolean>;
 
+/** What to do with unsaved changes before an action (#311). */
+export type UnsavedAnswer = "save" | "discard" | "cancel";
+
 const ConfirmContext = createContext<Ask>(async () => false);
+const UnsavedContext = createContext<() => Promise<UnsavedAnswer>>(async () => "cancel");
 const TextContext = createContext<AskText>(async () => false);
 
 /** Shows what an action will redo and its estimated cost, and waits for an explicit yes. */
@@ -34,6 +38,12 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
       new Promise<boolean>((resolve) => setRequest({ title, plan: null, message, confirmLabel, resolve })),
     [],
   );
+  const [unsaved, setUnsaved] = useState<{ resolve: (answer: UnsavedAnswer) => void } | null>(null);
+  const askUnsaved = useCallback(() => new Promise<UnsavedAnswer>((resolve) => setUnsaved({ resolve })), []);
+  const answer = (value: UnsavedAnswer) => {
+    unsaved?.resolve(value);
+    setUnsaved(null);
+  };
   const close = (ok: boolean) => {
     request?.resolve(ok);
     setRequest(null);
@@ -45,7 +55,24 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
       : formatUsd(plan?.usd_high ?? 0);
   return (
     <ConfirmContext.Provider value={ask}>
-      <TextContext.Provider value={askText}>{children}</TextContext.Provider>
+      <TextContext.Provider value={askText}>
+        <UnsavedContext.Provider value={askUnsaved}>{children}</UnsavedContext.Provider>
+      </TextContext.Provider>
+      {unsaved ? (
+        <div className="modal-backdrop" onKeyDown={(e) => e.key === "Escape" && answer("cancel")}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Modifications non enregistrées">
+            <h3>Vous avez des modifications non enregistrées</h3>
+            <p>Elles ne sont pas dans la version que les étapes utilisent.</p>
+            <div className="actions end">
+              <button onClick={() => answer("cancel")}>Annuler</button>
+              <button onClick={() => answer("discard")}>Continuer sans enregistrer</button>
+              <button className="primary" onClick={() => answer("save")} autoFocus>
+                Enregistrer puis continuer
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {request && !plan ? (
         <div className="modal-backdrop">
           <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
@@ -112,6 +139,7 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
 }
 
 export const useConfirm = () => useContext(ConfirmContext);
+export const useAskUnsaved = () => useContext(UnsavedContext);
 export const useConfirmText = () => useContext(TextContext);
 
 /**

@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Correction : « Valider » envoyait l'action avant de parler des modifications non enregistrées** (#311). Une seule fenêtre s'affiche désormais avant tout envoi : « Enregistrer puis continuer », « Continuer sans enregistrer » ou « Annuler ». Rien n'est demandé si rien n'a changé. La fermeture de la fenêtre de l'application n'est pas couverte.
+
 ### Un bruitage par scène (#276)
 
 - Dans « Montage », chaque scène a un champ « Bruitage de la scène » : décrivez le son en français (« mouettes, vagues contre la coque »), il est traduit par Claude Haiku puis généré par ElevenLabs sur la durée de la scène, après confirmation du coût (≈ 0,01 $). Il est mixé sous la voix et baisse quand elle parle, dans l'aperçu de la scène et dans la vidéo finale. Aucune coupe ne bouge.
