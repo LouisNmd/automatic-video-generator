@@ -58,7 +58,7 @@ def test_the_panel_shows_the_plan_with_its_reason_the_words_and_the_drawings(
     assert view["available"] and view["mode"] == "2d" and view["recipe"] == "presence"
     assert "personnage" in view["reason"] and view["recipe_manual"] is False
     assert [w["text"] for w in view["words"]][:2] == ["Edward", "fixe"]
-    assert {o["recipe"] for o in view["options"]} == {"entrance", "living_set", "presence"}
+    assert {o["recipe"] for o in view["options"]} == {"entrance", "living_set", "living_scene", "presence"}
     assert next(o for o in view["options"] if o["current"])["recipe"] == "presence"
     kinds = {layer["kind"]: layer for layer in view["layers"]}
     assert set(kinds) == {"standing", "decor"}
@@ -693,7 +693,7 @@ def test_a_scene_of_the_removed_gesture_plan_is_a_fixed_image_with_its_message(
 
 
 @pytest.mark.parametrize(
-    ("retired", "fallback"), [("crowd", "living_set"), ("crossing", "entrance"), ("closeup", "presence")]
+    ("retired", "fallback"), [("crowd", "living_scene"), ("crossing", "entrance"), ("closeup", "presence")]
 )
 def test_a_stored_choice_of_a_removed_plan_shows_its_fallback_and_says_so(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
@@ -710,3 +710,26 @@ def test_a_stored_choice_of_a_removed_plan_shows_its_fallback_and_says_so(
     view = http.get(_url(run, 0)).json()
     assert view["recipe"] == fallback and "n'existe plus" in view["notice"]
     assert choices.read_text(encoding="utf-8") == stored
+
+
+def test_the_zones_that_protect_a_character_are_placed_by_hand_only_on_a_whole_picture(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    """#290: the panel says what stays still until a zone is placed; « Recalculer » removes the zones."""
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    view = http.get(_url(run, 5)).json()
+    assert view["recipe"] == "living_scene" and "Aucune zone protégée" in view["notice"]
+    url = f"/api/runs/{run.name}/layers/marks"
+    zone = {"layer": "scene:5", "name": "person_1", "x": 0.5, "y": 0.7}
+    assert http.put(url, json={**zone, "radius": 0.9}).status_code == 422
+    assert http.put(url, json={**zone, "name": "ground"}).status_code == 422
+    assert http.put(url, json={**zone, "layer": "standing:edward"}).status_code == 422
+    assert http.put(url, json=zone).status_code == 200
+    assert http.put(url, json={**zone, "x": 0.4}).status_code == 200
+    view = http.get(_url(run, 5)).json()
+    marks = next(v for v in view["layers"] if v["id"] == "scene:5")["marks"]
+    assert [(m["name"], m["x"], m["radius"]) for m in marks] == [("person_1", 0.4, 0.15)]
+    assert view["notice"] is None
+    assert http.post(f"{url}/recalculate", json={"layer": "scene:5"}).status_code == 200
+    assert "Aucune zone protégée" in http.get(_url(run, 5)).json()["notice"]

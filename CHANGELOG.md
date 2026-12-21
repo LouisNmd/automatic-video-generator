@@ -2,7 +2,8 @@
 
 ## Non publié
 
-- **Moteur 2D : trois plans au lieu de six** (#296). Il reste « Entrée », « Présence » et « Décor vivant ». « Traversée », « Foule » et « Gros plan vivant » ne sont plus proposés. Une vidéo qui utilisait l'un d'eux s'ouvre sans erreur : la scène prend le plan de remplacement (traversée → Entrée, foule → Décor vivant, gros plan → Présence), le panneau Moteur 2D le dit, et il peut falloir redessiner un calque (coût annoncé avant). Vos anciens dessins restent sur le disque. Les rendus des autres scènes ne sont pas refaits.
+- **Nouveau plan « Décor vivant avec personnage »** (#290). Un seul dessin Gemini (≈ 0,067 $) avec le lieu et les personnages ; le lieu bouge, les personnages ne bougent pas. C'est le premier choix des scènes de groupe (jamais deux de suite) et il se choisit à la main pour toute autre scène. **Cliquez sur chaque personnage** pour le protéger ; sans cela, l'eau, le feuillage, les oiseaux et la fumée restent immobiles. Une scène de groupe déjà dessinée garde son rendu tant que vous ne relancez pas l'animation 2D (un nouveau dessin, coût annoncé avant). Les scènes 2D sont rendues à nouveau une fois (gratuit). À mesurer sur votre MacBook Air : durée et mémoire du rendu.
+- **Moteur 2D : trois plans au lieu de six** (#296). Il reste « Entrée », « Présence » et « Décor vivant ». « Traversée », « Foule » et « Gros plan vivant » ne sont plus proposés. Une vidéo qui utilisait l'un d'eux s'ouvre sans erreur : la scène prend le plan de remplacement (traversée → Entrée, foule → Décor vivant avec personnage, gros plan → Présence), le panneau Moteur 2D le dit, et il peut falloir redessiner un calque (coût annoncé avant). Vos anciens dessins restent sur le disque. Les rendus des autres scènes ne sont pas refaits.
 
 ## 0.8.9 — décembre 2026
 

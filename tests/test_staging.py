@@ -46,9 +46,9 @@ def stage(subject: str, action: str = "none", framing: str = "medium", **extra: 
     [
         (stage("object", "manipulates"), []),
         (stage("scenery"), ["living_set"]),
-        (stage("group", "cheers"), ["living_set"]),
-        (stage("group", "reacts"), ["living_set"]),
-        (stage("group", "moves"), ["living_set"]),
+        (stage("group", "cheers"), ["living_scene", "living_set"]),
+        (stage("group", "reacts"), ["living_scene", "living_set"]),
+        (stage("group", "moves"), ["living_scene", "living_set"]),
         (stage("character", "moves"), ["entrance", "presence"]),
         (stage("character", "arrives"), ["entrance", "presence"]),
         (stage("character", "reacts", "close_up"), ["presence", "entrance"]),
@@ -75,7 +75,9 @@ def test_never_more_than_two_in_a_row_the_same_recipe() -> None:
 
 
 def test_without_a_second_choice_the_first_is_kept() -> None:
-    assert plan_recipes([stage("group", "cheers")] * 4) == ["living_set"] * 4
+    assert plan_recipes([stage("group", "cheers")] * 4) == [
+        "living_scene", "living_set", "living_scene", "living_set",
+    ], "a whole picture with characters is never used twice in a row (#290)"  # fmt: skip
     # An object has no plan type since #279 (the gesture was removed): a fixed image, which the engine never plays.
     assert plan_recipes([stage("object", "manipulates")] * 3) == [None] * 3
 
@@ -111,7 +113,7 @@ MAYOR_CAT = [
 def test_the_mayor_cat_video_gives_the_distribution_of_the_prototype() -> None:
     chosen = plan_recipes([stage(*row) for row in MAYOR_CAT])
     assert len(chosen) == 17
-    assert Counter(chosen) == {"living_set": 8, "presence": 6, None: 2, "entrance": 1}
+    assert Counter(chosen) == {"living_set": 4, "living_scene": 4, "presence": 6, None: 2, "entrance": 1}
 
 
 def test_the_reason_is_in_french_and_names_the_second_choice() -> None:

@@ -31,7 +31,7 @@ from ..staging import RETIRED, trigger_instant
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
 from .recipes import RECIPES, RenderRefused, SceneInputs, renderer
-from .table import CANVAS, FRAMINGS, ROW_WIDTH
+from .table import CANVAS, FRAMINGS
 from .writer import FrameWriter
 
 if TYPE_CHECKING:
@@ -67,6 +67,19 @@ def _roles(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[dict[s
         if found is not None:
             hashes.append(f"{layer_id}.marks:{found.model_dump_json()}")
     return images, hashes
+
+
+def _protected_zones(index: LayersIndex, ids: list[str], layers_dir: Path) -> list[tuple[float, float, float]]:
+    """The zones placed by the person on a whole picture (#290). Part of the cache key through the marks file."""
+    zones: list[tuple[float, float, float]] = []
+    for layer_id in ids:
+        entry = index.layers[layer_id]
+        found = load_marks(layers_dir, entry) if entry.kind == "scene" else None
+        for name, mark in sorted((found.points if found else {}).items()):
+            radius = found.values.get(f"{name}_radius") if found else None
+            if radius is not None:
+                zones.append((mark.x, mark.y, radius))
+    return zones
 
 
 def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | None:
@@ -138,6 +151,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         child=first is not None and first.size == "child",
         direction=-1 if number % 2 == 0 else 1,
         opening=number == 0,
+        protect=_protected_zones(index, ids, visuals / "layers"),
     )
     table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
@@ -145,7 +159,6 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         setup.recipe,
         setup.framing,
         table,
-        ROW_WIDTH,
         None if instant is None else round(instant, 3),
         setup.frames,
         setup.fps,

@@ -50,7 +50,7 @@ def _scene(text: str, trigger: str, characters: list[str], decor_id: str, **stag
 
 
 def make_script() -> dict[str, Any]:
-    """Seven scenes sharing three decors: 6 drawings (3 decors, 2 profiles, 1 standing)."""
+    """Seven scenes sharing three decors: 7 drawings (3 decors, 2 profiles, 1 standing, 1 whole picture)."""
     script = json.loads(json.dumps(EXAMPLE))
     script["scenes"] = [
         _scene("Edward fixe la plume.", "plume", ["edward"], "study", framing="close_up"),  # presence
@@ -58,7 +58,9 @@ def make_script() -> dict[str, Any]:
         _scene("Wallis arrive enfin.", "arrive", ["wallis"], "study", action="arrives"),  # entrance
         _scene("Baldwin traverse la place.", "traverse", ["baldwin"], "square", action="moves"),  # entrance
         _scene("Edward se tait.", "tait", ["edward"], "desk", framing="close_up"),  # presence
-        _scene("La foule explose.", "explose", ["elizabeth"], "square", subject="group", action="cheers"),  # living set
+        _scene(
+            "La foule explose.", "explose", ["elizabeth"], "square", subject="group", action="cheers"
+        ),  # living scene
         _scene("Edward attend.", "attend", ["edward"], "study"),  # presence
     ]
     return script
@@ -80,6 +82,8 @@ class FakeGemini:
 
     @staticmethod
     def kind(prompt: str) -> str:
+        if "elements that could move" in prompt:
+            return "scene"
         if "just arriving" in prompt:
             return "profile"
         if "standing" in prompt:
@@ -97,7 +101,7 @@ class FakeGemini:
             raise RuntimeError("le service ne répond pas")
         tries = sum(1 for k, _, _ in self.calls if k == kind)
         ruined = tries <= self.bad.get(kind, 0)
-        pictures = {"decor": d.decor, "profile": d.standing, "standing": d.standing}
+        pictures = {"decor": d.decor, "scene": d.decor, "profile": d.standing, "standing": d.standing}
         img = d.decor(3) if ruined and kind != "decor" else pictures[kind]()
         if ruined and kind == "decor":
             img = d.standing()  # a decor that kept its green background
@@ -136,8 +140,8 @@ def test_the_plan_counts_the_drawings_and_stays_under_three_per_scene(run: tuple
     _, visuals = run
     gen, ai = make()
     plan = gen.plan(make_script(), visuals)
-    assert len(plan.new) == 6 and plan.reused == [] and plan.scenes == list(range(7))
-    assert plan.per_scene == pytest.approx(6 / 7) and plan.per_scene <= 3
+    assert len(plan.new) == 7 and plan.reused == [] and plan.scenes == list(range(7))
+    assert plan.per_scene == pytest.approx(7 / 7) and plan.per_scene <= 3
     assert plan.extra == 0, "one call per drawing since #275: the cost is exact"
     assert "de plus" not in plan.label()
     assert ai.calls == [], "a plan never draws"
@@ -162,7 +166,7 @@ def test_each_recipe_asks_for_the_drawings_of_the_table(run: tuple[Path, Path]) 
             by_scene[i].append(s.kind)
     by_scene = {i: sorted(kinds) for i, kinds in by_scene.items()}
     presence, entrance = ["decor", "standing"], ["decor", "profile"]
-    assert [by_scene[i] for i in range(7)] == [presence, ["decor"], entrance, entrance, presence, ["decor"], presence]
+    assert [by_scene[i] for i in range(7)] == [presence, ["decor"], entrance, entrance, presence, ["scene"], presence]
 
 
 # --------------------------------------------------------------------------- generation, cost, reuse
@@ -174,17 +178,17 @@ def test_everything_is_drawn_once_paid_once_and_nothing_is_paid_again_on_a_rerun
     gen, ai = make()
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert len(report.drawn) == 6 and not report.refused and not report.failed
-    assert len(ai.calls) == 6
+    assert len(report.drawn) == 7 and not report.refused and not report.failed
+    assert len(ai.calls) == 7
     entries = journal(run_dir)
-    assert len(entries) == 6 and sum(e.usd for e in entries) == pytest.approx(6 * PRICE)
+    assert len(entries) == 7 and sum(e.usd for e in entries) == pytest.approx(7 * PRICE)
     assert {e.step for e in entries} == {"visuals"}
     # a decor shared by three scenes is attributed to the first of them
     again, ai2 = make()
     with costs.context(run_dir, "visuals"):
         report2 = again.generate(make_script(), visuals)
-    assert ai2.calls == [] and len(report2.reused) == 6 and report2.drawn == []
-    assert len(journal(run_dir)) == 6
+    assert ai2.calls == [] and len(report2.reused) == 7 and report2.drawn == []
+    assert len(journal(run_dir)) == 7
     assert again.plan(make_script(), visuals).new == []
 
 
@@ -222,7 +226,7 @@ def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Pat
     entry = index.scenes["3"]
     assert KeyframeGenerator._keep(visuals, index.scenes, "3", "scene_03", "another-key", forced=False) is True
     assert entry.kind == COMPOSED
-    assert len(journal(run_dir)) == 6, "composing costs nothing"
+    assert len(journal(run_dir)) == 7, "composing costs nothing"
     # a second run composes nothing again
     again, _ = make()
     assert again.generate(make_script(), visuals).composed == []
@@ -340,9 +344,9 @@ def test_a_refused_drawing_is_asked_once_kept_in_place_and_listed(run: tuple[Pat
     gen, ai = make(bad={"standing": 1})
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)  # does not raise: a refusal is not a failure
-    assert len(ai.calls) == 6, "one call per drawing, never a second try"
+    assert len(ai.calls) == 7, "one call per drawing, never a second try"
     assert list(report.refused) == ["standing:edward"] and not report.failed
-    assert len(journal(run_dir)) == 6 and sum(e.usd for e in journal(run_dir)) == pytest.approx(6 * PRICE)
+    assert len(journal(run_dir)) == 7 and sum(e.usd for e in journal(run_dir)) == pytest.approx(7 * PRICE)
     entry = gen.load_index(visuals).layers["standing:edward"]
     assert entry.refused and (visuals / LAYERS_DIR / entry.file).exists(), "the drawing is in place"
     assert not (visuals / LAYERS_DIR / "_refusés").exists(), "nothing is set aside any more"
@@ -418,7 +422,7 @@ def test_a_scene_that_needs_a_character_and_has_none_cannot_be_played_and_the_ot
     gen, _ = make()
     report = gen.generate(script, visuals)
     assert list(report.unplayable) == [3] and "personnage" in report.unplayable[3]
-    assert "profile:baldwin:arrives" not in gen.load_index(visuals).layers and len(report.drawn) == 5
+    assert "profile:baldwin:arrives" not in gen.load_index(visuals).layers and len(report.drawn) == 6
 
 
 @pytest.mark.slow
@@ -577,7 +581,7 @@ def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
     args = build_parser().parse_args(["layers", str(run_dir), "--plan"])
     run_command(args, Settings())
     printed = capsys.readouterr().out
-    assert "6 dessins en calques" in printed and "0.40 à 0.40 $" in printed
+    assert "7 dessins en calques" in printed and "0.47 à 0.47 $" in printed
     assert not (visuals / LAYERS_DIR).exists() and not (run_dir / "costs.jsonl").exists()
 
 
@@ -633,7 +637,7 @@ def test_the_plan_names_the_scenes_a_shared_drawing_also_changes(run: tuple[Path
     run_dir, _ = run
     _write_run(run_dir)
     plan = plan_layers(run_dir, Settings(), [3])  # scene 4 draws the « square » decor, shared with scene 2 and 6
-    assert any("decor:square" in n and "scènes 2, 4, 6" in n for n in plan.notes)
+    assert any("decor:square" in n and "scènes 2, 4" in n for n in plan.notes)
 
 
 # --------------------------------------------------------------------------- circuit breaker (#216)
@@ -649,8 +653,8 @@ def test_refused_drawings_never_open_the_circuit_breaker(run: tuple[Path, Path])
     gen, ai = make(settings, bad=EVERYTHING_REFUSED)
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert len(ai.calls) == 6 and not report.tripped and not report.failed
-    assert len(journal(run_dir)) == 6
+    assert len(ai.calls) == 7 and not report.tripped and not report.failed
+    assert len(journal(run_dir)) == 7
     assert sum(1 for entry in gen.load_index(visuals).layers.values() if entry.refused) == 6
 
 
@@ -676,7 +680,7 @@ def test_a_rerun_does_not_pay_again_what_was_done_or_flagged(run: tuple[Path, Pa
     again, ai2 = make(settings, bad=EVERYTHING_REFUSED)
     with costs.context(run_dir, "visuals"):
         again.generate(make_script(), visuals)
-    assert len(ai.calls) == 6 and ai2.calls == []
+    assert len(ai.calls) == 7 and ai2.calls == []
 
 
 @pytest.mark.slow
@@ -691,7 +695,7 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
     with events.listening(seen.append):
         gen.generate(make_script(), visuals)
     report = next(e for e in reversed(seen) if e["type"] == "layers_report")
-    assert report["refused_scenes"] == [1, 5, 7] and report["drawn"] == 6 and report["tripped"] is False
+    assert report["refused_scenes"] == [1, 5, 7] and report["drawn"] == 7 and report["tripped"] is False
     assert [f["id"] for f in report["flagged"]] == ["standing:edward"]
     steps = [
         e["detail"]

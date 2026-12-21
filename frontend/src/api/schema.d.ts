@@ -3245,6 +3245,8 @@ export interface components {
             layer: string;
             /** Name */
             name: string;
+            /** Radius */
+            radius?: number | null;
             /** X */
             x: number;
             /** Y */
@@ -3258,6 +3260,8 @@ export interface components {
             label: string;
             /** Name */
             name: string;
+            /** Radius */
+            radius?: number | null;
             /** Source */
             source: string;
             /** Trusted */

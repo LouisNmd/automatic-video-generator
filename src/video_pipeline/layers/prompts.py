@@ -6,7 +6,8 @@ reword it without drawing again.
 
 from __future__ import annotations
 
-from ..script_models import Character, Script, Staging
+from ..script_models import Character, Scene, Script, Staging
+from ..visuals.prompts import keyframe_prompt
 
 #: Added at the end of the prompt of every cut-out drawing (flat green background for the matte).
 GREEN_RULE = (
@@ -61,6 +62,19 @@ def standing(style: str, script: Script, character: Character) -> str:
         "with margin on all sides.",
         GREEN_RULE,
     )
+
+
+#: What a whole picture must hold for the engine to have something to move (#290).
+MOVABLE_RULE = (
+    "The characters stand calm and still, fully visible. Around them, clearly apart from them, the place holds large "
+    "elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, "
+    "dust in a ray of light or lit windows."
+)
+
+
+def living_scene(style: str, script: Script, scene: Scene, staging: Staging) -> str:
+    """The place and its characters in one picture: the key frame prompt, plus what must be able to move."""
+    return _join(keyframe_prompt(style, script, scene), f"The place: {staging.decor}.", MOVABLE_RULE)
 
 
 def decor(style: str, script: Script, staging: Staging) -> str:

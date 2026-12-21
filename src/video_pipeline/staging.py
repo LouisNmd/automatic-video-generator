@@ -28,16 +28,17 @@ __all__ = [
 ]
 
 #: The recipes the engine plays (#180), in the order of the table.
-Recipe = Literal["entrance", "living_set", "presence"]
+Recipe = Literal["entrance", "living_set", "living_scene", "presence"]
 
 #: Plan types removed in #296, and the one that now plays a scene that had asked for them. Applied when a choice or an
 #: old drawing index is read, never written back: a later version could give the plan again.
-RETIRED: dict[str, Recipe] = {"crowd": "living_set", "crossing": "entrance", "closeup": "presence"}
+RETIRED: dict[str, Recipe] = {"crowd": "living_scene", "crossing": "entrance", "closeup": "presence"}
 
 #: French labels for the app (identifiers stay in English in the code).
 RECIPE_LABELS: dict[str, str] = {
     "entrance": "Entrée en scène",
     "living_set": "Décor vivant",
+    "living_scene": "Décor vivant avec personnage",
     "presence": "Présence",
 }
 
@@ -56,8 +57,10 @@ def candidates(staging: Staging) -> list[Recipe]:
     """
     if staging.subject == "object":
         return []
-    if staging.subject in ("scenery", "group"):
+    if staging.subject == "scenery":
         return ["living_set"]
+    if staging.subject == "group":
+        return ["living_scene", "living_set"]
     if staging.action in ("moves", "arrives"):
         return ["entrance", "presence"]
     return ["presence", "entrance"]
@@ -81,6 +84,8 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
             continue
         recent = chosen[-MAX_IN_A_ROW:]
         free = [r for r in options if len(recent) < MAX_IN_A_ROW or recent != [r] * MAX_IN_A_ROW]
+        if chosen and chosen[-1] == "living_scene":
+            free = [r for r in free if r != "living_scene"]  # never twice in a row (#290)
         chosen.append((free or options)[0])
     return chosen
 
