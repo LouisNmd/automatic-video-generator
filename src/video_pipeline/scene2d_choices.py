@@ -69,6 +69,8 @@ def choice_of(visuals_dir: Path, index: int) -> SceneChoice:
 def resolved_mode(scene: Any, choice: SceneChoice | None = None) -> Mode:
     """The mode a scene really has: the user's choice, else « 2d » when the script describes it, else « still » (#271).
 
+    An object shown large has no automatic plan type: it is a still image until the person picks a plan (#289).
+
     The single place that decides it, shared by the scene view, the 2D render and the key-frame generator, so that
     they cannot disagree about whether a key frame is needed. A 2D scene has none: its drawings are made apart.
     """
@@ -78,5 +80,9 @@ def resolved_mode(scene: Any, choice: SceneChoice | None = None) -> Mode:
     if staging is None:
         return "still"
     subject = staging.get("subject") if isinstance(staging, dict) else getattr(staging, "subject", None)
-    # An object shown large has no plan type since #279 (the « gesture » plan was removed): a fixed image.
-    return "still" if subject == "object" else "2d"
+    if subject != "object":
+        return "2d"
+    from .staging import RECIPE_LABELS, RETIRED  # lazy: staging → effects → motion_writer
+
+    recipe = choice.recipe if choice is not None else None
+    return "2d" if recipe is not None and RETIRED.get(recipe, recipe) in RECIPE_LABELS else "still"

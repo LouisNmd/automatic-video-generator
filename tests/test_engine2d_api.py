@@ -22,6 +22,7 @@ from video_pipeline.layers import analysis
 from video_pipeline.layers.generator import LayerGenerator, load_marks
 from video_pipeline.motion2d.render import is_2d
 from video_pipeline.scene2d_choices import load_choices
+from video_pipeline.staging import RECIPE_LABELS
 
 from . import test_layers_drawings as d
 from .test_app_actions import app  # noqa: F401
@@ -733,3 +734,62 @@ def test_the_zones_that_protect_a_character_are_placed_by_hand_only_on_a_whole_p
     assert view["notice"] is None
     assert http.post(f"{url}/recalculate", json={"layer": "scene:5"}).status_code == 200
     assert "Aucune zone protégée" in http.get(_url(run, 5)).json()["notice"]
+
+
+def _object_script() -> dict[str, Any]:
+    script = make_script()
+    script["scenes"][1]["staging"].update(subject="object", object="a folded paper ballot")
+    return script
+
+
+def test_an_object_scene_is_a_still_image_until_a_plan_is_picked_by_hand(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    """#289: still by default, no notice; a plan picked by hand is kept, drawn and can be undone."""
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, _object_script(), draw=False)
+    view = http.get(_url(run, 1)).json()
+    assert view["mode"] == "still" and view["recipe"] is None and view["notice"] is None
+    assert {o["recipe"] for o in view["options"]} == set(RECIPE_LABELS) and all(o["playable"] for o in view["options"])
+    assert any(o["why_not"] == "Cette scène n'a pas de personnage pour ce plan" for o in view["options"])
+    assert http.put(_url(run, 1), json={"mode": "still"}).status_code == 200
+    assert http.put(_url(run, 1), json={"recipe": "living_set"}).status_code == 200
+    view = http.get(_url(run, 1)).json()
+    assert view["mode"] == "2d" and view["recipe"] == "living_set" and view["recipe_manual"] is True
+    assert view["missing_drawings"] == 1
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    specs, used, unplayable = LayerGenerator(Settings()).specs(raw, {1}, run / "visuals")
+    assert used == [1] and [s.kind for s in specs] == ["decor"] and not unplayable
+    # A character plan is not forbidden: it is said, and nothing raises.
+    assert http.put(_url(run, 1), json={"recipe": "presence"}).status_code == 200
+    view = http.get(_url(run, 1)).json()
+    assert view["recipe"] == "presence" and "pas de personnage" in view["notice"]
+    assert http.put(_url(run, 1), json={"recipe": None}).status_code == 200
+    view = http.get(_url(run, 1)).json()
+    assert view["mode"] == "still" and view["recipe"] is None
+
+
+def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    from video_pipeline.visuals import KeyframeGenerator
+    from video_pipeline.visuals.images import sha256
+    from video_pipeline.visuals.models import GENERATED, ImageEntry
+
+    http, _ctx, workdir = app
+    script = _object_script()
+    run = _drawn_run(workdir, script, draw=False)
+    visuals = run / "visuals"
+    frame = visuals / "scene_01.png"
+    analysis.save_png(frame, d.decor(5))
+    shown = KeyframeGenerator.load_index(visuals)
+    shown.scenes["1"] = ImageEntry(key="k", file=frame.name, kind=GENERATED, sha256=sha256(frame), prompt="p")
+    KeyframeGenerator.save_index(visuals, shown)
+    before = frame.read_bytes()
+    assert http.put(_url(run, 1), json={"recipe": "living_set"}).status_code == 200
+    gen, ai = make()
+    ai.model = LayerGenerator(Settings()).ai.model
+    gen.generate(script, visuals, {1})
+    assert frame.read_bytes() == before and is_2d(run, 1, False)
+    assert http.put(_url(run, 1), json={"recipe": None}).status_code == 200
+    assert not is_2d(run, 1, False) and (visuals / "layers" / "decor_square.png").exists()
