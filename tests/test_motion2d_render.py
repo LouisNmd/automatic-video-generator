@@ -18,22 +18,24 @@ from video_pipeline import run_state as rs
 from video_pipeline.config import Settings
 from video_pipeline.layers.checks import matte_of
 from video_pipeline.layers.generator import LayerGenerator, load_marks
+from video_pipeline.layers.models import LayerEntry
 from video_pipeline.motion2d import ENGINE_VERSION
 from video_pipeline.motion2d import layer as lay
 from video_pipeline.motion2d.matte import matte
 from video_pipeline.motion2d.recipes import RECIPES, RenderRefused, SceneInputs, renderer
 from video_pipeline.motion2d.render import is_2d, two_d_scenes
 from video_pipeline.motion2d.table import CANVAS, CHILD, FRAMINGS, cover, ground_line, subject_scale
-from video_pipeline.motion2d.walker import Cycle, PaperWalker, Walker, make_walker
+from video_pipeline.scene2d_choices import Choices, SceneChoice, load_choices, save_choices
 from video_pipeline.scene_render import SEGMENTS_DIR, SegmentsIndex, load_inputs, render_scene
 from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.tools import ffmpeg
+from video_pipeline.visuals import load_script
 
 from . import test_layers_drawings as d
 from .conftest import make_tone, requires_ffmpeg
 from .test_layers import EXAMPLE, make, make_script, run  # noqa: F401
 
-RECIPE_OF_SCENE = ["closeup", "living_set", "entrance", "crossing", "closeup", "crowd", "presence"]
+RECIPE_OF_SCENE = ["presence", "living_set", "entrance", "entrance", "presence", "living_set", "presence"]
 
 
 # --------------------------------------------------------------------------- a whole run drawn by the fake Gemini
@@ -64,10 +66,11 @@ def _settings() -> Settings:
 
 @pytest.fixture
 def drawn(run: tuple[Path, Path]) -> tuple[Settings, Path]:  # noqa: F811
-    """A run whose seven scenes (one per recipe) have their layer drawings, a voice timeline and a script."""
+    """A run whose seven scenes (every recipe) have their layer drawings, a voice timeline and a script."""
     run_dir, visuals = run
     script = make_script()
-    script["scenes"][1]["staging"]["decor"] = "a snowy village square with nothing in it"
+    for i in (1, 5):  # the two living sets need something that moves
+        script["scenes"][i]["staging"]["decor"] = "a snowy village square with nothing in it"
     (run_dir / rs.SCRIPT).write_text(json.dumps(script, ensure_ascii=False), encoding="utf-8")
     settings = _settings()
     gen, _ = make(settings)
@@ -105,7 +108,7 @@ def _decode(path: Path) -> list[Any]:
 
 
 def test_the_table_gives_the_same_size_to_the_same_drawing_and_the_wide_shot_is_coherent() -> None:
-    mask = matte(d.walker()).layer[..., 3] > 128
+    mask = matte(d.standing()).layer[..., 3] > 128
     assert subject_scale(mask, "medium") == subject_scale(mask, "medium")
     medium, wide = subject_scale(mask, "medium"), subject_scale(mask, "wide")
     assert wide == pytest.approx(medium * FRAMINGS["wide"].height / FRAMINGS["medium"].height)  # type: ignore[operator]
@@ -117,70 +120,21 @@ def test_the_table_gives_the_same_size_to_the_same_drawing_and_the_wide_shot_is_
 def test_a_head_only_subject_goes_by_the_width_and_a_close_up_always_does() -> None:
     bust = matte(d.face()).layer[..., 3] > 128
     assert subject_scale(bust, "medium") == pytest.approx(0.78 * CANVAS.width / (bust.any(0).sum()), rel=0.05)
-    walker = matte(d.walker()).layer[..., 3] > 128
+    walker = matte(d.standing()).layer[..., 3] > 128
     assert subject_scale(walker, "close_up") == pytest.approx(0.90 * CANVAS.width / walker.any(0).sum(), rel=0.05)
     assert cover((100, 100, 3), 1.42) == pytest.approx(19.2 * 1.42)
-
-
-# --------------------------------------------------------------------------- the walk
-
-
-@pytest.fixture(scope="module")
-def walker() -> Walker:
-    made = make_walker(matte(d.walker()).layer, 1.0)
-    assert isinstance(made, Walker)
-    return made
-
-
-def test_the_foot_on_the_ground_does_not_slide(walker: Walker) -> None:
-    """Flat foot phase: the ankle height is constant and, in the world, its x does not change."""
-    flat = [float(u) for u in np.linspace(0.23, 0.61, 12)]
-    world = [-walker.S * u + walker.ankle(u)[0][0] for u in flat]
-    height = [walker.ankle(u)[0][1] for u in flat]
-    assert max(world) - min(world) < 1.0
-    assert max(height) - min(height) < 1e-6
-
-
-def test_the_pelvis_is_one_sine_without_any_break(walker: Walker) -> None:
-    ps = np.linspace(0, 2, 401)
-    y = np.array([walker.bob(float(p)) for p in ps])
-    speed = np.diff(y) * 200
-    assert np.abs(np.diff(speed)).max() < 0.1 * np.abs(speed).max(), "no jump of the vertical speed"
-    assert y.max() - y.min() == pytest.approx(2 * walker.amp, rel=0.01)
-
-
-def test_the_cached_cycle_is_the_direct_computation(walker: Walker) -> None:
-    cycle = Cycle(walker, 16, CANVAS)
-    sprite, dx, dy = cycle.pose_at(5)
-    direct = np.zeros((CANVAS.height, CANVAS.width, 4), np.uint8)
-    walker.draw(direct, CANVAS.width // 2, CANVAS.height - 60, 5 / 16 + 0.2)
-    ys, xs = np.where(direct[..., 3] > 0)
-    assert (xs.min() - CANVAS.width // 2, ys.min() - (CANVAS.height - 60)) == (dx, dy)
-    assert np.array_equal(direct[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], sprite)
-    assert cycle.pose_at(5)[0] is sprite, "the pose is computed once"
-    assert cycle.pose_at(5 + 32)[0] is sprite
-
-
-def test_a_walker_whose_legs_cannot_be_told_apart_becomes_a_paper_cut_out() -> None:
-    paper = make_walker(matte(d.walker(dress=True)).layer, 1.0)
-    assert isinstance(paper, PaperWalker)
-    hops = [paper.gait(t / 30)[0] for t in range(30)]
-    assert max(hops) > 5 and min(hops) >= 0
 
 
 # --------------------------------------------------------------------------- the recipes on drawings
 
 
 def _inputs(recipe: str, trigger: float = 1.0, frames: int = 48, **images: Any) -> SceneInputs:
-    marks: dict[str, Any] = {}
-    return SceneInputs(
-        recipe=recipe, framing="medium", frames=frames, fps=30, trigger=trigger, images=images, marks=marks
-    )
+    return SceneInputs(recipe=recipe, framing="medium", frames=frames, fps=30, trigger=trigger, images=images)
 
 
 @pytest.mark.slow
 def test_the_arrival_never_overshoots_and_is_in_place_on_the_word() -> None:
-    inputs = _inputs("entrance", trigger=1.0, frames=60, decor=d.decor(), profile=d.walker())
+    inputs = _inputs("entrance", trigger=1.0, frames=60, decor=d.decor(), profile=d.standing())
     frame = renderer(inputs)
     background = frame(0)
     centers = []
@@ -197,45 +151,9 @@ def test_the_arrival_never_overshoots_and_is_in_place_on_the_word() -> None:
     assert before is None or abs(before - final) > 0 or True
 
 
-@pytest.mark.slow
-def test_the_crowd_moves_much_less_before_the_word_than_after() -> None:
-    images = {"decor": d.decor(), "crowd_far": d.crowd_row(), "crowd_near": d.crowd_row(), "standing": d.standing()}
-    frame = renderer(_inputs("crowd", trigger=1.5, frames=90, **images))
-
-    def motion(a: int, b: int) -> float:
-        return float(np.mean([np.abs(frame(i + 1).astype(int) - frame(i).astype(int)).mean() for i in range(a, b)]))
-
-    assert motion(40, 80) > 2.5 * motion(0, 30)
-
-
 def test_a_missing_drawing_is_a_french_error() -> None:
     with pytest.raises(RenderRefused, match="personnage"):
         renderer(_inputs("presence", decor=d.decor()))
-
-
-def test_a_close_up_blinks_about_every_two_seconds_with_a_half_closed_frame() -> None:
-    from video_pipeline.motion2d.recipes import blink
-
-    states = [blink(i / 30) for i in range(300)]
-    starts = [i for i, v in enumerate(states) if v > 0 and (i == 0 or states[i - 1] == 0)]
-    assert len(starts) >= 4
-    assert all(1.7 <= g <= 2.1 for g in np.diff(starts) / 30), "about every two seconds"
-    assert 0.5 in states and 1.0 in states and states[0] == 0.0
-
-
-def test_a_close_up_shows_its_closed_eyes_on_the_blink() -> None:
-    from video_pipeline.layers import marks
-    from video_pipeline.motion2d.recipes import blink
-
-    inputs = _inputs("closeup", frames=150, decor=d.decor(), face=d.face(), face_closed=d.face(False))
-    inputs.framing = "close_up"
-    inputs.marks["face"] = marks.face_marks(d.face(), d.face(False), False)
-    frame = renderer(inputs)
-    shut = next(i for i in range(150) if blink(i / 30) == 1.0)
-    white = np.abs(frame(shut - 6).astype(int) - np.array([250, 250, 250])).sum(2) < 20
-    assert white.sum() > 500, "the eyes are open before"
-    after = np.abs(frame(shut).astype(int) - np.array([250, 250, 250])).sum(2) < 20
-    assert after.sum() < 0.2 * white.sum(), "and closed on the blink"
 
 
 def test_the_decor_lives_with_a_fixed_seed() -> None:
@@ -247,7 +165,7 @@ def test_the_decor_lives_with_a_fixed_seed() -> None:
 
 
 def test_every_recipe_has_a_renderer() -> None:
-    assert set(RECIPES) == {"crossing", "crowd", "entrance", "closeup", "living_set", "presence"}
+    assert set(RECIPES) == {"entrance", "living_set", "presence"}
     assert ENGINE_VERSION >= 2
 
 
@@ -284,7 +202,7 @@ def test_each_recipe_renders_its_exact_frames_without_green_nor_frozen_image(dra
 def test_two_renders_of_a_scene_are_byte_identical(drawn: tuple[Settings, Path]) -> None:
     settings, run_dir = drawn
     inputs = load_inputs(settings, run_dir)
-    for i in (2, 3, 5):  # the arrival, the walk and the crowd
+    for i in (0, 2, 5):  # presence, the arrival and the living set
         first = render_scene(settings, run_dir, i, inputs, force=True).path.read_bytes()
         second = render_scene(settings, run_dir, i, inputs, force=True).path.read_bytes()
         assert first == second
@@ -316,11 +234,11 @@ def test_a_changed_marks_file_or_drawing_redoes_the_scene(drawn: tuple[Settings,
     inputs = load_inputs(settings, run_dir)
     render_scene(settings, run_dir, 0, inputs)
     index = LayerGenerator.load_index(run_dir / rs.VISUALS_DIR)
-    entry = index.layers[next(k for k in index.layers if k.startswith("face:") and not k.endswith(":closed"))]
+    entry = index.layers["standing:edward"]
     layers_dir = run_dir / rs.VISUALS_DIR / "layers"
     marks = load_marks(layers_dir, entry)
     assert marks is not None
-    marks.values["eye_distance"] = marks.values.get("eye_distance", 0.1) + 0.01
+    marks.values["height"] = marks.values.get("height", 0.1) + 0.01
     (layers_dir / (Path(entry.file).stem + ".marks.json")).write_text(marks.model_dump_json(), encoding="utf-8")
     assert not render_scene(settings, run_dir, 0, inputs).reused
 
@@ -363,7 +281,32 @@ def test_the_demo_script_draws_every_recipe() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     for recipe in RECIPES:
-        images, found = module.drawings(recipe)
-        assert "decor" in images
-        if recipe == "closeup":
-            assert found
+        assert "decor" in module.drawings(recipe)
+
+
+@pytest.mark.parametrize(("retired", "plays"), [("crowd", True), ("crossing", False), ("closeup", False)])
+def test_a_scene_drawn_for_a_removed_plan_keeps_its_drawings(
+    drawn: tuple[Settings, Path], retired: str, plays: bool
+) -> None:
+    """#296: nothing is deleted or paid; a crowd plays its decor as a living set, the others wait to be drawn."""
+    _, run_dir = drawn
+    visuals = run_dir / rs.VISUALS_DIR
+    index = LayerGenerator.load_index(visuals)
+    registered = index.scenes["5"]
+    registered.recipe = retired
+    index.layers["crowd:5:far"] = LayerEntry(key="k", kind="crowd", file="crowd_5_far.png", scenes=[5])
+    registered.layers = ["crowd:5:far", *registered.layers]
+    LayerGenerator.save_index(visuals, index)
+    assert is_2d(run_dir, 5, False) is plays
+    assert LayerGenerator.load_index(visuals).layers["crowd:5:far"].kind == "crowd", "kept in the index"
+
+
+def test_a_choice_of_a_removed_plan_falls_back_without_being_rewritten(drawn: tuple[Settings, Path]) -> None:
+    _, run_dir = drawn
+    visuals = run_dir / rs.VISUALS_DIR
+    choices = {"0": "closeup", "2": "crossing", "5": "crowd"}
+    save_choices(visuals, Choices(scenes={k: SceneChoice(recipe=v) for k, v in choices.items()}))
+    raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+    found = LayerGenerator.recipes(load_script(raw), visuals)
+    assert [found[0], found[2], found[5]] == ["presence", "entrance", "living_set"]
+    assert {k: v.recipe for k, v in load_choices(visuals).scenes.items()} == choices

@@ -32,12 +32,12 @@ from .test_layers import journal, make, make_script, run  # noqa: F401
 SCRIPT = make_script()
 
 
-def _refuse_face(run: tuple[Path, Path]) -> tuple[LayerGenerator, object, Path, Path]:
-    """A run where the base drawing of the face pair is refused: kept in place and listed (one call, #275)."""
+def _refuse_standing(run: tuple[Path, Path]) -> tuple[LayerGenerator, object, Path, Path]:
+    """A run where the standing drawing is refused: kept in place and listed (one call, #275)."""
     run_dir, visuals = run
     settings = Settings()
     settings.visuals.max_workers = 1
-    gen, ai = make(settings, bad={"face": 9})
+    gen, ai = make(settings, bad={"standing": 9})
     with costs.context(run_dir, "visuals"):
         gen.generate(SCRIPT, visuals)
     return gen, ai, run_dir, visuals
@@ -46,71 +46,50 @@ def _refuse_face(run: tuple[Path, Path]) -> tuple[LayerGenerator, object, Path, 
 def test_a_refused_drawing_leaves_one_line_with_its_measures_and_nothing_is_set_aside(
     run: tuple[Path, Path],
 ) -> None:
-    gen, _ai, run_dir, visuals = _refuse_face(run)
+    gen, _ai, run_dir, visuals = _refuse_standing(run)
     layers = visuals / LAYERS_DIR
-    lines = [x for x in refusals.read_journal(layers) if x["layer"] == "face:edward"]
+    lines = [x for x in refusals.read_journal(layers) if x["layer"] == "standing:edward"]
     assert [x["attempt"] for x in lines] == [1], "one call, one line"
     first = lines[0]
-    assert first["kind"] == "face" and first["date"]
+    assert first["kind"] == "standing" and first["date"]
     assert first["refusals"][0]["code"] and first["refusals"][0]["french"]
     assert "bord_vert_part" in first["measures"], "the values measured are kept, not only the verdict"
     assert (layers / refusals.REFUSALS).read_text(encoding="utf-8").count("\n") >= 1
     assert str(run_dir) not in (layers / refusals.REFUSALS).read_text(encoding="utf-8"), "no absolute path in a run"
     # The only try is the drawing: nothing is set aside, no .new file is left.
     assert not (layers / "_refusés").exists() and not list(layers.glob("*.new*.png"))
-    assert (layers / gen.load_index(visuals).layers["face:edward"].file).is_file()
-
-
-def test_a_refused_base_is_flagged_and_its_pair_is_drawn_all_the_same(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    gen, ai = make(bad={"face": 9})
-    report = gen.generate(SCRIPT, visuals)
-    index = gen.load_index(visuals)
-    assert index.layers["face:edward"].refused
-    assert "face:edward:closed" in index.layers and "face_closed" in ai.kinds()
-    assert "face:edward" in [f["id"] for f in report.flagged]
-
-
-def test_the_waiting_drawings_do_not_open_the_circuit_breaker(run: tuple[Path, Path]) -> None:
-    from video_pipeline.layers.generator import LayersReport
-
-    report = LayersReport()
-    for i in range(6):
-        report.waiting[f"x{i}"] = "en attente de son dessin de base (b)"
-    LayerGenerator(Settings())._count_final(report)
-    assert report.tripped is False
-    assert report.summary()["waiting"] == [f"x{i}" for i in range(6)] and report.summary()["failed"] == []
+    assert (layers / gen.load_index(visuals).layers["standing:edward"].file).is_file()
 
 
 def test_keeping_a_refused_drawing_is_free_and_it_is_never_drawn_again(run: tuple[Path, Path]) -> None:
-    gen, ai, run_dir, visuals = _refuse_face(run)
+    gen, ai, run_dir, visuals = _refuse_standing(run)
     paid = len(journal(run_dir))
     index = gen.load_index(visuals)
-    assert index.layers["face:edward"].refused
+    assert index.layers["standing:edward"].refused
 
-    done = gen.keep(SCRIPT, visuals, "face:edward")
-    kept = gen.load_index(visuals).layers["face:edward"]
+    done = gen.keep(SCRIPT, visuals, "standing:edward")
+    kept = gen.load_index(visuals).layers["standing:edward"]
     assert kept.origin == "kept" and not kept.refused and kept.refusals, "the reasons stay as an opinion"
-    assert done.layer == "face:edward"
+    assert done.layer == "standing:edward"
     assert len(journal(run_dir)) == paid, "keeping costs nothing"
 
     calls = len(ai.calls)
     ai.bad = {}
     with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):
         gen.generate(SCRIPT, visuals)
-    assert "face" not in ai.kinds()[calls:], "a kept drawing is never drawn again by « Tout dessiner »"
-    assert gen.load_index(visuals).layers["face:edward"].origin == "kept"
+    assert "standing" not in ai.kinds()[calls:], "a kept drawing is never drawn again by « Tout dessiner »"
+    assert gen.load_index(visuals).layers["standing:edward"].origin == "kept"
 
     # Only an explicit redraw replaces it, and the old file goes to the history first.
-    with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):  # a closed face can fail its pair check
-        gen.generate(SCRIPT, visuals, redraw={"face:edward"})
-    assert "face" in ai.kinds()[calls:]
+    with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):
+        gen.generate(SCRIPT, visuals, redraw={"standing:edward"})
+    assert "standing" in ai.kinds()[calls:]
     stem = visuals / LAYERS_DIR / Path(kept.file).with_suffix("").name
     assert history.versions(visuals, stem), "the kept drawing was put aside, not lost"
 
 
 def test_keeping_refuses_what_is_not_refused_or_unknown(run: tuple[Path, Path]) -> None:
-    gen, _ai, _run_dir, visuals = _refuse_face(run)
+    gen, _ai, _run_dir, visuals = _refuse_standing(run)
     with pytest.raises(ValueError, match="Dessin inconnu"):
         gen.keep(SCRIPT, visuals, "nope")
     good = next(k for k, v in gen.load_index(visuals).layers.items() if not v.refusals)
@@ -135,7 +114,7 @@ def test_rechecking_accepts_what_passes_now_without_any_call_and_leaves_the_kept
         gen.generate(SCRIPT, visuals)
     index = gen.load_index(visuals)
     refused = sorted(k for k, v in index.layers.items() if v.refused)
-    assert len(refused) == 8
+    assert len(refused) == 3
     gen.keep(SCRIPT, visuals, refused[0])
     index = gen.load_index(visuals)
     index.layers[refused[1]].origin = "manual"  # as if the person had dropped their own file
@@ -164,9 +143,9 @@ def test_rechecking_keeps_the_refusal_with_the_new_reasons_and_measures(
         gen.generate(SCRIPT, visuals)
     before = len(refusals.read_journal(visuals / LAYERS_DIR))
     found = gen.recheck(SCRIPT, visuals)
-    assert found.accepted == [] and len(found.still_refused) == 8
+    assert found.accepted == [] and len(found.still_refused) == 3
     new = refusals.read_journal(visuals / LAYERS_DIR)[before:]
-    assert len(new) == 8 and {x["attempt"] for x in new} == {0}, "a recheck is journaled as try 0"
+    assert len(new) == 3 and {x["attempt"] for x in new} == {0}, "a recheck is journaled as try 0"
     assert all(x["measures"] for x in new)
 
 
@@ -194,7 +173,7 @@ def test_the_report_groups_by_kind_and_code_and_old_runs_have_none(tmp_path: Pat
 
 
 def test_the_checks_say_what_they_measured() -> None:
-    cut = d.walker()
+    cut = d.standing()
     cut[:, :6] = (30, 30, 30)  # a drawing running off the left edge
     inspected = checks.inspect_layer("standing", cut)
     assert any(r.code == "bord" for r in inspected.refusals)
@@ -211,7 +190,7 @@ def _refused_run(workdir: Path) -> Path:
     visuals = run_dir / "visuals"
     settings = Settings()
     settings.visuals.max_workers = 1
-    gen, ai = make(settings, bad={"face": 9})
+    gen, ai = make(settings, bad={"standing": 9})
     ai.model = LayerGenerator(Settings()).ai.model
     gen.generate(SCRIPT, visuals)
     return run_dir
@@ -225,18 +204,18 @@ def test_the_app_keeps_a_refused_drawing_for_free_and_says_so(
     run_dir = _refused_run(workdir)
     base = f"/api/runs/{run_dir.name}/layers"
     views = {v["id"]: v for v in http.get(base).json()}
-    assert views["face:edward"]["status"] == "refused" and views["face:edward"]["reasons"]
+    assert views["standing:edward"]["status"] == "refused" and views["standing:edward"]["reasons"]
 
     assert http.put(f"{base}/keep", json={"layer": "nope"}).status_code == 422
-    done = http.put(f"{base}/keep", json={"layer": "face:edward"})  # no ``confirmed``: it is free
+    done = http.put(f"{base}/keep", json={"layer": "standing:edward"})  # no ``confirmed``: it is free
     assert done.status_code == 200
     kept = done.json()["layer"]
     assert kept["status"] == "kept" and kept["reasons"], "the reasons are still shown, as an opinion"
-    assert http.put(f"{base}/keep", json={"layer": "face:edward"}).status_code == 200, "keeping twice is harmless"
+    assert http.put(f"{base}/keep", json={"layer": "standing:edward"}).status_code == 200, "keeping twice is harmless"
     good = next(k for k, v in views.items() if v["status"] == "accepted")
     assert http.put(f"{base}/keep", json={"layer": good}).status_code == 422
     with run_lock(run_dir, "assemble"):
-        assert http.put(f"{base}/keep", json={"layer": "face:edward"}).status_code == 409
+        assert http.put(f"{base}/keep", json={"layer": "standing:edward"}).status_code == 409
 
 
 def test_the_app_rechecks_and_reports_for_free(
@@ -247,10 +226,10 @@ def test_the_app_rechecks_and_reports_for_free(
     run_dir = _refused_run(workdir)
     base = f"/api/runs/{run_dir.name}/layers"
     report = http.get(f"{base}/refusals").json()
-    assert report["lines"] >= 2 and report["kinds"][0]["kind"] == "face"
+    assert report["lines"] >= 1 and report["kinds"][0]["kind"] == "standing"
     before = (run_dir / "costs.jsonl").read_bytes() if (run_dir / "costs.jsonl").exists() else b""
     found = http.post(f"{base}/recheck")
-    assert found.status_code == 200 and "face:edward" in found.json()["still_refused"]
+    assert found.status_code == 200 and "standing:edward" in found.json()["still_refused"]
     after = (run_dir / "costs.jsonl").read_bytes() if (run_dir / "costs.jsonl").exists() else b""
     assert after == before, "a recheck costs nothing"
     with run_lock(run_dir, "assemble"):
@@ -281,5 +260,5 @@ def test_the_index_of_an_old_run_with_a_gesture_still_loads(tmp_path: Path) -> N
         "scenes": {"14": {"recipe": "gesture", "layers": ["decor:desk+crank@gear", "hand:crank"]}},
     }
     index = LayersIndex.model_validate(raw)
-    assert {e.kind for e in index.layers.values()} == LEGACY_KINDS
+    assert {e.kind for e in index.layers.values()} <= LEGACY_KINDS
     assert checks.check_layer("hand_held", d.decor()) == [], "a legacy kind is never checked"

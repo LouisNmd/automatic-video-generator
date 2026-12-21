@@ -18,27 +18,27 @@ CONFIDENCE_THRESHOLD = 0.40
 
 #: What a drawing is. The kind decides its prompt, its checks and its marks.
 LayerKind = Literal[
-    "walker",  # one character, strict side profile, caught mid-stride, on green
     "profile",  # one character or animal in profile, standing or arriving, on green
     "standing",  # one character standing, on green
-    "face",  # a face or bust, front, eyes open
-    "face_closed",  # the same, eyes closed (pair of ``face``)
-    "crowd",  # a row of people on green (far row, near row)
     "decor",  # a place with no character
-    # Read-only: drawings of the « gesture » plan, removed in #279. They stay in the ``index.json`` of old runs (and
-    # their files on disk), but nothing plans, checks, redraws or lists them any more.
+    # Read-only: drawings of removed plans (« gesture » in #279; crossing, crowd and close-up in #296). They stay in
+    # the ``index.json`` of old runs (and their files on disk), but nothing plans, checks, redraws or lists them.
+    "walker",
+    "face",
+    "face_closed",
+    "crowd",
     "hand_held",
     "hand_open",
     "decor_object",
 ]
 
-#: The kinds that only exist in old runs (#279): loaded, never used.
-LEGACY_KINDS: frozenset[str] = frozenset({"hand_held", "hand_open", "decor_object"})
+#: The kinds that only exist in old runs: loaded, never used.
+LEGACY_KINDS: frozenset[str] = frozenset(
+    {"walker", "face", "face_closed", "crowd", "hand_held", "hand_open", "decor_object"}
+)
 
 #: The kinds drawn on a flat green background and cut out by the matte.
-CUTOUT_KINDS: frozenset[str] = frozenset({"walker", "profile", "standing", "face", "face_closed", "crowd"})
-#: The kinds that are the second drawing of a pair and take the first one as reference.
-PAIR_KINDS: dict[str, str] = {"face_closed": "face"}
+CUTOUT_KINDS: frozenset[str] = frozenset({"profile", "standing"})
 
 #: ``kept``: refused by the automatic check, kept as it is by the person (#257): the check is then an opinion.
 Origin = Literal["generated", "manual", "kept"]
@@ -81,7 +81,7 @@ class LayerEntry(BaseModel):
     #: Everything that decided the drawing (model, prompt, reference images): a different key means a new drawing.
     key: str
     kind: LayerKind
-    #: File name relative to ``visuals/layers`` (``walker_edward.png``).
+    #: File name relative to ``visuals/layers`` (``standing_edward.png``).
     file: str
     origin: Origin = "generated"
     sha256: str | None = None

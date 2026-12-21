@@ -24,10 +24,10 @@ from .. import events
 from .. import run_state as rs
 from ..layers.analysis import load_bgr
 from ..layers.generator import LayerGenerator, load_marks
-from ..layers.models import LayersIndex, Marks
+from ..layers.models import LayersIndex
 from ..scene2d_choices import choice_of
 from ..script_models import Scene
-from ..staging import trigger_instant
+from ..staging import RETIRED, trigger_instant
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
 from .recipes import RECIPES, RenderRefused, SceneInputs, renderer
@@ -54,40 +54,43 @@ class SceneSetup:
         self.to_check = to_check or []
 
 
-def _roles(
-    index: LayersIndex, ids: list[str], layers_dir: Path
-) -> tuple[dict[str, Any], dict[str, Marks | None], list[str]]:
-    """The drawings of a scene by role, their marks, and the hashes of the files."""
+def _roles(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[dict[str, Any], list[str]]:
+    """The drawings of a scene by role, and the hashes of the files and of their marks."""
     images: dict[str, Any] = {}
-    marks: dict[str, Marks | None] = {}
     hashes: list[str] = []
     for layer_id in ids:
         entry = index.layers[layer_id]
         path = layers_dir / entry.file
         hashes.append(f"{layer_id}:{hashlib.sha256(path.read_bytes()).hexdigest()}")
-        role: str = entry.kind
-        if entry.kind == "crowd":
-            role = "crowd_far" if layer_id.endswith(":far") else "crowd_near"
-        images.setdefault(role, load_bgr(path))
+        images.setdefault(entry.kind, load_bgr(path))
         found = load_marks(layers_dir, entry)
         if found is not None:
-            marks.setdefault(role, found)
             hashes.append(f"{layer_id}.marks:{found.model_dump_json()}")
-    return images, marks, hashes
+    return images, hashes
 
 
 def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | None:
     """The drawing ids of scene ``number`` when it can be drawn by the engine, else None."""
     scene = index.scenes.get(str(number))
-    if scene is None or scene.recipe not in RECIPES or not scene.layers:
+    if scene is None or not scene.layers:
+        return None
+    recipe, layers = scene.recipe, list(scene.layers)
+    if recipe in RETIRED:
+        # A scene drawn for a removed plan (#296) plays at once only when its drawings are enough for the new one:
+        # the decor alone for a living set. The others wait for « Lancer l'animation 2D » (still image meanwhile).
+        recipe = RETIRED[recipe]
+        layers = [i for i in layers if (entry := index.layers.get(i)) is not None and entry.kind == "decor"]
+        if recipe != "living_set" or not layers:
+            return None
+    if recipe not in RECIPES:
         return None
     if choice_of(layers_dir.parent, number).mode in ("still", "clip"):
         return None  # the user took this scene away from the engine: the classic path draws it
-    for layer_id in scene.layers:
+    for layer_id in layers:
         entry = index.layers.get(layer_id)
         if entry is None or not (layers_dir / entry.file).exists():
             return None
-    return list(scene.layers)
+    return layers
 
 
 def two_d_scenes(run_dir: Path, count: int, chosen_clips: set[int] | None = None) -> list[int]:
@@ -118,20 +121,19 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
     staging = scene.staging
     if staging is None:
         raise ValueError(f"La scène {number} n'a pas de mise en scène (staging) : refaites le script.")
-    images, marks, hashes = _roles(index, ids, visuals / "layers")
+    images, hashes = _roles(index, ids, visuals / "layers")
     timing = inputs.timeline.scenes[number]
     chosen = choice_of(visuals, number)
     instant = trigger_instant(timing, chosen.trigger or staging.trigger)
     cast = {c.id: c for c in script.cast}
     first = next((cast[c] for c in scene.shot.characters if c in cast), None)
     setup = SceneInputs(
-        recipe=index.scenes[str(number)].recipe,
+        recipe=RETIRED.get(index.scenes[str(number)].recipe, index.scenes[str(number)].recipe),
         framing=staging.framing,
         frames=inputs.frames[number],
         fps=inputs.fps,
         trigger=instant,
         images=images,
-        marks=marks,
         decor_text=staging.decor,
         child=first is not None and first.size == "child",
         direction=-1 if number % 2 == 0 else 1,

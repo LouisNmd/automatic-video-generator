@@ -18,6 +18,7 @@ __all__ = [
     "ARRIVAL_LEAD",
     "MAX_IN_A_ROW",
     "RECIPE_LABELS",
+    "RETIRED",
     "Recipe",
     "candidates",
     "plan_recipes",
@@ -27,14 +28,15 @@ __all__ = [
 ]
 
 #: The recipes the engine plays (#180), in the order of the table.
-Recipe = Literal["crossing", "crowd", "entrance", "closeup", "living_set", "presence"]
+Recipe = Literal["entrance", "living_set", "presence"]
+
+#: Plan types removed in #296, and the one that now plays a scene that had asked for them. Applied when a choice or an
+#: old drawing index is read, never written back: a later version could give the plan again.
+RETIRED: dict[str, Recipe] = {"crowd": "living_set", "crossing": "entrance", "closeup": "presence"}
 
 #: French labels for the app (identifiers stay in English in the code).
 RECIPE_LABELS: dict[str, str] = {
-    "crossing": "Traversée",
-    "crowd": "Foule en couches",
     "entrance": "Entrée en scène",
-    "closeup": "Gros plan vivant",
     "living_set": "Décor vivant",
     "presence": "Présence",
 }
@@ -54,15 +56,11 @@ def candidates(staging: Staging) -> list[Recipe]:
     """
     if staging.subject == "object":
         return []
-    if staging.subject == "scenery":
+    if staging.subject in ("scenery", "group"):
         return ["living_set"]
-    if staging.subject == "group":
-        return ["crowd"] if staging.action == "cheers" else ["crowd", "crossing", "entrance"]
-    if staging.action == "moves":
-        return ["crossing", "entrance"]
-    if staging.action == "arrives":
-        return ["entrance", "crossing"]
-    return ["closeup", "presence"] if staging.framing == "close_up" else ["presence", "closeup"]
+    if staging.action in ("moves", "arrives"):
+        return ["entrance", "presence"]
+    return ["presence", "entrance"]
 
 
 def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
@@ -94,15 +92,13 @@ def reason(staging: Staging, recipe: Recipe) -> str:
     if staging.subject == "scenery":
         why = "décor seul"
     elif staging.subject == "group":
-        why = "groupe qui acclame" if staging.action == "cheers" else "groupe"
+        why = "groupe"
     elif staging.action == "moves":
         why = "personnage qui se déplace"
     elif staging.action == "arrives":
         why = "personnage qui arrive"
-    elif staging.framing == "close_up":
-        why = "personnage en gros plan"
     else:
-        why = "personnage en plan moyen ou large"
+        why = "personnage"
     text = f"{why} : {RECIPE_LABELS[recipe].lower()}"
     if recipe != first:
         text += " (deuxième choix : le premier serait revenu plus de deux fois de suite)"

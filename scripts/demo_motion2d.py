@@ -19,7 +19,6 @@ import cv2
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tests import test_layers_drawings as d
-from video_pipeline.layers import marks
 from video_pipeline.motion2d.recipes import RECIPES, SceneInputs, renderer
 from video_pipeline.motion2d.table import CANVAS
 from video_pipeline.motion2d.writer import FrameWriter
@@ -27,39 +26,29 @@ from video_pipeline.motion2d.writer import FrameWriter
 FPS, FRAMES, TRIGGER = 30, 120, 1.8
 
 
-def drawings(recipe: str) -> tuple[dict[str, object], dict[str, object]]:
-    decor = d.decor()
-    base: dict[str, object] = {"decor": decor}
-    found: dict[str, object] = {}
-    if recipe == "crossing":
-        base["walker"] = d.walker()
-    elif recipe == "entrance":
-        base["profile"] = d.walker()
+def drawings(recipe: str) -> dict[str, object]:
+    base: dict[str, object] = {"decor": d.decor()}
+    if recipe == "entrance":
+        base["profile"] = d.standing()
     elif recipe == "presence":
         base["standing"] = d.standing()
-    elif recipe == "crowd":
-        base.update(crowd_far=d.crowd_row(), crowd_near=d.crowd_row(), standing=d.standing())
-    elif recipe == "closeup":
-        base.update(face=d.face(), face_closed=d.face(False))
-        found["face"] = marks.face_marks(d.face(), d.face(False), False)
-    return base, found
+    return base
 
 
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "demo-2d")
     out.mkdir(parents=True, exist_ok=True)
     for recipe, opening in [(r, o) for r in RECIPES for o in (False, True)]:
-        images, found = drawings(recipe)
+        images = drawings(recipe)
         name = f"ouverture-{recipe}" if opening else recipe
         text = "a snowy village street" if recipe == "living_set" else ""
         setup = SceneInputs(
             recipe=recipe,
-            framing="close_up" if recipe == "closeup" else "medium",
+            framing="medium",
             frames=FRAMES,
             fps=FPS,
             trigger=TRIGGER,
             images=images,  # type: ignore[arg-type]
-            marks=found,  # type: ignore[arg-type]
             decor_text=text,
             opening=opening,
         )

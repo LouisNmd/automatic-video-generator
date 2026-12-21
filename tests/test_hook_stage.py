@@ -340,7 +340,7 @@ def test_api_view_gives_the_plan_type_the_edit_counts_and_the_preview(
     make_run(target)
     view = http.get(f"/api/runs/{target.name}/hook").json()
     card = view["finalists"][0]
-    assert card["recipe_label"] == "Gros plan vivant"
+    assert card["recipe_label"] == "Présence"
     assert card["edit_count"] == 2 and card["essential_count"] == 1
     assert view["current_card"] is None and view["previous"] == []
     answer = http.post(

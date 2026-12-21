@@ -1,26 +1,21 @@
-"""The six plan types of the 2D engine (#180): crossing, crowd, entrance, close-up, living set, presence.
+"""The three plan types of the 2D engine (#180, #296): entrance, living set, presence.
 
 A recipe is a function of the time: ``renderer(inputs)`` returns a function ``frame(i) -> BGR image``. Nothing here
 draws at random, calls an API or depends on the order of the frames, so two renders give the same pixels. The
 formulas and constants are the ones of the prototype that Louis validated (« claude/moteur-animation-algorithme »).
 
 * **Entrance**: the subject slides in and is *in place on the trigger word*, with no bounce and no squash.
-* **Crowd**: three rows (far, the subject, near) cut in equal parts; weak agitation before the trigger word, an
-  explosion on it, each person hopping with its own offset.
-* **Close-up**: breathing, a slight head tilt, a blink about every 2 s with a half-closed frame in between.
-* **Crossing**: a walker crosses a single decor, fixed camera, with a cycle of whole frames.
 * **Living set** and **presence**: the decor alone, or one character that breathes and moves a little.
 
 The first scene of a video (``SceneInputs.opening``) is played with the action under way from the first frame
-(#191): the eyes open at once, the walker is already in the frame and walking, the
-arrival starts in view, the crowd is already agitated, the character breathes and the cloth moves from the start.
+(#191): the arrival starts in view, the character breathes and the cloth moves from the start.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import cv2
@@ -29,38 +24,24 @@ from loguru import logger
 
 from ..layers.analysis import alpha_mask, bbox
 from ..layers.checks import matte_of
-from ..layers.models import Marks
 from . import layer as lay
 from .ambience import Snow, chimneys, dust_motes, glow, is_daytime, smoke
-from .curves import clamp01, smooth
+from .curves import clamp01
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
 from .nature import Water, has_water, water_mask
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
-from .table import CANVAS, FRAMINGS, ROW_WIDTH, cover, ground_line, subject_scale
+from .table import CANVAS, FRAMINGS, cover, ground_line, subject_scale
 from .underwater import Underwater, has_underwater
-from .walker import Cycle, PaperWalker, make_walker
 
-__all__ = ["Frame", "RenderRefused", "SceneInputs", "blink", "renderer"]
+__all__ = ["Frame", "RenderRefused", "SceneInputs", "renderer"]
 
 Frame = Callable[[int], Image]
 TWO_PI = 2 * math.pi
 #: The arrival lasts this long and ends on the trigger word.
 ARRIVAL = 0.85
-#: Blink: first one, then every ``BLINK_EVERY`` seconds; closed for 4/30 s, half-closed just before and after.
-BLINK_FIRST, BLINK_EVERY = 1.15, 1.9
-#: Crowd: share of the explosion reached at the trigger word, time the build-up lasts.
-CROWD_CALM, CROWD_RISE = 0.10, 0.30
-#: Where the rows of a crowd stand (bottom, share of the height), and how many people they hold.
-ROW_BOTTOM = {"far": 0.69, "near": 1.10}
-ROW_COUNT = {"far": 7, "near": 4}
-#: First scene: share of the arrival already done on the first frame, agitation of the crowd
-#: from the first frame, how long the closed eyes of the opening stay closed and how long they take to open (s),
-#: where the walker stands on the first frame (share of the width) and how much stronger the breathing is.
+#: First scene: share of the arrival already done on the first frame, and how much stronger the breathing is.
 OPEN_ARRIVAL = 0.30
-OPEN_CROWD = 0.45
-OPEN_EYES_CLOSED, OPEN_EYES_HALF = 3 / 30, 6 / 30
-OPEN_WALKER_AT = 0.25
 OPEN_BREATH = 1.8
 
 
@@ -78,16 +59,13 @@ class SceneInputs:
     fps: int
     #: Seconds from the start of the scene at which the trigger word is heard (None: not found, the recipe guesses).
     trigger: float | None
-    #: ``decor``, ``walker``, ``profile``, ``standing``, ``face``, ``face_closed``, ``crowd_far``, ``crowd_near``.
+    #: ``decor``, ``profile``, ``standing``.
     images: dict[str, Image]
-    marks: dict[str, Marks | None] = field(default_factory=dict)
     #: The decor description of the script (English): words such as « snow » switch the weather on.
     decor_text: str = ""
     child: bool = False
-    #: -1: walks or arrives from the right towards the left (the drawing's own direction); +1: mirrored.
+    #: -1: arrives from the right towards the left (the drawing's own direction); +1: mirrored.
     direction: int = -1
-    #: Only for the crowd: the standing subject is hidden when absent.
-    seed: int = 0
     #: The first scene of the video (#191): something of the subject already moves on the very first frame, so that
     #: the three first seconds do not start on a still picture. Only the first scene is concerned.
     opening: bool = False
@@ -243,7 +221,7 @@ def _shadow(frame: Image, x: float, ground: float, width: float) -> None:
 
 def _subject(inputs: SceneInputs) -> tuple[Image, float, float]:
     """The subject's cut-out, its scale from the table and the ground line."""
-    for role in ("walker", "profile", "standing"):
+    for role in ("profile", "standing"):
         if role in inputs.images:
             layer = matte_of(inputs.images[role])
             mask = alpha_mask(layer)
@@ -314,207 +292,8 @@ def entrance(inputs: SceneInputs) -> Frame:
     return frame
 
 
-def crowd(inputs: SceneInputs) -> Frame:
-    """Three rows: the far row, the subject, the near row; agitation before the word, explosion on it."""
-    decor = Decor(inputs.images["decor"], inputs.decor_text, False, inputs.framing)
-    people: list[tuple[str, int, Image, float]] = []
-    for rank, role in (("far", "crowd_far"), ("near", "crowd_near")):
-        if role not in inputs.images:
-            continue
-        layer = matte_of(inputs.images[role])
-        left, top, right, bottom = bbox(alpha_mask(layer))
-        count = ROW_COUNT[rank]
-        cut = layer[top:bottom, left:right]
-        scale = min(1.4, ROW_WIDTH[rank] * CANVAS.width * count / max(1, cut.shape[1]))
-        big = lay.upscale(cut, scale, 0.15)
-        part = big.shape[1] // count
-        for j in range(count):
-            people.append((rank, j, np.ascontiguousarray(big[:, j * part : (j + 1) * part]), big.shape[1]))
-    subject = None
-    if "standing" in inputs.images:
-        subject = _subject(inputs)
-    tm = inputs.tm
-
-    def energy(t: float) -> float:
-        """Weak before the word, rising to the full explosion on it and staying there."""
-        u = t - tm + 0.12
-        calm = OPEN_CROWD if inputs.opening else CROWD_CALM  # first scene: a clear agitation from the start
-        return calm + (1 - calm) * smooth(u / CROWD_RISE)
-
-    def hop(rank: str, j: int, t: float, height: float) -> float:
-        phase = (j * 0.37 + (0.5 if rank == "near" else 0.0)) % 1
-        speed = 1.6 if rank == "far" else 2.1
-        return energy(t) * height * 0.06 * abs(math.sin(math.pi * (speed * t + phase)))
-
-    def frame(i: int) -> Image:
-        t = i / inputs.fps
-        out = decor.frame(t)
-        for rank in ("far",):
-            row = [p for p in people if p[0] == rank]
-            for _, j, sprite, total in row:
-                x0 = (CANVAS.width - total) / 2 + j * sprite.shape[1]
-                y = ROW_BOTTOM[rank] * CANVAS.height - sprite.shape[0] - hop(rank, j, t, sprite.shape[0])
-                lay.put(out, sprite, lay.pose(x0, y))
-        if subject is not None:
-            layer, scale, ground = subject
-            _place(
-                out,
-                layer,
-                CANVAS.width / 2,
-                ground + 0.15 * CANVAS.height,
-                scale,
-                sy=1 + 0.02 * energy(t) * abs(math.sin(math.pi * 2.4 * t)),
-            )
-        for _, j, sprite, total in (p for p in people if p[0] == "near"):
-            x0 = (CANVAS.width - total) / 2 + j * sprite.shape[1]
-            y = ROW_BOTTOM["near"] * CANVAS.height - sprite.shape[0] - hop("near", j, t, sprite.shape[0])
-            lay.put(out, sprite, lay.pose(x0, y))
-        return out
-
-    return frame
-
-
-def blink(t: float, opening: bool = False) -> float:
-    """State of the eyes at time ``t``: 0 open, 0.5 half-closed, 1 closed (a blink every 1.9 s from 1.15 s).
-
-    ``opening``: the first scene starts with the eyes closed, which open at once (closed, half-closed, open).
-    """
-    if opening and t < OPEN_EYES_HALF:
-        return 1.0 if t < OPEN_EYES_CLOSED else 0.5
-    k = (t - BLINK_FIRST) / BLINK_EVERY
-    if k < 0:
-        return 0.0
-    u = (k - math.floor(k)) * BLINK_EVERY
-    if u < 1 / 30 or 5 / 30 <= u < 6.5 / 30:
-        return 0.5
-    return 1.0 if u < 5 / 30 else 0.0
-
-
-def closeup(inputs: SceneInputs) -> Frame:
-    """A face: it breathes, tilts a little and blinks about every two seconds (a half-closed frame in between)."""
-    decor = Decor(inputs.images["decor"], inputs.decor_text, False, inputs.framing)
-    opened = matte_of(inputs.images["face"])
-    closed = matte_of(inputs.images["face_closed"]) if "face_closed" in inputs.images else None
-    left, top, right, bottom = bbox(alpha_mask(opened))
-    scale = subject_scale(alpha_mask(opened), "close_up")
-    marks = inputs.marks.get("face")
-    h, w = opened.shape[:2]
-
-    def pivot() -> tuple[float, float]:
-        if marks is not None and "neck" in marks.points:
-            return marks.points["neck"].x * w, marks.points["neck"].y * h
-        return (left + right) / 2, float(bottom)
-
-    px, py = pivot()
-    x = (CANVAS.width - (right - left) * scale) / 2 - left * scale
-    base_y = CANVAS.height - (bottom - top) * scale + 30 - top * scale
-    ear = None
-    if marks is not None and marks.flags.get("ears") and "ear_left" in marks.points:
-        ear = [(marks.points[k].x * w, marks.points[k].y * h) for k in ("ear_left", "ear_right") if k in marks.points]
-    big = lay.upscale(opened, scale, 0.15)
-    big_closed = lay.upscale(closed, scale, 0.15) if closed is not None else None
-
-    def frame(i: int) -> Image:
-        t = i / inputs.fps
-        out = decor.frame(t)
-        state = blink(t, inputs.opening)
-        img = big
-        if big_closed is not None and state >= 1:
-            img = big_closed
-        elif big_closed is not None and state > 0:
-            img = np.asarray(cv2.addWeighted(big, 0.5, big_closed, 0.5, 0), dtype=np.uint8)
-        if ear is not None:
-            img = _twitch(img, [(ex * scale, ey * scale) for ex, ey in ear], t, big.shape[1] * 0.04)
-        breath = 1 + 0.006 * math.sin(TWO_PI * 0.25 * t)
-        tilt = 0.0 if inputs.opening else 1.2 * math.sin(TWO_PI * 0.2 * t)  # first scene: the head does not turn
-        lay.put(
-            out, img,
-            lay.pose(
-                x + px * scale, base_y + py * scale, 1, breath, tilt,
-                px * scale, py * scale,
-            ),
-        )  # fmt: skip
-        return out
-
-    return frame
-
-
-def _twitch(img: Image, ears: list[tuple[float, float]], t: float, radius: float) -> Image:
-    """An animal's ear moves, once in a while: a small disc around the ear tip turns a few degrees."""
-    out = img.copy()
-    for n, (ex, ey) in enumerate(ears):
-        k = (t / 2.6 + 0.4 * n) % 1
-        angle = 7.0 * math.sin(math.pi * k / 0.25) if k < 0.25 else 0.0
-        if angle == 0.0:
-            continue
-        r = int(radius * 3)
-        x0, y0 = max(0, int(ex) - r), max(0, int(ey) - r)
-        patch = out[y0 : int(ey) + r, x0 : int(ex) + r]
-        if patch.size == 0:
-            continue
-        m = cv2.getRotationMatrix2D((ex - x0, ey - y0 + r * 0.8), angle, 1.0)
-        turned = cv2.warpAffine(patch, m, (patch.shape[1], patch.shape[0]), flags=cv2.INTER_LINEAR)
-        yy, xx = np.mgrid[0 : patch.shape[0], 0 : patch.shape[1]]
-        soft = np.clip(1 - np.hypot(xx - (ex - x0), yy - (ey - y0)) / r, 0, 1)[..., None].astype(np.float32)
-        out[y0 : int(ey) + r, x0 : int(ex) + r] = (turned * soft + patch * (1 - soft)).astype(np.uint8)
-    return np.asarray(out, dtype=np.uint8)
-
-
-# ---------------------------------------------------------------------------------------------------- crossing
-
-
-def crossing(inputs: SceneInputs) -> Frame:
-    """A walker crosses a single decor, fixed camera; the step lasts a whole number of frames (16 to 24)."""
-    decor = Decor(inputs.images["decor"], inputs.decor_text, False, inputs.framing)
-    layer, scale, ground = _subject(inputs)
-    if inputs.direction > 0:
-        layer = lay.mirror(layer)
-    knee = None
-    walker = make_walker(layer, scale, knee)
-    duration = inputs.frames / inputs.fps
-    if isinstance(walker, PaperWalker):
-        speed = 0.34 * CANVAS.width
-        sg = inputs.direction
-        # First scene: already in the frame on the first frame, and walking. The others cross from edge to edge.
-        paper_start = (
-            CANVAS.width * (0.5 - sg * OPEN_WALKER_AT)
-            if inputs.opening
-            else CANVAS.width / 2 - sg * speed * duration / 2
-        )
-
-        def paper(i: int) -> Image:
-            t = i / inputs.fps
-            out = decor.frame(t)
-            x = paper_start + sg * speed * t
-            _shadow(out, x, ground, 0.3 * CANVAS.width)
-            walker.draw(out, x, ground, t)
-            return out
-
-        return paper
-    step = walker.S
-    n = int(np.clip(round(step * duration * inputs.fps / (CANVAS.width + 0.5 * walker.ht)), 16, 24))
-    velocity = step / n
-    sg = inputs.direction
-    x0 = CANVAS.width / 2 - sg * velocity * inputs.frames / 2
-    if inputs.opening:
-        x0 = CANVAS.width * (0.5 - sg * OPEN_WALKER_AT)  # already in the frame on the first frame
-    cycle = Cycle(walker, n, CANVAS)
-
-    def frame(i: int) -> Image:
-        out = decor.frame(i / inputs.fps)
-        x = x0 + sg * velocity * i
-        _shadow(out, x, ground, 0.3 * CANVAS.width)
-        cycle.put(out, i, x, ground)
-        return out
-
-    return frame
-
-
 RECIPES: dict[str, Callable[[SceneInputs], Frame]] = {
-    "crossing": crossing,
-    "crowd": crowd,
     "entrance": entrance,
-    "closeup": closeup,
     "living_set": living_set,
     "presence": presence,
 }
