@@ -301,7 +301,7 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         {**options.model_dump(exclude=_automatic_choices(options)), "title": legacy_title},
         # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
         settings.assembler.model_dump(exclude={"music_folder": True, "from_segments": True, "sfx": {"folder"}}),
-        settings.captions.model_dump(),
+        settings.captions.model_dump(exclude={"warn_reading"}),
         sfx_signature(sfx_folder(settings)),
         music_file,
     ]

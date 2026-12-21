@@ -148,6 +148,10 @@ LABELS: dict[str, tuple[str, str]] = {
         "Nombres en chiffres dans les sous-titres",
         "Les nombres à partir de 10 et les années s'affichent en chiffres. La voix les lit toujours en toutes lettres.",
     ),
+    "captions.warn_reading": (
+        "Signaler les sous-titres trop rapides",
+        "Une alerte par scène concernée, jamais bloquante. La vidéo ne change pas.",
+    ),
     "captions.max_cps": (
         "Vitesse de lecture maximale (car./s)",
         "Au-dessus, un groupe de mots est signalé (jamais bloquant) : lire vite fait perdre le sens.",

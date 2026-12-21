@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Alerte de lecture des sous-titres retravaillée** (#298). Une seule alerte par scène (le pire groupe et le nombre de groupes), avec un conseil selon la cause, et un réglage pour la couper. Le seuil de 20 caractères par seconde ne change pas : il faut d'abord mesurer vos vidéos (`scripts/measure_reading.py`).
 - **Nombres en chiffres dans les sous-titres** (#304). « mille neuf cent quarante-cinq » s'affiche « 1945 » ; la voix et le script ne changent pas. Réglage « Nombres en chiffres dans les sous-titres » (activé). Une vidéo déjà assemblée passe « à réassembler » (gratuit) ; les vidéos publiées ne sont pas touchées.
 - **L'étape Script ne contient plus que le texte** (#291). « Image de départ » et « Animation » (réservée aux scènes en « Clip IA ») se modifient dans la fiche de la scène, à l'étape Scènes. « Réécrire l'animation » depuis une scène affiche enfin la proposition de Claude (elle était perdue, bien que payée) ; elle n'est enregistrée qu'avec « Enregistrer l'animation ».
 - **Style commun et description de l'image sont séparés** (#293). Un prompt d'image écrit à la main ne fait plus perdre le style, la palette, l'époque et le lieu : ils sont toujours envoyés. La fiche de scène montre le style commun, la description de l'image et le prompt complet envoyé à Gemini, avec « Copier ». Les scènes qui avaient un prompt écrit à la main sont à redessiner (coût annoncé avant) ; les autres ne changent pas.
