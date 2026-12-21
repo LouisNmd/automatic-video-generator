@@ -131,8 +131,8 @@ test("copyText falls back to the browser when the app cannot copy", async () => 
   const write = vi.fn(async () => undefined);
   Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
   globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ok: true, done: false, detail: "navigateur" }))) as typeof fetch;
-  expect(await copyText("abc")).toBe(true);
-  expect(write).toHaveBeenCalledWith("abc");
+  expect(await copyText("é œ — 🎬")).toBe(true);
+  expect(write).toHaveBeenCalledWith("é œ — 🎬");
 });
 
 
