@@ -4,6 +4,7 @@ import {
   json,
   mediaUrl,
   type ClipModelView,
+  type AmbienceView,
   type CostsReport,
   type JobView,
   type LayersSummary,
@@ -14,6 +15,7 @@ import {
 } from "../api/client";
 import { STEP_LABELS, formatUsd } from "../format";
 import { CAMERA_LABELS } from "../labels";
+import { AmbienceBlock } from "./AmbienceBlock";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
 import { ImageVersions } from "./ImageVersions";
@@ -199,6 +201,7 @@ export function SceneBoard({
   const [assembly, setAssembly] = useState<Assembly | null>(null);
   const [month, setMonth] = useState<CostsReport | null>(null);
   const [layers, setLayers] = useState<LayersSummary | null>(null);
+  const [ambience, setAmbience] = useState<AmbienceView | null>(null);
 
   const loadAssembly = useCallback(
     () =>
@@ -215,6 +218,12 @@ export function SceneBoard({
     api<LayersSummary>(`${base}/layers/summary`).then(
       (l) => setLayers(l),
       () => setLayers(null),
+    );
+  }, [base, detail.version]);
+  useEffect(() => {
+    api<AmbienceView>(`${base}/ambience`).then(
+      (a) => setAmbience(a),
+      () => setAmbience(null),
     );
   }, [base, detail.version]);
   useEffect(() => {
@@ -281,6 +290,7 @@ export function SceneBoard({
   const toDraw = layers?.scenes_to_draw ?? [];
   const model = models.find((m) => m.default);
   const pending = scenes.filter((s) => s.clip?.status === "pending");
+  const missingSounds = ambience?.missing ?? [];
   const alertsOf = (index: number) => (detail.quality ?? []).filter((a) => a.scene === index);
   const scene = scenes.find((s) => s.index === shownIndex);
   const position = scenes.findIndex((s) => s.index === shownIndex);
@@ -408,7 +418,7 @@ export function SceneBoard({
             </>
           ) : null}
         </p>
-        {missingImages.length > 0 || toDraw.length > 0 || toAnimate.length > 0 ? (
+        {missingImages.length > 0 || toDraw.length > 0 || toAnimate.length > 0 || missingSounds.length > 0 ? (
           <div className="actions board-group-actions" role="group" aria-label="Actions groupées">
             {missingImages.length > 0 ? (
               <span className="small">
@@ -425,6 +435,20 @@ export function SceneBoard({
                   }
                 >
                   Dessiner les images manquantes
+                </button>
+              </span>
+            ) : null}
+            {missingSounds.length > 0 ? (
+              <span className="small">
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void task("Générer les bruitages manquants", (confirmed) =>
+                      api<JobView>(`${base}/ambience/generate-missing`, json("POST", { confirmed })),
+                    )
+                  }
+                >
+                  Générer les bruitages manquants ({missingSounds.length}, ≈ {formatUsd(ambience?.missing_usd ?? 0)})
                 </button>
               </span>
             ) : null}
@@ -630,6 +654,8 @@ export function SceneBoard({
           onError={onError}
           task={task}
           onSelect={(checked) => void selectOne(scene.index, checked)}
+          ambience={ambience}
+          onAmbience={setAmbience}
         />
       ) : null}
       {nextWaiting && scene && nextWaiting.index !== scene.index ? (
@@ -668,6 +694,8 @@ interface PanelProps {
   onError: (message: string | null) => void;
   task: (title: string, send: (confirmed: boolean) => Promise<JobView>, warning?: string) => Promise<void>;
   onSelect: (checked: boolean) => void;
+  ambience: AmbienceView | null;
+  onAmbience: (view: AmbienceView) => void;
 }
 
 /** Typed but not yet saved values, kept outside the component so that leaving the stage does not lose them. */
@@ -712,6 +740,8 @@ function ScenePanel({
   cast,
   proposal,
   onRewrite,
+  ambience,
+  onAmbience,
 }: PanelProps) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const i = scene.index;
@@ -1249,6 +1279,15 @@ function ScenePanel({
                   Flash blanc
                 </label>
               </div>
+              <AmbienceBlock
+                run={run}
+                scene={i}
+                view={ambience}
+                busy={busy}
+                task={task}
+                onChanged={onAmbience}
+                onError={onError}
+              />
               <div className="actions">
                 <button className="small" disabled={busy} onClick={() => void preview()}>
                   Aperçu de la scène {number}

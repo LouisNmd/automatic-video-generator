@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from video_pipeline.app.run_detail import QualityWarningView, _blocking
-from video_pipeline.captions import ReadingSpeedIssue
+from video_pipeline.captions import GroupSpeed, ReadingSpeedIssue
 from video_pipeline.config import Settings
 from video_pipeline.quality import QualityWarning, collect
 
@@ -26,7 +26,7 @@ class _Detail:
 
 
 def test_reading_warning_is_attached_to_its_scene_without_repeating_it() -> None:
-    issue = ReadingSpeedIssue(2, 5, "un texte trop long", 18, 0.4, 45.0, 17.0)
+    issue = ReadingSpeedIssue(2, GroupSpeed(2, 5, "un texte trop long", 18, 0.4, 45.0), 1, 17.0)
     found = collect(Settings(), None, [], [issue], None, [], None)
     assert [(w.stage, w.rule, w.scene) for w in found] == [("voice", "R7", 2)]
     # The page writes « Scène 3 » itself: the message does not say it a second time.

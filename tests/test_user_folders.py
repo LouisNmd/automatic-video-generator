@@ -235,7 +235,8 @@ def test_the_generic_folder_picker_answers_501_without_a_window_and_the_picked_p
 
 
 def test_the_state_of_the_music_folder_is_told_in_french(
-    app: tuple[TestClient, AppContext, Path], tmp_path: Path  # noqa: F811
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+    tmp_path: Path,
 ) -> None:
     http, _, _ = app
     nothing = http.get("/api/settings/folders").json()

@@ -387,6 +387,17 @@ class DuckingConfig(BaseModel):
     release: int = 400
 
 
+class AmbienceConfig(BaseModel):
+    """The background sound of a scene (#276), mixed under the voice like the music."""
+
+    #: Level of the sound before ducking (1.0 = as generated). A first estimate, to tune by ear.
+    ambience_volume: float = Field(default=0.35, ge=0.0, le=2.0)
+    #: Fade-in and fade-out of each sound, inside its scene (seconds).
+    ambience_fade: float = Field(default=0.15, ge=0.0, le=2.0)
+    #: Claude model that translates the typed French description into English.
+    translate_model: str = "claude-haiku-5-5"
+
+
 class AssemblerConfig(BaseModel):
     ken_burns: bool = True
     #: Extra zoom reached at the end of a scene (0.18 = 18 %; short scenes need a visible motion).
@@ -400,6 +411,7 @@ class AssemblerConfig(BaseModel):
     punch_in: PunchInConfig = Field(default_factory=PunchInConfig)
     flash: FlashConfig = Field(default_factory=FlashConfig)
     ducking: DuckingConfig = Field(default_factory=DuckingConfig)
+    ambience: AmbienceConfig = Field(default_factory=AmbienceConfig)
     #: Optional background music, looped if shorter than the video.
     music_path: str = "assets/music/background.mp3"
     music_volume: float = 0.15

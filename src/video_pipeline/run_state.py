@@ -35,6 +35,8 @@ REVIEW = "review.json"  # the last « naive viewer » reading of the script (not
 VOICE = "voice.mp3"
 VOICE_DIR = "voice"
 TIMELINE = "timeline.json"
+#: The background sounds of the scenes (#276).
+AMBIENCE = "ambiance/index.json"
 VISUALS_DIR = "visuals"
 CLIPS_DIR = "clips"
 CAPTIONS = "captions.ass"

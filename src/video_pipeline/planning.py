@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field, computed_field
 
 from . import costs
 from . import run_state as rs
+from .ambience import Task
 from .config import Settings, with_duration
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
@@ -30,7 +31,7 @@ from .script_models import MAX_CAST
 from .visuals import KeyframeGenerator, load_script, scene_image
 from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
 
-Action = Literal["generate", "resume", "regenerate", "animate", "assemble", "layers"]
+Action = Literal["generate", "resume", "regenerate", "animate", "assemble", "layers", "ambience"]
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips")
 
 
@@ -341,6 +342,21 @@ def plan_run(
             )
     if not plan.items:
         plan.notes.append("Rien de payant à refaire.")
+    return plan
+
+
+def plan_ambience(settings: Settings, tasks: list[Task]) -> Plan:
+    """What generating these background sounds would pay (#276): the translation and ElevenLabs, by scene."""
+    plan = Plan(action="ambience")
+    model = settings.assembler.ambience.translate_model
+    translation = costs.claude_usd(settings, model, {"input_tokens": 200, "output_tokens": 30})
+    for task in tasks:
+        usd = (translation if task.translate else 0.0) + (
+            costs.estimate_sfx(settings, task.seconds).usd_high if task.generate else 0.0
+        )
+        if usd > 0:
+            estimate = costs.Estimate(usd_low=usd, usd_high=usd, detail="")
+            plan.add("sfx", f"Bruitage de la scène {task.scene + 1} ({task.seconds:g} s)", estimate, 1)
     return plan
 
 

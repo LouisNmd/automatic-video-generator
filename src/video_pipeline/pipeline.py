@@ -17,7 +17,7 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
-from . import costs, events, validation
+from . import ambience, costs, events, validation
 from . import run_state as rs
 from .assembler import Assembler
 from .captions import CaptionsGenerator
@@ -302,6 +302,7 @@ class Pipeline:
         if music.warning:
             logger.warning(f"Musique : {music.warning}")
         self._write_music_credit(run_dir, music)
+        ambience.write_credit(run_dir)
         music_gain = 0.0
         if music.personal and music.path is not None:
             # The user's own music is brought to the level of the shipped tracks (a fixed gain, #150).
@@ -334,6 +335,7 @@ class Pipeline:
                     edit,
                     music.start,
                     music_gain,
+                    ambience.backgrounds(run_dir, timeline),
                 )
             ),
             lambda _: f"{timeline.duration:.1f}s",

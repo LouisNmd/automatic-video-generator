@@ -171,6 +171,10 @@ assembler:
     threshold: 0.05
     ratio: 8.0
     release: 400
+  ambience:                  # bruitage d'une scène (champ « Bruitage de la scène »), baissé sous la voix
+    ambience_volume: 0.35    # avant la baisse sous la voix ; première estimation, à régler à l'oreille
+    ambience_fade: 0.15      # fondu en entrée et en sortie (secondes)
+    translate_model: claude-haiku-5-5  # traduit votre description en anglais
 
 # Grille tarifaire du suivi des coûts (relevée le 8 décembre 2026 sur les pages de tarifs officielles).
 # Aucune API ne renvoie de prix : chaque appel est enregistré avec la quantité facturée qu'elle renvoie

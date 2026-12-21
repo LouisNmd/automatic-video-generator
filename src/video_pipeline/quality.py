@@ -132,6 +132,7 @@ def collect(
     music_warning: str | None,
     review_outdated: bool = False,
     timeline: Timeline | None = None,
+    sound_warnings: list[tuple[int, str]] | None = None,
 ) -> list[QualityWarning]:
     """Every warning of the run, in the order of the stepper. A check without its data gives nothing.
 
@@ -162,6 +163,8 @@ def collect(
         found.append(QualityWarning("assemble", _effect_rule(message), message))
     if music_warning:
         found.append(QualityWarning("assemble", "R10", music_warning))
+    # Background sounds shorter than their scene (#276): a fact about the files, no attention rule behind it.
+    found += [QualityWarning("assemble", "", message, scene) for scene, message in sound_warnings or []]
     return found
 
 

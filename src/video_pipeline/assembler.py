@@ -10,7 +10,7 @@ from loguru import logger
 
 from .camera import CameraPlan, plan_camera, x_expression, y_expression, zoom_expression
 from .config import Settings, resource_path
-from .effects import Effects, SceneEffects
+from .effects import Background, Effects, SceneEffects
 from .tools import ffmpeg, ffprobe
 from .utils import escape_filter_path, probe_duration
 
@@ -33,6 +33,7 @@ class Assembler:
         effects: Effects | None = None,
         music_start: float = 0.0,
         music_gain_db: float = 0.0,
+        backgrounds: list[Background] | None = None,
     ) -> Path:
         """Build the final MP4.
 
@@ -77,6 +78,7 @@ class Assembler:
             effects,
             music_start,
             music_gain_db,
+            backgrounds,
         )
         logger.info("Starting FFmpeg assembly")
         logger.debug(f"FFmpeg command: {' '.join(cmd)}")
@@ -100,6 +102,7 @@ class Assembler:
         effects: Effects | None = None,
         music_start: float = 0.0,
         music_gain_db: float = 0.0,
+        backgrounds: list[Background] | None = None,
     ) -> list[str]:
         """Return the full FFmpeg command line (exposed for tests).
 
@@ -123,10 +126,15 @@ class Assembler:
             if music_start > 0:
                 cmd += ["-ss", f"{music_start:.3f}"]
             cmd += ["-i", str(music_path)]
+        backgrounds = backgrounds or []
+        for background in backgrounds:
+            cmd += ["-i", str(background.path)]
 
         cmd += [
             "-filter_complex",
-            self._build_filter_complex(durations, captions_path, has_music, clip_durations, effects, music_gain_db),
+            self._build_filter_complex(
+                durations, captions_path, has_music, clip_durations, effects, music_gain_db, backgrounds
+            ),
             "-map",
             "[vout]",
             "-map",
@@ -202,6 +210,7 @@ class Assembler:
         music_path: Path | None = None,
         music_start: float = 0.0,
         music_gain_db: float = 0.0,
+        backgrounds: list[Background] | None = None,
     ) -> list[str]:
         """Mix the whole audio in one pass (voice, music with ducking) under the finished video, copied."""
         has_music = music_path is not None and music_path.exists()
@@ -211,7 +220,18 @@ class Assembler:
             if music_start > 0:
                 cmd += ["-ss", f"{music_start:.3f}"]
             cmd += ["-i", str(music_path)]
-        filters = self._audio_filters(total, has_music, music_gain_db, voice_input=1, music_input=2)
+        backgrounds = backgrounds or []
+        for background in backgrounds:
+            cmd += ["-i", str(background.path)]
+        filters = self._audio_filters(
+            total,
+            has_music,
+            music_gain_db,
+            voice_input=1,
+            music_input=2,
+            backgrounds=backgrounds,
+            ambience_input=2 + has_music,
+        )
         cmd += [
             "-filter_complex",
             ";".join(filters),
@@ -382,8 +402,11 @@ class Assembler:
         music_gain_db: float,
         voice_input: int,
         music_input: int,
+        backgrounds: list[Background] | None = None,
+        ambience_input: int = 0,
     ) -> list[str]:
-        """The audio graph, ending on ``[aout]``: voice and music (gain, fades, ducking), mixed in one pass.
+        """The audio graph, ending on ``[aout]``: voice, music (gain, fades, ducking) and the background sounds of
+        the scenes (#276), mixed in one pass. Without background sound the graph is the one of the music alone.
 
         Shared by the one-pass assembly and the assembly from segments (#163): the inputs are told by index.
         """
@@ -392,7 +415,9 @@ class Assembler:
         music_volume = cfg.music_volume
         filters: list[str] = []
         mix = ["[voice]"]
-        ducking = has_music and cfg.ducking.enabled
+        backgrounds = backgrounds or []
+        bed = has_music or bool(backgrounds)
+        ducking = bed and cfg.ducking.enabled
         if ducking:
             filters.append(f"[{voice_input}:a]volume={voice_volume},asplit=2[voice][voice_key]")
         else:
@@ -407,7 +432,24 @@ class Assembler:
                 fades += f",afade=t=out:st={max(0.0, total - fade_out):.3f}:d={fade_out:g}"
             # The fixed gain of a user's own track comes first: the volume and the ducking work on the corrected level.
             gain = f"volume={music_gain_db:g}dB," if music_gain_db else ""
-            filters.append(f"[{music_input}:a]{gain}volume={music_volume}{fades}[music_raw]")
+            label = "[music_alone]" if backgrounds else "[music_raw]"
+            filters.append(f"[{music_input}:a]{gain}volume={music_volume}{fades}{label}")
+        if backgrounds:
+            sounds = ["[music_alone]"] if has_music else []
+            for n, background in enumerate(backgrounds):
+                length = background.length
+                fade = min(cfg.ambience.ambience_fade, length / 2)
+                chain = f"atrim=duration={length:.3f},asetpts=PTS-STARTPTS,volume={cfg.ambience.ambience_volume:g}"
+                if fade > 0:
+                    chain += f",afade=t=in:st=0:d={fade:.3f},afade=t=out:st={length - fade:.3f}:d={fade:.3f}"
+                delay = round(background.start * 1000)
+                filters.append(f"[{ambience_input + n}:a]{chain},adelay={delay}:all=1[ambience{n}]")
+                sounds.append(f"[ambience{n}]")
+            # One bus for everything under the voice: the same ducking applies, with or without music.
+            joined = f"amix=inputs={len(sounds)}:duration=longest:dropout_transition=0:normalize=0,"
+            pad = "" if has_music else f"apad,atrim=duration={total:.3f},"
+            filters.append(f"{''.join(sounds)}{joined if len(sounds) > 1 else ''}{pad}anull[music_raw]")
+        if bed:
             if ducking:
                 # The voice drives the compressor: the music goes down while it speaks and comes back after.
                 duck = cfg.ducking
@@ -435,6 +477,7 @@ class Assembler:
         clip_durations: list[float | None] | None = None,
         effects: Effects | None = None,
         music_gain_db: float = 0.0,
+        backgrounds: list[Background] | None = None,
     ) -> str:
         n = len(durations)
         clip_durations = clip_durations or [None] * n
@@ -451,6 +494,14 @@ class Assembler:
 
         filters.append(f"[base]{self.captions_filter(captions_path)}[vout]")
 
-        filters += self._audio_filters(sum(durations), has_music, music_gain_db, voice_input=0, music_input=n + 1)
+        filters += self._audio_filters(
+            sum(durations),
+            has_music,
+            music_gain_db,
+            voice_input=0,
+            music_input=n + 1,
+            backgrounds=backgrounds,
+            ambience_input=n + 1 + has_music,
+        )
 
         return ";".join(filters)

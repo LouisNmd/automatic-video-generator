@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 from . import costs
 from . import run_state as rs
+from .ambience import used
 from .clip_models import get_model
 from .clips import ClipGenerator, ClipsIndex, clip_file
 from .config import Settings
@@ -77,6 +78,8 @@ class _Facts(BaseModel):
     #: Cuts between two beats. The removed automatic whoosh (#285) was in the montage fingerprint: its value is kept
     #: there, so that a scene validated before stays validated.
     beat_cuts: set[int] = set()
+    #: Hash of the background sound used in a scene (#276); a scene without sound is absent.
+    sounds: dict[int, str] = {}
     fps: int = 30
     #: Model and seconds chosen for a scene (#161).
     scene_models: dict[str, str] = {}
@@ -155,6 +158,7 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
     facts.flash = set(options.flash_scenes)
     beats = [s.get("beat") if isinstance(s, dict) else None for s in scenes]
     facts.beat_cuts = {i for i in range(1, count) if not beats[i - 1] or not beats[i] or beats[i - 1] != beats[i]}
+    facts.sounds = {scene: entry.sha256 for scene, (_path, entry) in used(run_dir).items()}
     return facts
 
 
@@ -180,9 +184,10 @@ def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | 
     montage_fp = None
     if image and (not animated or clip):
         frames = round(facts.durations.get(i, 0.0) * facts.fps)
-        montage_fp = _digest(
-            "montage", image, clip if animated and clip else None, i in facts.flash, i in facts.beat_cuts, frames
-        )
+        parts: list[object] = [image, clip if animated and clip else None, i in facts.flash, i in facts.beat_cuts]
+        # Added only for a scene that has a sound, so that a validated scene without one stays validated.
+        sound = [facts.sounds[i]] if i in facts.sounds else []
+        montage_fp = _digest("montage", *parts, frames, *sound)
     return {"image": image_fp, "animation": animation_fp, "montage": montage_fp}
 
 

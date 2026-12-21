@@ -204,6 +204,15 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.ducking.threshold": ("Seuil de la voix", "Niveau linéaire, de 0 à 1."),
     "assembler.ducking.ratio": ("Force de la baisse", ""),
     "assembler.ducking.release": ("Retour de la musique (ms)", ""),
+    "assembler.ambience.ambience_volume": (
+        "Volume des bruitages de scène",
+        "Sous la voix, et baissé quand elle parle. Première estimation, à régler à l'oreille.",
+    ),
+    "assembler.ambience.ambience_fade": ("Fondu des bruitages (s)", "En entrée et en sortie de chaque scène."),
+    "assembler.ambience.translate_model": (
+        "Modèle de traduction des bruitages",
+        "Claude traduit votre description en anglais avant l'envoi à ElevenLabs.",
+    ),
     "pricing.version": ("Date de la grille", "Changez-la quand vous modifiez un prix."),
     "pricing.claude": ("Claude ($ par million de tokens)", ""),
     "pricing.web_search_per_1000": ("Recherche web ($ pour 1 000)", ""),

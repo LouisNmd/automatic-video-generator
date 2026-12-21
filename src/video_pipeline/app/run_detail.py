@@ -18,6 +18,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from .. import run_state as rs
+from ..ambience import short_sounds
 from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
@@ -346,6 +347,7 @@ def run_version(run_dir: Path) -> str:
         rs.SCRIPT,
         rs.FACTCHECK,
         rs.TIMELINE,
+        rs.AMBIENCE,
         rs.FINAL,
         rs.VOICE,
         f"{rs.VISUALS_DIR}/{VISUALS_INDEX}",
@@ -713,6 +715,7 @@ def _quality(
         music_warning,
         review_outdated=bool(detail.review and detail.review.outdated),
         timeline=voice_timeline,
+        sound_warnings=short_sounds(run_dir),
     )
     fallback = detail.voice_engine if detail.voice_engine and detail.voice_engine != "elevenlabs" else None
     spare = (
