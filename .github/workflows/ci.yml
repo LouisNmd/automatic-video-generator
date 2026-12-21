@@ -68,16 +68,11 @@ jobs:
       - name: Démo du moteur 2D (un rendu par plan type, dessins générés par code)
         run: python scripts/demo_motion2d.py demo-2d
 
-      - name: Écoute des variantes de bruitages
-        run: python scripts/prepare_sfx.py --preview variantes.wav
-
       - name: Publier la démo
         uses: actions/upload-artifact@v4
         with:
           name: demo-montage
-          path: |
-            demo.mp4
-            variantes.wav
+          path: demo.mp4
           retention-days: 14
 
       - name: Publier la démo du moteur 2D

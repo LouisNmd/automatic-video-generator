@@ -1,7 +1,6 @@
 """Preparing a sound effect: cut, fades, mono 44.1 kHz 16 bits, one common peak level.
 
-Shared by ``scripts/prepare_sfx.py`` (the sounds shipped with the app) and by the sounds the user generates and keeps
-(``sfx_generator.keep_sfx``): the same chain gives the same sound. Every call goes through :func:`tools.ffmpeg`.
+Used on the sounds generated with ElevenLabs. Every call goes through :func:`tools.ffmpeg`.
 """
 
 from __future__ import annotations

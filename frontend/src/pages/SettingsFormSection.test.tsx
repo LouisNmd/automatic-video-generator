@@ -104,20 +104,19 @@ test("a folder setting has « Choisir… » and « Retirer », and shows the sta
     if (path.endsWith("/api/settings/folders"))
       return new Response(
         JSON.stringify({
-          sfx: { defined: false, exists: false, count: 0, message: "" },
           music: { defined: true, exists: false, count: 0, message: "Dossier introuvable : /Users/moi/Musique (disque débranché ou dossier déplacé ?)" },
         }),
         { status: 200 },
       );
     if (path.endsWith("/api/app")) return new Response(JSON.stringify({ can_pick_folder: true }), { status: 200 });
-    if (path.endsWith("/api/app/pick-folder")) return new Response(JSON.stringify({ path: "/Volumes/Disque/Sons" }), { status: 200 });
+    if (path.endsWith("/api/app/pick-folder")) return new Response(JSON.stringify({ path: "/Volumes/Disque/Musiques" }), { status: 200 });
     return new Response(JSON.stringify(folderForm), { status: 200 });
   }) as unknown as typeof fetch;
   render(<SettingsFormSection />);
   const field = (await screen.findByLabelText("Dossier de musiques")) as HTMLInputElement;
   expect(await screen.findByText(/Dossier introuvable/)).toBeTruthy();
   await userEvent.click(await screen.findByRole("button", { name: "Choisir…" }));
-  await waitFor(() => expect(field.value).toBe("/Volumes/Disque/Sons"));
+  await waitFor(() => expect(field.value).toBe("/Volumes/Disque/Musiques"));
   expect(calls.find((c) => c.url.endsWith("/pick-folder"))?.body).toEqual({ start: "/Users/moi/Musique" });
   await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
   expect(field.value).toBe("");

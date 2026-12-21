@@ -65,7 +65,7 @@ function fakeFetch(paidStages: string[] = []) {
     if (path.endsWith("/stats")) return new Response(JSON.stringify({ measured: [], platforms: [], posts: [] }), { status: 200 });
     if (path === "/api/music") return new Response("[]", { status: 200 });
     if (path.endsWith("/assembly") && !init?.method) {
-      return new Response(JSON.stringify({ flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: null, scenes: 0 }), { status: 200 });
+      return new Response(JSON.stringify({ flash_scenes: [], music: null, music_default: "none", warnings: [], turn_scene: null, scenes: 0 }), { status: 200 });
     }
     const started = path.match(/\/stages\/([a-z]+)\/run$/);
     if (started && init?.method === "POST") {
@@ -338,7 +338,7 @@ test("the montage opens without starting anything: the choices come first, then 
     </ConfirmProvider>,
   );
   const assemble = await screen.findByRole("button", { name: /^Assembler la vidéo/ });
-  expect(await screen.findByText(/Choisissez la musique et les sons, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
+  expect(await screen.findByText(/Choisissez la musique et les effets, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
   expect(await screen.findByText(/Musique utilisée si vous ne changez rien : aucune musique\./)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lancer" })).toBeNull();
   expect(launched).toEqual([]);

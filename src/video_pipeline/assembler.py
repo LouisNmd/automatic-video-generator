@@ -46,7 +46,7 @@ class Assembler:
             music_gain_db: fixed gain applied to the music before its volume and the ducking (the user's own music,
                 brought to the level of the shipped tracks, #150); 0 = none.
             clips: animated clip of each scene (None for a scene shown as a still).
-            effects: key-word impacts, flashes and sounds (:func:`effects.build_effects`); None = only the cuts'
+            effects: flashes and camera moves (:func:`effects.build_effects`); None = only the cuts'
                 punch-in. No effect changes the duration of a scene nor the instant of a cut.
         """
         clips = clips or [None] * len(visuals)
@@ -123,15 +123,10 @@ class Assembler:
             if music_start > 0:
                 cmd += ["-ss", f"{music_start:.3f}"]
             cmd += ["-i", str(music_path)]
-        sound_files = self._sound_files(effects)
-        for path in sound_files.values():
-            cmd += ["-i", str(path)]
 
         cmd += [
             "-filter_complex",
-            self._build_filter_complex(
-                durations, captions_path, has_music, clip_durations, effects, sound_files, music_gain_db
-            ),
+            self._build_filter_complex(durations, captions_path, has_music, clip_durations, effects, music_gain_db),
             "-map",
             "[vout]",
             "-map",
@@ -205,11 +200,10 @@ class Assembler:
         output_path: Path,
         total: float,
         music_path: Path | None = None,
-        effects: Effects | None = None,
         music_start: float = 0.0,
         music_gain_db: float = 0.0,
     ) -> list[str]:
-        """Mix the whole audio in one pass (voice, music with ducking, sounds) under the finished video, copied."""
+        """Mix the whole audio in one pass (voice, music with ducking) under the finished video, copied."""
         has_music = music_path is not None and music_path.exists()
         cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(video_path), "-i", str(voice_path)]
         if has_music:
@@ -217,19 +211,7 @@ class Assembler:
             if music_start > 0:
                 cmd += ["-ss", f"{music_start:.3f}"]
             cmd += ["-i", str(music_path)]
-        sound_files = self._sound_files(effects)
-        for path in sound_files.values():
-            cmd += ["-i", str(path)]
-        filters = self._audio_filters(
-            total,
-            has_music,
-            effects,
-            sound_files,
-            music_gain_db,
-            voice_input=1,
-            music_input=2,
-            first_sound_input=2 + (1 if has_music else 0),
-        )
+        filters = self._audio_filters(total, has_music, music_gain_db, voice_input=1, music_input=2)
         cmd += [
             "-filter_complex",
             ";".join(filters),
@@ -326,7 +308,7 @@ class Assembler:
         if ken_burns and fx is not None and fx.camera_move is not None:
             move = None if fx.camera_move == "none" else fx.camera_move  # the move chosen for this scene (#161)
         frames = max(1, round(duration * cfg.fps))
-        return plan_camera(self.settings, index, frames, move, fx.impact_frame if fx is not None else None)
+        return plan_camera(self.settings, index, frames, move)
 
     def _flash(self, fx: SceneEffects | None) -> str:
         """White frames fading out at the start of the scene (inside it: its length never changes)."""
@@ -372,8 +354,8 @@ class Assembler:
         """Video filter chain for one clip: fill the screen, fit the scene's duration.
 
         A clip longer than its scene is cut; a shorter one is slowed down (to ``clips.min_speed`` at most), then
-        its last frame is held. The cut's framing and the key-word push are applied after this fitting; a clip gets
-        no Ken Burns. The push is drawn on a 2x canvas (no shaking); the framing alone is a plain crop.
+        its last frame is held. The cut's framing is applied after this fitting; a clip gets
+        no Ken Burns.
         """
         cfg = self.settings.assembler
         width, height = cfg.size
@@ -393,58 +375,15 @@ class Assembler:
 
     # ------------------------------------------------------------------ sound
 
-    @staticmethod
-    def _sound_files(effects: Effects | None) -> dict[str, Path]:
-        """The distinct sound files used by the sounds of ``effects`` (in order of first use)."""
-        files: dict[str, Path] = {}
-        for sound in effects.sounds if effects is not None else []:
-            if sound.file is not None:
-                files.setdefault(str(sound.file), sound.file)
-        return files
-
-    def _sound_filters(
-        self, effects: Effects | None, sound_files: dict[str, Path], first_input: int
-    ) -> tuple[list[str], str | None]:
-        """Filters placing every sound at its instant, and the label of their mix (None without any sound)."""
-        if effects is None or not sound_files:
-            return [], None
-        cfg = self.settings.assembler.sfx
-        volumes = {"whoosh": cfg.whoosh_volume, "impact": cfg.impact_volume, "riser": cfg.riser_volume}
-        filters: list[str] = []
-        placed: list[str] = []
-        for offset, key in enumerate(sound_files):
-            sounds = [sound for sound in effects.sounds if sound.file is not None and str(sound.file) == key]
-            source = f"{first_input + offset}:a"
-            labels = [f"f{offset}s{n}" for n in range(len(sounds))]
-            if len(sounds) == 1:
-                filters.append(f"[{source}]anull[{labels[0]}_raw]")
-            else:
-                outputs = "".join(f"[{label}_raw]" for label in labels)
-                filters.append(f"[{source}]asplit={len(sounds)}{outputs}")
-            for label, sound in zip(labels, sounds, strict=True):
-                # A shortened riser keeps the part of it that ends on its peak, which must still land on the cut.
-                cut = f"atrim=start={sound.skip:.3f},asetpts=PTS-STARTPTS," if sound.skip > 0.0005 else ""
-                delay = round(max(0.0, sound.start) * 1000)
-                filters.append(f"[{label}_raw]{cut}adelay={delay}:all=1,volume={volumes[sound.kind]}[{label}]")
-                placed.append(f"[{label}]")
-        if len(placed) == 1:
-            filters.append(f"{placed[0]}anull[sfx]")
-        else:
-            filters.append(f"{''.join(placed)}amix=inputs={len(placed)}:duration=longest:normalize=0[sfx]")
-        return filters, "sfx"
-
     def _audio_filters(
         self,
         total: float,
         has_music: bool,
-        effects: Effects | None,
-        sound_files: dict[str, Path],
         music_gain_db: float,
         voice_input: int,
         music_input: int,
-        first_sound_input: int,
     ) -> list[str]:
-        """The audio graph, ending on ``[aout]``: voice, music (gain, fades, ducking) and sounds, mixed in one pass.
+        """The audio graph, ending on ``[aout]``: voice and music (gain, fades, ducking), mixed in one pass.
 
         Shared by the one-pass assembly and the assembly from segments (#163): the inputs are told by index.
         """
@@ -452,7 +391,6 @@ class Assembler:
         voice_volume = cfg.voice_volume
         music_volume = cfg.music_volume
         filters: list[str] = []
-        sfx_filters, sfx_label = self._sound_filters(effects, sound_files, first_sound_input)
         mix = ["[voice]"]
         ducking = has_music and cfg.ducking.enabled
         if ducking:
@@ -480,9 +418,6 @@ class Assembler:
             else:
                 filters.append("[music_raw]anull[music]")
             mix.append("[music]")
-        if sfx_label is not None:
-            filters += sfx_filters
-            mix.append(f"[{sfx_label}]")
         if len(mix) == 1:
             filters.append("[voice]anull[aout]")
         else:
@@ -499,12 +434,10 @@ class Assembler:
         has_music: bool,
         clip_durations: list[float | None] | None = None,
         effects: Effects | None = None,
-        sound_files: dict[str, Path] | None = None,
         music_gain_db: float = 0.0,
     ) -> str:
         n = len(durations)
         clip_durations = clip_durations or [None] * n
-        sound_files = sound_files or {}
 
         filters = []
         for i, (d, clip_duration) in enumerate(zip(durations, clip_durations, strict=True)):
@@ -518,15 +451,6 @@ class Assembler:
 
         filters.append(f"[base]{self.captions_filter(captions_path)}[vout]")
 
-        filters += self._audio_filters(
-            sum(durations),
-            has_music,
-            effects,
-            sound_files,
-            music_gain_db,
-            voice_input=0,
-            music_input=n + 1,
-            first_sound_input=n + 1 + (1 if has_music else 0),
-        )
+        filters += self._audio_filters(sum(durations), has_music, music_gain_db, voice_input=0, music_input=n + 1)
 
         return ";".join(filters)

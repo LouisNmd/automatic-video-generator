@@ -20,16 +20,16 @@ const track = (id: string, mood: string, title: string) => ({
 });
 let tracks: ReturnType<typeof track>[] = [];
 let saved: Record<string, unknown>[];
-let current: { flash_scenes: number[]; sfx: boolean | null; sfx_default: boolean; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number; whoosh_scenes: number[] | null; whoosh_auto: number[] };
+let current: { flash_scenes: number[]; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number };
 
 beforeEach(() => {
   saved = [];
   tracks = [];
-  current = { flash_scenes: [], sfx: null, sfx_default: true, music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3, whoosh_scenes: null, whoosh_auto: [1, 2] };
+  current = { flash_scenes: [], music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3 };
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (String(url) === "/api/music") return new Response(JSON.stringify(tracks), { status: 200 });
     if (init?.method === "PUT") {
-      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; sfx: boolean | null; music?: string; whoosh_scenes?: number[] | null };
+      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; music?: string };
       saved.push(body);
       current = { ...current, ...body };
     }
@@ -46,17 +46,16 @@ test("without a flash, the summary says so and offers the turn, which saves it",
   expect(await screen.findByText(/Aucun flash blanc/)).toBeTruthy();
   expect(screen.queryByLabelText("Scènes avec un flash")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: /Ajouter un flash sur le retournement \(scène 3\)/ }));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2], sfx: null }]));
+  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2]}]));
   expect(await screen.findByText(/s'appliquent au prochain « Assembler »/)).toBeTruthy();
 });
 
-test("the flashes and whooshes are read here, each scene number opens the scene (#230)", async () => {
-  current = { ...current, flash_scenes: [1, 2], whoosh_scenes: null, whoosh_auto: [1, 2] };
+test("the flashes are read here, each scene number opens the scene (#230)", async () => {
+  current = { ...current, flash_scenes: [1, 2] };
   const opened: number[] = [];
   render(<AssemblyEffects run="20261208_roi" scenes={scenes} disabled={false} onOpenScene={(i) => opened.push(i)} />);
-  const summary = await screen.findByLabelText("Flashs et whooshs");
+  const summary = await screen.findByLabelText("Flashs");
   expect(summary.textContent).toContain("2 flashs blancs : scènes 2 et 3.");
-  expect(summary.textContent).toContain("2 whooshs (automatique) : scènes 2 et 3.");
   expect(screen.queryByRole("checkbox", { name: /Flash/ })).toBeNull();
   await userEvent.click(within(summary).getAllByRole("button", { name: "3" })[0]);
   expect(opened).toEqual([2]);
@@ -75,38 +74,11 @@ test("no warning, no warning text", async () => {
   expect(screen.queryByText(/flashs par seconde/)).toBeNull();
 });
 
-test("chosen whooshes are said as chosen, and « Revenir à l'automatique » sends null (#158)", async () => {
-  current = { ...current, whoosh_scenes: [1] };
+test("there is no sound design left to choose (#285)", async () => {
   open();
-  expect((await screen.findByLabelText("Flashs et whooshs")).textContent).toContain("1 whoosh (choisis) : scène 2.");
-  await userEvent.click(screen.getByRole("button", { name: "Revenir à l'automatique" }));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, whoosh_scenes: null }]));
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Revenir à l'automatique" })).toBeNull());
-});
-
-test("without the sound design there is no whoosh, and the sound choice never sends the whooshes (#158)", async () => {
-  current = { ...current, sfx: false, whoosh_scenes: [2] };
-  open();
-  expect((await screen.findByLabelText("Flashs et whooshs")).textContent).toContain("Pas de whoosh : l'habillage sonore est désactivé.");
-  await userEvent.click(screen.getByLabelText(/Habillage sonore/));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: true }]));
-  expect("whoosh_scenes" in saved[0]).toBe(false);
-});
-
-test("the sound design follows the general setting until this video chooses", async () => {
-  current.sfx_default = false;
-  open();
-  const sound = (await screen.findByLabelText(/Habillage sonore/)) as HTMLInputElement;
-  expect(sound.checked).toBe(false);
-  expect(screen.getByText(/réglage général/)).toBeTruthy();
-  await userEvent.click(sound);
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: true }]));
-  expect(await screen.findByText(/choix pour cette vidéo/)).toBeTruthy();
-});
-
-test("the sound design is on when the setting is on", async () => {
-  open();
-  expect(((await screen.findByLabelText(/Habillage sonore/)) as HTMLInputElement).checked).toBe(true);
+  await screen.findByText(/Aucun flash blanc/);
+  expect(screen.queryByLabelText(/Habillage sonore/)).toBeNull();
+  expect(document.body.textContent).not.toMatch(/whoosh|impact/i);
 });
 
 describe("music", () => {
@@ -152,7 +124,7 @@ describe("music", () => {
     open();
     expect(((await screen.findByLabelText(/^Orage/)) as HTMLInputElement).checked).toBe(true);
     await userEvent.click(screen.getByLabelText(/^Brume/));
-    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, music: "brume" }]));
+    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], music: "brume" }]));
     expect(((await screen.findByLabelText(/^Brume/)) as HTMLInputElement).checked).toBe(true);
   });
 
@@ -160,14 +132,14 @@ describe("music", () => {
     current.music = "brume";
     open();
     await userEvent.click(await screen.findByLabelText("Aucune musique"));
-    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: null, music: "none" }]));
+    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], music: "none" }]));
   });
 
   test("changing another choice does not send the music", async () => {
     current.music = "brume";
     open();
-    await userEvent.click(await screen.findByLabelText(/Habillage sonore/));
-    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], sfx: false }]));
+    await userEvent.click(await screen.findByRole("button", { name: /Ajouter un flash/ }));
+    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2] }]));
   });
 
   test("only one track plays at a time, and the same button stops it", async () => {

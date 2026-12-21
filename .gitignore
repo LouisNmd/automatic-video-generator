@@ -25,6 +25,5 @@ dist/
 *.tsbuildinfo
 costs.jsonl
 
-# Originaux téléchargés à la main pour les bruitages et la musique (scripts/prepare_sfx.py, prepare_music.py)
-assets/sfx/_originaux/
+# Originaux téléchargés à la main pour la musique (scripts/prepare_music.py)
 assets/music/_originaux/

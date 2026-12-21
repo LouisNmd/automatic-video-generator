@@ -1,8 +1,8 @@
 """Render a short demo of the punchy edit (ticket #82), without any API or key.
 
 Six solid-colour scenes with a number, a tone as voice, a key word on two scenes, a white flash on scene 4 (the
-turn), the test sound effects and a music bed: enough to *see and hear* the punch-in, the camera moves, the coloured
-key word, the flash, the sounds and the ducking. Usage::
+turn) and a music bed: enough to *see and hear* the punch-in, the camera moves, the coloured
+key word, the flash and the ducking. Usage::
 
     python scripts/demo_edit.py [demo.mp4]
 

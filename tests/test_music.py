@@ -345,7 +345,7 @@ def test_the_choice_is_saved_with_the_assembly_and_kept_when_not_mentioned(
     saved = http.put(url, json={"flash_scenes": [], "music": "orage"})
     assert saved.status_code == 200 and saved.json()["music"] == "orage"
     assert AssemblyOptions.load(run).music == "orage"
-    assert http.put(url, json={"flash_scenes": [0], "sfx": False}).json()["music"] == "orage"
+    assert http.put(url, json={"flash_scenes": [0]}).json()["music"] == "orage"
     assert http.put(url, json={"flash_scenes": [], "music": None}).json()["music"] is None
     assert http.put(url, json={"flash_scenes": [], "music": "none"}).json()["music"] == "none"
     assert http.get(url).json()["music_default"] == "none"

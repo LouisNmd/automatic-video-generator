@@ -232,7 +232,7 @@ class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     #: Eleven v4: the most natural and expressive ElevenLabs model (September 2026).
     elevenlabs_model: str = "eleven_v4"
-    #: Model of the sound effects of the « Voix et bruitages » page (``eleven_text_to_sound_v2`` as a fallback).
+    #: Model of the generated sound effects (``eleven_text_to_sound_v2`` as a fallback).
     sfx_model: str = "eleven_text_to_sound_v3"
     #: ISO 639-1 code sent to the model (French pronunciation, numbers read in French).
     language: str = "fr"
@@ -369,48 +369,11 @@ class PunchInConfig(BaseModel):
     zoom: float = 0.08
 
 
-class ImpactConfig(BaseModel):
-    """The key word of a scene is spoken: the camera pushes forward and stays there (no way back)."""
-
-    enabled: bool = True
-    #: Forward push (0.04 = 4 %). On a scene that moves out, the recoil pauses instead.
-    zoom: float = 0.04
-    #: Frames the push (or the pause) takes at least; longer when ``max_zoom_step`` needs it.
-    frames: int = 12
-
-
 class FlashConfig(BaseModel):
     """White flash at the start of the scenes chosen in the Montage stage (``assembly.json``)."""
 
     #: Frames of the fade from white; inside the start of the scene, its length never changes.
     frames: int = 4
-
-
-class SfxConfig(BaseModel):
-    """Sound design: whoosh on the cuts, impact on key words and flashes, riser before the turn."""
-
-    enabled: bool = True
-    whoosh_volume: float = 0.35
-    impact_volume: float = 0.5
-    riser_volume: float = 0.3
-    #: Length of the riser that ends exactly where the first « turn » scene starts (shortened if the scene before is).
-    riser_seconds: float = 1.5
-    #: At most this many sounds in a video (a sound with no role in the story is a « seductive detail », #112).
-    #: Beyond it, kept in order: the riser, the impacts of the essential information, the whooshes at a change of
-    #: beat, the other impacts, the other whooshes. Only automatic sounds count: a whoosh chosen at the Montage stays.
-    max_per_video: int = Field(default=8, ge=0)
-    #: ``all``: a whoosh on every cut; ``beats`` (default): only where the beat changes between two scenes (event
-    #: boundaries). The user can choose the cuts one by one at the Montage (#158).
-    whoosh_on: Literal["beats", "all"] = "beats"
-    #: The user's own sounds: a folder with sub-folders ``whoosh/``, ``impact/``, ``riser/`` (absolute, ``~`` accepted).
-    #: A type with at least one sound there replaces every variant of the app for that type. Empty = none. The
-    #: folder is checked when used (an external disk may be unplugged), never when saved.
-    folder: str = ""
-
-    @field_validator("folder")
-    @classmethod
-    def _folder_is_absolute(cls, value: str) -> str:
-        return user_folders.check_absolute(value)
 
 
 class DuckingConfig(BaseModel):
@@ -435,9 +398,7 @@ class AssemblerConfig(BaseModel):
         default_factory=lambda: ["in", "out", "left", "right"]  # type: ignore[arg-type]
     )
     punch_in: PunchInConfig = Field(default_factory=PunchInConfig)
-    impact: ImpactConfig = Field(default_factory=ImpactConfig)
     flash: FlashConfig = Field(default_factory=FlashConfig)
-    sfx: SfxConfig = Field(default_factory=SfxConfig)
     ducking: DuckingConfig = Field(default_factory=DuckingConfig)
     #: Optional background music, looped if shorter than the video.
     music_path: str = "assets/music/background.mp3"

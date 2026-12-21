@@ -58,7 +58,7 @@ describe("sceneAt", () => {
 describe("PreviewPlayer", () => {
   it("says what the preview is, starts nothing paid and calls no API", () => {
     render(<PreviewPlayer run="r1" detail={detail(four())} />);
-    expect(screen.getByText("Aperçu : images fixes, sans animation, musique ni bruitages.")).toBeTruthy();
+    expect(screen.getByText("Aperçu : images fixes, sans animation ni musique.")).toBeTruthy();
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 

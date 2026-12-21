@@ -42,7 +42,7 @@ function fake(paid = false) {
     if (path.startsWith("/api/jobs")) return new Response("[]");
     if (path === "/api/clips/models") return new Response("[]");
     if (path === "/api/costs") return new Response(JSON.stringify({ month_usd: 3.2 }));
-    if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], whoosh_scenes: null, whoosh_auto: [], camera_moves: null, camera_effective: [], impact_off_scenes: null, warnings: [], sfx_default: true, music_default: "none", scenes: 2 }));
+    if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], camera_moves: null, camera_effective: [], warnings: [], music_default: "none", scenes: 2 }));
     if (path.endsWith("/prompt")) return new Response(JSON.stringify({ common: "STYLE COMMUN.", prompt: "STYLE COMMUN. Film frame: un roi.", note: null }));
     if (path.endsWith("/layers/summary")) return new Response(JSON.stringify(layersSummary));
     if (path.endsWith("/layers/draw") && method === "POST") {
@@ -569,7 +569,7 @@ describe("Aperçu du rythme (#236)", () => {
     expect(within(region).getAllByRole("button", { name: /^Aller à la scène/ })).toHaveLength(3);
     await userEvent.click(within(region).getByRole("button", { name: "Fermer l'aperçu" }));
     await userEvent.click(screen.getByRole("button", { name: "Lire toute la vidéo" }));
-    expect(screen.getByText(/images fixes, sans animation, musique ni bruitages/)).toBeTruthy();
+    expect(screen.getByText(/images fixes, sans animation ni musique/)).toBeTruthy();
     expect(calls).toHaveLength(0);
   });
 });

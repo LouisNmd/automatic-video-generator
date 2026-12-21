@@ -2,6 +2,12 @@
 
 ## Non publié
 
+### Bruitages automatiques supprimés (#285)
+
+- Plus de whoosh aux coupes, d'impact ni de poussée de caméra sur le mot clé, de bruitage d'ouverture ni de montée avant le retournement. La piste audio est la voix et la musique. Le flash blanc, le cadrage à la coupe, les mouvements de caméra et le mot clé en couleur restent.
+- La section « Bruitages » de « Voix et sons », la commande `video-gen sfx`, le réglage du dossier de bruitages et les sons livrés avec l'app sont retirés. Vos fichiers ne sont pas supprimés.
+- Une vidéo déjà assemblée garde ses sons tant que vous ne la réassemblez pas. Les anciens réglages et `assembly.json` se chargent toujours.
+
 - **Correction : « Copier » abîmait les accents et les emojis** (#307). La copie impose maintenant l'UTF-8 et relit le presse-papiers ; en cas d'écart, le navigateur prend le relais. À vérifier sur votre Mac, application ouverte depuis le Finder.
 - **Alerte de lecture des sous-titres retravaillée** (#298). Une seule alerte par scène (le pire groupe et le nombre de groupes), avec un conseil selon la cause, et un réglage pour la couper. Le seuil de 20 caractères par seconde ne change pas : il faut d'abord mesurer vos vidéos (`scripts/measure_reading.py`).
 - **Nombres en chiffres dans les sous-titres** (#304). « mille neuf cent quarante-cinq » s'affiche « 1945 » ; la voix et le script ne changent pas. Réglage « Nombres en chiffres dans les sous-titres » (activé). Une vidéo déjà assemblée passe « à réassembler » (gratuit) ; les vidéos publiées ne sont pas touchées.

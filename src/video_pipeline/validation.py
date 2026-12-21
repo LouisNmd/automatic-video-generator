@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .clips import ClipsIndex
 from .config import Settings
-from .effects import AssemblyOptions, sfx_folder, sfx_signature
+from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
@@ -265,19 +265,28 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
 _LEGACY_TITLE_SETTINGS = {"title_font_size": 70, "title_margin_v": 260, "title_seconds": 2.0}
 
 
+#: What the removed automatic sounds (whooshes, impacts, riser; #285) put in the edit fingerprint with the default
+#: settings and no explicit choice: kept as it was, so that a Montage validated before the removal is not sent back
+#: to « à refaire ». None of it does anything any more.
+_LEGACY_SOUND_CHOICES: dict[str, object] = {"sfx": None}
+_LEGACY_SOUND_SETTINGS: dict[str, object] = {
+    "impact": {"enabled": True, "zoom": 0.04, "frames": 12},
+    "sfx": {
+        "enabled": True,
+        "whoosh_volume": 0.35,
+        "impact_volume": 0.5,
+        "riser_volume": 0.3,
+        "riser_seconds": 1.5,
+        "max_per_video": 8,
+        "whoosh_on": "beats",
+    },
+}
+_LEGACY_SOUND_FILES = [["whoosh/synth_01.wav", 45060], ["impact/synth_01.wav", 39768], ["riser/synth_01.wav", 132378]]
+
+
 def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
     """Choices left out of the fingerprint while they are automatic: a validated Montage must stay validated."""
-    left_out = {
-        name
-        for name, empty in (
-            ("whoosh_scenes", options.whoosh_scenes is None),
-            ("camera_moves", not options.camera_moves),
-            ("impact_off_scenes", not options.impact_off_scenes),
-            ("opening_sound", options.opening_sound),
-        )
-        if empty
-    }
-    return left_out or None
+    return None if options.camera_moves else {"camera_moves"}
 
 
 def edit_fingerprint(run_dir: Path, settings: Settings) -> str:
@@ -298,11 +307,11 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     parts: list[object] = [
         "edit",
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
-        {**options.model_dump(exclude=_automatic_choices(options)), "title": legacy_title},
-        # The two folders are left out: only the files they give (sfx_signature, music_file) change the edit.
-        settings.assembler.model_dump(exclude={"music_folder": True, "from_segments": True, "sfx": {"folder"}}),
+        {**options.model_dump(exclude=_automatic_choices(options)), **_LEGACY_SOUND_CHOICES, "title": legacy_title},
+        # The music folder is left out: only the file it gives (music_file) changes the edit.
+        settings.assembler.model_dump(exclude={"music_folder", "from_segments"}) | _LEGACY_SOUND_SETTINGS,
         settings.captions.model_dump(exclude={"warn_reading"}),
-        sfx_signature(sfx_folder(settings)),
+        _LEGACY_SOUND_FILES,
         music_file,
     ]
     if legacy_title:

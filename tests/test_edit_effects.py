@@ -6,7 +6,6 @@ audio, so the total duration and the instant of every cut are the same with and 
 
 from __future__ import annotations
 
-import array
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -68,8 +67,6 @@ def _settings(**off: bool) -> Settings:
     settings.assembler.resolution = "270x480"  # same 9:16 ratio, 16 times fewer pixels (#214)
     settings.assembler.ken_burns = False
     settings.assembler.punch_in.enabled = off.get("punch", True)
-    settings.assembler.impact.enabled = off.get("impact", True)
-    settings.assembler.sfx.enabled = off.get("sfx", True)
     settings.assembler.ducking.enabled = off.get("ducking", True)
     return settings
 
@@ -97,16 +94,6 @@ def test_a_key_word_must_be_in_the_text_and_short() -> None:
 # ------------------------------------------------------------------ the plan of the effects
 
 
-def test_an_impact_is_placed_at_the_start_of_the_key_word() -> None:
-    effects = build_effects(_settings(), _timeline(), _scenes({2: "soudain"}))
-    start = sum(DURATIONS[:2])
-    expected = round((start + 0.1 + 0.2 - start) * FPS)
-    assert effects.scenes[2].impact_frame == expected
-    assert [e.impact_frame for i, e in enumerate(effects.scenes) if i != 2] == [None] * 4
-    impacts = [s for s in effects.sounds if s.kind == "impact"]
-    assert [round(s.start, 3) for s in impacts] == [round(start + 0.3, 3)]
-
-
 def test_never_more_than_three_flashes_in_any_second() -> None:
     from video_pipeline.effects import limit_flashes, scene_starts
 
@@ -130,7 +117,6 @@ def test_the_normal_flash_choice_is_left_alone() -> None:
 def test_removed_flashes_change_neither_the_cuts_nor_the_duration() -> None:
     timeline = _timeline([0.3] * 8)
     settings = _settings()
-    settings.assembler.sfx.max_per_video = 99  # the cap of sounds (#112) is not under test here
     crowded = build_effects(settings, timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(1, 8))))
     plain = build_effects(settings, timeline, _scenes(), AssemblyOptions())
     assert len(crowded.scenes) == len(plain.scenes) == 8
@@ -139,55 +125,20 @@ def test_removed_flashes_change_neither_the_cuts_nor_the_duration() -> None:
     assert on[:3] == starts[1:4] and len(on) < 7  # scene 0 never takes a flash (#110)
     assert all(len([x for x in on if 0 <= x - first <= 1.0]) <= 3 for first in on)
     assert any("flash retiré" in w for w in crowded.warnings)
-    assert [s.start for s in crowded.sounds if s.kind == "whoosh"] == [
-        s.start for s in plain.sounds if s.kind == "whoosh"
-    ]
 
 
-def test_a_missing_key_word_gives_no_impact_and_a_warning() -> None:
+def test_a_missing_key_word_gives_a_warning() -> None:
     effects = build_effects(_settings(), _timeline(), _scenes({1: "introuvable"}))
-    assert effects.scenes[1].impact_frame is None
     assert effects.warnings == ["scène 2 : mot clé « introuvable » introuvable dans le texte lu"]
-    assert not [s for s in effects.sounds if s.kind == "impact"]
     assert key_words(_scenes({1: "introuvable"}), _timeline())[1] == effects.warnings
-
-
-def test_whooshes_are_centred_on_the_cuts_and_never_before_the_first_scene() -> None:
-    settings = _settings()
-    settings.assembler.sfx.whoosh_on = "all"  # the default is « beats » since #158
-    effects = build_effects(settings, _timeline(), _scenes())
-    whooshes = [s.start for s in effects.sounds if s.kind == "whoosh"]
-    cuts = [sum(DURATIONS[:i]) for i in range(1, len(DURATIONS))]
-    assert whooshes == pytest.approx([c - 0.25 for c in cuts])
-
-
-def test_the_riser_ends_on_the_first_turn_and_is_shortened_when_the_scene_before_is_short() -> None:
-    settings = _settings()
-    riser = next(s for s in build_effects(settings, _timeline(), _scenes(turn=3)).sounds if s.kind == "riser")
-    assert riser.length == pytest.approx(1.1) and riser.start + riser.length == pytest.approx(sum(DURATIONS[:3]))
-    longer = _timeline([2.0, 2.0, 2.0, 2.0, 2.0])
-    riser = next(s for s in build_effects(settings, longer, _scenes(turn=3)).sounds if s.kind == "riser")
-    assert riser.length == pytest.approx(1.5) and riser.start == pytest.approx(6.0 - 1.5)
-
-
-def test_flash_scenes_and_sound_design_follow_the_run_options() -> None:
-    options = AssemblyOptions(flash_scenes=[2, 99])
-    effects = build_effects(_settings(), _timeline(), _scenes(), options)
-    assert [e.flash for e in effects.scenes] == [False, False, True, False, False]
-    assert any(s.kind == "impact" and s.start == pytest.approx(sum(DURATIONS[:2])) for s in effects.sounds)
-    muted = build_effects(_settings(), _timeline(), _scenes(), AssemblyOptions(flash_scenes=[2], sfx=False))
-    assert muted.sounds == [] and muted.scenes[2].flash
-    forced = build_effects(_settings(sfx=False), _timeline(), _scenes(), AssemblyOptions(sfx=True))
-    assert forced.sounds, "the run's choice wins over the global setting"
-    assert build_effects(_settings(sfx=False), _timeline(), _scenes()).sounds == []
 
 
 def test_assembly_options_are_tolerant(tmp_path: Path) -> None:
     assert AssemblyOptions.load(tmp_path) == AssemblyOptions()
     (tmp_path / "assembly.json").write_text("{not json", encoding="utf-8")
     assert AssemblyOptions.load(tmp_path) == AssemblyOptions()
-    AssemblyOptions(flash_scenes=[3], sfx=False).save(tmp_path)
-    assert AssemblyOptions.load(tmp_path) == AssemblyOptions(flash_scenes=[3], sfx=False)
+    AssemblyOptions(flash_scenes=[3]).save(tmp_path)
+    assert AssemblyOptions.load(tmp_path) == AssemblyOptions(flash_scenes=[3])
 
 
 # ------------------------------------------------------------------ the command
@@ -235,22 +186,10 @@ def test_the_camera_moves_follow_a_fixed_sequence_and_are_deterministic() -> Non
     assert Assembler(settings)._camera(0, 3.0, None, True).move == "out"
 
 
-def test_the_impact_is_a_push_that_starts_at_the_frame_of_the_key_word() -> None:
-    effects = Effects(scenes=[SceneEffects(), SceneEffects(impact_frame=8, flash=True)])
-    assembler = Assembler(_settings())
-    chain = assembler._scene_filter(1, 1.0, effects.scenes[1])
-    assert "(on-8)/" in chain and chain.count("zoompan") == 1
-    assert chain.count("fade=type=in:start_frame=0:nb_frames=4:color=white") == 1
-    assert "(on-" not in assembler._scene_filter(1, 1.0, SceneEffects())
-    assert "(on-" not in Assembler(_settings(impact=False))._scene_filter(1, 1.0, effects.scenes[1])
-
-
-def test_a_clip_gets_the_framing_after_fitting_and_a_push_on_a_big_canvas() -> None:
+def test_a_clip_gets_the_framing_after_fitting() -> None:
     chain = Assembler(Settings())._clip_filter(1.0, 1.0, 2, SceneEffects(flash=True))
     assert chain.index("trim=duration") < chain.index("crop=w=iw/1.08000") < chain.index("fade=type=in")
     assert "zoompan" not in chain, "a fixed framing is a plain crop: nothing moves, nothing shakes"
-    pushed = Assembler(Settings())._clip_filter(1.0, 1.0, 2, SceneEffects(impact_frame=10))
-    assert pushed.count("zoompan") == 1 and "scale=2160:3840" in pushed
     assert "zoompan" not in Assembler(Settings())._clip_filter(1.0, 1.0, 0)
 
 
@@ -259,24 +198,6 @@ def test_ducking_only_exists_with_music(tmp_path: Path) -> None:
     with_music = _graph(_settings(), music=True, tmp=tmp_path)
     assert "sidechaincompress=threshold=0.05:ratio=8.0" in with_music and "asplit=2[voice][voice_key]" in with_music
     assert "sidechaincompress" not in _graph(_settings(ducking=False), music=True, tmp=tmp_path)
-
-
-def test_sounds_are_added_to_the_same_command() -> None:
-    settings = _settings()
-    effects = build_effects(settings, _timeline(), _scenes({2: "soudain"}), AssemblyOptions(flash_scenes=[1]))
-    cmd = Assembler(settings).build_command(
-        [Path(f"{i}.png") for i in range(5)],
-        DURATIONS,
-        Path("v.mp3"),
-        Path("c.ass"),
-        Path("o.mp4"),
-        effects=effects,
-    )
-    assert sum(1 for part in cmd if part.endswith("synth_01.wav")) == 3
-    graph = cmd[cmd.index("-filter_complex") + 1]
-    assert graph.count("adelay=") == len(effects.sounds)
-    assert "amix=inputs=2:duration=first:normalize=0[aout]" in graph, "voice + sound design"
-    assert "atrim=start=0.400" in graph, "the riser is shortened to the 1.1 s scene before the turn"
 
 
 # ------------------------------------------------------------------ captions
@@ -373,7 +294,6 @@ def _cuts(video: Path) -> list[int]:
 
 def _all_effects(tmp_path: Path) -> tuple[Settings, Effects]:
     settings = _settings()
-    settings.assembler.sfx.whoosh_on = "all"
     return settings, build_effects(
         settings, _timeline(), _scenes({1: "soudain", 3: "trois"}), AssemblyOptions(flash_scenes=[2])
     )
@@ -382,7 +302,7 @@ def _all_effects(tmp_path: Path) -> tuple[Settings, Effects]:
 @pytest.mark.slow
 @requires_ffmpeg
 def test_effects_change_neither_the_duration_nor_the_cuts(tmp_path: Path) -> None:
-    plain_settings = _settings(punch=False, impact=False, sfx=False, ducking=False)
+    plain_settings = _settings(punch=False, ducking=False)
     plain = _render(tmp_path, "plain", plain_settings, None)
     settings, effects = _all_effects(tmp_path)
     fancy = _render(tmp_path, "fancy", settings, effects)
@@ -404,26 +324,6 @@ def test_the_flash_is_white_at_the_start_of_the_chosen_scene_and_only_there(tmp_
     assert "white" not in labels[start + settings.assembler.flash.frames + 1 :]
     assert "white" not in labels[:start]
     assert labels[start + 8] == "green", "and the scene shows its own picture after it"
-
-
-@pytest.mark.slow
-@requires_ffmpeg
-def test_sound_design_adds_energy_on_the_cuts_and_nothing_without_it(tmp_path: Path) -> None:
-    settings, effects = _all_effects(tmp_path)
-    with_sfx = _render(tmp_path, "with", settings, effects)
-    muted_settings = _settings(sfx=False)
-    muted = _render(tmp_path, "without", muted_settings, build_effects(muted_settings, _timeline(), _scenes()))
-
-    def rms(video: Path, start: float, length: float) -> float:
-        command = ["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(length), "-i", str(video)]
-        raw = subprocess.run([*command, "-f", "s16le", "-ac", "1", "-"], capture_output=True, check=True).stdout
-        samples = array.array("h", raw[: len(raw) // 2 * 2])
-        return (sum(s * s for s in samples) / max(1, len(samples))) ** 0.5
-
-    cut = DURATIONS[0]
-    assert rms(with_sfx, cut - 0.2, 0.4) > 200, "a whoosh is heard around the cut"
-    assert rms(muted, cut - 0.2, 0.4) < 5, "nothing without the sound design"
-    assert rms(muted, 0, sum(DURATIONS) - 0.1) < 5
 
 
 # --------------------------------------------------------------------------- exact rules and edges (#215)
@@ -457,50 +357,6 @@ def test_the_flash_warning_is_singular_for_one_flash_and_plural_for_more() -> No
         "flash retirés en scènes 4, 5, 6 : pas plus de 3 flashs par seconde "
         "(sécurité pour les personnes photosensibles)"
     ]
-
-
-def test_what_the_cap_removed_is_counted_with_the_right_plural() -> None:
-    from video_pipeline.effects import Sound, _count_removed
-
-    def sounds(kind: str, n: int) -> list[Sound]:
-        return [Sound(kind, 0.0, 0.0, Path("x.wav"), 0.0) for _ in range(n)]  # type: ignore[arg-type]
-
-    assert _count_removed(sounds("whoosh", 1) + sounds("whoosh", 1)) == "2 whoosh"
-    assert _count_removed(sounds("impact", 1)) == "1 impact"
-    assert _count_removed(sounds("impact", 2)) == "2 impacts"
-    assert _count_removed(sounds("riser", 1)) == "1 montée"
-    assert (
-        _count_removed(sounds("riser", 3) + sounds("impact", 2) + sounds("whoosh", 1))
-        == "1 whoosh, 2 impacts, 3 montées"
-    )
-    assert _count_removed([]) == ""
-
-
-def test_the_opening_sound_waits_for_a_quarter_of_a_second_after_the_first_word() -> None:
-    from video_pipeline.effects import OPENING_SOUND_AFTER, _opening_instant
-
-    def timeline(trigger_start: float) -> Timeline:
-        words = [
-            WordTiming(text="Edward", start=1.0, end=1.2),
-            WordTiming(text="frappe", start=trigger_start, end=trigger_start + 0.2),
-        ]
-        scene = SceneTiming(index=0, text="Edward frappe", audio_path="", start=0.0, duration=3.0, words=words)
-        return Timeline(voice_engine="x", scenes=[scene])
-
-    scenes = [{"staging": {"trigger": "frappe"}}]
-    on = AssemblyOptions()
-    on.opening_sound = True
-    assert OPENING_SOUND_AFTER == 0.25
-    assert _opening_instant(scenes, timeline(1.25), on) == 1.25, "exactly a quarter of a second is enough"
-    assert _opening_instant(scenes, timeline(1.24), on) is None, "a hair earlier would cover the first word"
-    assert _opening_instant(scenes, timeline(2.0), on) == 2.0
-    off = AssemblyOptions()
-    off.opening_sound = False
-    assert _opening_instant(scenes, timeline(2.0), off) is None
-    assert _opening_instant([], timeline(2.0), on) is None
-    assert _opening_instant(scenes, Timeline(voice_engine="x", scenes=[]), on) is None
-    assert _opening_instant([{"staging": {}}], timeline(2.0), on) is None
-    assert _opening_instant([{"staging": {"trigger": "absent"}}], timeline(2.0), on) is None
 
 
 def test_a_trigger_word_is_one_word_of_the_text_in_french_messages() -> None:

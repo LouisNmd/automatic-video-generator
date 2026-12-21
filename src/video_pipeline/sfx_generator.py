@@ -1,9 +1,7 @@
-"""Sound effects generated with ElevenLabs and kept in the folder shared by every video (ticket #152).
+"""Sound generation with ElevenLabs: the call, its errors and its cost (#152).
 
-``generate_sfx`` writes a trial (MP3 + a ``.json`` note) in ``output/sons/``, next to ``output/voix/`` and never in
-a run. ``keep_sfx`` cuts the silence around it, levels it like the sounds of the app (:mod:`sfx_audio`) and copies it
-as a WAV into ``<folder>/<type>/``, where :func:`effects.sfx_variants` already looks first: a type with a sound there
-replaces **every** sound of the app for that type. ``remove_sfx`` moves a sound to ``_retirés/``; nothing is deleted.
+The library of whooshes and impacts is gone (#285); this core is kept for the ambience of a scene (#276).
+``generate_sfx`` writes a sound (MP3 + a ``.json`` note) in ``output/sons/``.
 
 A call is billed: it is never sent twice after an answer was received (the SDK's own retries are turned off, only a
 failure to connect, where nothing was sent, is tried again).
@@ -13,55 +11,30 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
-import shutil
-import unicodedata
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
-from . import balances, costs, effects, sfx_audio
-from .config import Settings, data_path, missing_setting
-from .effects import SFX_EXTENSIONS, SFX_KINDS
+from . import balances, costs
+from .config import Settings, missing_setting
 
-#: The screen's limits for the length of a sound (the API accepts 0.5 to 30 s).
-MIN_SECONDS, MAX_SECONDS = 0.5, 10.0
-DEFAULT_SECONDS = {"whoosh": 0.8, "impact": 1.0, "riser": 3.0}
-#: Starting prompts, in English (the model understands it better), editable on the screen.
-PROMPTS = {
-    "whoosh": "A short, clean whoosh, fast air movement, no music, no voice.",
-    "impact": "A single deep cinematic impact hit with a short tail, no music, no voice.",
-    "riser": "A tension riser that builds up and ends abruptly at its peak, no music, no voice.",
-}
-RETIRED = "_retirés"
+#: The limits of the API for the length of a sound (seconds).
+MIN_SECONDS, MAX_SECONDS = 0.5, 30.0
 SAMPLES = "sons"
-#: A sound longer than this has a badly placed hit (no peak is known for the user's sounds).
-MAX_USER_SFX_SECONDS = effects.MAX_USER_SFX_SECONDS
 MODELS = ("eleven_text_to_sound_v3", "eleven_text_to_sound_v2")
 FREE_TIER = "free"
 FREE_WARNING = "Compte ElevenLabs gratuit : ces sons ne sont pas utilisables commercialement."
-_SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
 def samples_dir(settings: Settings) -> Path:
-    """Where the trials are written (``output/sons``)."""
+    """Where the sounds are written (``output/sons``)."""
     return settings.output_dir / SAMPLES
 
 
-def shared_folder(settings: Settings) -> Path:
-    """The folder shared by every video: the one of the settings (``assembler.sfx.folder``, #150) when there is
-    one, else ``<working folder>/assets/sfx`` (which :func:`effects.sfx_variants` already reads)."""
-    return effects.sfx_folder(settings) or data_path("assets/sfx")
-
-
-def check_request(kind: str, seconds: float, prompt: str) -> None:
-    if kind not in SFX_KINDS:
-        raise ValueError(f"Type de bruitage inconnu : {kind} (whoosh, impact ou riser).")
+def check_request(seconds: float, prompt: str) -> None:
     if not MIN_SECONDS <= seconds <= MAX_SECONDS:
         raise ValueError(f"La durée doit être comprise entre {MIN_SECONDS:g} et {MAX_SECONDS:g} secondes.")
     if not prompt.strip():
@@ -110,9 +83,9 @@ def _call(settings: Settings, prompt: str, seconds: float, model: str) -> tuple[
     return audio, headers
 
 
-def generate_sfx(settings: Settings, prompt: str, duration: float, kind: str, model: str | None = None) -> Path:
+def generate_sfx(settings: Settings, prompt: str, duration: float, model: str | None = None) -> Path:
     """Generate one sound, write it in ``output/sons/`` with its note, and record the cost. Returns the MP3."""
-    check_request(kind, duration, prompt)
+    check_request(duration, prompt)
     if not settings.elevenlabs_api_key:
         raise ValueError(missing_setting("ELEVENLABS_API_KEY"))
     model = model or settings.voice.sfx_model
@@ -126,7 +99,7 @@ def generate_sfx(settings: Settings, prompt: str, duration: float, kind: str, mo
         raise RuntimeError("ElevenLabs n'a renvoyé aucun son : réessayez.")
     folder = samples_dir(settings)
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"sfx_{kind}_{hashlib.sha256(audio).hexdigest()[:8]}.mp3"
+    path = folder / f"sfx_{hashlib.sha256(audio).hexdigest()[:8]}.mp3"
     path.write_bytes(audio)
     try:
         seconds = sfx_audio_seconds(path)
@@ -137,7 +110,6 @@ def generate_sfx(settings: Settings, prompt: str, duration: float, kind: str, mo
     path.with_suffix(".json").write_text(
         json.dumps(
             {
-                "kind": kind,
                 "prompt": prompt.strip(),
                 "model": model,
                 "duration_requested": duration,
@@ -158,109 +130,3 @@ def sfx_audio_seconds(path: Path) -> float:
     from .utils import probe_duration
 
     return probe_duration(path)
-
-
-def sample_path(settings: Settings, name: str) -> Path:
-    """The trial ``name`` of ``output/sons/``: a plain ``.mp3`` name really in that folder, else an error."""
-    folder = samples_dir(settings).resolve()
-    target = (folder / name).resolve()
-    if (
-        "/" in name
-        or "\\" in name
-        or not name.endswith(".mp3")
-        or not target.is_relative_to(folder)
-        or not target.is_file()
-    ):
-        raise FileNotFoundError("Essai introuvable.")
-    return target
-
-
-def read_note(path: Path) -> dict[str, Any]:
-    try:
-        note = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return note if isinstance(note, dict) else {}
-
-
-def slug(prompt: str) -> str:
-    """A short summary of the prompt for a file name: ASCII letters and digits, a few words."""
-    plain = unicodedata.normalize("NFKD", prompt).encode("ascii", "ignore").decode("ascii").lower()
-    words = re.findall(r"[a-z0-9]+", plain)[:4]
-    return "_".join(words) or "son"
-
-
-def keep_sfx(settings: Settings, sample: str, kind: str) -> Path:
-    """Copy a trial into ``<folder>/<kind>/`` as a WAV: silence cut at both ends, levelled like the app's sounds."""
-    if kind not in SFX_KINDS:
-        raise ValueError(f"Type de bruitage inconnu : {kind} (whoosh, impact ou riser).")
-    source = sample_path(settings, sample)
-    note = read_note(source)
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()[:8]
-    name = _SAFE.sub("", f"{kind}_{slug(str(note.get('prompt') or ''))}_{digest}.wav")
-    target = shared_folder(settings) / kind / name
-    sfx_audio.prepare_file(source, target, None, cut_silence=True)
-    kept = {**note, "kind": kind, "kept": datetime.now().isoformat(timespec="seconds")}
-    target.with_suffix(".json").write_text(json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8")
-    return target
-
-
-def remove_sfx(settings: Settings, kind: str, name: str) -> Path:
-    """Move a kept sound (and its note) to ``<folder>/<kind>/_retirés/``. Nothing is ever deleted."""
-    if kind not in SFX_KINDS:
-        raise ValueError(f"Type de bruitage inconnu : {kind} (whoosh, impact ou riser).")
-    folder = (shared_folder(settings) / kind).resolve()
-    source = (folder / name).resolve()
-    if "/" in name or "\\" in name or source.parent != folder or not source.is_file():
-        raise FileNotFoundError("Son introuvable.")
-    retired = folder / RETIRED
-    retired.mkdir(exist_ok=True)
-    target = retired / source.name
-    counter = 2
-    while target.exists():
-        target = retired / f"{source.stem}_{counter}{source.suffix}"
-        counter += 1
-    shutil.move(str(source), target)
-    note = source.with_suffix(".json")
-    if note.is_file():
-        shutil.move(str(note), target.with_suffix(".json"))
-    return target
-
-
-@dataclass(frozen=True)
-class KeptSound:
-    kind: str
-    name: str
-    seconds: float
-    prompt: str
-    tier: str
-    #: Longer than :data:`MAX_USER_SFX_SECONDS`: its hit risks being badly placed.
-    too_long: bool
-
-
-def list_kept(settings: Settings) -> list[KeptSound]:
-    """The sounds of the shared folder, by type then name (``_retirés/`` and the notes are not listed)."""
-    found: list[KeptSound] = []
-    for kind in SFX_KINDS:
-        folder = shared_folder(settings) / kind
-        try:
-            files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SFX_EXTENSIONS)
-        except OSError:
-            continue
-        for path in files:
-            try:
-                seconds = round(sfx_audio_seconds(path), 2)
-            except Exception:
-                seconds = 0.0
-            note = read_note(path)
-            found.append(
-                KeptSound(
-                    kind,
-                    path.name,
-                    seconds,
-                    str(note.get("prompt") or ""),
-                    str(note.get("tier") or ""),
-                    seconds > MAX_USER_SFX_SECONDS,
-                )
-            )
-    return found

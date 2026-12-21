@@ -130,14 +130,14 @@ def test_the_montage_choices_are_saved_before_any_assembly_and_are_the_ones_used
     before = http.get(url)
     assert before.status_code == 200 and before.json()["music"] is None and "music_default" in before.json()
     saved = http.put(
-        url, json={"flash_scenes": [1], "sfx": False, "music": "none", "title": True}
+        url, json={"flash_scenes": [1], "music": "none", "title": True}
     )  # an old client still sends it: ignored
     assert saved.status_code == 200, saved.text
     again = http.get(url).json()
-    assert again["flash_scenes"] == [1] and again["sfx"] is False and again["music"] == "none"
+    assert again["flash_scenes"] == [1] and again["music"] == "none"
     assert "title" not in again
     options = AssemblyOptions.load(run)  # the file the assembly reads
-    assert options.flash_scenes == [1] and options.sfx is False and options.music == "none"
+    assert options.flash_scenes == [1] and options.music == "none"
 
 
 def test_revalidating_the_animation_never_starts_the_assembly(

@@ -42,7 +42,6 @@ def _settings() -> Settings:
     settings.assembler.fps = 10
     settings.assembler.resolution = "216x384"
     settings.assembler.ken_burns = True
-    settings.assembler.sfx.enabled = True
     settings.clips.enabled = False
     return settings
 
@@ -257,7 +256,7 @@ def test_a_scene_with_a_clip_is_rendered_from_the_clip_to_its_exact_frames(tmp_p
 
 @pytest.mark.slow
 @requires_ffmpeg
-def test_the_preview_holds_the_voice_slice_and_the_sounds_of_the_scene(tmp_path: Path) -> None:
+def test_the_preview_holds_the_voice_slice_of_the_scene(tmp_path: Path) -> None:
     settings = _settings()
     run = _run(tmp_path)
     preview = render_preview(settings, run, 2)
@@ -267,23 +266,6 @@ def test_the_preview_holds_the_voice_slice_and_the_sounds_of_the_scene(tmp_path:
     assert _stream_seconds(preview, "v:0") == pytest.approx(expected, abs=0.11)
     assert _stream_seconds(preview, "a:0") == pytest.approx(expected, abs=0.11)
     assert _frames(preview) == frames[2]
-
-
-def test_the_sounds_of_a_scene_are_moved_to_its_own_clock() -> None:
-    from video_pipeline.effects import Effects, Sound
-    from video_pipeline.scene_render import sounds_of_scene
-
-    shipped = next(Path("assets/sfx").rglob("*.wav"), None) or next(Path("assets/sfx").rglob("*.mp3"))
-    effects = Effects(
-        sounds=[
-            Sound("impact", 2.5, 0.0, shipped, 0.0),  # inside [2, 4]
-            Sound("whoosh", 1.9, 0.0, shipped, 0.0),  # starts just before the cut
-            Sound("impact", 9.0, 0.0, shipped, 0.0),  # elsewhere
-        ]
-    )
-    kept = sounds_of_scene(effects, 2.0, 4.0)
-    assert [round(s.start, 3) for s in kept] == [0.5, 0.0]
-    assert kept[1].skip == pytest.approx(0.1)  # the part before the cut is skipped, the peak stays where it was
 
 
 # ------------------------------------------------------------------ captions

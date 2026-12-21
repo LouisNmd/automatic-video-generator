@@ -37,7 +37,7 @@ def _full_run(tmp_path: Path, with_clip: bool = True) -> tuple[Path, Settings]:
         build_ass(timeline.words, settings.captions, settings.assembler.size, {1}),
         encoding="utf-8",
     )
-    AssemblyOptions(flash_scenes=[2], camera_moves={1: "left", 3: "out"}, whoosh_scenes=[1, 3]).save(run)
+    AssemblyOptions(flash_scenes=[2], camera_moves={1: "left", 3: "out"}).save(run)
     return run, settings
 
 
@@ -120,9 +120,7 @@ def test_the_two_assemblies_have_the_same_frames_duration_cuts_and_audio(tmp_pat
 @requires_ffmpeg
 def test_the_equivalence_holds_without_effects_and_without_a_clip(tmp_path: Path) -> None:
     run, settings = _full_run(tmp_path, with_clip=False)
-    settings.assembler.sfx.enabled = False
     settings.assembler.punch_in.enabled = False
-    settings.assembler.impact.enabled = False
     AssemblyOptions().save(run)
     old = _one_pass(settings, run, run / "old.mp4")
     new = assemble_from_segments(settings, run, run / "new.mp4")
