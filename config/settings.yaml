@@ -126,6 +126,7 @@ captions:
   # Source : la compréhension baisse de 12 à 20 puis 28 car./s et les lecteurs sautent des mots (Liao et al. 2021,
   # Szarkowska et al. 2024) ; beaucoup regardent sans le son. 20 est la valeur usuelle du sous-titrage.
   max_cps: 20
+  digits: true                  # « mille neuf cent quarante-cinq » s'affiche 1945 ; la voix et script.json ne changent pas
   emphasis_color: "&H2D5AFF&"   # mot clé de la scène (script.json > emphasis), avant d'être dit : orange vif
   emphasis_scale: 135           # taille du mot clé quand il est dit (%)
 

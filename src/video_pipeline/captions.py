@@ -20,6 +20,7 @@ from loguru import logger
 
 from .config import CaptionsConfig, Settings
 from .effects import key_words
+from .numbers_fr import merge_numbers
 from .timeline import Timeline, WordTiming
 
 # Punctuation that ends a caption group (the next word starts a new group).
@@ -42,13 +43,14 @@ class CaptionsGenerator:
     ) -> Path:
         """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart."""
         emphasized, _warnings = key_words(scenes or [], timeline)
-        opening = opening_of(timeline)
+        shown, sources = displayed(timeline, self.settings.captions)
+        key = set(emphasized.values())
         content = build_ass(
-            timeline.words,
+            shown.words,
             self.settings.captions,
             self.settings.assembler.size,
-            set(emphasized.values()),
-            opening,
+            {n for n, replaced in enumerate(sources) if key.intersection(replaced)},
+            opening_of(shown),
         )
         output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
@@ -57,6 +59,24 @@ class CaptionsGenerator:
         for problem in opening_problems(timeline, self.settings.captions, self.settings.assembler.size):
             logger.warning(f"Sous-titres : {problem}")
         return output_path
+
+
+def displayed(timeline: Timeline, config: CaptionsConfig) -> tuple[Timeline, list[tuple[int, ...]]]:
+    """The timeline as the captions write it, and for each word the positions (in ``timeline.words``) it shows.
+
+    With ``config.digits`` the numbers written in words become one word in digits, never across two scenes.
+    """
+    if not config.digits:
+        return timeline, [(n,) for n in range(len(timeline.words))]
+    scenes = []
+    sources: list[tuple[int, ...]] = []
+    offset = 0
+    for scene in timeline.scenes:
+        merged = merge_numbers(scene.words)
+        sources += [tuple(offset + i for i in word.source_indices) for word in merged]
+        scenes.append(scene.model_copy(update={"words": merged}))
+        offset += len(scene.words)
+    return timeline.model_copy(update={"scenes": scenes}), sources
 
 
 @dataclass(frozen=True)
@@ -138,7 +158,7 @@ def opening_layout(words: list[WordTiming], config: CaptionsConfig, size: tuple[
 
 def opening_problems(timeline: Timeline, config: CaptionsConfig, size: tuple[int, int]) -> list[str]:
     """What is wrong with the first scene's sentence on screen (French, never blocking)."""
-    opening = opening_of(timeline)
+    opening = opening_of(displayed(timeline, config)[0])
     if opening is None:
         return []
     layout = opening_layout(opening.words, config, size)
@@ -197,6 +217,7 @@ def reading_speed(timeline: Timeline, config: CaptionsConfig) -> list[ReadingSpe
     A group is on screen from its first word to the start of the next group (or its last word's end), the
     duration :func:`build_ass` uses. Audio tags and the punctuation that is not displayed do not count.
     """
+    timeline = displayed(timeline, config)[0]  # what is read on screen
     scene_of: dict[int, int] = {}
     words: list[WordTiming] = []
     issues: list[ReadingSpeedIssue] = []
