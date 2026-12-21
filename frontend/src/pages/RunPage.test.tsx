@@ -162,27 +162,6 @@ const scriptPut = () =>
     .map(([, init]) => JSON.parse((init as RequestInit).body as string))
     .at(-1);
 
-test("the texts are edited together: a prompt is sent only when changed", async () => {
-  render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  const image = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
-  expect(image.value).toBe("Generated image prompt.");
-
-  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
-  await waitFor(() => expect(scriptPut()).toBeDefined());
-  expect(scriptPut().scenes[0]).not.toHaveProperty("image_prompt");
-  expect(scriptPut().scenes[0]).not.toHaveProperty("motion_prompt");
-  expect(scriptPut().setting).toBe("");
-
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  const edited = (await screen.findByLabelText(/Prompt de l'image clé/)) as HTMLTextAreaElement;
-  await userEvent.clear(edited);
-  await userEvent.type(edited, "A quiet study.");
-  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
-  await waitFor(() => expect(scriptPut()?.scenes[0].image_prompt).toBe("A quiet study."));
-  expect(scriptPut().scenes[0]).not.toHaveProperty("motion_prompt");
-});
-
 test("the word count leaves out audio tags, and the mood (setting, palette) is saved with the texts", async () => {
   currentDetail = { ...detail, scenes: [{ ...(detail.scenes ?? [])[0], text: "Le roi [sighs] mange [laughs]." }] };
   render(<RunPage id="20261208_roi" />);
@@ -216,40 +195,16 @@ test("the text of one scene can be given back to the original script", async () 
   await waitFor(() => expect(scriptPut()?.scenes[0].text).toBe("Texte d'origine."));
 });
 
-test("the image and the animation of a scene are two blocks: an animation edit sends only the motion", async () => {
+test("the texts editor holds no image nor animation field, and sends no shot nor prompt (#291)", async () => {
   render(<RunPage id="20261208_roi" />);
   await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  expect(await screen.findByText("1. Image de départ")).toBeTruthy();
-  expect(screen.getByText("2. Animation")).toBeTruthy();
-  expect(await screen.findByText(/0,0800 \$\/s, à l'animation/)).toBeTruthy();
-  expect(screen.getAllByText(/Pas de mouvement écrit/).length).toBeGreaterThan(0);
-
-  const motion = screen.getByLabelText(/de l'image de départ à la pose finale/) as HTMLTextAreaElement;
-  await userEvent.type(motion, "The king eats slowly.");
+  await screen.findByRole("button", { name: "Enregistrer les textes" });
+  expect(screen.queryByText("1. Image de départ")).toBeNull();
+  expect(screen.queryByText("2. Animation")).toBeNull();
+  expect(screen.queryByText(/zoom et un son/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
-  await waitFor(() => expect(scriptPut()?.scenes[0].shot?.motion).toBe("The king eats slowly."));
-  expect(scriptPut().scenes[0].shot?.frame).toBe("the king eats");
-  expect(scriptPut().scenes[0]).not.toHaveProperty("image_prompt");
-});
-
-test("rewriting an animation asks first and the proposal only changes the draft until it is saved", async () => {
-  render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  await userEvent.type(await screen.findByLabelText(/Consigne pour Claude/), "plus de foule");
-  await userEvent.click(screen.getAllByRole("button", { name: "Réécrire l'animation avec Claude" })[0]);
-
-  await waitFor(() =>
-    expect(
-      (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some(
-        ([url]) => String(url).endsWith("/scenes/0/motion"),
-      ),
-    ).toBe(true),
-  );
-  const sent = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([url]) =>
-    String(url).endsWith("/scenes/0/motion"),
-  );
-  expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ hint: "plus de foule", confirmed: false });
-  expect(scriptPut()).toBeUndefined();
+  await waitFor(() => expect(scriptPut()).toBeDefined());
+  for (const field of ["shot", "image_prompt", "motion_prompt"]) expect(scriptPut().scenes[0]).not.toHaveProperty(field);
 });
 
 test("the angle asked with the topic is shown, only when there is one", async () => {

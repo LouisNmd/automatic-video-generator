@@ -112,7 +112,17 @@ test("the header gives the estimated duration, the words, the target and the eng
   expect(within(screen.getByLabelText("Scène 1 du script")).getByText("15 mots : trop long")).toBeTruthy();
 });
 
-test("a scene over the limit is marked, and the plan is folded by default", async () => {
+test("the script holds only texts: no shot when the run has the scene board (#291)", async () => {
+  const states = { image: { part: "image", status: "locked" } };
+  current = detail("to_validate");
+  current = { ...current, scenes: (current.scenes ?? []).map((s) => ({ ...s, states })) } as RunDetail;
+  open();
+  const first = await screen.findByLabelText("Scène 1 du script");
+  expect(first.querySelector("details")).toBeNull();
+  expect(first.textContent).not.toContain("Le roi devant un trône");
+});
+
+test("a scene over the limit is marked; a run without the scene board keeps its plan, folded", async () => {
   current = detail("to_validate");
   open();
   const first = await screen.findByLabelText("Scène 1 du script");

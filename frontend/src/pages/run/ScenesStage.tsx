@@ -39,6 +39,8 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         <SceneBoard
           detail={r.detail}
           busy={r.busy}
+          proposal={r.proposal}
+          onRewrite={(scene, hint) => void r.rewriteMotion(scene, hint)}
           models={r.models}
           reload={r.load}
           onError={r.setActionError}

@@ -65,6 +65,7 @@ from ..publishing.marks import mark_published, unmark_published
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, FINAL, TIMELINE, VISUALS_DIR, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
+from ..scene2d_choices import choice_of, resolved_mode
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
 from ..timeline import Timeline
 from ..utils import probe_duration
@@ -80,6 +81,8 @@ from ..validation import (
     validate_stage,
 )
 from ..visuals import history as image_history
+from ..visuals import load_script
+from ..visuals.prompts import common_prompt, keyframe_prompt
 from . import balances_api, editing, engine2d_api, hook_api, stats_api, store
 from . import keys as keystore
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
@@ -638,6 +641,14 @@ class FactcheckFixed(BaseModel):
     plan: Plan
     #: French warnings (e.g. the text changed but not the claims).
     warnings: list[str] = Field(default_factory=list)
+
+
+class ScenePrompt(BaseModel):
+    #: Style, palette, era and place: shared by every image of the video.
+    common: str
+    #: The whole text sent to Gemini for the key frame of the scene.
+    prompt: str
+    note: str | None = None
 
 
 class ScriptSaved(BaseModel):
@@ -1269,6 +1280,24 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             return editing.ScriptCheck(valid=False, error=str(e))
         return editing.check_script(raw, rs_settings(_run(run), _settings()))
+
+    @app.get("/api/runs/{run}/scenes/{index}/prompt", response_model=ScenePrompt)
+    def scene_prompt(run: str, index: int) -> ScenePrompt:
+        """The key frame prompt of a scene as it would be sent now (#293). Free: nothing is called."""
+        run_dir = _run(run)
+        settings = rs_settings(run_dir, _settings())
+        try:
+            script = load_script(editing.read_script(run_dir))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not 0 <= index < len(script.scenes):
+            raise HTTPException(422, f"Scène {index + 1} inconnue")
+        scene = script.scenes[index]
+        note = None
+        if resolved_mode(scene, choice_of(run_dir / VISUALS_DIR, index)) == "2d":
+            note = "Cette scène est dessinée par le moteur 2D : ce prompt n'est pas envoyé, ses calques ont les leurs."
+        style = settings.visuals.style
+        return ScenePrompt(common=common_prompt(style, script), prompt=keyframe_prompt(style, script, scene), note=note)
 
     @app.put("/api/runs/{run}/script", response_model=ScriptSaved)
     def save_script(run: str, patch: editing.ScriptPatch) -> ScriptSaved:

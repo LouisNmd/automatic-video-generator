@@ -18,6 +18,7 @@ export type JobEvent = Schemas["JobEvent"] & Record<string, unknown>;
 export type ScriptPatch = Schemas["ScriptPatch"];
 export type ScriptCheck = Schemas["ScriptCheck"];
 export type ScriptSaved = Schemas["ScriptSaved"];
+export type ScenePrompt = Schemas["ScenePrompt"];
 export type FactcheckFixed = Schemas["FactcheckFixed"];
 export type HookView = Schemas["HookView"];
 export type HookFinalist = Schemas["Finalist"];

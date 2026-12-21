@@ -1,7 +1,6 @@
 import { TextsEditor } from "../../components/Editors";
 import { ScriptReader } from "../../components/ScriptReader";
 import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
-import { modelPrice } from "./shared";
 import type { RunCtx } from "./useRun";
 
 /** « Script »: the reading, or the « Textes » editor in its place (its open state lives in `useRun`). */
@@ -40,10 +39,6 @@ export function ScriptStage({ r }: { r: RunCtx }) {
             emotion: detail.emotion ?? "",
             scenes: r.scenesList,
           }}
-          castIds={(detail.cast ?? []).map((c) => c.id)}
-          clipPrice={r.model ? modelPrice(r.model) : undefined}
-          onRewrite={(scene, hint) => void r.rewriteMotion(scene, hint)}
-          proposal={r.proposal}
           disabled={r.busy}
           beforeSave={r.guardEdit("script")}
           onCancel={() => r.setEditingTexts(false)}

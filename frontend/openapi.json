@@ -5446,6 +5446,35 @@
         "title": "ScenePatch",
         "type": "object"
       },
+      "ScenePrompt": {
+        "properties": {
+          "common": {
+            "title": "Common",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "common",
+          "prompt"
+        ],
+        "title": "ScenePrompt",
+        "type": "object"
+      },
       "SceneStatesResult": {
         "description": "The parts of every scene after a validation or a reopening, and the stages they feed.",
         "properties": {
@@ -10623,6 +10652,55 @@
           }
         },
         "summary": "Preview Scene"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/prompt": {
+      "get": {
+        "description": "The key frame prompt of a scene as it would be sent now (#293). Free: nothing is called.",
+        "operationId": "scene_prompt_api_runs__run__scenes__index__prompt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenePrompt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scene Prompt"
       }
     },
     "/api/runs/{run}/scenes/{index}/validate": {

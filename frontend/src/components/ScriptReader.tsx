@@ -22,7 +22,7 @@ function highlighted(text: string, emphasis: string | null | undefined) {
 
 /**
  * The whole script, readable without a click: the text the voice reads, the story beats, the cast, the claims
- * to be checked and, folded, the shot of each scene. The warnings are the engine's (``script_check``): the
+ * to be checked (the shots are in « Scènes », #291). The warnings are the engine's (``script_check``): the
  * front counts words with the editor's rule and invents no rule of its own.
  */
 export function ScriptReader({
@@ -43,6 +43,9 @@ export function ScriptReader({
   const [kept, setKept] = useState(false); // « Garder ce script »: a display choice, nothing is sent
   const scenes = detail.scenes ?? [];
   const cast = detail.cast ?? [];
+  // A run too old for the scene board has no other place to read its shots: the « Plan » stays here for it (#291).
+  const boardless =
+    !scenes.every((scene) => scene.states) || !(detail.stages ?? []).some((stage) => stage.stage === "cast");
   const names = new Map(cast.map((c) => [c.id, c.name || c.id]));
   const counts = scenes.map((scene) => spokenWords(scene.text).length);
   const total = counts.reduce((sum, n) => sum + n, 0);
@@ -235,7 +238,7 @@ export function ScriptReader({
                 ))}
               </ul>
             ) : null}
-            {scene.shot ? (
+            {boardless && scene.shot ? (
               <details className="shot-plan">
                 <summary className="small">Plan</summary>
                 <dl className="shot">
