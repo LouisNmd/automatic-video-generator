@@ -178,7 +178,7 @@ Le pipeline :
 2. génère l'image clé de chaque scène (`visuals/scene_03.png`) à partir du plan, en envoyant à Gemini les images des personnages présents : ils gardent le même visage et les mêmes vêtements d'un plan à l'autre (jusqu'à 4 personnages) ;
 3. écrit `visuals/contact_sheet.html` : les personnages, chaque image clé avec son texte, son plan et le prompt envoyé.
 
-Le style de dessin (`visuals.style`) et le reste du prompt (palette, époque, « pas de texte à l'image ») sont ajoutés par le code : Claude n'écrit que ce qui change d'un plan à l'autre, et toutes les vidéos d'une page gardent le même style.
+Le style de dessin (`visuals.style`) et le reste du prompt (palette, époque, « pas de texte à l'image ») sont ajoutés par le code : Claude n'écrit que ce qui change d'un plan à l'autre, et toutes les vidéos d'une page gardent le même style. Un prompt écrit à la main pour une scène ne remplace que ce qui est propre à cette image : le style commun, la palette, l'époque et le lieu sont toujours envoyés (#293). La fiche de scène montre le style commun, la description de l'image et le prompt complet envoyé à Gemini, avec « Copier ».
 
 Ouvrez la planche contact (`open output/…/visuals/contact_sheet.html` sur Mac). Pour changer une image :
 

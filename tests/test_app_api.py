@@ -16,6 +16,8 @@ from keyring.errors import PasswordDeleteError
 from video_pipeline import run_state as rs
 from video_pipeline.app import jobs, keys, store, updates
 from video_pipeline.app.server import TOKEN_HEADER, AppContext, create_app
+from video_pipeline.visuals import load_script
+from video_pipeline.visuals.prompts import common_prompt, keyframe_prompt
 
 
 class MemoryKeyring(KeyringBackend):
@@ -331,3 +333,20 @@ def test_costs_page_totals_by_month_service_run_and_csv(client: tuple[TestClient
     rows = csv.text.lstrip("﻿").splitlines()
     assert rows[0].startswith("date;run;étape") and len(rows) == 2
     assert ";0,4;" in rows[1] and "seconds=5" in rows[1] and "task-1" in rows[1]
+
+
+def test_the_prompt_of_a_scene_is_the_one_the_engine_sends(client: tuple[TestClient, AppContext, Path]) -> None:
+    http, _, tmp_path = client
+    workdir = tmp_path / "work"
+    run = make_run(workdir / "output", "20261201_100000_roi")
+    example = Path(__file__).parent.parent / "examples" / "script_example.json"
+    (run / rs.SCRIPT).write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    assert http.put("/api/app/workdir", json={"path": str(workdir)}).status_code == 200
+
+    answer = http.get(f"/api/runs/{run.name}/scenes/0/prompt").json()
+
+    script = load_script(json.loads(example.read_text(encoding="utf-8")))
+    style = rs.settings_of_run(run, store.load_settings_for_app()).visuals.style
+    assert answer["prompt"] == keyframe_prompt(style, script, script.scenes[0])
+    assert answer["common"] == common_prompt(style, script)
+    assert http.get(f"/api/runs/{run.name}/scenes/99/prompt").status_code == 422

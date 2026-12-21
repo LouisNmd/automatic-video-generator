@@ -19,6 +19,7 @@ import { ImageDrop } from "./Editors";
 import { ImageVersions } from "./ImageVersions";
 import { ImageLoading } from "./Loading";
 import { PreviewPlayer } from "./PreviewPlayer";
+import { ImagePlan } from "./ScenePlan";
 import { Engine2DPanel } from "./Engine2DPanel";
 
 export const PARTS = ["image", "animation", "montage"] as const;
@@ -1113,6 +1114,8 @@ function ScenePanel({
           {part(
             "image",
             "Image",
+            <>
+            <ImagePlan base={base} scene={scene} busy={busy} version={version} onSave={patchScript} />
             <ImageDrop
               url={`${base}/images/scene/${i}`}
               disabled={busy}
@@ -1154,9 +1157,9 @@ function ScenePanel({
                 onError={onError}
               />
               <details>
-                <summary className="small">Prompt de l'image</summary>
+                <summary className="small">Prompt complet de l'image</summary>
                 <label className="small">
-                  Prompt de l'image{" "}
+                  Prompt complet de l'image{" "}
                   <textarea
                     rows={3}
                     value={imagePrompt || scene.image_prompt_default || ""}
@@ -1176,7 +1179,8 @@ function ScenePanel({
                   </button>
                 </div>
               </details>
-            </ImageDrop>,
+            </ImageDrop>
+            </>,
           )}
 
           {part(

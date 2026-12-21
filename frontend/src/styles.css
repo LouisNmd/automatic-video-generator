@@ -511,3 +511,5 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .more-actions { display: inline-block; }
 .more-actions > summary { cursor: pointer; padding: 0.25rem 0.5rem; }
 .more-actions[open] > .actions { margin-top: 0.4rem; }
+.image-plan textarea { display: block; width: 100%; }
+.prompt-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; margin: 0.25rem 0; }

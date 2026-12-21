@@ -67,23 +67,38 @@ def _references(cast: list[Character]) -> str:
 
 
 def keyframe_prompt(style: str, script: Script, scene: Scene) -> str:
-    """Prompt of the key frame of one scene: the text written by the user, else the generated one.
+    """Prompt of the key frame of one scene: with the text written by the user, else the generated one.
 
-    The cast images are sent as references, in ``scene_cast`` order, whatever the text: a replacement
-    keeps the references, the style rule and the real-people rule, so the characters stay the same.
+    The text written for a scene replaces only what is specific to it (frame, light, camera). The common part
+    (style, palette, era and place) is always sent (#293), then the references, the style and real-people rules.
+    A common part the text already holds word for word (it was written from the whole generated prompt) is not
+    sent twice. A scene without a text of its own keeps the same prompt, byte for byte: nothing is drawn again.
     """
     text = (scene.image_prompt or "").strip()
     if not text:
         return generated_keyframe_prompt(style, script, scene)
     cast = scene_cast(script, scene)
+    common = [part for part in _common(style, script) if part and part not in text]
     parts = [
+        *common,
         text,
         _references(cast),
         "Keep the drawing style, line work and palette of the reference images." if cast else "",
         _real_people(cast),
-        NO_TEXT,
+        "" if "Vertical 9:16" in text else "Vertical 9:16 cinematic frame.",
+        "" if NO_TEXT in text else NO_TEXT,
     ]
     return " ".join(p for p in parts if p)
+
+
+def _common(style: str, script: Script) -> list[str]:
+    """What every image of the video shares."""
+    return [style, _palette(script), f"Era and place: {script.setting}."]
+
+
+def common_prompt(style: str, script: Script) -> str:
+    """The common part of every key frame prompt, as the app shows it (#293)."""
+    return " ".join(part for part in _common(style, script) if part)
 
 
 def generated_keyframe_prompt(style: str, script: Script, scene: Scene) -> str:

@@ -43,6 +43,7 @@ function fake(paid = false) {
     if (path === "/api/clips/models") return new Response("[]");
     if (path === "/api/costs") return new Response(JSON.stringify({ month_usd: 3.2 }));
     if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], whoosh_scenes: null, whoosh_auto: [], camera_moves: null, camera_effective: [], impact_off_scenes: null, warnings: [], sfx_default: true, music_default: "none", scenes: 2 }));
+    if (path.endsWith("/prompt")) return new Response(JSON.stringify({ common: "STYLE COMMUN.", prompt: "STYLE COMMUN. Film frame: un roi.", note: null }));
     if (path.endsWith("/layers/summary")) return new Response(JSON.stringify(layersSummary));
     if (path.endsWith("/layers/draw") && method === "POST") {
       if (!body.confirmed) return new Response(JSON.stringify({ detail: "payant", plan: { usd_low: 0.4, usd_high: 0.8, items: [{ step: "layers", label: "9 dessins en calques", count: 9, usd_low: 0.4, usd_high: 0.8 }], notes: ["Scène 4 : image déjà validée, elle sera à revalider."], warnings: [], paid: true } }), { status: 409 });
@@ -319,13 +320,26 @@ describe("Bande de vignettes (#233)", () => {
     current = three();
     fake();
     show();
-    await userEvent.click(await screen.findByText("Prompt de l'image", { selector: "summary" }));
-    const box = screen.getByRole("textbox", { name: /Prompt de l'image/ });
+    await userEvent.click(await screen.findByText("Prompt complet de l'image", { selector: "summary" }));
+    const box = screen.getByRole("textbox", { name: /Prompt complet de l'image/ });
     await userEvent.type(box, "un chat");
     await userEvent.click(screen.getByRole("button", { name: /^Scène 1 : / }));
     await userEvent.click(screen.getByRole("button", { name: /^Scène 2 : / }));
-    await userEvent.click(screen.getByText("Prompt de l'image", { selector: "summary" }));
-    expect((screen.getByRole("textbox", { name: /Prompt de l'image/ }) as HTMLTextAreaElement).value).toContain("un chat");
+    await userEvent.click(screen.getByText("Prompt complet de l'image", { selector: "summary" }));
+    expect((screen.getByRole("textbox", { name: /Prompt complet de l'image/ }) as HTMLTextAreaElement).value).toContain("un chat");
+  });
+
+  it("shows the common style, the description of the image and the prompt sent, with a copy button (#293)", async () => {
+    current = three();
+    fake();
+    show();
+    expect(await screen.findByText("Style commun (toutes les images)")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Modifier dans les réglages" }).getAttribute("href")).toBe("#/reglages");
+    expect(screen.getByRole("textbox", { name: "Description de l'image de la scène 2" })).toBeTruthy();
+    const sent = screen.getByRole("region", { name: "Prompt envoyé à Gemini pour la scène 2" });
+    expect(await within(sent).findByText("STYLE COMMUN. Film frame: un roi.")).toBeTruthy();
+    await userEvent.click(within(sent).getByRole("button", { name: "Copier" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/clipboard")?.body).toEqual({ text: "STYLE COMMUN. Film frame: un roi." }));
   });
 
   it("says « Enregistré » after a keyword is saved", async () => {
