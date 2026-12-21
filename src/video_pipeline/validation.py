@@ -22,6 +22,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from . import run_state as rs
+from .ambience import used
 from .clips import ClipsIndex
 from .config import Settings
 from .effects import AssemblyOptions
@@ -309,14 +310,23 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
         {**options.model_dump(exclude=_automatic_choices(options)), **_LEGACY_SOUND_CHOICES, "title": legacy_title},
         # The music folder is left out: only the file it gives (music_file) changes the edit.
-        settings.assembler.model_dump(exclude={"music_folder", "from_segments"}) | _LEGACY_SOUND_SETTINGS,
+        # The background sounds (#276) count only when one is used, below: their settings alone change nothing.
+        settings.assembler.model_dump(exclude={"music_folder", "from_segments", "ambience"}) | _LEGACY_SOUND_SETTINGS,
         settings.captions.model_dump(exclude={"warn_reading"}),
         _LEGACY_SOUND_FILES,
         music_file,
     ]
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
+    sounds = used(run_dir)
+    if sounds:
+        cfg = settings.assembler.ambience
+        parts.append(["ambience", cfg.ambience_volume, cfg.ambience_fade, _sound_hashes(sounds)])
     return _digest(*parts)
+
+
+def _sound_hashes(sounds: dict[int, tuple[Path, Any]]) -> list[tuple[int, str]]:
+    return [(scene, entry.sha256) for scene, (_path, entry) in sorted(sounds.items())]
 
 
 def _legacy_title(run_dir: Path) -> bool:

@@ -29,7 +29,7 @@ from typing import Any
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import events
+from . import ambience, events
 from . import run_state as rs
 from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
@@ -343,7 +343,14 @@ def assemble_from_segments(
     total = sum(scene.duration for scene in inputs.timeline.scenes)
     temp = output.with_name(output.stem + ".new.mp4")
     cmd = assembler.build_mux_command(
-        captioned, run_dir / rs.VOICE, temp, total, music_path, music_start, music_gain_db
+        captioned,
+        run_dir / rs.VOICE,
+        temp,
+        total,
+        music_path,
+        music_start,
+        music_gain_db,
+        ambience.backgrounds(run_dir, inputs.timeline),
     )
     logger.info("Assemblage à partir des scènes rendues")
     result = subprocess.run(cmd, capture_output=True, text=True)
@@ -417,11 +424,18 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     length = segment.frames / inputs.fps
     cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(segment.path), "-ss", f"{start:.6f}", "-t", f"{length:.6f}"]
     cmd += ["-i", str(voice)]
+    filters = [f"[1:a]volume={cfg.voice_volume}[aout]"]
+    background = ambience.background_of(run_dir, inputs.timeline, index)
+    if background is not None:  # the background sound of the scene (#276), mixed as in the final video
+        cmd += ["-i", str(background.path)]
+        filters = Assembler(settings)._audio_filters(
+            length, False, 0.0, voice_input=1, music_input=2, backgrounds=[background], ambience_input=2
+        )
     target = run_dir / SEGMENTS_DIR / f"preview_{index:02d}.mp4"
     new = target.with_name(target.stem + ".new.mp4")
     cmd += [
         "-filter_complex",
-        f"[1:a]volume={cfg.voice_volume}[aout]",
+        ";".join(filters),
         "-map",
         "0:v",
         "-map",

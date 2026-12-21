@@ -83,7 +83,7 @@ from ..validation import (
 from ..visuals import history as image_history
 from ..visuals import load_script
 from ..visuals.prompts import common_prompt, keyframe_prompt
-from . import balances_api, editing, engine2d_api, hook_api, stats_api, store
+from . import ambience_api, balances_api, editing, engine2d_api, hook_api, stats_api, store
 from . import keys as keystore
 from .clipboard import copy_to_clipboard
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
@@ -1187,6 +1187,9 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     engine2d_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
     hook_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
+    ambience_api.register(
+        app, _run, _editable, _settings, _start, _needs_confirmation, lambda: keystore.get_key("ELEVENLABS_API_KEY")
+    )
 
     @app.post("/api/runs/{run}/script/check", response_model=editing.ScriptCheck)
     def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:

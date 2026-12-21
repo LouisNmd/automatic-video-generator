@@ -102,6 +102,15 @@ def trigger_problem(text: str, trigger: str) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class Background:
+    """The background sound of one scene (#276): where it starts in the video and how long it is heard."""
+
+    path: Path
+    start: float
+    length: float
+
+
 @dataclass
 class SceneEffects:
     """What one scene gets: whether it opens with a flash, and its camera move."""

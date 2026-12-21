@@ -10,11 +10,12 @@ from typing import Any
 
 from loguru import logger
 
-from . import costs, events
+from . import ambience, costs, events
+from . import run_state as rs
 from .config import Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
-from .planning import plan_layers
+from .planning import plan_ambience, plan_layers
 from .utils import setup_logging
 from .validation import UNTIL_STAGES, VALIDATABLE
 
@@ -24,7 +25,7 @@ MODEL_HELP = (
     "Un clip déjà fait avec un autre modèle est gardé"
 )
 
-RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview", "layers")
+RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview", "layers", "ambience")
 
 UNTIL_HELP = (
     "S'arrêter après cette étape (" + ", ".join(UNTIL_STAGES) + ") : rien n'est calculé ni payé au-delà. "
@@ -128,6 +129,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     prev.add_argument("scene", type=int, help="Scène à prévisualiser (à partir de 0)")
+
+    amb = sub.add_parser("ambience", help="Bruitage d'une scène (traduit puis généré par ElevenLabs, payant)")
+    amb.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    amb.add_argument("-s", "--scene", type=int, help="La scène (à partir de 0)")
+    amb.add_argument("--text", help="Description du son, en français (sinon celle déjà saisie)")
+    amb.add_argument("--regenerate", action="store_true", help="Refaire un nouveau tirage (payant)")
+    amb.add_argument("--missing", action="store_true", help="Toutes les scènes décrites mais sans son")
+    amb.add_argument("--plan", action="store_true", help="Afficher le coût sans rien appeler")
 
     lay = sub.add_parser(
         "layers",
@@ -372,6 +381,8 @@ def run_command(
         return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
     if args.command == "preview":
         return pipeline.preview(args.run_dir, args.scene)
+    if args.command == "ambience":
+        return _ambience(settings, args)
     if args.command == "layers":
         if args.report or args.recheck or args.keep:
             return _layers_free(settings, args)
@@ -391,6 +402,28 @@ def run_command(
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")
+
+
+def _ambience(settings: Settings, args: argparse.Namespace) -> Any:
+    """``video-gen ambience``: one scene (``--scene``) or every described scene without sound (``--missing``)."""
+    run_dir = args.run_dir.resolve()
+    settings = rs.settings_of_run(run_dir, settings)
+    if not args.missing and args.scene is None:
+        raise ValueError("Indiquez la scène (--scene N) ou --missing")
+    if args.plan:
+        scenes = ambience.missing_scenes(run_dir) if args.missing else [args.scene]
+        tasks = [
+            ambience.task_for(run_dir, settings, i, None if args.missing else args.text, args.regenerate)
+            for i in scenes
+        ]
+        plan = plan_ambience(settings, tasks)
+        logger.info(f"Bruitage : estimation {plan.usd_high:.4f} $.")
+        return plan.model_dump(mode="json")
+    if args.missing:
+        ambience.generate_missing(settings, run_dir)
+    else:
+        ambience.generate(settings, run_dir, args.scene, args.text, force=args.regenerate)
+    return run_dir
 
 
 def _layers_free(settings: Settings, args: argparse.Namespace) -> Path:

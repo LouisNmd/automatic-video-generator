@@ -558,6 +558,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/ambience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ambience */
+        get: operations["get_ambience_api_runs__run__ambience_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/ambience/generate-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Missing */
+        post: operations["generate_missing_api_runs__run__ambience_generate_missing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/assembly": {
         parameters: {
             query?: never;
@@ -1154,6 +1188,42 @@ export interface paths {
          * @description Show the video (or the cover) in the Finder (``open -R``), to drag it into the upload page.
          */
         post: operations["reveal_file_api_runs__run__reveal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/ambience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Ambience */
+        put: operations["set_ambience_api_runs__run__scenes__index__ambience_put"];
+        /** Generate */
+        post: operations["generate_api_runs__run__scenes__index__ambience_post"];
+        /** Delete Ambience */
+        delete: operations["delete_ambience_api_runs__run__scenes__index__ambience_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/ambience/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regenerate */
+        post: operations["regenerate_api_runs__run__scenes__index__ambience_regenerate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1851,6 +1921,39 @@ export interface components {
             public_owner_id: string;
             /** Voice Id */
             voice_id: string;
+        };
+        /** AmbienceChange */
+        AmbienceChange: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** AmbienceRequest */
+        AmbienceRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Text */
+            text?: string | null;
+        };
+        /** AmbienceView */
+        AmbienceView: {
+            /** Available */
+            available: boolean;
+            /** Missing */
+            missing?: number[];
+            /**
+             * Missing Usd
+             * @default 0
+             */
+            missing_usd: number;
+            /** Reason */
+            reason?: string | null;
+            /** Scenes */
+            scenes?: components["schemas"]["SceneAmbience"][];
         };
         /** AppInfo */
         AppInfo: {
@@ -4097,6 +4200,49 @@ export interface components {
              */
             topic: string;
         };
+        /** SceneAmbience */
+        SceneAmbience: {
+            audio?: components["schemas"]["Media"] | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * English
+             * @default
+             */
+            english: string;
+            /** Estimate Usd */
+            estimate_usd: number;
+            /** Scene */
+            scene: number;
+            /** Seconds */
+            seconds: number;
+            /**
+             * Spent Usd
+             * @default 0
+             */
+            spent_usd: number;
+            /**
+             * State
+             * @default none
+             * @enum {string}
+             */
+            state: "none" | "ready" | "short" | "removed";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Translated
+             * @default true
+             */
+            translated: boolean;
+            /** Warnings */
+            warnings?: string[];
+        };
         /**
          * SceneClipChoice
          * @description The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default.
@@ -5822,6 +5968,72 @@ export interface operations {
             };
         };
     };
+    get_ambience_api_runs__run__ambience_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_missing_api_runs__run__ambience_generate_missing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_assembly_api_runs__run__assembly_get: {
         parameters: {
             query?: never;
@@ -6925,6 +7137,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_ambience_api_runs__run__scenes__index__ambience_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_api_runs__run__scenes__index__ambience_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ambience_api_runs__run__scenes__index__ambience_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_api_runs__run__scenes__index__ambience_regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

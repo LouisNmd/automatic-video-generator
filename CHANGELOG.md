@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Un bruitage par scène (#276)
+
+- Dans « Montage », chaque scène a un champ « Bruitage de la scène » : décrivez le son en français (« mouettes, vagues contre la coque »), il est traduit par Claude Haiku puis généré par ElevenLabs sur la durée de la scène, après confirmation du coût (≈ 0,01 $). Il est mixé sous la voix et baisse quand elle parle, dans l'aperçu de la scène et dans la vidéo finale. Aucune coupe ne bouge.
+- Écouter, « Utiliser dans la vidéo », « Retirer » (le fichier est gardé), nouveau tirage, et « Générer les bruitages manquants ». Le même texte à la même durée n'est jamais payé deux fois. Commande : `video-gen ambience <run> --scene N --text "…"` (scènes à partir de 0).
+- La légende annonce « Bruitages générés par IA » quand la vidéo en contient. L'aperçu du rythme ne les joue pas.
+- À vérifier au premier essai réel : qualité des sons de 3 à 5 s, traduction, volume (`assembler.ambience.ambience_volume`) et prix de 0,12 $ la minute.
+
 ### Bruitages automatiques supprimés (#285)
 
 - Plus de whoosh aux coupes, d'impact ni de poussée de caméra sur le mot clé, de bruitage d'ouverture ni de montée avant le retournement. La piste audio est la voix et la musique. Le flash blanc, le cadrage à la coupe, les mouvements de caméra et le mot clé en couleur restent.
