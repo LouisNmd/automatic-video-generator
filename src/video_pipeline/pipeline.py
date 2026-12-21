@@ -234,7 +234,7 @@ class Pipeline:
             return self._assemble(run_dir, accept_factcheck)
 
     def preview(self, run_dir: Path, scene: int) -> Path:
-        """Render scene ``scene`` (from 0) alone, with its voice and sounds, to ``segments/preview_NN.mp4`` (free)."""
+        """Render scene ``scene`` (from 0) alone, with its voice, to ``segments/preview_NN.mp4`` (free)."""
         from .scene_render import render_preview
 
         run_dir = run_dir.resolve()
@@ -308,9 +308,7 @@ class Pipeline:
             music_gain, gain_warning = music_gain_for(music.path)
             if gain_warning:
                 logger.warning(f"Musique : {gain_warning}")
-        edit = build_effects(
-            self.settings, timeline, self._raw_scenes(run_dir), options, self._essential_scenes(run_dir)
-        )
+        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), options)
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
         from .scene_render import undrawn_2d_warning

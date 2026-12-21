@@ -1,6 +1,6 @@
 """The experiment log (ticket #105): which variant each video was, and a careful comparison of the results.
 
-Several editing rules are hypotheses without a study (title on screen, varied scene lengths, micro-pauses, whooshes
+Several editing rules are hypotheses without a study (title on screen, varied scene lengths, micro-pauses
 only at the beats, the aimed emotion). Only our own videos can confirm or drop them. Each run records its variants
 from what it already contains (no typing); the results page groups the videos by variant.
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .. import run_state as rs
 from ..config import Settings
-from ..effects import AssemblyOptions, sfx_enabled
+from ..effects import AssemblyOptions
 from ..music import resolve_music
 from .engaged import stayed_estimate
 from .models import RunStats
@@ -35,7 +35,6 @@ LABELS: dict[str, str] = {
     "emotion": "Émotion visée",
     "music": "Musique",
     "flashes": "Flashs",
-    "transitions": "Whooshs de transition",
     "title": "Titre à l'écran (option retirée : anciennes vidéos)",
     "pacing": "Rythme des scènes",
     "beat_pauses": "Micro-pauses de voix",
@@ -56,12 +55,6 @@ VALUE_LABELS: dict[str, dict[str, str]] = {
     "emotion": {"awe": "émerveillement", "surprise": "surprise", "tension": "tension", "none": "non choisie"},
     "music": {"yes": "avec musique", "no": "sans musique"},
     "flashes": {"yes": "avec flashs", "no": "sans flash"},
-    "transitions": {
-        "all": "à chaque scène",
-        "beats": "aux frontières du récit",
-        "chosen": "coupes choisies",
-        "none": "sans bruitages",
-    },
     "title": {"yes": "avec titre", "no": "sans titre"},
     "pacing": {"regular": "régulier", "varied": "varié"},
     "beat_pauses": {"yes": "avec pauses", "no": "sans pause"},
@@ -167,12 +160,6 @@ def variants_of(run_dir: Path, settings: Settings) -> dict[str, str]:
     found["emotion"] = str(script.get("emotion") or "none")
     found["music"] = "yes" if resolve_music(effective, options.music).path is not None else "no"
     found["flashes"] = "yes" if options.flash_scenes else "no"
-    if not sfx_enabled(effective, options):
-        found["transitions"] = "none"
-    elif options.whoosh_scenes is not None:
-        found["transitions"] = "chosen"
-    else:
-        found["transitions"] = effective.assembler.sfx.whoosh_on
     found["pacing"] = effective.project.pacing
     found["beat_pauses"] = "yes" if effective.voice.beat_pauses else "no"
     return found

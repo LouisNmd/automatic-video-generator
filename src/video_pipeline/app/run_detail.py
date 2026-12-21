@@ -145,7 +145,7 @@ class SceneView(BaseModel):
     #: The animation model and the seconds chosen for this scene; None = the default (#161).
     clip_model_choice: str | None = None
     clip_duration_choice: int | None = None
-    #: The preview of the scene alone (video + voice + sounds, no music), when one was made (#162).
+    #: The preview of the scene alone (video + voice, no music), when one was made (#162).
     preview: Media | None = None
     #: Whether the « Animation » block (paid AI clip) concerns this scene: only in the « Clip IA » mode of the 2D
     #: panel, or when a clip of the selection exists (it wins over the drawing), or for a script made before the 2D
@@ -696,17 +696,8 @@ def _quality(
     if timeline.get("scenes"):
         options = AssemblyOptions.load(run_dir)
         music_warning = resolve_music(settings, options.music).warning
-        essential = {
-            i
-            for item in raw.get("essentials") or []
-            if isinstance(item, dict)
-            for i in item.get("scenes") or []
-            if isinstance(i, int)
-        }
         scenes = [s for s in raw.get("scenes") or [] if isinstance(s, dict)]
-        effect_warnings = build_effects(
-            settings, Timeline.model_validate(timeline), scenes, options, essential
-        ).warnings
+        effect_warnings = build_effects(settings, Timeline.model_validate(timeline), scenes, options).warnings
     hook = detail.scenes[0].clip.warning if detail.scenes else None
     try:
         voice_timeline = Timeline.model_validate(timeline) if timeline.get("scenes") else None

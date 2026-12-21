@@ -83,20 +83,6 @@
             "title": "Flash Scenes",
             "type": "array"
           },
-          "impact_off_scenes": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Impact Off Scenes"
-          },
           "music": {
             "anyOf": [
               {
@@ -107,42 +93,6 @@
               }
             ],
             "title": "Music"
-          },
-          "opening_sound": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Opening Sound"
-          },
-          "sfx": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sfx"
-          },
-          "whoosh_scenes": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Whoosh Scenes"
           }
         },
         "title": "AssemblyChoice",
@@ -181,20 +131,6 @@
             "title": "Flash Scenes",
             "type": "array"
           },
-          "impact_off_scenes": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Impact Off Scenes"
-          },
           "music": {
             "anyOf": [
               {
@@ -211,31 +147,10 @@
             "title": "Music Default",
             "type": "string"
           },
-          "opening_sound": {
-            "default": true,
-            "title": "Opening Sound",
-            "type": "boolean"
-          },
           "scenes": {
             "default": 0,
             "title": "Scenes",
             "type": "integer"
-          },
-          "sfx": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sfx"
-          },
-          "sfx_default": {
-            "default": true,
-            "title": "Sfx Default",
-            "type": "boolean"
           },
           "turn_scene": {
             "anyOf": [
@@ -255,28 +170,6 @@
             },
             "title": "Warnings",
             "type": "array"
-          },
-          "whoosh_auto": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Whoosh Auto",
-            "type": "array"
-          },
-          "whoosh_scenes": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Whoosh Scenes"
           }
         },
         "title": "AssemblyView",
@@ -2060,13 +1953,9 @@
         "properties": {
           "music": {
             "$ref": "#/components/schemas/FolderStateView"
-          },
-          "sfx": {
-            "$ref": "#/components/schemas/FolderStateView"
           }
         },
         "required": [
-          "sfx",
           "music"
         ],
         "title": "FoldersView",
@@ -6096,193 +5985,6 @@
         "title": "SettingsState",
         "type": "object"
       },
-      "SfxGenerate": {
-        "properties": {
-          "confirmed": {
-            "default": false,
-            "title": "Confirmed",
-            "type": "boolean"
-          },
-          "duration": {
-            "maximum": 10.0,
-            "minimum": 0.5,
-            "title": "Duration",
-            "type": "number"
-          },
-          "kind": {
-            "enum": [
-              "whoosh",
-              "impact",
-              "riser"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "prompt": {
-            "title": "Prompt",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "prompt",
-          "duration"
-        ],
-        "title": "SfxGenerate",
-        "type": "object"
-      },
-      "SfxKeep": {
-        "properties": {
-          "kind": {
-            "enum": [
-              "whoosh",
-              "impact",
-              "riser"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "sample": {
-            "title": "Sample",
-            "type": "string"
-          }
-        },
-        "required": [
-          "sample",
-          "kind"
-        ],
-        "title": "SfxKeep",
-        "type": "object"
-      },
-      "SfxLibrary": {
-        "description": "The sounds of the shared folder, and what the page needs to generate more.",
-        "properties": {
-          "default_seconds": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Default Seconds",
-            "type": "object"
-          },
-          "folder": {
-            "title": "Folder",
-            "type": "string"
-          },
-          "max_seconds": {
-            "title": "Max Seconds",
-            "type": "number"
-          },
-          "min_seconds": {
-            "title": "Min Seconds",
-            "type": "number"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "prompts": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Prompts",
-            "type": "object"
-          },
-          "sounds": {
-            "items": {
-              "$ref": "#/components/schemas/SfxSoundView"
-            },
-            "title": "Sounds",
-            "type": "array"
-          },
-          "tier": {
-            "default": "",
-            "title": "Tier",
-            "type": "string"
-          },
-          "warning": {
-            "default": "",
-            "title": "Warning",
-            "type": "string"
-          }
-        },
-        "required": [
-          "folder",
-          "sounds",
-          "prompts",
-          "default_seconds",
-          "min_seconds",
-          "max_seconds",
-          "model"
-        ],
-        "title": "SfxLibrary",
-        "type": "object"
-      },
-      "SfxRemove": {
-        "properties": {
-          "kind": {
-            "enum": [
-              "whoosh",
-              "impact",
-              "riser"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "name"
-        ],
-        "title": "SfxRemove",
-        "type": "object"
-      },
-      "SfxSoundView": {
-        "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "listen_url": {
-            "title": "Listen Url",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "prompt": {
-            "default": "",
-            "title": "Prompt",
-            "type": "string"
-          },
-          "seconds": {
-            "title": "Seconds",
-            "type": "number"
-          },
-          "tier": {
-            "default": "",
-            "title": "Tier",
-            "type": "string"
-          },
-          "too_long": {
-            "default": false,
-            "title": "Too Long",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kind",
-          "name",
-          "seconds",
-          "listen_url"
-        ],
-        "title": "SfxSoundView",
-        "type": "object"
-      },
       "Shot": {
         "description": "What the viewer sees during one scene: the first frame, then what happens while the scene lasts.\n\nThe key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts\nwritten before the split have one ``action`` (a still): it is read as ``frame``, with no motion.",
         "properties": {
@@ -7580,7 +7282,7 @@
     },
     "/api/clipboard": {
       "post": {
-        "description": "Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).\n\n``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.\nOutside macOS (CI, ``--browser``) the copy is left to the browser.",
+        "description": "Copy a text with ``pbcopy`` (``clipboard.copy_to_clipboard``: UTF-8, checked, never logged).\n\n``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.\nOutside macOS (CI, ``--browser``) the copy is left to the browser.",
         "operationId": "clipboard_api_clipboard_post",
         "requestBody": {
           "content": {
@@ -8655,7 +8357,7 @@
         "summary": "Get Assembly"
       },
       "put": {
-        "description": "Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
+        "description": "Store the choices of the edit (flash scenes, music, camera). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
         "operationId": "set_assembly_api_runs__run__assembly_put",
         "parameters": [
           {
@@ -10607,7 +10309,7 @@
     },
     "/api/runs/{run}/scenes/{index}/preview": {
       "post": {
-        "description": "Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.\n\nA task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.",
+        "description": "Render one scene alone (image or clip, camera, effects and voice; no music). Free.\n\nA task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.",
         "operationId": "preview_scene_api_runs__run__scenes__index__preview_post",
         "parameters": [
           {
@@ -11481,221 +11183,6 @@
           }
         },
         "summary": "Use Voice"
-      }
-    },
-    "/api/sfx": {
-      "get": {
-        "operationId": "sfx_library_api_sfx_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SfxLibrary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Sfx Library"
-      }
-    },
-    "/api/sfx/generate": {
-      "post": {
-        "operationId": "sfx_generate_api_sfx_generate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SfxGenerate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sfx Generate"
-      }
-    },
-    "/api/sfx/keep": {
-      "post": {
-        "operationId": "sfx_keep_api_sfx_keep_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SfxKeep"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SfxLibrary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sfx Keep"
-      }
-    },
-    "/api/sfx/kept/{kind}/{name}": {
-      "get": {
-        "operationId": "sfx_kept_api_sfx_kept__kind___name__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "kind",
-            "required": true,
-            "schema": {
-              "title": "Kind",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sfx Kept"
-      }
-    },
-    "/api/sfx/remove": {
-      "post": {
-        "operationId": "sfx_remove_api_sfx_remove_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SfxRemove"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SfxLibrary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sfx Remove"
-      }
-    },
-    "/api/sfx/samples/{name}": {
-      "get": {
-        "operationId": "sfx_sample_api_sfx_samples__name__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sfx Sample"
       }
     },
     "/api/stats/connections": {

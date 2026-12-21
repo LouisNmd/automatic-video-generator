@@ -345,17 +345,8 @@ def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_whil
     from video_pipeline.effects import AssemblyOptions
     from video_pipeline.validation import _automatic_choices
 
-    automatic = AssemblyOptions()
-    assert _automatic_choices(automatic) == {"whoosh_scenes", "camera_moves", "impact_off_scenes"} | (
-        {"opening_sound"} if automatic.opening_sound else set()
-    )
-    chosen = AssemblyOptions(whoosh_scenes={1}, camera_moves={0: "in"}, impact_off_scenes={2})
-    chosen.opening_sound = not automatic.opening_sound
-    left_out = _automatic_choices(chosen) or set()
-    assert not ({"whoosh_scenes", "camera_moves", "impact_off_scenes"} & left_out)
-    assert _automatic_choices(AssemblyOptions(whoosh_scenes={1})) >= {"camera_moves", "impact_off_scenes"}  # type: ignore[operator]
-    assert "whoosh_scenes" not in (_automatic_choices(AssemblyOptions(whoosh_scenes={1})) or set())
-    assert "impact_off_scenes" not in (_automatic_choices(AssemblyOptions(impact_off_scenes={3})) or set())
+    assert _automatic_choices(AssemblyOptions()) == {"camera_moves"}
+    assert _automatic_choices(AssemblyOptions(camera_moves={0: "in"})) is None
 
 
 def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_path: Path) -> None:

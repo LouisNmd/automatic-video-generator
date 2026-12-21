@@ -168,11 +168,6 @@ LABELS: dict[str, tuple[str, str]] = {
         "si le dossier est déplacé ou le disque débranché, elles ne sont plus trouvées. "
         "Musique instrumentale conseillée.",
     ),
-    "assembler.sfx.folder": (
-        "Dossier de bruitages",
-        "Un sous-dossier par type : whoosh, impact, riser. Pour un type sans fichier, les sons de l'app sont "
-        "utilisés. Les fichiers ne sont pas copiés : si le dossier est déplacé, ils ne sont plus trouvés.",
-    ),
     "assembler.music_volume": (
         "Volume de la musique",
         "La musique baisse sous la voix (voir « Baisse sous la voix »).",
@@ -204,31 +199,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "Le zoom ne varie jamais de plus que cela entre deux images d'une scène (0,006 = 0,6 %).",
     ),
     "assembler.punch_in.zoom": ("Cadrage plus serré à la coupe", "0,08 = 8 %, gardé pendant toute la scène."),
-    "assembler.impact.enabled": ("Poussée sur le mot clé", "La caméra avance quand le mot clé est prononcé et reste."),
-    "assembler.impact.zoom": ("Force de la poussée sur le mot clé", "0,04 = 4 %."),
-    "assembler.impact.frames": (
-        "Images de la poussée sur le mot clé",
-        "Au moins ce nombre d'images ; plus si la vitesse maximale du zoom l'exige.",
-    ),
     "assembler.flash.frames": ("Images du flash blanc", "Le flash se choisit à l'étape Montage."),
-    "assembler.sfx.enabled": (
-        "Habillage sonore",
-        "Whoosh sur les coupes, impact sur le mot clé, montée avant le retournement.",
-    ),
-    "assembler.sfx.max_per_video": (
-        "Bruitages au maximum",
-        "Un son sans rôle distrait. Au-delà, on garde la montée, les impacts des informations essentielles, "
-        "les whooshs des changements d'étape, puis le reste. Les whooshs choisis au Montage ne comptent pas.",
-    ),
-    "assembler.sfx.whoosh_on": (
-        "Whoosh",
-        "Par défaut, seules les frontières du récit (changement de temps) portent le son : elles structurent la "
-        "mémoire. Chaque vidéo peut choisir ses coupes au Montage.",
-    ),
-    "assembler.sfx.whoosh_volume": ("Volume du whoosh", "La voix doit toujours rester devant."),
-    "assembler.sfx.impact_volume": ("Volume de l'impact", ""),
-    "assembler.sfx.riser_volume": ("Volume de la montée", ""),
-    "assembler.sfx.riser_seconds": ("Durée de la montée (s)", "Elle se termine au début du retournement."),
     "assembler.ducking.enabled": ("La musique baisse sous la voix", ""),
     "assembler.ducking.threshold": ("Seuil de la voix", "Niveau linéaire, de 0 à 1."),
     "assembler.ducking.ratio": ("Force de la baisse", ""),
@@ -254,7 +225,6 @@ LABELS: dict[str, tuple[str, str]] = {
 }
 
 
-WHOOSH_LABELS = {"all": "À chaque coupe", "beats": "Seulement quand le temps du récit change"}
 PROVIDER_LABELS = {"wavespeed": "WaveSpeedAI", "sandai": "Sand AI"}
 
 
@@ -354,7 +324,6 @@ def build_form(current: Settings) -> SettingsForm:
         choices={
             "clips.provider": PROVIDER_LABELS,
             "clips.model": _model_choices(current),
-            "assembler.sfx.whoosh_on": WHOOSH_LABELS,
         },
         show_when=SHOW_WHEN,
         pinned=PINNED,

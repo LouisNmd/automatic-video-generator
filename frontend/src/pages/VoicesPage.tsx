@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { api, json, type JobView, type SettingsForm, type VoiceInfo } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { MusicSection } from "../components/MusicSection";
-import { SfxSection } from "../components/SfxSection";
 import { finished } from "../waitJob";
 
 const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
@@ -138,7 +137,6 @@ export function VoicesPage() {
           );
         })}
       </div>
-      <SfxSection />
       <MusicSection />
     </section>
   );

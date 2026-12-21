@@ -5,8 +5,6 @@ The rule that matters: **inside a scene the zoom never turns back and never move
 
 - The scene's own move (``in``, ``out``, ``left``, ``right``, or none) follows a smoothstep: it starts and ends gently.
 - The punch-in of a cut is a tighter framing from the first frame, kept for the whole scene.
-- The key word pushes the camera forward once and the push stays (on a scene that moves ``out``, which must not
-  advance, the recoil pauses instead).
 
 :func:`zoom_curve` is the reference, in plain Python, used by the tests. :func:`zoom_expression` writes the same
 formulas as an FFmpeg ``zoompan`` expression from the same :class:`CameraPlan`, so they cannot drift apart.
@@ -14,14 +12,14 @@ formulas as an FFmpeg ``zoompan`` expression from the same :class:`CameraPlan`, 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 
 from .config import Settings
 
 #: The framing never goes past this zoom: the 2x canvas then still holds more pixels than the output.
 MAX_ZOOM = 1.5
-#: Share of ``max_zoom_step`` the scene's own move may use: the rest is kept for the key-word push.
+#: Share of ``max_zoom_step`` the scene's own move may use.
 BASE_SHARE = 0.6
 #: A pan keeps this share of the Ken Burns zoom (it moves sideways, the zoom stays fixed).
 PAN_ZOOM_SHARE = 0.6
@@ -38,13 +36,6 @@ class CameraPlan:
     punch: float
     #: Zoom travelled by the scene's own move, after the speed bound.
     amplitude: float
-    #: Forward push of the key word, after the speed bound (0 = none).
-    push: float
-    #: Frame where the push starts and frames it takes; for a scene that moves out, the pause starts there.
-    impact_frame: int | None
-    impact_frames: int
-    #: Frames the recoil of an ``out`` scene is paused for at the key word (0 = none).
-    pause: int
     step_limit: float
 
     @property
@@ -54,7 +45,7 @@ class CameraPlan:
     @property
     def moves(self) -> bool:
         """Whether the zoom changes during the scene at all."""
-        return self.amplitude > 0 or self.push > 0 or self.pause > 0
+        return self.amplitude > 0
 
     @property
     def static_zoom(self) -> float:
@@ -70,20 +61,8 @@ def _smooth(t: float) -> float:
     return t * t * (3 - 2 * t)
 
 
-def _clock(plan: CameraPlan, on: int) -> int:
-    """The frame the move has reached: it stands still during the pause of an ``out`` scene."""
-    if plan.pause <= 0 or plan.impact_frame is None:
-        return on
-    k = plan.impact_frame
-    if on < k:
-        return on
-    if on < k + plan.pause:
-        return k
-    return on - plan.pause
-
-
 def _base(plan: CameraPlan, on: int) -> float:
-    progress = _smooth(_clock(plan, on) / plan.frames)
+    progress = _smooth(on / plan.frames)
     if plan.move == "in":
         return 1 + plan.amplitude * progress
     if plan.move == "out":
@@ -93,15 +72,9 @@ def _base(plan: CameraPlan, on: int) -> float:
     return 1.0
 
 
-def _ramp(plan: CameraPlan, on: int) -> float:
-    if plan.push <= 0 or plan.impact_frame is None:
-        return 0.0
-    return min(1.0, max(0.0, (on - plan.impact_frame) / plan.impact_frames))
-
-
 def zoom_at(plan: CameraPlan, on: int) -> float:
     """Zoom of frame ``on`` of the scene."""
-    return min(MAX_ZOOM, (1 + plan.punch) * _base(plan, on) * (1 + plan.push * _ramp(plan, on)))
+    return min(MAX_ZOOM, (1 + plan.punch) * _base(plan, on))
 
 
 def zoom_curve(plan: CameraPlan) -> list[float]:
@@ -118,7 +91,7 @@ def x_curve(plan: CameraPlan) -> list[float] | None:
     if not plan.is_pan:
         return None
     span = 1 - 1 / pan_start(plan)
-    progress = [_smooth(_clock(plan, on) / plan.frames) for on in range(plan.frames)]
+    progress = [_smooth(on / plan.frames) for on in range(plan.frames)]
     return [span * p if plan.move == "right" else span * (1 - p) for p in progress]
 
 
@@ -129,51 +102,20 @@ def _max_step(curve: list[float]) -> float:
     return max((abs(b - a) for a, b in pairwise(curve)), default=0.0)
 
 
-def plan_camera(
-    settings: Settings, index: int, frames: int, move: str | None, impact_frame: int | None = None
-) -> CameraPlan:
+def plan_camera(settings: Settings, index: int, frames: int, move: str | None) -> CameraPlan:
     """The camera of scene ``index`` (``frames`` long), shrunk when needed so no frame moves faster than the bound."""
     cfg = settings.assembler
     frames = max(1, frames)
     limit = max(cfg.max_zoom_step, 1e-6)
     punch = cfg.punch_in.zoom if cfg.punch_in.enabled and index > 0 else 0.0
     amplitude = cfg.ken_burns_zoom * (PAN_ZOOM_SHARE if move in ("left", "right") else 1.0) if move else 0.0
-    plan = CameraPlan(frames, move, punch, amplitude, 0.0, None, 1, 0, limit)
-
-    # 1. The scene's own move, at most BASE_SHARE of the bound (a pan has a fixed zoom: nothing to bound).
+    plan = CameraPlan(frames, move, punch, amplitude, limit)
+    # The scene's own move, at most BASE_SHARE of the bound (a pan has a fixed zoom: nothing to bound).
     if move in ("in", "out"):
         for _ in range(80):
             if _max_step(zoom_curve(plan)) <= limit * BASE_SHARE or plan.amplitude < 1e-4:
                 break
-            plan = _replace(plan, amplitude=plan.amplitude * 0.92)
-
-    # 2. The key word: a push that stays, or a pause of the recoil on a scene that moves out.
-    ik = impact_frame
-    if cfg.impact.enabled and ik is not None and 0 <= ik < frames - 1 and cfg.impact.zoom > 0:
-        if move == "out":
-            pause = max(1, min(cfg.impact.frames, frames - 1 - ik))
-            plan = _replace(plan, impact_frame=ik, pause=pause)
-        else:
-            plan = _replace(plan, impact_frame=ik, push=cfg.impact.zoom, impact_frames=max(1, cfg.impact.frames))
-            plan = _fit_push(plan, frames - ik, limit)
-    return plan
-
-
-def _replace(plan: CameraPlan, **changes: float | int | None) -> CameraPlan:
-    values = {name: getattr(plan, name) for name in plan.__dataclass_fields__}
-    values.update(changes)
-    return CameraPlan(**values)
-
-
-def _fit_push(plan: CameraPlan, room: int, limit: float) -> CameraPlan:
-    """Slow the push down (more frames, then a smaller push) until no frame moves faster than the bound."""
-    while _max_step(zoom_curve(plan)) > limit:
-        if plan.impact_frames < room - 1:
-            plan = _replace(plan, impact_frames=plan.impact_frames + 1)
-        elif plan.push > 1e-4:
-            plan = _replace(plan, push=plan.push * 0.92)
-        else:
-            return _replace(plan, push=0.0)
+            plan = replace(plan, amplitude=plan.amplitude * 0.92)
     return plan
 
 
@@ -187,12 +129,7 @@ def _n(value: float) -> str:
 
 def zoom_expression(plan: CameraPlan) -> str:
     """The ``z`` expression of ``zoompan`` (``on`` is the frame of the scene), the twin of :func:`zoom_at`."""
-    if plan.pause > 0 and plan.impact_frame is not None:
-        k = plan.impact_frame
-        clock = f"if(lt(on,{k}),on,if(lt(on,{k + plan.pause}),{k},on-{plan.pause}))"
-    else:
-        clock = "on"
-    t = f"min(1,max(0,{clock}/{plan.frames}))"
+    t = f"min(1,max(0,on/{plan.frames}))"
     progress = f"({t}*{t}*(3-2*{t}))"
     if plan.move == "in":
         base = f"(1+{_n(plan.amplitude)}*{progress})"
@@ -203,9 +140,6 @@ def zoom_expression(plan: CameraPlan) -> str:
     else:
         base = "1"
     parts = [_n(1 + plan.punch), base]
-    if plan.push > 0 and plan.impact_frame is not None:
-        ramp = f"min(1,max(0,(on-{plan.impact_frame})/{plan.impact_frames}))"
-        parts.append(f"(1+{_n(plan.push)}*{ramp})")
     return f"min({_n(MAX_ZOOM)},{'*'.join(parts)})"
 
 

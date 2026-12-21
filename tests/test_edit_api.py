@@ -106,16 +106,16 @@ def test_assembly_options_default_to_no_flash(app: tuple[TestClient, AppContext,
     http, _, workdir = app
     run = full_run(workdir / "output")
     view = http.get(f"/api/runs/{run.name}/assembly").json()
-    assert view["flash_scenes"] == [] and view["sfx"] is None and view["sfx_default"] is True
+    assert view["flash_scenes"] == []
 
 
 def test_assembly_options_are_saved_for_the_video_only(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
     http, _, workdir = app
     run = full_run(workdir / "output")
-    saved = http.put(f"/api/runs/{run.name}/assembly", json={"flash_scenes": [1, 0, 1], "sfx": False})
-    assert saved.status_code == 200 and saved.json()["flash_scenes"] == [0, 1] and saved.json()["sfx"] is False
-    assert AssemblyOptions.load(run) == AssemblyOptions(flash_scenes=[0, 1], sfx=False)
-    assert http.get(f"/api/runs/{run.name}/assembly").json()["sfx"] is False
+    saved = http.put(f"/api/runs/{run.name}/assembly", json={"flash_scenes": [1, 0, 1]})
+    assert saved.status_code == 200 and saved.json()["flash_scenes"] == [0, 1]
+    assert AssemblyOptions.load(run) == AssemblyOptions(flash_scenes=[0, 1])
+    assert http.get(f"/api/runs/{run.name}/assembly").json()["flash_scenes"] == [0, 1]
 
 
 def test_the_view_warns_about_flashes_that_would_be_removed(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811

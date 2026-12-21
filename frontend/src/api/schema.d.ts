@@ -140,7 +140,7 @@ export interface paths {
         put?: never;
         /**
          * Clipboard
-         * @description Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).
+         * @description Copy a text with ``pbcopy`` (``clipboard.copy_to_clipboard``: UTF-8, checked, never logged).
          *
          *     ``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.
          *     Outside macOS (CI, ``--browser``) the copy is left to the browser.
@@ -569,7 +569,7 @@ export interface paths {
         get: operations["get_assembly_api_runs__run__assembly_get"];
         /**
          * Set Assembly
-         * @description Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »
+         * @description Store the choices of the edit (flash scenes, music, camera). Free: nothing is made, the next « Assembler »
          *     applies them, and the stage Montage becomes « to redo ».
          */
         put: operations["set_assembly_api_runs__run__assembly_put"];
@@ -1254,7 +1254,7 @@ export interface paths {
         put?: never;
         /**
          * Preview Scene
-         * @description Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.
+         * @description Render one scene alone (image or clip, camera, effects and voice; no music). Free.
          *
          *     A task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.
          */
@@ -1611,108 +1611,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sfx": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sfx Library */
-        get: operations["sfx_library_api_sfx_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sfx Generate */
-        post: operations["sfx_generate_api_sfx_generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sfx Keep */
-        post: operations["sfx_keep_api_sfx_keep_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/kept/{kind}/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sfx Kept */
-        get: operations["sfx_kept_api_sfx_kept__kind___name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sfx Remove */
-        post: operations["sfx_remove_api_sfx_remove_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/samples/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sfx Sample */
-        get: operations["sfx_sample_api_sfx_samples__name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/stats/connections": {
         parameters: {
             query?: never;
@@ -1978,16 +1876,8 @@ export interface components {
              * @default []
              */
             flash_scenes: number[];
-            /** Impact Off Scenes */
-            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
-            /** Opening Sound */
-            opening_sound?: boolean | null;
-            /** Sfx */
-            sfx?: boolean | null;
-            /** Whoosh Scenes */
-            whoosh_scenes?: number[] | null;
         };
         /**
          * AssemblyView
@@ -2008,8 +1898,6 @@ export interface components {
              * @default []
              */
             flash_scenes: number[];
-            /** Impact Off Scenes */
-            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
             /**
@@ -2018,22 +1906,10 @@ export interface components {
              */
             music_default: string;
             /**
-             * Opening Sound
-             * @default true
-             */
-            opening_sound: boolean;
-            /**
              * Scenes
              * @default 0
              */
             scenes: number;
-            /** Sfx */
-            sfx?: boolean | null;
-            /**
-             * Sfx Default
-             * @default true
-             */
-            sfx_default: boolean;
             /** Turn Scene */
             turn_scene?: number | null;
             /**
@@ -2041,13 +1917,6 @@ export interface components {
              * @default []
              */
             warnings: string[];
-            /**
-             * Whoosh Auto
-             * @default []
-             */
-            whoosh_auto: number[];
-            /** Whoosh Scenes */
-            whoosh_scenes?: number[] | null;
         };
         /**
          * AuthorCheck
@@ -2852,7 +2721,6 @@ export interface components {
         /** FoldersView */
         FoldersView: {
             music: components["schemas"]["FolderStateView"];
-            sfx: components["schemas"]["FolderStateView"];
         };
         /** GeneratedMusicView */
         GeneratedMusicView: {
@@ -4514,103 +4382,6 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
-        };
-        /** SfxGenerate */
-        SfxGenerate: {
-            /**
-             * Confirmed
-             * @default false
-             */
-            confirmed: boolean;
-            /** Duration */
-            duration: number;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "whoosh" | "impact" | "riser";
-            /** Prompt */
-            prompt: string;
-        };
-        /** SfxKeep */
-        SfxKeep: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "whoosh" | "impact" | "riser";
-            /** Sample */
-            sample: string;
-        };
-        /**
-         * SfxLibrary
-         * @description The sounds of the shared folder, and what the page needs to generate more.
-         */
-        SfxLibrary: {
-            /** Default Seconds */
-            default_seconds: {
-                [key: string]: number;
-            };
-            /** Folder */
-            folder: string;
-            /** Max Seconds */
-            max_seconds: number;
-            /** Min Seconds */
-            min_seconds: number;
-            /** Model */
-            model: string;
-            /** Prompts */
-            prompts: {
-                [key: string]: string;
-            };
-            /** Sounds */
-            sounds: components["schemas"]["SfxSoundView"][];
-            /**
-             * Tier
-             * @default
-             */
-            tier: string;
-            /**
-             * Warning
-             * @default
-             */
-            warning: string;
-        };
-        /** SfxRemove */
-        SfxRemove: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "whoosh" | "impact" | "riser";
-            /** Name */
-            name: string;
-        };
-        /** SfxSoundView */
-        SfxSoundView: {
-            /** Kind */
-            kind: string;
-            /** Listen Url */
-            listen_url: string;
-            /** Name */
-            name: string;
-            /**
-             * Prompt
-             * @default
-             */
-            prompt: string;
-            /** Seconds */
-            seconds: number;
-            /**
-             * Tier
-             * @default
-             */
-            tier: string;
-            /**
-             * Too Long
-             * @default false
-             */
-            too_long: boolean;
         };
         /**
          * Shot
@@ -7950,188 +7721,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_library_api_sfx_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SfxLibrary"];
-                };
-            };
-        };
-    };
-    sfx_generate_api_sfx_generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SfxGenerate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_keep_api_sfx_keep_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SfxKeep"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SfxLibrary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_kept_api_sfx_kept__kind___name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_remove_api_sfx_remove_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SfxRemove"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SfxLibrary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_sample_api_sfx_samples__name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

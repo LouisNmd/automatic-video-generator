@@ -205,11 +205,8 @@ function fake() {
         return new Response(
           JSON.stringify({
             flash_scenes: [],
-            whoosh_scenes: null,
-            whoosh_auto: [],
             camera_moves: null,
             camera_effective: [],
-            sfx: {},
             warnings: [],
           }),
         );

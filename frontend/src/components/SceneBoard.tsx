@@ -50,12 +50,8 @@ const MOVES: [string, string][] = [
 
 interface Assembly {
   flash_scenes: number[];
-  whoosh_scenes: number[] | null;
-  whoosh_auto: number[];
   camera_moves: Record<string, string> | null;
   camera_effective: string[];
-  impact_off_scenes: number[] | null;
-  opening_sound?: boolean;
   warnings: string[];
 }
 
@@ -813,8 +809,6 @@ function ScenePanel({
     (on ? [...new Set([...list, i])] : list.filter((n) => n !== i)).sort((a, b) => a - b);
   const cameraChoice = assembly?.camera_moves?.[String(i)] ?? "auto";
   const effective = assembly?.camera_effective?.[i];
-  const whoosh = assembly?.whoosh_scenes ?? assembly?.whoosh_auto ?? [];
-  const impactOff = (assembly?.impact_off_scenes ?? []).includes(i);
   // The 2D engine has no zoom and no camera move (#180): a setting without effect is not offered.
   const is2d = mode === "2d";
 
@@ -1254,39 +1248,6 @@ function ScenePanel({
                   />{" "}
                   Flash blanc
                 </label>
-                <label className="small">
-                  <input
-                    type="checkbox"
-                    checked={whoosh.includes(i)}
-                    disabled={busy || !assembly || i === 0}
-                    onChange={(e) => void saveAssembly({ whoosh_scenes: toggleIn(whoosh, e.target.checked) })}
-                  />{" "}
-                  Whoosh à l'entrée
-                </label>
-                <label className="small">
-                  <input
-                    type="checkbox"
-                    checked={impactOff}
-                    disabled={busy || !assembly}
-                    onChange={(e) =>
-                      void saveAssembly({
-                        impact_off_scenes: toggleIn(assembly?.impact_off_scenes ?? [], e.target.checked),
-                      })
-                    }
-                  />{" "}
-                  Sans impact sur le mot clé
-                </label>
-                {i === 0 && (
-                  <label className="small">
-                    <input
-                      type="checkbox"
-                      checked={assembly?.opening_sound ?? true}
-                      disabled={busy || !assembly}
-                      onChange={(e) => void saveAssembly({ opening_sound: e.target.checked })}
-                    />{" "}
-                    Bruitage bref sur l'action de l'ouverture
-                  </label>
-                )}
               </div>
               <div className="actions">
                 <button className="small" disabled={busy} onClick={() => void preview()}>

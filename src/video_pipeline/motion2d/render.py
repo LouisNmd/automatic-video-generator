@@ -3,7 +3,7 @@
 A scene is *2D* when ``visuals/layers/index.json`` holds its drawings, all accepted, and no clip was chosen for it
 (a clip wins: it is what the user paid for). The segment has the same encoding and the exact frame count of the
 others; captions, voice, music and sounds stay in the final pass. A 2D scene gets **no** Ken Burns, no punch-in and
-no key-word push (validated by Louis): the movement is the engine's. The flash of the first frames stays.
+no camera move (validated by Louis): the movement is the engine's. The flash of the first frames stays.
 
 Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the trigger instant, the frame
 count, the engine version and the encoding. Never the hash of a render. The version (``ENGINE_VERSION``) is raised

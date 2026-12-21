@@ -14,15 +14,13 @@ from video_pipeline import music as music_module
 from video_pipeline.app.server import AppContext
 from video_pipeline.assembler import Assembler
 from video_pipeline.config import Settings
-from video_pipeline.effects import AssemblyOptions, build_effects, sfx_signature, sfx_variants
+from video_pipeline.effects import AssemblyOptions
 from video_pipeline.music import credit_line, list_user_music, resolve_music, user_track
 
 from .conftest import make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
-from .test_edit_effects import DURATIONS, _scenes, _settings, _timeline
 from .test_music import shipped  # noqa: F401
-from .test_sfx_bank import _wav, folders  # noqa: F401
 
 
 def _mp3(path: Path) -> Path:
@@ -31,121 +29,10 @@ def _mp3(path: Path) -> Path:
     return path
 
 
-# ------------------------------------------------------------------ the sounds
-
-
-def test_a_type_with_a_sound_in_the_folder_replaces_the_app_sounds_for_that_type_only(
-    folders: tuple[Path, Path],  # noqa: F811
-    tmp_path: Path,
-) -> None:
-    app_dir, _ = folders
-    _wav(app_dir / "assets/sfx/whoosh/app.wav", 0.4)
-    _wav(app_dir / "assets/sfx/impact/app.wav", 0.4)
-    mine = tmp_path / "mes-sons"
-    _wav(mine / "whoosh/a.wav", 0.5)
-    _wav(mine / "whoosh/b.wav", 0.6)
-    (mine / "impact").mkdir()  # an empty sub-folder: the sounds of the app stay
-    assert [v.path.name for v in sfx_variants("whoosh", mine)] == ["a.wav", "b.wav"]
-    assert [v.path for v in sfx_variants("impact", mine)] == [app_dir / "assets/sfx/impact/app.wav"]
-    assert [v.path.name for v in sfx_variants("riser", mine)] == [], "no riser anywhere in this fake app"
-
-
-def test_the_search_order_is_folder_then_data_then_single_file_then_the_app(
-    folders: tuple[Path, Path],  # noqa: F811
-    tmp_path: Path,
-) -> None:
-    app_dir, data = folders
-    _wav(app_dir / "assets/sfx/whoosh/app.wav", 0.4)
-    assert sfx_variants("whoosh")[0].path.parent == app_dir / "assets/sfx/whoosh"
-    _wav(data / "assets/sfx/whoosh.wav", 0.4)
-    assert sfx_variants("whoosh")[0].path == data / "assets/sfx/whoosh.wav"
-    _wav(data / "assets/sfx/whoosh/d.wav", 0.4)
-    assert sfx_variants("whoosh")[0].path == data / "assets/sfx/whoosh/d.wav"
-    mine = tmp_path / "x"
-    _wav(mine / "whoosh/f.wav", 0.4)
-    assert sfx_variants("whoosh", mine)[0].path == mine / "whoosh/f.wav"
-
-
-def test_a_folder_that_does_not_exist_gives_the_sounds_of_the_app(
-    folders: tuple[Path, Path],  # noqa: F811
-    tmp_path: Path,
-) -> None:
-    app_dir, _ = folders
-    _wav(app_dir / "assets/sfx/whoosh/app.wav", 0.4)
-    assert sfx_variants("whoosh", tmp_path / "absent")[0].path.name == "app.wav"
-    effects = build_effects(_folder_settings(tmp_path / "absent"), _timeline(), _scenes(), AssemblyOptions())
-    assert any("introuvable" in w and "sons de l'app" in w for w in effects.warnings)
-
-
-def _folder_settings(folder: Path | str) -> Settings:
-    settings = _settings()
-    settings.assembler.sfx.folder = str(folder)
-    return settings
-
-
-def test_the_fingerprint_changes_with_the_folder_and_its_files(
-    folders: tuple[Path, Path],  # noqa: F811
-    tmp_path: Path,
-) -> None:
-    app_dir, _ = folders
-    _wav(app_dir / "assets/sfx/whoosh/w.wav", 0.5)
-    before = sfx_signature()
-    assert before == sfx_signature(tmp_path / "absent"), "an absent folder changes nothing"
-    mine = tmp_path / "mes-sons"
-    sound = _wav(mine / "whoosh/a.wav", 0.5)
-    with_folder = sfx_signature(mine)
-    assert with_folder != before
-    _wav(sound, 0.7)  # replaced in place: another size and date
-    assert sfx_signature(mine) != with_folder
-    assert len(before[0]) == 2, "the rows of the app's own sounds keep their form (no stale video)"
-
-
-def test_a_long_own_sound_is_warned_about_and_a_short_one_is_not(
-    folders: tuple[Path, Path],  # noqa: F811
-    tmp_path: Path,
-) -> None:
-    app_dir, _ = folders
-    _wav(app_dir / "assets/sfx/whoosh/app.wav", 4.5)  # the app's own sounds are never warned about
-    mine = tmp_path / "mes-sons"
-    _wav(mine / "impact/long.wav", 4.6)
-    _wav(mine / "riser/court.wav", 1.0)
-    effects = build_effects(_folder_settings(mine), _timeline(), _scenes(), AssemblyOptions())
-    assert [w for w in effects.warnings if "long.wav" in w and "au-delà de 4 s" in w and "4.6 s" in w]
-    assert not [w for w in effects.warnings if "court.wav" in w or "app.wav" in w]
-
-
-def test_own_sounds_never_move_a_cut_or_the_length(folders: tuple[Path, Path], tmp_path: Path) -> None:  # noqa: F811
-    """Invariant #82: only the audio changes."""
-    app_dir, _ = folders
-    for kind in ("whoosh", "impact", "riser"):
-        _wav(app_dir / f"assets/sfx/{kind}/app.wav", 0.5)
-    mine = tmp_path / "mes-sons"
-    for kind in ("whoosh", "impact", "riser"):
-        _wav(mine / f"{kind}/perso.wav", 1.3)
-
-    def graph(settings: Settings) -> tuple[list[str], str]:
-        effects = build_effects(settings, _timeline(), _scenes({1: "soudain"}), AssemblyOptions())
-        cmd = Assembler(settings).build_command(
-            [Path(f"{i}.png") for i in range(5)],
-            DURATIONS,
-            Path("v.mp3"),
-            Path("c.ass"),
-            Path("o.mp4"),
-            effects=effects,
-        )
-        parts = cmd[cmd.index("-filter_complex") + 1].split(";")
-        return [p for p in parts if "[v" in p or "concat" in p], cmd[cmd.index("-t") + 1]
-
-    assert graph(_folder_settings(mine)) == graph(_settings())
-
-
 def test_a_folder_refused_by_macos_never_raises_and_says_what_to_do(
-    folders: tuple[Path, Path],  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    app_dir, _ = folders
-    _wav(app_dir / "assets/sfx/whoosh/app.wav", 0.4)
     mine = tmp_path / "interdit"
     mine.mkdir()
     real = Path.iterdir
@@ -158,9 +45,6 @@ def test_a_folder_refused_by_macos_never_raises_and_says_what_to_do(
     monkeypatch.setattr(Path, "iterdir", refuse)
     assert user_folders.listing(mine, (".wav",)) == ([], user_folders.NO_ACCESS)
     assert "Confidentialité et sécurité > Fichiers et dossiers" in user_folders.NO_ACCESS
-    assert sfx_variants("whoosh", mine)[0].path.name == "app.wav"
-    effects = build_effects(_folder_settings(mine), _timeline(), _scenes(), AssemblyOptions())
-    assert any("n'a pas accès" in w for w in effects.warnings)
     settings = Settings()
     settings.assembler.music_folder = str(mine)
     assert list_user_music(settings) == ([], user_folders.NO_ACCESS)
@@ -246,7 +130,6 @@ def test_durations_are_read_once_per_unchanged_file(tmp_path: Path, monkeypatch:
 
 def test_the_edit_fingerprint_follows_the_music_file_not_the_folder_setting(
     tmp_path: Path,
-    folders: tuple[Path, Path],  # noqa: F811
 ) -> None:
     run = tmp_path / "run"
     run.mkdir()
@@ -256,7 +139,6 @@ def test_the_edit_fingerprint_follows_the_music_file_not_the_folder_setting(
     plain = validation._edit_choices(run, Settings())
     other_folder = Settings()
     other_folder.assembler.music_folder = str(tmp_path / "ailleurs")
-    other_folder.assembler.sfx.folder = str(tmp_path / "sons")
     assert validation._edit_choices(run, other_folder) == plain, "a folder setting alone changes no video"
     AssemblyOptions(music="user:a.mp3").save(run)
     first = validation._edit_choices(run, settings)
@@ -324,20 +206,18 @@ def test_a_relative_folder_is_refused_in_french_and_an_absent_absolute_one_is_ac
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _, workdir = app
-    for values in ({"assembler": {"music_folder": "Musique"}}, {"assembler": {"sfx": {"folder": "sons/ici"}}}):
+    for values in ({"assembler": {"music_folder": "Musique"}},):
         refused = http.put("/api/settings", json={"values": values})
         assert refused.status_code == 422 and "chemin absolu attendu" in json.dumps(refused.json(), ensure_ascii=False)
     absent = str(workdir / "disque-debranche")
-    ok = http.put(
-        "/api/settings", json={"values": {"assembler": {"music_folder": absent, "sfx": {"folder": "~/Sons"}}}}
-    )
+    ok = http.put("/api/settings", json={"values": {"assembler": {"music_folder": absent}}})
     assert ok.status_code == 200
     assert ok.json()["values"]["assembler"]["music_folder"] == absent
 
 
-def test_both_folders_have_a_french_label_and_a_help(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+def test_the_music_folder_has_a_french_label_and_a_help(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
     form = app[0].get("/api/settings/form").json()
-    for path in ("assembler.music_folder", "assembler.sfx.folder"):
+    for path in ("assembler.music_folder",):
         label, help_text = form["labels"][path]
         assert label.startswith("Dossier de") and "pas copié" in help_text
 
@@ -354,18 +234,16 @@ def test_the_generic_folder_picker_answers_501_without_a_window_and_the_picked_p
     assert asked == [None, str(workdir)], "a start folder that does not exist is dropped"
 
 
-def test_the_state_of_each_folder_is_told_in_french(app: tuple[TestClient, AppContext, Path], tmp_path: Path) -> None:  # noqa: F811
+def test_the_state_of_the_music_folder_is_told_in_french(
+    app: tuple[TestClient, AppContext, Path], tmp_path: Path  # noqa: F811
+) -> None:
     http, _, _ = app
     nothing = http.get("/api/settings/folders").json()
-    assert nothing["sfx"]["defined"] is False and nothing["music"]["defined"] is False
-    sounds, musics = tmp_path / "sons", tmp_path / "musiques"
-    _wav(sounds / "whoosh/a.wav", 0.4)
+    assert nothing["music"]["defined"] is False
+    musics = tmp_path / "musiques"
     _mp3(musics / "a.mp3")
-    http.put(
-        "/api/settings", json={"values": {"assembler": {"music_folder": str(musics), "sfx": {"folder": str(sounds)}}}}
-    )
+    http.put("/api/settings", json={"values": {"assembler": {"music_folder": str(musics)}}})
     state = http.get("/api/settings/folders").json()
-    assert state["sfx"]["count"] == 1 and "whoosh : 1" in state["sfx"]["message"]
     assert state["music"]["count"] == 1 and state["music"]["exists"] is True
     http.put("/api/settings", json={"values": {"assembler": {"music_folder": str(tmp_path / "absent")}}})
     gone = http.get("/api/settings/folders").json()["music"]

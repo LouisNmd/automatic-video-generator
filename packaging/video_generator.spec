@@ -24,7 +24,6 @@ datas = [
     (str(ROOT / "prompts"), "prompts"),
     (str(ROOT / "assets/fonts"), "assets/fonts"),
     (str(ROOT / "assets/music"), "assets/music"),  # CC0 music catalogue (#94), empty until tracks are added
-    (str(ROOT / "assets/sfx"), "assets/sfx"),  # whoosh/, impact/, riser/ variants + sources.json (#82, #93)
     (str(ROOT / "frontend/dist"), "frontend/dist"),
     (str(ROOT / "packaging/THIRD_PARTY.md"), "."),
 ]

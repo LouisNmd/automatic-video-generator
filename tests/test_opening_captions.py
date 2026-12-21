@@ -145,7 +145,7 @@ def test_the_reading_speed_of_the_first_sentence_is_over_the_whole_scene() -> No
     fast.scenes[0].duration = 1.0
     fast.scenes[0].words = _words("Un très long début de phrase qui se lit vite en une seconde.", 0.0, 0.05)
     issues = reading_speed(fast, settings.captions)
-    assert issues and issues[0].scene == 0 and issues[0].seconds >= 1.0
+    assert issues and issues[0].scene == 0 and issues[0].worst.cps > issues[0].limit
     assert not reading_speed(_timeline(), settings.captions)
 
 

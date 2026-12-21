@@ -142,7 +142,7 @@ export function PreviewPlayer({ run, detail, from, to, autoplay = false, onScene
 
   return (
     <section className="preview-player" aria-label="Aperçu du rythme">
-      <p className="small muted">Aperçu : images fixes, sans animation, musique ni bruitages.</p>
+      <p className="small muted">Aperçu : images fixes, sans animation ni musique.</p>
       {voiceStale ? <p className="warn small">{voiceStale}</p> : null}
       <audio ref={audio} preload="metadata" src={mediaUrl(run, voice)} />
       <div className="preview-frame">

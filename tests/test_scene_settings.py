@@ -1,4 +1,4 @@
-"""Settings by scene (#161): animation model and duration, camera move, key-word impact. No network."""
+"""Settings by scene (#161): animation model and duration, camera move. No network."""
 
 from __future__ import annotations
 
@@ -223,7 +223,7 @@ def test_the_plan_lists_the_cost_by_scene(tmp_path: Path) -> None:
     assert plan.paid and {s.model for s in plan.scenes} == {get_model(settings).id}
 
 
-# ------------------------------------------------------------------ B. camera and impact
+# ------------------------------------------------------------------ B. camera
 
 
 def _effects(options: AssemblyOptions, **off: bool) -> Any:
@@ -233,28 +233,16 @@ def _effects(options: AssemblyOptions, **off: bool) -> Any:
 def test_an_old_assembly_file_loads_with_the_new_fields_empty(tmp_path: Path) -> None:
     (tmp_path / rs.ASSEMBLY).write_text('{"flash_scenes": [2], "sfx": true}', encoding="utf-8")
     options = AssemblyOptions.load(tmp_path)
-    assert options.camera_moves is None and options.impact_off_scenes is None
+    assert options.camera_moves is None and options.flash_scenes == [2]
 
 
-def test_the_edit_fingerprint_ignores_empty_camera_and_impact_choices(tmp_path: Path) -> None:
+def test_the_edit_fingerprint_ignores_an_empty_camera_choice(tmp_path: Path) -> None:
     settings = Settings()
     plain = _edit_choices(tmp_path, settings)
-    AssemblyOptions(camera_moves={}, impact_off_scenes=[]).save(tmp_path)
+    AssemblyOptions(camera_moves={}).save(tmp_path)
     assert _edit_choices(tmp_path, settings) == plain
     AssemblyOptions(camera_moves={1: "out"}).save(tmp_path)
-    with_camera = _edit_choices(tmp_path, settings)
-    assert with_camera != plain
-    AssemblyOptions(impact_off_scenes=[2]).save(tmp_path)
-    assert _edit_choices(tmp_path, settings) not in (plain, with_camera)
-
-
-def test_impact_off_removes_the_push_and_the_sound_of_that_scene_only() -> None:
-    on = _effects(AssemblyOptions())
-    off = _effects(AssemblyOptions(impact_off_scenes=[2]))
-    assert on.scenes[2].impact_frame is not None and off.scenes[2].impact_frame is None
-    assert off.scenes[0].impact_frame == on.scenes[0].impact_frame
-    impacts = lambda e: [s for s in e.sounds if s.kind == "impact"]  # noqa: E731
-    assert len(impacts(off)) == len(impacts(on)) - 1
+    assert _edit_choices(tmp_path, settings) != plain
 
 
 def test_a_chosen_camera_move_reaches_the_scene_effects() -> None:
@@ -268,10 +256,10 @@ def test_a_chosen_move_goes_through_plan_camera_and_keeps_the_speed_bound(move: 
     settings = Settings()
     settings.assembler.ken_burns = True
     assembler = Assembler(settings)
-    fx = SceneEffects(impact_frame=12, camera_move=move)
+    fx = SceneEffects(camera_move=move)
     plan = assembler._camera(0, 2.0, fx, True)
     assert plan.move == move
-    assert plan == plan_camera(settings, 0, round(2.0 * settings.assembler.fps), move, 12)
+    assert plan == plan_camera(settings, 0, round(2.0 * settings.assembler.fps), move)
     curve = zoom_curve(plan)
     assert max(abs(b - a) for a, b in itertools.pairwise(curve)) <= settings.assembler.max_zoom_step + 1e-9
     assert zoom_expression(plan) in assembler._scene_filter(0, 2.0, fx)
@@ -314,7 +302,7 @@ def test_a_chosen_move_does_not_shift_the_cuts(tmp_path: Path) -> None:
     assert totals[0] == pytest.approx(totals[1], abs=1 / 10)
 
 
-def test_the_assembly_route_validates_and_reports_the_camera_and_impact_choices(
+def test_the_assembly_route_validates_and_reports_the_camera_choice(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
@@ -322,16 +310,15 @@ def test_the_assembly_route_validates_and_reports_the_camera_and_impact_choices(
     url = f"/api/runs/{run.name}/assembly"
     assert http.put(url, json={"camera_moves": {"9": "in"}}).status_code == 422
     assert http.put(url, json={"camera_moves": {"1": "spin"}}).status_code == 422
-    assert http.put(url, json={"impact_off_scenes": [9]}).status_code == 422
-    ok = http.put(url, json={"camera_moves": {"1": "left"}, "impact_off_scenes": [2]})
+    ok = http.put(url, json={"camera_moves": {"1": "left"}})
     assert ok.status_code == 200, ok.text
     body = ok.json()
-    assert body["camera_moves"] == {"1": "left"} and body["impact_off_scenes"] == [2]
+    assert body["camera_moves"] == {"1": "left"}
     assert body["camera_effective"][1] == "none" or body["camera_effective"][1] == "left"
     # A request that does not mention them keeps them; null puts them back to automatic.
     assert http.put(url, json={"flash_scenes": []}).json()["camera_moves"] == {"1": "left"}
-    reset = http.put(url, json={"camera_moves": None, "impact_off_scenes": None}).json()
-    assert reset["camera_moves"] is None and reset["impact_off_scenes"] is None
+    reset = http.put(url, json={"camera_moves": None}).json()
+    assert reset["camera_moves"] is None
 
 
 def test_a_camera_move_on_an_animated_scene_is_reported_not_ignored_silently(

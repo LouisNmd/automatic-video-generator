@@ -10,7 +10,7 @@ A part is ``stale`` only when one of them differs, or when the cache rules of th
   seconds asked to the model (``clip_length``), so a voice that moves a scene by a few milliseconds does not
   invalidate a clip. A scene outside the selection is ``skipped``.
 * ``montage``: waits for the image and the animation (or its ``skipped``); fingerprint = image, clip, flash,
-  whoosh and the duration in frames of the scene.
+  beat change and the duration in frames of the scene.
 
 The global stages ``keyframes`` and ``clips`` stay in :data:`run_state.STAGES`; when a run has scene
 validations they are derived from them (see :func:`validation.stage_states`).
@@ -32,7 +32,7 @@ from . import run_state as rs
 from .clip_models import get_model
 from .clips import ClipGenerator, ClipsIndex, clip_file
 from .config import Settings
-from .effects import AssemblyOptions, auto_whoosh_scenes
+from .effects import AssemblyOptions
 from .run_state import RunState, Validation
 from .scene2d_choices import load_choices, resolved_mode
 from .visuals import KeyframeGenerator, load_script, scene_image
@@ -74,7 +74,9 @@ class _Facts(BaseModel):
     image_redo: set[int] = set()
     clip_redo: set[int] = set()
     flash: set[int] = set()
-    whoosh: set[int] = set()
+    #: Cuts between two beats. The removed automatic whoosh (#285) was in the montage fingerprint: its value is kept
+    #: there, so that a scene validated before stays validated.
+    beat_cuts: set[int] = set()
     fps: int = 30
     #: Model and seconds chosen for a scene (#161).
     scene_models: dict[str, str] = {}
@@ -151,7 +153,8 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
     facts.image_redo, facts.clip_redo = _cache_redo(run_dir, settings, raw, index)
     options = AssemblyOptions.load(run_dir)
     facts.flash = set(options.flash_scenes)
-    facts.whoosh = set(auto_whoosh_scenes(scenes, settings) if options.whoosh_scenes is None else options.whoosh_scenes)
+    beats = [s.get("beat") if isinstance(s, dict) else None for s in scenes]
+    facts.beat_cuts = {i for i in range(1, count) if not beats[i - 1] or not beats[i] or beats[i - 1] != beats[i]}
     return facts
 
 
@@ -178,7 +181,7 @@ def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | 
     if image and (not animated or clip):
         frames = round(facts.durations.get(i, 0.0) * facts.fps)
         montage_fp = _digest(
-            "montage", image, clip if animated and clip else None, i in facts.flash, i in facts.whoosh, frames
+            "montage", image, clip if animated and clip else None, i in facts.flash, i in facts.beat_cuts, frames
         )
     return {"image": image_fp, "animation": animation_fp, "montage": montage_fp}
 

@@ -5,7 +5,7 @@ import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } f
 type Values = Record<string, unknown>;
 
 /** The two settings that hold a folder of the user: a picker, and the state of the folder under the field. */
-const FOLDER_FIELDS: Record<string, "sfx" | "music"> = { "assembler.sfx.folder": "sfx", "assembler.music_folder": "music" };
+const FOLDER_FIELDS: Record<string, "music"> = { "assembler.music_folder": "music" };
 const FoldersContext = createContext<{ state: FoldersState | null; canPick: boolean }>({ state: null, canPick: false });
 type Form = SettingsForm;
 
@@ -81,7 +81,7 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
 }
 
 /** A folder of the user: typed by hand or chosen with the system picker (when the window has one), and removable. */
-function FolderInput({ id, kind, value, onChange }: { id: string; kind: "sfx" | "music"; value: string; onChange: (v: string) => void }) {
+function FolderInput({ id, kind, value, onChange }: { id: string; kind: "music"; value: string; onChange: (v: string) => void }) {
   const { state, canPick } = useContext(FoldersContext);
   const [error, setError] = useState<string | null>(null);
   const status = state?.[kind];

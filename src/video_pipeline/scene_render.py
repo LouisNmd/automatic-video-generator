@@ -1,7 +1,7 @@
 """Render one scene on its own, as a cached video segment, and preview it with its voice and sounds (#162).
 
 The final video is still made in one FFmpeg pass by :class:`assembler.Assembler`; nothing here changes it. A
-**segment** is what that pass draws for one scene (image or clip, camera, punch-in, key-word push, flash,
+**segment** is what that pass draws for one scene (image or clip, camera, punch-in, flash,
 blurred background): video only, always encoded the same way so the segments can be joined without re-encoding.
 
 * **Exact length, no drift.** The frames of a scene come from the cumulative bounds of the voice,
@@ -34,7 +34,7 @@ from . import run_state as rs
 from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
 from .config import Settings
-from .effects import AssemblyOptions, Effects, Sound, build_effects
+from .effects import AssemblyOptions, Effects, build_effects
 from .motion_writer import write_json_atomic
 from .timeline import Timeline
 from .tools import ffmpeg
@@ -139,7 +139,6 @@ def load_inputs(settings: Settings, run_dir: Path) -> RenderInputs:
         timeline,
         Pipeline._raw_scenes(run_dir),
         options,
-        Pipeline._essential_scenes(run_dir),
     )
     fps = settings.assembler.fps
     return RenderInputs(
@@ -187,7 +186,7 @@ def _is_2d(run_dir: Path, index: int) -> bool:
 def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, force: bool) -> Segment:
     """Draw a 2D scene into its segment: same file, same encoding, same frame count, cached by its drawings.
 
-    The flash of the first frames stays; the scene gets no Ken Burns, punch-in nor key-word push.
+    The flash of the first frames stays; the scene gets no Ken Burns, punch-in nor camera move.
     """
     from .motion2d.render import render_2d, scene_setup, segment_key_2d
 
@@ -344,7 +343,7 @@ def assemble_from_segments(
     total = sum(scene.duration for scene in inputs.timeline.scenes)
     temp = output.with_name(output.stem + ".new.mp4")
     cmd = assembler.build_mux_command(
-        captioned, run_dir / rs.VOICE, temp, total, music_path, inputs.effects, music_start, music_gain_db
+        captioned, run_dir / rs.VOICE, temp, total, music_path, music_start, music_gain_db
     )
     logger.info("Assemblage à partir des scènes rendues")
     result = subprocess.run(cmd, capture_output=True, text=True)
@@ -355,27 +354,6 @@ def assemble_from_segments(
     temp.replace(output)
     logger.info(f"Final video saved to {output}")
     return output
-
-
-def sounds_of_scene(effects: Effects, start: float, end: float) -> list[Sound]:
-    """The sounds that are heard inside ``[start, end]`` of the video, moved so that ``start`` becomes 0.
-
-    A sound that begins before the scene (a whoosh centred on the cut) keeps its place: its first part is skipped.
-    """
-    kept: list[Sound] = []
-    for sound in effects.sounds:
-        if sound.file is None:
-            continue
-        audible = max(0.0, probe_duration(sound.file) - sound.skip)
-        sound_end = sound.start + audible
-        if sound.start >= end or sound_end <= start:
-            continue
-        shift = sound.start - start
-        if shift >= 0:
-            kept.append(Sound(sound.kind, shift, sound.length, sound.file, sound.skip))
-        else:
-            kept.append(Sound(sound.kind, 0.0, sound.length, sound.file, sound.skip - shift))
-    return kept
 
 
 def undrawn_2d(run_dir: Path, index: int, has_clip: bool) -> str | None:
@@ -420,7 +398,7 @@ def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str 
 
 
 def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
-    """The segment of scene ``index`` with its slice of the voice and its sounds: ``segments/preview_NN.mp4``.
+    """The segment of scene ``index`` with its slice of the voice: ``segments/preview_NN.mp4``.
 
     Free (no API call). Never reused by the final assembly. No music. A scene meant for the 2D engine whose drawings
     are not made is refused with a French message rather than previewed as a still image, which looked like a
@@ -437,29 +415,13 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     cfg = settings.assembler
     start = sum(inputs.frames[:index]) / inputs.fps
     length = segment.frames / inputs.fps
-    sounds = sounds_of_scene(inputs.effects, start, start + length)
-    scene_effects = Effects(sounds=sounds)
-    assembler = Assembler(settings)
-    files = assembler._sound_files(scene_effects)
     cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(segment.path), "-ss", f"{start:.6f}", "-t", f"{length:.6f}"]
     cmd += ["-i", str(voice)]
-    for path in files.values():
-        cmd += ["-i", str(path)]
-    filters = [f"[1:a]volume={cfg.voice_volume}[voice]"]
-    sfx_filters, label = assembler._sound_filters(scene_effects, files, 2)
-    mix = ["[voice]"]
-    if label is not None:
-        filters += sfx_filters
-        mix.append(f"[{label}]")
-    if len(mix) == 1:
-        filters.append("[voice]anull[aout]")
-    else:
-        filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[aout]")
     target = run_dir / SEGMENTS_DIR / f"preview_{index:02d}.mp4"
     new = target.with_name(target.stem + ".new.mp4")
     cmd += [
         "-filter_complex",
-        ";".join(filters),
+        f"[1:a]volume={cfg.voice_volume}[aout]",
         "-map",
         "0:v",
         "-map",

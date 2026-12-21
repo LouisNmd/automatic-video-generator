@@ -59,7 +59,6 @@ def _settings() -> Settings:
     settings = Settings()
     settings.assembler.fps = 10
     settings.assembler.resolution = "216x384"
-    settings.assembler.sfx.enabled = False
     settings.clips.enabled = False
     return settings
 

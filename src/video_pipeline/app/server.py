@@ -45,7 +45,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import __version__, user_folders
 from .. import costs as costing
 from ..config import Settings, check_duration, resource_path
-from ..effects import AssemblyOptions, auto_whoosh_scenes, limit_flashes, scene_starts
+from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import (
     MINE,
@@ -143,33 +143,11 @@ class FolderStateView(BaseModel):
 
 
 class FoldersView(BaseModel):
-    sfx: FolderStateView
     music: FolderStateView
 
 
 def folders_view(settings: Settings) -> FoldersView:
-    """The state of the two folders of the settings, read now (an external disk may have been unplugged)."""
-    from ..effects import SFX_EXTENSIONS, SFX_KINDS, sfx_folder
-
-    sfx = sfx_folder(settings)
-    sounds = FolderStateView()
-    if sfx is not None:
-        _, problem = user_folders.listing(sfx, ())
-        counts = {kind: len(user_folders.listing(sfx / kind, SFX_EXTENSIONS)[0]) for kind in SFX_KINDS}
-        total = sum(counts.values())
-        if problem:
-            sounds = FolderStateView(defined=True, message=problem)
-        elif total == 0:
-            sounds = FolderStateView(
-                defined=True,
-                exists=True,
-                message="Aucun son trouvé : créez des sous-dossiers whoosh, impact et riser avec vos fichiers.",
-            )
-        else:
-            detail = ", ".join(f"{kind} : {n}" for kind, n in counts.items())
-            sounds = FolderStateView(
-                defined=True, exists=True, count=total, message=f"{total} son(s) trouvé(s) ({detail})."
-            )
+    """The state of the music folder of the settings, read now (an external disk may have been unplugged)."""
     tracks, note = list_user_music(settings)
     music = FolderStateView()
     if settings.assembler.music_folder.strip():
@@ -185,7 +163,7 @@ def folders_view(settings: Settings) -> FoldersView:
                 exists=not missing,
                 message=note or "Aucune musique trouvée (formats : mp3, m4a, wav, flac, ogg ; sous-dossiers ignorés).",
             )
-    return FoldersView(sfx=sounds, music=music)
+    return FoldersView(music=music)
 
 
 class PickedFolder(BaseModel):
@@ -315,9 +293,6 @@ class AssemblyView(BaseModel):
 
     #: Scenes (0-based) that open with a white flash; empty by default.
     flash_scenes: list[int] = []
-    #: Sound design for this video; None = the global setting (``sfx_default``).
-    sfx: bool | None = None
-    sfx_default: bool = True
     #: Music of this video: None = the default one, ``"none"`` = none, else a catalogue id or ``"mine"``.
     music: str | None = None
     #: What plays when this video does not choose (``"none"`` or a track id), to highlight it in the list.
@@ -325,35 +300,20 @@ class AssemblyView(BaseModel):
     #: The first scene of the turn: the one proposed for the flash.
     turn_scene: int | None = None
     scenes: int = 0
-    #: Scenes (1 to N-1) whose entry gets a whoosh: the user's choice, None = automatic.
-    whoosh_scenes: list[int] | None = None
-    #: The scenes the automatic rule would give a whoosh to (the proposal ticked when the user starts choosing).
-    whoosh_auto: list[int] = []
     #: Camera move chosen by scene (``in``, ``out``, ``left``, ``right``, ``none``); None = automatic everywhere.
     camera_moves: dict[int, str] | None = None
     #: The move each scene really gets (chosen or automatic); ``none`` for a scene that has a clip (no Ken Burns).
     camera_effective: list[str] = []
-    #: Scenes whose key word triggers neither the camera push nor the impact sound; None = none.
-    impact_off_scenes: list[int] | None = None
-    #: A brief impact on the action of the first scene (#191).
-    opening_sound: bool = True
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
     warnings: list[str] = []
 
 
 class AssemblyChoice(BaseModel):
     flash_scenes: list[int] = []
-    sfx: bool | None = None
     #: Absent = the music choice is left as it is.
     music: str | None = None
-    #: Absent = the whoosh choice is left as it is; ``null`` = back to automatic; a list = the chosen cuts.
-    whoosh_scenes: list[int] | None = None
     #: Absent = left as it is; ``null`` or ``{}`` = back to automatic; else the move of each scene named (#161).
     camera_moves: dict[int, str] | None = None
-    #: Absent = left as it is; ``null`` or ``[]`` = key words trigger their impact everywhere.
-    impact_off_scenes: list[int] | None = None
-    #: Absent = left as it is; ``false`` = no impact on the action of the first scene (#191).
-    opening_sound: bool | None = None
 
 
 class MusicView(BaseModel):
@@ -529,52 +489,6 @@ class VoiceTest(BaseModel):
     voice_id: str
     text: str | None = None
     confirmed: bool = False
-
-
-class SfxGenerate(BaseModel):
-    kind: Literal["whoosh", "impact", "riser"]
-    prompt: str
-    #: Seconds of the sound, 0.5 to 10 (the screen's limit; the API accepts up to 30).
-    duration: float = Field(ge=0.5, le=10.0)
-    confirmed: bool = False
-
-
-class SfxKeep(BaseModel):
-    sample: str
-    kind: Literal["whoosh", "impact", "riser"]
-
-
-class SfxRemove(BaseModel):
-    kind: Literal["whoosh", "impact", "riser"]
-    name: str
-
-
-class SfxSoundView(BaseModel):
-    kind: str
-    name: str
-    seconds: float
-    prompt: str = ""
-    tier: str = ""
-    #: Longer than 4 s: its hit risks being badly placed (warning, never a block).
-    too_long: bool = False
-    listen_url: str
-
-
-class SfxLibrary(BaseModel):
-    """The sounds of the shared folder, and what the page needs to generate more."""
-
-    #: Where the sounds are kept (the folder of the settings, else the working folder's ``assets/sfx``).
-    folder: str
-    sounds: list[SfxSoundView]
-    #: Subscription tier of the ElevenLabs account (``free``, ``starter``…), empty when it could not be read.
-    tier: str = ""
-    #: Licence warning, empty unless the account is free.
-    warning: str = ""
-    prompts: dict[str, str]
-    default_seconds: dict[str, float]
-    min_seconds: float
-    max_seconds: float
-    model: str
 
 
 class MusicGenerate(BaseModel):
@@ -1470,7 +1384,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/runs/{run}/scenes/{index}/preview", response_model=JobView)
     def preview_scene(run: str, index: int) -> JobView:
-        """Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.
+        """Render one scene alone (image or clip, camera, effects and voice; no music). Free.
 
         A task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.
         """
@@ -1623,17 +1537,11 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return AssemblyView(
             warnings=_assembly_warnings(run_dir, options),
             flash_scenes=options.flash_scenes,
-            sfx=options.sfx,
-            sfx_default=_settings().assembler.sfx.enabled,
             music=options.music,
             music_default=resolve_music(_settings(), None).id,
             turn_scene=turn,
             scenes=len(scenes),
-            whoosh_scenes=options.whoosh_scenes,
-            whoosh_auto=auto_whoosh_scenes([s for s in scenes if isinstance(s, dict)], _settings()),
             camera_moves=options.camera_moves or None,
-            impact_off_scenes=options.impact_off_scenes or None,
-            opening_sound=options.opening_sound,
             camera_effective=_camera_effective(run_dir, options, len(scenes)),
         )
 
@@ -1643,7 +1551,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.put("/api/runs/{run}/assembly", response_model=AssemblyView)
     def set_assembly(run: str, body: AssemblyChoice) -> AssemblyView:
-        """Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »
+        """Store the choices of the edit (flash scenes, music, camera). Free: nothing is made, the next « Assembler »
         applies them, and the stage Montage becomes « to redo »."""
         run_dir = _editable(run)
         try:
@@ -1655,14 +1563,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(
                 422, f"Scène(s) inconnue(s) pour le flash : {', '.join(map(str, unknown))} (la vidéo en a {count})."
             )
-        if body.whoosh_scenes is not None:
-            bad = sorted({n for n in body.whoosh_scenes if not 1 <= n < count})
-            if bad:
-                raise HTTPException(
-                    422,
-                    f"Scène(s) inconnue(s) pour le whoosh : {', '.join(map(str, bad))} "
-                    f"(la vidéo en a {count} ; la scène 1 n'a pas de coupe avant elle).",
-                )
         if body.camera_moves:
             from ..effects import CAMERA_MOVES
 
@@ -1679,28 +1579,15 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     422,
                     f"Mouvement de caméra inconnu : {', '.join(bad_move)} (choix : {', '.join(CAMERA_MOVES)}).",
                 )
-        if body.impact_off_scenes:
-            bad_impact = sorted({n for n in body.impact_off_scenes if not 0 <= n < count})
-            if bad_impact:
-                raise HTTPException(
-                    422,
-                    f"Scène(s) inconnue(s) pour l'impact : {', '.join(str(n + 1) for n in bad_impact)} "
-                    f"(la vidéo en a {count}).",
-                )
         try:
             with run_lock(run_dir, "assembly"):
                 # Read under the lock: a field the request does not mention keeps its value.
                 music = body.music if "music" in body.model_fields_set else AssemblyOptions.load(run_dir).music
                 previous = AssemblyOptions.load(run_dir)
-                whoosh = body.whoosh_scenes if "whoosh_scenes" in body.model_fields_set else previous.whoosh_scenes
                 options = AssemblyOptions(
                     flash_scenes=sorted(set(body.flash_scenes)),
-                    sfx=body.sfx,
                     music=music,
-                    whoosh_scenes=None if whoosh is None else sorted(set(whoosh)),
                     camera_moves=_kept(body, previous, "camera_moves") or None,
-                    impact_off_scenes=sorted(set(_kept(body, previous, "impact_off_scenes") or [])) or None,
-                    opening_sound=previous.opening_sound if body.opening_sound is None else body.opening_sound,
                 )
                 options.save(run_dir)
         except RunLockedError as e:
@@ -1951,102 +1838,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             plan.add("voice", f"Extrait ElevenLabs de {characters} caractères avec vos réglages", estimate)
             return _needs_confirmation(plan)
         return _start(["voices", "--test", body.voice_id, "--text", text], "Test de voix")
-
-    # ------------------------------------------------------------- generated sound effects (#152)
-
-    @app.get("/api/sfx", response_model=SfxLibrary)
-    def sfx_library() -> SfxLibrary:
-        from .. import balances, sfx_generator
-
-        settings = _settings()
-        key = keystore.get_key("ELEVENLABS_API_KEY")
-        tier = balances.elevenlabs_tier(balances_api.new_session(), key, timeout=4.0) if key else ""
-        return SfxLibrary(
-            folder=str(sfx_generator.shared_folder(settings)),
-            sounds=[
-                SfxSoundView(
-                    kind=s.kind,
-                    name=s.name,
-                    seconds=s.seconds,
-                    prompt=s.prompt,
-                    tier=s.tier,
-                    too_long=s.too_long,
-                    listen_url=f"/api/sfx/kept/{s.kind}/{quote(s.name, safe='')}",
-                )
-                for s in sfx_generator.list_kept(settings)
-            ],
-            tier=tier,
-            warning=sfx_generator.FREE_WARNING if tier == sfx_generator.FREE_TIER else "",
-            prompts=sfx_generator.PROMPTS,
-            default_seconds=sfx_generator.DEFAULT_SECONDS,
-            min_seconds=sfx_generator.MIN_SECONDS,
-            max_seconds=sfx_generator.MAX_SECONDS,
-            model=settings.voice.sfx_model,
-        )
-
-    @app.post("/api/sfx/generate", response_model=JobView)
-    def sfx_generate(body: SfxGenerate) -> Response | JobView:
-        from .. import sfx_generator
-        from ..costs import estimate_sfx
-
-        settings = _voice_settings()
-        try:
-            sfx_generator.check_request(body.kind, body.duration, body.prompt)
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from e
-        if not body.confirmed:
-            plan = Plan(action="génération d'un bruitage")
-            plan.add(
-                "sfx",
-                f"Bruitage « {body.kind} » de {body.duration:g} s avec ElevenLabs",
-                estimate_sfx(settings, body.duration),
-            )
-            return _needs_confirmation(plan)
-        return _start(
-            ["sfx", "--generate", body.kind, body.prompt.strip(), "--duration", f"{body.duration:g}", "--yes"],
-            "Générer un bruitage",
-        )
-
-    @app.get("/api/sfx/samples/{name}")
-    def sfx_sample(name: str) -> FileResponse:
-        folder = (require_workdir() / "output" / "sons").resolve()
-        target = (folder / name).resolve()
-        if "/" in name or not name.endswith(".mp3") or not target.is_relative_to(folder) or not target.is_file():
-            raise HTTPException(404, "Essai introuvable")
-        return FileResponse(target, headers={"Cache-Control": "no-store"})
-
-    @app.get("/api/sfx/kept/{kind}/{name}")
-    def sfx_kept(kind: str, name: str) -> FileResponse:
-        from .. import sfx_generator
-
-        known = {s.name for s in sfx_generator.list_kept(_settings()) if s.kind == kind}
-        if name not in known:  # the name is compared with the folder's list, never joined to a path
-            raise HTTPException(404, "Son introuvable")
-        return FileResponse(
-            sfx_generator.shared_folder(_settings()) / kind / name, headers={"Cache-Control": "no-store"}
-        )
-
-    @app.post("/api/sfx/keep", response_model=SfxLibrary)
-    def sfx_keep(body: SfxKeep) -> SfxLibrary:
-        from .. import sfx_generator
-
-        try:
-            sfx_generator.keep_sfx(_settings(), body.sample, body.kind)
-        except FileNotFoundError as e:
-            raise HTTPException(404, str(e)) from e
-        except (ValueError, RuntimeError) as e:
-            raise HTTPException(422, str(e)) from e
-        return sfx_library()
-
-    @app.post("/api/sfx/remove", response_model=SfxLibrary)
-    def sfx_remove(body: SfxRemove) -> SfxLibrary:
-        from .. import sfx_generator
-
-        try:
-            sfx_generator.remove_sfx(_settings(), body.kind, body.name)
-        except FileNotFoundError as e:
-            raise HTTPException(404, str(e)) from e
-        return sfx_library()
 
     # ------------------------------------------------------------- generated music (#153)
 
