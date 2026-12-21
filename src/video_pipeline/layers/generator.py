@@ -212,7 +212,8 @@ class LayerGenerator:
                     asked[int(key)] = RETIRED.get(choice.recipe, choice.recipe)
         asked.update(override or {})
         for i, recipe in asked.items():
-            if 0 <= i < len(chosen) and chosen[i] is not None and recipe in RECIPE_LABELS:
+            # A choice made by hand also applies to a scene the table gives no plan (an object, #289).
+            if 0 <= i < len(chosen) and script.scenes[i].staging is not None and recipe in RECIPE_LABELS:
                 chosen[i] = cast(Recipe, recipe)
         return chosen
 
@@ -681,6 +682,11 @@ class LayerGenerator:
             # The scene is playable as soon as its drawings are accepted, whatever the state of its still image
             # (#218): a still dropped by hand only keeps the still, it never keeps the scene from moving.
             reason = self._still_kept_reason(existing, previous, key)
+            # An object scene keeps the key frame it had: « Image fixe » must give it back (#289).
+            made_apart = previous is not None and previous.kind != COMPOSED
+            if reason is None and existing is not None and scene.staging.subject == "object" and made_apart:
+                index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids)
+                continue
             if reason == "unchanged":
                 index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids, composed_key=key)
                 continue

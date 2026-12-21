@@ -546,6 +546,35 @@ export function Engine2DPanel({
   const cost = (n: number, usd: number) =>
     n ? ` · ${n} dessin${n > 1 ? "s" : ""} à faire (≈ ${formatUsd(usd)})` : "";
 
+  const planSelect = (
+    <label>
+      Plan type{" "}
+      <select
+        aria-label={`Plan type de la scène ${number}`}
+        value={view.recipe ?? ""}
+        disabled={busy}
+        onChange={(e) =>
+          void change("Changer le plan type", { recipe: e.target.value })
+        }
+      >
+        {view.recipe ? null : (
+          <option value="" disabled>
+            Choisir un plan…
+          </option>
+        )}
+        {view.options.map((o) => (
+          <option key={o.recipe} value={o.recipe} disabled={!o.playable}>
+            {o.label}
+            {o.automatic ? " · choix automatique" : ""}
+            {o.playable
+              ? `${cost(o.new_drawings, o.usd_high)}${o.why_not ? ` · ${o.why_not}` : ""}`
+              : ` · impossible : ${o.why_not ?? ""}`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <section
       className="board-part engine2d"
@@ -580,36 +609,14 @@ export function Engine2DPanel({
           {view.notice}
         </p>
       ) : null}
+      {view.mode === "still" && view.recipe_automatic == null ? (
+        // An object scene: a still image until a plan is picked, any plan can be (#289).
+        <p className="small">{planSelect}</p>
+      ) : null}
       {view.mode === "2d" ? (
         <>
           <p className="small">
-            <label>
-              Plan type{" "}
-              <select
-                aria-label={`Plan type de la scène ${number}`}
-                value={view.recipe ?? ""}
-                disabled={busy}
-                onChange={(e) =>
-                  void change("Changer le plan type", {
-                    recipe: e.target.value,
-                  })
-                }
-              >
-                {view.options.map((o) => (
-                  <option
-                    key={o.recipe}
-                    value={o.recipe}
-                    disabled={!o.playable}
-                  >
-                    {o.label}
-                    {o.automatic ? " · choix automatique" : ""}
-                    {o.playable
-                      ? cost(o.new_drawings, o.usd_high)
-                      : ` · impossible : ${o.why_not ?? ""}`}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {planSelect}
             <span className="small muted" id={`plan-cost-${index}`}>
               {" "}
               {chosen && chosen.new_drawings

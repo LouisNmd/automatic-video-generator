@@ -829,3 +829,32 @@ test("a click on a whole picture places a protected zone, resized and removed fr
     expect(calls.some((c) => c.url.endsWith("/marks/recalculate"))).toBe(true),
   );
 });
+
+test("an object scene left as a still image offers every plan, and picking one only saves it (#289)", async () => {
+  view = {
+    ...view,
+    mode: "still",
+    recipe: null,
+    recipe_automatic: null,
+    options: [
+      option("living_set", "Décor vivant"),
+      option("presence", "Présence", {
+        why_not: "Cette scène n'a pas de personnage pour ce plan",
+      }),
+    ],
+    layers: [],
+  };
+  panel();
+  const select = await screen.findByLabelText("Plan type de la scène 2");
+  expect(
+    screen.getByRole("option", {
+      name: /Présence · Cette scène n'a pas de personnage/,
+    }),
+  ).toBeTruthy();
+  await userEvent.selectOptions(select, "living_set");
+  await waitFor(() =>
+    expect(
+      calls.some((c) => c.method === "PUT" && c.body.recipe === "living_set"),
+    ).toBe(true),
+  );
+});

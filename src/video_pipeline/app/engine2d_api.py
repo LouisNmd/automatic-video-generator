@@ -40,6 +40,8 @@ from .layers_review import ReviewItem, layers_review
 __all__ = ["register"]
 
 #: What the user is asked to click, in French, by mark name (« Clique sur … »).
+#: A plan with a character, picked for a scene that names none (#289).
+NO_CHARACTER = "Cette scène n'a pas de personnage pour ce plan"
 #: Names of the zones placed on a whole picture, one per character (#290).
 ZONE_NAMES = tuple(f"person_{n}" for n in range(1, 5))
 #: Radius of a zone, relative to the height of the drawing: the default, the smallest and the largest.
@@ -320,11 +322,15 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     for v in views:
         v.reused_in = shared[v.id]
     options: list[RecipeOption] = []
+    by_hand = staging.subject == "object"  # no automatic plan: every plan can be picked (#289)
     for recipe, label in RECIPE_LABELS.items():
         option = RecipeOption(recipe=recipe, label=label, current=recipe == current, automatic=recipe == automatic)
         found = generator.plan(raw, visuals, {index}, None, {index: recipe})
         if index in found.unplayable:
-            option.playable, option.why_not = False, found.unplayable[index]
+            if by_hand:
+                option.why_not = NO_CHARACTER  # said, not forbidden: the drawing checks have the last word
+            else:
+                option.playable, option.why_not = False, found.unplayable[index]
         else:
             option.new_drawings = len(found.new)
             option.usd_high = plan_layers(run_dir, settings, [index], None, {index: recipe}).usd_high
@@ -333,17 +339,19 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     default_mode = resolved_mode(scene)
     mode = resolved_mode(scene, choice)
     notice: str | None = None
-    if automatic is None and staging.subject == "object":
-        # The « gesture » plan was removed (#279): an object scene has no plan type, it is a fixed image.
-        retired = choice.recipe == "gesture" or (scene_layers is not None and scene_layers.recipe == "gesture")
-        if retired:
+    stored = choice.recipe or (scene_layers.recipe if scene_layers is not None else None)
+    if by_hand and current is None:
+        if stored is not None and RETIRED.get(stored, stored) not in RECIPE_LABELS:
+            # A plan that no longer exists (« gesture », #279): the scene falls back to its still image.
+            mode = "still"
             notice = (
                 "Le plan « Geste sur un objet » a été retiré : cette scène est maintenant une image fixe. "
-                "Vous pouvez la passer en Clip IA."
+                "Vous pouvez choisir un autre plan type ou la passer en Clip IA."
             )
-        if mode == "2d":
-            mode = "still"
-            notice = notice or "Ce plan n'existe plus : cette scène est une image fixe."
+        elif mode == "2d":
+            notice = "Choisissez un plan type pour cette scène."
+    elif by_hand and next(o for o in options if o.current).why_not:
+        notice = f"{NO_CHARACTER} : les calques ne peuvent pas être dessinés."
     if (
         notice is None
         and current == "living_scene"
@@ -456,6 +464,13 @@ def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
         raise HTTPException(409, str(e)) from e
 
 
+def _forget_drawn_scene(visuals_dir: Path, index: int) -> None:
+    """Unregister the drawings of an object scene that has no plan any more: they stay on disk (#218)."""
+    layers = LayerGenerator.load_index(visuals_dir)
+    if layers.scenes.pop(str(index), None) is not None:
+        LayerGenerator.save_index(visuals_dir, layers)
+
+
 def _set_selection(run_dir: Path, index: int, count: int, clip: bool) -> None:
     """A scene joins or leaves the scenes chosen for a paid clip. Free: nothing starts, no clip is deleted."""
     clips = run_dir / rs.CLIPS_DIR
@@ -490,7 +505,7 @@ def register(
         in_2d = [
             i
             for i, scene in enumerate(script.scenes)
-            if scene.staging is not None and choices.get(str(i), SceneChoice()).mode in (None, "2d")
+            if scene.staging is not None and resolved_mode(scene, choices.get(str(i))) == "2d"
         ]
         chosen = in_2d if scenes is None else scenes
         summary = LayersSummary(scenes_2d=[i + 1 for i in in_2d], review=layers_review(run_dir))
@@ -585,7 +600,7 @@ def register(
             if body.recipe not in RECIPE_LABELS:
                 raise HTTPException(422, f"Plan type inconnu : {body.recipe}")
             found = LayerGenerator(cfg).plan(raw, visuals, {index}, None, {index: body.recipe})
-            if index in found.unplayable:
+            if index in found.unplayable and scene.staging.subject != "object":
                 raise HTTPException(422, found.unplayable[index])
             asked = body.recipe
         if "trigger" in fields and body.trigger is not None:
@@ -606,6 +621,11 @@ def register(
                     )
                 if "trigger" in fields:
                     choice.trigger = None if body.trigger in (None, scene.staging.trigger) else body.trigger
+                if scene.staging.subject == "object" and "mode" not in fields and "recipe" in fields:
+                    if asked is not None and choice.mode == "still":
+                        choice.mode = None  # picking a plan asks for the engine (#289)
+                    elif asked is None:
+                        _forget_drawn_scene(visuals, index)  # back to the still image: nothing left to play
                 choices.scenes[str(index)] = choice
                 save_choices(visuals, choices)
                 if "mode" in fields:
