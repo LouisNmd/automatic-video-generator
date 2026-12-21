@@ -30,7 +30,7 @@ from numpy.typing import NDArray
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from video_pipeline.motion2d.ambience import dust_motes, flick, is_daytime
+from video_pipeline.motion2d.ambience import flick, is_daytime
 from video_pipeline.motion2d.layer import Image
 from video_pipeline.motion2d.table import CANVAS, cover
 from video_pipeline.scene_render import SEGMENT_CRF, SEGMENT_PRESET
@@ -107,21 +107,17 @@ def flame(img: Image, light: tuple[float, float], amp: float, duration: float) -
     return apply
 
 
-def sweep(img: Image, light: tuple[float, float], amp: float, duration: float) -> Effect:
-    """V2: the halo moves slowly sideways, a theatre spot that hesitates. One full swing: the video loops."""
-    halo = np.clip(halo_small(*light) * 255, 0, 255).astype(np.uint8)
-    travel = 0.045 * amp * QW
-    strength = min(0.6, 0.24 * amp)
-
-    def apply(frame: Image, t: float) -> Image:
-        dx = travel * math.sin(TAU * t / duration)
-        move = np.array([[1, 0, dx], [0, 1, 0]], np.float32)
-        moved = cv2.warpAffine(halo, move, (QW, QH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        lit = cv2.cvtColor(cv2.resize(moved, (W, H), interpolation=cv2.INTER_LINEAR), cv2.COLOR_GRAY2BGR)
-        base = cv2.convertScaleAbs(frame, alpha=1 - strength / 2)
-        return np.asarray(cv2.add(base, cv2.multiply(frame, lit, scale=strength / 255.0)), dtype=np.uint8)
-
-    return apply
+def specks_mask(beam: Mask, t: float, count: int = 110) -> NDArray[np.uint8]:
+    """The engine's ``dust_motes`` with fewer and smaller specks (0.9 to 2.3 px of radius). Fixed seed."""
+    mask = np.zeros((H, W), np.uint8)
+    for x, y, a, k, v, e in np.random.default_rng(7).random((count, 6)):
+        px = (x * W + 26 * t * (v - 0.35) + 20 * math.sin(TAU * (0.10 + 0.12 * k) * t + a * 6.28)) % W
+        py = (y * H - 20 * t * (0.4 + v) + 16 * math.sin(TAU * (0.08 + 0.10 * e) * t + k * 6.28)) % H
+        s = float(beam[int(py), int(px)]) * (0.55 + 0.45 * math.sin(TAU * (0.3 + 0.4 * e) * t + a * 9))
+        if s > 0.04:
+            centre, radius = (int(px * 8), int(py * 8)), int((0.9 + 1.4 * k) * 8)
+            cv2.circle(mask, centre, radius, int(235 * min(1.0, s)), -1, cv2.LINE_AA, 3)
+    return np.asarray(cv2.GaussianBlur(mask, (0, 0), 0.7), dtype=np.uint8)
 
 
 def dust(img: Image, light: tuple[float, float], amp: float, duration: float) -> Effect:
@@ -130,7 +126,7 @@ def dust(img: Image, light: tuple[float, float], amp: float, duration: float) ->
     strength = min(1.0, 0.75 * amp)
 
     def apply(frame: Image, t: float) -> Image:
-        specks = dust_motes((H, W), beam, t)
+        specks = specks_mask(beam, t)
         layer = cv2.merge([cv2.convertScaleAbs(specks, alpha=strength * share) for share in WARM])
         return np.asarray(cv2.add(frame, layer), dtype=np.uint8)
 
@@ -155,29 +151,28 @@ def cloud(img: Image, light: tuple[float, float], amp: float, duration: float) -
 
 
 def breathing(img: Image, light: tuple[float, float], amp: float, duration: float) -> Effect:
-    """V5: a vignette that darkens the edges a little more, a little less."""
+    """V5: a vignette that closes in and opens again, twice over the video."""
     ys, xs = np.mgrid[0:QH, 0:QW].astype(np.float32)
     radius = np.hypot((xs / QW - 0.5) * 2, (ys / QH - 0.5) * 2) / math.sqrt(2)
-    edges = enlarge(np.asarray(np.clip((radius - 0.25) / 0.75, 0, 1), dtype=np.float32))
+    edges = enlarge(np.asarray(np.clip((radius - 0.15) / 0.75, 0, 1), dtype=np.float32))
     dark = cv2.multiply(img, edges, scale=1 / 255.0)
 
     def apply(frame: Image, t: float) -> Image:
-        depth = 0.22 + 0.09 * amp * math.sin(TAU * 2 * t / duration)
+        depth = min(0.75, max(0.0, 0.30 + 0.22 * amp * math.sin(TAU * 2 * t / duration)))
         return np.asarray(cv2.addWeighted(frame, 1.0, dark, -depth, 0), dtype=np.uint8)
 
     return apply
 
 
-EFFECTS = {"flamme": flame, "balayage": sweep, "poussiere": dust, "nuage": cloud, "respiration": breathing}
-#: The combinations worth a look: a candle with its dust, an outdoor day, a spot with dust.
+EFFECTS = {"flamme": flame, "poussiere": dust, "nuage": cloud, "respiration": breathing}
+#: The combinations worth a look: a candle with its dust, an outdoor day. The numbers keep the ticket's names
+#: (V2, the sweeping halo, was dropped: it could not be seen).
 VARIANTS: dict[str, tuple[str, ...]] = {
     "V1-flamme": ("flamme",),
-    "V2-balayage": ("balayage",),
     "V3-poussiere": ("poussiere",),
     "V4-nuage": ("nuage",),
     "V5-respiration": ("respiration",),
     "V1+V3": ("flamme", "poussiere"),
-    "V2+V3": ("balayage", "poussiere"),
     "V4+V5": ("nuage", "respiration"),
 }
 
