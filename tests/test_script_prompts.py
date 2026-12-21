@@ -20,6 +20,7 @@ from video_pipeline.app.editing import (
 from video_pipeline.config import Settings
 from video_pipeline.script_models import Script
 from video_pipeline.visuals.prompts import (
+    common_prompt,
     generated_keyframe_prompt,
     generated_motion_prompt,
     keyframe_prompt,
@@ -37,7 +38,8 @@ def test_a_user_image_prompt_replaces_the_generated_one_and_keeps_the_references
     script = _script()
     scene = script.scenes[0].model_copy(update={"image_prompt": "A quiet royal study at dawn."})
     prompt = keyframe_prompt("style", script, scene)
-    assert prompt.startswith("A quiet royal study at dawn.")
+    # The common part (style, palette, era) is always sent first (#293), then the text of the person.
+    assert prompt.startswith(f"{common_prompt('style', script)} A quiet royal study at dawn.")
     assert "Reference image 1 shows" in prompt, "the characters are still sent as references"
     assert "Film frame" not in prompt, "the generated part is replaced"
 
