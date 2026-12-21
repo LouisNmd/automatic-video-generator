@@ -85,6 +85,7 @@ from ..visuals import load_script
 from ..visuals.prompts import common_prompt, keyframe_prompt
 from . import balances_api, editing, engine2d_api, hook_api, stats_api, store
 from . import keys as keystore
+from .clipboard import copy_to_clipboard
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
 from .health import Check, installation_report
 from .jobs import JobRegistry, JobView, RunBusyError, worker_env
@@ -2198,15 +2199,13 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/clipboard", response_model=Done)
     def clipboard(body: ClipboardText) -> Done:
-        """Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).
+        """Copy a text with ``pbcopy`` (``clipboard.copy_to_clipboard``: UTF-8, checked, never logged).
 
         ``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.
         Outside macOS (CI, ``--browser``) the copy is left to the browser."""
         if sys.platform != "darwin":
             return Done(done=False, detail="La copie se fait dans le navigateur.")
-        try:
-            subprocess.run(["pbcopy"], input=body.text.encode("utf-8"), check=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
+        if not copy_to_clipboard(body.text):
             return Done(done=False, detail="pbcopy a échoué : la copie se fait dans le navigateur.")
         return Done()
 

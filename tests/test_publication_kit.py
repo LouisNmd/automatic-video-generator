@@ -183,8 +183,11 @@ def test_clipboard_uses_stdin_and_never_logs(app: App, monkeypatch: pytest.Monke
     http, _, _ = app
     seen: dict[str, Any] = {}
 
-    def fake_run(cmd: list[str], **kw: Any) -> None:
+    def fake_run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[bytes]:
+        if cmd == ["pbpaste"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout=seen["input"])
         seen.update(cmd=cmd, input=kw.get("input"))
+        return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(subprocess, "run", fake_run)

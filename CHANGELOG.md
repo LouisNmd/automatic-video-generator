@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Correction : « Copier » abîmait les accents et les emojis** (#307). La copie impose maintenant l'UTF-8 et relit le presse-papiers ; en cas d'écart, le navigateur prend le relais. À vérifier sur votre Mac, application ouverte depuis le Finder.
 - **Alerte de lecture des sous-titres retravaillée** (#298). Une seule alerte par scène (le pire groupe et le nombre de groupes), avec un conseil selon la cause, et un réglage pour la couper. Le seuil de 20 caractères par seconde ne change pas : il faut d'abord mesurer vos vidéos (`scripts/measure_reading.py`).
 - **Nombres en chiffres dans les sous-titres** (#304). « mille neuf cent quarante-cinq » s'affiche « 1945 » ; la voix et le script ne changent pas. Réglage « Nombres en chiffres dans les sous-titres » (activé). Une vidéo déjà assemblée passe « à réassembler » (gratuit) ; les vidéos publiées ne sont pas touchées.
 - **L'étape Script ne contient plus que le texte** (#291). « Image de départ » et « Animation » (réservée aux scènes en « Clip IA ») se modifient dans la fiche de la scène, à l'étape Scènes. « Réécrire l'animation » depuis une scène affiche enfin la proposition de Claude (elle était perdue, bien que payée) ; elle n'est enregistrée qu'avec « Enregistrer l'animation ».
