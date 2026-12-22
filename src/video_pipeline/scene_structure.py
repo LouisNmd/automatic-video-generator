@@ -28,10 +28,18 @@ Direction = Literal["up", "down"]
 Mapping = dict[int, int]
 
 
+#: Without the manifest nothing says what was validated: nothing is moved.
+UNREADABLE = "manifest.json absent ou illisible : les scènes ne peuvent pas être modifiées."
+
+
 def scene_edit_allowed(run_dir: Path) -> tuple[bool, str]:
     """Whether scenes may still be added, removed or moved, and why not (French)."""
     visuals = run_dir / rs.VISUALS_DIR
     clips = run_dir / rs.CLIPS_DIR
+    try:
+        state = RunState.load(run_dir)
+    except (OSError, ValueError):
+        return False, UNREADABLE
     options = AssemblyOptions.load(run_dir)
     made = (
         any(visuals.glob("scene_*"))
@@ -41,7 +49,7 @@ def scene_edit_allowed(run_dir: Path) -> tuple[bool, str]:
         or any((run_dir / "segments").glob("*.mp4"))
         or bool(options.flash_scenes or options.camera_moves or options.transition_scenes)
         or bool(AmbienceIndex.load(run_dir).scenes)
-        or bool(RunState.load(run_dir).scene_validations)
+        or bool(state.scene_validations)
         or (run_dir / rs.FINAL).exists()
     )
     return (False, REFUSED) if made else (True, "")
