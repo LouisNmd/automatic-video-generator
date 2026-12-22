@@ -400,8 +400,8 @@ class DuckingConfig(BaseModel):
 
     enabled: bool = True
     #: Linear level of the voice from which the music is compressed (0 to 1).
-    threshold: float = 0.05
-    ratio: float = 8.0
+    threshold: float = 0.1
+    ratio: float = 3.0
     #: Milliseconds the music takes to come back after the voice.
     release: int = 400
 
@@ -435,7 +435,7 @@ class AssemblerConfig(BaseModel):
     ambience: AmbienceConfig = Field(default_factory=AmbienceConfig)
     #: Optional background music, looped if shorter than the video.
     music_path: str = "assets/music/background.mp3"
-    music_volume: float = 0.15
+    music_volume: float = 0.3
     #: Music of the videos that do not choose one: a catalogue id, ``"mine"`` (``music_path``), ``"none"``, or ``""``
     #: (``music_path`` if the file exists, else no music).
     music_default: str = ""

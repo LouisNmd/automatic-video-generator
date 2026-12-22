@@ -194,7 +194,7 @@ def test_the_gain_comes_before_the_volume_and_the_ducking(tmp_path: Path) -> Non
     args = ([tmp_path / "a.png"], [10.0], tmp_path / "v.mp3", tmp_path / "c.ass", tmp_path / "o.mp4", music)
     graph = Assembler(Settings()).build_command(*args, music_gain_db=-6.5)  # type: ignore[arg-type]
     text = graph[graph.index("-filter_complex") + 1]
-    assert "volume=-6.5dB,volume=0.15" in text and text.index("volume=-6.5dB") < text.index("sidechaincompress")
+    assert "volume=-6.5dB,volume=0.3" in text and text.index("volume=-6.5dB") < text.index("sidechaincompress")
     plain = Assembler(Settings()).build_command(*args)  # type: ignore[arg-type]
     assert "dB," not in plain[plain.index("-filter_complex") + 1]
 

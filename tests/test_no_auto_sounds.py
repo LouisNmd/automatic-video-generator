@@ -28,7 +28,11 @@ OLD_CHOICES = {
 
 
 def test_a_montage_validated_before_keeps_its_fingerprint(tmp_path: Path) -> None:
-    assert edit_fingerprint(tmp_path, Settings()) == FINGERPRINT_BEFORE
+    settings = Settings()
+    settings.captions.font = "Montserrat"  # the font of then: changing it does redraw the captions (#322)
+    assert edit_fingerprint(tmp_path, settings) == FINGERPRINT_BEFORE
+    settings.captions.max_cps = 12  # a warning only: the video is the same
+    assert edit_fingerprint(tmp_path, settings) == FINGERPRINT_BEFORE
 
 
 def test_an_old_assembly_file_loads_and_is_not_rewritten(tmp_path: Path) -> None:

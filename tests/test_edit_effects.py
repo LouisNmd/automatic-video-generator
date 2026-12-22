@@ -196,7 +196,11 @@ def test_a_clip_gets_the_framing_after_fitting() -> None:
 def test_ducking_only_exists_with_music(tmp_path: Path) -> None:
     assert "sidechaincompress" not in _graph(_settings(), tmp=tmp_path)
     with_music = _graph(_settings(), music=True, tmp=tmp_path)
-    assert "sidechaincompress=threshold=0.05:ratio=8.0" in with_music and "asplit=2[voice][voice_key]" in with_music
+    assert (
+        "volume=0.3" in with_music
+        and "sidechaincompress=threshold=0.1:ratio=3.0" in with_music
+        and "asplit=2[voice][voice_key]" in with_music
+    )
     assert "sidechaincompress" not in _graph(_settings(ducking=False), music=True, tmp=tmp_path)
 
 
