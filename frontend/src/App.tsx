@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import icon from "../../assets/icon/icon.svg";
 import { api, json, type AppInfo } from "./api/client";
 import { ConfirmProvider } from "./components/Confirm";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -59,7 +60,10 @@ export function App() {
     <ConfirmProvider>
     <div className="layout">
       <nav className="sidebar" aria-label="Navigation">
-        <h1>Video Generator</h1>
+        <h1 className="brand">
+          <img src={icon} alt="" width={28} height={28} />
+          Video Generator
+        </h1>
         <a href="#/nouvelle" className="new-video" aria-current={page === "new" ? "page" : undefined}>
           + Nouvelle vidéo
         </a>

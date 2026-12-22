@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- L'application a son icône (Dock, Finder, menu de gauche, onglet du navigateur) : une pile de vidéos verticales (#367).
+
 - Page d'une vidéo : les étapes restent les mêmes du début à la fin, avec une seule étape « Scènes », verrouillée tant que les personnages ne sont pas validés ; des personnages rouverts ne cachent plus les scènes déjà faites (#372).
 
 - Personnages : l'aperçu montre le personnage en entier (cadre 9:16, sans rognage), y compris pour une image déposée dans un autre format (#371).

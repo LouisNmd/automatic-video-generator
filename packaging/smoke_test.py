@@ -95,11 +95,24 @@ def check_min_macos(app: Path) -> None:
     print(f"OK : aucun binaire n'exige plus que macOS {declared[0]}.{declared[1]}")
 
 
+def check_icon(app: Path) -> None:
+    """The bundle shows the icon of the repository in the Dock and the Finder (#367)."""
+    name = plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get("CFBundleIconFile")
+    if not name:
+        fail("CFBundleIconFile absent d'Info.plist")
+    bundled = app / "Contents" / "Resources" / (name if name.endswith(".icns") else f"{name}.icns")
+    source = Path(__file__).resolve().parents[1] / "assets" / "icon" / "icon.icns"
+    if not bundled.is_file() or bundled.read_bytes() != source.read_bytes():
+        fail(f"icône absente ou différente de celle du dépôt : {bundled}")
+    print("OK : icône de l'app")
+
+
 def main(app: Path) -> None:
     executable = app / "Contents" / "MacOS" / "Video Generator"
     if not executable.is_file():
         fail(f"exécutable introuvable : {executable}")
     check_min_macos(app)
+    check_icon(app)
 
     forbidden = [p for p in app.rglob("*") if p.name in (".env", "settings.yaml")]
     if forbidden:
