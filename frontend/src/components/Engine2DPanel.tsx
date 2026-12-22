@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, json, runFileUrl, type JobView } from "../api/client";
+import { BeamBoard, type Placement } from "./BeamBoard";
 import type { components } from "../api/schema";
 import { formatUsd } from "../format";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
@@ -397,6 +398,21 @@ export function Engine2DPanel({
     }
   };
 
+  /** Place the beam of light by hand, or go back to the detection (``null``): free. */
+  const beam = async (placement: Placement | null) => {
+    onError(null);
+    try {
+      const done = await api<Result>(
+        `${url}/beam`,
+        placement ? json("PUT", placement) : { method: "DELETE" },
+      );
+      setView(complete(done.view));
+      reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const mark = async (
     layer: string,
     name: string,
@@ -537,6 +553,8 @@ export function Engine2DPanel({
   const fileUrl = (layer: Layer) =>
     layer.file ? runFileUrl(run, layer.file, layer.version ?? undefined) : null;
   const layerById = (id: string) => view.layers.find((l) => l.id === id);
+  const beamLayer = view.beam ? layerById(view.beam.layer) : undefined;
+  const beamUrl = beamLayer ? fileUrl(beamLayer) : null;
   const pending = view.to_check.filter(([id]) =>
     view.layers.some((l) => l.id === id && l.scenes.includes(index)),
   );
@@ -650,6 +668,16 @@ export function Engine2DPanel({
               disabled={busy}
               onChange={(body) => void change("Changer les effets", body)}
               onPreview={view.missing_drawings > 0 ? undefined : () => void launch()}
+            />
+          ) : null}
+          {beamUrl && view.beam ? (
+            <BeamBoard
+              key={beamUrl}
+              number={number}
+              url={beamUrl}
+              beam={view.beam}
+              disabled={busy}
+              onSave={(placement) => void beam(placement)}
             />
           ) : null}
           {view.still_kept ? (

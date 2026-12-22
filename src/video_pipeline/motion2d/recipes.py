@@ -22,9 +22,9 @@ import cv2
 import numpy as np
 from loguru import logger
 
-from ..scene2d_effects import EFFECT_IDS, normalize
+from ..scene2d_effects import EFFECT_IDS, BeamShape, normalize
 from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, rain_intensity
-from .beam import BEAM_WORDS, Beam, find_beams
+from .beam import BEAM_WORDS, Band, Beam, find_beams
 from .drawn_smoke import DrawnSmoke
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
@@ -69,6 +69,10 @@ class SceneInputs:
     #: Also find what every effect could do on the drawing, for the screen: ``seen`` = (automatic, unavailable).
     survey: bool = False
     seen: tuple[list[str], dict[str, str]] | None = None
+    #: A beam placed by hand (#401): source, arrival and half width, in shares of the drawing.
+    beam: tuple[float, float, float, float, float] | None = None
+    #: With ``survey``: the beams that would be played, for the screen.
+    beam_shapes: list[BeamShape] | None = None
     #: Filled by the recipe: what the person must know about this render, in French (never blocking).
     notes: list[str] = field(default_factory=list)
 
@@ -146,6 +150,7 @@ class Decor:
         light: tuple[float, float] | None = None,
         lit: bool = False,
         survey: bool = False,
+        placed: Band | None = None,
     ) -> None:
         """``keep``: weight of the zones no effect may touch. ``calm``: only the effects that move no shape.
 
@@ -159,13 +164,16 @@ class Decor:
         self.words = text.lower()
         self.calm, self.lit, self.chosen, self.strength = calm, lit, chosen, strength
         self.duration, self.light = duration, light
+        self.placed = placed
         self.scale = self.base.shape[1] / 1080
         self.underwater = has_underwater(self.words) and not lit
         self._found: dict[str, Any] = {}
         automatic = self._automatic(ambience)
         wanted = automatic if chosen is None else {i for i in chosen if self._missing(i) is None}
         self.seen: tuple[list[str], dict[str, str]] | None = None
+        self.shapes: list[Band] = []
         if survey:
+            self.shapes = [beam.band for beam in self._beams()] if not self.underwater else []
             found = {i: self._missing(i) for i in EFFECT_IDS}
             self.seen = (normalize(automatic), {i: why for i, why in found.items() if why is not None})
         self._build(wanted, ambience)
@@ -228,6 +236,8 @@ class Decor:
 
     def _beams(self) -> list[Beam]:
         def find() -> Any:
+            if self.placed is not None:  # placed by hand: the only one, however faint the picture is there
+                return [Beam(self.base, self.placed, self.keep, strength=self.strength)]
             lit = [
                 Beam(self.base, band, self.keep, seed=7 + n, strength=self.strength)
                 for n, band in enumerate(find_beams(self.base))
@@ -252,9 +262,10 @@ class Decor:
         window = self._window_life()
         if self.lit:
             lit = {"cloud_shadow", "vignette"} if day else {"flicker", "dust"}
-            return (
-                lit | window | ({"smoke"} if self._smoke_asked(ambience) and self._smoke_mask() is not None else set())
-            )
+            if self.placed is not None and not self.underwater:
+                lit.add("beam")
+            smoke = {"smoke"} if self._smoke_asked(ambience) and self._smoke_mask() is not None else set()
+            return lit | window | smoke
         out: set[str] = set(window)
         if not day and self._windows():
             out.add("windows")
@@ -276,7 +287,9 @@ class Decor:
             out.add("snow")
         if self._smoke_asked(ambience) and self._smoke_mask() is not None:  # only the sky moves: allowed when calm
             out.add("smoke")
-        if outdoors and rain is None:  # neither under the water nor in the rain
+        if outdoors and self.placed is not None:
+            out.add("beam")
+        elif outdoors and rain is None:  # neither under the water nor in the rain
             beam_asked = ambience == "dust" or has_word(words, BEAM_WORDS)
             if beam_asked and self._beams():
                 out.add("beam")  # a found beam carries its own dust
@@ -500,13 +513,50 @@ def _tell(inputs: SceneInputs, decor: Decor, hint: str) -> None:
         logger.warning(note)
 
 
-def _decor(inputs: SceneInputs, image: Image, **kw: Any) -> Decor:
+def _canvas_of(shape: tuple[int, ...], zoom: float) -> tuple[float, float, float]:
+    """``(scale, x0, y0)``: a point of the drawing is at ``point * scale - (x0, y0)`` on the canvas."""
+    scale = cover(shape, zoom)
+    return scale, (round(shape[1] * scale) - CANVAS.width) // 2, (round(shape[0] * scale) - CANVAS.height) // 2
+
+
+def _placed_band(beam: tuple[float, float, float, float, float], shape: tuple[int, ...], zoom: float) -> Band:
+    scale, x0, y0 = _canvas_of(shape, zoom)
+    h, w = shape[:2]
+    ax, ay = beam[0] * w * scale - x0, beam[1] * h * scale - y0
+    bx, by = beam[2] * w * scale - x0, beam[3] * h * scale - y0
+    length = max(1.0, float(np.hypot(bx - ax, by - ay)))
+    angle = float(np.degrees(np.arctan2(ay - by, bx - ax)))
+    half = beam[4] * w * scale
+    return Band((ax + bx) / 2, (ay + by) / 2, angle, half, -length / 2, length / 2, 0.0, placed=True)
+
+
+def _shape_of(band: Band, shape: tuple[int, ...], zoom: float) -> BeamShape:
+    """``band`` (canvas pixels) on the drawing; a found beam goes down the picture, a placed one as clicked."""
+    scale, x0, y0 = _canvas_of(shape, zoom)
+    h, w = shape[:2]
+    ux, uy = float(np.cos(np.radians(band.angle))), -float(np.sin(np.radians(band.angle)))
+    ends = [(band.x + ux * s, band.y + uy * s) for s in (band.start, band.end)]
+    if not band.placed:
+        ends.sort(key=lambda point: point[1])
+    (ax, ay), (bx, by) = [((x + x0) / (w * scale), (y + y0) / (h * scale)) for x, y in ends]
+    return BeamShape(
+        x1=round(ax, 4), y1=round(ay, 4), x2=round(bx, 4), y2=round(by, 4), half=round(band.half / (w * scale), 4)
+    )
+
+
+def _decor(
+    inputs: SceneInputs, image: Image, drawing: tuple[int, ...] | None = None, zoom: float = BACKGROUND, **kw: Any
+) -> Decor:
     """The decor of a scene with its timing, its ambience and the effects ticked for it."""
+    shape = image.shape if drawing is None else drawing
+    placed = None if inputs.beam is None else _placed_band(inputs.beam, shape, zoom)
     decor = Decor(
         image, inputs.decor_text, ambience=inputs.ambience, chosen=inputs.chosen,
-        strength=inputs.strength, duration=inputs.frames / inputs.fps, survey=inputs.survey, **kw,
+        strength=inputs.strength, duration=inputs.frames / inputs.fps, survey=inputs.survey, placed=placed, **kw,
     )  # fmt: skip
     inputs.seen = decor.seen
+    if decor.seen is not None:
+        inputs.beam_shapes = [_shape_of(band, shape, zoom) for band in decor.shapes]
     return decor
 
 
@@ -536,7 +586,8 @@ def living_scene(inputs: SceneInputs) -> Frame:
 def _lit(inputs: SceneInputs, drawing: Image, calm: bool) -> Frame:
     """A picture lit from outside: a flame and its dust, or a cloud and a vignette by day (#310)."""
     picture = _decor_canvas(drawing, 1.0)
-    decor = _decor(inputs, picture, light=inputs.light or (0.0, 0.25), lit=True, calm=calm)
+    light = inputs.light or (0.0, 0.25)
+    decor = _decor(inputs, picture, drawing.shape, 1.0, light=light, lit=True, calm=calm)
     return lambda i: decor.frame(i / inputs.fps)
 
 

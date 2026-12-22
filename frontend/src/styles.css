@@ -630,3 +630,13 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; }
 @media (prefers-color-scheme: dark) {
   .fx-item.on { background: rgba(251, 146, 60, 0.12); }
 }
+
+/* The beam of light over its drawing (#401): two strokes, dark under light, to be seen on any picture. */
+.beam-picture { position: relative; display: inline-block; max-width: min(100%, 270px); line-height: 0; }
+.beam-picture.placing { cursor: crosshair; }
+.beam-picture img { display: block; max-width: 100%; }
+.beam-picture svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.beam-picture polygon { fill: none; stroke: #111; stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.beam-picture line, .beam-picture polyline { fill: none; stroke: #111; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.beam-picture g { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.beam-picture circle { fill: #111; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }

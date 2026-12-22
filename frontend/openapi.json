@@ -669,6 +669,116 @@
         "title": "BalancesView",
         "type": "object"
       },
+      "BeamPlacement": {
+        "description": "From the source (``x1, y1``) to the arrival (``x2, y2``), as shares of the drawing; ``half`` of its width.",
+        "properties": {
+          "half": {
+            "maximum": 0.2,
+            "minimum": 0.01,
+            "title": "Half",
+            "type": "number"
+          },
+          "x1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X1",
+            "type": "number"
+          },
+          "x2": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X2",
+            "type": "number"
+          },
+          "y1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y1",
+            "type": "number"
+          },
+          "y2": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2",
+          "half"
+        ],
+        "title": "BeamPlacement",
+        "type": "object"
+      },
+      "BeamShape": {
+        "description": "A beam as the screen draws it: from its source to its arrival, in shares of the drawing.",
+        "properties": {
+          "half": {
+            "title": "Half",
+            "type": "number"
+          },
+          "x1": {
+            "title": "X1",
+            "type": "number"
+          },
+          "x2": {
+            "title": "X2",
+            "type": "number"
+          },
+          "y1": {
+            "title": "Y1",
+            "type": "number"
+          },
+          "y2": {
+            "title": "Y2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2",
+          "half"
+        ],
+        "title": "BeamShape",
+        "type": "object"
+      },
+      "BeamView": {
+        "description": "The beam of light of the scene, to be drawn over its picture (#401).",
+        "properties": {
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/BeamShape"
+            },
+            "title": "Shapes",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "placed",
+              "detected",
+              "none",
+              "unknown"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "source"
+        ],
+        "title": "BeamView",
+        "type": "object"
+      },
       "BugReportRequest": {
         "properties": {
           "note": {
@@ -1819,6 +1929,16 @@
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "beam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BeamView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "draw_usd": {
             "default": 0.0,
@@ -12128,6 +12248,112 @@
           }
         },
         "summary": "Engine Set"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/engine2d/beam": {
+      "delete": {
+        "description": "Go back to the detection.",
+        "operationId": "beam_reset_api_runs__run__scenes__index__engine2d_beam_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Beam Reset"
+      },
+      "put": {
+        "description": "Place the beam of light by hand (#401). Free.",
+        "operationId": "beam_set_api_runs__run__scenes__index__engine2d_beam_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeamPlacement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Beam Set"
       }
     },
     "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {

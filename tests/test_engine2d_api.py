@@ -22,6 +22,7 @@ from video_pipeline.layers import analysis
 from video_pipeline.layers.generator import LayerGenerator, load_marks
 from video_pipeline.motion2d.render import is_2d
 from video_pipeline.scene2d_choices import load_choices
+from video_pipeline.scene2d_effects import drawing_signature
 from video_pipeline.staging import RECIPE_LABELS
 
 from . import test_layers_drawings as d
@@ -749,3 +750,53 @@ def test_the_effects_are_chosen_for_free_and_taken_back_in_one_call(
     back = http.put(_url(run, 0), json={"effects": None, "intensity": None}).json()
     assert back["view"]["effects_manual"] is False and load_choices(run / "visuals").scenes == {}
     assert not ctx.jobs.running()
+
+
+@pytest.mark.slow
+def test_a_beam_placed_by_hand_is_kept_with_its_drawing_and_only_changes_its_scene(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    visuals = run / "visuals"
+    before = http.get(_url(run, 0)).json()
+    assert before["beam"]["source"] == "unknown" and before["beam"]["shapes"] == []
+
+    def signatures() -> list[str]:
+        return [drawing_signature(visuals, i) for i in (0, 1)]
+
+    keys = signatures()
+    http.put(_url(run, 0), json={"effects": ["dust"]})
+    place = {"x1": 0.7, "y1": 0.2, "x2": 0.1, "y2": 0.4, "half": 0.04}
+    assert http.put(f"{_url(run, 0)}/beam", json={**place, "x1": 1.2}).status_code == 422
+    assert http.put(f"{_url(run, 0)}/beam", json={**place, "x2": 0.7, "y2": 0.21}).status_code == 422
+    view = http.put(f"{_url(run, 0)}/beam", json=place).json()["view"]
+    assert view["beam"]["source"] == "placed" and view["beam"]["shapes"] == [place]
+    beam = next(e for e in view["effects"] if e["id"] == "beam")
+    assert beam["available"] and beam["checked"] and beam["automatic"]
+    assert load_choices(visuals).scenes["0"].effects == ["dust", "beam"]
+    changed = signatures()
+    assert changed[0] != keys[0] and changed[1] == keys[1]
+
+    # A new drawing goes back to the detection; the old one finds its placement again.
+    (layer,) = view["layers"]
+    drawing = run / layer["file"]
+    old = drawing.read_bytes()
+    cv2.imwrite(str(drawing), np.full((192, 108, 3), 90, np.uint8))
+    assert http.get(_url(run, 0)).json()["beam"]["source"] != "placed"
+    drawing.write_bytes(old)
+    assert http.get(_url(run, 0)).json()["beam"]["source"] == "placed"
+
+    view = http.delete(f"{_url(run, 0)}/beam").json()["view"]
+    assert view["beam"]["source"] == "unknown" and signatures() == keys
+
+
+@pytest.mark.slow
+def test_a_beam_cannot_be_placed_before_the_scene_is_drawn(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir, draw=False)
+    place = {"x1": 0.7, "y1": 0.2, "x2": 0.1, "y2": 0.4, "half": 0.04}
+    assert http.put(f"{_url(run, 0)}/beam", json=place).status_code == 422
+    assert http.get(_url(run, 0)).json()["beam"] is None

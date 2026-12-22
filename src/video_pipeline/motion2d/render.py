@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from .. import events
 from .. import run_state as rs
 from ..layers.analysis import load_bgr
+from ..layers.beam_place import load_placement
 from ..layers.generator import LayerGenerator, load_marks
 from ..layers.models import MARKED_KINDS, LayersIndex
 from ..scene2d_choices import choice_of
@@ -141,6 +142,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         raise ValueError(f"La scène {number} n'a pas de mise en scène (staging) : refaites le script.")
     images, hashes = _roles(index, ids, visuals / "layers")
     chosen = choice_of(visuals, number)
+    placed = next((p for i in ids if (p := load_placement(visuals / "layers", index.layers[i].file)) is not None), None)
     setup = SceneInputs(
         recipe=index.scenes[str(number)].recipe,
         frames=inputs.frames[number],
@@ -152,6 +154,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         ambience=staging.ambience,
         chosen=None if chosen.effects is None else tuple(normalize(chosen.effects)),
         strength=(chosen.intensity or 100) / 100,
+        beam=None if placed is None else (placed.x1, placed.y1, placed.x2, placed.y2, placed.half),
     )
     parts: list[Any] = [
         sorted(hashes),
@@ -169,6 +172,8 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append(["effects", setup.chosen])
     if setup.strength != 1.0:
         parts.append(["intensity", setup.strength])
+    if setup.beam is not None:
+        parts.append(["beam", setup.beam])
     found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
     found.seen_at = (visuals, number)
     setup.survey = True
@@ -204,7 +209,7 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
             "quand même » ne règle pas ce problème ; redessinez-le, ou déposez votre propre image à sa place."
         ) from e
     if setup.seen_at is not None and setup.inputs.seen is not None:
-        write_seen(*setup.seen_at, *setup.inputs.seen)
+        write_seen(*setup.seen_at, *setup.inputs.seen, beams=setup.inputs.beam_shapes)
     inputs = setup.inputs
     previous: Any = None
 
