@@ -62,14 +62,18 @@ def publish(folder: Path, app: Path) -> None:
     (folder / "latest").write_text(json.dumps(release), encoding="utf-8")
 
 
-def close_windows(app: Path) -> None:
-    """The instance the script opened (only processes of the test app)."""
-    subprocess.run(["pkill", "-f", str(app / "Contents" / "MacOS")], check=False)
+def pids() -> list[str]:
+    return subprocess.run(["pgrep", "-x", "Video Generator"], capture_output=True, text=True).stdout.split()
+
+
+def close_windows() -> None:
+    """The instances of the app (a CI runner has no other)."""
+    subprocess.run(["pkill", "-x", "Video Generator"], check=False)
     time.sleep(3)
 
 
 def exchange(app: Path, action: str, expected_status: str, expected_version: str) -> None:
-    close_windows(app)
+    close_windows()
     server = subprocess.Popen(
         [str(app / "Contents" / "MacOS" / "Video Generator"), "app", "--headless"], stdout=subprocess.PIPE, text=True
     )
@@ -116,8 +120,9 @@ def exchange(app: Path, action: str, expected_status: str, expected_version: str
     if result != expected_status or version(app) != expected_version:
         fail(f"{action} : statut {result}, version {version(app)} (attendu {expected_status}, {expected_version})")
     time.sleep(5)
-    if subprocess.run(["pgrep", "-f", str(app / "Contents" / "MacOS")], capture_output=True).returncode:
-        fail(f"{action} : l'app n'est pas rouverte")
+    if len(pids()) != 1:  # reopened, and the version that did not start is gone
+        subprocess.run(["ps", "-axo", "pid,etime,command"], check=False)
+        fail(f"{action} : {len(pids())} processus de l'app au lieu d'un")
     print(f"OK : {action} → {result}, version {version(app)}, rouverte")
 
 
@@ -140,7 +145,7 @@ def main(old: Path, new: Path, broken: Path) -> None:
             exchange(app, "update", "rolled_back", version(new))
             exchange(app, "rollback", "ok", version(old))
         finally:
-            close_windows(app)
+            close_windows()
             http.shutdown()
             shutil.rmtree(app.parent, ignore_errors=True)
 

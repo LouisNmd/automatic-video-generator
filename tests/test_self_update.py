@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import plistlib
 import shutil
 import subprocess
@@ -206,6 +207,10 @@ echo "$v" >> "{tmp_path}/opened"
 if [ "$v" = "{marker_for}" ]; then
   : > "$VIDEO_GEN_APP_SUPPORT/update/started-$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['id'])" \
 "$VIDEO_GEN_APP_SUPPORT/update/state.json").json"
+else
+  cp "$(command -v sleep)" "{tmp_path}/Video Generator"
+  "{tmp_path}/Video Generator" 60 >/dev/null 2>&1 &
+  echo $! > "{tmp_path}/stuck-$v"
 fi
 """
     )
@@ -282,6 +287,10 @@ def test_a_version_that_does_not_start_is_rolled_back_with_its_settings(
     assert (support / "settings.json").read_text() == '{"a": 1}'
     assert (tmp_path / "opened").read_text().split() == ["99.0.0", __version__]  # no loop
     assert version_of(u._kept()) == "0.0.1"  # replaced only after a successful start
+    stuck = int((tmp_path / "stuck-99.0.0").read_text())
+    time.sleep(0.5)
+    assert not Path(f"/proc/{stuck}/cmdline").exists() or not Path(f"/proc/{stuck}/cmdline").read_bytes()
+    os.kill(int((tmp_path / f"stuck-{__version__}").read_text()), 9)  # the restored app is left running
     outcome = u.outcome()
     assert outcome is not None and outcome.outcome == "rolled_back" and u.failed_version() == "99.0.0"
     u.dismiss()

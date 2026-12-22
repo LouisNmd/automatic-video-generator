@@ -37,6 +37,10 @@ if ! mv "$new" "$app" 2>>"$log"; then
   exit 1
 fi
 
+# Processes are found by name, never by path: ps writes accented paths as escapes under the C locale.
+running() { pgrep -x "Video Generator" 2>/dev/null; }
+before=" $(running | tr '\n' ' ') "
+
 say "ouverture de la nouvelle version"
 "$opener" "$app" >>"$log" 2>&1
 i=0
@@ -54,9 +58,9 @@ if [ -f "$marker" ]; then
 fi
 
 say "pas de démarrage en $start_wait s : retour à la version précédente"
-# The processes of the app are those whose command starts with its path (compared as text, not as a pattern).
-for child in $(ps -axo pid=,command= | APP_PREFIX="$app/Contents/MacOS/" awk '{ p = $1; sub(/^ *[0-9]+ +/, "")
-    if (index($0, ENVIRON["APP_PREFIX"]) == 1) print p }'); do
+# Only those that appeared with the new version.
+for child in $(running); do
+  case "$before" in *" $child "*) continue ;; esac
   kill "$child" 2>/dev/null
   sleep 2
   kill -9 "$child" 2>/dev/null

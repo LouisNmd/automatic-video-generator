@@ -29,9 +29,10 @@ def register(app: FastAPI, updater: SelfUpdater) -> None:
             cache[:] = [updates.check_for_update()]
         reason = updater.unavailable()
         kept = updater.previous()
-        data = cache[0].model_dump() | {"can_install": reason is None, "reason": reason}
         return UpdateView(
-            **data,
+            **cache[0].model_dump(exclude={"can_install", "reason"}),
+            can_install=reason is None,
+            reason=reason,
             progress=updater.progress,
             last=updater.outcome(),
             previous_version=kept[0] if kept else None,
