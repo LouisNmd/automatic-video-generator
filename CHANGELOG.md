@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Polices candidates pour les sous-titres** (#322, étape 1). `scripts/demo_fonts.py` rend cinq polices libres sur la même image. La police des vidéos ne change pas tant que le choix n'est pas fait.
+
 - **Sous-titres sur deux lignes** (#315). Réglage « Lignes de sous-titres » : 2 affiche 4 mots sur deux lignes, le mot dit surligné. Défaut 1 : les vidéos existantes ne changent pas.
 
 - **Plus de réécriture automatique du script** (#299). La relecture signale les points flous ; « Réécrire les points signalés » (payant) propose un nouveau texte, que vous acceptez scène par scène. Le réglage `review.auto_rewrite` est supprimé (un ancien fichier qui le contient se charge).
