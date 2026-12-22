@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Bouton « Signaler un bug »** (#264). Un rapport prêt à coller : erreurs par étape et par tâche (conservées après la fermeture de l'application), alertes, calques refusés, coûts et journal, sans clé ni chemin de votre Mac. Aperçu avant copie.
+
 - **Moteur 2D : les repères ont une légende** (#270). Chaque point porte un numéro, repris sous l'image avec son nom et son état (sûr, peu fiable, placé à la main) ; la forme du point change aussi.
 
 - **Hashtags toujours en minuscules** (#308), y compris `#shorts`, sans doublon ni ponctuation. Les anciens scripts ne sont pas réécrits.

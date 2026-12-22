@@ -12,7 +12,8 @@ from loguru import logger
 
 from . import ambience, costs, events
 from . import run_state as rs
-from .config import Settings, load_settings, parse_duration
+from .bug_report import build_report
+from .config import SECRET_FIELDS, Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .planning import plan_ambience, plan_layers
@@ -197,6 +198,10 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
 
+    bug = sub.add_parser("bug-report", help="Imprimer le rapport de bug d'une vidéo (sans clé ni chemin)")
+    bug.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    bug.add_argument("--scene", type=int, help="Numéro de la scène concernée (à partir de 1)")
+
     app = sub.add_parser("app", help="Ouvrir l'application (fenêtre ; --browser pour le navigateur)")
     app.add_argument("--browser", action="store_true", help="Ouvrir dans le navigateur au lieu d'une fenêtre")
     app.add_argument("--headless", action="store_true", help="Sans fenêtre : affiche l'URL et le jeton en JSON")
@@ -261,7 +266,7 @@ def main(argv: list[str] | None = None) -> None:
         result = run_command(args, settings)
         if args.command == "status":
             print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result)
-        elif args.command == "check":
+        elif args.command in ("check", "bug-report"):
             print(result)
         elif args.command == "motion-check":
             print(
@@ -399,6 +404,15 @@ def run_command(
             redraw=set(args.redraw or []),
             then_preview=args.then_preview,
         )
+    if args.command == "bug-report":
+        secrets = [getattr(settings, name) for name in SECRET_FIELDS]
+        return build_report(
+            settings,
+            args.run_dir.resolve(),
+            scene=None if args.scene is None else args.scene - 1,
+            keys_set={n.upper(): bool(getattr(settings, n)) for n in SECRET_FIELDS},
+            secrets=secrets,
+        ).text
     if args.command == "status":
         return pipeline.status_data(args.run_dir) if args.json else pipeline.status(args.run_dir)
     raise ValueError(f"Commande inconnue : {args.command}")

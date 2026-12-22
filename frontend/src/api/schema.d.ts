@@ -129,6 +129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bug-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Bug Report
+         * @description The report of the app alone (read only, free).
+         */
+        post: operations["app_bug_report_api_bug_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clipboard": {
         parameters: {
             query?: never;
@@ -608,6 +628,26 @@ export interface paths {
          */
         put: operations["set_assembly_api_runs__run__assembly_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/bug-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Bug Report
+         * @description The report of one video (read only, free, even while a task works on it).
+         */
+        post: operations["run_bug_report_api_runs__run__bug_report_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2144,6 +2184,27 @@ export interface components {
             balances: components["schemas"]["BalanceView"][];
             /** Usd To Eur */
             usd_to_eur: number;
+        };
+        /** BugReportRequest */
+        BugReportRequest: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Scene */
+            scene?: number | null;
+        };
+        /** BugReportView */
+        BugReportView: {
+            /** Omitted */
+            omitted: string[];
+            /** Size */
+            size: number;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /**
          * Candidate
@@ -5242,6 +5303,39 @@ export interface operations {
             };
         };
     };
+    app_bug_report_api_bug_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BugReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReportView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     clipboard_api_clipboard_post: {
         parameters: {
             query?: never;
@@ -6105,6 +6199,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssemblyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_bug_report_api_runs__run__bug_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BugReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReportView"];
                 };
             };
             /** @description Validation Error */

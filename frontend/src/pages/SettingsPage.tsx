@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, json, type AppInfo } from "../api/client";
+import { BugReportButton } from "../components/BugReportButton";
 import { InstallSection } from "./InstallSection";
 import { KeysSection } from "./KeysSection";
 import { SettingsFormSection } from "./SettingsFormSection";
@@ -29,6 +30,10 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
       <StatsSection />
       <InstallSection refresh={refresh} />
       <SettingsFormSection />
+      <section className="card">
+        <h3>Un problème ?</h3>
+        <BugReportButton />
+      </section>
       <p className="muted small">
         Réglages enregistrés dans <code>{info.settings_file}</code> · version {info.version}
       </p>
