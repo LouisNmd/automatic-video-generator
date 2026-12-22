@@ -56,6 +56,11 @@ HALVES = (8, 11, 15, 20, 26)
 SEGMENT, OFFSETS = 30, (-33, -11, 11, 33)
 #: Grey levels the core must have over its brighter side, on every segment.
 MIN_SCORE = 14.0
+#: A reading is only lit above this: between the two, it still tells what is there, but in doubt no effect (#401).
+SURE = 20.0
+#: An inked band hides the readings of its structure, but not an ink-free one this many times longer: a ray that
+#: passes behind a head reads as inked there, and as a long clean band beside it.
+BEYOND = 1.5
 #: The faintest segment of a ray has at least this share of the clearest one.
 EVEN = 0.45
 #: A ray is at least this many times longer than it is wide: a lamp's halo is not one.
@@ -66,6 +71,8 @@ INK_DEPTH, INK_SHARE = 14.0, 0.45
 BORDER = 0.05
 #: Version B of #398, as approved: speed and amplitude at 100 % (the intensity changes the amplitude only).
 SPEED, AMPLITUDE = 1.5, 1.7
+#: Light a placed beam adds where none is drawn, in shares of its tint.
+BARE_LIGHT = 0.7
 #: Pixels per second at which the two layers of streaks slide down the ray.
 STREAK_SPEEDS = (150 * SPEED, 85 * SPEED)
 NOISE_ROWS, NOISE_COLUMNS = 1200, 220
@@ -89,6 +96,8 @@ class Band:
     start: float
     end: float
     score: float
+    #: Placed by hand (#401): the light goes from ``start`` to ``end``, whichever way that points.
+    placed: bool = False
 
 
 def _rotated(gray: NDArray[np.float32], angle: float) -> tuple[NDArray[np.float32], NDArray[np.float32], Image]:
@@ -190,34 +199,38 @@ def _near_axis(band: Band, other: Band) -> bool:
 def find_beams(picture: Image, count: int = 2) -> list[Band]:
     """The beams of a picture, clearest first (at most ``count``), in its own pixels. Empty when none is sure.
 
-    A structure judged not to be light (flat, or edged with ink) takes with it every weaker reading of itself.
+    A structure judged not to be light takes with it every weaker reading of itself: a flat one all of them, one
+    edged with ink all but those that run much further without any ink.
     """
     scale = picture.shape[1] / SEARCH_WIDTH
     size = (SEARCH_WIDTH, max(1, round(picture.shape[0] / scale)))
     small = cv2.resize(picture[..., :3], size, interpolation=cv2.INTER_AREA)
     sharp = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.float32)  # thin ink lines must survive
     gray = np.asarray(cv2.cvtColor(cv2.medianBlur(small, 5), cv2.COLOR_BGR2GRAY), np.float32)
-    seen: list[Band] = []
+    seen: list[tuple[Band, bool]] = []  # each reading judged, and whether ink alone refused it
     found: list[Band] = []
     for band in _candidates(gray):
-        if len(found) >= count:
+        if len(found) >= count or band.score < SURE:
             break
-        if band.end - band.start < SLENDER * 2 * band.half:
+        length = band.end - band.start
+        if length < SLENDER * 2 * band.half:
             continue
-        if any(_near_axis(other, band) for other in seen):
+        veto = [(other, inked) for other, inked in seen if _near_axis(other, band)]
+        if any(not inked or length < BEYOND * (other.end - other.start) for other, inked in veto):
             continue
         # A second beam must be nearly as clear as the first: a weak echo is not one.
         if found and band.score < found[0].score * 0.6:
             break
-        seen.append(band)
         if not FLATTEST <= band.angle <= 180 - FLATTEST:
-            continue  # a floor, a table, a road
+            seen.append((band, False))  # a floor, a table, a road
+            continue
         turned, _, matrix = _rotated(sharp, band.angle)
         column, row = matrix @ np.array([band.x, band.y, 1.0])
         rows = (max(0, int(row - band.end)), min(len(turned), int(row - band.start) + 1))
-        if _outlined(turned, round(column), int(band.half), rows):
-            continue
-        found.append(band)
+        inked = _outlined(turned, round(column), int(band.half), rows)
+        seen.append((band, inked))
+        if not inked:
+            found.append(band)
     return [
         Band(b.x * scale, b.y * scale, b.angle, b.half * scale, b.start * scale, b.end * scale, b.score) for b in found
     ]
@@ -238,8 +251,9 @@ class Beam:
         ux, uy = math.cos(a), -math.sin(a)
         # The ray goes down the picture: ``s0`` is its upper end, ``s1`` its lower one, along (ux, uy).
         s0, s1 = band.start, band.end
-        if uy < 0:
+        if uy < 0 and not band.placed:
             ux, uy, s0, s1 = -ux, -uy, -band.end, -band.start
+        self.band = band
         self.x, self.y, self.half, self.s0, self.ux, self.uy = band.x, band.y, band.half, s0, ux, uy
         self.length = s1 - s0 + FALL
 
@@ -267,6 +281,10 @@ class Beam:
         floor = float(np.median(gray[sides])) if sides.any() else 0.0
         top = float(np.median(gray[core])) if core.any() else 255.0
         lit = np.clip((gray - floor) / max(10.0, (top - floor) * 0.8), 0, 1)
+        #: Placed where no light is drawn: the beam is then only added, its dark streaks never dig into the wall.
+        self.bare = band.placed and top - floor < 10
+        if self.bare:
+            lit = np.ones_like(gray)  # nothing is drawn there: the light follows the clicks
         mask = np.asarray(cv2.GaussianBlur(shape * lit, (0, 0), 9), np.float32)
         if keep is not None:
             mask[keep[core_area] > 0] = 0
@@ -290,6 +308,8 @@ class Beam:
             tint = np.asarray(clean[ray].mean(0) - clean[wall].mean(0), np.float32)
         # Pale when the difference says nothing.
         self.tint = np.full(3, 60.0, np.float32) if float(tint.max()) < 8 else tint
+        if band.placed:
+            self.tint = np.maximum(self.tint, 0)
 
         self.amplitude = AMPLITUDE * strength
         rng = np.random.default_rng(seed)
@@ -364,7 +384,11 @@ class Beam:
         streaks = np.clip(streaks, -1.5, 1.7, out=streaks)
         k = self.amplitude
         level = 0.12 + 0.16 * k * math.sin(TWO_PI * 0.55 * t)
+        if self.bare:
+            level += BARE_LIGHT
         light = cv2.multiply(self.mask, cv2.addWeighted(streaks, 0.5 * k, streaks, 0, level))
+        if self.bare:
+            light = np.maximum(light, 0, out=light)
         region = out[self.area]
         lit = np.ascontiguousarray(region[..., :3])
         cv2.add(lit, cv2.transform(light, self.colour), dst=lit, dtype=cv2.CV_8U)

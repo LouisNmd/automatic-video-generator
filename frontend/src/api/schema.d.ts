@@ -1328,6 +1328,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/engine2d/beam": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Beam Set
+         * @description Place the beam of light by hand (#401). Free.
+         */
+        put: operations["beam_set_api_runs__run__scenes__index__engine2d_beam_put"];
+        post?: never;
+        /**
+         * Beam Reset
+         * @description Go back to the detection.
+         */
+        delete: operations["beam_reset_api_runs__run__scenes__index__engine2d_beam_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {
         parameters: {
             query?: never;
@@ -2600,6 +2624,53 @@ export interface components {
             /** Usd To Eur */
             usd_to_eur: number;
         };
+        /**
+         * BeamPlacement
+         * @description From the source (``x1, y1``) to the arrival (``x2, y2``), as shares of the drawing; ``half`` of its width.
+         */
+        BeamPlacement: {
+            /** Half */
+            half: number;
+            /** X1 */
+            x1: number;
+            /** X2 */
+            x2: number;
+            /** Y1 */
+            y1: number;
+            /** Y2 */
+            y2: number;
+        };
+        /**
+         * BeamShape
+         * @description A beam as the screen draws it: from its source to its arrival, in shares of the drawing.
+         */
+        BeamShape: {
+            /** Half */
+            half: number;
+            /** X1 */
+            x1: number;
+            /** X2 */
+            x2: number;
+            /** Y1 */
+            y1: number;
+            /** Y2 */
+            y2: number;
+        };
+        /**
+         * BeamView
+         * @description The beam of light of the scene, to be drawn over its picture (#401).
+         */
+        BeamView: {
+            /** Layer */
+            layer: string;
+            /** Shapes */
+            shapes?: components["schemas"]["BeamShape"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "placed" | "detected" | "none" | "unknown";
+        };
         /** BugReportRequest */
         BugReportRequest: {
             /**
@@ -3114,6 +3185,7 @@ export interface components {
         Engine2DView: {
             /** Available */
             available: boolean;
+            beam?: components["schemas"]["BeamView"] | null;
             /**
              * Draw Usd
              * @default 0
@@ -8520,6 +8592,74 @@ export interface operations {
                 "application/json": components["schemas"]["EngineChoice"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    beam_set_api_runs__run__scenes__index__engine2d_beam_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeamPlacement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    beam_reset_api_runs__run__scenes__index__engine2d_beam_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
