@@ -126,6 +126,7 @@ def check_key_word_font(ffmpeg: Path, app: Path) -> None:
 
 
 def main(app: Path) -> None:
+    app = app.resolve()  # ffmpeg is also run from another folder, where a relative path leads nowhere
     executable = app / "Contents" / "MacOS" / "Video Generator"
     if not executable.is_file():
         fail(f"exécutable introuvable : {executable}")

@@ -30,7 +30,7 @@ datas = [
     (str(ROOT / "packaging/THIRD_PARTY.md"), "."),
     (str(ROOT / "src/video_pipeline/app/swap.sh"), "src/video_pipeline/app"),  # self update (#366)
 ]
-# Only for the end-to-end update test (.github/workflows/update-e2e.yml): the release never sets this variable.
+# Only for the end-to-end update test (.github/workflows/release.yml sets it for the old version only, never for the published app).
 if os.environ.get("VIDEO_GEN_UPDATE_TEST_FEED"):
     feed = Path(SPECPATH).parent / "build" / "update_test.json"
     feed.parent.mkdir(parents=True, exist_ok=True)
