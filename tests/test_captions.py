@@ -240,7 +240,7 @@ def test_reading_speed_gives_one_warning_per_scene_with_the_worst_group() -> Non
         WordTiming(text="vite.", start=4.35, end=4.4),
     ]
     timeline = _timeline(words, split=2)
-    (issue,) = reading_speed(timeline, CaptionsConfig())
+    (issue,) = reading_speed(timeline, CaptionsConfig(max_cps=20))
     assert (issue.scene, issue.count, issue.worst.text) == (1, 2, "TRÈS VITE")
     assert "2 groupes" in issue.message and "ralentissez" in issue.message
     assert reading_speed(timeline, CaptionsConfig(warn_reading=False)) == []
