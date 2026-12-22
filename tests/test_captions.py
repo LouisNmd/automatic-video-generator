@@ -27,7 +27,7 @@ def test_ass_highlights_the_spoken_word_and_escapes_braces() -> None:
     assert len(dialogues) == 3
     assert r"{\c&H00FFFF&\fscx115\fscy115}LE{\r} ROI FOU" in dialogues[0]
     assert r"LE {\c&H00FFFF&\fscx115\fscy115}ROI{\r} FOU" in dialogues[1]
-    assert "Montserrat,90" in ass
+    assert "Titan One,66" in ass
 
 
 def test_words_from_elevenlabs_characters() -> None:

@@ -777,6 +777,7 @@ def _start_without_clip_if_none(run_dir: Path) -> None:
 
 def create_app(ctx: AppContext | None = None) -> FastAPI:
     ctx = ctx or AppContext()
+    store.migrate_settings()
     app = FastAPI(title="Video Generator", version=__version__, docs_url=None, redoc_url=None)
     app.state.ctx = ctx
     use_workdir(current_workdir())

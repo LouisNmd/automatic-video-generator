@@ -352,7 +352,8 @@ class ClipsConfig(BaseModel):
 
 
 class CaptionsConfig(BaseModel):
-    font: str = "Montserrat"
+    #: Family name, as written in the font file.
+    font: str = "Titan One"
     font_size: int = 90
     #: Folder with the .ttf/.otf files of ``font`` (avoids relying on installed fonts).
     fonts_dir: str = "assets/fonts"
