@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Personnages : l'aperçu montre le personnage en entier (cadre 9:16, sans rognage), y compris pour une image déposée dans un autre format (#371).
+
 - L'app se met à jour depuis elle-même, sur un clic (#366) : notes de version, progression, annulation, vérification de la taille et de l'empreinte du fichier, retour automatique si la nouvelle version ne démarre pas, et bouton « Revenir à la version précédente » dans les réglages. La version qui apporte cette fonction s'installe encore à la main.
 
 ## 1.1.0 — décembre 2026
