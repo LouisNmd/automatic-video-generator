@@ -230,3 +230,61 @@ def test_a_long_highlight_in_the_ray_is_not_taken_for_a_speck() -> None:
     cv2.line(picture, (600, 780), (630, 776), (235, 245, 250), 6, cv2.LINE_AA)
     [band] = find_beams(picture)
     assert not Beam(picture, band).spots.any()
+
+
+# --------------------------------------------------------------------------------------------- placed by hand (#401)
+
+#: From the upper right of the drawing down to the left, where nothing is drawn.
+PLACED = (0.75, 0.2, 0.1, 0.45, 0.04)
+
+
+@pytest.mark.parametrize("recipe", ["living_set", "living_scene"])
+def test_a_placed_beam_plays_from_the_first_click_to_the_second_even_without_any_word(recipe: str) -> None:
+    inputs = _inputs(room(), "a dark room", recipe=recipe, beam=PLACED, survey=True)
+    frame = renderer(inputs)
+    assert inputs.seen is not None and "beam" in inputs.seen[0] and "beam" not in inputs.seen[1]
+    [shape] = inputs.beam_shapes or []
+    assert (shape.x1, shape.y1, shape.x2, shape.y2) == pytest.approx(PLACED[:4], abs=0.003)
+    changed = _changed(frame(0), frame(3))
+    ys, xs = np.nonzero(changed)
+    assert changed.sum() > 500 and ys.min() > 0.1 * H and ys.max() < 0.62 * H and xs.max() < 0.86 * W
+
+
+def test_the_specks_of_a_placed_beam_go_towards_the_second_click() -> None:
+    # Clicked upwards: the specks climb, unlike those of a found beam.
+    decor = Decor(room(), "", duration=3.0, chosen=("beam",))
+    assert not decor.beams
+    inputs = _inputs(room(), "", beam=(0.5, 0.7, 0.5, 0.3, 0.05), chosen=("beam",))
+    frame = renderer(inputs)
+    first, later = (cv2.cvtColor(frame(i), cv2.COLOR_BGR2GRAY).astype(np.float32) for i in (30, 33))
+    base = cv2.cvtColor(Decor(room(), "").base, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    a, b = (np.clip(f - base - 90, 0, None) for f in (first, later))  # the specks, far brighter than the streaks
+    shifts = range(-30, 31)
+    best = max(shifts, key=lambda s: float((np.roll(a, s, 0) * b).sum()))
+    assert a.any() and best < -3
+
+
+def test_a_beam_placed_on_a_bare_wall_only_adds_light() -> None:
+    frame = renderer(_inputs(room(), "", beam=PLACED, chosen=("beam",)))
+    still = cv2.cvtColor(Decor(room(), "").base, cv2.COLOR_BGR2GRAY).astype(int)
+    for i in (0, 20, 40):
+        assert (cv2.cvtColor(frame(i), cv2.COLOR_BGR2GRAY).astype(int) - still).min() >= -3
+
+
+def test_a_placed_beam_replaces_the_found_one_and_leaves_protected_zones_alone() -> None:
+    picture = ray(room())
+    inputs = _inputs(picture, "a beam of light", recipe="living_scene", beam=PLACED, survey=True)
+    inputs.protect = [(0.45, 0.32, 0.05)]
+    frame = renderer(inputs)
+    [shape] = inputs.beam_shapes or []
+    assert shape.x1 == pytest.approx(0.75, abs=0.003)
+    still = Decor(picture, "").base
+    y, x = int(0.32 * still.shape[0]), int(0.45 * still.shape[1])
+    assert np.array_equal(frame(30)[y - 20 : y + 20, x - 20 : x + 20], still[y - 20 : y + 20, x - 20 : x + 20])
+
+
+def test_a_found_beam_is_told_to_the_screen_going_down() -> None:
+    inputs = _inputs(ray(room()), "a beam of light", survey=True)
+    renderer(inputs)
+    [shape] = inputs.beam_shapes or []
+    assert shape.y1 < shape.y2 and shape.x1 > shape.x2

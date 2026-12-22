@@ -31,6 +31,7 @@ from .assembler import Assembler
 from .clips import clip_file
 from .config import Settings
 from .effects import AssemblyOptions
+from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
 from .motion_writer import write_json_atomic
@@ -149,6 +150,8 @@ class PreviewState:
             if entry is None:
                 continue
             found.append([entry.kind, entry.file, _content(folder / entry.file), _content(marks_path(folder, entry))])
+            if (placed := beam_path(folder, entry.file)).is_file():
+                found.append(_content(placed))
         return found
 
     def fingerprint(self, index: int) -> str | None:

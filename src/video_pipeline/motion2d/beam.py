@@ -66,6 +66,8 @@ INK_DEPTH, INK_SHARE = 14.0, 0.45
 BORDER = 0.05
 #: Version B of #398, as approved: speed and amplitude at 100 % (the intensity changes the amplitude only).
 SPEED, AMPLITUDE = 1.5, 1.7
+#: Light a placed beam adds where none is drawn, in shares of its tint.
+BARE_LIGHT = 0.7
 #: Pixels per second at which the two layers of streaks slide down the ray.
 STREAK_SPEEDS = (150 * SPEED, 85 * SPEED)
 NOISE_ROWS, NOISE_COLUMNS = 1200, 220
@@ -89,6 +91,8 @@ class Band:
     start: float
     end: float
     score: float
+    #: Placed by hand (#401): the light goes from ``start`` to ``end``, whichever way that points.
+    placed: bool = False
 
 
 def _rotated(gray: NDArray[np.float32], angle: float) -> tuple[NDArray[np.float32], NDArray[np.float32], Image]:
@@ -238,8 +242,9 @@ class Beam:
         ux, uy = math.cos(a), -math.sin(a)
         # The ray goes down the picture: ``s0`` is its upper end, ``s1`` its lower one, along (ux, uy).
         s0, s1 = band.start, band.end
-        if uy < 0:
+        if uy < 0 and not band.placed:
             ux, uy, s0, s1 = -ux, -uy, -band.end, -band.start
+        self.band = band
         self.x, self.y, self.half, self.s0, self.ux, self.uy = band.x, band.y, band.half, s0, ux, uy
         self.length = s1 - s0 + FALL
 
@@ -267,6 +272,10 @@ class Beam:
         floor = float(np.median(gray[sides])) if sides.any() else 0.0
         top = float(np.median(gray[core])) if core.any() else 255.0
         lit = np.clip((gray - floor) / max(10.0, (top - floor) * 0.8), 0, 1)
+        #: Placed where no light is drawn: the beam is then only added, its dark streaks never dig into the wall.
+        self.bare = band.placed and top - floor < 10
+        if self.bare:
+            lit = np.ones_like(gray)  # nothing is drawn there: the light follows the clicks
         mask = np.asarray(cv2.GaussianBlur(shape * lit, (0, 0), 9), np.float32)
         if keep is not None:
             mask[keep[core_area] > 0] = 0
@@ -290,6 +299,8 @@ class Beam:
             tint = np.asarray(clean[ray].mean(0) - clean[wall].mean(0), np.float32)
         # Pale when the difference says nothing.
         self.tint = np.full(3, 60.0, np.float32) if float(tint.max()) < 8 else tint
+        if band.placed:
+            self.tint = np.maximum(self.tint, 0)
 
         self.amplitude = AMPLITUDE * strength
         rng = np.random.default_rng(seed)
@@ -364,7 +375,11 @@ class Beam:
         streaks = np.clip(streaks, -1.5, 1.7, out=streaks)
         k = self.amplitude
         level = 0.12 + 0.16 * k * math.sin(TWO_PI * 0.55 * t)
+        if self.bare:
+            level += BARE_LIGHT
         light = cv2.multiply(self.mask, cv2.addWeighted(streaks, 0.5 * k, streaks, 0, level))
+        if self.bare:
+            light = np.maximum(light, 0, out=light)
         region = out[self.area]
         lit = np.ascontiguousarray(region[..., :3])
         cv2.add(lit, cv2.transform(light, self.colour), dst=lit, dtype=cv2.CV_8U)

@@ -8,6 +8,7 @@ drawing and checked (0 to 1). Nothing is served outside the run folder.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -22,16 +23,26 @@ from ..archive import records
 from ..clips import ClipGenerator
 from ..config import Settings
 from ..layers.analysis import save_png
+from ..layers.beam_place import BeamPlacement, load_placement, save_placement
 from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks
 from ..layers.marks import light_marks
-from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks, layer_name, marks_path
+from ..layers.models import (
+    CONFIDENCE_THRESHOLD,
+    MARKED_KINDS,
+    LayerEntry,
+    LayersIndex,
+    Mark,
+    Marks,
+    layer_name,
+    marks_path,
+)
 from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
 from ..preview_state import PreviewState
 from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
-from ..scene2d_effects import EFFECTS, INTENSITIES, normalize, read_seen
+from ..scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, plan_recipes, reason
 from ..visuals import load_script
@@ -118,6 +129,16 @@ class EffectView(BaseModel):
     reason: str | None = None
 
 
+class BeamView(BaseModel):
+    """The beam of light of the scene, to be drawn over its picture (#401)."""
+
+    #: The drawing the shapes are on.
+    layer: str
+    #: ``placed`` by hand, ``detected`` by the last render, ``none`` found, or ``unknown`` before a render.
+    source: Literal["placed", "detected", "none", "unknown"]
+    shapes: list[BeamShape] = Field(default_factory=list)
+
+
 class Engine2DView(BaseModel):
     #: False for a run whose script has no description of the scene (nothing to show: the old screen is kept).
     available: bool
@@ -156,6 +177,8 @@ class Engine2DView(BaseModel):
     effects_known: bool = False
     intensity: int = 100
     effects_warning: str | None = None
+    #: None while the scene has no drawing.
+    beam: BeamView | None = None
 
 
 class UseComposed(BaseModel):
@@ -316,14 +339,18 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
 MANY_EFFECTS = 3
 
 
-def _effects(visuals: Path, index: int, choice: SceneChoice) -> dict[str, Any]:
+def _effects(visuals: Path, index: int, choice: SceneChoice, placed: bool = False) -> dict[str, Any]:
     """The « Effets » block: read from the choice and from what the last render found, computed by no one here."""
     seen = read_seen(visuals, index)
     automatic = set(seen.automatic) if seen else set()
+    if placed:
+        automatic.add("beam")
     ticked = automatic if choice.effects is None else set(choice.effects)
     views = []
     for effect in EFFECTS:
         reason = seen.unavailable.get(effect.id) if seen else None
+        if placed and effect.id == "beam":
+            reason = None  # placed by hand: nothing has to be found
         views.append(
             EffectView(
                 id=effect.id,
@@ -344,6 +371,23 @@ def _effects(visuals: Path, index: int, choice: SceneChoice) -> dict[str, Any]:
         "intensity": choice.intensity or 100,
         "effects_warning": warning if played > MANY_EFFECTS else None,
     }
+
+
+def _beam_view(visuals: Path, index: int, layers_index: LayersIndex) -> BeamView | None:
+    """What the screen draws over the picture: read from the placement or from the last render, never computed."""
+    mine = layers_index.scenes.get(str(index))
+    for layer_id in mine.layers if mine else []:
+        entry = layers_index.layers.get(layer_id)
+        if entry is None or not (visuals / LAYERS_DIR / entry.file).is_file():
+            continue
+        placed = load_placement(visuals / LAYERS_DIR, entry.file)
+        if placed is not None:
+            return BeamView(layer=layer_id, source="placed", shapes=[BeamShape(**placed.model_dump())])
+        seen = read_seen(visuals, index)
+        if seen is None or seen.beams is None:
+            return BeamView(layer=layer_id, source="unknown")
+        return BeamView(layer=layer_id, source="detected" if seen.beams else "none", shapes=seen.beams)
+    return None
 
 
 def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
@@ -408,8 +452,10 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         and all(i in entries and (visuals / LAYERS_DIR / entries[i].file).exists() for i in ids)
     )
     previews = PreviewState(settings, run_dir)
+    beam = _beam_view(visuals, index, layers_index) if drawn else None
     return Engine2DView(
-        **_effects(visuals, index, choice),
+        **_effects(visuals, index, choice, beam is not None and beam.source == "placed"),
+        beam=beam,
         available=True,
         mode=mode,
         mode_automatic=default_mode,
@@ -466,6 +512,32 @@ def move_mark(run_dir: Path, body: MarkMove) -> None:
                 min(m.confidence if m.source == "computed" else 1.0 for m in marks.points.values()), 3
             )
             _atomic_marks(layers_dir, entry, marks)
+    except RunLockedError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+def place_beam(run_dir: Path, index: int, placement: BeamPlacement | None) -> None:
+    """Keep the beam placed by hand on the drawing of scene ``index``, or go back to detection with None.
+
+    Raises:
+        HTTPException: 422 without a drawing or for two points on top of each other, 409 when the run is busy.
+    """
+    visuals = run_dir / rs.VISUALS_DIR
+    layers_index = LayerGenerator.load_index(visuals)
+    found = _beam_view(visuals, index, layers_index)
+    if found is None:
+        raise HTTPException(422, "Dessinez d'abord les calques de cette scène.")
+    if placement is not None and math.hypot(placement.x2 - placement.x1, placement.y2 - placement.y1) < 0.05:
+        raise HTTPException(422, "Les deux points du faisceau sont trop proches : cliquez la source puis l'arrivée.")
+    try:
+        with run_lock(run_dir, "marks"):
+            save_placement(visuals / LAYERS_DIR, layers_index.layers[found.layer].file, placement)
+            choices = load_choices(visuals)
+            choice = choices.scenes.get(str(index))
+            # Placing a beam asks for it: it joins a hand-made list of effects.
+            if placement is not None and choice is not None and choice.effects is not None:
+                choice.effects = normalize([*choice.effects, "beam"])
+                save_choices(visuals, choices)
     except RunLockedError as e:
         raise HTTPException(409, str(e)) from e
 
@@ -659,6 +731,21 @@ def register(
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
         return EngineResult(view=build_view(run_dir, cfg, index))
+
+    def _scene_drawn(run: str, index: int, placement: BeamPlacement | None) -> EngineResult:
+        run_dir = editable(run)
+        place_beam(run_dir, index, placement)
+        return EngineResult(view=build_view(run_dir, _settings_of(run_dir), index))
+
+    @app.put("/api/runs/{run}/scenes/{index}/engine2d/beam", response_model=EngineResult)
+    def beam_set(run: str, index: int, body: BeamPlacement) -> Any:
+        """Place the beam of light by hand (#401). Free."""
+        return _scene_drawn(run, index, body)
+
+    @app.delete("/api/runs/{run}/scenes/{index}/engine2d/beam", response_model=EngineResult)
+    def beam_reset(run: str, index: int) -> Any:
+        """Go back to the detection."""
+        return _scene_drawn(run, index, None)
 
     @app.put("/api/runs/{run}/layers/marks", response_model=None)
     def mark_set(run: str, body: MarkMove) -> None:

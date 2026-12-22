@@ -16,6 +16,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
+from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
 
@@ -23,6 +24,7 @@ __all__ = [
     "EFFECTS",
     "EFFECT_IDS",
     "INTENSITIES",
+    "BeamShape",
     "Effect",
     "Seen",
     "drawing_signature",
@@ -71,6 +73,17 @@ def normalize(ids: Iterable[str]) -> list[str]:
     return [i for i in EFFECT_IDS if i in wanted]
 
 
+class BeamShape(BaseModel):
+    """A beam as the screen draws it: from its source to its arrival, in shares of the drawing."""
+
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    #: Half its width, as a share of the width of the drawing.
+    half: float
+
+
 class Seen(BaseModel):
     """What the engine found when it rendered a scene."""
 
@@ -80,6 +93,8 @@ class Seen(BaseModel):
     automatic: list[str] = Field(default_factory=list)
     #: ``id → why it cannot be played on this drawing`` (French).
     unavailable: dict[str, str] = Field(default_factory=dict)
+    #: The beams that would be played (#401); None for a render made before they were written down.
+    beams: list[BeamShape] | None = None
 
 
 class _File(BaseModel):
@@ -100,7 +115,7 @@ def drawing_signature(visuals: Path, scene: int) -> str:
     for layer_id in mine.layers:
         entry = index.layers.get(layer_id)
         if entry is not None:
-            for path in (folder / entry.file, marks_path(folder, entry)):
+            for path in (folder / entry.file, marks_path(folder, entry), beam_path(folder, entry.file)):
                 if path.is_file():
                     digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()[:16]
@@ -119,10 +134,19 @@ def read_seen(visuals: Path, scene: int) -> Seen | None:
     return seen if seen is not None and seen.drawing == drawing_signature(visuals, scene) else None
 
 
-def write_seen(visuals: Path, scene: int, automatic: Iterable[str], unavailable: dict[str, str]) -> None:
+def write_seen(
+    visuals: Path,
+    scene: int,
+    automatic: Iterable[str],
+    unavailable: dict[str, str],
+    beams: list[BeamShape] | None = None,
+) -> None:
     data = _load(visuals)
     data.scenes[str(scene)] = Seen(
-        drawing=drawing_signature(visuals, scene), automatic=normalize(automatic), unavailable=unavailable
+        drawing=drawing_signature(visuals, scene),
+        automatic=normalize(automatic),
+        unavailable=unavailable,
+        beams=beams,
     )
     path = visuals / LAYERS_DIR / SEEN
     path.parent.mkdir(parents=True, exist_ok=True)
