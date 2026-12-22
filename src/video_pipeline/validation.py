@@ -86,6 +86,20 @@ class StageState(BaseModel):
     #: Why a validated stage must be checked again (French), when ``status`` is ``stale``.
     stale_reason: str | None = None
     error: str | None = None
+    #: True only while a forced validation (``validate --force``) is what holds the stage.
+    forced: bool = False
+
+
+class ForceResult(BaseModel):
+    """What ``validate --force`` did."""
+
+    stages: list[StageState]
+    #: Stages forced, in order.
+    forced: list[str]
+    #: Forced stages the cache rules would still redo, with why (French).
+    redo: dict[str, str]
+    #: The assembly, not made yet, was only unlocked.
+    unlocked: bool = False
 
 
 def next_stage(stage: str) -> str | None:
@@ -424,6 +438,13 @@ def _stale_reason(stage: str, validation: Validation, fps: dict[str, str | None]
     return None
 
 
+def _unchanged(stage: str, validation: Validation, fps: dict[str, str | None]) -> bool:
+    """True while the stage and what it depends on are as they were when ``validation`` was recorded."""
+    return (fps.get(stage) or "") == validation.fingerprint and all(
+        (fps.get(dep) or "") == validation.inputs.get(dep, "") for dep in DEPENDS.get(stage, ())
+    )
+
+
 def stage_states(run_dir: Path, settings: Settings, running: str | None = None) -> list[StageState]:
     """State of every stage of the run, in order (the app's stepper and ``status --json``).
 
@@ -472,11 +493,23 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
                 view.status, view.stale_reason = "stale", reason
             else:
                 view.status = "validated"
-        if scenes and stage in ("keyframes", "clips", "assemble"):
+        unlocked = state.forced_unlock
+        lifted = (
+            stage == "assemble" and fps[stage] is None and unlocked is not None and _unchanged(stage, unlocked, fps)
+        )
+        if scenes and stage in ("keyframes", "clips", "assemble") and not lifted:
             _follow_scenes(view, scenes, stage, chain_ok)
         if stage == "clips" and scenes and _nothing_to_animate(view, scenes, states):
             # Every scene is a still or a 2D scene: no clip is wanted, so the stage has no object (#223).
             view.status, view.stale_reason = "skipped", None
+        if (
+            validation is not None
+            and validation.forced
+            and fps[stage] is not None
+            and view.status not in ("running", "validated", "skipped")
+            and _unchanged(stage, validation, fps)
+        ):
+            view.status, view.stale_reason, view.forced = "validated", None, True
         chain_ok = chain_ok and view.status in ("validated", "skipped")
         states.append(view)
     return states
@@ -594,12 +627,87 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
     # Fingerprints are read after any write above, so the validation matches what is on disk.
     fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
     run = RunState.load(run_dir)
-    run.validations[stage] = Validation(
-        fingerprint=fps[stage] or "",
-        inputs={dep: fps[dep] or "" for dep in DEPENDS.get(stage, ())},
-    )
+    run.validations[stage] = _record(stage, fps)
+    if stage == "assemble":
+        run.forced_unlock = None
     run.save(run_dir)
     return stage_states(run_dir, settings)
+
+
+def _record(stage: str, fps: dict[str, str | None], forced: bool = False) -> Validation:
+    return Validation(
+        fingerprint=fps[stage] or "",
+        inputs={dep: fps[dep] or "" for dep in DEPENDS.get(stage, ())},
+        forced=forced,
+    )
+
+
+def force_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck: bool = False) -> ForceResult:
+    """Validate ``stage`` and every earlier one that is not, whatever the order and the cache rules say (#352).
+
+    For a bug that leaves a video stuck: nothing is repaired. All or nothing: every refusal is checked before the
+    first write. A stage never made and facts judged false are still refused (``accept_factcheck``).
+
+    Raises:
+        ValueError: with a French message naming the stage that cannot be forced.
+    """
+    if stage == "publish":
+        raise ValueError("La publication ne se force pas : elle se fait par « Publier » (confirmation).")
+    if stage not in VALIDATABLE:
+        raise ValueError(f"Étape inconnue : {stage}")
+    settings = settings.state_view()
+    states = {view.stage: view for view in stage_states(run_dir, settings)}
+    if states[stage].status == "skipped":
+        raise ValueError(f"« {LABELS[stage]} » ne s'applique pas à cette vidéo.")
+    chain = VALIDATABLE[: VALIDATABLE.index(stage) + 1]
+    targets = [name for name in chain if states[name].status not in ("validated", "skipped")]
+    fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
+    unlock = False
+    for name in targets:
+        if states[name].status == "running":
+            raise ValueError(f"« {LABELS[name]} » est en cours : attendez la fin de la tâche.")
+        if fps[name] is None:
+            if name == stage == "assemble":
+                unlock = True
+                continue
+            raise ValueError(f"« {LABELS[name]} » n'a encore rien produit : lancez-la avant de forcer.")
+    if "script" in targets and (unfinished := _unfinished_scenes(run_dir)):
+        raise ValueError(f"« {LABELS['script']} » : {unfinished}")
+    report = _report(run_dir)
+    contested: list[str] = []
+    blocking = settings.factcheck.enabled and settings.factcheck.block_on_false
+    if "factcheck" in targets and blocking and report is not None and report.false_claims:
+        contested.append(f"« {LABELS['factcheck']} » : des affirmations sont jugées fausses.")
+    if "hook" in targets:
+        from .app.hook_choice import read_choice, reverification
+
+        found = reverification(run_dir, read_choice(run_dir))
+        if found.status in ("pending", "contested"):
+            contested.append(f"« {LABELS['hook']} » : une affirmation est à revérifier ou n'est pas confirmée.")
+    if contested:
+        if not accept_factcheck:
+            raise ValueError(" ".join(contested) + " Ajoutez --accept-factcheck pour maintenir le texte.")
+        if report is not None:
+            report.accepted_by_user = True
+            report.save(run_dir / rs.FACTCHECK)
+            (run_dir / rs.FACTCHECK_REPORT).write_text(report.to_markdown(), encoding="utf-8")
+            fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
+
+    run = RunState.load(run_dir)
+    forced = [name for name in targets if fps[name] is not None]
+    for name in forced:
+        run.validations[name] = _record(name, fps, forced=True)
+    if unlock:
+        run.forced_unlock = _record("assemble", {**fps, "assemble": None}, forced=True)
+    run.save(run_dir)
+    raw = _raw_script(run_dir)
+    redo = _redo_reasons(run_dir, settings, raw) if raw is not None else {}
+    return ForceResult(
+        stages=stage_states(run_dir, settings),
+        forced=forced,
+        redo={name: redo[name] for name in forced if name in redo},
+        unlocked=unlock,
+    )
 
 
 def _settle_hook(run_dir: Path, settings: Settings, accept: bool) -> None:

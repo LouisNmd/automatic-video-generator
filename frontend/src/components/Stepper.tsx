@@ -42,12 +42,12 @@ export function Stepper({
     <ol className="stepper" aria-label="Étapes de la vidéo">
       {stages.map((stage, index) => {
         const text = STAGE_STATUS_TEXT[stage.status] ?? stage.status;
-        const label = `${index + 1}. ${stage.label} : ${text}`;
+        const label = `${index + 1}. ${stage.label} : ${stage.forced ? "validée de force" : text}`;
         const first = stages.slice(0, index).find((s) => s.status !== "validated" && s.status !== "skipped");
         const hint = stage.status === "locked" && first ? `Validez d'abord « ${first.label} »` : null;
         const shown = current === stage.stage;
         const progress = stage.stage === "scenes" && stage.status !== "validated" ? stage.detail : stage.status === "running" ? stage.detail : null;
-        const extra = TEXT_SHOWN.has(stage.status) ? text : null;
+        const extra = stage.forced ? "validée de force" : TEXT_SHOWN.has(stage.status) ? text : null;
         return (
           <li key={stage.stage} className={`step-li step-li-${stage.status}`}>
             <button

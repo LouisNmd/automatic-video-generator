@@ -5127,6 +5127,11 @@ export interface components {
             detail?: string | null;
             /** Error */
             error?: string | null;
+            /**
+             * Forced
+             * @default false
+             */
+            forced: boolean;
             /** Label */
             label: string;
             /** Stage */

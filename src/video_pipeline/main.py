@@ -18,7 +18,7 @@ from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .planning import plan_ambience, plan_layers
 from .utils import setup_logging
-from .validation import UNTIL_STAGES, VALIDATABLE
+from .validation import LABELS, UNTIL_STAGES, VALIDATABLE
 
 #: Commands that change a run (they take its lock and need ffmpeg).
 MODEL_HELP = (
@@ -184,6 +184,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Valider la vérification alors que des affirmations sont jugées fausses (maintenir le texte)",
     )
+    val.add_argument(
+        "--force",
+        action="store_true",
+        help="Débloquer après un bug : valider l'étape et les précédentes bloquées (ne répare rien)",
+    )
 
     rev = sub.add_parser("review", help="Relire le script comme un spectateur qui découvre l'histoire (~0,02 $)")
     rev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -294,10 +299,27 @@ def main(argv: list[str] | None = None) -> None:
         elif args.command == "validate":
             for view in result["stages"]:
                 note = f" — {view['stale_reason']}" if view.get("stale_reason") else ""
-                print(f"  {view['label']:<13} {view['status']}{note}")
+                mark = " (validée de force)" if view.get("forced") else ""
+                print(f"  {view['label']:<13} {view['status']}{mark}{note}")
+            if "forced" in result:
+                _print_forced(result)
     except Exception as e:
         logger.opt(exception=settings.log_level.upper() == "DEBUG").error(f"Échec : {e}")
         sys.exit(1)
+
+
+def _print_forced(result: dict[str, Any]) -> None:
+    """What ``validate --force`` did, and what it does not repair."""
+    print("Forcé : " + (", ".join(LABELS[name] for name in result["forced"]) or "rien"))
+    for name, reason in result["redo"].items():
+        print(
+            f"  {LABELS[name]} : {reason}. Le forçage ne change pas le cache : "
+            "relancer cette étape peut la refaire, et la payer."
+        )
+    if result["unlocked"]:
+        print("La vidéo n'est pas encore assemblée : « Montage » est seulement débloqué, vous pouvez l'assembler.")
+    if result["forced"]:
+        print("Attention : rien n'est réparé. Regardez la vidéo avant de la publier (son, sous-titres, images).")
 
 
 def _print_hook(result: dict[str, Any]) -> None:
@@ -362,6 +384,8 @@ def run_command(
     if args.command == "resume":
         return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck, until=args.until)
     if args.command == "validate":
+        if args.force:
+            return pipeline.force_validate(args.run_dir, args.stage, args.accept_factcheck).model_dump()
         states = pipeline.validate(args.run_dir, args.stage, accept_factcheck=args.accept_factcheck)
         return {"stages": [view.model_dump() for view in states]}
     if args.command == "review":

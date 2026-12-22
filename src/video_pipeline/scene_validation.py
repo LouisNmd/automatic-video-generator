@@ -382,7 +382,14 @@ def reopen_part(run_dir: Path, settings: Settings, index: int, part: str) -> lis
     count = len(scene_states(run_dir, settings))
     if not 0 <= index < count:
         raise ValueError(f"Scène inconnue : {index + 1} (la vidéo en a {count}).")
-    if run.scene_validations.get(str(index), {}).pop(part, None) is not None:
+    changed = run.scene_validations.get(str(index), {}).pop(part, None) is not None
+    # Reopening takes the forced mark away: the global stage follows its scenes again (#352).
+    stage = run.validations.get(GLOBAL_STAGE[part])
+    if stage is not None and stage.forced:
+        stage.forced, changed = False, True
+    if part == "montage" and run.forced_unlock is not None:
+        run.forced_unlock, changed = None, True
+    if changed:
         run.save(run_dir)
     return scene_states(run_dir, settings)
 
