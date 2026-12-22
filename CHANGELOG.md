@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.2.0 — décembre 2026
 
 - Moteur 2D : une scène = un seul dessin entier. Nouveau plan « Personnage éclairé » (lumière animée, visage lisible) ; les plans Entrée et Présence, le fond vert, le mot déclencheur et les tailles de personnages disparaissent ; les objets sont animés par défaut. Les vidéos en cours doivent redessiner leurs scènes 2D (rien n'est supprimé ni payé à l'ouverture) (#382).
 
