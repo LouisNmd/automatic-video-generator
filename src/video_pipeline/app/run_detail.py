@@ -30,6 +30,7 @@ from ..run_lock import is_locked
 from ..scene_render import preview_stale
 from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
 from ..script_models import Script
+from ..script_rewrite import REWRITE, Rewrite
 from ..silent_edits import silent_equivalent
 from ..timeline import Timeline
 from ..validation import StageState, stage_states
@@ -312,6 +313,8 @@ class RunDetail(BaseModel):
     #: The last reading of the script as a viewer; None before any reading (older runs, reading switched off).
     review: ReviewView | None = None
     proofreading: ProofreadingView | None = None
+    #: The proposed rewrite (#299), only the scenes whose text is still the one it was made from.
+    rewrite: Rewrite | None = None
     #: The warnings of every existing check, by stage (#120). Never blocking: the person decides.
     quality: list[QualityWarningView] = Field(default_factory=list)
     #: "elevenlabs" or "edge-tts" (fallback): the engine really used.
@@ -439,6 +442,15 @@ def _proofreading_view(run_dir: Path, script: dict[str, Any]) -> ProofreadingVie
     return ProofreadingView(fixes=fixes, outdated=record.texts_hash != texts_hash(script))
 
 
+def _rewrite_view(run_dir: Path, script: dict[str, Any]) -> Rewrite | None:
+    proposal = Rewrite.load(run_dir / REWRITE)
+    if proposal is None:
+        return None
+    scenes = script.get("scenes") or []
+    proposal.scenes = [s for s in proposal.scenes if s.index < len(scenes) and scenes[s.index].get("text") == s.before]
+    return proposal
+
+
 def _review_view(run_dir: Path, script: dict[str, Any]) -> ReviewView | None:
     """``review.json`` as the page shows it; never raises (the page must open whatever the files look like)."""
     from ..script_review import KIND_LABELS, ReviewRecord, texts_hash
@@ -518,6 +530,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     if script:
         detail.review = _review_view(run_dir, script)
         detail.proofreading = _proofreading_view(run_dir, script)
+        detail.rewrite = _rewrite_view(run_dir, script)
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
     detail.hashtags = normalize_hashtags([str(tag) for tag in script.get("hashtags") or []])

@@ -33,11 +33,12 @@ from .music import MusicChoice, credit_line, resolve_music
 from .proofreader import Proofreader
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
-from .run_state import RunState
+from .run_state import RunState, run_settings
 from .scene_render import assemble_from_segments
 from .script_generator import ScriptGenerator
-from .script_models import Script
-from .script_review import ScriptReviewer
+from .script_models import Script, validate_script
+from .script_review import ReviewRecord, ScriptReviewer, texts_hash
+from .script_rewrite import REWRITE, Rewrite, SceneRewrite
 from .timeline import Timeline
 from .utils import create_run_directory
 from .visuals import KeyframeGenerator, load_script
@@ -503,9 +504,8 @@ class Pipeline:
     def review(self, run_dir: Path) -> dict[str, Any]:
         """Read the script as a viewer who knows nothing (one Claude call) and save ``review.json``.
 
-        Nothing is rewritten here: the targeted rewrite only happens when a script is generated. After a
-        hand edit, the person corrects. The reading is not part of any stage fingerprint: reading again never
-        makes a validated stage « à revalider ».
+        Nothing is rewritten here (see :meth:`rewrite_points`): the person decides. The reading is not part of any
+        stage fingerprint: reading again never makes a validated stage « à revalider ».
         """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "review"):
@@ -520,6 +520,47 @@ class Pipeline:
             detail = f"{len(record.review.issues)} point(s) flou(s)" if record.has_findings else "rien à signaler"
             events.step("review", "done", detail=detail)
             return record.model_dump()
+
+    def rewrite_points(self, run_dir: Path) -> dict[str, Any]:
+        """Propose a rewrite of the points of the last reading (one call, ``rewrite.json``). Nothing is applied.
+
+        Raises:
+            ValueError: without an up-to-date reading that found something (French message).
+        """
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "review"):
+            raw = self._load_script(run_dir)
+            record = ReviewRecord.load(run_dir / rs.REVIEW)
+            if record is None or record.texts_hash != texts_hash(raw):
+                raise ValueError("Pas de relecture à jour : lancez « Relire » d'abord.")
+            if not record.has_findings:
+                raise ValueError("La relecture n'a rien signalé : il n'y a rien à réécrire.")
+            state = RunState.load(run_dir)
+            settings = run_settings(state, self.settings)
+            script = load_script(raw)
+            events.step("rewrite", "started")
+            with costs.context(run_dir, "script"):
+                new = ScriptGenerator(settings).rewrite_points(script, record.review, state.topic, state.brief)
+            if new is None:
+                events.step("rewrite", "failed", error="la réécriture a échoué")
+                raise ValueError("La réécriture a échoué : réessayez.")
+            old_problems = validate_script(script, settings, require_motion=True)
+            added = [p for p in validate_script(new, settings, require_motion=True) if p not in old_problems]
+            if len(new.scenes) != len(script.scenes):
+                proposal = Rewrite(refused="le nombre de scènes a changé")
+            elif added:
+                proposal = Rewrite(refused="règles non respectées : " + " ; ".join(added))
+            else:
+                proposal = Rewrite(
+                    scenes=[
+                        SceneRewrite(index=i, before=old.text, after=scene.text, claims=scene.claims)
+                        for i, (old, scene) in enumerate(zip(script.scenes, new.scenes, strict=True))
+                        if old.text.strip() != scene.text.strip()
+                    ]
+                )
+            write_json_atomic(run_dir / REWRITE, proposal.model_dump())
+            events.step("rewrite", "done", detail=proposal.refused or f"{len(proposal.scenes)} scène(s) proposée(s)")
+            return proposal.model_dump()
 
     def proofread(self, run_dir: Path) -> dict[str, Any]:
         """Propose spelling and grammar corrections (one call, ``proofreading.json``). Nothing is changed (#303)."""

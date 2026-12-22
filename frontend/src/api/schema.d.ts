@@ -1546,6 +1546,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Script
+         * @description Propose a rewrite of the points of the reading (#299): paid, nothing is applied.
+         */
+        post: operations["rewrite_script_api_runs__run__script_rewrite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/stages/{stage}/run": {
         parameters: {
             query?: never;
@@ -4118,6 +4138,13 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** Rewrite */
+        Rewrite: {
+            /** Refused */
+            refused?: string | null;
+            /** Scenes */
+            scenes?: components["schemas"]["SceneRewrite"][];
+        };
         /**
          * RunAction
          * @description A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first).
@@ -4218,6 +4245,7 @@ export interface components {
             /** Reading Warnings */
             reading_warnings?: string[];
             review?: components["schemas"]["ReviewView"] | null;
+            rewrite?: components["schemas"]["Rewrite"] | null;
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];
             script_check?: components["schemas"]["ScriptCheck"] | null;
@@ -4450,6 +4478,17 @@ export interface components {
             note?: string | null;
             /** Prompt */
             prompt: string;
+        };
+        /** SceneRewrite */
+        SceneRewrite: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Claims */
+            claims?: string[];
+            /** Index */
+            index: number;
         };
         /**
          * SceneStatesResult
@@ -7975,6 +8014,41 @@ export interface operations {
         };
     };
     review_script_api_runs__run__script_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_script_api_runs__run__script_rewrite_post: {
         parameters: {
             query?: never;
             header?: never;

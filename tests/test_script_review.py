@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline import costs
@@ -206,52 +207,52 @@ def _record(tmp_path: Path) -> ReviewRecord:
     return record
 
 
-def test_a_clear_script_is_not_rewritten(tmp_path: Path) -> None:
-    llm = WritingLLM([_script()], [CLEAR])
-    _generate(tmp_path, llm)
+def test_generation_reads_the_script_but_never_rewrites_it(tmp_path: Path) -> None:
+    llm = WritingLLM([_script()], [UNCLEAR])
+    data = _generate(tmp_path, llm)
     assert llm.calls == ["script", "review"]
     record = _record(tmp_path)
-    assert record.rewritten is False and record.review.clear
+    assert record.rewritten is False and record.review.issues and record.texts_hash == texts_hash(data)
 
 
-def test_an_unclear_script_is_rewritten_once_and_read_again(tmp_path: Path) -> None:
+def _read_run(tmp_path: Path, review: Review) -> Path:
+    run = tmp_path / "20261208_run"
+    run.mkdir()
+    (run / rs.SCRIPT).write_text(json.dumps(_generated()), encoding="utf-8")
+    rs.RunState(topic="Un roi").save(run)
+    ReviewRecord(review=review, texts_hash=texts_hash(_generated())).save(run / rs.REVIEW)
+    return run
+
+
+def test_the_asked_rewrite_is_only_a_proposal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     rewritten = _generated()
     rewritten["scenes"][3]["text"] = "Elle s'appelle Wallis Simpson. Américaine, divorcée."
-    llm = WritingLLM([_script(), Script.model_validate(rewritten)], [UNCLEAR, CLEAR])
-    data = _generate(tmp_path, llm)
-    assert llm.calls == ["script", "review", "rewrite", "review"], "exactly one rewrite, then the final reading"
-    assert data["scenes"][3]["text"].startswith("Elle s'appelle Wallis")
-    record = _record(tmp_path)
-    assert record.rewritten is True and record.review.clear
-    assert record.texts_hash == texts_hash(data)
-
-
-def test_the_rewrite_is_never_repeated_even_if_the_second_reading_still_finds_points(tmp_path: Path) -> None:
-    llm = WritingLLM([_script(), _script()], [UNCLEAR, UNCLEAR])
-    _generate(tmp_path, llm)
-    assert llm.calls.count("rewrite") == 1 and llm.calls.count("review") == 2
-    assert _record(tmp_path).review.issues, "the remaining points are shown, not hidden"
-
-
-def test_the_rewrite_prompt_carries_the_points_and_the_script(tmp_path: Path) -> None:
     prompts: list[str] = []
 
-    class Recorder(WritingLLM):
-        def parse(self, system: str, user: Any, schema: type, **kw: Any) -> Any:
-            prompts.append(str(user))
-            return super().parse(system, user, schema, **kw)
+    def rewrite(self: ScriptGenerator, script: Script, review: Review, topic: str, brief: str = "") -> Script:
+        prompts.append(topic)
+        return Script.model_validate(rewritten)
 
-    _generate(tmp_path, Recorder([_script(), _script()], [UNCLEAR, CLEAR]))
-    rewrite = next(p for p in prompts if "Voici le script" in p)
-    assert "Qui est elle ?" in rewrite and "Nomme Wallis." in rewrite and "UNIQUEMENT" in rewrite
+    monkeypatch.setattr(ScriptGenerator, "rewrite_points", rewrite)
+    monkeypatch.setattr(ScriptGenerator, "__init__", lambda self, settings, llm=None, attempts=3: None)
+    run = _read_run(tmp_path, UNCLEAR)
+    result = Pipeline(Settings()).rewrite_points(run)
+    assert prompts == ["Un roi"] and result["refused"] is None
+    assert [s["index"] for s in result["scenes"]] == [3] and result["scenes"][0]["after"].startswith("Elle s'appelle")
+    assert (run / rs.SCRIPT).read_text(encoding="utf-8") == json.dumps(_generated()), "nothing is applied"
+
+    rewritten["scenes"] = rewritten["scenes"][:2]
+    refused = Pipeline(Settings()).rewrite_points(run)
+    assert refused["refused"] and refused["scenes"] == []
 
 
-def test_an_invalid_rewrite_keeps_the_original(tmp_path: Path) -> None:
-    broken = Script.model_validate({**_generated(), "scenes": _generated()["scenes"][:2]})
-    llm = WritingLLM([_script(), broken], [UNCLEAR, UNCLEAR])
-    data = _generate(tmp_path, llm)
-    assert len(data["scenes"]) == len(EXAMPLE["scenes"])
-    assert _record(tmp_path).rewritten is False
+def test_no_rewrite_without_a_finding(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="rien"):
+        Pipeline(Settings()).rewrite_points(_read_run(tmp_path, CLEAR))
+
+
+def test_an_old_settings_key_is_ignored() -> None:
+    assert Settings.model_validate({"review": {"auto_rewrite": True}}).review.enabled
 
 
 def test_a_failing_reading_never_blocks_the_script(tmp_path: Path) -> None:
@@ -268,14 +269,6 @@ def test_the_reading_can_be_switched_off(tmp_path: Path) -> None:
     llm = WritingLLM([_script()], [])
     _generate(tmp_path, llm, settings)
     assert llm.calls == ["script"] and not (tmp_path / rs.REVIEW).exists()
-
-
-def test_without_auto_rewrite_the_reading_is_only_recorded(tmp_path: Path) -> None:
-    settings = Settings()
-    settings.review.auto_rewrite = False
-    llm = WritingLLM([_script()], [UNCLEAR])
-    _generate(tmp_path, llm, settings)
-    assert llm.calls == ["script", "review"] and _record(tmp_path).rewritten is False
 
 
 # ------------------------------------------------------------------ the review command
@@ -422,7 +415,7 @@ def test_the_settings_form_knows_the_new_section() -> None:
     from video_pipeline.app import settings_form
 
     assert "review" in settings_form.SECTIONS
-    assert {"review.enabled", "review.model", "review.auto_rewrite"} <= set(settings_form.LABELS)
+    assert {"review.enabled", "review.model"} <= set(settings_form.LABELS)
 
 
 # ------------------------------------------------------------------ the scroll test of the hook (#109)
@@ -485,15 +478,6 @@ def test_the_hook_test_is_in_the_same_call_and_in_the_schema() -> None:
     assert "hook" in Review.model_json_schema()["properties"]
 
 
-def test_a_failed_hook_test_triggers_the_targeted_rewrite(tmp_path: Path) -> None:
-    bad = Review(summary="s", issues=[], clear=True, hook=_hook(single_question="Aucune question."))
-    rewritten = _generated()
-    rewritten["scenes"][0]["text"] = "Un roi pose sa plume. Pourquoi renonce-t-il à tout ?"
-    llm = WritingLLM([_script(), Script.model_validate(rewritten)], [bad, CLEAR])
-    _generate(tmp_path, llm)
-    assert llm.calls == ["script", "review", "rewrite", "review"]
-
-
 def test_the_title_is_sent_last_and_the_reviewer_is_asked_about_honesty() -> None:
     script = _generated()
     llm = SpyLLM()
@@ -531,11 +515,6 @@ def _phases(tmp_path: Path, llm: WritingLLM, settings: Settings | None = None) -
 
 def test_phases_of_a_clear_script_are_writing_then_review(tmp_path: Path) -> None:
     assert _phases(tmp_path, WritingLLM([_script()], [CLEAR])) == ["writing", "review"]
-
-
-def test_phases_with_a_targeted_rewrite_add_rewriting_and_a_second_review(tmp_path: Path) -> None:
-    llm = WritingLLM([_script(), _script()], [UNCLEAR, CLEAR])
-    assert _phases(tmp_path, llm) == ["writing", "review", "rewriting", "review"]
 
 
 def test_phases_after_a_refused_script_start_a_new_writing_with_its_attempt_number(tmp_path: Path) -> None:

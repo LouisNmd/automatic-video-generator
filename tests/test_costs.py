@@ -327,10 +327,9 @@ def test_the_claude_estimates_follow_their_documented_token_counts() -> None:
     assert "10 scène(s)" in motion.detail
     assert costs.estimate_motion(settings, 20).usd_high > motion.usd_high
 
-    settings.review.auto_rewrite = True
     one = usd(settings.review.model, 3_000, 1_000)
-    assert costs.estimate_review(settings, rewrite=False).usd_high == round(one, 3)
-    assert costs.estimate_review(settings).usd_high == round(2 * one + usd(model, 9_000, 5_000), 3)
+    assert costs.estimate_review(settings).usd_high == round(one, 3)
+    assert costs.estimate_rewrite(settings).usd_high > one
 
     suggest = costs.estimate_claude(settings, "suggest")
     assert suggest.usd_low == round(usd(settings.llm.suggest_model, 2_000, 2_000), 3)

@@ -1,5 +1,6 @@
 import { TextsEditor } from "../../components/Editors";
 import { ProofreadingPanel } from "../../components/ProofreadingPanel";
+import { RewritePanel } from "../../components/RewritePanel";
 import { ScriptReader } from "../../components/ScriptReader";
 import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
@@ -17,7 +18,6 @@ export function ScriptStage({ r }: { r: RunCtx }) {
             phases={[
               { id: "writing", label: "Écriture" },
               { id: "review", label: "Relecture comme un spectateur" },
-              { id: "rewriting", label: "Réécriture ciblée" },
             ]}
             current={r.jobInfo?.phase}
           />
@@ -55,6 +55,13 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           busy={r.busy}
           onEdit={() => r.setEditingTexts(true)}
           onRewriteDuration={(range) => void r.rewriteForDuration(range)}
+        />
+        <RewritePanel
+          detail={detail}
+          busy={r.busy}
+          onRewrite={() => void r.rewritePoints()}
+          beforeSave={r.guardEdit("script")}
+          onSaved={r.onSaved}
         />
         <ProofreadingPanel
           detail={detail}

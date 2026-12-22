@@ -72,10 +72,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "proofreading.model": ("Modèle d'orthographe", "Un petit modèle suffit (~0,001 $ par relecture)."),
     "review.enabled": ("Relire le script", "Un appel de plus (~0,02 $) après l'écriture."),
     "review.model": ("Modèle de relecture", "Un modèle plus faible que celui du script rate les problèmes de clarté."),
-    "review.auto_rewrite": (
-        "Réécrire les points flous",
-        "Une seule réécriture ciblée à la génération du script, jamais après une modification à la main.",
-    ),
     "hook.enabled": ("Chercher des accroches", "Une dizaine d'appels (~0,30 $ au plus par vidéo)."),
     "hook.model": ("Modèle de l'accroche", "Un juge plus faible laisse passer une accroche fade."),
     "hook.candidates": ("Accroches écrites", "12 par défaut, dont 4 au moins qui défient le bon sens."),

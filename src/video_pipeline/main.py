@@ -188,6 +188,9 @@ def build_parser() -> argparse.ArgumentParser:
     rev = sub.add_parser("review", help="Relire le script comme un spectateur qui découvre l'histoire (~0,02 $)")
     rev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
+    rev.add_argument("--rewrite", action="store_true", help="Proposer la réécriture des points signalés (payant)")
+    rev.add_argument("--yes", action="store_true", help="Confirmer la réécriture payante")
+
     proof = sub.add_parser("proofread", help="Proposer des corrections d'orthographe (rien n'est modifié)")
     proof.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
@@ -343,7 +346,14 @@ def run_command(
         states = pipeline.validate(args.run_dir, args.stage, accept_factcheck=args.accept_factcheck)
         return {"stages": [view.model_dump() for view in states]}
     if args.command == "review":
-        return pipeline.review(args.run_dir)
+        if not args.rewrite:
+            return pipeline.review(args.run_dir)
+        if not args.yes:
+            estimate = costs.estimate_rewrite(settings)
+            raise ValueError(
+                f"La réécriture est payante ({estimate.usd_low:.2f} à {estimate.usd_high:.2f} $) : ajoutez --yes."
+            )
+        return pipeline.rewrite_points(args.run_dir)
     if args.command == "proofread":
         return pipeline.proofread(args.run_dir)
     if args.command == "hook":
