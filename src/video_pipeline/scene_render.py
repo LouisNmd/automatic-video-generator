@@ -60,6 +60,9 @@ class SegmentEntry(BaseModel):
     fps: int
     file: str
     sha256: str
+    #: What the 2D render had to say (« rien à animer »), and the state of the scene it was said about (#380).
+    notes: list[str] = Field(default_factory=list)
+    seen: str | None = None
 
 
 class SegmentsIndex(BaseModel):
@@ -206,6 +209,9 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
     cache = SegmentsIndex.load(folder)
     entry = cache.scenes.get(str(index))
     if not force and entry and entry.key == key and target.exists() and sha256(target) == entry.sha256:
+        if entry.notes:  # still true of the scene as it is now
+            entry.seen = _scene_state(settings, run_dir, index)
+            cache.save(folder)
         events.scene("segments", index, "reused")
         return Segment(index, target, frames, fps, True)
     events.scene("segments", index, "started", detail="dessin animé 2D")
@@ -213,10 +219,20 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
     width, height = settings.assembler.size
     resize = f"scale={width}:{height}:flags=lanczos," if (width, height) != (1080, 1920) else ""
     render_2d(setup, target, index, f"{resize}setsar=1{flash},format=yuv420p")
-    cache.scenes[str(index)] = SegmentEntry(key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target))
+    notes = list(setup.inputs.notes)
+    seen = _scene_state(settings, run_dir, index) if notes else None
+    cache.scenes[str(index)] = SegmentEntry(
+        key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target), notes=notes, seen=seen
+    )
     cache.save(folder)
     events.scene("segments", index, "done", detail=f"{frames} images")
     return Segment(index, target, frames, fps, False)
+
+
+def _scene_state(settings: Settings, run_dir: Path, index: int) -> str | None:
+    from .preview_state import PreviewState  # lazy: it reads this module
+
+    return PreviewState(settings, run_dir).fingerprint(index)
 
 
 def render_scene(

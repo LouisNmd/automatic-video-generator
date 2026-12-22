@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- « Décor vivant » : un rayon de lumière dessiné dans le décor s'anime (intensité qui respire, grains de poussière), l'ambiance du script (poussière, neige) s'affiche enfin, et un décor où rien ne bouge le dit. Des vidéos en cours changent d'aspect au prochain rendu (#380).
+
 - Modifier une scène ne périme plus l'aperçu des autres (#378) : seul ce qui change dans la scène elle-même compte (et la scène d'avant en cas de glissement). Revenir au choix précédent rend l'aperçu à nouveau valable.
 
 - Sous-titres : le mot clé est écrit en calligraphie (Playball), blanc et sans animation ; 3 au plus dans un nouveau script. Les réglages de couleur et de grossissement du mot clé disparaissent (#376).

@@ -17,7 +17,7 @@ from video_pipeline.assembler import Assembler
 from video_pipeline.config import Settings
 from video_pipeline.layers.models import LayerEntry, LayersIndex, SceneLayers
 from video_pipeline.preview_state import PREVIEWS, PreviewState
-from video_pipeline.scene_render import _chain, load_inputs, segment_key
+from video_pipeline.scene_render import SegmentEntry, SegmentsIndex, _chain, load_inputs, segment_key
 
 
 def _file(path: Path, age: int, content: str = "x") -> Path:
@@ -192,7 +192,12 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
     def cast(run: Path) -> None:
         _edit(run / rs.SCRIPT, lambda d: d["cast"][0].update(size="child"))
 
-    changes = {**SCENE_CHANGES, "cast": cast, "framing": _script(lambda s: s["staging"].update(framing="medium"))}
+    changes = {
+        **SCENE_CHANGES,
+        "ambience": _script(lambda s: s["staging"].update(ambience="dust")),
+        "cast": cast,
+        "framing": _script(lambda s: s["staging"].update(framing="medium")),
+    }
     changed = []
     for name, change in changes.items():
         run = _run(tmp_path / name)
@@ -202,7 +207,7 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
         if before[0] != after[0]:
             changed.append(name)
             assert before[1] != after[1], name
-    assert {"mode", "trigger", "drawing", "flash", "framing", "cast"} <= set(changed)
+    assert {"mode", "trigger", "drawing", "flash", "framing", "cast", "ambience"} <= set(changed)
 
 
 def test_the_page_tells_the_stale_previews_without_loading_numpy_or_opencv(tmp_path: Path) -> None:
@@ -216,3 +221,14 @@ def test_the_page_tells_the_stale_previews_without_loading_numpy_or_opencv(tmp_p
         "assert not {'cv2', 'numpy'} & set(sys.modules)"
     )
     subprocess.run([sys.executable, "-c", code, str(run)], check=True)
+
+
+def test_what_a_render_said_is_shown_only_while_the_scene_is_the_one_rendered(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    previews = PreviewState(Settings(), run)
+    entry = SegmentEntry(key="k", frames=60, fps=30, file="scene_01.mp4", sha256="h")
+    entry.notes, entry.seen = ["Rien à animer."], previews.fingerprint(1)
+    SegmentsIndex(scenes={"1": entry}).save(run / "segments")
+    assert PreviewState(Settings(), run).notes(1) == ["Rien à animer."]
+    _script(lambda s: s["staging"].update(ambience="snow"))(run)
+    assert PreviewState(Settings(), run).notes(1) == []

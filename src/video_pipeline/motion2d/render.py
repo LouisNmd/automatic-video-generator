@@ -164,6 +164,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         protect=_protected_zones(index, ids, visuals / "layers"),
         size=chosen.size,
         light=_light(index, ids, visuals / "layers"),
+        ambience=staging.ambience,
     )
     table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
@@ -186,6 +187,8 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append("opening")
     if setup.size:
         parts.append(["size", setup.size])
+    if setup.ambience != "none":
+        parts.append(["ambience", setup.ambience])
     return SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
 
 

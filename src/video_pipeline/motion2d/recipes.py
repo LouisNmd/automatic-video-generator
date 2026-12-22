@@ -28,6 +28,7 @@ from ..layers.analysis import alpha_mask, bbox
 from ..layers.checks import matte_of
 from . import layer as lay
 from .ambience import RAIN_PROFILES, Rain, Snow, chimneys, dust_motes, glow, is_daytime, rain_intensity, smoke
+from .beam import BEAM_WORDS, Beam, find_beams
 from .curves import clamp01
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
@@ -81,6 +82,10 @@ class SceneInputs:
     height: float | None = None
     #: Where the source of a lit object is (relative x, y), from the mark of its drawing (#310).
     light: tuple[float, float] | None = None
+    #: ``staging.ambience`` of the script: ``none``, ``snow``, ``dust`` or ``smoke`` (#380).
+    ambience: str = "none"
+    #: Filled by the recipe: what the person must know about this render, in French (never blocking).
+    notes: list[str] = field(default_factory=list)
 
     @property
     def tm(self) -> float:
@@ -90,6 +95,17 @@ class SceneInputs:
 
 # ---------------------------------------------------------------------------------------------------- the decor
 
+
+#: Words of the decor for which chimneys are looked for.
+SMOKE_WORDS = ("village", "roof", "chimney")
+STILL_NOTE = (
+    "Rien à animer dans ce décor : l'image reste fixe. Choisissez un autre type de plan, redessinez le décor, "
+    "ou faites-en un clip IA."
+)
+NO_CHIMNEY_NOTE = (
+    "Fumée demandée par le script, mais le moteur ne trouve pas de cheminée dans ce dessin : "
+    "aucune fumée n'est ajoutée."
+)
 
 #: The protected disc is a little wider than the zone placed, with a soft edge (both as shares of its radius).
 PROTECT_MARGIN, PROTECT_FEATHER = 1.15, 0.20
@@ -128,20 +144,25 @@ def _decor_canvas(decor: Image, framing: str) -> Image:
 class Decor:
     """A decor that lives: lit windows that flicker, and, when asked, snow on three depths, smoke, dust in light.
 
-    The weather is chosen from the words of the decor description (``snow``, ``dust``) and from what the picture
-    shows (chimneys), never at random; every particle has a fixed seed.
+    The weather is chosen from the script's ambience, from the words of the decor description (``snow``, ``dust``,
+    a beam of light) and from what the picture shows (chimneys, the beam itself), never at random; every particle
+    has a fixed seed.
     """
 
     def __init__(
         self,
         image: Image,
         text: str,
-        weather: bool,
+        smoke_allowed: bool,
         framing: str,
         keep: Image | None = None,
         calm: bool = False,
+        ambience: str = "none",
     ) -> None:
-        """``keep``: weight of the zones no effect may touch. ``calm``: only the effects that move no shape."""
+        """``keep``: weight of the zones no effect may touch. ``calm``: only the effects that move no shape.
+
+        ``ambience``: what the script asks for on top of the words of ``text`` (``none`` cancels nothing).
+        """
         self.base = _decor_canvas(image, framing)
         self.keep = keep
         self.hole: Any = None if keep is None else keep > 0
@@ -173,22 +194,25 @@ class Decor:
             Rain(CANVAS, *profile, seed=21 + n, night=night)
             for n, profile in enumerate(RAIN_PROFILES[strength] if strength else ())
         ]
-        if weather and "snow" in words and not has_word(words, ("sleet",)):
+        asked_snow = ambience == "snow" and outdoors and strength is None
+        if ("snow" in words or asked_snow) and not has_word(words, ("sleet",)):
             self.snow = [
                 Snow(CANVAS, 70, 2.6, 70, -14, 11, 0.55, 2.0),
                 Snow(CANVAS, 45, 4.2, 120, -22, 12, 0.8, 0.8),
                 Snow(CANVAS, 18, 7.5, 210, -36, 13, 0.9, 3.0),
             ]
-        if weather and not calm:
-            self.chimneys = (
-                chimneys(np.asarray(cv2.cvtColor(self.base, cv2.COLOR_BGR2BGRA), dtype=np.uint8))
-                if "village" in words or "roof" in words or "chimney" in words
-                else []
-            )
-        if weather and ("dust" in words or "sunbeam" in words or "light ray" in words):
-            gray = cv2.cvtColor(self.base, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255
-            beam = np.asarray(cv2.GaussianBlur(np.clip((gray - 0.55) * 2.5, 0, 1), (0, 0), 25), dtype=np.float32)
-            self.dust = np.asarray(beam * 255, dtype=np.uint8)
+        if smoke_allowed and not calm and (ambience == "smoke" or any(w in words for w in SMOKE_WORDS)):
+            self.chimneys = chimneys(np.asarray(cv2.cvtColor(self.base, cv2.COLOR_BGR2BGRA), dtype=np.uint8))
+        self.smoke_missing = ambience == "smoke" and smoke_allowed and not calm and not self.chimneys
+        self.beams: list[Beam] = []
+        if outdoors and strength is None:  # neither under the water nor in the rain
+            beam_asked = ambience == "dust" or has_word(words, BEAM_WORDS)
+            if beam_asked:
+                lit = [Beam(self.base, band, keep, seed=7 + n) for n, band in enumerate(find_beams(self.base))]
+                self.beams = [beam for beam in lit if beam.mask.max() > 0.2]
+            # A found beam carries its own dust; else the specks live where the picture is lit.
+            if not self.beams and (beam_asked or "dust" in words):
+                self.dust = _lit_zones(self.base)
 
     @property
     def moves(self) -> bool:
@@ -199,6 +223,7 @@ class Decor:
             or self.rain
             or self.chimneys
             or self.dust is not None
+            or self.beams
             or self.water
             or self.foliage
             or self.birds
@@ -248,6 +273,8 @@ class Decor:
             self.foliage.apply(out, t)
         if self.birds is not None:
             self.birds.draw(out, t)
+        for ray in self.beams:
+            ray.apply(out, t)
         for s in self.snow:
             s.draw(out, t)
         for drops in self.rain:
@@ -278,6 +305,19 @@ class Decor:
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
+
+
+def _lit_zones(picture: Image) -> Image | None:
+    """Where the picture is brighter than what surrounds it (a dim ray as well as a bright slit), or None."""
+    size = (picture.shape[1] // 4, picture.shape[0] // 4)
+    small = cv2.resize(cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY), size, interpolation=cv2.INTER_AREA)
+    gray = np.asarray(small, np.float32)
+    around = cv2.GaussianBlur(gray, (0, 0), 40)
+    lit = np.asarray(cv2.GaussianBlur(np.clip((gray - around - 8) / 40, 0, 1), (0, 0), 6), np.float32)
+    if float(lit.max()) < 0.15:
+        return None
+    full = cv2.resize(lit, (picture.shape[1], picture.shape[0]))
+    return np.asarray(full * 255, dtype=np.uint8)
 
 
 def _place(frame: Image, layer: Image, x: float, ground: float, scale: float, **kw: float) -> None:
@@ -314,15 +354,20 @@ def _subject(inputs: SceneInputs) -> tuple[Image, float, float, float]:
 # ---------------------------------------------------------------------------------------------------- recipes
 
 
+def _tell(inputs: SceneInputs, decor: Decor, hint: str) -> None:
+    """Note what a decor without a character cannot do: a still picture must never pass unnoticed (#380)."""
+    if not decor.moves:
+        inputs.notes.append(STILL_NOTE + hint)
+    if decor.smoke_missing:
+        inputs.notes.append(NO_CHIMNEY_NOTE)
+    for note in inputs.notes:
+        logger.warning(note)
+
+
 def living_set(inputs: SceneInputs) -> Frame:
     """The decor alone: snow, smoke, flickering windows, dust and moving water, with nothing else."""
-    decor = Decor(inputs.images["decor"], inputs.decor_text, True, inputs.framing)
-    if not decor.moves:
-        # A decor with nothing to animate stays a still picture: say so instead of letting it pass unnoticed.
-        logger.warning(
-            "Décor sans mouvement : ni mer, ni neige, ni pluie, ni fumée, ni poussière, "
-            "ni fenêtre allumée dans ce dessin."
-        )
+    decor = Decor(inputs.images["decor"], inputs.decor_text, True, inputs.framing, ambience=inputs.ambience)
+    _tell(inputs, decor, "")
     return lambda i: decor.frame(i / inputs.fps)
 
 
@@ -336,15 +381,15 @@ def living_scene(inputs: SceneInputs) -> Frame:
     keep = _protection(picture.shape, inputs.protect)
     if keep is None:
         logger.warning("Aucune zone protégée sur le personnage : eau, feuillage, oiseaux et fumée restent immobiles.")
-    decor = Decor(picture, inputs.decor_text, True, "medium", keep=keep, calm=keep is None)
-    if not decor.moves:
-        logger.warning("Décor sans mouvement : rien à animer dans ce dessin.")
+    decor = Decor(picture, inputs.decor_text, True, "medium", keep=keep, calm=keep is None, ambience=inputs.ambience)
+    hint = "" if keep is not None else " Protéger les personnages permet aussi d'animer l'eau et le feuillage."
+    _tell(inputs, decor, hint)
     return lambda i: decor.frame(i / inputs.fps)
 
 
 def presence(inputs: SceneInputs) -> Frame:
     """One character standing: it breathes, moves its head a little and its clothes move in the wind."""
-    decor = Decor(inputs.images["decor"], inputs.decor_text, False, inputs.framing)
+    decor = Decor(inputs.images["decor"], inputs.decor_text, False, inputs.framing, ambience=inputs.ambience)
     layer, scale, ground, shade = _subject(inputs)
 
     def frame(i: int) -> Image:
@@ -364,7 +409,7 @@ def presence(inputs: SceneInputs) -> Frame:
 
 def entrance(inputs: SceneInputs) -> Frame:
     """The subject slides in from the edge and stands in place *on the trigger word*; nothing bounces."""
-    decor = Decor(inputs.images["decor"], inputs.decor_text, True, inputs.framing)
+    decor = Decor(inputs.images["decor"], inputs.decor_text, True, inputs.framing, ambience=inputs.ambience)
     layer, scale, ground, shade = _subject(inputs)
     if inputs.direction > 0:
         layer = lay.mirror(layer)

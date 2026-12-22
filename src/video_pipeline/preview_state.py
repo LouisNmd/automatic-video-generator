@@ -40,6 +40,7 @@ from .scene_render import (
     SEGMENT_PRESET,
     SEGMENTS_DIR,
     RenderInputs,
+    SegmentsIndex,
     _chain,
     load_inputs,
 )
@@ -185,6 +186,17 @@ class PreviewState:
         ):
             return None
         return hashlib.sha256(json.dumps(parts, default=str, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+    @cached_property
+    def _segments(self) -> SegmentsIndex:
+        return SegmentsIndex.load(self.folder)
+
+    def notes(self, index: int) -> list[str]:
+        """What the last 2D render of the scene had to say, as long as the scene is still what was rendered."""
+        entry = self._segments.scenes.get(str(index))
+        if entry is None or not entry.notes or entry.seen != self.fingerprint(index):
+            return []
+        return entry.notes
 
     def record(self, index: int) -> None:
         """Remember what the preview just made shows."""
