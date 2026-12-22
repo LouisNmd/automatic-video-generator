@@ -52,15 +52,18 @@ const STATUS_TEXT: Record<string, string> = {
   missing: "à dessiner",
 };
 
+/** What a drawing is called on screen: the server's French name, its identifier staying in the calls. */
+const nameOf = (layer: { id: string; name?: string }) => layer.name || layer.id;
+
 /** A drawing's thumbnail; while the task draws it, the old image is dimmed with the pencil and a text (#272). */
-function Thumb({
+export function Thumb({
   layer,
   url,
   making,
   waiting,
   width,
 }: {
-  layer: { id: string };
+  layer: { id: string; name?: string };
   url: string | null;
   making: boolean;
   waiting: boolean;
@@ -69,16 +72,11 @@ function Thumb({
   if (making) {
     return (
       <span className="thumb-making" aria-busy="true">
-        {url ? (
-          <img
-            className="dimmed"
-            src={url}
-            alt={`Calque ${layer.id} (en cours de dessin)`}
-            style={{ maxWidth: width }}
-          />
-        ) : null}
-        <span className="thumb-pencil" style={{ width }}>
-          <ImageLoading />
+        <span className="thumb-stage" style={{ width }}>
+          {url ? <img className="dimmed" src={url} alt={`Calque ${nameOf(layer)} (en cours de dessin)`} /> : null}
+          <span className="thumb-pencil">
+            <ImageLoading />
+          </span>
         </span>
         <span className="small muted" role="status" aria-live="polite">
           Dessin en cours…
@@ -94,7 +92,7 @@ function Thumb({
     );
   return (
     <>
-      <img src={url} alt={`Calque ${layer.id}`} style={{ maxWidth: width }} />
+      <img src={url} alt={`Calque ${nameOf(layer)}`} style={{ maxWidth: width }} />
       {waiting ? <span className="small muted">En attente</span> : null}
     </>
   );
@@ -224,7 +222,7 @@ export function MarkBoard({
       {url ? (
         <img
           src={url}
-          alt={`Dessin ${layer.id}`}
+          alt={`Dessin ${nameOf(layer)}`}
           style={{ maxWidth: "min(100%, 270px)", display: "block" }}
           draggable={false}
         />
@@ -297,7 +295,7 @@ export function MarkBoard({
       })}
     </div>
       {marks.length ? (
-        <ol className="mark-legend small" aria-label={`Légende des repères de ${layer.id}`}>
+        <ol className="mark-legend small" aria-label={`Légende des repères de ${nameOf(layer)}`}>
           {marks.map((m) => (
             <li key={m.name}>
               {m.label} : <span className="muted">{markState(m)}</span>
@@ -437,7 +435,7 @@ export function Engine2DPanel({
       );
       const warnings = done.warnings ?? [];
       setNote(
-        `${layer.id} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.` +
+        `${nameOf(layer)} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.` +
           (warnings.length ? ` ${warnings.join(" ")}` : ""),
       );
       load();
@@ -484,7 +482,7 @@ export function Engine2DPanel({
     try {
       const job = await withConfirmation(
         ask,
-        `Redessiner ${layer.id}`,
+        `Redessiner ${nameOf(layer)}`,
         (confirmed) =>
           api<JobView>(
             `${base}/layers/redraw`,
@@ -759,7 +757,7 @@ export function Engine2DPanel({
                       waiting={layerStatus[l.id] === "waiting"}
                       width="4rem"
                     />{" "}
-                    {l.id}
+                    {nameOf(l)}
                   </label>
                   {l.status === "refused" && l.file ? (
                     <span className="small">
@@ -877,13 +875,13 @@ export function Engine2DPanel({
                 .map((l) => (
                   <div key={l.id} className="marks-check">
                     <p className="small">
-                      {l.id}{" "}
+                      {nameOf(l)}{" "}
                       <button
                         className="small"
                         disabled={busy}
                         onClick={() => void recalc(l.id)}
                       >
-                        Recalculer les repères de {l.id}
+                        Recalculer les repères de {nameOf(l)}
                       </button>
                     </p>
                     {inHost(
@@ -910,7 +908,7 @@ export function Engine2DPanel({
             ) : null}
             <ul className="layers">
               {mine.map((l) => (
-                <li key={l.id} aria-label={`Dessin ${l.id}`}>
+                <li key={l.id} aria-label={`Dessin ${nameOf(l)}`}>
                   <ImageDrop
                     url={`${base}/layers/image?layer=${encodeURIComponent(l.id)}`}
                     disabled={busy}
@@ -928,7 +926,7 @@ export function Engine2DPanel({
                     />
                   </ImageDrop>
                   <span className="small">
-                    {l.id} · {STATUS_TEXT[l.status] ?? l.status}
+                    {nameOf(l)} · {STATUS_TEXT[l.status] ?? l.status}
                     {l.reasons.length ? ` (${l.reasons.join(" ; ")})` : ""}
                   </span>
                 </li>

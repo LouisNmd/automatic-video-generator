@@ -24,7 +24,7 @@ from ..config import Settings
 from ..layers.analysis import save_png
 from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks
 from ..layers.marks import light_marks
-from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks, marks_path
+from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks, layer_name, marks_path
 from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
@@ -74,6 +74,8 @@ class MarkView(BaseModel):
 
 class LayerView(BaseModel):
     id: str
+    #: French name shown on screen; ``id`` is only for the calls.
+    name: str = ""
     kind: str
     #: ``accepted``, ``refused``, ``kept`` (refused by the check, kept by the user: ``reasons`` is then an opinion),
     #: ``manual`` (dropped by the user) or ``missing``.
@@ -253,9 +255,19 @@ def _urls(run_dir: Path, entry: LayerEntry) -> tuple[str | None, str | None]:
     return f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}", sha256(path)[:12]
 
 
+def _cast_names(run_dir: Path) -> dict[str, str]:
+    """Names of the characters, for the drawings of an older run; empty without a readable script."""
+    try:
+        return {member.id: member.name for member in _script(run_dir)[1].cast}
+    except HTTPException:
+        return {}
+
+
 def _missing_view(layer_id: str, kind: str, scene: int) -> LayerView:
     """A drawing not made yet: « à dessiner »."""
-    return LayerView(id=layer_id, kind=kind, status="missing", scenes=[scene])
+    return LayerView(
+        id=layer_id, name=layer_name(layer_id, kind, [scene], {}), kind=kind, status="missing", scenes=[scene]
+    )
 
 
 def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) -> LayerView:
@@ -288,6 +300,7 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
     ]
     return LayerView(
         id=layer_id,
+        name=layer_name(layer_id, entry.kind, list(entry.scenes), _cast_names(run_dir)),
         kind=entry.kind,
         status=status,
         reasons=list(entry.refusals),
