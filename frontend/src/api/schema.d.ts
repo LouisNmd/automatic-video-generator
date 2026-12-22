@@ -2064,10 +2064,146 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Update */
-        get: operations["update_api_update_get"];
+        /** Get Update */
+        get: operations["get_update_api_update_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_update_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_update_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_update_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_update_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install */
+        post: operations["install_api_update_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Progress */
+        get: operations["progress_api_update_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback */
+        post: operations["rollback_api_update_rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Started */
+        post: operations["started_api_update_started_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3813,6 +3949,21 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * Outcome
+         * @description What the last update or rollback gave, shown once after the restart.
+         */
+        Outcome: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "updated" | "rolled_back" | "restored" | "refused" | "aborted";
+            /** Previous */
+            previous: string;
+            /** Version */
+            version: string;
+        };
         /** PickFolderRequest */
         PickFolderRequest: {
             /** Start */
@@ -4045,6 +4196,29 @@ export interface components {
             warnings?: string[];
             /** Words */
             words: number;
+        };
+        /** Progress */
+        Progress: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Phase
+             * @default idle
+             * @enum {string}
+             */
+            phase: "idle" | "downloading" | "checking" | "ready" | "error";
+            /**
+             * Received
+             * @default 0
+             */
+            received: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Version */
+            version?: string | null;
         };
         /** ProofreadingView */
         ProofreadingView: {
@@ -5383,19 +5557,53 @@ export interface components {
             /** Why */
             why: string;
         };
-        /** UpdateInfo */
-        UpdateInfo: {
+        /** UpdateView */
+        UpdateView: {
             /**
              * Available
              * @default false
              */
             available: boolean;
+            /**
+             * Can Install
+             * @default false
+             */
+            can_install: boolean;
             /** Current */
             current: string;
             /** Error */
             error?: string | null;
+            /** Failed Version */
+            failed_version?: string | null;
+            last?: components["schemas"]["Outcome"] | null;
             /** Latest */
             latest?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Previous Size */
+            previous_size?: number | null;
+            /** Previous Version */
+            previous_version?: string | null;
+            /**
+             * @default {
+             *       "phase": "idle",
+             *       "received": 0,
+             *       "total": 0
+             *     }
+             */
+            progress: components["schemas"]["Progress"];
+            /** Reason */
+            reason?: string | null;
+            /** Size */
+            size?: number | null;
+            /**
+             * Untested
+             * @default false
+             */
+            untested: boolean;
             /** Url */
             url?: string | null;
         };
@@ -9382,7 +9590,7 @@ export interface operations {
             };
         };
     };
-    update_api_update_get: {
+    get_update_api_update_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -9397,7 +9605,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdateInfo"];
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    cancel_api_update_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    check_api_update_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    dismiss_api_update_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    download_api_update_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    install_api_update_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    progress_api_update_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
+                };
+            };
+        };
+    };
+    rollback_api_update_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    started_api_update_started_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
         };

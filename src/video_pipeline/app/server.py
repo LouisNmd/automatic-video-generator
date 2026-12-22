@@ -89,7 +89,18 @@ from ..validation import (
 from ..visuals import history as image_history
 from ..visuals import load_script
 from ..visuals.prompts import common_prompt, keyframe_prompt
-from . import ambience_api, archive_api, balances_api, editing, engine2d_api, hook_api, stats_api, store
+from . import (
+    ambience_api,
+    archive_api,
+    balances_api,
+    editing,
+    engine2d_api,
+    hook_api,
+    self_update,
+    stats_api,
+    store,
+    update_api,
+)
 from . import keys as keystore
 from .clipboard import copy_to_clipboard
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
@@ -99,7 +110,6 @@ from .publication import PublishKit, preview
 from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
 from .settings_form import SettingsForm, build_form
-from .updates import UpdateInfo, check_for_update
 
 TOKEN_COOKIE = "vg_token"
 TOKEN_HEADER = "X-Video-Gen-Token"
@@ -113,6 +123,8 @@ class AppContext:
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     #: Opens the native folder picker; None when there is no window (browser mode, tests).
     pick_folder: Callable[[str | None], str | None] | None = None
+    #: What the update needs from macOS; None = the real one (replaced in the tests).
+    update_system: self_update.System | None = None
     #: Shows a folder in the Finder.
     reveal: Callable[[Path], None] | None = None
     #: Front build to serve (``frontend/dist``).
@@ -798,6 +810,10 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     store.migrate_settings()
     app = FastAPI(title="Video Generator", version=__version__, docs_url=None, redoc_url=None)
     app.state.ctx = ctx
+    updater = self_update.SelfUpdater(
+        ctx.update_system or self_update.current_system(), lambda: ctx.jobs.running_count(), current_workdir
+    )
+    app.state.updater = updater
     use_workdir(current_workdir())
 
     @app.exception_handler(keystore.KeychainUnavailableError)
@@ -829,6 +845,9 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return HTMLResponse(
                 "<h1>Accès refusé</h1><p>Ouvrez Video Generator depuis l'application.</p>", status_code=401
             )
+        closing = updater.quitting and request.method not in ("GET", "HEAD", "OPTIONS")
+        if closing and not request.url.path.startswith("/api/update"):
+            return JSONResponse({"detail": "L'application se ferme pour se mettre à jour."}, status_code=409)
         return await call_next(request)
 
     @app.get("/api/health", response_model=Health)
@@ -1364,6 +1383,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             workdir=current_workdir(),
             tasks=tasks[::-1] if tasks else None,
             mode="app",
+            update_log=updater.log_tail() if run_dir is None else None,
         )
         return BugReportView(title=built.title, text=built.text, omitted=built.omitted, size=built.size)
 
@@ -2365,9 +2385,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             headers={"Content-Disposition": 'attachment; filename="couts-video-generator.csv"'},
         )
 
-    @app.get("/api/update", response_model=UpdateInfo)
-    def update() -> UpdateInfo:
-        return check_for_update()
+    update_api.register(app, updater)
 
     # ------------------------------------------------------------- front
 

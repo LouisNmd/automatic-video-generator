@@ -8,6 +8,8 @@
 # ~/Library/Application Support/Video Generator/settings.json and its keys from the keychain.
 # The smoke test (packaging/smoke_test.py) fails if either file is found in the app.
 # ruff: noqa
+import json
+import os
 import re
 from pathlib import Path
 
@@ -26,7 +28,14 @@ datas = [
     (str(ROOT / "assets/music"), "assets/music"),  # CC0 music catalogue (#94), empty until tracks are added
     (str(ROOT / "frontend/dist"), "frontend/dist"),
     (str(ROOT / "packaging/THIRD_PARTY.md"), "."),
+    (str(ROOT / "src/video_pipeline/app/swap.sh"), "src/video_pipeline/app"),  # self update (#366)
 ]
+# Only for the end-to-end update test (.github/workflows/update-e2e.yml): the release never sets this variable.
+if os.environ.get("VIDEO_GEN_UPDATE_TEST_FEED"):
+    feed = Path(SPECPATH).parent / "build" / "update_test.json"
+    feed.parent.mkdir(parents=True, exist_ok=True)
+    feed.write_text(json.dumps({"url": os.environ["VIDEO_GEN_UPDATE_TEST_FEED"]}))
+    datas.append((str(feed), "."))
 datas += collect_data_files("certifi")
 datas += collect_data_files("edge_tts")
 for package in ("automatic-video-generator", "fastapi", "uvicorn", "keyring", "pywebview", "anthropic", "elevenlabs",

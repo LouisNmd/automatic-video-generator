@@ -14,6 +14,7 @@ import {
 } from "../../api/client";
 import { useAskUnsaved, useConfirm, useConfirmText, withConfirmation } from "../../components/Confirm";
 import type { Draft } from "../../components/drafts";
+import { useLeaveGuard } from "../../components/drafts";
 import type { JobInfo } from "../../components/JobPanel";
 import type { PlanProposal } from "../../components/SceneStructure";
 import { boardStages, hasBoard, sceneDrafts } from "../../components/SceneBoard";
@@ -192,6 +193,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
     drafts.current.clear();
     return true;
   };
+
+  useLeaveGuard(confirmLeave);
 
   /** Shows a stage; the unsaved changes of the stage left are asked about first. */
   const go = async (name: string) => {

@@ -167,6 +167,7 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .clip-pending { color: var(--warn); border-color: var(--warn); }
 .clip-done, .clip-manual { color: var(--ok); }
 .final { width: 320px; border-radius: 10px; background: black; }
+.notes { white-space: pre-wrap; max-height: 40vh; overflow: auto; font: inherit; }
 .modal-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 35%); display: grid; place-items: center; z-index: 10; }
 .modal { background: var(--panel); border-radius: 12px; padding: 1.2rem 1.4rem; width: min(640px, 92vw); max-height: 85vh; overflow: auto; box-shadow: 0 20px 60px rgb(0 0 0 / 30%); }
 .actions.end { justify-content: flex-end; }

@@ -34,6 +34,14 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
    - **macOS 12 Monterey** : clic droit (ou Ctrl-clic) sur l'app › **Ouvrir**, puis **Ouvrir** dans la fenêtre d'avertissement. Sinon : **Préférences Système › Sécurité et confidentialité › Général › « Ouvrir quand même »**.
    - **macOS 13 et 14** : clic droit › Ouvrir fonctionne aussi ; sinon **Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »**.
    - **macOS 15 et plus récents** : le clic droit ne suffit plus : **Réglages Système › Confidentialité et sécurité**, en bas, **« Ouvrir quand même »**, puis confirmez.
+**Mettre à jour depuis l'app** (à partir de la version qui suit la 1.1.0, installée elle-même à la main) : la bannière « Version X disponible » › **Voir et mettre à jour** › **Mettre à jour**. L'app télécharge (avec progression et annulation), vérifie le fichier, se ferme et se rouvre, sans « Ouvrir quand même ». **Réglages › Mise à jour de l'app** permet de chercher une version à la demande et de **revenir à la version précédente** (une seule est gardée, dans un dossier caché à côté de l'app). Rien n'est installé sans clic.
+
+- Refusé, avec le motif, tant qu'une tâche tourne (app ou terminal), depuis l'application non installée (« glissez l'app dans Applications ») ou hors de l'app packagée.
+- Si la nouvelle version ne démarre pas en 2 minutes, l'ancienne revient toute seule, avec vos réglages d'avant.
+- Si macOS refuse le remplacement : **Réglages Système › Confidentialité et sécurité › Gestion des apps**, ou le lien « Télécharger à la main », toujours affiché.
+- macOS peut redemander l'accès au trousseau après chaque mise à jour (la signature change).
+- **Limite** : l'empreinte SHA-256 vient de GitHub, comme le fichier. Elle protège d'un téléchargement abîmé, pas d'un compte GitHub compromis.
+
 4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
 5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
 
@@ -82,7 +90,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 Au quotidien, **plus aucune commande `video-gen` n'est nécessaire** : le CLI décrit plus bas reste l'outil de développement et des agents.
 
-Quand une nouvelle version est publiée, un bandeau l'annonce dans l'app avec le lien de téléchargement (l'app ne se remplace jamais toute seule).
+Quand une nouvelle version est publiée, un bandeau l’annonce dans l’app et propose de l’installer sur un clic, avec le lien de téléchargement à la main (rien n’est installé sans votre clic).
 
 L'app **ne lit jamais** `.env` ni `config/settings.yaml`, même s'ils sont dans le dossier de travail : ses réglages sont dans `~/Library/Application Support/Video Generator/settings.json`, ses clés dans le trousseau. Le CLI et ces deux fichiers restent l'outil de développement.
 

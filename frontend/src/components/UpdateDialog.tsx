@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import { api, json, type UpdateProgress, type UpdateView } from "../api/client";
+import { confirmLeaveAll } from "./drafts";
+
+export const RELEASES = "https://github.com/LouisNmd/automatic-video-generator/releases/latest";
+
+export const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} Mo`;
+
+/** The manual download, always offered: the way out of every failure. */
+export function ManualLink({ url }: { url?: string | null }) {
+  return (
+    <a href={url ?? RELEASES} target="_blank" rel="noreferrer">
+      Télécharger à la main
+    </a>
+  );
+}
+
+/**
+ * The version offered, its notes, then download, check and exchange (#366). One click on « Mettre à jour » does the
+ * rest; the app closes and opens again.
+ */
+export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateView; onClose: () => void; poll?: number }) {
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const phase = progress?.phase ?? "idle";
+
+  const install = async () => {
+    setError(null);
+    if (!(await confirmLeaveAll())) return;
+    try {
+      await api<UpdateView>("/api/update/install", json("POST", {}));
+      setClosing(true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const start = async () => {
+    setError(null);
+    if (!(await confirmLeaveAll())) return;
+    try {
+      const view = await api<UpdateView>("/api/update/download", json("POST", {}));
+      setProgress(view.progress ?? null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const cancel = async () => {
+    await api<UpdateView>("/api/update/cancel", json("POST", {})).catch((e: Error) => setError(e.message));
+    setProgress(null);
+  };
+
+  useEffect(() => {
+    if (phase !== "downloading" && phase !== "checking") return;
+    const timer = window.setTimeout(() => {
+      api<UpdateProgress>("/api/update/progress").then(
+        (next) => {
+          setProgress(next);
+          if (next.phase === "ready") void install();
+          if (next.phase === "error") setError(next.error ?? "Téléchargement impossible.");
+        },
+        (e: Error) => setError(e.message),
+      );
+    }, poll);
+    return () => window.clearTimeout(timer);
+  });
+
+  const busy = phase === "downloading" || phase === "checking";
+  return (
+    <div className="modal-backdrop">
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Mise à jour">
+        <h3>
+          Version {update.current} → {update.latest}
+        </h3>
+        <p className="small muted">
+          {update.size ? `Téléchargement de ${megabytes(update.size)}. ` : ""}
+          Vos vidéos, réglages et clés sont conservés.
+        </p>
+        {update.untested ? <p className="warn">Cette version est « non testée » : elle n'a pas passé les tests de l'app.</p> : null}
+        <pre className="notes">{update.notes || "Pas de notes pour cette version."}</pre>
+        {!update.can_install ? <p className="warn">{update.reason}</p> : null}
+        {busy ? (
+          <p role="status">
+            <progress value={progress?.received ?? 0} max={progress?.total || 1} />{" "}
+            {phase === "checking"
+              ? "Vérification…"
+              : `${megabytes(progress?.received ?? 0)} sur ${megabytes(progress?.total ?? 0)}`}
+          </p>
+        ) : null}
+        {closing ? <p role="status">L'app va se fermer et se rouvrir.</p> : null}
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <p className="small">
+          <ManualLink url={update.url} />
+        </p>
+        {closing ? null : (
+          <div className="actions end">
+            {busy ? (
+              <button onClick={() => void cancel()}>Annuler</button>
+            ) : (
+              <>
+                <button onClick={onClose}>Plus tard</button>
+                {update.can_install ? (
+                  <button className="primary" onClick={() => void (phase === "ready" ? install() : start())}>
+                    Mettre à jour
+                  </button>
+                ) : null}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

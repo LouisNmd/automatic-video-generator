@@ -3865,6 +3865,37 @@
         "title": "OpenUrl",
         "type": "object"
       },
+      "Outcome": {
+        "description": "What the last update or rollback gave, shown once after the restart.",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "updated",
+              "rolled_back",
+              "restored",
+              "refused",
+              "aborted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "previous": {
+            "title": "Previous",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "version",
+          "previous"
+        ],
+        "title": "Outcome",
+        "type": "object"
+      },
       "PickFolderRequest": {
         "properties": {
           "start": {
@@ -4356,6 +4387,56 @@
           "check"
         ],
         "title": "Preview",
+        "type": "object"
+      },
+      "Progress": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "phase": {
+            "default": "idle",
+            "enum": [
+              "idle",
+              "downloading",
+              "checking",
+              "ready",
+              "error"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "received": {
+            "default": 0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "Progress",
         "type": "object"
       },
       "ProofreadingView": {
@@ -7535,11 +7616,16 @@
         "title": "UnplayableScene",
         "type": "object"
       },
-      "UpdateInfo": {
+      "UpdateView": {
         "properties": {
           "available": {
             "default": false,
             "title": "Available",
+            "type": "boolean"
+          },
+          "can_install": {
+            "default": false,
+            "title": "Can Install",
             "type": "boolean"
           },
           "current": {
@@ -7557,6 +7643,27 @@
             ],
             "title": "Error"
           },
+          "failed_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Version"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "latest": {
             "anyOf": [
               {
@@ -7567,6 +7674,68 @@
               }
             ],
             "title": "Latest"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "previous_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Size"
+          },
+          "previous_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Version"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress",
+            "default": {
+              "phase": "idle",
+              "received": 0,
+              "total": 0
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "untested": {
+            "default": false,
+            "title": "Untested",
+            "type": "boolean"
           },
           "url": {
             "anyOf": [
@@ -7583,7 +7752,7 @@
         "required": [
           "current"
         ],
-        "title": "UpdateInfo",
+        "title": "UpdateView",
         "type": "object"
       },
       "Usage": {
@@ -13431,20 +13600,168 @@
     },
     "/api/update": {
       "get": {
-        "operationId": "update_api_update_get",
+        "operationId": "get_update_api_update_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpdateInfo"
+                  "$ref": "#/components/schemas/UpdateView"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Update"
+        "summary": "Get Update"
+      }
+    },
+    "/api/update/cancel": {
+      "post": {
+        "operationId": "cancel_api_update_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel"
+      }
+    },
+    "/api/update/check": {
+      "post": {
+        "operationId": "check_api_update_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Check"
+      }
+    },
+    "/api/update/dismiss": {
+      "post": {
+        "operationId": "dismiss_api_update_dismiss_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dismiss"
+      }
+    },
+    "/api/update/download": {
+      "post": {
+        "operationId": "download_api_update_download_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Download"
+      }
+    },
+    "/api/update/install": {
+      "post": {
+        "operationId": "install_api_update_install_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Install"
+      }
+    },
+    "/api/update/progress": {
+      "get": {
+        "operationId": "progress_api_update_progress_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Progress"
+      }
+    },
+    "/api/update/rollback": {
+      "post": {
+        "operationId": "rollback_api_update_rollback_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rollback"
+      }
+    },
+    "/api/update/started": {
+      "post": {
+        "operationId": "started_api_update_started_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Started Api Update Started Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Started"
       }
     },
     "/api/voices": {

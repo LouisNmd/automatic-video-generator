@@ -1,0 +1,81 @@
+name: Mise à jour de bout en bout (macOS)
+
+# Builds two apps and updates one into the other with a local server standing for GitHub (#366). Only when the code of
+# the update or of the packaging changes: the macOS runner is slow.
+on:
+  pull_request:
+    paths:
+      - "src/video_pipeline/app/self_update.py"
+      - "src/video_pipeline/app/swap.sh"
+      - "src/video_pipeline/app/updates.py"
+      - "src/video_pipeline/app/update_api.py"
+      - "src/video_pipeline/app/launcher.py"
+      - "packaging/**"
+      - ".github/workflows/update-e2e.yml"
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      VIDEO_GEN_UPDATE_TEST_FEED: "http://127.0.0.1:8765/latest"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          architecture: x64
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Front
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Python packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[app]" "pyinstaller>=6.22,<7"
+
+      # No video is made here: stand-ins are enough for ffmpeg and ffprobe.
+      - name: Faux ffmpeg
+        run: |
+          mkdir -p build/ffmpeg
+          echo 'int main(void) { return 0; }' | clang -x c - -o build/ffmpeg/ffmpeg
+          cp build/ffmpeg/ffmpeg build/ffmpeg/ffprobe
+
+      - name: Construire l'ancienne version
+        run: |
+          pyinstaller packaging/video_generator.spec --noconfirm --distpath dist/old --workpath build/pyinstaller
+          codesign --force --deep -s - "dist/old/Video Generator.app"
+
+      - name: Construire la nouvelle version
+        run: |
+          sed -i '' 's/^__version__ = .*/__version__ = "99.0.0"/' src/video_pipeline/__init__.py
+          pyinstaller packaging/video_generator.spec --noconfirm --distpath dist/new --workpath build/pyinstaller
+          codesign --force --deep -s - "dist/new/Video Generator.app"
+
+      # Same app with a program that never loads its page.
+      - name: Fabriquer une version qui ne démarre pas
+        run: |
+          mkdir -p dist/broken
+          ditto "dist/new/Video Generator.app" "dist/broken/Video Generator.app"
+          printf '#include <unistd.h>\nint main(void) { sleep(600); return 0; }\n' \
+            | clang -x c - -o "dist/broken/Video Generator.app/Contents/MacOS/Video Generator"
+          plutil -replace CFBundleShortVersionString -string 99.0.1 "dist/broken/Video Generator.app/Contents/Info.plist"
+          codesign --force --deep -s - "dist/broken/Video Generator.app"
+
+      - name: Mise à jour, retour automatique, retour par le bouton
+        run: |
+          python packaging/update_e2e.py "dist/old/Video Generator.app" "dist/new/Video Generator.app" \
+            "dist/broken/Video Generator.app"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type AppInfo } from "./api/client";
+import { api, json, type AppInfo } from "./api/client";
 import { ConfirmProvider } from "./components/Confirm";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { NewVideoPage } from "./pages/NewVideoPage";
@@ -34,6 +34,8 @@ export function App() {
   const [page, setPage] = useState<Page>(pageFromHash);
 
   useEffect(() => {
+    // The page is loaded: the proof an update waits for before dropping the previous version (#366).
+    api("/api/update/started", json("POST", {})).catch(() => {});
     api<AppInfo>("/api/app").then(setInfo, (e: Error) => setError(e.message));
     const onHash = () => setPage(pageFromHash());
     window.addEventListener("hashchange", onHash);

@@ -29,3 +29,18 @@ export function useUnsaved(key: string, dirty: boolean, save: Draft["save"], dis
     };
   });
 }
+
+/** The page holding the unsaved changes, for what acts from outside it (the update closes the app, #366). */
+let leaveGuard: (() => Promise<boolean>) | null = null;
+
+export function useLeaveGuard(guard: () => Promise<boolean>) {
+  useEffect(() => {
+    leaveGuard = guard;
+    return () => {
+      if (leaveGuard === guard) leaveGuard = null;
+    };
+  });
+}
+
+/** False = do nothing: the person kept their changes and stopped. */
+export const confirmLeaveAll = () => (leaveGuard ? leaveGuard() : Promise.resolve(true));

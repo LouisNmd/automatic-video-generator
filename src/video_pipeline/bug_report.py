@@ -64,6 +64,7 @@ def build_report(
     workdir: Path | None = None,
     tasks: list[dict[str, Any]] | None = None,
     mode: str = "CLI",
+    update_log: list[str] | None = None,
 ) -> BugReport:
     """The report of one video (``run_dir``), or of the app alone.
 
@@ -114,6 +115,8 @@ def build_report(
         parts += ["", "## Journal (WARNING et plus, toutes vidéos confondues)", "", "```"]
         parts += log[len(log) - kept :] if kept else ["(vide)" if not log else "(omis)"]
         parts += ["```"]
+        if update_log:
+            parts += ["", "## Journal des mises à jour de l'app", "", "```", *update_log, "```"]
         if omitted:
             parts += ["", "Omis : " + " ; ".join(omitted) + "."]
         text = redact("\n".join(parts) + "\n", secrets, workdir)
