@@ -141,9 +141,7 @@ class FakeAI(GeminiImageGenerator):
     def available(self) -> bool:
         return True
 
-    def generate(
-        self, prompt: str, target: Path, references: list[Path] | None = None, scene_rules: bool = True
-    ) -> Path:
+    def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
         name = target.name.replace(".new.png", "")
         if name in self.fail:
             raise ValueError("refusé")
