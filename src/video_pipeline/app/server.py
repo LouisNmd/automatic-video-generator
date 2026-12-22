@@ -230,7 +230,11 @@ class RunAction(BaseModel):
 
 
 class StageValidate(BaseModel):
-    """Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first)."""
+    """Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first).
+
+    The app never sends ``continue`` any more (#292): « Valider » starts nothing, « Lancer » is a separate action.
+    The field stays for agents and tests, with the same behaviour.
+    """
 
     model_config = ConfigDict(populate_by_name=True)
 

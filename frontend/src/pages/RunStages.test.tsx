@@ -157,7 +157,7 @@ test("clicking a stage opens its panel and the address keeps the stage", async (
   expect(window.location.hash).toBe("#/run/20261208_roi/factcheck");
 });
 
-test("« Valider et continuer » asks to confirm the paid next stage, then starts it and moves on", async () => {
+test("« Valider » starts nothing: the next stage opens with « Lancer » and its price (#292)", async () => {
   current = detail(baseStages.map((s) => (s.stage === "script" ? { ...s, status: "to_validate" as const } : s)));
   fakeFetch(["factcheck"]);
   render(
@@ -165,31 +165,25 @@ test("« Valider et continuer » asks to confirm the paid next stage, then start
       <RunPage id="20261208_roi" />
     </ConfirmProvider>,
   );
-  const button = await screen.findByRole("button", { name: /Valider et continuer/ });
-  await userEvent.click(button);
-  const dialog = await screen.findByRole("dialog", { name: "Valider « Script » et lancer « Vérification »" });
-  expect(dialog.textContent).toContain("0,06 $");
-  expect(bodies).toEqual([{ continue: true, accept_factcheck: false, model: null, confirmed: false }]);
-  await userEvent.click(within(dialog).getByRole("button", { name: "Confirmer" }));
-  await waitFor(() => expect(bodies).toHaveLength(2));
-  expect(bodies[1]).toEqual({ continue: true, accept_factcheck: false, model: null, confirmed: true });
-  // The stage moved on: the next one is the one shown (the fake server keeps the other statuses as they were).
+  await userEvent.click(await screen.findByRole("button", { name: "Valider" }));
   await waitFor(() => expect(screen.getByRole("button", { name: /^2\. Vérification/ }).getAttribute("aria-current")).toBe("step"));
+  expect(bodies).toEqual([{ continue: false, accept_factcheck: false, model: null, confirmed: false }]);
+  expect(launched).toEqual([]);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("cancelling the cost of the next stage validates nothing", async () => {
-  current = detail(baseStages.map((s) => (s.stage === "script" ? { ...s, status: "to_validate" as const } : s)));
+test("a ready paid stage shows its price on « Lancer » (#292)", async () => {
+  current = detail(
+    baseStages.map((s) => (s.stage === "script" ? { ...s, status: "validated" as const } : s.stage === "factcheck" ? { ...s, status: "ready" as const } : s)),
+  );
+  window.location.hash = "#/run/20261208_roi/factcheck";
   fakeFetch(["factcheck"]);
   render(
     <ConfirmProvider>
-      <RunPage id="20261208_roi" />
+      <RunPage id="20261208_roi" stage="factcheck" />
     </ConfirmProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: /Valider et continuer/ }));
-  const dialog = await screen.findByRole("dialog");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
-  expect(bodies).toHaveLength(1);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByRole("button", { name: /^Lancer · 0,06 \$/ })).toBeTruthy();
 });
 
 test("a stale stage says why it must be checked again, and can be made again", async () => {
@@ -236,7 +230,7 @@ test("with false claims, the fact-check can be kept as it is, sending accept_fac
   );
   await userEvent.click(await screen.findByRole("button", { name: "2. Vérification : à valider" }));
   expect(screen.getByRole("button", { name: "Corriger le script" })).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Maintenir le texte et continuer" }));
+  await userEvent.click(screen.getByRole("button", { name: "Maintenir le texte" }));
   await waitFor(() => expect(bodies).toHaveLength(1));
   expect(bodies[0]).toMatchObject({ accept_factcheck: true, confirmed: false });
 });

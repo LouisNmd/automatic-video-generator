@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **« Valider » ne lance plus rien** (#292). La validation ouvre l'étape suivante, que « Lancer » démarre ; le prix est affiché sur « Lancer » et confirmé avant tout paiement.
+
 - **Correction : « Valider » envoyait l'action avant de parler des modifications non enregistrées** (#311). Une seule fenêtre s'affiche désormais avant tout envoi : « Enregistrer puis continuer », « Continuer sans enregistrer » ou « Annuler ». Rien n'est demandé si rien n'a changé. La fermeture de la fenêtre de l'application n'est pas couverte.
 
 ### Un bruitage par scène (#276)

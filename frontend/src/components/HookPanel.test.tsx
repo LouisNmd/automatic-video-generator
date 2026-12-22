@@ -171,7 +171,7 @@ test("a contested recheck shows the scene and the cause, and keeping the text is
   serve(view);
   const p = show();
   expect((await screen.findByRole("alert")).textContent).toContain("Scène 1");
-  await userEvent.click(screen.getByRole("button", { name: "Maintenir le texte et continuer" }));
+  await userEvent.click(screen.getByRole("button", { name: "Maintenir le texte" }));
   expect(p.keep).toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Revenir au texte d'avant" })).toBeTruthy();
 });
