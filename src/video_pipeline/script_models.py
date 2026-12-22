@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
@@ -300,6 +300,33 @@ def ends_with_emoji(text: str) -> bool:
 
 def first_sentence(text: str) -> str:
     return re.split(r"[.!?…]", text.strip(), maxsplit=1)[0]
+
+
+#: A dot that does not end a sentence: inside a number (« 1.500 ») or after these abbreviations. Other
+#: abbreviations (« etc. », initials) are not recognised.
+_NOT_AN_END = r"(?<=\d)\.(?=\d)|(?<=\bM)\.|(?<=\bMme)\.|(?<=\bSt)\."
+_SENTENCE_END = re.compile(rf"(?:(?!{_NOT_AN_END})[.!?…])+(?:\s*»)?")
+
+
+class HookParts(NamedTuple):
+    #: The first sentence, closing mark included: what is shown as the hook.
+    sentence: str
+    #: The closing mark alone (empty when the text has none).
+    mark: str
+    #: What follows in the same scene.
+    rest: str
+
+
+def hook_sentence(text: str) -> HookParts:
+    """The first sentence of ``text`` with its mark, and the rest, for display (#312).
+
+    :func:`first_sentence` keeps its own contract: the word rules are counted with it.
+    """
+    text = text.strip()
+    end = _SENTENCE_END.search(text)
+    if end is None:
+        return HookParts(text, "", "")
+    return HookParts(text[: end.end()], end.group().strip(" »"), text[end.end() :].strip())
 
 
 def duration_offset(script: Script, settings: Settings) -> Literal["too_long", "too_short"] | None:

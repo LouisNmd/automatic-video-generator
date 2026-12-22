@@ -3039,6 +3039,11 @@ export interface components {
              * @default
              */
             reason: string;
+            /**
+             * Rest
+             * @default
+             */
+            rest: string;
             reverification: components["schemas"]["Reverification"];
             stage?: components["schemas"]["StageState"] | null;
             /** Warnings */

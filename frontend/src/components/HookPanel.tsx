@@ -227,6 +227,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
       <p>
         Accroche actuelle : <strong>« {view.current} »</strong>
       </p>
+      {view.rest ? <p className="small muted hook-rest">Suite de la scène 1 : « {view.rest} »</p> : null}
       {error ? <p className="error small">{error}</p> : null}
       {!view.found ? (
         <>

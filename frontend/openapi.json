@@ -2491,6 +2491,11 @@
             "title": "Reason",
             "type": "string"
           },
+          "rest": {
+            "default": "",
+            "title": "Rest",
+            "type": "string"
+          },
           "reverification": {
             "$ref": "#/components/schemas/Reverification"
           },
