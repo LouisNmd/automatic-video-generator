@@ -28,6 +28,7 @@ from .config import Settings, with_duration
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
 from .script_models import MAX_CAST
+from .silent_edits import heard_texts
 from .visuals import KeyframeGenerator, load_script, scene_image
 from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
 
@@ -235,8 +236,8 @@ def plan_run(
     voice_changes = "voice" in force
     if settings.use_elevenlabs and settings.elevenlabs_api_key:
         generator = VoiceGenerator(settings)
-        take = generator.take_text(texts, scene_beats(raw.get("scenes", [])))
         cached = _load(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
+        take = generator.take_text(heard_texts(cached, texts), scene_beats(raw.get("scenes", [])))
         if (
             voice_changes
             or not (run_dir / rs.VOICE_DIR / TAKE).exists()

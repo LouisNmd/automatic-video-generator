@@ -1,3 +1,5 @@
+import { useLiveCheck } from "./Editors";
+import { VoiceImpactNotice } from "./VoiceImpactNotice";
 import { useState } from "react";
 import { api, json, type FactcheckFixed, type RunDetail } from "../api/client";
 import { formatUsd } from "../format";
@@ -44,6 +46,9 @@ function SceneFix({
   const [working, setWorking] = useState(false);
   const limit = index === 0 ? detail.max_hook_words : detail.max_scene_words;
   const words = spokenWords(text).length;
+  const [agreed, setAgreed] = useState(false);
+  const changed = text !== (scene?.text ?? "");
+  const check = useLiveCheck(run, changed ? { scenes: [{ index, text }], cast: [] } : null);
 
   const save = async () => {
     setError(null);
@@ -52,7 +57,11 @@ function SceneFix({
     try {
       const result = await api<FactcheckFixed>(
         `/api/runs/${encodeURIComponent(run)}/scenes/${index}/factcheck-fix`,
-        json("PUT", { text, claims: claims.map((c) => c.trim()).filter(Boolean) }),
+        json("PUT", {
+          text,
+          claims: claims.map((c) => c.trim()).filter(Boolean),
+          ...(agreed && check?.voice?.silent ? { silent_voice: true } : {}),
+        }),
       );
       saved(result);
       onClose();
@@ -106,6 +115,7 @@ function SceneFix({
           </button>
         ))}
       </div>
+      <VoiceImpactNotice impact={changed ? (check?.voice ?? null) : null} agreed={agreed} onChange={setAgreed} />
       {error ? <p className="error small">{error}</p> : null}
       <div className="row">
         <button className="primary" disabled={working || !text.trim()} onClick={() => void save()}>

@@ -19,6 +19,7 @@ from ..config import Settings
 from ..effects import emphasis_problem
 from ..publishing.base import normalize_hashtags
 from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, validate_script
+from ..silent_voice import VoiceImpact
 from ..visuals import CAST_DIR, history, load_script
 from ..visuals.models import ImageEntry
 from .store import write_json_atomic
@@ -94,9 +95,13 @@ class ScriptPatch(BaseModel):
     emotion: str | None = None
     scenes: list[ScenePatch] = Field(default_factory=list)
     cast: list[CastPatch] = Field(default_factory=list)
+    #: The person ticked « ne change pas la prononciation »: the voice is kept (#302).
+    silent_voice: bool | None = None
 
 
 class ScriptCheck(BaseModel):
+    #: What the edit does to the paid voice (#302); None when there is nothing to say.
+    voice: VoiceImpact | None = None
     #: False when the edited script cannot be used at all (then ``error`` says why).
     valid: bool
     error: str | None = None

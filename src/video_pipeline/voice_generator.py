@@ -33,6 +33,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 from . import costs, events
 from .config import Settings, missing_setting
+from .silent_edits import heard_texts, retext
 from .timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
 from .tools import ffmpeg
 from .utils import probe_duration
@@ -234,13 +235,17 @@ class VoiceGenerator:
     def _single_take(
         self, texts: list[str], scenes_dir: Path, output_path: Path, force: bool, beats: list[str | None] | None = None
     ) -> Timeline:
-        text = self.take_text(texts, beats)
-        key = self._take_key(text)
         audio = scenes_dir / TAKE
         data_path = scenes_dir / TAKE_DATA
         alignment: Alignment | None = None
         cached = json.loads(data_path.read_text(encoding="utf-8")) if data_path.exists() else {}
-        reused = not force and audio.exists() and cached.get("key") == key
+        # A silent correction (#302) keeps the take read from the earlier text.
+        heard = heard_texts(cached, texts)
+        reused = not force and audio.exists() and cached.get("key") == self._take_key(self.take_text(heard, beats))
+        if not reused:
+            heard = texts
+        text = self.take_text(heard, beats)
+        key = self._take_key(text)
         if reused:
             logger.info("Voix inchangée : prise ElevenLabs réutilisée")
             if cached.get("characters"):
@@ -256,7 +261,10 @@ class VoiceGenerator:
                 data |= {"characters": alignment.characters, "starts": alignment.starts, "ends": alignment.ends}
             data_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         shutil.copyfile(audio, output_path)
-        scenes = split_take(texts, alignment, probe_duration(audio), str(audio))
+        scenes = split_take(heard, alignment, probe_duration(audio), str(audio))
+        for scene, current in zip(scenes, texts, strict=True):
+            if scene.text != current:
+                scene.words, scene.text = retext(scene.words, current), current
         for scene in scenes:
             events.scene("voice", scene.index, "reused" if reused else "done", detail="elevenlabs")
         return Timeline(voice_engine="elevenlabs", scenes=scenes)

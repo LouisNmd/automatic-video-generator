@@ -30,6 +30,7 @@ from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
 from .scene2d_choices import load_choices, resolved_mode
+from .silent_edits import heard_texts
 from .visuals import CAST_DIR, KeyframeGenerator, scene_image
 from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 
@@ -319,6 +320,9 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     ]
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
+    take = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+    if isinstance(take, dict) and take.get("accepted"):
+        parts.append(["silent", sorted(take["accepted"].items())])  # the captions changed, not the voice (#302)
     sounds = used(run_dir)
     if sounds:
         cfg = settings.assembler.ambience
@@ -367,7 +371,7 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
     cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
     if isinstance(cached, dict) and cached.get("key") and texts:
         generator = VoiceGenerator(settings)
-        key = generator._take_key(generator.take_text(texts, scene_beats(raw.get("scenes", []))))
+        key = generator._take_key(generator.take_text(heard_texts(cached, texts), scene_beats(raw.get("scenes", []))))
         if cached["key"] != key:
             reasons["voice"] = "le texte a changé : toute la voix est à refaire"
     try:
