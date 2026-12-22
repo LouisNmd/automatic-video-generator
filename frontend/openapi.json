@@ -2086,6 +2086,44 @@
         "title": "FitView",
         "type": "object"
       },
+      "FixView": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "silent": {
+            "title": "Silent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scene",
+          "before",
+          "after",
+          "kind",
+          "reason",
+          "silent"
+        ],
+        "title": "FixView",
+        "type": "object"
+      },
       "FolderStateView": {
         "properties": {
           "count": {
@@ -4092,6 +4130,24 @@
         "title": "Preview",
         "type": "object"
       },
+      "ProofreadingView": {
+        "properties": {
+          "fixes": {
+            "items": {
+              "$ref": "#/components/schemas/FixView"
+            },
+            "title": "Fixes",
+            "type": "array"
+          },
+          "outdated": {
+            "default": false,
+            "title": "Outdated",
+            "type": "boolean"
+          }
+        },
+        "title": "ProofreadingView",
+        "type": "object"
+      },
       "PublicationSummary": {
         "properties": {
           "at": {
@@ -4967,6 +5023,16 @@
             },
             "title": "Problems",
             "type": "array"
+          },
+          "proofreading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofreadingView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "published": {
             "items": {
@@ -11391,6 +11457,56 @@
           }
         },
         "summary": "Original Script"
+      }
+    },
+    "/api/runs/{run}/script/proofread": {
+      "post": {
+        "description": "Spelling and grammar proposals (#303): nothing is changed and no stage is invalidated.",
+        "operationId": "proofread_script_api_runs__run__script_proofread_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proofread Script"
       }
     },
     "/api/runs/{run}/script/review": {

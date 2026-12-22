@@ -1506,6 +1506,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/proofread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Proofread Script
+         * @description Spelling and grammar proposals (#303): nothing is changed and no stage is invalidated.
+         */
+        post: operations["proofread_script_api_runs__run__script_proofread_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script/review": {
         parameters: {
             query?: never;
@@ -2866,6 +2886,21 @@ export interface components {
             /** Verdict */
             verdict: string;
         };
+        /** FixView */
+        FixView: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Scene */
+            scene: number;
+            /** Silent */
+            silent: boolean;
+        };
         /** FolderStateView */
         FolderStateView: {
             /**
@@ -3744,6 +3779,16 @@ export interface components {
             /** Words */
             words: number;
         };
+        /** ProofreadingView */
+        ProofreadingView: {
+            /** Fixes */
+            fixes?: components["schemas"]["FixView"][];
+            /**
+             * Outdated
+             * @default false
+             */
+            outdated: boolean;
+        };
         /** PublicationSummary */
         PublicationSummary: {
             /**
@@ -4165,6 +4210,7 @@ export interface components {
             palette?: string | null;
             /** Problems */
             problems?: string[];
+            proofreading?: components["schemas"]["ProofreadingView"] | null;
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
             /** Quality */
@@ -7880,6 +7926,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proofread_script_api_runs__run__script_proofread_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

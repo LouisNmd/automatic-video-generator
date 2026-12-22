@@ -1004,6 +1004,22 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return _needs_confirmation(plan)
         return _start(["review", str(run_dir)], "Relire le script", run, run_dir)
 
+    @app.post("/api/runs/{run}/script/proofread", response_model=JobView)
+    def proofread_script(run: str, body: ReviewRequest) -> Response | JobView:
+        """Spelling and grammar proposals (#303): nothing is changed and no stage is invalidated."""
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings = _settings()
+        try:
+            editing.read_script(run_dir)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        plan = Plan(action="proofread")
+        plan.add("proofread", "Relecture orthographique (Claude)", costing.estimate_proofreading(settings), count=1)
+        if not body.confirmed:
+            return _needs_confirmation(plan)
+        return _start(["proofread", str(run_dir)], "Relire l'orthographe", run, run_dir)
+
     @app.post("/api/runs/{run}/scenes/{index}/motion", response_model=JobView)
     def rewrite_motion(run: str, index: int, body: MotionRequest) -> Response | JobView:
         run_dir = _run(run)

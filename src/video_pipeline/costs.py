@@ -502,6 +502,14 @@ def estimate_review(settings: Settings, rewrite: bool = True) -> Estimate:
     return Estimate(usd_low=round(one, 3), usd_high=round(high, 3), detail=f"Claude {model}")
 
 
+def estimate_proofreading(settings: Settings) -> Estimate:
+    """One short call on the spoken texts."""
+    model = settings.proofreading.model
+    low = claude_usd(settings, model, {"input_tokens": 800, "output_tokens": 200})
+    high = claude_usd(settings, model, {"input_tokens": 2_000, "output_tokens": 2_000})
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
+
+
 def estimate_hook(settings: Settings) -> Estimate:
     """The hook engine (#188): candidates (one call), a viewer reading and an author check per survivor, then the
     pairwise ranking in both orders. Low: few survivors. High: the guards of the engine (8 checks, 6 ranked)."""

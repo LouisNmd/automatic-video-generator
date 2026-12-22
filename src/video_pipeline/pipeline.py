@@ -26,9 +26,11 @@ from .clips import ClipGenerator
 from .config import Settings, check_duration, data_root
 from .effects import AssemblyOptions, build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
+from .llm import LLMClient
 from .loudness import music_gain as music_gain_for
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .music import MusicChoice, credit_line, resolve_music
+from .proofreader import Proofreader
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
 from .run_state import RunState
@@ -517,6 +519,22 @@ class Pipeline:
                 raise
             detail = f"{len(record.review.issues)} point(s) flou(s)" if record.has_findings else "rien à signaler"
             events.step("review", "done", detail=detail)
+            return record.model_dump()
+
+    def proofread(self, run_dir: Path) -> dict[str, Any]:
+        """Propose spelling and grammar corrections (one call, ``proofreading.json``). Nothing is changed (#303)."""
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "proofread"):
+            raw = self._load_script(run_dir)
+            events.step("proofread", "started")
+            try:
+                with costs.context(run_dir, "script"):
+                    record = Proofreader(LLMClient(self.settings), self.settings).check(raw, run_dir)
+            except Exception as e:
+                events.step("proofread", "failed", error=str(e))
+                raise
+            found = len(record.fixes)
+            events.step("proofread", "done", detail=f"{found} proposition(s)" if found else "aucune faute trouvée")
             return record.model_dump()
 
     def hook(self, run_dir: Path) -> dict[str, Any]:

@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Relecture orthographique** (#303). Bouton « Relire l'orthographe » dans l'étape Script (~0,001 $) : des corrections proposées une à une, rien n'est coché ni appliqué sans vous. Les nombres, dates et noms propres ne sont jamais touchés.
+
 - **Correction muette** (#302). Une correction qui ne change pas la prononciation (accord muet, casse, ponctuation, a/à) peut conserver la voix déjà payée : cochez « Cette correction ne change pas la prononciation ». Les sous-titres suivent, la vidéo est seulement à réassembler.
 
 - **Bouton « Signaler un bug »** (#264). Un rapport prêt à coller : erreurs par étape et par tâche (conservées après la fermeture de l'application), alertes, calques refusés, coûts et journal, sans clé ni chemin de votre Mac. Aperçu avant copie.

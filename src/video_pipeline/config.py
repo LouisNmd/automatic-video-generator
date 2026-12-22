@@ -209,6 +209,12 @@ class ReviewConfig(BaseModel):
     auto_rewrite: bool = True
 
 
+class ProofreadingConfig(BaseModel):
+    """The spelling reading asked from the « Relire l'orthographe » button (#303)."""
+
+    model: str = "claude-haiku-5-5"
+
+
 class HookConfig(BaseModel):
     """The hook engine (#188): candidates, filters, a « viewer » judge, an « author » check, a ranking."""
 
@@ -558,6 +564,7 @@ class Settings(BaseModel):
     llm: LLMConfig = Field(default_factory=LLMConfig)
     factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     review: ReviewConfig = Field(default_factory=ReviewConfig)
+    proofreading: ProofreadingConfig = Field(default_factory=ProofreadingConfig)
     hook: HookConfig = Field(default_factory=HookConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     music: MusicConfig = Field(default_factory=MusicConfig)

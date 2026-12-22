@@ -188,6 +188,9 @@ def build_parser() -> argparse.ArgumentParser:
     rev = sub.add_parser("review", help="Relire le script comme un spectateur qui découvre l'histoire (~0,02 $)")
     rev.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
+    proof = sub.add_parser("proofread", help="Proposer des corrections d'orthographe (rien n'est modifié)")
+    proof.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+
     hk = sub.add_parser(
         "hook", help="Chercher et classer des accroches (écrit hook.json, ne modifie pas le script ; ~0,30 $ au plus)"
     )
@@ -341,6 +344,8 @@ def run_command(
         return {"stages": [view.model_dump() for view in states]}
     if args.command == "review":
         return pipeline.review(args.run_dir)
+    if args.command == "proofread":
+        return pipeline.proofread(args.run_dir)
     if args.command == "hook":
         estimate = costs.estimate_hook(settings)
         logger.info(f"Accroche : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
