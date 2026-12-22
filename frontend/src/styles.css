@@ -147,7 +147,9 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .word-active { background: var(--accent); color: var(--on-color); }
 .cast { display: flex; flex-wrap: wrap; gap: 1rem; }
 .cast-member { width: 200px; margin: 0; }
-.cast-member img, .cast-member .thumb-empty { width: 200px; height: 200px; object-fit: cover; border-radius: 8px; display: grid; place-items: center; background: var(--line); }
+/* A character is drawn in 9:16 and shown whole (#371): one frame for the image, the empty state and the drawing. */
+.cast-frame, .cast-member .image-loading { width: 200px; max-width: none; aspect-ratio: 9 / 16; border-radius: 8px; }
+.cast-frame { object-fit: contain; display: grid; place-items: center; background: var(--line); }
 .scenes { display: flex; flex-direction: column; gap: 1rem; }
 .scene { display: flex; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .scene-media { position: relative; width: 180px; flex: none; }
@@ -498,7 +500,7 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; list-style: none; margin: 0.6rem 0; padding: 0; }
 .film-large { width: 100%; font-size: 0.8rem; }
 .reference { display: flex; align-items: center; gap: 0.5rem; }
-.reference-image { width: 3.5rem; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 4px; }
+.reference-image { width: 3.5rem; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 4px; }
 .sheet-filters { margin: 0.4rem 0; }
 
 /* Rhythm preview (#236) */

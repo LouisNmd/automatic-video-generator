@@ -38,14 +38,14 @@ export function CastStage({ r }: { r: RunCtx }) {
             {drawing.includes(c.id) ? (
               <>
                 {/* A redrawing keeps the old image, dimmed, until the new one arrives. */}
-                {c.image ? <img className="dimmed" src={mediaUrl(detail.id, c.image)} alt={`${c.name} (en cours de redessin)`} /> : null}
+                {c.image ? <img className="cast-frame dimmed" src={mediaUrl(detail.id, c.image)} alt={`${c.name} (en cours de redessin)`} /> : null}
                 {c.image ? null : <ImageLoading label="Dessin en cours" />}
                 {c.image ? <span className="small muted">Redessin en cours…</span> : null}
               </>
             ) : c.image ? (
-              <img src={mediaUrl(detail.id, c.image)} alt={c.name} />
+              <img className="cast-frame" src={mediaUrl(detail.id, c.image)} alt={c.name} />
             ) : (
-              <span className="thumb-empty">Pas encore dessiné</span>
+              <span className="cast-frame thumb-empty">Pas encore dessiné</span>
             )}
             <figcaption>
               <strong>{c.name}</strong> <code>{c.id}</code>
