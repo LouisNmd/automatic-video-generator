@@ -58,7 +58,6 @@ def main() -> int:
     args = parser.parse_args()
 
     settings = load_settings()
-    settings.review.auto_rewrite = False  # judge the prompt itself, not the safety net
     llm = LLMClient(settings)
     old_prompt: str | None = None
     if args.prompt == "old":

@@ -103,7 +103,7 @@ def rhythm_problems(script: Script) -> list[str]:
     if script.scenes and relances_in_story == 0:
         problems.append(
             "aucune relance d'attention dans les scènes stakes et turn : ajoute un mot de liaison "
-            "(« Et là… », « Sauf que… », « Problème : ») toutes les 3 ou 4 scènes"
+            "(« Et là… », « Sauf que… », « Alors… ») toutes les 3 ou 4 scènes"
         )
     problems += emphasis_problems(script)
     problems += peak_end_problems(script)
