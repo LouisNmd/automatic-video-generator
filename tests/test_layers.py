@@ -94,7 +94,9 @@ class FakeGemini:
     def available(self) -> bool:
         return True
 
-    def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
+    def generate(
+        self, prompt: str, target: Path, references: list[Path] | None = None, portrait_rule: bool = True
+    ) -> Path:
         kind = self.kind(prompt)
         self.calls.append((kind, prompt, list(references or [])))
         if kind in self.failing:

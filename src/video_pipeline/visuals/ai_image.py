@@ -28,6 +28,17 @@ def _retryable(error: BaseException) -> bool:
     return isinstance(error, requests.ConnectionError | requests.Timeout)
 
 
+#: Sent after every key frame and character prompt: without it Gemini sometimes draws the scene on its side, inside a
+#: fake phone frame (#274).
+PORTRAIT_RULE = (
+    "Composition: the picture is a tall vertical portrait (9:16), taller than wide. Draw the scene upright and never "
+    "rotated: the ceiling or sky is at the top edge, the floor or ground at the bottom edge, and people stand with "
+    "their feet towards the bottom edge. Stack the elements from bottom to top (foreground low, background high) "
+    "instead of spreading them left and right. The drawing fills the whole picture edge to edge: no border, no black "
+    "bars, no rounded corners, no notch, no phone or screen frame, no film frame, no film strip."
+)
+
+
 class GeminiImageGenerator:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -40,10 +51,13 @@ class GeminiImageGenerator:
     def model(self) -> str:
         return self.settings.visuals.model
 
-    def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
+    def generate(
+        self, prompt: str, target: Path, references: list[Path] | None = None, portrait_rule: bool = True
+    ) -> Path:
         """Generate one 9:16 image for ``prompt`` into ``target``.
 
         Args:
+            portrait_rule: False for the layer drawings, whose checks were calibrated without it.
             references: images sent before the prompt, in order (the prompt
                 refers to them as "reference image 1", "2"…).
 
@@ -53,7 +67,8 @@ class GeminiImageGenerator:
         if not self.available:
             raise ValueError("GEMINI_API_KEY manquant : ajoutez votre clé Google AI Studio dans .env")
         parts: list[dict[str, Any]] = [self._image_part(path) for path in references or []]
-        parts.append({"text": prompt})
+        # Added only here, never to the stored prompt nor to the cache key: no image already paid is redrawn (#274).
+        parts.append({"text": f"{prompt}\n{PORTRAIT_RULE}" if portrait_rule else prompt})
         data = self._request(parts)
         costs.record_gemini(self.settings, self.model, data, images=self.image_count(data))
         target.parent.mkdir(parents=True, exist_ok=True)
