@@ -18,7 +18,7 @@ __all__ = ["ENGINE_VERSION", "MotionUnavailableError", "require"]
 #: 11 (#382 : plus de découpe ni de personnage déplacé). 12 (#394 : ciel par une fenêtre, fumée dessinée).
 #: À incrémenter à chaque retouche du code qui change une image rendue : elle entre dans la clé de cache
 #: des segments (#180), pour qu'un rendu périmé ne soit jamais réutilisé.
-ENGINE_VERSION = 12
+ENGINE_VERSION = 13
 
 
 class MotionUnavailableError(RuntimeError):

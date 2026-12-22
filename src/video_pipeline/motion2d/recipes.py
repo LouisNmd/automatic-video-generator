@@ -86,6 +86,8 @@ SNOW_PROFILES = (
 )
 #: Beyond this the vignette would swallow the picture.
 VIGNETTE_MAX = 1.3
+#: Specks in the lit zones of a picture at 100 %, and their pace (#398: seen, yet light).
+ZONE_DUST_COUNT, ZONE_DUST_PACE = 410, 2.5
 STILL_NOTE = (
     "Rien à animer dans ce décor : l'image reste fixe. Choisissez un autre type de plan, redessinez le décor, "
     "ou faites-en un clip IA."
@@ -226,7 +228,10 @@ class Decor:
 
     def _beams(self) -> list[Beam]:
         def find() -> Any:
-            lit = [Beam(self.base, band, self.keep, seed=7 + n) for n, band in enumerate(find_beams(self.base))]
+            lit = [
+                Beam(self.base, band, self.keep, seed=7 + n, strength=self.strength)
+                for n, band in enumerate(find_beams(self.base))
+            ]
             return [beam for beam in lit if beam.mask.max() > 0.2]
 
         return list(self._cached("beams", find))
@@ -389,6 +394,8 @@ class Decor:
             self.under.apply(out, t)
         if self.smoke is not None:
             self.smoke.clean(out)
+        for ray in self.beams:
+            ray.clean(out)
         if self.clouds is not None:
             self.clouds.apply(out, t)
         if self.smoke is not None:
@@ -402,10 +409,7 @@ class Decor:
         for light in self.lights:
             out = light(out, t)
         for ray in self.beams:
-            before = out.copy() if self.strength != 1.0 else None
             ray.apply(out, t)
-            if before is not None:
-                out = _mix(before, out, self.strength)
         for s in self.snow:
             s.draw(out, t)
         for drops in self.rain:
@@ -414,7 +418,8 @@ class Decor:
             out = self.specks(out, t)
         if self.dust is not None:
             beam = np.asarray(self.dust, dtype=np.float32) / np.float32(255)
-            specks = dust_motes(out.shape[:2], beam, t, count=max(1, round(280 * self.strength)))
+            count = max(1, round(ZONE_DUST_COUNT * self.strength))
+            specks = dust_motes(out.shape[:2], beam, t * ZONE_DUST_PACE, count=count)
             if self.strength < 1.0:
                 specks = np.asarray(cv2.convertScaleAbs(specks, alpha=self.strength), dtype=np.uint8)
             out[:] = cv2.add(out, cv2.merge([np.asarray(specks * 0.9, dtype=np.uint8)] * 3))

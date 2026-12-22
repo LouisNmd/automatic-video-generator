@@ -12,7 +12,7 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline.motion2d.beam import find_beams
+from video_pipeline.motion2d.beam import Beam, find_beams
 from video_pipeline.motion2d.layer import Image
 from video_pipeline.motion2d.recipes import (
     NO_SMOKE_NOTE,
@@ -105,7 +105,7 @@ def test_the_beam_moves_and_only_the_beam(text: str, ambience: str) -> None:
     lit = _changed(first, still) | _changed(later, still)
     ys, _ = np.nonzero(_changed(first, later))
     assert len(ys) > 3000 and inputs.notes == []
-    assert lit[1500:].sum() == 0 and lit[:, :150].sum() == 0  # nothing far from the ray
+    assert lit[1500:].sum() == 0 and lit[:, :100].sum() == 0  # nothing far from the ray and the fall of its specks
     # A pure function of the time, without any jump from one image to the next.
     assert np.array_equal(renderer(_inputs(picture, text, ambience))(40), later)
     steps = [
@@ -149,3 +149,84 @@ def test_a_decor_with_nothing_to_animate_says_so_and_still_renders() -> None:
     inputs = _inputs(room(), "a room", "smoke")
     assert renderer(inputs)(10).shape == (H, W, 3)
     assert inputs.notes == [STILL_NOTE, NO_SMOKE_NOTE]
+
+
+def _drawn_specks(image: Image) -> tuple[Image, list[tuple[int, int]]]:
+    """The dots an image model draws in a ray."""
+    out = image.copy()
+    a = math.radians(45)
+    spots = []
+    for along, across in np.random.default_rng(3).uniform((-380, -45), (380, 45), (40, 2)):
+        x = int(616 + along * math.cos(a) + across * math.sin(a))
+        y = int(776 - along * math.sin(a) + across * math.cos(a))
+        cv2.circle(out, (x, y), 5, (235, 245, 250), -1, cv2.LINE_AA)
+        spots.append((x, y))
+    return out, spots
+
+
+def _visibility(frame: Any, zone: Any) -> float:
+    """Mean change of the luminance over 0.2 s where the effect is, after a blur of 2 px, over 3 s (#398)."""
+
+    def soft(i: int) -> Any:
+        return cv2.GaussianBlur(cv2.cvtColor(frame(i), cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 2)
+
+    return float(np.mean([np.abs(soft(i + 6) - soft(i))[zone].mean() for i in range(0, 84, 6)]))
+
+
+def _zone(picture: Image) -> Any:
+    [band] = find_beams(picture)
+    beam = Beam(picture, band)
+    zone = np.zeros((H, W), bool)
+    zone[beam.area] = beam.mask > 0.5
+    return zone
+
+
+def test_the_drawn_specks_are_painted_out_and_the_moving_ones_go_down() -> None:
+    picture, spots = _drawn_specks(ray(room()))
+    decor = Decor(picture, "a beam of light", duration=3.0, chosen=("beam",))
+    [beam] = decor.beams
+    cleaned = decor.base.copy()
+    beam.clean(cleaned)
+    left = [cleaned[y, x].min() for x, y in spots]
+    assert sum(value > 200 for value in left) <= 2 and np.array_equal(cleaned[1500:], decor.base[1500:])
+    # The specks only: the layer drawn at two instants has moved down.
+    first, later = beam._dots(1.0), beam._dots(1.1)
+    rows = np.arange(first.shape[0])
+    moved = [(np.roll(first, shift, 0) * later).sum() for shift in range(-12, 25)]
+    assert range(-12, 25)[int(np.argmax(moved))] > 3 and rows.size
+
+
+@pytest.mark.parametrize("drawn", [False, True], ids=["plain ray", "drawn specks"])
+def test_the_beam_is_seen_in_a_scene_of_three_seconds(drawn: bool) -> None:
+    picture = _drawn_specks(ray(room()))[0] if drawn else ray(room())
+    zone = _zone(picture)
+
+    def at(strength: float) -> float:
+        inputs = _inputs(picture, "a beam of light", strength=strength, chosen=("beam",))
+        return _visibility(renderer(inputs), zone)
+
+    full = at(1.0)
+    assert full >= 9, full
+    assert 2 < at(0.25) < full
+
+
+def test_a_picture_without_a_beam_is_left_as_drawn() -> None:
+    picture = _drawn_specks(room())[0]
+    decor = Decor(picture, "a beam of light", duration=3.0, chosen=("beam",))
+    assert not decor.beams and np.array_equal(decor.frame(1.0), decor.base)
+
+
+def test_a_protected_zone_keeps_its_drawn_specks() -> None:
+    picture, spots = _drawn_specks(ray(room()))
+    x, y = spots[0]
+    frame = renderer(_inputs(picture, "a beam of light", recipe="living_scene", protect=[(x / W, y / H, 0.03)]))
+    plain = Decor(picture, "").base
+    area = (slice(y - 8, y + 8), slice(x - 8, x + 8))
+    assert np.array_equal(frame(30)[area], plain[area])
+
+
+def test_a_long_highlight_in_the_ray_is_not_taken_for_a_speck() -> None:
+    picture = ray(room())
+    cv2.line(picture, (600, 780), (630, 776), (235, 245, 250), 6, cv2.LINE_AA)
+    [band] = find_beams(picture)
+    assert not Beam(picture, band).spots.any()
