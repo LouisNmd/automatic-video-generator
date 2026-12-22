@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- La page d'une vidéo dont le `manifest.json` manque ou est illisible s'ouvre de nouveau au lieu de planter.
+
 - L'alerte de vitesse de lecture des sous-titres ne se déclenche plus qu'au-dessus de 30 caractères par seconde (au lieu de 20), seuil choisi d'après deux vraies vidéos ; un réglage resté à 20 passe à 30 une fois (#298).
 
 - **Nouvelle police des sous-titres : Titan One** (#322), à la même taille de lettres qu'avant. Les réglages enregistrés avec Montserrat passent à Titan One une fois ; Montserrat reste disponible. Les vidéos assemblées et non publiées sont à réassembler (gratuit).
