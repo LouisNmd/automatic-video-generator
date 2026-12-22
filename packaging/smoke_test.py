@@ -107,6 +107,24 @@ def check_icon(app: Path) -> None:
     print("OK : icône de l'app")
 
 
+def check_key_word_font(ffmpeg: Path, app: Path) -> None:
+    """libass picks Playball in the bundled fonts, instead of silently drawing the key word with another font."""
+    fonts = next(iter(app.rglob("Playball-Regular.ttf"))).parent
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "font.ass").write_text(
+            "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\n"
+            "Style: Default,Playball,40\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n"
+            "Dialogue: 0,0:00:00.00,0:00:01.00,Default,mot\n",
+            encoding="utf-8",
+        )
+        command = [str(ffmpeg), "-hide_banner", "-loglevel", "verbose", "-f", "lavfi", "-i", "color=s=320x240:d=0.1"]
+        command += ["-vf", f"ass=font.ass:fontsdir='{fonts}'", "-f", "null", "-"]
+        log = subprocess.run(command, cwd=tmp, capture_output=True, text=True).stderr
+    if not any("fontselect" in line and "-> Playball" in line for line in log.splitlines()):
+        fail("libass ne trouve pas la police Playball de l'app")
+    print("OK : police du mot clé")
+
+
 def main(app: Path) -> None:
     executable = app / "Contents" / "MacOS" / "Video Generator"
     if not executable.is_file():
@@ -117,7 +135,7 @@ def main(app: Path) -> None:
     forbidden = [p for p in app.rglob("*") if p.name in (".env", "settings.yaml")]
     if forbidden:
         fail(f"fichiers interdits dans l'app : {forbidden}")
-    for font in ("TitanOne-Regular.ttf", "Montserrat-ExtraBold.ttf"):
+    for font in ("TitanOne-Regular.ttf", "Montserrat-ExtraBold.ttf", "Playball-Regular.ttf"):
         if not next(iter(app.rglob(font)), None):
             fail(f"police des sous-titres absente de l'app : {font}")
     ffmpeg = next(iter(app.rglob("bin/ffmpeg")), None)
@@ -128,6 +146,7 @@ def main(app: Path) -> None:
     if not any(line.split()[1:2] == ["ass"] for line in filters.splitlines() if line.strip()):
         fail("ffmpeg embarqué sans libass")
     print(f"OK : bundle propre, {ffmpeg} avec libass")
+    check_key_word_font(ffmpeg, app)
 
     with tempfile.TemporaryDirectory() as tmp:
         env = os.environ | {"VIDEO_GEN_APP_SUPPORT": f"{tmp}/support", "VIDEO_GEN_DATA": f"{tmp}/work"}

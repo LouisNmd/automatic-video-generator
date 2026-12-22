@@ -12,6 +12,7 @@ from . import events
 from . import run_state as rs
 from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
+from .rhythm import limit_key_words
 from .script_models import MAX_CAST, Script, estimated_duration, first_sentence, validate_script
 from .script_review import Review, ScriptReviewer
 from .script_rewrite import RewriteAnswer, apply_rewrite, build_proposal
@@ -66,6 +67,7 @@ class ScriptGenerator:
                     problems
                 )
             script = self.llm.parse(system, prompt, Script, max_tokens=settings.llm.script_max_output_tokens)
+            limit_key_words(script, settings.project.max_key_words)
             problems = validate_script(script, settings, require_motion=True)
             if not problems:
                 break
@@ -267,6 +269,6 @@ class ScriptGenerator:
             f"{chr(10) + pacing.rstrip() if pacing else ''}"
         )
 
-    @staticmethod
-    def _load_system_prompt() -> str:
-        return strip_prompt_comments(resource_path("prompts/script_system.txt").read_text(encoding="utf-8"))
+    def _load_system_prompt(self) -> str:
+        prompt = strip_prompt_comments(resource_path("prompts/script_system.txt").read_text(encoding="utf-8"))
+        return prompt.replace("{max_key_words}", str(self.settings.project.max_key_words))

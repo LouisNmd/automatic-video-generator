@@ -121,7 +121,7 @@
       "claims": [
         "Edward VIII devient roi du Royaume-Uni en janvier 1936."
       ],
-      "emphasis": "Edward VIII",
+      "emphasis": null,
       "staging": {
         "subject": "group",
         "action": "cheers",
@@ -171,7 +171,7 @@
         "Wallis Simpson a déjà divorcé une fois.",
         "En 1936, Wallis Simpson est encore mariée à son deuxième mari."
       ],
-      "emphasis": "Wallis Simpson",
+      "emphasis": null,
       "staging": {
         "subject": "character",
         "action": "reacts",
@@ -195,7 +195,7 @@
       "claims": [
         "Le monarque britannique est le gouverneur suprême de l'Église d'Angleterre."
       ],
-      "emphasis": "Problème",
+      "emphasis": null,
       "staging": {
         "subject": "character",
         "action": "reacts",
@@ -245,7 +245,7 @@
       "claims": [
         "Le Premier ministre Stanley Baldwin fait savoir au roi que le gouvernement n'acceptera pas ce mariage."
       ],
-      "emphasis": "jamais",
+      "emphasis": null,
       "staging": {
         "subject": "character",
         "action": "reacts",
@@ -291,7 +291,7 @@
       "claims": [
         "Edward VIII signe l'acte d'abdication le 10 décembre 1936."
       ],
-      "emphasis": "abdication",
+      "emphasis": null,
       "staging": {
         "subject": "character",
         "action": "reacts",
@@ -363,7 +363,7 @@
         "Le frère d'Edward VIII devient roi sous le nom de George VI.",
         "La princesse Élisabeth, âgée de dix ans, devient l'héritière du trône."
       ],
-      "emphasis": "Élisabeth",
+      "emphasis": null,
       "staging": {
         "subject": "character",
         "action": "arrives",

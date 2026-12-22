@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Sous-titres : le mot clé est écrit en calligraphie (Playball), blanc et sans animation ; 3 au plus dans un nouveau script. Les réglages de couleur et de grossissement du mot clé disparaissent (#376).
+
 - Accroche : surtout des questions, ancrées dans le script (passage à l'appui sur la carte) ; les questions de cours, les phrases lourdes et les détails absents du script sont refusés (#370).
 
 - Script : un nouveau script passe par une passe de style (phrases reliées, plus conté), sans toucher aux faits ; réglages « Style d'écriture » et « Passe de style » ; les règles d'écriture qui demandaient des phrases courtes sont remplacées (#369).

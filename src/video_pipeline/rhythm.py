@@ -32,8 +32,9 @@ CONNECTORS: tuple[str, ...] = (
     "or",
 )
 
-#: At most this share of the scenes may carry a key word: a word picked out in every scene picks out nothing.
-EMPHASIS_MAX_SHARE = 0.8
+#: When there are too many key words, those of these beats are kept first.
+KEY_WORD_PRIORITY = ("turn", "payoff", "hook")
+
 
 #: Beats on which the strongest image (``crash_zoom``) may be used: the hook and the turn.
 PEAK_BEATS = ("hook", "turn")
@@ -83,7 +84,7 @@ def connectors_in(text: str) -> list[str]:
     return found
 
 
-def rhythm_problems(script: Script) -> list[str]:
+def rhythm_problems(script: Script, max_key_words: int = 3) -> list[str]:
     """The rhythm problems of a script just written by Claude (French messages, empty when it is fine)."""
     problems: list[str] = []
     seen: dict[str, int] = {}
@@ -105,9 +106,8 @@ def rhythm_problems(script: Script) -> list[str]:
             "aucune relance d'attention dans les scènes stakes et turn : ajoute un mot de liaison "
             "(« Et là… », « Sauf que… », « Alors… ») toutes les 3 ou 4 scènes"
         )
-    problems += emphasis_problems(script)
+    problems += emphasis_problems(script, max_key_words)
     problems += peak_end_problems(script)
-    problems += essential_emphasis_problems(script)
     problems += sequel_problems(script)
     return problems
 
@@ -128,8 +128,8 @@ def sequel_problems(script: Script) -> list[str]:
     return problems
 
 
-def emphasis_problems(script: Script) -> list[str]:
-    """A key word must be written in its scene, at most 3 words, and not picked out in nearly every scene."""
+def emphasis_problems(script: Script, max_key_words: int = 3) -> list[str]:
+    """A key word must be written in its scene, at most 3 words, and only a few scenes of the video have one."""
     problems: list[str] = []
     chosen = 0
     for index, scene in enumerate(script.scenes):
@@ -139,11 +139,21 @@ def emphasis_problems(script: Script) -> list[str]:
         problem = emphasis_problem(scene.text, scene.emphasis or "")
         if problem:
             problems.append(f"scène {index} : {problem}")
-    if script.scenes and chosen > EMPHASIS_MAX_SHARE * len(script.scenes):
-        problems.append(
-            f"{chosen} scènes sur {len(script.scenes)} ont un mot clé : laisse `emphasis` vide pour une scène sur trois"
-        )
+    if chosen > max_key_words:
+        problems.append(f"{chosen} mots clés, {max_key_words} conseillés")
     return problems
+
+
+def limit_key_words(script: Script, max_key_words: int) -> None:
+    """Keep the key words of the strongest moments of a script Claude just wrote: no new paid call for that."""
+    chosen = [i for i, scene in enumerate(script.scenes) if (scene.emphasis or "").strip()]
+
+    def rank(index: int) -> tuple[int, int]:
+        beat = script.scenes[index].beat
+        return (KEY_WORD_PRIORITY.index(beat) if beat in KEY_WORD_PRIORITY else len(KEY_WORD_PRIORITY), index)
+
+    for index in sorted(chosen, key=rank)[max_key_words:]:
+        script.scenes[index].emphasis = None
 
 
 def peak_end_problems(script: Script) -> list[str]:
@@ -167,25 +177,6 @@ def peak_end_problems(script: Script) -> list[str]:
             f"la chute s'étire sur {len(payoff)} scènes (maximum {PAYOFF_MAX_SCENES}) : la dernière phrase doit être "
             "la plus marquante, rien après"
         )
-    return problems
-
-
-def essential_emphasis_problems(script: Script) -> list[str]:
-    """Each essential piece of information must have a key word in at least one scene that says it (#108).
-
-    Signalling the essential is one of the best-supported effects of multimedia learning (Noetel et al. 2022), so
-    ``emphasis`` goes on what matters (the figure, the name, the outcome), not on a random strong word. Scenes that do
-    not exist are left to :func:`~video_pipeline.script_models.essentials_problems`.
-    """
-    problems: list[str] = []
-    for n, essential in enumerate(script.essentials, start=1):
-        carriers = [i for i in essential.scenes if 0 <= i < len(script.scenes)]
-        if carriers and not any((script.scenes[i].emphasis or "").strip() for i in carriers):
-            where = ", ".join(str(i) for i in carriers)
-            problems.append(
-                f"essentials : l'information {n} (« {essential.fact} ») n'a de mot clé dans aucune scène qui la "
-                f"dit (scènes {where}) : mets `emphasis` sur son mot (le chiffre, le nom ou l'issue)"
-            )
     return problems
 
 

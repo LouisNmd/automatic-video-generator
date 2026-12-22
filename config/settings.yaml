@@ -15,6 +15,8 @@ project:
   # Comment le narrateur doit écrire (1000 caractères au plus, vide = pas de consigne) et passe de style (#369).
   writing_style: "Un phrasé ample et conté, un peu littéraire, jamais saccadé : des phrases reliées entre elles, comme un conteur qui déroule son histoire. N'explique pas les mots simples. Amène chaque information avant de t'en servir."
   style_pass: true
+  # [R4] mots clés dans toute la vidéo : choix éditorial (docs/attention-sources.md)
+  max_key_words: 3
   max_hook_words: 9      # le hook doit passer en ~3 s : 9 mots à ~2,7 mots par seconde (débit mesuré) [R1, niveau C]
   aspect_ratio: "9:16"
 
@@ -132,8 +134,7 @@ captions:
   max_cps: 30
   warn_reading: true            # false : plus aucune alerte de vitesse de lecture (la vidéo ne change pas)
   digits: true                  # « mille neuf cent quarante-cinq » s'affiche 1945 ; la voix et script.json ne changent pas
-  emphasis_color: "&H2D5AFF&"   # mot clé de la scène (script.json > emphasis), avant d'être dit : orange vif
-  emphasis_scale: 135           # taille du mot clé quand il est dit (%)
+  emphasis_font: "Playball"      # mot clé de la scène (script.json > emphasis) : sa seule différence ; vide = aucune
 
 assembler:
   ken_burns: true

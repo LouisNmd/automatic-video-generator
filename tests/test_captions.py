@@ -68,7 +68,7 @@ def test_every_variant_of_a_word_is_free_of_control_characters(current: bool, ke
     assert _no_control(text), repr(text)
     if current or key:
         assert text.endswith(r"{\r}"), "the style is reset after the word (backslash + r, not a carriage return)"
-    assert "LETTRE" in text
+    assert ("lettre" if key else "LETTRE") in text, "a key word keeps its own case"
 
 
 def test_a_key_word_in_the_middle_of_a_group_keeps_one_line_and_the_words_after_it() -> None:
@@ -79,7 +79,8 @@ def test_a_key_word_in_the_middle_of_a_group_keeps_one_line_and_the_words_after_
     assert "\r" not in ass
     for line in lines:
         assert line.count("{") == line.count("}"), line
-        assert "ABDIQUE" in line and "LE" in line, "the words after the key word are still there"
+        assert "ABDIQUE" in line and "LE" in line and "roi" in line, "the words after the key word are still there"
+    assert all(r"\fnPlayball" in line for line in lines), "the key word keeps its font in every state"
     assert lines[0].count(r"{\r}") == 2, "the highlighted word and the key word are each reset"
     assert lines[1].count(r"{\r}") == 1, "the key word being spoken is reset once"
 

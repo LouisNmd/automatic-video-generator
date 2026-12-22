@@ -170,6 +170,8 @@ class ProjectConfig(BaseModel):
     words_per_second: float = 2.9
     #: A new image every few seconds keeps the viewer's attention: a scene is one short sentence or two.
     max_scene_words: int = 18
+    #: Key words of a whole video (``Scene.emphasis``): only the strongest moments (#376).
+    max_key_words: int = Field(default=3, ge=0, le=20)
     #: The hook (first scene) must land in about 3 seconds.
     max_hook_words: int = 9
     aspect_ratio: str = "9:16"
@@ -376,9 +378,8 @@ class CaptionsConfig(BaseModel):
     fonts_dir: str = "assets/fonts"
     highlight_color: str = "&H00FFFF&"
     highlight_scale: int = 115
-    #: The key word of a scene (``Scene.emphasis``): its own colour (ASS ``&HBBGGRR&``, an orange-red) and size.
-    emphasis_color: str = "&H2D5AFF&"
-    emphasis_scale: int = 135
+    #: The key word of a scene (``Scene.emphasis``) is written in this font (#376); empty = the font of the others.
+    emphasis_font: str = "Playball"
     outline: int = 6
     #: Distance from the bottom edge; keeps captions above the platforms' buttons.
     margin_v: int = 650

@@ -10,15 +10,17 @@ scene, in place of the groups of words, so that whoever watches without sound re
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
 
-from .caption_widths import ass_bold, ass_size, text_width
+from .caption_widths import ass_bold, ass_size, descent, key_size, key_width, text_width
 from .config import CaptionsConfig, Settings
 from .effects import key_words
 from .numbers_fr import merge_numbers
@@ -122,32 +124,35 @@ class OpeningLayout:
     warning: str | None
 
 
-def _wrap(shown: list[str], chars_per_line: int) -> list[list[int]]:
+def _wrap(lengths: list[int], chars_per_line: int) -> list[list[int]]:
     lines: list[list[int]] = [[]]
     used = 0
-    for i, word in enumerate(shown):
-        needed = len(word) + (1 if lines[-1] else 0)
+    for i, length in enumerate(lengths):
+        needed = length + (1 if lines[-1] else 0)
         if lines[-1] and used + needed > chars_per_line:
             lines.append([])
             used = 0
-            needed = len(word)
+            needed = length
         lines[-1].append(i)
         used += needed
     return lines
 
 
-def opening_layout(words: list[WordTiming], config: CaptionsConfig, size: tuple[int, int]) -> OpeningLayout:
+def opening_layout(
+    words: list[WordTiming], config: CaptionsConfig, size: tuple[int, int], keys: set[int] | None = None
+) -> OpeningLayout:
     """Cut the sentence of the first scene in at most 3 lines, shrinking the font a little when it is long.
 
     The sentence is never cut: when it does not fit even at 70 % of the font, it stays whole (the lines are as many
     as needed) and a warning says so.
     """
-    shown = [_clean(w.text) for w in words]
+    keys = keys or set()
     available = (size[0] - SIDE_MARGINS) * USABLE_WIDTH
     font = config.font_size
     smallest = int(config.font_size * MIN_OPENING_SCALE)
     while True:
-        lines = _wrap(shown, max(1, int(available / (CAP_WIDTH * font))))
+        lengths = [_length(w.text, config, font, i in keys) for i, w in enumerate(words)]
+        lines = _wrap(lengths, max(1, int(available / (CAP_WIDTH * font))))
         if len(lines) <= MAX_OPENING_LINES or font <= smallest:
             break
         font = max(smallest, font - 4)
@@ -158,6 +163,18 @@ def opening_layout(words: list[WordTiming], config: CaptionsConfig, size: tuple[
             f"(3 au plus). Raccourcissez-la."
         )
     return OpeningLayout(lines, font, warning)
+
+
+def _length(word: str, config: CaptionsConfig, font_size: int, key: bool) -> int:
+    """The room a word takes, counted in capital letters: a key word in its own font is measured in pixels."""
+    if not key or not config.emphasis_font:
+        return len(_clean(word))
+    width = key_width(_as_written(word), config.emphasis_font, _key_ass_size(config, font_size))
+    return math.ceil(width / (CAP_WIDTH * font_size))
+
+
+def _key_ass_size(config: CaptionsConfig, font_size: int) -> int:
+    return key_size(config.emphasis_font, ass_size(config.font, font_size))
 
 
 def opening_problems(timeline: Timeline, config: CaptionsConfig, size: tuple[int, int]) -> list[str]:
@@ -307,7 +324,7 @@ def build_ass(
 ) -> str:
     """Return the full ASS document for ``words``.
 
-    ``emphasized``: indexes in ``words`` of the key words of the scenes: they get their own colour and size.
+    ``emphasized``: indexes in ``words`` of the key words of the scenes: they are written in their own font.
     ``opening``: the first scene. Its whole sentence is shown from the first instant to the end of the scene (one
     event at a time, the spoken word highlighted); the groups of words start at the second scene.
     """
@@ -317,7 +334,8 @@ def build_ass(
     rest = words
     opening_font = None
     if opening is not None:
-        opening_font = opening_layout(opening.words, config, size).font_size
+        keys = {i for i, w in enumerate(opening.words) if position.get(id(w), -1) in emphasized}
+        opening_font = opening_layout(opening.words, config, size, keys).font_size
         in_opening = {id(w) for w in opening.words}
         rest = [w for w in words if id(w) not in in_opening]
         events += _opening_events(opening, config, size, emphasized, position)
@@ -331,35 +349,77 @@ def build_ass(
             end = group[i + 1].start if i + 1 < len(group) else group_end
             if end <= start:
                 continue
-            rendered = [
-                _word(w.text, config, current=j == i, key=position[id(w)] in emphasized) for j, w in enumerate(group)
-            ]
+            keys = {j for j, w in enumerate(group) if position[id(w)] in emphasized}
             per_line = config.words_per_group if config.lines > 1 else len(group)
-            text = r"\N".join(" ".join(rendered[k : k + per_line]) for k in range(0, len(rendered), per_line))
+            lines = [list(range(k, min(k + per_line, len(group)))) for k in range(0, len(group), per_line)]
             # A style of its own for a group too wide for the screen: ``{\r}`` comes back to the style of the event.
-            font = _group_font(group, config, size, {j for j, w in enumerate(group) if position[id(w)] in emphasized})
+            font = _group_font(group, config, size, keys)
             if font != config.font_size:
                 sizes.add(font)
-            # The first word of a group "pops" in.
-            if i == 0:
-                text = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" + text
             style = "Default" if font == config.font_size else f"Size{font}"
-            event = f"Dialogue: 0,{format_time(start)},{format_time(end)},{style},,0,0,0,,{text}"
-            _check_event(event)
-            events.append(event)
+            big = _key_ass_size(config, font)
+            rendered = [_word(w.text, config, current=j == i, key=j in keys, size=big) for j, w in enumerate(group)]
+            # The first word of a group "pops" in.
+            pop = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" if i == 0 else ""
+            events += _events(start, end, style, font, lines, rendered, keys, pop, config, size)
     return _header(config, size, opening_font, sorted(sizes)) + "\n".join(events) + "\n"
+
+
+def _events(
+    start: float,
+    end: float,
+    style: str,
+    font: int,
+    lines: list[list[int]],
+    rendered: list[str],
+    keys: set[int],
+    pop: str,
+    config: CaptionsConfig,
+    size: tuple[int, int],
+) -> list[str]:
+    """The ``Dialogue`` lines showing ``lines`` of words from ``start`` to ``end``.
+
+    Without a key word in its own font, one event holds all the lines. With one, libass would make its line as tall as
+    the biggest font and move the words around it: each line is then its own event, placed (``\\pos``) so that the
+    baseline of every other word stays exactly where it is without a key word.
+    """
+    head = f"Dialogue: 0,{format_time(start)},{format_time(end)},{style},,0,0,0,,"
+    if not keys or not config.emphasis_font:
+        events = [head + pop + r"\N".join(" ".join(rendered[j] for j in line) for line in lines)]
+    else:
+        main = ass_size(config.font, font)
+        big = _key_ass_size(config, font)
+        events = []
+        for row, line in enumerate(lines):
+            below = len(lines) - 1 - row
+            y = size[1] - config.margin_v - below * main
+            if keys.intersection(line):
+                y += round(max(0.0, descent(config.emphasis_font, big) - descent(config.font, main)))
+            text = rendered[line[0]]
+            for previous, j in pairwise(line):
+                if previous in keys and j in keys:  # one run of the font, the space included
+                    text = text.removesuffix("{\\r}") + " " + rendered[j].removeprefix(_key_tags(config, big))
+                else:
+                    text += " " + rendered[j]
+            events.append(f"{head}{{\\an2\\pos({size[0] // 2},{y})}}{pop}{text}")
+    for event in events:
+        _check_event(event)
+    return events
 
 
 def _group_font(group: list[WordTiming], config: CaptionsConfig, size: tuple[int, int], keys: set[int]) -> int:
     """The font size of one group: smaller only when a line of two would not fit the width (#315)."""
-    if config.lines == 1:
+    own = keys if config.emphasis_font else set()
+    if config.lines == 1 and not own:
         return config.font_size  # as before: the captions of the existing videos do not change
     widest = 0.0
-    for start, line in enumerate(split_lines(group, config.words_per_group)):
-        first = start * config.words_per_group
+    per_line = config.words_per_group if config.lines > 1 else len(group)
+    for start, line in enumerate(split_lines(group, per_line)):
+        first = start * per_line
         base = [
-            text_width(_clean(w.text), config.font_size, config.font)
-            * (config.emphasis_scale / 100 if first + j in keys else 1)
+            key_width(_as_written(w.text), config.emphasis_font, _key_ass_size(config, config.font_size))
+            if first + j in own
+            else text_width(_clean(w.text), config.font_size, config.font)
             for j, w in enumerate(line)
         ]
         # The spoken word grows: the widest case is the longest plain word of the line being highlighted.
@@ -391,23 +451,19 @@ def _opening_events(
     Only one event is active at a time, the first one from 0 s (the sentence is readable on the very first frame), the
     last one up to the end of the scene, where the groups of words of the next scene take over.
     """
-    layout = opening_layout(opening.words, config, size)
+    keys = {i for i, w in enumerate(opening.words) if position.get(id(w), -1) in emphasized}
+    layout = opening_layout(opening.words, config, size, keys)
     events: list[str] = []
+    big = _key_ass_size(config, layout.font_size)
     for i, word in enumerate(opening.words):
         start = 0.0 if i == 0 else word.start
         end = opening.words[i + 1].start if i + 1 < len(opening.words) else opening.end
         if end <= start:
             continue
-        rendered = [
-            _word(w.text, config, current=j == i, key=position.get(id(w), -1) in emphasized)
-            for j, w in enumerate(opening.words)
-        ]
-        lines = [" ".join(rendered[j] for j in line) for line in layout.lines]
+        rendered = [_word(w.text, config, current=j == i, key=j in keys, size=big) for j, w in enumerate(opening.words)]
         # A smaller font is a style of its own: ``{\r}`` after the highlighted word goes back to the style of the event.
         style = "Opening" if layout.font_size != config.font_size else "Default"
-        event = f"Dialogue: 0,{format_time(start)},{format_time(end)},{style},,0,0,0,," + r"\N".join(lines)
-        _check_event(event)
-        events.append(event)
+        events += _events(start, end, style, layout.font_size, layout.lines, rendered, keys, "", config, size)
     return events
 
 
@@ -443,22 +499,28 @@ def _check_event(event: str) -> None:
 
 
 def _clean(word: str) -> str:
-    text = word.strip().rstrip(_STRIPPED).upper()
+    return _as_written(word).upper()
+
+
+def _as_written(word: str) -> str:
+    text = word.strip().rstrip(_STRIPPED)
     # "{", "}" and "\" have a meaning in ASS: drop them from spoken text, with any control character.
     text = text.replace("\\", "").replace("{", "").replace("}", "")
     return "".join(c for c in text if ord(c) >= 32 and ord(c) != 127)
 
 
-def _word(word: str, config: CaptionsConfig, *, current: bool, key: bool) -> str:
-    """One word of a group: the key word keeps its own colour and size, and « pops » when it is spoken."""
-    if not key:
-        return _highlight(word, config) if current else _clean(word)
-    scale = config.emphasis_scale
-    pop = rf"{{\c{config.emphasis_color}\fscx{scale - 25}\fscy{scale - 25}\t(0,90,\fscx{scale}\fscy{scale})}}"
-    # Before it is spoken it already shows its colour at the normal size; spoken, it grows with a small pop.
-    if current:
-        return rf"{pop}{_clean(word)}{{\r}}"
-    return rf"{{\c{config.emphasis_color}}}{_clean(word)}{{\r}}"
+def _key_tags(config: CaptionsConfig, size: int) -> str:
+    """The key word (#376): its own font, white, fixed; ``\\r`` first cancels the pop of the group."""
+    return rf"{{\r\fn{config.emphasis_font}\fs{size}\b0\c&HFFFFFF&}}"
+
+
+def _word(word: str, config: CaptionsConfig, *, current: bool, key: bool, size: int = 0) -> str:
+    """One word of a group. The key word is told apart by its font alone: same look before, while and after."""
+    if key:
+        if not config.emphasis_font:
+            return _clean(word)
+        return rf"{_key_tags(config, size)}{_as_written(word)}{{\r}}"
+    return _highlight(word, config) if current else _clean(word)
 
 
 def _highlight(word: str, config: CaptionsConfig) -> str:

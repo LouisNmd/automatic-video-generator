@@ -189,14 +189,13 @@ class Scene(BaseModel):
     image_prompt: Annotated[str | None, SkipJsonSchema()] = None
     #: Prompt of the clip written by the user; replaces the one built from the shot (silence rule kept).
     motion_prompt: Annotated[str | None, SkipJsonSchema()] = None
-    #: Key word of the scene (a word or a group of 3 at most, as written in ``text``): coloured in the captions and
-    #: underlined by a brief zoom and a sound. Written by Claude (null for about one scene in three) or by hand.
+    #: Key word of the scene (a word or a group of 3 at most, as written in ``text``): written in its own font in the
+    #: captions (#376). A few scenes only have one, written by Claude or by hand.
     emphasis: str | None = Field(
         default=None,
         description=(
-            "Un mot (ou un groupe de 3 mots au plus) de `text`, le plus fort de la scène : un chiffre, un nom "
-            "propre, un mot de relance, un mot d'émotion. Recopié exactement comme dans `text`. "
-            "null pour environ une scène sur trois."
+            "Un mot (ou un groupe de 3 mots au plus) de `text`, recopié exactement, seulement sur un des rares moments "
+            "les plus forts de la vidéo (chiffre qui surprend, retournement, chute). null partout ailleurs."
         ),
     )
 
@@ -404,7 +403,7 @@ def validate_script(
         problems += essentials_problems(script)
         if script.emotion is None:
             problems.append("emotion absente : choisis awe, surprise ou tension avant d'écrire le script")
-        problems += rhythm_problems(script)
+        problems += rhythm_problems(script, project.max_key_words)
         problems += pacing_problems(script, project.pacing)
 
     if script.scenes:

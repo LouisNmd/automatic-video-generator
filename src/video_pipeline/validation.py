@@ -315,6 +315,21 @@ _LEGACY_SOUND_SETTINGS: dict[str, object] = {
 _LEGACY_SOUND_FILES = [["whoosh/synth_01.wav", 45060], ["impact/synth_01.wav", 39768], ["riser/synth_01.wav", 132378]]
 
 
+#: The colour and size the key word had before it got its own font (#376): kept in the fingerprint so that a Montage
+#: validated before stays validated. The new style shows at the next assembly.
+_LEGACY_EMPHASIS: dict[str, object] = {"emphasis_color": "&H2D5AFF&", "emphasis_scale": 135}
+
+
+def _unhashed_captions(settings: Settings) -> set[str]:
+    """``emphasis_font`` at its default is left out; choosing another font is a change of the edit."""
+    captions = settings.captions
+    return (
+        {"warn_reading"}
+        | ({"lines"} if captions.lines == 1 else set())
+        | ({"emphasis_font"} if captions.emphasis_font == "Playball" else set())
+    )
+
+
 def _level(value: float, old: float, new: float) -> float:
     """The level as hashed: the new default counts as the old one, so that a validated Montage stays validated.
 
@@ -361,9 +376,10 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         {**options.model_dump(exclude=_automatic_choices(options)), **_LEGACY_SOUND_CHOICES, "title": legacy_title},
         _assembler_choices(settings.assembler),
         # ``lines`` is left out at its default, so that the videos assembled before it stay validated (#315).
-        settings.captions.model_dump(exclude={"warn_reading"} | ({"lines"} if settings.captions.lines == 1 else set()))
+        settings.captions.model_dump(exclude=_unhashed_captions(settings))
         # The reading threshold only drives a warning: hashed as its first default whatever it is (#298).
-        | {"max_cps": 20.0},
+        | {"max_cps": 20.0}
+        | _LEGACY_EMPHASIS,
         _LEGACY_SOUND_FILES,
         music_file,
     ]

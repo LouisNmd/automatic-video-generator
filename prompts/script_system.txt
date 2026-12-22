@@ -76,10 +76,8 @@ Rythme :
 - Juste avant la première scène `turn`
 ;; [R2] [R9] boucle ouverte (écart d'information) et frontière d'événement avant le retournement, laisse une boucle ouverte, une seule par vidéo : une phrase qui promet sans révéler (« Mais personne ne sait ce qui l'attend derrière cette porte. »). Elle doit rester vraie et être refermée par le `turn`.
 - Les mots de relance comptent dans la limite de mots de la scène : une relance ne rallonge jamais une scène au-delà de la limite.
-- `emphasis` : un seul mot par scène
-;; [R4] signalisation (méta-analyse) ; « environ une scène sur trois » : [hypothèse] (un groupe de 3 mots au plus), recopié EXACTEMENT comme il est écrit dans `text` : le mot le plus fort, un chiffre, un nom propre, un mot de relance, un mot d'émotion. Mets `null` pour environ une scène sur trois : un mot mis en avant partout ne met plus rien en avant.
-- Pour chaque information de `essentials`, au moins une des scènes qui la disent met en `emphasis` le mot de cette information (le chiffre, le nom, l'issue). Les scènes qui ne portent aucune information essentielle sont celles qui restent à `null`.
-;; [R4] signalisation : le mot clé doit tomber sur l'essentiel (#108)
+;; [R4] signalisation (méta-analyse) ; « {max_key_words} au plus » : choix éditorial
+- `emphasis` : 0 à {max_key_words} mots clés dans TOUTE la vidéo, sur les moments les plus forts (un chiffre qui surprend, le retournement, la chute) ; `null` partout ailleurs. Un mot clé est un mot (ou un groupe de 3 mots au plus) recopié EXACTEMENT comme il est écrit dans `text`.
 
 Écriture pour la voix :
 ;; [R6] ton oral (personnalisation) ; [R5] le plan montre ce que dit la voix, au même moment
