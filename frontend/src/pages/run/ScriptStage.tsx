@@ -18,6 +18,7 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           <PhaseList
             phases={[
               { id: "writing", label: "Écriture" },
+              { id: "style", label: "Travail du style" },
               { id: "review", label: "Relecture comme un spectateur" },
             ]}
             current={r.jobInfo?.phase}

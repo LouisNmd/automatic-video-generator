@@ -154,6 +154,12 @@ def _env_path(name: str, default: str) -> Any:
     return Field(default_factory=lambda: Path(os.getenv(name, default)))
 
 
+DEFAULT_WRITING_STYLE = (
+    "Un phrasé ample et conté, un peu littéraire, jamais saccadé : des phrases reliées entre elles, comme un conteur "
+    "qui déroule son histoire. N'explique pas les mots simples. Amène chaque information avant de t'en servir."
+)
+
+
 class ProjectConfig(BaseModel):
     name: str = "Faits Historiques Insolites"
     language: str = "fr"
@@ -170,6 +176,17 @@ class ProjectConfig(BaseModel):
     #: ``regular``: scenes of similar length; ``varied``: shorter scenes in the stakes, a longer one just before the
     #: payoff (a test, #116: the lengths of neighbouring shots of popular films are correlated, no optimum is known).
     pacing: Literal["regular", "varied"] = "regular"
+    #: How the person wants the narrator to write (#369), used by every writing call. Empty = no wish of their own.
+    writing_style: str = Field(default=DEFAULT_WRITING_STYLE, json_schema_extra={"x-multiline": True})
+    #: A second call rewrites the style of a new script, never its facts.
+    style_pass: bool = True
+
+    @field_validator("writing_style")
+    @classmethod
+    def _style_short_enough(cls, value: str) -> str:
+        if len(value) > 1000:
+            raise ValueError("1000 caractères au plus")
+        return value
 
 
 class LLMConfig(BaseModel):

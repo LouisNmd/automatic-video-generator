@@ -170,6 +170,7 @@ def test_the_generator_asks_again_when_the_relances_are_missing(tmp_path: Path) 
     llm = _LLM([bad, good])
     settings = Settings()
     settings.review.enabled = False
+    settings.project.style_pass = False
     ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
     assert "aucune relance" in llm.prompts[1]

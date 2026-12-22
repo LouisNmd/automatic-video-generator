@@ -64,6 +64,14 @@ LABELS: dict[str, tuple[str, str]] = {
         "« regular » : scènes de longueur proche (défaut). « varied » (test) : scènes courtes dans la montée, une plus "
         "longue avant la chute. Un clip dure au moins la durée minimale : une scène plus courte coûte autant.",
     ),
+    "project.writing_style": (
+        "Style d'écriture",
+        "Comment le narrateur doit écrire, pour chaque nouveau script. Ne passe jamais avant l'exactitude ni la durée.",
+    ),
+    "project.style_pass": (
+        "Passe de style",
+        "Claude retravaille le phrasé d'un nouveau script (environ 0,05 à 0,12 $).",
+    ),
     "project.aspect_ratio": ("Format", "9:16 pour la vidéo verticale."),
     "llm.model": ("Modèle des scripts", ""),
     "llm.suggest_model": ("Modèle des suggestions", ""),

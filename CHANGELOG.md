@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Script : un nouveau script passe par une passe de style (phrases reliées, plus conté), sans toucher aux faits ; réglages « Style d'écriture » et « Passe de style » ; les règles d'écriture qui demandaient des phrases courtes sont remplacées (#369).
+
 - L'application a son icône (Dock, Finder, menu de gauche, onglet du navigateur) : une pile de vidéos verticales (#367).
 
 - Page d'une vidéo : les étapes restent les mêmes du début à la fin, avec une seule étape « Scènes », verrouillée tant que les personnages ne sont pas validés ; des personnages rouverts ne cachent plus les scènes déjà faites (#372).

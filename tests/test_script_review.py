@@ -177,8 +177,16 @@ class WritingLLM:
         self.scripts = scripts
         self.reviews = reviews
         self.calls: list[str] = []
+        self.users: list[str] = []
+        self.style: RewriteAnswer | Exception = RewriteAnswer(scenes=[])
 
     def parse(self, system: str, user: Any, schema: type, **_: Any) -> Any:
+        self.users.append(str(user))
+        if schema is RewriteAnswer:
+            self.calls.append("style")
+            if isinstance(self.style, Exception):
+                raise self.style
+            return self.style
         if schema is Review:
             self.calls.append("review")
             answer = self.reviews.pop(0)
@@ -211,7 +219,7 @@ def _record(tmp_path: Path) -> ReviewRecord:
 def test_generation_reads_the_script_but_never_rewrites_it(tmp_path: Path) -> None:
     llm = WritingLLM([_script()], [UNCLEAR])
     data = _generate(tmp_path, llm)
-    assert llm.calls == ["script", "review"]
+    assert llm.calls == ["script", "style", "review"]
     record = _record(tmp_path)
     assert record.rewritten is False and record.review.issues and record.texts_hash == texts_hash(data)
 
@@ -343,7 +351,7 @@ def test_the_reading_can_be_switched_off(tmp_path: Path) -> None:
     settings.review.enabled = False
     llm = WritingLLM([_script()], [])
     _generate(tmp_path, llm, settings)
-    assert llm.calls == ["script"] and not (tmp_path / rs.REVIEW).exists()
+    assert llm.calls == ["script", "style"] and not (tmp_path / rs.REVIEW).exists()
 
 
 # ------------------------------------------------------------------ the review command
@@ -589,7 +597,7 @@ def _phases(tmp_path: Path, llm: WritingLLM, settings: Settings | None = None) -
 
 
 def test_phases_of_a_clear_script_are_writing_then_review(tmp_path: Path) -> None:
-    assert _phases(tmp_path, WritingLLM([_script()], [CLEAR])) == ["writing", "review"]
+    assert _phases(tmp_path, WritingLLM([_script()], [CLEAR])) == ["writing", "style", "review"]
 
 
 def test_phases_after_a_refused_script_start_a_new_writing_with_its_attempt_number(tmp_path: Path) -> None:
@@ -599,7 +607,7 @@ def test_phases_after_a_refused_script_start_a_new_writing_with_its_attempt_numb
     details: list[tuple[str, str]] = []
     with events.listening(lambda e: details.append((e["phase"], e["detail"])) if "phase" in e else None):
         _generate(tmp_path, WritingLLM([broken, _script()], [CLEAR]))
-    assert [p for p, _ in details][:3] == ["writing", "writing", "review"]
+    assert [p for p, _ in details][:4] == ["writing", "writing", "style", "review"]
     assert "2/3" in details[1][1]
 
 

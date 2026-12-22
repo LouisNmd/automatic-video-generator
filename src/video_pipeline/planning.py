@@ -149,10 +149,17 @@ def _add_duration_impact(plan: Plan, settings: Settings) -> None:
     )
 
 
+def _add_style(plan: Plan, settings: Settings) -> None:
+    """The style pass that follows the writing of a script (#369)."""
+    if settings.project.style_pass:
+        plan.add("script", "Passe de style (Claude)", costs.estimate_rewrite(settings))
+
+
 def plan_new_video(settings: Settings) -> Plan:
     """Cost of ``generate`` (the « Nouvelle vidéo » button): the script only, since stages are validated one by one."""
     plan = Plan(action="generate")
     plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    _add_style(plan, settings)
     _add_review(plan, settings)
     plan.notes.append(
         "Les étapes suivantes (vérification, voix, personnages, images) se lancent une à une, après validation."
@@ -169,6 +176,7 @@ def _plan_whole_run(settings: Settings) -> Plan:
     scenes = round(sum(settings.project.scene_count) / 2)
     words = round(sum(settings.project.target_duration_seconds) / 2 * settings.project.words_per_second)
     plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    _add_style(plan, settings)
     _add_review(plan, settings)
     if settings.factcheck.enabled:
         plan.add(
@@ -211,6 +219,7 @@ def plan_run(
     rewrite = "script" in force or not isinstance(raw, dict)
     if rewrite:
         plan.add("script", "Nouveau script complet (Claude)", costs.estimate_claude(settings, "script"))
+        _add_style(plan, settings)
         rest = _plan_whole_run(settings)
         for item in rest.items[1:]:
             plan.items.append(item)
@@ -453,5 +462,6 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
         return plan
     if stage == "script":
         plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+        _add_style(plan, settings)
         _add_review(plan, settings)
     return plan

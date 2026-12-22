@@ -31,6 +31,7 @@ SCRIPT_ORIGINAL = "script.original.json"
 FACTCHECK = "factcheck.json"
 FACTCHECK_REPORT = "factcheck.md"
 HOOK = "hook.json"  # the hook engine's candidates, refusals and finalists (#188; the script is never changed by it)
+DRAFT_SCRIPT = "script.draft.json"  # before the style pass (#369), to compare; an input of nothing
 REVIEW = "review.json"  # the last « naive viewer » reading of the script (not an input of any stage)
 VOICE = "voice.mp3"
 VOICE_DIR = "voice"

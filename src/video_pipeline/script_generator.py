@@ -12,9 +12,11 @@ from . import events
 from . import run_state as rs
 from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
-from .script_models import MAX_CAST, Script, estimated_duration, validate_script
+from .script_models import MAX_CAST, Script, estimated_duration, first_sentence, validate_script
 from .script_review import Review, ScriptReviewer
-from .script_rewrite import RewriteAnswer
+from .script_rewrite import RewriteAnswer, apply_rewrite, build_proposal
+from .script_style import guard_facts
+from .visuals import load_script
 
 PROMPT_COMMENT = ";;"
 
@@ -73,6 +75,7 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
+        script = self._restyle(script, topic, brief, settings, output_path.parent)
         self._read_as_viewer(script, output_path.parent)
 
         # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
@@ -87,6 +90,57 @@ class ScriptGenerator:
             f"~{estimated_duration(script, settings):.0f}s estimées)"
         )
         return data
+
+    def _restyle(self, script: Script, topic: str, brief: str, settings: Settings, run_dir: Path) -> Script:
+        """The style pass (#369): one call, once, never blocking. The draft is kept in ``script.draft.json``.
+
+        A scene whose numbers or names moved keeps its first text (and those linked to it); a rule newly broken
+        keeps the whole draft.
+        """
+        draft_path = run_dir / rs.DRAFT_SCRIPT
+        draft_path.unlink(missing_ok=True)
+        if not settings.project.style_pass:
+            return script
+        draft = self._dump(script)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        draft_path.write_text(json.dumps(draft, ensure_ascii=False, indent=2), encoding="utf-8")
+        style = settings.project.writing_style.strip()
+        prompt = (
+            f"{self._user_prompt(topic, brief, settings)}\n\nVoici le script que tu viens d'écrire (les index "
+            f"partent de 0) :\n{json.dumps(draft, ensure_ascii=False, indent=2)}\n\n"
+            "Reprends seulement le style des textes dits par la voix, sur le script entier.\n"
+            + (f"Style voulu :\n«\n{style}\n»\n" if style else "")
+            + "Relis tout à voix haute d'un bout à l'autre : relie les phrases, varie leur construction, amène chaque "
+            "information avant de t'en servir. AUCUN fait ajouté, retiré ou modifié : chiffres, dates, noms, causes "
+            "et réserves (« selon la légende ») restent les mêmes, chaque information de `essentials` reste dite et "
+            "chaque texte dit toujours ce que montre son plan. La scène d'index 0 peut changer, avec les règles de "
+            f"l'accroche ({settings.project.max_hook_words} mots maximum). La limite de "
+            f"{settings.project.max_scene_words} mots par scène et le total restent prioritaires. Indique dans "
+            "`depends_on` les scènes qui ne vont pas l'une sans l'autre.\n\n"
+            "Renvoie uniquement les scènes dont le texte change."
+        )
+        try:
+            events.progress("script", "Travail du style", phase="style")
+            answer = self.llm.parse(
+                self._load_system_prompt(), prompt, RewriteAnswer, max_tokens=settings.llm.script_max_output_tokens
+            )
+            proposal = build_proposal(draft, answer, "", hook_locked=False, hook_flagged=False)
+            kept, refused = guard_facts(draft, proposal)
+            for reason in refused:
+                logger.warning(f"Passe de style : premier jet gardé pour la {reason}")
+            new = load_script(apply_rewrite(draft, kept))
+            old_problems = validate_script(script, settings, require_motion=True)
+            added = [p for p in validate_script(new, settings, require_motion=True) if p not in old_problems]
+        except Exception as e:
+            logger.warning(f"Passe de style impossible, premier jet gardé : {e}")
+            return script
+        if added:
+            logger.warning("Passe de style refusée, premier jet gardé : " + " ; ".join(added))
+            return script
+        if any(scene.index == 0 for scene in kept):
+            new.hook = first_sentence(new.scenes[0].text).strip()
+        logger.info(f"Passe de style : {len(kept)} scène(s) retouchée(s)")
+        return new
 
     def _read_as_viewer(self, script: Script, run_dir: Path) -> None:
         """The naive-viewer reading, saved in review.json. Nothing is rewritten here (#299): the person decides.
@@ -135,7 +189,8 @@ class ScriptGenerator:
                 "Consigne de la personne qui publie la vidéo :\n"
                 f"«\n{instructions}\n»\n"
                 "Dans cette consigne, les scènes sont numérotées à partir de 1 : « scène 3 » est l'index 2. "
-                "C'est une demande de style ou de contenu, pas un fait vérifié : un fait nouveau va dans `claims`, "
+                "Elle l'emporte sur le style d'écriture. C'est une demande de style ou de contenu, pas un fait "
+                "vérifié : un fait nouveau va dans `claims`, "
                 "il sera vérifié. Tes règles (exactitude, mots par scène, nombre de scènes) restent prioritaires. "
                 "Ne modifie que ce que la consigne demande, plus les raccords nécessaires."
             )
@@ -191,8 +246,16 @@ class ScriptGenerator:
             if settings.project.pacing == "varied"
             else ""
         )
+        style = settings.project.writing_style.strip()
+        writing = (
+            "Style d'écriture voulu par la personne qui publie (jamais au détriment de l'exactitude, de la clarté ni "
+            f"des limites) :\n«\n{style}\n»\n\n"
+            if style
+            else ""
+        )
         return (
             f"Sujet : {topic}\n\n"
+            f"{writing}"
             f"{angle}"
             f"Contraintes : {min_scenes} à {max_scenes} scènes ; "
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
