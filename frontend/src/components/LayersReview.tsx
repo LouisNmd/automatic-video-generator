@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, json, runFileUrl, type JobView } from "../api/client";
 import type { components } from "../api/schema";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
@@ -27,6 +27,14 @@ export function LayersReview({
   const ask = useConfirm();
   const askText = useConfirmText();
   const [note, setNote] = useState<string | null>(null);
+  const acted = useRef<string | null>(null);
+  const shown = useRef<string[]>([]);
+  useEffect(() => {
+    // A drawing that left the list without an action here (another plan type or mode): the old message is stale (#297).
+    const ids = items.map((item) => item.id);
+    if (shown.current.some((id) => !ids.includes(id) && id !== acted.current)) setNote(null);
+    shown.current = ids;
+  }, [items]);
   if (!items.length && !note) return null;
   const base = `/api/runs/${run}`;
   const fail = (e: unknown) => onError(e instanceof Error ? e.message : String(e));
@@ -35,6 +43,7 @@ export function LayersReview({
     onError(null);
     try {
       await api(`${base}/layers/keep`, json("PUT", { layer: item.id }));
+      acted.current = item.id;
       setNote(`${item.id} : gardé tel quel, gratuitement.`);
       reload();
     } catch (e) {

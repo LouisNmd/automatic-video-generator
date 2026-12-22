@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Correction : « Dessins à vérifier » restait affiché après un changement d'animation** (#297). Seuls les dessins utilisés par le mode et le plan actuels de chaque scène sont listés ; rien n'est supprimé.
+
 - **Correction : après un redessin, l'ancienne vidéo d'aperçu d'une scène restait affichée** (#288). Un aperçu plus ancien que l'image, le clip, les calques, la voix ou le montage est remplacé par l'image, avec la phrase « L'aperçu animé date d'avant la dernière modification. » Aucun fichier n'est supprimé.
 
 - **Correction : l'écran « Accroche » coupait le « ? » de l'accroche actuelle** (#312). La phrase garde sa ponctuation et la suite de la scène 1 est affichée dessous. Les choix déjà enregistrés ne sont pas modifiés.
