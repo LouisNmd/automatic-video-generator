@@ -793,3 +793,32 @@ def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     assert frame.read_bytes() == before and is_2d(run, 1, False)
     assert http.put(_url(run, 1), json={"recipe": None}).status_code == 200
     assert not is_2d(run, 1, False) and (visuals / "layers" / "decor_square.png").exists()
+
+
+def test_the_character_size_is_free_shows_its_share_and_can_be_compared(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    from video_pipeline.scene_validation import _facts, _fingerprints
+
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    script = json.loads((run / "script.json").read_text(encoding="utf-8"))
+    views = {i: http.get(_url(run, i)).json() for i in range(len(script["scenes"]))}
+    index = next(i for i, view in views.items() if view["size_percent"] is not None)
+    settings = Settings()
+    before = _fingerprints(_facts(run, settings), settings, index)
+
+    large = http.put(_url(run, index), json={"size": "large"})
+    assert large.status_code == 200, large.text
+    view = large.json()["view"]
+    assert view["size"] == "large" and view["size_percent"] > views[index]["size_percent"]
+    assert _fingerprints(_facts(run, settings), settings, index) != before
+    back = http.put(_url(run, index), json={"size": "normal"}).json()["view"]
+    assert back["size_percent"] == views[index]["size_percent"]
+
+    silent = http.post(f"{_url(run, index)}/size-sheet")
+    assert silent.status_code == 422 and "voix" in silent.json()["detail"]
+    _with_timeline(run)
+    sheet = http.post(f"{_url(run, index)}/size-sheet")
+    assert sheet.status_code == 200, sheet.text
+    assert (run / sheet.json()["image"]["path"]).is_file()

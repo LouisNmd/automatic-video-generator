@@ -37,6 +37,7 @@ from ..visuals.images import sha256
 from . import editing
 from .jobs import JobView
 from .layers_review import ReviewItem, layers_review
+from .run_detail import Media
 
 __all__ = ["register"]
 
@@ -115,6 +116,23 @@ class Word(BaseModel):
     text: str
 
 
+def _size_percent(recipe: str | None, staging: Any, child: bool, size: str | None) -> int | None:
+    """The share of the height the character is given (the table's, with the scene's size): what the screen says."""
+    from ..motion2d.table import CHILD, FRAMINGS, HEADROOM, SIZES
+
+    table = FRAMINGS[staging.framing]
+    if recipe not in ("presence", "entrance") or table.height is None:
+        return None
+    share = table.height * SIZES[size or "normal"] * (CHILD if child else 1.0)
+    return round(min(share, table.ground - HEADROOM) * 100)
+
+
+def _is_child(script: Script, scene: Any) -> bool:
+    cast = {c.id: c for c in script.cast}
+    first = next((cast[c] for c in scene.shot.characters if c in cast), None)
+    return first is not None and first.size == "child"
+
+
 class Engine2DView(BaseModel):
     #: False for a run whose script has no description of the scene (nothing to show: the old screen is kept).
     available: bool
@@ -128,6 +146,9 @@ class Engine2DView(BaseModel):
     trigger: str | None = None
     trigger_automatic: str | None = None
     trigger_manual: bool = False
+    #: « Taille du personnage » (#278). ``size_percent`` is None when the scene has no standing character.
+    size: str = "normal"
+    size_percent: int | None = None
     words: list[Word] = Field(default_factory=list)
     layers: list[LayerView] = Field(default_factory=list)
     #: ``[layer id, mark name, French label]`` of every mark that needs a click.
@@ -160,7 +181,13 @@ class EngineChoice(BaseModel):
     mode: Literal["2d", "clip", "still"] | None = None
     recipe: str | None = None
     trigger: str | None = None
+    #: ``normal`` or ``null`` = the table's size.
+    size: Literal["small", "normal", "large"] | None = None
     confirmed: bool = False
+
+
+class SizeSheet(BaseModel):
+    image: Media
 
 
 class EngineResult(BaseModel):
@@ -384,6 +411,8 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         trigger=choice.trigger or staging.trigger,
         trigger_automatic=staging.trigger,
         trigger_manual=bool(choice.trigger),
+        size=choice.size or "normal",
+        size_percent=_size_percent(current, staging, _is_child(script, scene), choice.size) if mode == "2d" else None,
         words=words,
         layers=views,
         to_check=[(v.id, name, MARK_LABELS.get(name, name)) for v in views for name in v.to_check],
@@ -623,6 +652,8 @@ def register(
                         if asked is None or asked == plan_recipes([s.staging for s in script.scenes])[index]
                         else asked
                     )
+                if "size" in fields:
+                    choice.size = None if body.size == "normal" else body.size
                 if "trigger" in fields:
                     choice.trigger = None if body.trigger in (None, scene.staging.trigger) else body.trigger
                 if scene.staging.subject == "object" and "mode" not in fields and "recipe" in fields:
@@ -637,6 +668,22 @@ def register(
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
         return EngineResult(view=build_view(run_dir, cfg, index))
+
+    @app.post("/api/runs/{run}/scenes/{index}/engine2d/size-sheet", response_model=SizeSheet)
+    def make_size_sheet(run: str, index: int) -> SizeSheet:
+        """The scene at several character heights (#278): free, local, in no fingerprint."""
+        from ..motion2d import MotionUnavailableError
+        from ..motion2d.size_sheet import size_sheet
+
+        run_dir = editable(run)
+        try:
+            with run_lock(run_dir, "engine2d"):
+                path = size_sheet(_settings_of(run_dir), run_dir, index)
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except (ValueError, MotionUnavailableError) as e:
+            raise HTTPException(422, str(e)) from e
+        return SizeSheet(image=Media(path=path.relative_to(run_dir).as_posix(), version=str(path.stat().st_mtime_ns)))
 
     @app.put("/api/runs/{run}/layers/marks", response_model=None)
     def mark_set(run: str, body: MarkMove) -> None:

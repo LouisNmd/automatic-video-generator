@@ -35,8 +35,6 @@ from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
 from .config import Settings
 from .effects import AssemblyOptions, Effects, build_effects
-from .layers.generator import INDEX as LAYERS_INDEX
-from .layers.generator import LAYERS_DIR, LayerGenerator
 from .motion_writer import write_json_atomic
 from .scene2d_choices import CHOICES
 from .timeline import Timeline
@@ -412,6 +410,10 @@ def preview_stale(run_dir: Path, index: int) -> bool:
 
     No preview, nothing stale. ``segments/index.json`` is not looked at: the render writes it.
     """
+    # Imported here: the layers need NumPy and OpenCV, which a command without the 2D engine never loads.
+    from .layers.generator import INDEX as LAYERS_INDEX
+    from .layers.generator import LAYERS_DIR, LayerGenerator
+
     preview = run_dir / SEGMENTS_DIR / f"preview_{index:02d}.mp4"
     if not preview.is_file():
         return False

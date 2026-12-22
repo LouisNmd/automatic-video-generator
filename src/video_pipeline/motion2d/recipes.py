@@ -33,7 +33,7 @@ from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
 from .nature import Water, has_water, water_mask
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
-from .table import CANVAS, FRAMINGS, cover, ground_line, subject_scale
+from .table import CANVAS, FRAMINGS, box, cover, ground_line, subject_scale
 from .underwater import Underwater, has_underwater
 
 __all__ = ["Frame", "RenderRefused", "SceneInputs", "renderer"]
@@ -73,6 +73,10 @@ class SceneInputs:
     opening: bool = False
     #: Zones to leave alone in a whole picture: ``(x, y, radius)``, x over the width, y and radius over the height.
     protect: list[tuple[float, float, float]] = field(default_factory=list)
+
+    #: « Taille du personnage » chosen for the scene; ``height`` overrides the table (comparison sheet only).
+    size: str | None = None
+    height: float | None = None
 
     @property
     def tm(self) -> float:
@@ -275,13 +279,21 @@ def _shadow(frame: Image, x: float, ground: float, width: float) -> None:
     lay.put(frame, sh, lay.pose(x, ground, 1, 1, 0, sh.shape[1] / 2, sh.shape[0] / 2))
 
 
-def _subject(inputs: SceneInputs) -> tuple[Image, float, float]:
-    """The subject's cut-out, its scale from the table and the ground line."""
+#: The share of the height at which the shadow (0.3 of the width) was validated; it follows the character (#278).
+SHADOW_HEIGHT = 0.45
+
+
+def _subject(inputs: SceneInputs) -> tuple[Image, float, float, float]:
+    """The subject's cut-out, its scale from the table, the ground line and the width of its shadow."""
     for role in ("profile", "standing"):
         if role in inputs.images:
             layer = matte_of(inputs.images[role])
             mask = alpha_mask(layer)
-            return layer, subject_scale(mask, inputs.framing, inputs.child), ground_line(inputs.framing)
+            scale = subject_scale(mask, inputs.framing, inputs.child, size=inputs.size, height=inputs.height)
+            x0, y0, x1, y1 = box(mask)
+            standing = FRAMINGS[inputs.framing].height is not None and (y1 - y0) >= 1.4 * (x1 - x0)
+            share = (y1 - y0) * scale / CANVAS.height / SHADOW_HEIGHT if standing else 1.0
+            return layer, scale, ground_line(inputs.framing), 0.3 * CANVAS.width * share
     raise RenderRefused("Pas de personnage à animer dans cette scène : refaites les calques (video-gen layers).")
 
 
@@ -318,14 +330,14 @@ def living_scene(inputs: SceneInputs) -> Frame:
 def presence(inputs: SceneInputs) -> Frame:
     """One character standing: it breathes, moves its head a little and its clothes move in the wind."""
     decor = Decor(inputs.images["decor"], inputs.decor_text, False, inputs.framing)
-    layer, scale, ground = _subject(inputs)
+    layer, scale, ground, shade = _subject(inputs)
 
     def frame(i: int) -> Image:
         t = i / inputs.fps
         out = decor.frame(t)
         gain = OPEN_BREATH if inputs.opening else 1.0
         breath = 1 + 0.008 * gain * math.sin(TWO_PI * 0.30 * t)
-        _shadow(out, CANVAS.width / 2, ground, 0.3 * CANVAS.width)
+        _shadow(out, CANVAS.width / 2, ground, shade)
         _place(
             out, layer, CANVAS.width / 2, ground, scale,
             sy=breath, rot=0.6 * gain * math.sin(TWO_PI * 0.17 * t), shear=0.012 * gain * math.sin(TWO_PI * 0.45 * t),
@@ -338,7 +350,7 @@ def presence(inputs: SceneInputs) -> Frame:
 def entrance(inputs: SceneInputs) -> Frame:
     """The subject slides in from the edge and stands in place *on the trigger word*; nothing bounces."""
     decor = Decor(inputs.images["decor"], inputs.decor_text, True, inputs.framing)
-    layer, scale, ground = _subject(inputs)
+    layer, scale, ground, shade = _subject(inputs)
     if inputs.direction > 0:
         layer = lay.mirror(layer)
     left, _top, right, _bottom = bbox(alpha_mask(layer))
@@ -357,7 +369,7 @@ def entrance(inputs: SceneInputs) -> Frame:
             u = OPEN_ARRIVAL + (1 - OPEN_ARRIVAL) * u
         x = final + (start - final) * (1 - math.sin(u * math.pi / 2))
         if u > 0:
-            _shadow(out, x, ground, 0.3 * CANVAS.width)
+            _shadow(out, x, ground, shade)
             _place(out, layer, x, ground, scale)
         return out
 

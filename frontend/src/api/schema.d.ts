@@ -1292,6 +1292,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/engine2d/size-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Size Sheet
+         * @description The scene at several character heights (#278): free, local, in no fingerprint.
+         */
+        post: operations["make_size_sheet_api_runs__run__scenes__index__engine2d_size_sheet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {
         parameters: {
             query?: never;
@@ -2757,6 +2777,13 @@ export interface components {
              * @default false
              */
             recipe_manual: boolean;
+            /**
+             * Size
+             * @default normal
+             */
+            size: string;
+            /** Size Percent */
+            size_percent?: number | null;
             /** Still Kept */
             still_kept?: string | null;
             /**
@@ -2796,6 +2823,8 @@ export interface components {
             mode?: ("2d" | "clip" | "still") | null;
             /** Recipe */
             recipe?: string | null;
+            /** Size */
+            size?: ("small" | "normal" | "large") | null;
             /** Trigger */
             trigger?: string | null;
         };
@@ -4779,6 +4808,10 @@ export interface components {
             equals?: string | null;
             /** Field */
             field: string;
+        };
+        /** SizeSheet */
+        SizeSheet: {
+            image: components["schemas"]["Media"];
         };
         /** SourceView */
         SourceView: {
@@ -7592,6 +7625,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_size_sheet_api_runs__run__scenes__index__engine2d_size_sheet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SizeSheet"];
                 };
             };
             /** @description Validation Error */
