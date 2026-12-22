@@ -3116,6 +3116,8 @@ export interface components {
              * @default false
              */
             recipe_manual: boolean;
+            /** Render Notes */
+            render_notes?: string[];
             /**
              * Size
              * @default normal
@@ -5162,6 +5164,8 @@ export interface components {
             preview_stale: boolean;
             /** Prompt */
             prompt?: string | null;
+            /** Render Notes */
+            render_notes?: string[];
             /**
              * Selected
              * @default true

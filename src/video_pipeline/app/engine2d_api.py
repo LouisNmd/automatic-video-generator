@@ -171,6 +171,8 @@ class Engine2DView(BaseModel):
     preview_made: bool = False
     #: That preview is older than the last change of the scene (#288).
     preview_stale: bool = False
+    #: What the last 2D render of the scene had to say (« rien à animer »), in French (#380).
+    render_notes: list[str] = Field(default_factory=list)
 
 
 class UseComposed(BaseModel):
@@ -402,6 +404,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         and bool(ids)
         and all(i in entries and (visuals / LAYERS_DIR / entries[i].file).exists() for i in ids)
     )
+    previews = PreviewState(settings, run_dir)
     return Engine2DView(
         available=True,
         mode=mode,
@@ -424,7 +427,8 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         missing_drawings=mine.new_drawings if mine else 0,
         draw_usd=mine.usd_high if mine else 0.0,
         preview_made=(run_dir / "segments" / f"preview_{index:02d}.mp4").is_file(),
-        preview_stale=PreviewState(settings, run_dir).stale(index),
+        preview_stale=previews.stale(index),
+        render_notes=previews.notes(index) if mode == "2d" else [],
         still_kept=generator.still_kept(visuals, index) if scene_layers is not None and drawn else None,
     )
 

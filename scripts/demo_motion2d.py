@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -37,13 +38,26 @@ def drawings(recipe: str) -> dict[str, object]:
     return base
 
 
+def beam_room() -> object:
+    """A dark room crossed by one ray of light, to watch the beam of #380."""
+    room = np.full((1920, 1080, 3), (48, 52, 60), np.uint8)
+    cv2.rectangle(room, (0, 1450), (1080, 1920), (40, 55, 80), -1)
+    yy, xx = np.mgrid[0:1920, 0:1080].astype(np.float32)
+    along, across = (xx - 616 - (yy - 776)) * 0.707, (xx - 616 + (yy - 776)) * 0.707
+    ray = np.clip((60 - np.abs(across)) / 18 + 0.5, 0, 1) * np.clip((500 - np.abs(along)) / 80, 0, 1)
+    return np.clip(room + ray[..., None] * np.array([56, 66, 70]), 0, 255).astype(np.uint8)
+
+
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "demo-2d")
     out.mkdir(parents=True, exist_ok=True)
-    runs = [(r, o, "") for r in RECIPES for o in (False, True)] + [("living_set", False, "a rainy street")]
+    runs = [(r, o, "") for r in RECIPES for o in (False, True)]
+    runs += [("living_set", False, "a rainy street"), ("living_set", False, "a room, a beam of light")]
     for recipe, opening, weather in runs:
         images = drawings(recipe)
-        name = "pluie" if weather else f"ouverture-{recipe}" if opening else recipe
+        if "beam" in weather:
+            images = {"decor": beam_room()}
+        name = "faisceau" if "beam" in weather else "pluie" if weather else f"ouverture-{recipe}" if opening else recipe
         text = weather or ("a snowy village street" if recipe in ("living_set", "living_scene") else "")
         setup = SceneInputs(
             recipe=recipe,

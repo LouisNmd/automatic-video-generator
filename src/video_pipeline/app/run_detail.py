@@ -161,6 +161,8 @@ class SceneView(BaseModel):
     preview: Media | None = None
     #: The preview is older than what the scene shows or says now: it is not to be shown (#288).
     preview_stale: bool = False
+    #: What the last 2D render of the scene had to say (« rien à animer »), in French (#380).
+    render_notes: list[str] = Field(default_factory=list)
     #: Whether the « Animation » block (paid AI clip) concerns this scene: only in the « Clip IA » mode of the 2D
     #: panel, or when a clip of the selection exists (it wins over the drawing), or for a script made before the 2D
     #: engine (no staging: the clip is its only animation).
@@ -672,6 +674,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
         scene.preview = media(run_dir, run_dir / "segments" / f"preview_{i:02d}.mp4")
         scene.preview_stale = previews.stale(i)
+        scene.render_notes = previews.notes(i)
         scene.animation_shown = _animation_shown(run_dir, i, raw, scene)
         if i in scene_costs:
             scene.cost_by_step = scene_costs[i]
@@ -810,9 +813,15 @@ def _quality(
         if fallback
         else []
     )
+    still = [
+        QualityWarningView(stage="keyframes", rule="", message=note, scene=scene.index, url="")
+        for scene in detail.scenes
+        for note in scene.render_notes
+    ]
     return (
         _blocking(detail)
         + spare
+        + still
         + [
             QualityWarningView(stage=w.stage, rule=w.rule, message=w.message, scene=w.scene, level=w.level)
             for w in found
