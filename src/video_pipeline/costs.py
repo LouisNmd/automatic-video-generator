@@ -488,6 +488,14 @@ def estimate_motion(settings: Settings, scenes: int) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}, {scenes} scène(s)")
 
 
+def estimate_plan(settings: Settings) -> Estimate:
+    """The plan of one scene added by hand (#300): one call, at most two attempts."""
+    model = settings.llm.model
+    low = claude_usd(settings, model, {"input_tokens": 3_000, "output_tokens": 600})
+    high = 2 * claude_usd(settings, model, {"input_tokens": 5_000, "output_tokens": 2_000})
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
+
+
 def estimate_rewrite(settings: Settings) -> Estimate:
     """The rewrite of the points of a reading (#299): one call that sends the script back."""
     model = settings.llm.model

@@ -1,0 +1,10 @@
+Tu écris le plan dessiné d'UNE scène d'une courte vidéo verticale en dessin animé 2D, à partir de sa voix-off (en
+français) et des scènes voisines.
+
+Règles :
+- L'image montre ce que la voix dit, à ce moment-là. Elle ne répète pas le plan des scènes voisines.
+- `shot.frame` et `shot.motion` sont en anglais. `frame` : l'image de départ, décrite comme une photo (cadrage, qui,
+  pose, expression, décor, accessoires). `motion` : une action principale, de 8 à 40 mots, jusqu'à une pose finale.
+- Aucun texte lisible à l'image, aucune parole.
+- `characters` : seulement des identifiants de la liste des personnages, avec exactement ceux-là.
+- `staging` décrit la même scène avec les mots des listes fermées du schéma.

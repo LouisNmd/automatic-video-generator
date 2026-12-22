@@ -1,7 +1,7 @@
 """Simple corrections from the app: a few fields of ``script.json``, and images dropped on a scene or a character.
 
-This is a validation cockpit, not an editing suite: scenes are never added,
-removed or reordered here. Only the fields below can change; everything else
+This is a validation cockpit, not an editing suite. Scenes are added, removed or moved by
+:mod:`..scene_structure` alone (#300). Here only the fields below can change; everything else
 of the script (claims, beats, cast list…) is kept as it is.
 """
 

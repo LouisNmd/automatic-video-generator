@@ -15,6 +15,7 @@ import {
 import { useAskUnsaved, useConfirm, useConfirmText, withConfirmation } from "../../components/Confirm";
 import type { Draft } from "../../components/drafts";
 import type { JobInfo } from "../../components/JobPanel";
+import type { PlanProposal } from "../../components/SceneStructure";
 import { boardStages, hasBoard, sceneDrafts } from "../../components/SceneBoard";
 import type { RunActionBody } from "./shared";
 
@@ -49,6 +50,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
+  // The shot Claude proposed for a scene added by hand (#300), until the person saves it.
+  const [planProposal, setPlanProposal] = useState<PlanProposal | null>(null);
   const [models, setModels] = useState<ClipModelView[]>([]);
   const [picked, setPicked] = useState<string | null>(stage === "scenes" ? "keyframes" : (stage ?? null));
   const [runPlan, setRunPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
@@ -234,6 +237,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
         setRewriting(scene),
       ),
     );
+  const proposePlan = (scene: number) =>
+    guarded(() => startJob(`Écrire le plan de la scène ${scene + 1}`, post(`/script/scenes/${scene}/plan`, {})));
   const followJob = (job: JobView | null | undefined) => {
     if (job) {
       setJobId(job.id);
@@ -316,7 +321,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     id, detail, error, load, ask, askText, seek, busy, base,
     jobId, jobRunning, setJobRunning, jobInfo, setJobInfo, working, followJob, actionError, setActionError, notice, saved, setSaved,
     editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, sheet, setSheet, setFocusScene,
-    rewriting, setRewriting, proposal, setProposal,
+    rewriting, setRewriting, proposal, setProposal, planProposal, setPlanProposal, proposePlan,
     models, model, modelId, loadModels, runCost,
     stages, current, currentState, nextStage, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
     canValidate, canRun, shows, go, labelOf,

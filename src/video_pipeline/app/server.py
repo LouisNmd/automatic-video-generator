@@ -42,7 +42,7 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .. import __version__, silent_voice, task_log, user_folders
+from .. import __version__, scene_structure, silent_voice, task_log, user_folders
 from .. import costs as costing
 from ..bug_report import build_report
 from ..config import Settings, check_duration, resource_path
@@ -69,6 +69,7 @@ from ..run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunStat
 from ..run_state import settings_of_run as rs_settings
 from ..scene2d_choices import choice_of, resolved_mode
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
+from ..script_models import Shot, Staging
 from ..script_review import ReviewRecord, texts_hash
 from ..timeline import Timeline
 from ..transitions import limit_transitions, suggestions
@@ -592,6 +593,27 @@ class ScenePrompt(BaseModel):
     #: The whole text sent to Gemini for the key frame of the scene.
     prompt: str
     note: str | None = None
+
+
+class NewScene(BaseModel):
+    index: int
+    beat: str
+
+
+class MoveScene(BaseModel):
+    direction: scene_structure.Direction
+
+
+class ScenePlanBody(BaseModel):
+    shot: Shot
+    staging: Staging | None = None
+
+
+class Restructured(BaseModel):
+    """What a structure change left behind (#300): the stages, and what the person should know."""
+
+    stages: list[StageState]
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ScriptSaved(BaseModel):
@@ -1406,6 +1428,83 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return FactcheckFixed(
             check=check, stages=states, plan=plan_stage(run_dir, settings, "factcheck"), warnings=warnings
         )
+
+    def _restructure(
+        run: str, change: Callable[[dict[str, Any]], tuple[dict[str, Any], dict[int, int], list[str]]]
+    ) -> Restructured:
+        """Adds, removes or moves a scene (#300): the script, then the verdicts that follow their scene."""
+        run_dir = _editable(run)
+        settings = rs_settings(run_dir, _settings())
+        try:
+            with run_lock(run_dir, "scenes"):
+                allowed, reason = scene_structure.scene_edit_allowed(run_dir)
+                if not allowed:
+                    raise HTTPException(409, reason)
+                before = editing.read_script(run_dir)
+                raw, mapping, warnings = change(before)
+                editing.keep_original(run_dir)
+                editing.save_script(run_dir, raw)
+                scene_structure.move_factcheck(run_dir, mapping)
+                if editing.check_script(raw, settings).valid:
+                    revalidate_after_edit(run_dir, settings, "script")
+        except RunLockedError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return Restructured(warnings=warnings, stages=stage_states(run_dir, settings))
+
+    @app.post("/api/runs/{run}/script/scenes", response_model=Restructured)
+    def add_scene(run: str, body: NewScene) -> Restructured:
+        return _restructure(run, lambda raw: (*scene_structure.insert_scene(raw, body.index, body.beat), []))
+
+    @app.delete("/api/runs/{run}/script/scenes/{index}", response_model=Restructured)
+    def remove_scene(run: str, index: int, confirmed: bool = False) -> Restructured:
+        if not confirmed:
+            raise HTTPException(422, "La suppression d'une scène doit être confirmée.")
+        minimum = rs_settings(_run(run), _settings()).project.scene_count[0]
+        return _restructure(run, lambda raw: scene_structure.delete_scene(raw, index, minimum))
+
+    @app.post("/api/runs/{run}/script/scenes/{index}/move", response_model=Restructured)
+    def move_scene(run: str, index: int, body: MoveScene) -> Restructured:
+        return _restructure(run, lambda raw: (*scene_structure.move_scene(raw, index, body.direction), []))
+
+    @app.post("/api/runs/{run}/script/scenes/{index}/plan", response_model=JobView)
+    def propose_scene_plan(run: str, index: int, body: ReviewRequest) -> Response | JobView:
+        """Claude proposes the shot of one scene: paid, nothing is applied."""
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings = _settings()
+        try:
+            scenes = editing.read_script(run_dir).get("scenes") or []
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if not 0 <= index < len(scenes):
+            raise HTTPException(422, f"Scène {index + 1} inconnue")
+        if not str(scenes[index].get("text", "")).strip():
+            raise HTTPException(422, f"Écrivez d'abord le texte de la scène {index + 1}, puis enregistrez.")
+        plan = Plan(action="plan")
+        plan.add("plan", f"Plan de la scène {index + 1} (Claude)", costing.estimate_plan(settings), count=1)
+        if not body.confirmed:
+            return _needs_confirmation(plan)
+        args = ["regenerate", str(run_dir), "plan", "--scene", str(index)]
+        return _start(args, f"Écrire le plan de la scène {index + 1}", run, run_dir)
+
+    @app.put("/api/runs/{run}/script/scenes/{index}/plan", response_model=Restructured)
+    def save_scene_plan(run: str, index: int, body: ScenePlanBody) -> Restructured:
+        """Keeps the shot of one scene, proposed or written by hand, while scenes may still change."""
+
+        def change(raw: dict[str, Any]) -> tuple[dict[str, Any], dict[int, int], list[str]]:
+            scenes = raw.get("scenes") or []
+            if not 0 <= index < len(scenes):
+                raise ValueError(f"Scène {index + 1} inconnue")
+            if not body.shot.frame.strip():
+                raise ValueError("Décrivez l'image de départ.")
+            scenes[index]["shot"] = body.shot.model_dump(mode="json", exclude_none=True)
+            if body.staging is not None:
+                scenes[index]["staging"] = body.staging.model_dump(mode="json", exclude_none=True)
+            return raw, {i: i for i in range(len(scenes))}, []
+
+        return _restructure(run, change)
 
     @app.get("/api/runs/{run}/script/original")
     def original_script(run: str) -> dict[str, Any]:

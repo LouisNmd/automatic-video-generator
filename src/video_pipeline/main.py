@@ -68,8 +68,8 @@ def build_parser() -> argparse.ArgumentParser:
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     reg.add_argument(
         "step",
-        choices=(*REGENERABLE, "motion"),
-        help="Étape à refaire (motion : écrit le mouvement des scènes, sans image ni clip)",
+        choices=(*REGENERABLE, "motion", "plan"),
+        help="Étape à refaire (motion : écrit le mouvement des scènes ; plan : propose le plan d'une scène)",
     )
     reg.add_argument("--model", default=None, help=MODEL_HELP)
     reg.add_argument("--duration", default=None, type=_duration, help=DURATION_HELP + " Étape script seulement.")
@@ -390,6 +390,10 @@ def run_command(
                 hint=args.hint,
                 propose=args.propose,
             )
+        if args.step == "plan":
+            if not args.scenes or len(args.scenes) != 1:
+                raise ValueError("plan : donnez une seule scène avec --scene")
+            return pipeline.propose_plan(args.run_dir, args.scenes[0])
         if args.force or args.hint or args.propose:
             raise ValueError("--force, --hint et --propose ne s'appliquent qu'à l'étape motion")
         if args.step == "script" and args.scenes:

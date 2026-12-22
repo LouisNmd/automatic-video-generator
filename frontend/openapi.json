@@ -3454,6 +3454,23 @@
         "title": "MotionRequest",
         "type": "object"
       },
+      "MoveScene": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Direction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction"
+        ],
+        "title": "MoveScene",
+        "type": "object"
+      },
       "MusicGenerate": {
         "properties": {
           "confirmed": {
@@ -3646,6 +3663,24 @@
           "listen_url"
         ],
         "title": "MusicView",
+        "type": "object"
+      },
+      "NewScene": {
+        "properties": {
+          "beat": {
+            "title": "Beat",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "beat"
+        ],
+        "title": "NewScene",
         "type": "object"
       },
       "NewVideo": {
@@ -4155,6 +4190,34 @@
         "title": "PlatformResult",
         "type": "object"
       },
+      "Position": {
+        "description": "What may be done with one scene; ``delete`` is None when it may be removed, else the reason.",
+        "properties": {
+          "delete": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete"
+          },
+          "down": {
+            "default": false,
+            "title": "Down",
+            "type": "boolean"
+          },
+          "up": {
+            "default": false,
+            "title": "Up",
+            "type": "boolean"
+          }
+        },
+        "title": "Position",
+        "type": "object"
+      },
       "Preview": {
         "description": "What a choice would give, without writing anything (the screen shows it while the person types).",
         "properties": {
@@ -4566,6 +4629,30 @@
           "version"
         ],
         "title": "RestoreImage",
+        "type": "object"
+      },
+      "Restructured": {
+        "description": "What a structure change left behind (#300): the stages, and what the person should know.",
+        "properties": {
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageState"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages"
+        ],
+        "title": "Restructured",
         "type": "object"
       },
       "ResultsList": {
@@ -5203,6 +5290,16 @@
             "title": "Steps",
             "type": "object"
           },
+          "structure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneStructure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "target_duration": {
             "items": {
               "type": "integer"
@@ -5741,6 +5838,28 @@
         "title": "ScenePatch",
         "type": "object"
       },
+      "ScenePlanBody": {
+        "properties": {
+          "shot": {
+            "$ref": "#/components/schemas/Shot"
+          },
+          "staging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Staging"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "shot"
+        ],
+        "title": "ScenePlanBody",
+        "type": "object"
+      },
       "ScenePrompt": {
         "properties": {
           "common": {
@@ -5826,6 +5945,42 @@
           "stages"
         ],
         "title": "SceneStatesResult",
+        "type": "object"
+      },
+      "SceneStructure": {
+        "description": "What the app may offer (the front computes nothing).",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "beats": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Beats",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            },
+            "title": "Scenes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "SceneStructure",
         "type": "object"
       },
       "SceneValidated": {
@@ -11794,6 +11949,287 @@
           }
         },
         "summary": "Rewrite Script"
+      }
+    },
+    "/api/runs/{run}/script/scenes": {
+      "post": {
+        "operationId": "add_scene_api_runs__run__script_scenes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewScene"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restructured"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Scene"
+      }
+    },
+    "/api/runs/{run}/script/scenes/{index}": {
+      "delete": {
+        "operationId": "remove_scene_api_runs__run__script_scenes__index__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirmed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restructured"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Scene"
+      }
+    },
+    "/api/runs/{run}/script/scenes/{index}/move": {
+      "post": {
+        "operationId": "move_scene_api_runs__run__script_scenes__index__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveScene"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restructured"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Scene"
+      }
+    },
+    "/api/runs/{run}/script/scenes/{index}/plan": {
+      "post": {
+        "description": "Claude proposes the shot of one scene: paid, nothing is applied.",
+        "operationId": "propose_scene_plan_api_runs__run__script_scenes__index__plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Scene Plan"
+      },
+      "put": {
+        "description": "Keeps the shot of one scene, proposed or written by hand, while scenes may still change.",
+        "operationId": "save_scene_plan_api_runs__run__script_scenes__index__plan_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenePlanBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restructured"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Scene Plan"
       }
     },
     "/api/runs/{run}/stages/{stage}/run": {

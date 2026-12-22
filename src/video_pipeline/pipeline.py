@@ -30,6 +30,7 @@ from .llm import LLMClient
 from .loudness import music_gain as music_gain_for
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
 from .music import MusicChoice, credit_line, resolve_music
+from .plan_writer import PlanWriter
 from .proofreader import Proofreader
 from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
@@ -505,6 +506,25 @@ class Pipeline:
             "à la prochaine animation, sur demande explicite."
         )
         return run_dir
+
+    def propose_plan(self, run_dir: Path, index: int) -> dict[str, Any]:
+        """Propose the shot and staging of one scene (#300). Nothing is saved: the person accepts it."""
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "plan"):
+            script = load_script(self._load_script(run_dir))
+            if not 0 <= index < len(script.scenes):
+                raise ValueError(f"Scène {index + 1} inconnue")
+            if not script.scenes[index].text.strip():
+                raise ValueError(f"Écrivez d'abord le texte de la scène {index + 1}, puis enregistrez.")
+            events.step("motion", "started")
+            try:
+                with costs.context(run_dir, "script"):
+                    plan = PlanWriter(self.settings).write(script, index)
+            except Exception as e:
+                events.step("motion", "failed", error=str(e))
+                raise
+            events.step("motion", "done", detail="1 proposition")
+            return {"scene": index, **plan.model_dump(mode="json", exclude_none=True)}
 
     def review(self, run_dir: Path) -> dict[str, Any]:
         """Read the script as a viewer who knows nothing (one Claude call) and save ``review.json``.

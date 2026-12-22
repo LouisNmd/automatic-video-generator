@@ -28,6 +28,7 @@ from ..publishing.base import normalize_hashtags
 from ..quality import SOURCES_URL, QualityWarning, collect
 from ..run_lock import is_locked
 from ..scene_render import preview_stale
+from ..scene_structure import SceneStructure, structure
 from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
 from ..script_models import Script
 from ..script_rewrite import REWRITE, Rewrite
@@ -279,6 +280,8 @@ class RunDetail(BaseModel):
     title: str | None = None
     description: str | None = None
     hashtags: list[str] = Field(default_factory=list)
+    #: Whether scenes may be added, removed or moved (#300), and what each one allows.
+    structure: SceneStructure | None = None
     #: Time and place of the story, and the palette ("warm" / "cold"), as the script has them.
     setting: str | None = None
     palette: str | None = None
@@ -537,6 +540,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     detail.setting = script.get("setting") or None
     detail.palette = script.get("palette") or None
     detail.emotion = script.get("emotion") or None
+    if script:
+        detail.structure = structure(run_dir, script, settings.project.scene_count[0])
 
     timeline = _json(run_dir / rs.TIMELINE, problems) or {}
     timings = {int(s.get("index", i)): s for i, s in enumerate(timeline.get("scenes") or []) if isinstance(s, dict)}
