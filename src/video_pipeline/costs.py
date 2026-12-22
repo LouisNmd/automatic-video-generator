@@ -497,7 +497,7 @@ def estimate_plan(settings: Settings) -> Estimate:
 
 
 def estimate_rewrite(settings: Settings) -> Estimate:
-    """The rewrite of the points of a reading (#299): one call that sends the script back."""
+    """The rewrite asked by the person (#299, #360): one call with the whole script."""
     model = settings.llm.model
     low = claude_usd(settings, model, {"input_tokens": 9_000, "output_tokens": 3_000})
     high = claude_usd(settings, model, {"input_tokens": 12_000, "output_tokens": 10_000})

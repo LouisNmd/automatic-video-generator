@@ -5075,6 +5075,11 @@
       },
       "Rewrite": {
         "properties": {
+          "instructions": {
+            "default": "",
+            "title": "Instructions",
+            "type": "string"
+          },
           "refused": {
             "anyOf": [
               {
@@ -5092,9 +5097,57 @@
             },
             "title": "Scenes",
             "type": "array"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Texts",
+            "type": "array"
           }
         },
         "title": "Rewrite",
+        "type": "object"
+      },
+      "RewriteAccept": {
+        "description": "Accept the proposal of one scene, with the scenes it goes with.",
+        "properties": {
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "silent_voice": {
+            "default": false,
+            "title": "Silent Voice",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scene"
+        ],
+        "title": "RewriteAccept",
+        "type": "object"
+      },
+      "RewriteRequest": {
+        "description": "Ask Claude to rewrite (#299, #360). Paid, so confirmed.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "include_points": {
+            "default": true,
+            "title": "Include Points",
+            "type": "boolean"
+          },
+          "instructions": {
+            "default": "",
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "title": "RewriteRequest",
         "type": "object"
       },
       "RunAction": {
@@ -6084,9 +6137,52 @@
             "title": "Claims",
             "type": "array"
           },
+          "depends_on": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "emphasis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emphasis"
+          },
+          "group": {
+            "default": 0,
+            "title": "Group",
+            "type": "integer"
+          },
           "index": {
             "title": "Index",
             "type": "integer"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "trigger": {
+            "default": "",
+            "title": "Trigger",
+            "type": "string"
+          },
+          "voice_note": {
+            "default": "",
+            "title": "Voice Note",
+            "type": "string"
+          },
+          "voice_silent": {
+            "default": false,
+            "title": "Voice Silent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12321,7 +12417,7 @@
     },
     "/api/runs/{run}/script/rewrite": {
       "post": {
-        "description": "Propose a rewrite of the points of the reading (#299): paid, nothing is applied.",
+        "description": "Propose a rewrite (#299, #360): the points of the reading, instructions, or both. Nothing is applied.",
         "operationId": "rewrite_script_api_runs__run__script_rewrite_post",
         "parameters": [
           {
@@ -12338,7 +12434,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewRequest"
+                "$ref": "#/components/schemas/RewriteRequest"
               }
             }
           },
@@ -12367,6 +12463,56 @@
           }
         },
         "summary": "Rewrite Script"
+      }
+    },
+    "/api/runs/{run}/script/rewrite/accept": {
+      "post": {
+        "description": "Apply a proposed scene and those linked to it, all at once or not at all (#360).",
+        "operationId": "accept_rewrite_api_runs__run__script_rewrite_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Rewrite"
       }
     },
     "/api/runs/{run}/script/scenes": {

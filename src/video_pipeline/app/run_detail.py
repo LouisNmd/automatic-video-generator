@@ -33,8 +33,9 @@ from ..scene_render import preview_stale
 from ..scene_structure import SceneStructure, structure
 from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
 from ..script_models import Script
-from ..script_rewrite import REWRITE, Rewrite
+from ..script_rewrite import REWRITE, Rewrite, apply_rewrite
 from ..silent_edits import silent_equivalent
+from ..silent_voice import voice_impact
 from ..timeline import Timeline
 from ..validation import StageState, stage_states
 from ..visuals import CAST_DIR, CREDITS, history, load_script, scene_image
@@ -451,12 +452,21 @@ def _proofreading_view(run_dir: Path, script: dict[str, Any]) -> ProofreadingVie
     return ProofreadingView(fixes=fixes, outdated=record.texts_hash != texts_hash(script))
 
 
-def _rewrite_view(run_dir: Path, script: dict[str, Any]) -> Rewrite | None:
+def _rewrite_view(run_dir: Path, script: dict[str, Any], settings: Settings) -> Rewrite | None:
     proposal = Rewrite.load(run_dir / REWRITE)
     if proposal is None:
         return None
     scenes = script.get("scenes") or []
-    proposal.scenes = [s for s in proposal.scenes if s.index < len(scenes) and scenes[s.index].get("text") == s.before]
+    stale = {s.group for s in proposal.scenes if s.index >= len(scenes) or scenes[s.index].get("text") != s.before}
+    proposal.scenes = [s for s in proposal.scenes if s.group not in stale]
+    for scene in proposal.scenes:
+        try:
+            group = proposal.group_of(scene.index)
+            impact = voice_impact(run_dir, settings, script, apply_rewrite(script, group))
+        except Exception:  # the page must open whatever the files look like
+            continue
+        if impact:
+            scene.voice_note, scene.voice_silent = impact.message, impact.silent
     return proposal
 
 
@@ -539,7 +549,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     if script:
         detail.review = _review_view(run_dir, script)
         detail.proofreading = _proofreading_view(run_dir, script)
-        detail.rewrite = _rewrite_view(run_dir, script)
+        detail.rewrite = _rewrite_view(run_dir, script, settings)
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
     detail.hashtags = normalize_hashtags([str(tag) for tag in script.get("hashtags") or []])

@@ -40,7 +40,7 @@ from .scene_render import assemble_from_segments
 from .script_generator import ScriptGenerator
 from .script_models import Script, validate_script
 from .script_review import ReviewRecord, ScriptReviewer, texts_hash
-from .script_rewrite import REWRITE, Rewrite, SceneRewrite
+from .script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite, build_proposal
 from .timeline import Timeline
 from .utils import create_run_directory
 from .visuals import KeyframeGenerator, load_script
@@ -558,43 +558,46 @@ class Pipeline:
             events.step("review", "done", detail=detail)
             return record.model_dump()
 
-    def rewrite_points(self, run_dir: Path) -> dict[str, Any]:
-        """Propose a rewrite of the points of the last reading (one call, ``rewrite.json``). Nothing is applied.
+    def rewrite_points(self, run_dir: Path, instructions: str = "", include_points: bool = True) -> dict[str, Any]:
+        """Propose a rewrite (one call, ``rewrite.json``): the points of the last reading, the person's own
+        instructions, or both. Nothing is applied.
 
         Raises:
-            ValueError: without an up-to-date reading that found something (French message).
+            ValueError: with nothing to ask for, or instructions too long (French message).
         """
+        from .app.hook_choice import read_choice
+
         run_dir = run_dir.resolve()
+        instructions = instructions.strip()
+        if len(instructions) > MAX_INSTRUCTIONS:
+            raise ValueError(f"La consigne fait plus de {MAX_INSTRUCTIONS} caractères : raccourcissez-la.")
         with events.listening(self.on_event), run_lock(run_dir, "review"):
             raw = self._load_script(run_dir)
             record = ReviewRecord.load(run_dir / rs.REVIEW)
-            if record is None or record.texts_hash != texts_hash(raw):
-                raise ValueError("Pas de relecture à jour : lancez « Relire » d'abord.")
-            if not record.has_findings:
-                raise ValueError("La relecture n'a rien signalé : il n'y a rien à réécrire.")
+            current = record is not None and record.texts_hash == texts_hash(raw)
+            review = record.review if include_points and current and record and record.has_findings else None
+            if review is None and not instructions:
+                if not current:
+                    raise ValueError("Pas de relecture à jour : lancez « Relire » d'abord, ou écrivez une consigne.")
+                raise ValueError("La relecture n'a rien signalé : il n'y a rien à réécrire sans consigne.")
             state = RunState.load(run_dir)
             settings = run_settings(state, self.settings)
             script = load_script(raw)
             events.step("rewrite", "started")
             with costs.context(run_dir, "script"):
-                new = ScriptGenerator(settings).rewrite_points(script, record.review, state.topic, state.brief)
-            if new is None:
+                answer = ScriptGenerator(settings).rewrite_points(
+                    script, review, state.topic, state.brief, instructions
+                )
+            if answer is None:
                 events.step("rewrite", "failed", error="la réécriture a échoué")
                 raise ValueError("La réécriture a échoué : réessayez.")
+            flagged = review is not None and any(issue.scene == 0 for issue in review.issues)
+            proposal = build_proposal(raw, answer, instructions, read_choice(run_dir) is not None, flagged)
             old_problems = validate_script(script, settings, require_motion=True)
+            new = load_script(apply_rewrite(raw, proposal.scenes))
             added = [p for p in validate_script(new, settings, require_motion=True) if p not in old_problems]
-            if len(new.scenes) != len(script.scenes):
-                proposal = Rewrite(refused="le nombre de scènes a changé")
-            elif added:
-                proposal = Rewrite(refused="règles non respectées : " + " ; ".join(added))
-            else:
-                proposal = Rewrite(
-                    scenes=[
-                        SceneRewrite(index=i, before=old.text, after=scene.text, claims=scene.claims)
-                        for i, (old, scene) in enumerate(zip(script.scenes, new.scenes, strict=True))
-                        if old.text.strip() != scene.text.strip()
-                    ]
-                )
+            if added:
+                proposal = Rewrite(refused="règles non respectées : " + " ; ".join(added), instructions=instructions)
             write_json_atomic(run_dir / REWRITE, proposal.model_dump())
             events.step("rewrite", "done", detail=proposal.refused or f"{len(proposal.scenes)} scène(s) proposée(s)")
             return proposal.model_dump()

@@ -33,6 +33,7 @@ from video_pipeline.script_review import (
     spoken_texts,
     texts_hash,
 )
+from video_pipeline.script_rewrite import ProposedScene, Rewrite, RewriteAnswer, apply_rewrite, build_proposal
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -224,26 +225,100 @@ def _read_run(tmp_path: Path, review: Review) -> Path:
     return run
 
 
-def test_the_asked_rewrite_is_only_a_proposal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    rewritten = _generated()
-    rewritten["scenes"][3]["text"] = "Elle s'appelle Wallis Simpson. Américaine, divorcée."
-    prompts: list[str] = []
+def _proposed(index: int, text: str, depends_on: list[int] | None = None, trigger: str = "") -> ProposedScene:
+    return ProposedScene(
+        index=index, text=text, claims=[], emphasis=None, trigger=trigger, depends_on=depends_on or [], reason=""
+    )
 
-    def rewrite(self: ScriptGenerator, script: Script, review: Review, topic: str, brief: str = "") -> Script:
-        prompts.append(topic)
-        return Script.model_validate(rewritten)
+
+def _fake_rewrite(monkeypatch: pytest.MonkeyPatch, answer: RewriteAnswer) -> list[tuple[bool, str]]:
+    asked: list[tuple[bool, str]] = []
+
+    def rewrite(
+        self: ScriptGenerator,
+        script: Script,
+        review: Review | None,
+        topic: str,
+        brief: str = "",
+        instructions: str = "",
+    ) -> RewriteAnswer:
+        asked.append((review is not None, instructions))
+        return answer
 
     monkeypatch.setattr(ScriptGenerator, "rewrite_points", rewrite)
     monkeypatch.setattr(ScriptGenerator, "__init__", lambda self, settings, llm=None, attempts=3: None)
+    return asked
+
+
+def test_the_asked_rewrite_is_only_a_proposal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = RewriteAnswer(scenes=[_proposed(3, "Elle s'appelle Wallis Simpson. Américaine, divorcée.")])
+    asked = _fake_rewrite(monkeypatch, answer)
     run = _read_run(tmp_path, UNCLEAR)
     result = Pipeline(Settings()).rewrite_points(run)
-    assert prompts == ["Un roi"] and result["refused"] is None
+    assert asked == [(True, "")] and result["refused"] is None
     assert [s["index"] for s in result["scenes"]] == [3] and result["scenes"][0]["after"].startswith("Elle s'appelle")
     assert (run / rs.SCRIPT).read_text(encoding="utf-8") == json.dumps(_generated()), "nothing is applied"
 
-    rewritten["scenes"] = rewritten["scenes"][:2]
-    refused = Pipeline(Settings()).rewrite_points(run)
-    assert refused["refused"] and refused["scenes"] == []
+
+def test_instructions_need_no_reading_and_can_leave_the_points_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _fake_rewrite(monkeypatch, RewriteAnswer(scenes=[_proposed(2, "Une phrase neuve.")]))
+    run = _read_run(tmp_path, UNCLEAR)
+    Pipeline(Settings()).rewrite_points(run, "scène 3 plus vive", include_points=False)
+    (run / rs.REVIEW).unlink()
+    result = Pipeline(Settings()).rewrite_points(run, "scène 3 plus vive")
+    assert asked == [(False, "scène 3 plus vive")] * 2 and result["instructions"] == "scène 3 plus vive"
+    with pytest.raises(ValueError, match="1000"):
+        Pipeline(Settings()).rewrite_points(run, "a" * 1001)
+
+
+def test_linked_scenes_are_one_group_and_go_stale_with_their_neighbours() -> None:
+    raw = _generated()
+    answer = RewriteAnswer(scenes=[_proposed(2, "Un.", [3, 42]), _proposed(3, "Deux."), _proposed(6, "Trois.", [99])])
+    proposal = build_proposal(raw, answer, "", hook_locked=False, hook_flagged=False)
+    group = proposal.group_of(3)
+    assert [s.index for s in group] == [2, 3] and [s.index for s in proposal.group_of(6)] == [6]
+    applied = apply_rewrite(raw, group)
+    assert [applied["scenes"][i]["text"] for i in (2, 3)] == ["Un.", "Deux."]
+    assert applied["scenes"][6] == raw["scenes"][6]
+    assert not proposal.outdated(applied, proposal.group_of(6))
+    raw["scenes"][4]["text"] = "Changée à la main."
+    assert proposal.outdated(raw, group) and not proposal.outdated(raw, proposal.group_of(6))
+
+
+def test_a_chosen_hook_is_only_rewritten_when_asked() -> None:
+    answer = RewriteAnswer(scenes=[_proposed(0, "Autre accroche."), _proposed(2, "Un.")])
+    for instructions, expected in (("plus de tension", [2]), ("accroche plus courte", [0, 2])):
+        proposal = build_proposal(_generated(), answer, instructions, hook_locked=True, hook_flagged=False)
+        assert [s.index for s in proposal.scenes] == expected
+
+
+def test_the_word_the_action_falls_on_stays_in_the_text() -> None:
+    raw = _generated()
+    raw["scenes"][1]["staging"] = {"trigger": "disparu"}
+    proposal = build_proposal(
+        raw, RewriteAnswer(scenes=[_proposed(1, "Le roi abdique.", trigger="absent")]), "x", False, False
+    )
+    assert apply_rewrite(raw, proposal.scenes)["scenes"][1]["staging"]["trigger"] == "abdique"
+
+
+def test_an_old_proposal_still_loads(tmp_path: Path) -> None:
+    path = tmp_path / "rewrite.json"
+    path.write_text(json.dumps({"scenes": [{"index": 0, "before": "a", "after": "b"}]}), encoding="utf-8")
+    loaded = Rewrite.load(path)
+    assert loaded is not None and loaded.instructions == "" and loaded.scenes[0].depends_on == []
+
+
+def test_the_prompt_carries_the_instruction_and_the_whole_script() -> None:
+    llm = WritingLLM([RewriteAnswer(scenes=[])], [])
+    generator = ScriptGenerator(Settings(), llm=llm)
+    script = Script.model_validate(_generated())
+    prompts: list[str] = []
+    llm.parse = lambda system, prompt, model, **kwargs: prompts.append(prompt) or RewriteAnswer(scenes=[])  # type: ignore[method-assign]
+    generator.rewrite_points(script, None, "Un roi", instructions="scène 3 plus vive")
+    assert "scène 3 plus vive" in prompts[0] and "Il signale ces points" not in prompts[0]
+    assert all(json.dumps(s.text, ensure_ascii=False)[1:-1] in prompts[0] for s in script.scenes)
 
 
 def test_no_rewrite_without_a_finding(tmp_path: Path) -> None:
@@ -541,3 +616,34 @@ def test_a_progress_event_without_phase_has_no_phase_key() -> None:
         events.progress("voice", "Prise en cours")
         events.progress("script", "Écriture", phase="writing")
     assert "phase" not in seen[0] and seen[1]["phase"] == "writing"
+
+
+def test_the_api_asks_before_rewriting_and_accepts_a_group_at_once(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    client, _context, workdir = app
+    run = _read_run(workdir / "output", UNCLEAR)
+    (run / rs.REVIEW).unlink()
+    url = f"/api/runs/{run.name}/script/rewrite"
+    assert client.post(url, json={}).status_code == 422
+    assert client.post(url, json={"instructions": "a" * 1001}).status_code == 422
+    assert client.post(url, json={"instructions": "plus vif"}).status_code == 409
+
+    proposal = build_proposal(
+        _generated(),
+        RewriteAnswer(scenes=[_proposed(2, "Un.", [3]), _proposed(3, "Deux.")]),
+        "plus vif",
+        hook_locked=False,
+        hook_flagged=False,
+    )
+    (run / "rewrite.json").write_text(proposal.model_dump_json(), encoding="utf-8")
+    changed = _generated()
+    changed["scenes"][4]["text"] = "Changée à la main."
+    (run / rs.SCRIPT).write_text(json.dumps(changed), encoding="utf-8")
+    assert client.post(f"{url}/accept", json={"scene": 3}).status_code == 409
+    assert json.loads((run / rs.SCRIPT).read_text(encoding="utf-8")) == changed, "nothing is written"
+
+    (run / rs.SCRIPT).write_text(json.dumps(_generated()), encoding="utf-8")
+    assert client.post(f"{url}/accept", json={"scene": 3}).status_code == 200
+    saved = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))["scenes"]
+    assert [saved[2]["text"], saved[3]["text"]] == ["Un.", "Deux."]
