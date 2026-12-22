@@ -61,3 +61,16 @@ def test_the_stored_default_follows_once(tmp_path: Path, monkeypatch: pytest.Mon
     store.settings_path().write_text(json.dumps({"captions": {"font": "Montserrat"}}), encoding="utf-8")
     store.migrate_settings()
     assert store.stored_settings_data()["captions"]["font"] == "Montserrat"  # chosen again: kept
+
+
+def test_the_stored_reading_threshold_follows_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIDEO_GEN_APP_SUPPORT", str(tmp_path))
+    # The font was already moved by the previous version: the threshold still follows.
+    store.save_config(store.AppConfig(caption_font_migrated=True))
+    stored = json.dumps({"captions": {"font": "Montserrat", "max_cps": 20.0}})
+    store.settings_path().write_text(stored, encoding="utf-8")
+    store.migrate_settings()
+    assert store.stored_settings_data()["captions"] == {"font": "Montserrat", "max_cps": 30.0}
+    store.settings_path().write_text(stored, encoding="utf-8")
+    store.migrate_settings()
+    assert store.stored_settings_data()["captions"]["max_cps"] == 20  # chosen again: kept

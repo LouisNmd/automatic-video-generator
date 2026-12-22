@@ -63,6 +63,8 @@ class AppConfig(BaseModel):
     workdir: str | None = None
     #: The stored caption font followed the default change to Titan One (#322), once.
     caption_font_migrated: bool = False
+    #: The reading speed threshold stored by an older version was moved to the new default once (#298).
+    reading_limit_migrated: bool = False
     #: Balances typed from the consoles, by service (``claude``, ``gemini``).
     balances: dict[str, EnteredBalance] = Field(default_factory=dict)
 
@@ -91,22 +93,30 @@ def load_settings_for_app() -> Settings:
 
 
 def migrate_settings() -> None:
-    """Follow Louis's choice of caption font (#322): ``settings.json`` holds every value, the old default too.
+    """Follow defaults Louis chose to change: ``settings.json`` holds every value, the old defaults too.
 
-    Done once, so that choosing Montserrat again afterwards is kept.
+    Caption font (#322) and reading speed threshold (#298). Each is moved once, so that choosing the old
+    value again afterwards is kept.
     """
     config = load_config()
-    if config.caption_font_migrated:
+    if config.caption_font_migrated and config.reading_limit_migrated:
         return
     try:
         data = stored_settings_data()
     except (OSError, ValueError):
         return  # unreadable settings are reported by their readers; tried again at the next start
     captions = data.get("captions")
-    if isinstance(captions, dict) and captions.get("font") == "Montserrat":
-        captions["font"] = "Titan One"
-        write_json_atomic(settings_path(), data)
-    config.caption_font_migrated = True
+    if isinstance(captions, dict):
+        changed = False
+        if not config.caption_font_migrated and captions.get("font") == "Montserrat":
+            captions["font"] = "Titan One"
+            changed = True
+        if not config.reading_limit_migrated and captions.get("max_cps") == 20:
+            captions["max_cps"] = 30.0
+            changed = True
+        if changed:
+            write_json_atomic(settings_path(), data)
+    config.caption_font_migrated = config.reading_limit_migrated = True
     save_config(config)
 
 

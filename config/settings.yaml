@@ -123,9 +123,10 @@ captions:
   words_per_group: 2
   max_chars_per_group: 16
   # Au-dessus de ce nombre de caractères par seconde, un groupe de mots est signalé (avertissement, jamais bloquant).
-  # Source : la compréhension baisse de 12 à 20 puis 28 car./s et les lecteurs sautent des mots (Liao et al. 2021,
-  # Szarkowska et al. 2024) ; beaucoup regardent sans le son. 20 est la valeur usuelle du sous-titrage.
-  max_cps: 20
+  # Mesuré sur deux vraies vidéos (#298) : à 20, l'alerte tombait sur presque toutes les scènes ; à 30, elle ne
+  # désigne que les éclairs les plus courts. Avec l'image, Szarkowska et al. 2024 n'observent pas de baisse de
+  # compréhension entre 12, 20 et 28 car./s, mais plus de mots sautés (étude sur des sous-titres classiques).
+  max_cps: 30
   warn_reading: true            # false : plus aucune alerte de vitesse de lecture (la vidéo ne change pas)
   digits: true                  # « mille neuf cent quarante-cinq » s'affiche 1945 ; la voix et script.json ne changent pas
   emphasis_color: "&H2D5AFF&"   # mot clé de la scène (script.json > emphasis), avant d'être dit : orange vif
