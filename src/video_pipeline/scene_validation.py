@@ -75,6 +75,7 @@ class _Facts(BaseModel):
     image_redo: set[int] = set()
     clip_redo: set[int] = set()
     flash: set[int] = set()
+    transitions: set[int] = set()
     #: Cuts between two beats. The removed automatic whoosh (#285) was in the montage fingerprint: its value is kept
     #: there, so that a scene validated before stays validated.
     beat_cuts: set[int] = set()
@@ -156,6 +157,7 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
     facts.image_redo, facts.clip_redo = _cache_redo(run_dir, settings, raw, index)
     options = AssemblyOptions.load(run_dir)
     facts.flash = set(options.flash_scenes)
+    facts.transitions = set(options.transition_scenes or [])
     beats = [s.get("beat") if isinstance(s, dict) else None for s in scenes]
     facts.beat_cuts = {i for i in range(1, count) if not beats[i - 1] or not beats[i] or beats[i - 1] != beats[i]}
     facts.sounds = {scene: entry.sha256 for scene, (_path, entry) in used(run_dir).items()}
@@ -187,7 +189,9 @@ def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | 
         parts: list[object] = [image, clip if animated and clip else None, i in facts.flash, i in facts.beat_cuts]
         # Added only for a scene that has a sound, so that a validated scene without one stays validated.
         sound = [facts.sounds[i]] if i in facts.sounds else []
-        montage_fp = _digest("montage", *parts, frames, *sound)
+        # Added only for a scene that has a slide, which also shows the image before (#306).
+        slide = ["slide", facts.images.get(i - 1)] if i in facts.transitions else []
+        montage_fp = _digest("montage", *parts, frames, *sound, *slide)
     return {"image": image_fp, "animation": animation_fp, "montage": montage_fp}
 
 

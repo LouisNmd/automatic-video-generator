@@ -289,7 +289,8 @@ _LEGACY_SOUND_FILES = [["whoosh/synth_01.wav", 45060], ["impact/synth_01.wav", 3
 
 def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
     """Choices left out of the fingerprint while they are automatic: a validated Montage must stay validated."""
-    return None if options.camera_moves else {"camera_moves"}
+    empty = {"camera_moves": options.camera_moves, "transition_scenes": options.transition_scenes}
+    return {name for name, value in empty.items() if not value} or None
 
 
 def edit_fingerprint(run_dir: Path, settings: Settings) -> str:
@@ -313,12 +314,15 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         {**options.model_dump(exclude=_automatic_choices(options)), **_LEGACY_SOUND_CHOICES, "title": legacy_title},
         # The music folder is left out: only the file it gives (music_file) changes the edit.
         # The background sounds (#276) count only when one is used, below: their settings alone change nothing.
-        settings.assembler.model_dump(exclude={"music_folder", "from_segments", "ambience"}) | _LEGACY_SOUND_SETTINGS,
+        settings.assembler.model_dump(exclude={"music_folder", "from_segments", "ambience", "transition_frames"})
+        | _LEGACY_SOUND_SETTINGS,
         # ``lines`` is left out at its default, so that the videos assembled before it stay validated (#315).
         settings.captions.model_dump(exclude={"warn_reading"} | ({"lines"} if settings.captions.lines == 1 else set())),
         _LEGACY_SOUND_FILES,
         music_file,
     ]
+    if options.transition_scenes:
+        parts.append(["transition", settings.assembler.transition_frames])
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
     take = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)

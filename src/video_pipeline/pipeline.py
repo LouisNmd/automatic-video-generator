@@ -313,6 +313,11 @@ class Pipeline:
 
         output = run_dir / rs.FINAL
         options = AssemblyOptions.load(run_dir)
+        if options.transition_scenes and not self.settings.assembler.from_segments:
+            raise ValueError(
+                "Les transitions entre scènes demandent le montage par scènes : remettez "
+                "`assembler.from_segments: true`, ou retirez les transitions au Montage."
+            )
         music = resolve_music(self.settings, options.music)
         if music.warning:
             logger.warning(f"Musique : {music.warning}")

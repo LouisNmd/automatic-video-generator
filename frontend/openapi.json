@@ -186,6 +186,20 @@
               }
             ],
             "title": "Music"
+          },
+          "transition_scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transition Scenes"
           }
         },
         "title": "AssemblyChoice",
@@ -244,6 +258,22 @@
             "default": 0,
             "title": "Scenes",
             "type": "integer"
+          },
+          "transition_scenes": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Transition Scenes",
+            "type": "array"
+          },
+          "transition_suggestions": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Transition Suggestions",
+            "type": "array"
           },
           "turn_scene": {
             "anyOf": [

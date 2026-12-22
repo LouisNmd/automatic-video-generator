@@ -191,6 +191,7 @@ LABELS: dict[str, tuple[str, str]] = {
     ),
     "captions.emphasis_color": ("Couleur du mot clé", "Format ASS (&HBBGGRR&). Orange-rouge par défaut."),
     "captions.emphasis_scale": ("Grossissement du mot clé (%)", ""),
+    "assembler.transition_frames": ("Durée d'une transition (images)", "Glissé choisi au Montage."),
     "assembler.ken_burns_moves": ("Mouvements des images fixes", "Suite répétée : in, out, left, right."),
     "assembler.punch_in.enabled": ("Cadrage plus serré à chaque coupe", "Punch-in sur chaque scène sauf la première."),
     "assembler.max_zoom_step": (

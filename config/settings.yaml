@@ -157,6 +157,7 @@ assembler:
   resolution: "1080x1920"
   # Montage nerveux (ticket #82). Aucun effet ne décale une image par rapport à la voix :
   # la durée totale et l'instant de chaque coupe sont les mêmes avec ou sans effets.
+  transition_frames: 6       # glissé entre deux scènes, quand le Montage en demande un
   ken_burns_moves: [in, out, left, right]   # mouvements de caméra, un par scène à tour de rôle
   # Règle : dans une scène, le zoom va toujours dans le même sens et ne varie jamais de plus de
   # max_zoom_step entre deux images (les anciennes clés punch_in.frames, impact.* et sfx.* sont ignorées).
