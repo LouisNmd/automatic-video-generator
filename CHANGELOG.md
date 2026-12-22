@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Champs de formulaire refaits dans toute l'application : texte à 14 px, bordures visibles en clair et en sombre, aide sous le titre, et blocs de texte qui s'agrandissent jusqu'à 12 lignes (#363).
+
 - Réécriture du script avec vos propres consignes : un champ à l'étape Script, avec ou sans les points signalés par la relecture. Les raccords avec les scènes voisines sont vérifiés, et les scènes liées s'acceptent ensemble (#360).
 
 - Le prompt d'écriture demande une plume de conteur, plus percutante et un peu littéraire : plus de fiche d'identité, des phrases qui s'enchaînent, au plus une étiquette (« Problème : ») par vidéo (#359).

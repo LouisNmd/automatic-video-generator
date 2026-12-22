@@ -33,6 +33,12 @@ describe.each([
   test.each(["--ok", "--warn", "--err", "--accent", "--muted", "--text"])("%s lisible sur le fond des cartes", (name) => {
     expect(ratio(theme[name], theme["--panel"])).toBeGreaterThanOrEqual(4.5);
   });
+  test.each(["--panel", "--field"])("la bordure des champs se voit sur %s", (name) => {
+    expect(ratio(theme["--field-line"], theme[name])).toBeGreaterThanOrEqual(3);
+  });
+  test.each(["--text", "--muted"])("%s lisible dans un champ (saisie et texte indicatif)", (name) => {
+    expect(ratio(theme[name], theme["--field"])).toBeGreaterThanOrEqual(4.5);
+  });
   test.each(["--accent", "--err"])("le texte posé sur %s est lisible", (name) => {
     expect(ratio(theme["--on-color"], theme[name])).toBeGreaterThanOrEqual(4.5);
   });

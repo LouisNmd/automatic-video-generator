@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
 import { useUnsaved } from "./drafts";
 import { formatUsd, sceneNumber } from "../format";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
 export function useLiveCheck(run: string, patch: ScriptPatch | null) {
@@ -207,26 +209,21 @@ export function TextsEditor({
   return (
     <div className="editor texts">
       <h4>Publication</h4>
-      <label>
-        Titre
+      <Field label="Titre">
         <input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label>
-        Description
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
-      </label>
-      <label>
-        Hashtags (séparés par des espaces)
+      </Field>
+      <Field label="Description">
+        <TextArea value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Field>
+      <Field label="Hashtags" hint="Séparés par des espaces">
         <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} />
-      </label>
+      </Field>
 
       <h4>Ambiance</h4>
-      <label>
-        Époque et lieu (en anglais)
+      <Field label="Époque et lieu" hint="En anglais">
         <input value={setting} onChange={(e) => setSetting(e.target.value)} />
-      </label>
-      <label>
-        Palette
+      </Field>
+      <Field label="Palette">
         <select value={palette} onChange={(e) => setPalette(e.target.value)}>
           {Object.entries(PALETTE_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
@@ -234,10 +231,9 @@ export function TextsEditor({
             </option>
           ))}
         </select>
-      </label>
+      </Field>
 
-      <label>
-        Émotion visée
+      <Field label="Émotion visée">
         <select value={emotion} onChange={(e) => setEmotion(e.target.value)}>
           <option value="">Aucune (ancien script)</option>
           {Object.entries(EMOTION_LABELS).map(([k, label]) => (
@@ -246,7 +242,7 @@ export function TextsEditor({
             </option>
           ))}
         </select>
-      </label>
+      </Field>
 
       <h4>Scènes</h4>
       {value.scenes.map((scene, i) => {
@@ -256,14 +252,12 @@ export function TextsEditor({
             <legend>
               Scène {sceneNumber(scene.index)} · {spokenWords(draft.text).length} mots
             </legend>
-            <label>
-              Texte lu
-              <textarea value={draft.text} onChange={(e) => change(i, { text: e.target.value })} rows={2} />
-            </label>
-            <label>
-              Mot clé (facultatif, 3 mots au plus, tel qu'écrit dans le texte)
+            <Field label="Texte lu">
+              <TextArea value={draft.text} onChange={(e) => change(i, { text: e.target.value })} />
+            </Field>
+            <Field label="Mot clé (facultatif)" hint="3 mots au plus, tel qu'écrit dans le texte">
               <input value={draft.emphasis} onChange={(e) => change(i, { emphasis: e.target.value })} />
-            </label>
+            </Field>
             <p className="small">
               <button className="small" disabled={disabled} onClick={() => restoreText(i)}>
                 Revenir au texte d'origine
@@ -310,10 +304,9 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
   useUnsaved(`look:${value.id}`, look !== (value.look ?? ""), save, onCancel);
   return (
     <div className="editor">
-      <label>
-        Apparence (en anglais)
-        <textarea value={look} onChange={(e) => setLook(e.target.value)} rows={3} />
-      </label>
+      <Field label="Apparence" hint="En anglais">
+        <TextArea value={look} onChange={(e) => setLook(e.target.value)} />
+      </Field>
       <p className="small muted">Changer l'apparence redessine le personnage et tous les plans où il apparaît.</p>
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">

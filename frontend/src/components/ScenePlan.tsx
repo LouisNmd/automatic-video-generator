@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type CastView, type ScenePrompt, type SceneView } from "../api/client";
 import { CopyButton } from "./PublishKit";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 /** The framings a shot may have (the labels of the assembly moves are not among them). */
 const SHOT_CAMERAS: Record<string, string> = {
@@ -58,10 +60,8 @@ export function ImagePlan({
         </p>
         <p className="small muted prompt-text">{sent?.common ?? "–"}</p>
       </section>
-      <label className="small">
-        Description de cette image
-        <textarea
-          rows={3}
+      <Field label="Description de cette image">
+        <TextArea
           aria-label={`Description de l'image de la scène ${number}`}
           value={draft ?? frame}
           disabled={busy}
@@ -72,7 +72,7 @@ export function ImagePlan({
             else void onSave({ shot: { frame: draft } }).then(() => setDraft(null));
           }}
         />
-      </label>
+      </Field>
       <p className="small">
         <label>
           Cadrage et caméra{" "}
@@ -179,16 +179,14 @@ export function MotionPlan({
 
   return (
     <div className="image-plan">
-      <label className="small">
-        Ce qui se passe pendant la scène, de l'image de départ à la pose finale (en anglais)
-        <textarea
-          rows={3}
+      <Field label="Ce qui se passe pendant la scène, de l'image de départ à la pose finale" hint="En anglais">
+        <TextArea
           aria-label={`Animation de la scène ${number}`}
           value={draft}
           disabled={busy}
           onChange={(e) => setDraft(e.target.value)}
         />
-      </label>
+      </Field>
       {draft !== saved ? (
         <p className="small">
           <button type="button" className="small primary" disabled={busy} onClick={() => void onSave({ shot: { motion: draft } })}>
