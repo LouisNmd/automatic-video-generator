@@ -1620,6 +1620,11 @@
             "title": "Preview Made",
             "type": "boolean"
           },
+          "preview_stale": {
+            "default": false,
+            "title": "Preview Stale",
+            "type": "boolean"
+          },
           "reason": {
             "anyOf": [
               {
@@ -5778,6 +5783,11 @@
                 "type": "null"
               }
             ]
+          },
+          "preview_stale": {
+            "default": false,
+            "title": "Preview Stale",
+            "type": "boolean"
           },
           "prompt": {
             "anyOf": [

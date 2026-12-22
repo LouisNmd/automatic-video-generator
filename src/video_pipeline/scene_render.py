@@ -35,7 +35,10 @@ from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
 from .config import Settings
 from .effects import AssemblyOptions, Effects, build_effects
+from .layers.generator import INDEX as LAYERS_INDEX
+from .layers.generator import LAYERS_DIR, LayerGenerator
 from .motion_writer import write_json_atomic
+from .scene2d_choices import CHOICES
 from .timeline import Timeline
 from .tools import ffmpeg
 from .utils import probe_duration
@@ -402,6 +405,33 @@ def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str 
         f"{'les' if plural else 'la'} montrera en image fixe. Dessinez les calques dans le bloc Moteur 2D, "
         "ou choisissez « Image fixe »."
     )
+
+
+def preview_stale(run_dir: Path, index: int) -> bool:
+    """Whether the preview of a scene is older than something it shows or plays (#288). By file dates only.
+
+    No preview, nothing stale. ``segments/index.json`` is not looked at: the render writes it.
+    """
+    preview = run_dir / SEGMENTS_DIR / f"preview_{index:02d}.mp4"
+    if not preview.is_file():
+        return False
+    visuals = run_dir / rs.VISUALS_DIR
+    sources = [
+        scene_image(visuals, index),
+        clip_file(run_dir / rs.CLIPS_DIR, index),
+        run_dir / rs.VOICE,
+        run_dir / rs.TIMELINE,
+        run_dir / rs.ASSEMBLY,
+        run_dir / rs.AMBIENCE,
+        visuals / LAYERS_DIR / CHOICES,
+    ]
+    layers = LayerGenerator.load_index(visuals)
+    mine = layers.scenes.get(str(index))
+    if mine is not None:
+        sources.append(visuals / LAYERS_DIR / LAYERS_INDEX)
+        sources += [visuals / LAYERS_DIR / layers.layers[i].file for i in mine.layers if i in layers.layers]
+    made = preview.stat().st_mtime_ns
+    return any(path is not None and path.is_file() and path.stat().st_mtime_ns > made for path in sources)
 
 
 def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:

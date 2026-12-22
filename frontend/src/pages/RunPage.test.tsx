@@ -38,7 +38,7 @@ const detail: RunDetail = {
       image: { path: "visuals/scene_00.png", version: "b" },
       image_kind: "manual",
       selected: true,
-      animation_shown: true,
+      animation_shown: true, preview_stale: false,
       prompt: "a prompt",
       image_prompt_default: "Generated image prompt.",
       motion_prompt_default: "Generated motion prompt.",

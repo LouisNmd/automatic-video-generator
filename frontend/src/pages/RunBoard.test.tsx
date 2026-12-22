@@ -573,3 +573,31 @@ describe("Aperçu du rythme (#236)", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("Aperçu animé d'une scène (#288)", () => {
+  const withPreview = (stale: boolean) =>
+    makeDetail([
+      scene(
+        0,
+        { image: part("validated"), animation: part("skipped"), montage: part("ready") },
+        { image: { path: "visuals/scene_00.png", version: "2" }, preview: { path: "segments/preview_00.mp4", version: "1" }, preview_stale: stale },
+      ),
+    ]);
+
+  it("shows the video while it is up to date", async () => {
+    current = withPreview(false);
+    fake();
+    show();
+    expect(await screen.findByLabelText("Aperçu animé de la scène 1")).toBeTruthy();
+    expect(screen.queryByText(/date d'avant la dernière modification/)).toBeNull();
+  });
+
+  it("shows the image and says why when the preview is older than the scene", async () => {
+    current = withPreview(true);
+    fake();
+    show();
+    expect(await screen.findByText(/date d'avant la dernière modification/)).toBeTruthy();
+    expect(screen.queryByLabelText("Aperçu animé de la scène 1")).toBeNull();
+    expect(screen.getByRole("img", { name: "Image clé de la scène 1" })).toBeTruthy();
+  });
+});
