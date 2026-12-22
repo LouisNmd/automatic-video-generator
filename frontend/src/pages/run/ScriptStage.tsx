@@ -1,4 +1,5 @@
 import { TextsEditor } from "../../components/Editors";
+import { ProofreadingPanel } from "../../components/ProofreadingPanel";
 import { ScriptReader } from "../../components/ScriptReader";
 import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
@@ -48,12 +49,21 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           }}
         />
       ) : (
+        <>
         <ScriptReader
           detail={detail}
           busy={r.busy}
           onEdit={() => r.setEditingTexts(true)}
           onRewriteDuration={(range) => void r.rewriteForDuration(range)}
         />
+        <ProofreadingPanel
+          detail={detail}
+          busy={r.busy}
+          onRead={() => void r.proofreadScript()}
+          beforeSave={r.guardEdit("script")}
+          onSaved={r.onSaved}
+        />
+        </>
       )}
     </section>
   );

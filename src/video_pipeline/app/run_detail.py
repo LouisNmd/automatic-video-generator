@@ -23,12 +23,14 @@ from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
+from ..proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
 from ..publishing.base import normalize_hashtags
 from ..quality import SOURCES_URL, QualityWarning, collect
 from ..run_lock import is_locked
 from ..scene_render import preview_stale
 from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
 from ..script_models import Script
+from ..silent_edits import silent_equivalent
 from ..timeline import Timeline
 from ..validation import StageState, stage_states
 from ..visuals import CAST_DIR, CREDITS, history, load_script, scene_image
@@ -251,6 +253,22 @@ class QualityWarningView(BaseModel):
     url: str = SOURCES_URL
 
 
+class FixView(BaseModel):
+    scene: int
+    before: str
+    after: str
+    kind: str
+    reason: str
+    #: It cannot be heard: the voice can be kept (#302).
+    silent: bool
+
+
+class ProofreadingView(BaseModel):
+    fixes: list[FixView] = Field(default_factory=list)
+    #: The texts changed since the reading.
+    outdated: bool = False
+
+
 class RunDetail(BaseModel):
     id: str
     topic: str = ""
@@ -293,6 +311,7 @@ class RunDetail(BaseModel):
     essentials: list[EssentialView] = Field(default_factory=list)
     #: The last reading of the script as a viewer; None before any reading (older runs, reading switched off).
     review: ReviewView | None = None
+    proofreading: ProofreadingView | None = None
     #: The warnings of every existing check, by stage (#120). Never blocking: the person decides.
     quality: list[QualityWarningView] = Field(default_factory=list)
     #: "elevenlabs" or "edge-tts" (fallback): the engine really used.
@@ -406,6 +425,20 @@ def _fit_view(raw: object) -> FitView | None:
     )
 
 
+def _proofreading_view(run_dir: Path, script: dict[str, Any]) -> ProofreadingView | None:
+    """``proofreading.json``: only the proposals that still apply to the texts as they are."""
+    record = ProofreadingRecord.load(run_dir / PROOFREADING)
+    if record is None:
+        return None
+    fixes = []
+    for fix in record.fixes:
+        if refusal(script, fix) is None:
+            text = str(script["scenes"][fix.scene].get("text", ""))
+            silent = silent_equivalent(text, text.replace(fix.before, fix.after, 1))
+            fixes.append(FixView(**fix.model_dump(), silent=silent))
+    return ProofreadingView(fixes=fixes, outdated=record.texts_hash != texts_hash(script))
+
+
 def _review_view(run_dir: Path, script: dict[str, Any]) -> ReviewView | None:
     """``review.json`` as the page shows it; never raises (the page must open whatever the files look like)."""
     from ..script_review import KIND_LABELS, ReviewRecord, texts_hash
@@ -484,6 +517,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     ]
     if script:
         detail.review = _review_view(run_dir, script)
+        detail.proofreading = _proofreading_view(run_dir, script)
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
     detail.hashtags = normalize_hashtags([str(tag) for tag in script.get("hashtags") or []])

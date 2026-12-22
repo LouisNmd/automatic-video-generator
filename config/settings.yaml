@@ -209,3 +209,7 @@ pricing:
   gemini_text_output_per_million: 3.0   # sortie texte et réflexion
   usd_to_eur: 0.925            # saisi à la main (≈ 1,08 $ pour 1 € début décembre 2026)
   monthly_budget_eur: 50.0
+
+# Relecture orthographique (bouton « Relire l'orthographe », ~0,001 $)
+proofreading:
+  model: claude-haiku-5-5

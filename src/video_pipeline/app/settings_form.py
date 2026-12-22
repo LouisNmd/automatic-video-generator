@@ -26,6 +26,7 @@ SECTIONS: dict[str, tuple[str, str]] = {
         "Relecture du script",
         "Un second lecteur découvre l'histoire comme un spectateur et signale ce qui reste flou.",
     ),
+    "proofreading": ("Orthographe", "La relecture proposée par le bouton « Relire l'orthographe »."),
     "hook": (
         "Accroche",
         "Un moteur propose, filtre et classe des accroches (jamais de modification du script à sa place).",
@@ -68,6 +69,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "La réflexion du modèle compte dans cette limite (128000 au plus). Seuls les tokens produits sont facturés : "
         "64000 coûte au pire environ 0,64 $ par essai.",
     ),
+    "proofreading.model": ("Modèle d'orthographe", "Un petit modèle suffit (~0,001 $ par relecture)."),
     "review.enabled": ("Relire le script", "Un appel de plus (~0,02 $) après l'écriture."),
     "review.model": ("Modèle de relecture", "Un modèle plus faible que celui du script rate les problèmes de clarté."),
     "review.auto_rewrite": (
