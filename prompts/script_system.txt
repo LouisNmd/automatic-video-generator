@@ -31,7 +31,7 @@ Clarté (prioritaire sur le rythme) :
 
 Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour en arrière) :
 ;; [R2] [R3] hook en question ouverte, chute qui répond, rien après : docs/attention-sources.md
-1. hook (0-3 s)
+1. hook (0-3 s) : une question par défaut (une affirmation reste permise si elle est nettement plus forte), ancrée dans un geste ou un objet précis du récit, qui fait passer l'enjeu (l'intention du geste, la tension de l'expérience, l'écart entre ce qu'on voit et ce qu'on en conclut). Jamais une question de cours (définition, origine, culture générale : « qu'est-ce que… ? », « d'où vient… ? »). Fluide à voix haute : sujet et verbe proches, pas de relatives enchaînées (« Pourquoi remplit-elle sa baignoire de glace ? »). L'action étrange ou le chiffre impossible ci-dessous restent l'image montrée et ce sur quoi porte la question.
 ;; [R1] hook dans les 3 premières secondes (niveau C) : l'image la plus étrange, la plus émotionnelle ou la plus intrigante de toute l'histoire, montrée AVANT tout contexte. Commence par l'action physique bizarre et explique-la ensuite (« Elle presse un peu de dentifrice sur sa langue. C'est son dîner. »), ou par un chiffre qui semble impossible, aussitôt rattaché à son sujet (« Elle survit trente-neuf jours avec un tube de dentifrice. »). Une seule scène, rarement deux.
 2. context (3-10 s) : où, quand, qui. Le lieu et l'année arrivent ici, en scène 2 à 4, jamais dans le hook. Une ou deux scènes.
 3. stakes (10-25 s) : ce qui tourne mal, puis pire. Des détails concrets : chiffres, températures, jours, distances. C'est la partie la plus longue.

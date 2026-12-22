@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Accroche : surtout des questions, ancrées dans le script (passage à l'appui sur la carte) ; les questions de cours, les phrases lourdes et les détails absents du script sont refusés (#370).
+
 - Script : un nouveau script passe par une passe de style (phrases reliées, plus conté), sans toucher aux faits ; réglages « Style d'écriture » et « Passe de style » ; les règles d'écriture qui demandaient des phrases courtes sont remplacées (#369).
 
 - L'application a son icône (Dock, Finder, menu de gauche, onglet du navigateur) : une pile de vidéos verticales (#367).

@@ -390,6 +390,12 @@
       "AuthorCheck": {
         "description": "The author, who knows the story, checks the candidate against it.",
         "properties": {
+          "adds_detail": {
+            "default": false,
+            "description": "true si l'accroche cite un nom, un nombre, un lieu, un geste ou un objet qu'aucune scène ne dit.",
+            "title": "Adds Detail",
+            "type": "boolean"
+          },
           "answered_in_story": {
             "description": "true si le récit actuel contient la réponse à la question ouverte.",
             "title": "Answered In Story",
@@ -398,6 +404,18 @@
           "answered_with_edits": {
             "description": "true si le récit contient la réponse une fois les retouches proposées appliquées.",
             "title": "Answered With Edits",
+            "type": "boolean"
+          },
+          "closes_link": {
+            "default": false,
+            "description": "true si la phrase dit COMMENT le moyen produit le résultat : il n'y a plus rien à découvrir.",
+            "title": "Closes Link",
+            "type": "boolean"
+          },
+          "edits_add_fact": {
+            "default": false,
+            "description": "true si une retouche proposée ajoute un fait que le récit ne dit pas.",
+            "title": "Edits Add Fact",
             "type": "boolean"
           },
           "ending_matches_payoff": {
@@ -2052,6 +2070,27 @@
         "title": "EssentialView",
         "type": "object"
       },
+      "Evidence": {
+        "description": "Where the script says what the hook shows (#370).",
+        "properties": {
+          "passage": {
+            "description": "Le passage de cette scène, recopié mot pour mot.",
+            "title": "Passage",
+            "type": "string"
+          },
+          "scene": {
+            "description": "Numéro de la scène (à partir de 0) où la voix le dit.",
+            "title": "Scene",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene",
+          "passage"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
       "FactcheckFix": {
         "description": "The correction of a contested scene: its spoken text and the claims to check again.",
         "properties": {
@@ -2622,6 +2661,16 @@
             },
             "title": "Reasons",
             "type": "array"
+          },
+          "script_evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Evidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shot": {
             "$ref": "#/components/schemas/Shot"
@@ -7848,6 +7897,18 @@
             "title": "Anachronistic Country",
             "type": "boolean"
           },
+          "clumsy": {
+            "default": false,
+            "description": "true si la phrase est lourde ou peu naturelle quand on la dit à voix haute.",
+            "title": "Clumsy",
+            "type": "boolean"
+          },
+          "clumsy_word": {
+            "default": "",
+            "description": "Si clumsy : le mot ou le passage qui gêne. Sinon vide.",
+            "title": "Clumsy Word",
+            "type": "string"
+          },
           "explanations_effortless": {
             "description": "true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague.",
             "title": "Explanations Effortless",
@@ -7880,6 +7941,12 @@
             "description": "La question que tu te poses. Vide si aucune.",
             "title": "Question",
             "type": "string"
+          },
+          "school_question": {
+            "default": false,
+            "description": "true si c'est une question de cours : une définition, une origine ou une connaissance générale (« qu'est-ce que… ? », « d'où vient… ? », « à quoi sert… ? »).",
+            "title": "School Question",
+            "type": "boolean"
           },
           "unidentified_people": {
             "description": "Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).",

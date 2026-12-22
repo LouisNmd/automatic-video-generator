@@ -30,6 +30,7 @@ export const HOOK_FAMILY_LABELS: Record<string, string> = {
   effect_before_cause: "effet avant la cause",
   imminent_danger: "danger imminent",
   mysterious_object: "objet mystérieux",
+  hidden_intent: "intention cachée",
   current: "accroche d'origine",
 };
 

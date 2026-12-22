@@ -40,3 +40,7 @@ Ajouter une règle d'attention = ajouter sa ligne ici dans la même PR. Un chiff
 pas dans un prompt.
 
 Étude source : document du projet « attention-etudes-et-roadmap-qualite » (11 décembre 2026).
+
+## Accroche en question (#370)
+
+« Surtout des questions » (9 candidates sur 12, au moins 2 finalistes sur 3) est une **hypothèse** tirée de R2 et R18 et d'un choix de Louis, pas un résultat mesuré. À revoir avec les statistiques de ses vidéos. La limite de 9 mots ne change pas.

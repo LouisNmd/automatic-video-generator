@@ -2443,6 +2443,12 @@ export interface components {
          */
         AuthorCheck: {
             /**
+             * Adds Detail
+             * @description true si l'accroche cite un nom, un nombre, un lieu, un geste ou un objet qu'aucune scène ne dit.
+             * @default false
+             */
+            adds_detail: boolean;
+            /**
              * Answered In Story
              * @description true si le récit actuel contient la réponse à la question ouverte.
              */
@@ -2452,6 +2458,18 @@ export interface components {
              * @description true si le récit contient la réponse une fois les retouches proposées appliquées.
              */
             answered_with_edits: boolean;
+            /**
+             * Closes Link
+             * @description true si la phrase dit COMMENT le moyen produit le résultat : il n'y a plus rien à découvrir.
+             * @default false
+             */
+            closes_link: boolean;
+            /**
+             * Edits Add Fact
+             * @description true si une retouche proposée ajoute un fait que le récit ne dit pas.
+             * @default false
+             */
+            edits_add_fact: boolean;
             /**
              * Ending Matches Payoff
              * @description true si la fin imaginée par le spectateur est la vraie chute.
@@ -3165,6 +3183,22 @@ export interface components {
             scenes?: number[];
         };
         /**
+         * Evidence
+         * @description Where the script says what the hook shows (#370).
+         */
+        Evidence: {
+            /**
+             * Passage
+             * @description Le passage de cette scène, recopié mot pour mot.
+             */
+            passage: string;
+            /**
+             * Scene
+             * @description Numéro de la scène (à partir de 0) où la voix le dit.
+             */
+            scene: number;
+        };
+        /**
          * FactcheckFix
          * @description The correction of a contested scene: its spoken text and the claims to check again.
          */
@@ -3449,6 +3483,7 @@ export interface components {
             rank?: number | null;
             /** Reasons */
             reasons?: string[];
+            script_evidence?: components["schemas"]["Evidence"] | null;
             shot: components["schemas"]["Shot"];
             /**
              * Sound
@@ -5667,6 +5702,18 @@ export interface components {
              */
             anachronistic_country: boolean;
             /**
+             * Clumsy
+             * @description true si la phrase est lourde ou peu naturelle quand on la dit à voix haute.
+             * @default false
+             */
+            clumsy: boolean;
+            /**
+             * Clumsy Word
+             * @description Si clumsy : le mot ou le passage qui gêne. Sinon vide.
+             * @default
+             */
+            clumsy_word: string;
+            /**
              * Explanations Effortless
              * @description true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague.
              */
@@ -5696,6 +5743,12 @@ export interface components {
              * @description La question que tu te poses. Vide si aucune.
              */
             question: string;
+            /**
+             * School Question
+             * @description true si c'est une question de cours : une définition, une origine ou une connaissance générale (« qu'est-ce que… ? », « d'où vient… ? », « à quoi sert… ? »).
+             * @default false
+             */
+            school_question: boolean;
             /**
              * Unidentified People
              * @description Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).

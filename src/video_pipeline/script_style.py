@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from .numbers_fr import _Atom, _Parser, _split
+from .script_models import hook_sentence
 from .script_rewrite import Rewrite, SceneRewrite
 
 _SENTENCE_START = re.compile(r"(^|[.!?…:«]\s*)$")
@@ -33,7 +34,7 @@ def numbers_in(text: str) -> set[int]:
     return found
 
 
-def _capitalised(text: str) -> list[tuple[str, bool]]:
+def capitalised(text: str) -> list[tuple[str, bool]]:
     """The capitalised words of ``text``, each with « it opens a sentence »."""
     return [
         (match.group(), bool(_SENTENCE_START.search(text[: match.start()])))
@@ -48,7 +49,7 @@ def names_of(script: dict[str, Any]) -> set[str]:
     for scene in script.get("scenes") or []:
         texts += [str(scene.get("text", "")), *map(str, scene.get("claims") or [])]
     texts += [str(essential.get("fact", "")) for essential in script.get("essentials") or []]
-    return {word for text in texts for word, opening in _capitalised(text) if not opening}
+    return {word for text in texts for word, opening in capitalised(text) if not opening}
 
 
 def fact_problem(before: str, after: str, names: set[str]) -> str | None:
@@ -57,14 +58,18 @@ def fact_problem(before: str, after: str, names: set[str]) -> str | None:
     if old != new:
         changed = ", ".join(str(n) for n in sorted(old ^ new))
         return f"nombre changé ({changed})"
-    kept = {word for word, _ in _capitalised(after)}
-    lost = sorted({word for word, _ in _capitalised(before) if word in names} - kept)
+    kept = {word for word, _ in capitalised(after)}
+    lost = sorted({word for word, _ in capitalised(before) if word in names} - kept)
     if lost:
         return f"nom disparu ({', '.join(lost)})"
-    invented = sorted({word for word, opening in _capitalised(after) if not opening} - names)
+    invented = sorted({word for word, opening in capitalised(after) if not opening} - names)
     if invented:
         return f"nom ajouté ({', '.join(invented)})"
     return None
+
+
+def _asks(text: str) -> bool:
+    return hook_sentence(text).sentence.endswith("?")
 
 
 def guard_facts(draft: dict[str, Any], proposal: Rewrite) -> tuple[list[SceneRewrite], list[str]]:
@@ -76,6 +81,8 @@ def guard_facts(draft: dict[str, Any], proposal: Rewrite) -> tuple[list[SceneRew
     refused: dict[int, str] = {}
     for scene in proposal.scenes:
         problem = fact_problem(scene.before, scene.after, names)
+        if scene.index == 0 and not problem and _asks(scene.before) and not _asks(scene.after):
+            problem = "l'accroche n'est plus une question"
         if problem:
             refused.setdefault(scene.group, f"scène {scene.index + 1} : {problem}")
     kept = [s for s in proposal.scenes if s.group not in refused]

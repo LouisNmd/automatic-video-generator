@@ -69,6 +69,12 @@ function Card({
             <dd>{entry.sound_fr || entry.sound}</dd>
           </>
         ) : null}
+        {entry.script_evidence ? (
+          <>
+            <dt>Dans le script (scène {entry.script_evidence.scene + 1})</dt>
+            <dd>« {entry.script_evidence.passage} »</dd>
+          </>
+        ) : null}
         {entry.open_question ? (
           <>
             <dt>Question du spectateur</dt>

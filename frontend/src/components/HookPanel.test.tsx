@@ -240,3 +240,12 @@ test("the current hook keeps its mark, and what follows in scene 1 is shown only
   expect(await screen.findByText("« Qui repose ici ? »")).toBeTruthy();
   expect(screen.getByText("Suite de la scène 1 : « La réponse est gravée. »")).toBeTruthy();
 });
+
+test("a card shows the passage of the script the hook rests on", async () => {
+  const [first] = baseView.finalists;
+  const script_evidence = { scene: 1, passage: "il cache la clé" };
+  serve({ ...baseView, finalists: [{ ...first, entry: { ...first.entry, script_evidence } }] });
+  show();
+  expect(await screen.findByText("Dans le script (scène 2)")).toBeTruthy();
+  expect(screen.getByText("« il cache la clé »")).toBeTruthy();
+});
