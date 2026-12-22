@@ -145,6 +145,17 @@ const STEP = 0.01;
 const BIG_STEP = 0.05;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
+/** Where the number of a mark goes around its point: another side for each neighbour already close to it (#270). */
+const SIDES = ["right", "left", "below", "above"] as const;
+const CLOSE = 0.1;
+
+/** The words for the state of a mark: never a colour alone. */
+function markState(m: Layer["marks"][number]): string {
+  if (m.source === "click") return "placé à la main";
+  if (!m.trusted) return `peu fiable (confiance ${Math.round(m.confidence * 100)} %) : à vérifier`;
+  return "sûr";
+}
+
 /** A drawing with its marks: drag a point with the mouse, or select it and use the arrow keys. */
 export function MarkBoard({
   layer,
@@ -176,7 +187,12 @@ export function MarkBoard({
     ];
   };
   const marks = layer.marks.filter((m) => !only || m.name === only);
+  const sides = marks.map((m, i) => {
+    const near = marks.slice(0, i).filter((o) => Math.hypot(o.x - m.x, o.y - m.y) < CLOSE).length;
+    return SIDES[near % SIDES.length];
+  });
   return (
+    <div className="mark-figure">
     <div
       ref={box}
       className="mark-board"
@@ -235,13 +251,13 @@ export function MarkBoard({
           />
         );
       })}
-      {marks.map((m) => {
+      {marks.map((m, i) => {
         const [x, y] = live[m.name] ?? [m.x, m.y];
         return (
           <button
             key={m.name}
             type="button"
-            className={`mark-dot${m.trusted ? "" : " mark-doubt"}`}
+            className={`mark-dot${m.trusted ? "" : " mark-doubt"}${m.source === "click" ? " mark-hand" : ""}`}
             aria-label={`Repère ${m.label}${m.source === "click" ? " (à la main)" : ""}`}
             data-x={x}
             data-y={y}
@@ -250,10 +266,6 @@ export function MarkBoard({
               left: `${x * 100}%`,
               top: `${y * 100}%`,
               transform: "translate(-50%, -50%)",
-              width: "1rem",
-              height: "1rem",
-              padding: 0,
-              borderRadius: "50%",
             }}
             onPointerDown={(e) => {
               e.stopPropagation();
@@ -276,9 +288,23 @@ export function MarkBoard({
               setLive((l) => ({ ...l, [m.name]: [nx, ny] }));
               onMove(m.name, nx, ny);
             }}
-          />
+          >
+            <span aria-hidden="true" className={`mark-number mark-${sides[i]}`}>
+              {i + 1}
+            </span>
+          </button>
         );
       })}
+    </div>
+      {marks.length ? (
+        <ol className="mark-legend small" aria-label={`Légende des repères de ${layer.id}`}>
+          {marks.map((m) => (
+            <li key={m.name}>
+              {m.label} : <span className="muted">{markState(m)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
     </div>
   );
 }

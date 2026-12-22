@@ -858,3 +858,34 @@ test("an object scene left as a still image offers every plan, and picking one o
     ).toBe(true),
   );
 });
+
+test("every mark has a number and a line of legend saying its state in words (#270)", () => {
+  const mark = (name: string, label: string, extra: Record<string, unknown>) => ({
+    name,
+    label,
+    x: 0.4,
+    y: 0.4,
+    confidence: 0.9,
+    source: "computed",
+    trusted: true,
+    ...extra,
+  });
+  const l = layer("face:a", {
+    marks: [
+      mark("ground", "le sol", {}),
+      mark("neck", "le cou", { x: 0.42, confidence: 0.4, trusted: false }),
+      mark("head", "la tête", { y: 0.9, source: "click" }),
+    ],
+  });
+  render(<MarkBoard layer={l as never} url={null} onMove={() => undefined} />);
+  const lines = screen.getAllByRole("listitem").map((item) => item.textContent);
+  expect(lines).toEqual([
+    "le sol : sûr",
+    "le cou : peu fiable (confiance 40 %) : à vérifier",
+    "la tête : placé à la main",
+  ]);
+  expect(screen.getByRole("button", { name: "Repère le sol" }).textContent).toBe("1");
+  // Two points close together do not put their numbers on the same side.
+  expect(screen.getByRole("button", { name: "Repère le cou" }).firstElementChild?.className).toContain("mark-left");
+  expect(screen.getByRole("button", { name: "Repère la tête (à la main)" }).className).toContain("mark-hand");
+});

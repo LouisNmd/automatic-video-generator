@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Moteur 2D : les repères ont une légende** (#270). Chaque point porte un numéro, repris sous l'image avec son nom et son état (sûr, peu fiable, placé à la main) ; la forme du point change aussi.
+
 - **Hashtags toujours en minuscules** (#308), y compris `#shorts`, sans doublon ni ponctuation. Les anciens scripts ne sont pas réécrits.
 
 - **Personnages à l'anatomie fausse** (#268) : une consigne (une tête, deux bras, deux jambes) est ajoutée aux demandes d'images de personnages et de scènes, sans redessiner les images existantes. Effet à juger sur quelques vidéos.

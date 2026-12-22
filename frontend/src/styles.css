@@ -525,3 +525,14 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .hook-rest {
   margin: -0.5rem 0 0.75rem 1.5rem;
 }
+
+/* Marks of a drawing (#270): the shape says the state too (round: computed, square: by hand, dashed: unsure). */
+.mark-dot { width: 1rem; height: 1rem; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #111; box-shadow: 0 0 0 1px #111; }
+.mark-dot.mark-hand { border-radius: 2px; }
+.mark-dot.mark-doubt { border: 2px dashed #111; background: #fff; }
+.mark-number { position: absolute; font-size: 0.75rem; font-weight: 700; line-height: 1.2; padding: 0 0.3rem; border-radius: 4px; background: #111; color: #fff; pointer-events: none; }
+.mark-right { left: 100%; top: -0.2rem; margin-left: 0.15rem; }
+.mark-left { right: 100%; top: -0.2rem; margin-right: 0.15rem; }
+.mark-below { top: 100%; left: 0; margin-top: 0.15rem; }
+.mark-above { bottom: 100%; left: 0; margin-bottom: 0.15rem; }
+.mark-legend { margin: 0.4rem 0 0; padding-left: 1.4rem; max-width: 270px; }
