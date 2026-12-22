@@ -1613,9 +1613,29 @@ export interface paths {
         put?: never;
         /**
          * Rewrite Script
-         * @description Propose a rewrite of the points of the reading (#299): paid, nothing is applied.
+         * @description Propose a rewrite (#299, #360): the points of the reading, instructions, or both. Nothing is applied.
          */
         post: operations["rewrite_script_api_runs__run__script_rewrite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/rewrite/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Rewrite
+         * @description Apply a proposed scene and those linked to it, all at once or not at all (#360).
+         */
+        post: operations["accept_rewrite_api_runs__run__script_rewrite_accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4406,10 +4426,51 @@ export interface components {
         };
         /** Rewrite */
         Rewrite: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
             /** Refused */
             refused?: string | null;
             /** Scenes */
             scenes?: components["schemas"]["SceneRewrite"][];
+            /** Texts */
+            texts?: string[];
+        };
+        /**
+         * RewriteAccept
+         * @description Accept the proposal of one scene, with the scenes it goes with.
+         */
+        RewriteAccept: {
+            /** Scene */
+            scene: number;
+            /**
+             * Silent Voice
+             * @default false
+             */
+            silent_voice: boolean;
+        };
+        /**
+         * RewriteRequest
+         * @description Ask Claude to rewrite (#299, #360). Paid, so confirmed.
+         */
+        RewriteRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Include Points
+             * @default true
+             */
+            include_points: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
         };
         /**
          * RunAction
@@ -4764,8 +4825,37 @@ export interface components {
             before: string;
             /** Claims */
             claims?: string[];
+            /** Depends On */
+            depends_on?: number[];
+            /** Emphasis */
+            emphasis?: string | null;
+            /**
+             * Group
+             * @default 0
+             */
+            group: number;
             /** Index */
             index: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Trigger
+             * @default
+             */
+            trigger: string;
+            /**
+             * Voice Note
+             * @default
+             */
+            voice_note: string;
+            /**
+             * Voice Silent
+             * @default false
+             */
+            voice_silent: boolean;
         };
         /**
          * SceneStatesResult
@@ -8537,7 +8627,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewRequest"];
+                "application/json": components["schemas"]["RewriteRequest"];
             };
         };
         responses: {
@@ -8548,6 +8638,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_rewrite_api_runs__run__script_rewrite_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSaved"];
                 };
             };
             /** @description Validation Error */

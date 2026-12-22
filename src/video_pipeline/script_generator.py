@@ -14,6 +14,7 @@ from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
 from .script_models import MAX_CAST, Script, estimated_duration, validate_script
 from .script_review import Review, ScriptReviewer
+from .script_rewrite import RewriteAnswer
 
 PROMPT_COMMENT = ";;"
 
@@ -103,31 +104,58 @@ class ScriptGenerator:
             review_path.unlink(missing_ok=True)
             logger.warning(f"Relecture impossible, script enregistré sans relecture : {e}")
 
-    def rewrite_points(self, script: Script, review: Review, topic: str, brief: str = "") -> Script | None:
-        """The rewrite of the points of a reading, asked by the person (#299). ``None`` when the call fails."""
-        return self._rewrite(script, review, self._load_system_prompt(), self._user_prompt(topic, brief))
+    def rewrite_points(
+        self, script: Script, review: Review | None, topic: str, brief: str = "", instructions: str = ""
+    ) -> RewriteAnswer | None:
+        """The rewrite asked by the person (#299, #360), one call. ``None`` when it fails.
 
-    def _rewrite(self, script: Script, review: Review, system: str, user: str) -> Script | None:
-        """One Claude call that fixes only the points found by the reader. ``None`` when it fails."""
-        points = [
-            f"- scène {issue.scene} ({issue.kind}) : {issue.explanation} Proposition : {issue.suggestion}"
-            for issue in review.issues
-        ]
-        missed = [
-            f"- information du plan non comprise : {script.essentials[i].fact}"
-            for i in review.missed_essentials
-            if i < len(script.essentials)
-        ]
+        Args:
+            review: the reading whose points are to fix; None to follow the instructions alone.
+            instructions: what the person asks in their own words.
+        """
+        asked: list[str] = []
+        if review is not None:
+            points = [
+                f"- scène d'index {issue.scene} ({issue.kind}) : {issue.explanation} Proposition : {issue.suggestion}"
+                for issue in review.issues
+            ]
+            missed = [
+                f"- information du plan non comprise : {script.essentials[i].fact}"
+                for i in review.missed_essentials
+                if i < len(script.essentials)
+            ]
+            asked.append(
+                "Un spectateur qui découvrait la vidéo sans rien savoir du sujet, en n'entendant que la voix, "
+                f"a compris ceci : {review.summary}\n\nIl signale ces points :\n"
+                + "\n".join(points + missed)
+                + "\n\nCorrige ces points, et seulement les raccords que cela impose."
+            )
+        if instructions:
+            asked.append(
+                "Consigne de la personne qui publie la vidéo :\n"
+                f"«\n{instructions}\n»\n"
+                "Dans cette consigne, les scènes sont numérotées à partir de 1 : « scène 3 » est l'index 2. "
+                "C'est une demande de style ou de contenu, pas un fait vérifié : un fait nouveau va dans `claims`, "
+                "il sera vérifié. Tes règles (exactitude, mots par scène, nombre de scènes) restent prioritaires. "
+                "Ne modifie que ce que la consigne demande, plus les raccords nécessaires."
+            )
         prompt = (
-            f"{user}\n\nVoici le script que tu as écrit :\n"
+            f"{self._user_prompt(topic, brief)}\n\nVoici le script que tu as écrit (les index partent de 0) :\n"
             f"{json.dumps(self._dump(script), ensure_ascii=False, indent=2)}\n\n"
-            "Un spectateur qui découvrait la vidéo sans rien savoir du sujet, en n'entendant que la voix, "
-            f"a compris ceci : {review.summary}\n\nIl signale ces points :\n" + "\n".join(points + missed) + "\n\n"
-            "Corrige UNIQUEMENT ces points : garde le reste du script tel quel (scènes, plans, personnages), "
-            "respecte toutes les règles et les limites de mots, et renvoie le script complet."
+            + "\n\n".join(asked)
+            + "\n\nCohérence : relis tout le script avec tes nouvelles phrases et vérifie le raccord de chacune avec "
+            "la scène d'avant et celle d'après (lien logique, mot de liaison, pronom dont le nom vient d'être dit) ; "
+            "qu'une personne, un lieu ou un mot reste présenté avant d'être réutilisé ; qu'aucune information, image "
+            "ou mot de relance n'est répété ; que la chute répond toujours à l'accroche et que chaque information de "
+            "`essentials` est toujours dite. Si un raccord l'exige, retouche une autre scène le moins possible, "
+            "jamais pour le style, et donne la raison dans `reason`. Indique dans `depends_on` les scènes proposées "
+            "qui ne vont pas l'une sans l'autre. La scène d'index 0 ne change jamais pour un simple raccord."
+            "\n\nRenvoie uniquement les scènes dont le texte change."
         )
         try:
-            return self.llm.parse(system, prompt, Script, max_tokens=self.settings.llm.script_max_output_tokens)
+            return self.llm.parse(
+                self._load_system_prompt(), prompt, RewriteAnswer, max_tokens=self.settings.llm.script_max_output_tokens
+            )
         except Exception as e:
             logger.warning(f"Réécriture ciblée impossible : {e}")
             return None

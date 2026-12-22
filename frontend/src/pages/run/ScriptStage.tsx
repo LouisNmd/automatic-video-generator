@@ -71,7 +71,9 @@ export function ScriptStage({ r }: { r: RunCtx }) {
         <RewritePanel
           detail={detail}
           busy={r.busy}
-          onRewrite={() => void r.rewritePoints()}
+          instructions={r.instructions}
+          onInstructions={r.setInstructions}
+          onRewrite={(includePoints) => void r.rewriteScript(includePoints)}
           beforeSave={r.guardEdit("script")}
           onSaved={r.onSaved}
         />

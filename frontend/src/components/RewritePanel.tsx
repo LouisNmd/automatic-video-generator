@@ -1,63 +1,125 @@
 import { useState } from "react";
 import { api, json, type RunDetail, type ScriptSaved } from "../api/client";
 
-/** « Réécrire les points signalés » (#299): a paid proposal, accepted scene by scene. */
+const MAX = 1000;
+
+type Proposed = NonNullable<NonNullable<RunDetail["rewrite"]>["scenes"]>[number];
+
+/** A paid rewrite asked with one's own words and/or the points of the reading (#299, #360), accepted group by group. */
 export function RewritePanel({
   detail,
   busy,
+  instructions,
+  onInstructions,
   onRewrite,
   beforeSave,
   onSaved,
 }: {
   detail: RunDetail;
   busy: boolean;
-  onRewrite: () => void;
+  instructions: string;
+  onInstructions: (text: string) => void;
+  onRewrite: (includePoints: boolean) => void;
   beforeSave: () => Promise<boolean>;
   onSaved: (result: ScriptSaved) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [withPoints, setWithPoints] = useState(true);
+  const [keepVoice, setKeepVoice] = useState<number[]>([]);
   const review = detail.review;
   const found = review && !review.outdated ? (review.issues ?? []).length + (review.missed ?? []).length : 0;
+  const written = instructions.trim() !== "";
+  const points = found > 0 && (!written || withPoints);
   const proposal = detail.rewrite;
-  const scenes = proposal?.scenes ?? [];
-  if (!found && !scenes.length) return null;
+  const groups = new Map<number, Proposed[]>();
+  for (const scene of proposal?.scenes ?? []) {
+    const key = scene.group ?? scene.index;
+    groups.set(key, [...(groups.get(key) ?? []), scene]);
+  }
 
-  const accept = async (scene: NonNullable<typeof scenes>[number]) => {
+  const accept = async (index: number) => {
     setError(null);
     if (!(await beforeSave())) return;
-    const patch = { scenes: [{ index: scene.index, text: scene.after, claims: scene.claims ?? [] }], cast: [] };
     try {
-      onSaved(await api<ScriptSaved>(`/api/runs/${encodeURIComponent(detail.id)}/script`, json("PUT", patch)));
+      const url = `/api/runs/${encodeURIComponent(detail.id)}/script/rewrite/accept`;
+      onSaved(await api<ScriptSaved>(url, json("POST", { scene: index, silent_voice: keepVoice.includes(index) })));
     } catch (e) {
       setError((e as Error).message);
     }
   };
+  const neighbour = (index: number) => {
+    const scene = (detail.scenes ?? []).find((s) => s.index === index);
+    return scene ? (
+      <p key={index} className="small muted">
+        Scène {index + 1} (inchangée) : {scene.text}
+      </p>
+    ) : null;
+  };
 
   return (
-    <section className="rewrite" aria-label="Réécriture des points signalés">
-      {found ? (
-        <>
-          <p className="small">
-            La relecture a trouvé {found} point{found > 1 ? "s" : ""}. Vous pouvez les corriger vous-même ou demander une réécriture.
-          </p>
-          <button type="button" disabled={busy} onClick={onRewrite}>
-            Réécrire les points signalés
-          </button>
-        </>
+    <section className="rewrite" aria-label="Réécriture du script">
+      <label className="small">
+        Consignes de réécriture
+        <textarea
+          rows={3}
+          maxLength={MAX}
+          value={instructions}
+          placeholder="Par exemple : scène 2 moins scolaire, plus de tension au milieu."
+          onChange={(e) => onInstructions(e.target.value)}
+        />
+      </label>
+      {found ? <p className="small">La relecture a trouvé {found} point{found > 1 ? "s" : ""}.</p> : null}
+      {found && written ? (
+        <label className="small">
+          <input type="checkbox" checked={withPoints} onChange={(e) => setWithPoints(e.target.checked)} /> Corriger aussi les points
+          signalés
+        </label>
       ) : null}
+      <button type="button" disabled={busy || (!written && !found)} onClick={() => onRewrite(points)}>
+        Demander la réécriture
+      </button>
+      {!written && !found ? <p className="small muted">Écrivez une consigne, ou relisez le script pour signaler des points.</p> : null}
       {proposal?.refused ? <p className="warn small">Proposition refusée : {proposal.refused}.</p> : null}
-      {scenes.length && detail.factcheck ? (
-        <p className="small warn">Accepter une scène rend son fact-check à refaire.</p>
+      {proposal?.instructions && (groups.size || proposal.refused) ? (
+        <p className="small muted">Votre consigne : {proposal.instructions}</p>
       ) : null}
-      {scenes.map((scene) => (
-        <div key={scene.index} className="card">
-          <p className="small muted">Scène {scene.index + 1}, avant : {scene.before}</p>
-          <p className="small">Après : {scene.after}</p>
-          <button type="button" disabled={busy} onClick={() => void accept(scene)}>
-            Accepter la scène {scene.index + 1}
-          </button>
-        </div>
-      ))}
+      {proposal && !proposal.refused && !groups.size && proposal.instructions ? (
+        <p className="small muted">Aucune scène à changer n'est proposée.</p>
+      ) : null}
+      {groups.size && detail.factcheck ? <p className="small warn">Accepter une scène rend son fact-check à refaire.</p> : null}
+      {[...groups.values()].map((scenes) => {
+        const members = scenes.map((s) => s.index);
+        const numbers = members.map((i) => i + 1).join(" et ");
+        return (
+          <div key={members[0]} className="card">
+            {neighbour(Math.min(...members) - 1)}
+            {scenes.map((scene) => (
+              <div key={scene.index}>
+                <p className="small muted">
+                  Scène {scene.index + 1}, avant : {scene.before}
+                </p>
+                <p className="small">Après : {scene.after}</p>
+                {scene.reason ? <p className="small muted">Raccord : {scene.reason}</p> : null}
+              </div>
+            ))}
+            {neighbour(Math.max(...members) + 1)}
+            {scenes[0].voice_note ? <p className="small warn">{scenes[0].voice_note}</p> : null}
+            {scenes[0].voice_silent ? (
+              <label className="small">
+                <input
+                  type="checkbox"
+                  checked={keepVoice.includes(members[0])}
+                  onChange={(e) => setKeepVoice(e.target.checked ? [...keepVoice, members[0]] : keepVoice.filter((i) => i !== members[0]))}
+                />{" "}
+                La prononciation ne change pas : garder la voix
+              </label>
+            ) : null}
+            <button type="button" disabled={busy} onClick={() => void accept(members[0])}>
+              {members.length > 1 ? `Accepter ensemble les scènes ${numbers}` : `Accepter la scène ${numbers}`}
+            </button>
+          </div>
+        );
+      })}
       {error ? <p className="error small">{error}</p> : null}
     </section>
   );

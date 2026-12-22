@@ -71,6 +71,7 @@ from ..scene2d_choices import choice_of, resolved_mode
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
 from ..script_models import Shot, Staging
 from ..script_review import ReviewRecord, texts_hash
+from ..script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
 from ..timeline import Timeline
 from ..transitions import limit_transitions, suggestions
 from ..utils import probe_duration
@@ -282,6 +283,23 @@ class ReviewRequest(BaseModel):
     """Reads the script as a viewer would (one Claude call). Paid, so confirmed like every paid action."""
 
     confirmed: bool = False
+
+
+class RewriteRequest(BaseModel):
+    """Ask Claude to rewrite (#299, #360). Paid, so confirmed."""
+
+    confirmed: bool = False
+    instructions: str = ""
+    #: Also fix the points of the last reading, when there are some.
+    include_points: bool = True
+
+
+class RewriteAccept(BaseModel):
+    """Accept the proposal of one scene, with the scenes it goes with."""
+
+    scene: int
+    #: « La prononciation ne change pas » : the voice is kept (#302).
+    silent_voice: bool = False
 
 
 class RedrawCharacter(BaseModel):
@@ -1035,23 +1053,66 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return _start(["review", str(run_dir)], "Relire le script", run, run_dir)
 
     @app.post("/api/runs/{run}/script/rewrite", response_model=JobView)
-    def rewrite_script(run: str, body: ReviewRequest) -> Response | JobView:
-        """Propose a rewrite of the points of the reading (#299): paid, nothing is applied."""
+    def rewrite_script(run: str, body: RewriteRequest) -> Response | JobView:
+        """Propose a rewrite (#299, #360): the points of the reading, instructions, or both. Nothing is applied."""
         run_dir = _run(run)
         _busy(run, run_dir)
         settings = _settings()
+        instructions = body.instructions.strip()
+        if len(instructions) > MAX_INSTRUCTIONS:
+            raise HTTPException(422, f"La consigne fait plus de {MAX_INSTRUCTIONS} caractères : raccourcissez-la.")
         record = ReviewRecord.load(run_dir / REVIEW)
         try:
             current = record is not None and record.texts_hash == texts_hash(editing.read_script(run_dir))
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
-        if record is None or not current or not record.has_findings:
-            raise HTTPException(422, "Pas de point signalé à réécrire : relisez le script d'abord.")
+        points = body.include_points and current and record is not None and record.has_findings
+        if not points and not instructions:
+            raise HTTPException(422, "Rien à réécrire : écrivez une consigne, ou relisez le script.")
         plan = Plan(action="rewrite")
-        plan.add("rewrite", "Réécriture des points signalés (Claude)", costing.estimate_rewrite(settings), count=1)
+        plan.add("rewrite", "Réécriture du script (Claude)", costing.estimate_rewrite(settings), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
-        return _start(["review", str(run_dir), "--rewrite", "--yes"], "Réécrire les points signalés", run, run_dir)
+        args = ["review", str(run_dir), "--rewrite", "--yes", f"--instructions={instructions}"]
+        if not points:
+            args.append("--no-points")
+        return _start(args, "Réécrire le script", run, run_dir)
+
+    @app.post("/api/runs/{run}/script/rewrite/accept", response_model=ScriptSaved)
+    def accept_rewrite(run: str, body: RewriteAccept) -> ScriptSaved:
+        """Apply a proposed scene and those linked to it, all at once or not at all (#360)."""
+        run_dir = _editable(run)
+        settings = rs_settings(run_dir, _settings())
+        proposal = Rewrite.load(run_dir / REWRITE)
+        group = proposal.group_of(body.scene) if proposal else []
+        if proposal is None or not group:
+            raise HTTPException(422, "Aucune proposition pour cette scène.")
+        try:
+            before = editing.read_script(run_dir)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if proposal.outdated(before, group):
+            raise HTTPException(
+                409, "Le script a changé depuis cette proposition : redemandez la réécriture. Rien n'est enregistré."
+            )
+        return _save_edited(run_dir, settings, before, apply_rewrite(before, group), body.silent_voice)
+
+    def _save_edited(
+        run_dir: Path, settings: Settings, before: dict[str, Any], raw: dict[str, Any], silent: bool = False
+    ) -> ScriptSaved:
+        """The one way an edited script is written."""
+        check = editing.check_script(raw, settings)
+        if not check.valid:
+            raise HTTPException(422, check.error or "Script invalide")
+        editing.keep_original(run_dir)
+        editing.save_script(run_dir, raw)
+        if silent_voice.keep_voice(run_dir, settings, before, raw, silent) and silent:
+            revalidate_after_edit(run_dir, settings, "script")  # the person has just written this very text
+        return ScriptSaved(
+            check=check,
+            plan=plan_run(run_dir, settings, "resume"),
+            clip_plan=plan_run(run_dir, settings, "animate"),
+        )
 
     @app.post("/api/runs/{run}/script/proofread", response_model=JobView)
     def proofread_script(run: str, body: ReviewRequest) -> Response | JobView:
@@ -1369,18 +1430,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raw = editing.apply_patch(before, patch)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
-        check = editing.check_script(raw, settings)
-        if not check.valid:
-            raise HTTPException(422, check.error or "Script invalide")
-        editing.keep_original(run_dir)
-        editing.save_script(run_dir, raw)
-        if silent_voice.keep_voice(run_dir, settings, before, raw, bool(patch.silent_voice)) and patch.silent_voice:
-            revalidate_after_edit(run_dir, settings, "script")  # the person has just written this very text
-        return ScriptSaved(
-            check=check,
-            plan=plan_run(run_dir, settings, "resume"),
-            clip_plan=plan_run(run_dir, settings, "animate"),
-        )
+        return _save_edited(run_dir, settings, before, raw, bool(patch.silent_voice))
 
     @app.put("/api/runs/{run}/scenes/{index}/factcheck-fix", response_model=FactcheckFixed)
     def fix_contested_scene(run: str, index: int, body: FactcheckFix) -> FactcheckFixed:
