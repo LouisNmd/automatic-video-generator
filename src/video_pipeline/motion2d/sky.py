@@ -240,13 +240,15 @@ class Clouds:
         self.plate = np.asarray(bgr * (1 - alpha[..., None]) + smooth * alpha[..., None], dtype=np.float32)
         self.layer = np.asarray(bgr * alpha[..., None], dtype=np.float32)
         self.alpha = alpha
-        # A cloud cut by the edge of the sky goes on behind it: without this, a straight edge would slide into view.
+        # A cloud cut by the edge of the sky goes on behind it, mirrored: its last column alone, repeated, would slide
+        # into view as a flat bar (#402).
         for y in range(alpha.shape[0]):
             open_sky = np.flatnonzero(sky[a + y, c:d])
             if len(open_sky):
                 first = min(int(open_sky[0]) + 4, alpha.shape[1] - 1)
-                alpha[y, :first] = alpha[y, first]
-                self.layer[y, :first] = self.layer[y, first]
+                mirrored = np.minimum(first + np.arange(first, 0, -1), alpha.shape[1] - 1)
+                alpha[y, :first] = alpha[y, mirrored]
+                self.layer[y, :first] = self.layer[y, mirrored]
         feather = cv2.GaussianBlur(cv2.erode(sky[a:b, c:d], np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 1.5)
         self.sky3 = np.repeat(np.clip(feather, 0, 1)[..., None], 3, axis=2)
 
@@ -255,8 +257,8 @@ class Clouds:
         a, b, c, d = self.box
         shift = np.array([[1, 0, self.speed * t], [0, 1, 0]], dtype=np.float32)
         size = (d - c, b - a)
-        layer = cv2.warpAffine(self.layer, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        alpha = cv2.warpAffine(self.alpha, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        layer = cv2.warpAffine(self.layer, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        alpha = cv2.warpAffine(self.alpha, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         sky = self.plate * (1 - alpha[..., None]) + layer
         region: Any = frame[a:b, c:d]
         region[:] = np.clip(np.rint(region * (1 - self.sky3) + sky * self.sky3), 0, 255).astype(np.uint8)

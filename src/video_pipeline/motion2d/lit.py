@@ -43,11 +43,17 @@ def _enlarge(small: Mask) -> Image:
     return np.asarray(cv2.cvtColor(full, cv2.COLOR_GRAY2BGR), dtype=np.uint8)
 
 
-def flame(img: Image, light: tuple[float, float]) -> Effect:
-    """The halo pulses like a flame, the brightest paint follows. Deep enough to be seen, below 3 Hz (#398)."""
+def flame(img: Image, light: tuple[float, float], outside: Image | None = None) -> Effect:
+    """The halo pulses like a flame, the brightest paint follows. Deep enough to be seen, below 3 Hz (#398).
+
+    ``outside``: 0/1 mask of what the flame does not reach, the sky seen through a window (#402).
+    """
     bright = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (QW, QH), interpolation=cv2.INTER_AREA)
     paint = np.clip((cv2.GaussianBlur(bright, (0, 0), 3).astype(np.float32) - 90) / 130, 0, 1)
     mask = np.asarray(np.clip(_halo(*light) * (0.55 + 0.45 * paint) * 1.25, 0, 1), dtype=np.float32)
+    if outside is not None:
+        sky = cv2.resize(outside.astype(np.float32), (QW, QH), interpolation=cv2.INTER_AREA)
+        mask = np.asarray(mask * (1 - np.clip(cv2.GaussianBlur(sky, (0, 0), 1.0) * 1.2, 0, 1)), dtype=np.float32)
     lit = cv2.multiply(img, _enlarge(mask), scale=1 / 255.0)
     boost = cv2.merge([cv2.convertScaleAbs(lit[..., c], alpha=share) for c, share in enumerate(WARM)])
 
@@ -96,9 +102,10 @@ def breathing(img: Image, duration: float) -> Effect:
     ys, xs = np.mgrid[0:QH, 0:QW].astype(np.float32)
     radius = np.hypot((xs / QW - 0.5) * 2, (ys / QH - 0.5) * 2) / math.sqrt(2)
     edges = _enlarge(np.asarray(np.clip((radius - 0.15) / 0.75, 0, 1), dtype=np.float32))
-    dark = cv2.multiply(img, edges, scale=1 / 255.0)
 
     def apply(frame: Image, t: float) -> Image:
+        # Darkened from the frame, not from the still picture: a cloud that moved would leave its outline behind.
+        dark = cv2.multiply(frame, edges, scale=1 / 255.0)
         depth = 0.30 + 0.22 * math.sin(TAU * 2 * t / duration)
         return np.asarray(cv2.addWeighted(frame, 1.0, dark, -depth, 0), dtype=np.uint8)
 

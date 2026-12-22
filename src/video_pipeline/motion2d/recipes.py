@@ -259,12 +259,14 @@ class Decor:
         """What the engine plays by itself on this picture."""
         words, outdoors = self.words, not self.underwater
         day = is_daytime(words)
+        window = self._window_life()
         if self.lit:
             lit = {"cloud_shadow", "vignette"} if day else {"flicker", "dust"}
             if self.placed is not None and not self.underwater:
                 lit.add("beam")
-            return lit | ({"smoke"} if self._smoke_asked(ambience) and self._smoke_mask() is not None else set())
-        out: set[str] = set()
+            smoke = {"smoke"} if self._smoke_asked(ambience) and self._smoke_mask() is not None else set()
+            return lit | window | smoke
+        out: set[str] = set(window)
         if not day and self._windows():
             out.add("windows")
         if outdoors and not self.calm and has_water(words) and self._water_mask() is not None:
@@ -294,6 +296,15 @@ class Decor:
             elif (beam_asked or "dust" in words) and self._lit_places() is not None:
                 out.add("dust")
         return out
+
+    def _window_life(self) -> set[str]:
+        """The clouds and the drawn smoke of a sky seen through a window play by themselves, in every plan (#402):
+        only the sky moves."""
+        sky = None if self.underwater else self._found_sky()
+        if sky is None or not sky.window:
+            return set()
+        found = {"clouds": self._cloud_mask(), "smoke": self._smoke_mask()}
+        return {effect for effect, mask in found.items() if mask is not None}
 
     def _smoke_asked(self, ambience: str) -> bool:
         return ambience == "smoke" or any(w in self.words for w in SMOKE_WORDS)
@@ -357,7 +368,9 @@ class Decor:
         if "vignette" in wanted:
             self.lights.append(_scaled(breathing(self.base, self.duration), min(k, VIGNETTE_MAX)))
         if "flicker" in wanted:
-            self.lights.append(_scaled(flame(self.base, self.light or _brightest(self.base)), k))
+            sky = self._found_sky()
+            outside = sky.mask if sky is not None and sky.window else None
+            self.lights.append(_scaled(flame(self.base, self.light or _brightest(self.base), outside), k))
         self.beams = self._beams() if "beam" in wanted else []
         shown = min(1.0, 0.5 + 0.5 * k)  # a light snow or rain is also a little fainter
         self.snow = [

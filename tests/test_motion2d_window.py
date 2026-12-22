@@ -51,6 +51,22 @@ def _room(window: bool = True, clouds: bool = True, smoke: bool = True, cut: boo
     return img
 
 
+#: A warm day sky (#402): pale blue at the top fading to cream, in BGR.
+TOP, BOTTOM = (222, 228, 209), (211, 239, 250)
+
+
+def _gradient_room(smoke: bool = True) -> np.ndarray:
+    """:func:`_room` with three clouds on the warm gradient sky that was refused as a wall."""
+    img = _room(smoke=smoke)
+    sky = (np.abs(img.astype(int) - (225, 180, 120)).max(2) < 3).astype(bool)
+    ramp = np.clip((np.arange(H) - 520) / 250, 0, 1)[:, None, None]  # the blue holds at the top, then fades
+    gradient = np.broadcast_to(np.array(TOP) * (1 - ramp) + np.array(BOTTOM) * ramp, img.shape)
+    img[sky] = gradient[sky].astype(np.uint8)
+    _cloud(img, 660, 690, 40)
+    cv2.rectangle(img, (560, 360), (1000, 1040), INK, 8)
+    return img
+
+
 def _changed(a: np.ndarray, b: np.ndarray) -> Any:
     return np.abs(a.astype(int) - b.astype(int)).max(2) > 20
 
@@ -168,3 +184,38 @@ def test_what_an_older_engine_found_is_forgotten(tmp_path: Path, monkeypatch: py
     assert scene2d_effects.read_seen(tmp_path, 0) is not None
     monkeypatch.setattr(scene2d_effects, "ENGINE_VERSION", scene2d_effects.ENGINE_VERSION + 1)
     assert scene2d_effects.read_seen(tmp_path, 0) is None
+
+
+@pytest.mark.parametrize("light", ["flicker", "vignette"])
+def test_a_light_leaves_no_ghost_of_the_clouds_that_moved(light: str) -> None:
+    alone = Decor(_gradient_room(), "a study", lit=True, calm=True, duration=5.0, chosen=("clouds",))
+    both = Decor(_gradient_room(), "a study", lit=True, calm=True, duration=5.0, chosen=("clouds", light))
+    moved = _changed(alone.frame(4.0), alone.base)
+    assert moved.any()
+    # Where the clouds were or are, the light changes the sky as it does its neighbours, never by the old outline.
+    gap = both.frame(4.0).astype(int) - alone.frame(4.0).astype(int)
+    assert np.abs(np.diff(gap[moved], axis=0)).mean() < 3
+
+
+def test_a_warm_gradient_sky_is_found_with_its_clouds_and_smoke() -> None:
+    sky = find_sky(_gradient_room(), ROOM)
+    assert sky is not None and sky.window and sky.mask[WALL].sum() == 0 and sky.mask[WINDOW].mean() > 0.7
+    assert sky.clouds is not None and sky.clouds[WINDOW].sum() > 5000 and sky.smoke is not None
+
+
+@pytest.mark.parametrize("colour", [(200, 225, 240), (190, 215, 225)], ids=["cream", "parchment"])
+def test_a_cream_opening_with_a_bluish_reflection_is_not_a_sky(colour: tuple[int, int, int]) -> None:
+    img = _room(window=False)
+    cv2.rectangle(img, (560, 360), (1000, 1040), colour, -1)
+    cv2.ellipse(img, (700, 520), (90, 50), 30, 0, 360, (235, 225, 205), -1, cv2.LINE_AA)
+    img = cv2.GaussianBlur(img, (0, 0), 6)
+    cv2.rectangle(img, (560, 360), (1000, 1040), INK, 8)
+    assert find_sky(img, "a study with a window") is None
+
+
+@pytest.mark.parametrize("lit", [True, False], ids=["lit character", "living set"])
+def test_a_window_sky_plays_its_clouds_and_smoke_without_any_tick_or_word(lit: bool) -> None:
+    decor = Decor(_gradient_room(), "a study at night", lit=lit, calm=lit)
+    assert decor.clouds is not None and decor.smoke is not None
+    by_hand = Decor(_gradient_room(), "a study", lit=lit, calm=lit, chosen=("dust",))
+    assert by_hand.clouds is None and by_hand.smoke is None

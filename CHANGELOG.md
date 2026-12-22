@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Fenêtre** : la lumière qui vacille n'éclaire plus le ciel vu par la fenêtre, la vignette qui respire ne laisse plus la trace des nuages déplacés, et un nuage coupé par le bord du ciel n'entre plus sous forme de barre plate (#402).
+- Moteur 2D : un ciel en dégradé, du bleu pâle au crème, est reconnu à travers une fenêtre. Quand un ciel de fenêtre a des nuages ou une fumée dessinée, ils bougent sans rien cocher, dans tous les plans (#402).
 - Moteur 2D : un rayon oblique qui passe derrière une tête est détecté, et une bande pâle sur un mur n'est plus prise pour un faisceau (#401).
 - Moteur 2D : le faisceau de lumière se place à la main, en deux clics (source puis arrivée) avec sa largeur ; « Revenir à la détection » l'annule. Le faisceau utilisé est dessiné sur l'image de la scène, « détecté » ou « placé à la main » (#401).
 
