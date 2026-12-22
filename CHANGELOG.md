@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.0.0 — décembre 2026
 
 - `video-gen validate <dossier> <étape> --force` débloque une vidéo restée coincée après un bug : l'étape et les précédentes bloquées sont validées, listées et marquées « validée de force » (#352).
 
