@@ -23,13 +23,15 @@ import numpy as np
 from loguru import logger
 
 from ..scene2d_effects import EFFECT_IDS, normalize
-from .ambience import RAIN_PROFILES, Rain, Snow, chimneys, dust_motes, glow, is_daytime, rain_intensity, smoke
+from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, rain_intensity
 from .beam import BEAM_WORDS, Beam, find_beams
+from .drawn_smoke import DrawnSmoke
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
 from .lit import breathing, cloud_shadow, dust, flame
 from .nature import Water, has_water, water_mask
-from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
+from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds
+from .skyfind import find_sky
 from .table import BACKGROUND, CANVAS, cover
 from .underwater import Underwater, has_underwater
 from .words import has_word
@@ -74,8 +76,8 @@ class SceneInputs:
 # ---------------------------------------------------------------------------------------------------- the decor
 
 
-#: Words of the decor for which chimneys are looked for.
-SMOKE_WORDS = ("village", "roof", "chimney")
+#: Words of the decor for which the drawn smoke moves by itself.
+SMOKE_WORDS = ("village", "roof", "chimney", "smoke")
 #: Snow on three depths: number, size, speed, wind, seed, opacity, blur.
 SNOW_PROFILES = (
     (70, 2.6, 70, -14, 11, 0.55, 2.0),
@@ -88,10 +90,7 @@ STILL_NOTE = (
     "Rien à animer dans ce décor : l'image reste fixe. Choisissez un autre type de plan, redessinez le décor, "
     "ou faites-en un clip IA."
 )
-NO_CHIMNEY_NOTE = (
-    "Fumée demandée par le script, mais le moteur ne trouve pas de cheminée dans ce dessin : "
-    "aucune fumée n'est ajoutée."
-)
+NO_SMOKE_NOTE = "Fumée demandée par le script, mais aucune fumée n'est trouvée dans le dessin : rien n'est ajouté."
 
 #: The protected disc is a little wider than the zone placed, with a soft edge (both as shares of its radius).
 PROTECT_MARGIN, PROTECT_FEATHER = 1.15, 0.20
@@ -127,16 +126,15 @@ class Decor:
     """A decor that lives, with the effects of the registry (``scene2d_effects``, #381).
 
     Without a choice, the weather comes from the script's ambience, from the words of the decor description (``snow``,
-    ``dust``, a beam of light) and from what the picture shows (chimneys, the beam itself), never at random. A ticked
-    effect is looked for in the picture even when no word names it. Every particle has a fixed seed, and the order of
-    drawing is the one of :meth:`frame`, whatever the order of the ticks.
+    ``dust``, a beam of light) and from what the picture shows (its sky, a drawn smoke, a beam), never at random.
+    A ticked effect is looked for in the picture even when no word names it. Every particle has a fixed seed, and
+    the order of drawing is the one of :meth:`frame`, whatever the order of the ticks.
     """
 
     def __init__(
         self,
         image: Image,
         text: str,
-        smoke_allowed: bool,
         keep: Image | None = None,
         calm: bool = False,
         ambience: str = "none",
@@ -158,7 +156,7 @@ class Decor:
         self.hole: Any = None if keep is None else keep > 0
         self.words = text.lower()
         self.calm, self.lit, self.chosen, self.strength = calm, lit, chosen, strength
-        self.duration, self.light, self.smoke_allowed = duration, light, smoke_allowed
+        self.duration, self.light = duration, light
         self.scale = self.base.shape[1] / 1080
         self.underwater = has_underwater(self.words) and not lit
         self._found: dict[str, Any] = {}
@@ -169,9 +167,7 @@ class Decor:
             found = {i: self._missing(i) for i in EFFECT_IDS}
             self.seen = (normalize(automatic), {i: why for i, why in found.items() if why is not None})
         self._build(wanted, ambience)
-        self.smoke_missing = (
-            chosen is None and ambience == "smoke" and smoke_allowed and not calm and not lit and not self.chimneys
-        )
+        self.smoke_missing = chosen is None and ambience == "smoke" and self.smoke is None
         self._found = {}  # only the masks of the effects that are played stay in memory
 
     # ------------------------------------------------------------------------------------------- what is in the picture
@@ -181,18 +177,38 @@ class Decor:
             self._found[name] = find()
         return self._found[name]
 
-    def _sky(self) -> Any:
+    def _found_sky(self) -> Any:
         def find() -> Any:
-            sky = sky_mask(self.base)
+            sky = find_sky(self.base, self.words)
             if sky is not None and self.hole is not None:
-                sky[self.hole] = 0
+                for mask in (sky.mask, sky.clouds, sky.smoke):
+                    if mask is not None:
+                        mask[self.hole] = 0
             return sky
 
         return self._cached("sky", find)
 
+    def _sky(self) -> Any:
+        sky = self._found_sky()
+        return None if sky is None else sky.mask
+
+    def _smoke_mask(self) -> Any:
+        sky = self._found_sky()
+        return None if sky is None or self.underwater or sky.smoke is None or not sky.smoke.any() else sky.smoke
+
     def _cloud_mask(self) -> Any:
-        sky = self._sky()
-        return self._cached("clouds", lambda: None if sky is None else cloud_mask(self.base, sky))
+        def find() -> Any:
+            sky = self._found_sky()
+            if sky is None:
+                return None
+            if sky.window:
+                return sky.clouds
+            clouds = cloud_mask(self.base, sky.mask)
+            if clouds is not None and sky.smoke is not None:
+                clouds[cv2.dilate(sky.smoke, np.ones((9, 9), np.uint8)) > 0] = 0  # smoke is not a cloud
+            return clouds if clouds is None or clouds.any() else None
+
+        return self._cached("clouds", find)
 
     def _water_mask(self) -> Any:
         def find() -> Any:
@@ -207,12 +223,6 @@ class Decor:
         if self.hole is not None:
             exclude = np.where(self.hole, 255, 0 if exclude is None else exclude).astype(np.uint8)
         return self._cached("foliage", lambda: foliage_mask(self.base, exclude))
-
-    def _chimneys(self) -> list[tuple[float, float, float]]:
-        def find() -> Any:
-            return chimneys(np.asarray(cv2.cvtColor(self.base, cv2.COLOR_BGR2BGRA), dtype=np.uint8))
-
-        return list(self._cached("chimneys", find))
 
     def _beams(self) -> list[Beam]:
         def find() -> Any:
@@ -235,7 +245,8 @@ class Decor:
         words, outdoors = self.words, not self.underwater
         day = is_daytime(words)
         if self.lit:
-            return {"cloud_shadow", "vignette"} if day else {"flicker", "dust"}
+            lit = {"cloud_shadow", "vignette"} if day else {"flicker", "dust"}
+            return lit | ({"smoke"} if self._smoke_asked(ambience) and self._smoke_mask() is not None else set())
         out: set[str] = set()
         if not day and self._windows():
             out.add("windows")
@@ -255,8 +266,7 @@ class Decor:
         asked_snow = ambience == "snow" and outdoors and rain is None
         if ("snow" in words or asked_snow) and not has_word(words, ("sleet",)):
             out.add("snow")
-        smoke_asked = ambience == "smoke" or any(w in words for w in SMOKE_WORDS)
-        if self.smoke_allowed and not self.calm and smoke_asked and self._chimneys():
+        if self._smoke_asked(ambience) and self._smoke_mask() is not None:  # only the sky moves: allowed when calm
             out.add("smoke")
         if outdoors and rain is None:  # neither under the water nor in the rain
             beam_asked = ambience == "dust" or has_word(words, BEAM_WORDS)
@@ -266,16 +276,17 @@ class Decor:
                 out.add("dust")
         return out
 
+    def _smoke_asked(self, ambience: str) -> bool:
+        return ambience == "smoke" or any(w in self.words for w in SMOKE_WORDS)
+
     def _missing(self, effect: str) -> str | None:
         """Why ``effect`` cannot be played on this picture (French), or None."""
-        if effect in ("water", "foliage", "clouds", "birds", "beam") and self.underwater:
+        if effect in ("water", "foliage", "clouds", "birds", "beam", "smoke") and self.underwater:
             return "Sous l'eau, cet effet n'existe pas."
-        if effect in ("water", "foliage", "birds", "smoke") and self.calm:
+        if effect in ("water", "foliage", "birds") and self.calm:
             return "Protégez d'abord les personnages."
         if effect == "smoke":
-            if not self.smoke_allowed:
-                return "Pas de fumée derrière un personnage seul."
-            return None if self._chimneys() else "Aucune cheminée trouvée dans le dessin."
+            return None if self._smoke_mask() is not None else "Aucune fumée trouvée dans le dessin."
         if effect == "beam":
             return None if self._beams() else "Aucun faisceau trouvé dans le dessin."
         if effect == "water":
@@ -310,9 +321,15 @@ class Decor:
         self.birds: Birds | None = None
         if "birds" in wanted:
             self.birds = Birds(self._sky(), self.base.shape[:2], scale, count=max(1, round(4 * k)))
+        self.smoke: DrawnSmoke | None = None
+        behind = self.base
+        if "smoke" in wanted:
+            self.smoke = DrawnSmoke(self.base, self._sky(), self._smoke_mask(), scale, k)
+            behind = self.base.copy()
+            self.smoke.clean(behind)  # the clouds pass where the smoke was drawn
         self.clouds: Clouds | None = None
         if "clouds" in wanted:
-            self.clouds = Clouds(self.base, self._sky(), self._cloud_mask(), scale)
+            self.clouds = Clouds(behind, self._sky(), self._cloud_mask(), scale)
             self.clouds.speed *= k
         #: Lights that redraw the whole picture, applied in this order.
         self.lights: list[Callable[[Image, float], Image]] = []
@@ -334,7 +351,6 @@ class Decor:
             Rain(CANVAS, max(1, round(n * k)), width, length, speed, wind, op * shown, blur, seed=21 + i, night=night)
             for i, (n, width, length, speed, wind, op, blur) in enumerate(profiles)
         ]
-        self.chimneys = self._chimneys() if "smoke" in wanted else []
         self.dust: Image | None = None
         self.specks: Callable[[Image, float], Image] | None = None
         if "dust" in wanted:
@@ -353,7 +369,7 @@ class Decor:
             self.glow.box is not None
             or self.snow
             or self.rain
-            or self.chimneys
+            or self.smoke
             or self.dust is not None
             or self.beams
             or self.water
@@ -371,8 +387,12 @@ class Decor:
             out = _mix(self.base, out, self.strength)
         if self.under is not None:
             self.under.apply(out, t)
+        if self.smoke is not None:
+            self.smoke.clean(out)
         if self.clouds is not None:
             self.clouds.apply(out, t)
+        if self.smoke is not None:
+            self.smoke.draw(out, t)
         if self.water is not None:
             self.water.apply(out, t)
         if self.foliage is not None:
@@ -390,15 +410,6 @@ class Decor:
             s.draw(out, t)
         for drops in self.rain:
             drops.draw(out, t)
-        before = out.copy() if self.chimneys and self.strength != 1.0 else None
-        for n, (x, y, w) in enumerate(self.chimneys):
-            puff = smoke(out.shape[:2], x, y, max(6.0, w), t, 0.17 * n)
-            a = puff[..., 3:4].astype(np.uint16)
-            out[:] = ((out.astype(np.uint16) * (255 - a) + puff[..., :3].astype(np.uint16) * 255 // 255) // 255).astype(
-                np.uint8
-            )
-        if before is not None:
-            out = _mix(before, out, self.strength)
         if self.specks is not None:
             out = self.specks(out, t)
         if self.dust is not None:
@@ -465,7 +476,7 @@ def _tell(inputs: SceneInputs, decor: Decor, hint: str) -> None:
     if not decor.moves and inputs.chosen != ():  # no effect at all is a choice, not a problem
         inputs.notes.append(STILL_NOTE + hint)
     if decor.smoke_missing:
-        inputs.notes.append(NO_CHIMNEY_NOTE)
+        inputs.notes.append(NO_SMOKE_NOTE)
     for note in inputs.notes:
         logger.warning(note)
 
@@ -473,7 +484,7 @@ def _tell(inputs: SceneInputs, decor: Decor, hint: str) -> None:
 def _decor(inputs: SceneInputs, image: Image, **kw: Any) -> Decor:
     """The decor of a scene with its timing, its ambience and the effects ticked for it."""
     decor = Decor(
-        image, inputs.decor_text, True, ambience=inputs.ambience, chosen=inputs.chosen,
+        image, inputs.decor_text, ambience=inputs.ambience, chosen=inputs.chosen,
         strength=inputs.strength, duration=inputs.frames / inputs.fps, survey=inputs.survey, **kw,
     )  # fmt: skip
     inputs.seen = decor.seen
@@ -481,7 +492,7 @@ def _decor(inputs: SceneInputs, image: Image, **kw: Any) -> Decor:
 
 
 def living_set(inputs: SceneInputs) -> Frame:
-    """The decor alone: snow, smoke, flickering windows, dust and moving water, with nothing else."""
+    """The decor alone: snow, drawn smoke, flickering windows, dust and moving water, with nothing else."""
     decor = _decor(inputs, inputs.images["decor"], light=inputs.light)
     _tell(inputs, decor, "")
     return lambda i: decor.frame(i / inputs.fps)

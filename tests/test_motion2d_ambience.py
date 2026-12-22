@@ -30,7 +30,7 @@ def _window(img: np.ndarray, x: int, y: int) -> None:
 
 
 def _frames(img: np.ndarray, text: str) -> list[np.ndarray]:
-    decor = Decor(img, text, False)
+    decor = Decor(img, text)
     return [decor.frame(t) for t in INSTANTS]
 
 

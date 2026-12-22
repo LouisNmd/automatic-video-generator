@@ -17,6 +17,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError
 
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
+from .motion2d import ENGINE_VERSION
 
 __all__ = [
     "EFFECTS",
@@ -86,7 +87,7 @@ class _File(BaseModel):
 
 
 def drawing_signature(visuals: Path, scene: int) -> str:
-    """What the findings of a scene depend on: its plan, its drawings and their marks."""
+    """What the findings of a scene depend on: the engine that looked, its plan, its drawings and their marks."""
     folder = visuals / LAYERS_DIR
     try:
         index = LayersIndex.model_validate_json((folder / INDEX).read_text(encoding="utf-8"))
@@ -95,7 +96,7 @@ def drawing_signature(visuals: Path, scene: int) -> str:
     mine = index.scenes.get(str(scene))
     if mine is None:
         return ""
-    digest = hashlib.sha256(mine.recipe.encode())
+    digest = hashlib.sha256(f"{ENGINE_VERSION}:{mine.recipe}".encode())
     for layer_id in mine.layers:
         entry = index.layers.get(layer_id)
         if entry is not None:

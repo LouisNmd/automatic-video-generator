@@ -79,7 +79,7 @@ def test_the_sky_is_found_and_the_hills_are_not() -> None:
 
 
 def test_clouds_drift_and_the_sun_and_the_hills_stay() -> None:
-    decor = Decor(_landscape(), SKY_TEXT, True)
+    decor = Decor(_landscape(), SKY_TEXT)
     assert decor.clouds is not None and decor.moves
     first, later = decor.frame(0.0), decor.frame(4.0)
     moved = _changed(first, later)
@@ -93,11 +93,11 @@ def test_nothing_is_invented_in_a_sky_without_clouds() -> None:
     sky = sky_mask(img)
     assert sky is not None
     assert cloud_mask(img, sky) is None
-    assert Decor(img, "green hills under a blue sky", True).clouds is None
+    assert Decor(img, "green hills under a blue sky").clouds is None
 
 
 def test_birds_fly_in_the_sky_only() -> None:
-    decor = Decor(_landscape(clouds=False), "seagulls over green hills under a blue sky", True)
+    decor = Decor(_landscape(clouds=False), "seagulls over green hills under a blue sky")
     assert decor.birds is not None
     moved = _changed(decor.frame(0.0), decor.frame(1.7))
     assert moved[:SKY_END].sum() > 50
@@ -105,7 +105,7 @@ def test_birds_fly_in_the_sky_only() -> None:
 
 
 def test_a_tree_sways_and_the_trunk_foot_and_the_sky_stay() -> None:
-    decor = Decor(_landscape(clouds=False, tree=True), "a lone green tree on a hill", True)
+    decor = Decor(_landscape(clouds=False, tree=True), "a lone green tree on a hill")
     assert decor.foliage is not None
     moved = _changed(decor.frame(0.0), decor.frame(1.0))
     assert moved[1080:1320, 60:360].sum() > 30, "the leaves sway"
@@ -114,11 +114,11 @@ def test_a_tree_sways_and_the_trunk_foot_and_the_sky_stay() -> None:
 
 
 def test_no_tree_in_the_words_means_no_swaying() -> None:
-    assert Decor(_landscape(tree=True), "a stone cellar", True).foliage is None
+    assert Decor(_landscape(tree=True), "a stone cellar").foliage is None
 
 
 def test_the_seabed_ripples_everywhere_and_skips_the_surface_effects() -> None:
-    decor = Decor(_landscape(), "an underwater seabed with coral under blue water", True)
+    decor = Decor(_landscape(), "an underwater seabed with coral under blue water")
     assert decor.under is not None
     assert decor.water is None and decor.birds is None and decor.clouds is None and decor.foliage is None
     moved = _changed(decor.frame(0.0), decor.frame(1.5))
@@ -132,8 +132,8 @@ def test_the_seabed_ripples_everywhere_and_skips_the_surface_effects() -> None:
     [SKY_TEXT, "seagulls over green hills under a blue sky", "a lone green tree", "an underwater seabed"],
 )
 def test_every_effect_is_a_pure_function_of_the_time(text: str) -> None:
-    a = Decor(_landscape(tree=True), text, True)
-    b = Decor(_landscape(tree=True), text, True)
+    a = Decor(_landscape(tree=True), text)
+    b = Decor(_landscape(tree=True), text)
     assert np.array_equal(a.frame(2.3), b.frame(2.3))
     assert np.array_equal(a.frame(2.3), a.frame(2.3))
 

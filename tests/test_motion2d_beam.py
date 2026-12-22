@@ -15,7 +15,7 @@ import numpy as np
 from video_pipeline.motion2d.beam import find_beams
 from video_pipeline.motion2d.layer import Image
 from video_pipeline.motion2d.recipes import (
-    NO_CHIMNEY_NOTE,
+    NO_SMOKE_NOTE,
     STILL_NOTE,
     Decor,
     SceneInputs,
@@ -100,7 +100,7 @@ def test_the_beam_moves_and_only_the_beam(text: str, ambience: str) -> None:
     picture = ray(room())
     inputs = _inputs(picture, text, ambience)
     frame = renderer(inputs)
-    still = Decor(picture, "a dark room", True).base
+    still = Decor(picture, "a dark room").base
     first, later = frame(0), frame(40)
     lit = _changed(first, still) | _changed(later, still)
     ys, _ = np.nonzero(_changed(first, later))
@@ -124,29 +124,28 @@ def _grains(a: Image, b: Image) -> Any:
 def test_a_protected_zone_is_untouched() -> None:
     picture = ray(room())
     frame = renderer(_inputs(picture, "a beam of light", recipe="living_scene", protect=[(0.57, 0.40, 0.05)]))
-    plain = Decor(picture, "", True).base
+    plain = Decor(picture, "").base
     y, x = int(0.40 * H), int(0.57 * W)
     area = (slice(y - 60, y + 60), slice(x - 60, x + 60))
     assert np.array_equal(frame(30)[area], plain[area])
 
 
-@pytest.mark.parametrize("smoke_allowed", [True, False])
 @pytest.mark.parametrize("ambience", ["snow", "dust"])
-def test_the_ambience_of_the_script_is_shown_without_the_word(smoke_allowed: bool, ambience: str) -> None:
+def test_the_ambience_of_the_script_is_shown_without_the_word(ambience: str) -> None:
     picture = room()
     cv2.circle(picture, (700, 600), 160, (120, 125, 135), -1)  # something lit, for the dust to show in
-    decor = Decor(picture, "a room", smoke_allowed, ambience=ambience)
+    decor = Decor(picture, "a room", ambience=ambience)
     assert decor.moves and (decor.snow if ambience == "snow" else decor.dust is not None)
 
 
 def test_rain_and_water_over_the_head_keep_the_ambience_out() -> None:
     for text in ("a rainy street", "the seabed, underwater"):
-        decor = Decor(ray(room()), text, True, ambience="dust")
+        decor = Decor(ray(room()), text, ambience="dust")
         assert decor.dust is None and decor.beams == [], text
-    assert not Decor(room(), "a rainy street", True, ambience="snow").snow
+    assert not Decor(room(), "a rainy street", ambience="snow").snow
 
 
 def test_a_decor_with_nothing_to_animate_says_so_and_still_renders() -> None:
     inputs = _inputs(room(), "a room", "smoke")
     assert renderer(inputs)(10).shape == (H, W, 3)
-    assert inputs.notes == [STILL_NOTE, NO_CHIMNEY_NOTE]
+    assert inputs.notes == [STILL_NOTE, NO_SMOKE_NOTE]

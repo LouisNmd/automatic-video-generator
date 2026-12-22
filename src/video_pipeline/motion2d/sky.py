@@ -1,7 +1,7 @@
 """The living sky (#277): birds that fly across it and clouds that drift.
 
-The sky of a decor is found in the picture: the paint that joins the top edge through small steps of colour and stops
-at ink (a horizon, the outline of a cliff). Birds are drawn by code, as ink silhouettes that flap their wings; clouds
+The sky of a decor is found in the picture (``skyfind``: from the top edge, else through a window). Birds are drawn
+by code, as ink silhouettes that flap their wings; clouds
 are found in the sky and slide over a sky rebuilt behind them. Pure functions of the time, fixed seeds.
 """
 
@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 
 from .layer import Image
 from .nature import has_water
+from .skyfind import find_sky
 from .words import has_word
 
 __all__ = [
@@ -45,10 +46,6 @@ BIRD_WORDS = (
     "storks", "eagle", "eagles", "crow", "crows", "pigeon", "pigeons", "flock",
 )  # fmt: skip
 
-#: How far (Lab levels) the paint of a sky may be from the sky colour of its own row.
-ROW_TOLERANCE = 20.0
-#: A sky smaller than this share of the picture is a patch of paint, not a sky.
-MIN_SKY = 0.05
 #: How much lighter than the sky around it (Lab lightness) a cloud is; a darker patch is never moved.
 CLOUD_LIGHTER = 9.0
 #: A cloud is at least this share of the picture, and at most this share of the sky (more is the glow of the sun).
@@ -72,40 +69,10 @@ def has_birds(text: str) -> bool:
     return has_water(text) and has_word(text, SKY_WORDS) and not has_word(text, ("night", "midnight"))
 
 
-def sky_mask(img: Image) -> NDArray[np.uint8] | None:
-    """The sky of a decor as a 0/1 mask of the picture's size, or None when no sky joins the top edge.
-
-    The paint is followed from the top edge through steps of colour smaller than a few levels (a gradient or the soft
-    edge of a cloud) and stops at ink. What a cloud's outline closes off is part of the sky again.
-    """
-    h, w = img.shape[:2]
-    small = cv2.GaussianBlur(
-        cv2.resize(img[..., :3], (max(1, w // 4), max(1, h // 4)), interpolation=cv2.INTER_AREA), (0, 0), 1.2
-    )
-    sh, sw = small.shape[:2]
-    filled = np.zeros((sh + 2, sw + 2), np.uint8)
-    tol = (5, 5, 5)
-    for x in range(0, sw, max(1, sw // 12)):
-        if filled[1, x + 1]:
-            continue
-        cv2.floodFill(small.copy(), filled, (x, 0), (0, 0, 0), tol, tol, 4 | (1 << 8) | cv2.FLOODFILL_MASK_ONLY)
-    sky = np.asarray(filled[1:-1, 1:-1], dtype=np.uint8)
-    contours, _ = cv2.findContours(sky, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    solid = np.zeros_like(sky)
-    cv2.drawContours(solid, contours, -1, 1, -1)
-    # A lit cliff can be joined to the sky by a gentle gradient: keep only the paint that stays close to the colour
-    # of the sky on its own row (a sky changes with the height, not from one side to the other).
-    lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB).astype(np.float32)
-    for y in np.where(solid.sum(axis=1) >= 4)[0]:
-        row = solid[y] > 0
-        far = np.abs(lab[y] - np.median(lab[y][row], axis=0)).max(axis=1)
-        solid[y] = (row & (far <= ROW_TOLERANCE)).astype(np.uint8)
-    # The row test also removed the clouds (they are far from the sky colour): what the sky encloses is sky again.
-    contours, _ = cv2.findContours(solid, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    cv2.drawContours(solid, contours, -1, 1, -1)
-    if solid.mean() < MIN_SKY:
-        return None
-    return np.asarray(cv2.resize(solid, (w, h), interpolation=cv2.INTER_NEAREST), dtype=np.uint8)
+def sky_mask(img: Image, words: str = "") -> NDArray[np.uint8] | None:
+    """The sky of a decor as a 0/1 mask of the picture's size, or None (see :func:`skyfind.find_sky`)."""
+    found = find_sky(img, words)
+    return None if found is None else found.mask
 
 
 class Birds:
@@ -273,6 +240,13 @@ class Clouds:
         self.plate = np.asarray(bgr * (1 - alpha[..., None]) + smooth * alpha[..., None], dtype=np.float32)
         self.layer = np.asarray(bgr * alpha[..., None], dtype=np.float32)
         self.alpha = alpha
+        # A cloud cut by the edge of the sky goes on behind it: without this, a straight edge would slide into view.
+        for y in range(alpha.shape[0]):
+            open_sky = np.flatnonzero(sky[a + y, c:d])
+            if len(open_sky):
+                first = min(int(open_sky[0]) + 4, alpha.shape[1] - 1)
+                alpha[y, :first] = alpha[y, first]
+                self.layer[y, :first] = self.layer[y, first]
         feather = cv2.GaussianBlur(cv2.erode(sky[a:b, c:d], np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 1.5)
         self.sky3 = np.repeat(np.clip(feather, 0, 1)[..., None], 3, axis=2)
 
@@ -281,8 +255,8 @@ class Clouds:
         a, b, c, d = self.box
         shift = np.array([[1, 0, self.speed * t], [0, 1, 0]], dtype=np.float32)
         size = (d - c, b - a)
-        layer = cv2.warpAffine(self.layer, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-        alpha = cv2.warpAffine(self.alpha, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        layer = cv2.warpAffine(self.layer, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        alpha = cv2.warpAffine(self.alpha, shift, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         sky = self.plate * (1 - alpha[..., None]) + layer
         region: Any = frame[a:b, c:d]
         region[:] = np.clip(np.rint(region * (1 - self.sky3) + sky * self.sky3), 0, 255).astype(np.uint8)
