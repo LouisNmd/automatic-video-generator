@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.1.0 — décembre 2026
 
 - Champs de formulaire refaits dans toute l'application : texte à 14 px, bordures visibles en clair et en sombre, aide sous le titre, et blocs de texte qui s'agrandissent jusqu'à 12 lignes (#363).
 
