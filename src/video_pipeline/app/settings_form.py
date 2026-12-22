@@ -133,6 +133,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "Mouvement minimal du hook",
         "Sous cette valeur, le clip du hook est signalé comme presque fixe (0 = pas d'avertissement).",
     ),
+    "captions.lines": ("Lignes de sous-titres", "1 ligne de 2 mots, ou 2 lignes de 2 mots affichées ensemble."),
     "captions.font": ("Police", ""),
     "captions.font_size": ("Taille", ""),
     "captions.fonts_dir": ("Dossier des polices", ""),

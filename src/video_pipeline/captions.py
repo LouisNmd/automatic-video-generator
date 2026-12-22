@@ -18,6 +18,7 @@ from typing import Any
 
 from loguru import logger
 
+from .caption_widths import text_width
 from .config import CaptionsConfig, Settings
 from .effects import key_words
 from .numbers_fr import merge_numbers
@@ -58,6 +59,9 @@ class CaptionsGenerator:
             logger.warning(f"Sous-titres : {issue.message}")
         for problem in opening_problems(timeline, self.settings.captions, self.settings.assembler.size):
             logger.warning(f"Sous-titres : {problem}")
+        high = height_problem(self.settings.captions, self.settings.assembler.size)
+        if high:
+            logger.warning(high)
         return output_path
 
 
@@ -165,13 +169,24 @@ def opening_problems(timeline: Timeline, config: CaptionsConfig, size: tuple[int
     return [layout.warning] if layout.warning else []
 
 
-def group_words(words: list[WordTiming], max_words: int, max_chars: int) -> list[list[WordTiming]]:
-    """Cut the word list into short groups, breaking after punctuation."""
+def split_lines(group: list[WordTiming], words_per_line: int) -> list[list[WordTiming]]:
+    """The words of a group, line by line (4 → 2 + 2, 3 → 2 + 1); a word is never cut."""
+    return [group[i : i + words_per_line] for i in range(0, len(group), words_per_line)]
+
+
+def group_words(words: list[WordTiming], max_words: int, max_chars: int, lines: int = 1) -> list[list[WordTiming]]:
+    """Cut the word list into short groups, breaking after punctuation.
+
+    ``max_words`` and ``max_chars`` are per line: with ``lines=2`` a group holds up to twice as much (#315).
+    """
     groups: list[list[WordTiming]] = []
     current: list[WordTiming] = []
     for word in words:
-        chars = sum(len(w.text) + 1 for w in current) + len(word.text)
-        if current and (len(current) >= max_words or chars > max_chars):
+        full = len(current) >= max_words * lines
+        too_long = any(
+            len(" ".join(w.text for w in line)) > max_chars for line in split_lines([*current, word], max_words)
+        )
+        if current and (full or too_long):
             groups.append(current)
             current = []
         current.append(word)
@@ -255,7 +270,7 @@ def group_speeds(timeline: Timeline, config: CaptionsConfig) -> list[GroupSpeed]
                 continue
             scene_of[id(word)] = scene.index
             words.append(word)
-    groups = group_words(words, config.words_per_group, config.max_chars_per_group)
+    groups = group_words(words, config.words_per_group, config.max_chars_per_group, config.lines)
     for g, group in enumerate(groups):
         end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
         shown = " ".join(_clean(w.text) for w in group if _clean(w.text))
@@ -306,7 +321,8 @@ def build_ass(
         in_opening = {id(w) for w in opening.words}
         rest = [w for w in words if id(w) not in in_opening]
         events += _opening_events(opening, config, size, emphasized, position)
-    groups = group_words(rest, config.words_per_group, config.max_chars_per_group)
+    sizes: set[int] = set()
+    groups = group_words(rest, config.words_per_group, config.max_chars_per_group, config.lines)
     for g, group in enumerate(groups):
         # A group stays on screen until the next group starts (no flicker in between).
         group_end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
@@ -315,16 +331,51 @@ def build_ass(
             end = group[i + 1].start if i + 1 < len(group) else group_end
             if end <= start:
                 continue
-            text = " ".join(
+            rendered = [
                 _word(w.text, config, current=j == i, key=position[id(w)] in emphasized) for j, w in enumerate(group)
-            )
+            ]
+            per_line = config.words_per_group if config.lines > 1 else len(group)
+            text = r"\N".join(" ".join(rendered[k : k + per_line]) for k in range(0, len(rendered), per_line))
+            # A style of its own for a group too wide for the screen: ``{\r}`` comes back to the style of the event.
+            font = _group_font(group, config, size, {j for j, w in enumerate(group) if position[id(w)] in emphasized})
+            if font != config.font_size:
+                sizes.add(font)
             # The first word of a group "pops" in.
             if i == 0:
                 text = r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}" + text
-            event = f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}"
+            style = "Default" if font == config.font_size else f"Size{font}"
+            event = f"Dialogue: 0,{format_time(start)},{format_time(end)},{style},,0,0,0,,{text}"
             _check_event(event)
             events.append(event)
-    return _header(config, size, opening_font) + "\n".join(events) + "\n"
+    return _header(config, size, opening_font, sorted(sizes)) + "\n".join(events) + "\n"
+
+
+def _group_font(group: list[WordTiming], config: CaptionsConfig, size: tuple[int, int], keys: set[int]) -> int:
+    """The font size of one group: smaller only when a line of two would not fit the width (#315)."""
+    if config.lines == 1:
+        return config.font_size  # as before: the captions of the existing videos do not change
+    widest = 0.0
+    for start, line in enumerate(split_lines(group, config.words_per_group)):
+        first = start * config.words_per_group
+        base = [
+            text_width(_clean(w.text), config.font_size) * (config.emphasis_scale / 100 if first + j in keys else 1)
+            for j, w in enumerate(line)
+        ]
+        # The spoken word grows: the widest case is the longest plain word of the line being highlighted.
+        growth = max(
+            (base[j] * (config.highlight_scale / 100 - 1) for j in range(len(line)) if first + j not in keys),
+            default=0.0,
+        )
+        widest = max(widest, sum(base) + growth + text_width(" ", config.font_size) * (len(line) - 1))
+    available = size[0] - SIDE_MARGINS
+    return config.font_size if widest <= available else int(config.font_size * available / widest)
+
+
+def height_problem(config: CaptionsConfig, size: tuple[int, int]) -> str | None:
+    """Two lines grow upwards from ``margin_v``: warn when they reach the upper half of the screen (#315)."""
+    if config.lines == 1 or config.margin_v + 2 * 1.2 * config.font_size <= size[1] / 2:
+        return None
+    return "Sous-titres trop hauts pour la zone des boutons : baissez la marge ou la taille de la police."
 
 
 def _opening_events(
@@ -414,8 +465,18 @@ def _highlight(word: str, config: CaptionsConfig) -> str:
     return rf"{{\c{config.highlight_color}\fscx{scale}\fscy{scale}}}{_clean(word)}{{\r}}"
 
 
-def _header(config: CaptionsConfig, size: tuple[int, int], opening_font: int | None = None) -> str:
+def _header(
+    config: CaptionsConfig, size: tuple[int, int], opening_font: int | None = None, sizes: list[int] | None = None
+) -> str:
     width, height = size
+
+    def style(name: str, font_size: int) -> str:
+        return (
+            f"Style: {name},{config.font},{font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
+            f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
+        )
+
+    reduced = "".join(style(f"Size{n}", n) for n in sizes or [])
     return (
         "[Script Info]\n"
         "Title: Kinetic Captions\n"
@@ -429,14 +490,9 @@ def _header(config: CaptionsConfig, size: tuple[int, int], opening_font: int | N
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: Default,{config.font},{config.font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
-        + (
-            f"Style: Opening,{config.font},{opening_font},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
-            f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
-            if opening_font and opening_font != config.font_size
-            else ""
-        )
+        + style("Default", config.font_size)
+        + (style("Opening", opening_font) if opening_font and opening_font != config.font_size else "")
+        + reduced
         + "\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"

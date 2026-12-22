@@ -119,6 +119,7 @@ captions:
   highlight_scale: 115          # taille du mot prononcé (%)
   outline: 6
   margin_v: 650                 # au-dessus des boutons TikTok/Reels
+  lines: 1                    # 2 : deux lignes de 2 mots affichées ensemble (4 mots)
   words_per_group: 2
   max_chars_per_group: 16
   # Au-dessus de ce nombre de caractères par seconde, un groupe de mots est signalé (avertissement, jamais bloquant).
