@@ -30,7 +30,7 @@ from .config import Settings
 from .fact_checker import ClaimCheck, FactCheckReport
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .script_models import Scene, Script, Shot, Staging, first_sentence, spoken_words, staging_problems
+from .script_models import Scene, Script, Shot, Staging, hook_sentence, spoken_words, staging_problems
 from .staging import candidates as recipe_candidates
 
 Family = Literal[
@@ -279,10 +279,7 @@ def _digest(data: object) -> str:
 
 def hook_text(script: Script) -> str:
     """The current hook: the first sentence of scene 0, with its closing mark."""
-    text = " ".join(spoken_words(script.scenes[0].text))
-    sentence = first_sentence(text)
-    mark = text[len(sentence) : len(sentence) + 1]
-    return f"{sentence}{mark}".strip()
+    return hook_sentence(" ".join(spoken_words(script.scenes[0].text))).sentence
 
 
 def describe(entry_shot: Shot, sound: str) -> str:

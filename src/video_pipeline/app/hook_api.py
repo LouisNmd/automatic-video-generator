@@ -20,7 +20,7 @@ from ..config import Settings
 from ..hook_engine import HookEntry, HookResult, read_history
 from ..planning import Plan, plan_stage
 from ..run_lock import RunLockedError, run_lock
-from ..script_models import first_sentence
+from ..script_models import hook_sentence
 from ..staging import RECIPE_LABELS, candidates
 from ..validation import StageState, stage_states
 from . import editing, hook_choice
@@ -49,8 +49,10 @@ class HookView(BaseModel):
     weak_subject: bool = False
     reason: str = ""
     warnings: list[str] = Field(default_factory=list)
-    #: The hook the script has now (first sentence of scene 0).
+    #: The hook the script has now (first sentence of scene 0, with its closing mark).
     current: str = ""
+    #: What scene 0 says after it.
+    rest: str = ""
     finalists: list[Finalist] = Field(default_factory=list)
     #: The hook the script had when the engine ran, as a card (None when it is already one of the finalists).
     current_card: Finalist | None = None
@@ -108,13 +110,15 @@ def _view(run_dir: Path, settings: Settings) -> HookView:
     try:
         raw = editing.read_script(run_dir)
         scenes = raw.get("scenes") or [{}]
-        current = first_sentence(str(scenes[0].get("text", "")))
+        parts = hook_sentence(str(scenes[0].get("text", "")))
+        current, rest = parts.sentence, parts.rest
     except ValueError:
-        raw, current = {}, ""
+        raw, current, rest = {}, "", ""
     view = HookView(
         enabled=settings.hook.enabled,
         found=result is not None,
         current=current,
+        rest=rest,
         choice=choice,
         reverification=hook_choice.reverification(run_dir, choice),
         can_revert=(run_dir / hook_choice.HOOK_BEFORE).exists(),

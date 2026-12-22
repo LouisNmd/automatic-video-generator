@@ -22,7 +22,7 @@ from ..effects import emphasis_problem
 from ..fact_checker import FactCheckReport, changed_scenes
 from ..hook_engine import LEGEND, Edit, HookEntry, HookResult, _plain, filter_problems
 from ..motion_writer import write_json_atomic
-from ..script_models import first_sentence, spoken_words
+from ..script_models import first_sentence, hook_sentence, spoken_words
 from ..validation import revalidate_after_edit
 from . import editing
 
@@ -192,7 +192,10 @@ def _build(
         raise ValueError("Le script n'a aucune scène.")
     if kind == "current":
         choice = HookChoice(
-            kind="current", text=first_sentence(str(scenes[0].get("text", ""))), kept_current=True, family="current"
+            kind="current",
+            text=hook_sentence(str(scenes[0].get("text", ""))).sentence,
+            kept_current=True,
+            family="current",
         )
         return raw, raw, choice, editing.check_script(raw, settings)
 
@@ -244,7 +247,7 @@ def _build(
     choice = HookChoice(
         kind=kind,
         entry_id=entry.id,
-        text=new["hook"],
+        text=hook_sentence(first["text"]).sentence,
         family=entry.family,
         form=entry.form,
         accepted_edits=accepted,

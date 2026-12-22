@@ -96,6 +96,7 @@ test("the cards show the sentence, the image, the plan type, the noise, the ques
   expect(screen.getByText("2 dont 1 indispensable")).toBeTruthy();
   expect(screen.getByText("Accroche actuelle")).toBeTruthy();
   expect(screen.getByText("Candidates écartées (1)")).toBeTruthy();
+  expect(screen.queryByText(/Suite de la scène 1/)).toBeNull();
 });
 
 test("choosing shows the edits before and after, the words and the duration from the API", async () => {
@@ -231,4 +232,11 @@ test("nothing can be chosen while a task runs", async () => {
   show(props({ busy: true }));
   await screen.findByText("Il garde la clé.");
   expect(screen.getByRole("radio", { name: /Il garde la clé\./ }).matches(":disabled")).toBe(true);
+});
+
+test("the current hook keeps its mark, and what follows in scene 1 is shown only when there is some (#312)", async () => {
+  serve({ ...baseView, current: "Qui repose ici ?", rest: "La réponse est gravée." });
+  show();
+  expect(await screen.findByText("« Qui repose ici ? »")).toBeTruthy();
+  expect(screen.getByText("Suite de la scène 1 : « La réponse est gravée. »")).toBeTruthy();
 });
