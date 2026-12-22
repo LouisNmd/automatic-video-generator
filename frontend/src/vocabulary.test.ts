@@ -23,7 +23,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["option de commande", /(^|\s)--[a-z]{3}/],
   ["nom de fichier technique", /\b[\w-]+\.(json|jsonl|mp4|mp3|ass|yaml)\b/],
   ["« run »", /\b(ce|un|le|du|sur) run\b/i],
-  ["tutoiement", /\b(clique|tu peux|tu veux|tu lanceras|ton|tes|ta)\b/i],
+  ["tutoiement", /(?<![\p{L}])(clique|tu peux|tu veux|tu lanceras|ton|tes|ta)(?![\p{L}])/iu], // \b cuts « êtes » in two
   ["accord entre parenthèses", /\w\(s\)/],
 ];
 

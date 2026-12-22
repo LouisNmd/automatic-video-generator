@@ -151,6 +151,21 @@ def main(app: Path) -> None:
             for tool in ("ffmpeg", "ffprobe", "libass"):
                 if checks[tool]["level"] != "ok":
                     fail(f"état de l'installation : {checks[tool]}")
+            # An update waits for this marker before dropping the previous version (#366).
+            update = Path(tmp) / "support" / "update"
+            update.mkdir(parents=True, exist_ok=True)
+            state = {"id": "smoke", "kind": "update", "version": health["version"], "previous": "0", "seen": False}
+            (update / "state.json").write_text(json.dumps(state), encoding="utf-8")
+            request = urllib.request.Request(
+                f"{info['url']}/api/update/started", data=b"{}", headers={"X-Video-Gen-Token": info["token"]}
+            )
+            urllib.request.urlopen(request, timeout=10).close()
+            if not (update / "started-smoke.json").is_file():
+                fail("l'app démarrée n'a pas écrit son marqueur de démarrage")
+            if next(iter(app.rglob("swap.sh")), None) is None:
+                fail("script de remplacement absent de l'app")
+            if next(iter(app.rglob("update_test.json")), None) is not None:
+                fail("réglage de test de la mise à jour présent dans l'app")
             print(f"OK : serveur {health['version']} sur {info['url']}, outils trouvés sans PATH")
         finally:
             server.terminate()

@@ -21,6 +21,7 @@ import webbrowser
 import uvicorn
 from loguru import logger
 
+from .self_update import SelfUpdater
 from .server import AppContext, create_app
 
 
@@ -33,7 +34,8 @@ class LocalServer:
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", port))
         self.port: int = self.sock.getsockname()[1]
-        config = uvicorn.Config(create_app(ctx), log_level="warning", access_log=False)
+        self.app = create_app(ctx)
+        config = uvicorn.Config(self.app, log_level="warning", access_log=False)
         self.server = uvicorn.Server(config)
         self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.sock]}, daemon=True)
 
@@ -59,7 +61,7 @@ class LocalServer:
         self.thread.join(timeout=10)
 
 
-def _window(server: LocalServer) -> None:
+def _window(server: LocalServer, updater: SelfUpdater) -> None:
     import webview
 
     window = webview.create_window(
@@ -72,7 +74,7 @@ def _window(server: LocalServer) -> None:
 
     def on_closing() -> bool:
         count = server.ctx.jobs.running_count()
-        if not count:
+        if not count or updater.quitting:
             return True
         return bool(
             window.create_confirmation_dialog(
@@ -83,6 +85,7 @@ def _window(server: LocalServer) -> None:
         )
 
     server.ctx.pick_folder = pick_folder
+    updater.quit = window.destroy
     window.events.closing += on_closing
     webview.start()
 
@@ -94,18 +97,21 @@ def run_app(browser: bool = False, headless: bool = False, port: int = 0) -> Non
     ctx = AppContext()
     server = LocalServer(ctx, port)
     server.start()
+    updater: SelfUpdater = server.app.state.updater
+    stopped = threading.Event()
+    updater.quit = stopped.set
     logger.info(f"Video Generator : serveur local sur {server.base_url}")
     try:
         if headless:
             print(json.dumps({"url": server.base_url, "port": server.port, "token": ctx.token}), flush=True)
-            _wait_forever()
+            stopped.wait()
         elif browser:
             webbrowser.open(server.open_url)
             print(f"Interface ouverte dans le navigateur : {server.base_url} (Ctrl+C pour quitter)")
-            _wait_forever()
+            stopped.wait()
         else:
             try:
-                _window(server)
+                _window(server, updater)
             except ImportError as e:
                 raise RuntimeError(
                     'pywebview n\'est pas installé : pip install -e ".[app]" (sur Mac), ou video-gen app --browser'
@@ -117,11 +123,6 @@ def run_app(browser: bool = False, headless: bool = False, port: int = 0) -> Non
         for job in ctx.jobs.running():
             ctx.jobs.stop(job.id)
         server.stop()
-
-
-def _wait_forever() -> None:
-    while True:
-        time.sleep(3600)
 
 
 def frozen_main() -> None:

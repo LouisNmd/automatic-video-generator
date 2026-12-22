@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, api, json, type AppInfo, type FoldersState, type SettingsForm } from "../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../settingsSchema";
 import { TextArea } from "../components/TextArea";
+import { useAskUnsaved } from "../components/Confirm";
+import { useLeaveGuard } from "../components/drafts";
 
 type Values = Record<string, unknown>;
 
@@ -180,6 +182,24 @@ export function SettingsFormSection() {
   const [saved, setSaved] = useState(false);
   const [folders, setFolders] = useState<FoldersState | null>(null);
   const [canPick, setCanPick] = useState(false);
+  const askUnsaved = useAskUnsaved();
+  // The update closes the app (#366): a changed form is asked about first.
+  useLeaveGuard(async () => {
+    if (!form || JSON.stringify(values) === JSON.stringify(form.values)) return true;
+    const answer = await askUnsaved();
+    if (answer === "cancel") return false;
+    if (answer === "discard") {
+      setValues(form.values as Values);
+      return true;
+    }
+    try {
+      await api("/api/settings", json("PUT", { values }));
+      return true;
+    } catch (e) {
+      setErrors(e instanceof ApiError && e.details.length ? e.details : [(e as Error).message]);
+      return false;
+    }
+  });
 
   const load = () =>
     Promise.all([

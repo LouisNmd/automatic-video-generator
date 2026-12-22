@@ -272,9 +272,29 @@ jobs:
           INSTALL="Application Mac (Intel). Installation : téléchargez le zip, ouvrez-le, glissez l'app dans Applications. Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »."
           gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
             -f tag_name="v$VERSION" -f target_commitish="$RELEASE_SHA" --jq .body > generated-notes.md
+          # The app shows « non testée » for a release whose notes say so (#366).
+          if [ "$SKIP_SMOKE" = "true" ]; then
+            printf 'Version non testée : test de fumée sauté.\n\n' | cat - generated-notes.md > untested.md
+            mv untested.md generated-notes.md
+          fi
           { printf '%s\n\n' "$INSTALL"; cat generated-notes.md; } > release-notes.md
           gh release create "v$VERSION" "dist/Video-Generator-$VERSION-mac-intel.zip" \
             --target "$RELEASE_SHA" \
             --title "Video Generator $VERSION" \
             --notes-file release-notes.md \
             --latest
+
+      # The app refuses to install a file without digest (#366): better to know at release time.
+      - name: Vérifier l'empreinte du zip publié
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NAME="Video-Generator-$VERSION-mac-intel.zip"
+          DIGEST=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" \
+            --jq ".assets[] | select(.name == \"$NAME\") | .digest")
+          if [ "$DIGEST" != "sha256:$(shasum -a 256 "dist/$NAME" | cut -d' ' -f1)" ]; then
+            echo "::error::Empreinte absente ou différente pour $NAME : l'app refusera la mise à jour ($DIGEST)."
+            exit 1
+          fi

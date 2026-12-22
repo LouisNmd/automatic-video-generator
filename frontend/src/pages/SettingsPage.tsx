@@ -5,6 +5,7 @@ import { InstallSection } from "./InstallSection";
 import { KeysSection } from "./KeysSection";
 import { SettingsFormSection } from "./SettingsFormSection";
 import { StatsSection } from "./StatsSection";
+import { UpdateSection } from "./UpdateSection";
 import { WorkdirPicker } from "./WorkdirPicker";
 
 export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: AppInfo) => void }) {
@@ -30,6 +31,7 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
       <StatsSection />
       <InstallSection refresh={refresh} />
       <SettingsFormSection />
+      <UpdateSection />
       <section className="card">
         <h3>Un problème ?</h3>
         <BugReportButton />
