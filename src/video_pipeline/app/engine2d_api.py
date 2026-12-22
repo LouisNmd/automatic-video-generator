@@ -29,6 +29,7 @@ from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
 from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
+from ..scene_render import preview_stale
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, RETIRED, plan_recipes, reason
 from ..visuals import load_script
@@ -145,6 +146,8 @@ class Engine2DView(BaseModel):
     notice: str | None = None
     #: True when the preview of the scene exists (« Relancer l'animation 2D » instead of « Lancer », #272).
     preview_made: bool = False
+    #: That preview is older than the last change of the scene (#288).
+    preview_stale: bool = False
 
 
 class UseComposed(BaseModel):
@@ -388,6 +391,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         missing_drawings=mine.new_drawings if mine else 0,
         draw_usd=mine.usd_high if mine else 0.0,
         preview_made=(run_dir / "segments" / f"preview_{index:02d}.mp4").is_file(),
+        preview_stale=preview_stale(run_dir, index),
         still_kept=generator.still_kept(visuals, index) if scene_layers is not None and drawn else None,
     )
 

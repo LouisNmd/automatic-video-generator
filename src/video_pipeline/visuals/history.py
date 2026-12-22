@@ -170,6 +170,7 @@ def restore(visuals_dir: Path, stem: Path, version_id: str, current: ImageEntry 
     archive(visuals_dir, stem, current)
     target = stem.with_suffix(source.suffix)
     os.replace(source, target)
+    os.utime(target)  # a new date: what was made from the replaced image is older than it (#288)
     return ImageEntry(
         key=chosen.key,
         file=target.relative_to(visuals_dir).as_posix(),

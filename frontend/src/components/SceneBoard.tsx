@@ -912,7 +912,7 @@ function ScenePanel({
     <article className="scene scene-panel" aria-label={`Scène ${number}`}>
       <div className="scene-media">
         <div ref={setMarksHost} className="marks-host" />
-        {marksOpen ? null : scene.preview ? (
+        {marksOpen ? null : scene.preview && !scene.preview_stale && !drawing ? (
           <video
             key={scene.preview.version}
             className="scene-preview"
@@ -947,6 +947,14 @@ function ScenePanel({
             {is2d ? "Pas d'image clé : cette scène est dessinée par le moteur 2D" : "Cette scène n'a pas d'image clé"}
           </span>
         )}
+        {scene.preview && scene.preview_stale && !drawing && !marksOpen ? (
+          <p className="small muted">
+            L'aperçu animé date d'avant la dernière modification.{" "}
+            <button type="button" className="small" disabled={busy} onClick={() => void preview()}>
+              Aperçu de la scène {number}
+            </button>
+          </p>
+        ) : null}
       </div>
       <div className="scene-side">
         <header className="scene-head">

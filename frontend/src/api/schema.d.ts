@@ -2640,6 +2640,11 @@ export interface components {
              * @default false
              */
             preview_made: boolean;
+            /**
+             * Preview Stale
+             * @default false
+             */
+            preview_stale: boolean;
             /** Reason */
             reason?: string | null;
             /** Recipe */
@@ -4408,6 +4413,11 @@ export interface components {
             /** Next After */
             next_after?: number | null;
             preview?: components["schemas"]["Media"] | null;
+            /**
+             * Preview Stale
+             * @default false
+             */
+            preview_stale: boolean;
             /** Prompt */
             prompt?: string | null;
             /**
