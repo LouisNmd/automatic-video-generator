@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.1.2 — décembre 2026
 
 - « Décor vivant » : un rayon de lumière dessiné dans le décor s'anime (intensité qui respire, grains de poussière), l'ambiance du script (poussière, neige) s'affiche enfin, et un décor où rien ne bouge le dit. Des vidéos en cours changent d'aspect au prochain rendu (#380).
 
