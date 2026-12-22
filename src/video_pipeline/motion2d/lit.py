@@ -1,4 +1,4 @@
-"""« Objet éclairé » (#310): one object in the centre, an off-screen source, a light that lives.
+"""The lights of « Objet éclairé » (#310), also ticked on any animated plan (#381): a source, a light that lives.
 
 Ported from the prototype of #280 with the settings the user approved: a flame and its dust indoors or at night, the
 shadow of a cloud and a breathing vignette by day. Every effect is a pure function of the time with fixed seeds;
@@ -14,11 +14,11 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from .ambience import flick, is_daytime
+from .ambience import flick
 from .layer import Image
 from .table import CANVAS
 
-__all__ = ["lit_frames"]
+__all__ = ["breathing", "cloud_shadow", "dust", "flame"]
 
 W, H = CANVAS.width, CANVAS.height
 QW, QH = W // 4, H // 4
@@ -41,7 +41,7 @@ def _enlarge(small: Mask) -> Image:
     return np.asarray(cv2.cvtColor(full, cv2.COLOR_GRAY2BGR), dtype=np.uint8)
 
 
-def _flame(img: Image, light: tuple[float, float]) -> Effect:
+def flame(img: Image, light: tuple[float, float]) -> Effect:
     """The halo pulses like a flame, the brightest paint follows."""
     bright = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (QW, QH), interpolation=cv2.INTER_AREA)
     paint = np.clip((cv2.GaussianBlur(bright, (0, 0), 3).astype(np.float32) - 90) / 130, 0, 1)
@@ -55,10 +55,10 @@ def _flame(img: Image, light: tuple[float, float]) -> Effect:
     return apply
 
 
-def _specks(beam: Mask, t: float) -> NDArray[np.uint8]:
+def _specks(beam: Mask, t: float, count: int) -> NDArray[np.uint8]:
     """A few small specks of dust (0.9 to 2.3 px of radius), seen only where the light falls. Fixed seed."""
     mask = np.zeros((H, W), np.uint8)
-    for x, y, a, k, v, e in np.random.default_rng(7).random((110, 6)):
+    for x, y, a, k, v, e in np.random.default_rng(7).random((count, 6)):
         px = (x * W + 26 * t * (v - 0.35) + 20 * math.sin(TAU * (0.10 + 0.12 * k) * t + a * 6.28)) % W
         py = (y * H - 20 * t * (0.4 + v) + 16 * math.sin(TAU * (0.08 + 0.10 * e) * t + k * 6.28)) % H
         s = float(beam[int(py), int(px)]) * (0.55 + 0.45 * math.sin(TAU * (0.3 + 0.4 * e) * t + a * 9))
@@ -68,18 +68,20 @@ def _specks(beam: Mask, t: float) -> NDArray[np.uint8]:
     return np.asarray(cv2.GaussianBlur(mask, (0, 0), 0.7), dtype=np.uint8)
 
 
-def _dust(light: tuple[float, float]) -> Effect:
+def dust(light: tuple[float, float], strength: float = 1.0) -> Effect:
+    count = max(1, round(110 * strength))
     beam = np.asarray(cv2.resize(_halo(*light), (W, H)), dtype=np.float32)
 
     def apply(frame: Image, t: float) -> Image:
-        specks = _specks(beam, t)
-        layer = cv2.merge([cv2.convertScaleAbs(specks, alpha=0.75 * share) for share in WARM])
+        specks = _specks(beam, t, count)
+        level = 0.75 * min(1.0, strength)
+        layer = cv2.merge([cv2.convertScaleAbs(specks, alpha=level * share) for share in WARM])
         return np.asarray(cv2.add(frame, layer), dtype=np.uint8)
 
     return apply
 
 
-def _cloud(duration: float) -> Effect:
+def cloud_shadow(duration: float) -> Effect:
     """The soft shadow of a cloud crosses the picture."""
     ys, xs = np.mgrid[0:QH, 0:QW].astype(np.float32)
     along = xs + 0.35 * ys
@@ -95,7 +97,7 @@ def _cloud(duration: float) -> Effect:
     return apply
 
 
-def _breathing(img: Image, duration: float) -> Effect:
+def breathing(img: Image, duration: float) -> Effect:
     """A vignette that closes in and opens again, twice over the scene."""
     ys, xs = np.mgrid[0:QH, 0:QW].astype(np.float32)
     radius = np.hypot((xs / QW - 0.5) * 2, (ys / QH - 0.5) * 2) / math.sqrt(2)
@@ -107,22 +109,3 @@ def _breathing(img: Image, duration: float) -> Effect:
         return np.asarray(cv2.addWeighted(frame, 1.0, dark, -depth, 0), dtype=np.uint8)
 
     return apply
-
-
-def lit_frames(
-    img: Image, light: tuple[float, float], description: str, fps: int, frames: int
-) -> Callable[[int], Image]:
-    """The frame function of a lit object: ``img`` is the drawing already at the size of the video."""
-    duration = frames / fps
-    if is_daytime(description):
-        effects = [_cloud(duration), _breathing(img, duration)]
-    else:
-        effects = [_flame(img, light), _dust(light)]
-
-    def frame(i: int) -> Image:
-        out = img
-        for effect in effects:
-            out = effect(out, i / fps)
-        return out
-
-    return frame

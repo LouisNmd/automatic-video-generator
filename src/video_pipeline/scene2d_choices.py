@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, ValidationError, model_serializer
 
 __all__ = ["CHOICES", "Choices", "SceneChoice", "choice_of", "load_choices", "resolved_mode", "save_choices"]
 
@@ -31,10 +31,21 @@ class SceneChoice(BaseModel):
     trigger: str | None = None
     #: « Taille du personnage » (#278); ``None`` = normal.
     size: Literal["small", "large"] | None = None
+    #: The effects ticked by hand (#381); ``None`` = the engine's own, an empty list = none at all.
+    effects: list[str] | None = None
+    #: « Intensité » in percent; ``None`` = 100.
+    intensity: int | None = None
+
+    @model_serializer(mode="wrap")
+    def _without_unchosen(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Effects and intensity appear only when chosen, so that the fingerprints of other scenes never move."""
+        data: dict[str, Any] = handler(self)
+        return {k: v for k, v in data.items() if v is not None or k not in ("effects", "intensity")}
 
     @property
     def empty(self) -> bool:
-        return self.mode is None and self.recipe is None and self.trigger is None and self.size is None
+        values = (self.mode, self.recipe, self.trigger, self.size, self.effects, self.intensity)
+        return all(value is None for value in values)
 
 
 class Choices(BaseModel):

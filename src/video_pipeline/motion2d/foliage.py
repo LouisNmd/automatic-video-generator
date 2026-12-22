@@ -69,7 +69,7 @@ def foliage_mask(img: Image, exclude: NDArray[np.uint8] | None = None) -> NDArra
 class Foliage:
     """The green masses of a decor, swaying: the foot of every mass is still, its top moves most."""
 
-    def __init__(self, mask: NDArray[np.uint8], scale: float = 1.0) -> None:
+    def __init__(self, mask: NDArray[np.uint8], scale: float = 1.0, gain: float = 1.0) -> None:
         h, w = mask.shape
         self.scale = scale
         ys, xs = np.where(mask > 0)
@@ -92,7 +92,7 @@ class Foliage:
             weight[part] = height[part]
         full = cv2.resize(weight, (box.shape[1], box.shape[0]), interpolation=cv2.INTER_LINEAR)
         feather = cv2.GaussianBlur(box.astype(np.float32), (0, 0), 2.0)
-        self.weight = (full * SWAY * scale).astype(np.float32)
+        self.weight = (full * SWAY * scale * gain).astype(np.float32)
         self.mask3 = cv2.merge([np.asarray(feather * 255, dtype=np.uint8)] * 3)
         self.rest3 = 255 - self.mask3
         self.cols = np.arange(self.x0, self.x1, dtype=np.float32)

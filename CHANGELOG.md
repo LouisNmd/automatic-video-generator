@@ -2,6 +2,8 @@
 
 ## 1.1.2 — décembre 2026
 
+- Moteur 2D : un bloc « Effets » par scène pour cocher, combiner et doser ce qui bouge (poussière, lumière qui vacille, faisceau, eau, neige…), avec un curseur d'intensité. Sans choix de votre part, les vidéos sont rendues exactement comme avant (#381).
+
 - « Décor vivant » : un rayon de lumière dessiné dans le décor s'anime (intensité qui respire, grains de poussière), l'ambiance du script (poussière, neige) s'affiche enfin, et un décor où rien ne bouge le dit. Des vidéos en cours changent d'aspect au prochain rendu (#380).
 
 - Modifier une scène ne périme plus l'aperçu des autres (#378) : seul ce qui change dans la scène elle-même compte (et la scène d'avant en cas de glissement). Revenir au choix précédent rend l'aperçu à nouveau valable.

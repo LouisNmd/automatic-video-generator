@@ -26,6 +26,7 @@ from ..layers.analysis import load_bgr
 from ..layers.generator import LayerGenerator, load_marks
 from ..layers.models import LayersIndex
 from ..scene2d_choices import choice_of
+from ..scene2d_effects import normalize, write_seen
 from ..script_models import Scene
 from ..staging import RETIRED, trigger_instant
 from ..visuals import load_script
@@ -52,6 +53,8 @@ class SceneSetup:
         self.key_parts = key_parts
         #: The drawings of the scene that the check refused and that are kept all the same (#275).
         self.to_check = to_check or []
+        #: ``(visuals folder, scene)``: where to keep what the render finds about the effects (#381).
+        self.seen_at: tuple[Path, int] | None = None
 
 
 def _roles(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[dict[str, Any], list[str]]:
@@ -165,6 +168,8 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         size=chosen.size,
         light=_light(index, ids, visuals / "layers"),
         ambience=staging.ambience,
+        chosen=None if chosen.effects is None else tuple(normalize(chosen.effects)),
+        strength=(chosen.intensity or 100) / 100,
     )
     table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
@@ -189,7 +194,14 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append(["size", setup.size])
     if setup.ambience != "none":
         parts.append(["ambience", setup.ambience])
-    return SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
+    if setup.chosen is not None:
+        parts.append(["effects", setup.chosen])
+    if setup.strength != 1.0:
+        parts.append(["intensity", setup.strength])
+    found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
+    found.seen_at = (visuals, number)
+    setup.survey = True
+    return found
 
 
 def segment_key_2d(setup: SceneSetup, flash: str) -> str:
@@ -220,6 +232,8 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
             f"{e} Un dessin de cette scène est « à vérifier » ({', '.join(setup.to_check)}) : « Garder ce dessin "
             "quand même » ne règle pas ce problème ; redessinez-le, ou déposez votre propre image à sa place."
         ) from e
+    if setup.seen_at is not None and setup.inputs.seen is not None:
+        write_seen(*setup.seen_at, *setup.inputs.seen)
     inputs = setup.inputs
     previous: Any = None
 

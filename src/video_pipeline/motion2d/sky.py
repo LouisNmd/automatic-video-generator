@@ -111,7 +111,9 @@ def sky_mask(img: Image) -> NDArray[np.uint8] | None:
 class Birds:
     """A few ink silhouettes flapping across the sky, each on its own course; a bird that leaves comes back."""
 
-    def __init__(self, sky: NDArray[np.uint8] | None, size: tuple[int, int], scale: float = 1.0, seed: int = 9) -> None:
+    def __init__(
+        self, sky: NDArray[np.uint8] | None, size: tuple[int, int], scale: float = 1.0, seed: int = 9, count: int = 4
+    ) -> None:
         h, w = size
         rng = np.random.default_rng(seed)
         self.width, self.margin, self.scale = w, 120.0 * scale, scale
@@ -132,12 +134,12 @@ class Birds:
         low = top + 0.12 * (bottom - top)
         high = top + 0.65 * (bottom - top)
         self.items: list[tuple[float, float, float, float, float, float, float, float, float]] = []
-        for k in range(4):
+        for k in range(count):
             y0, left, right = self._course(sky, low, high, w, rng)
             length = right - left + 2 * self.margin
             speed = (52 + 40 * rng.random()) * scale
             span = (20 + 20 * rng.random()) * scale
-            offset = (k / 4 + 0.2 * rng.random()) * length  # the birds are spread along their course
+            offset = (k / count + 0.2 * rng.random()) * length  # the birds are spread along their course
             beat = 1.3 + 0.8 * rng.random()
             self.items.append(
                 (offset, y0, speed, span, beat, rng.random() * TWO_PI, rng.random() * TWO_PI, left, right)

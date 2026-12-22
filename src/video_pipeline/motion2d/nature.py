@@ -121,9 +121,11 @@ class Glints:
 class Water:
     """A stretch of water that moves: rows slide sideways in waves, thinner near the horizon, and glints twinkle."""
 
-    def __init__(self, mask: NDArray[np.uint8], light: tuple[int, int, int], scale: float = 1.0) -> None:
+    def __init__(
+        self, mask: NDArray[np.uint8], light: tuple[int, int, int], scale: float = 1.0, gain: float = 1.0
+    ) -> None:
         h, w = mask.shape
-        reach = math.ceil(NEAR_SLIDE * scale) + 3
+        reach = math.ceil(NEAR_SLIDE * scale * max(1.0, gain)) + 3  # a wider swell starts further from the shore
         solid = cv2.erode(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1, 2 * reach + 1)))
         feather = cv2.GaussianBlur(solid.astype(np.float32), (0, 0), 2.5)
         ys, xs = np.where(feather > 0.01)
@@ -140,7 +142,7 @@ class Water:
         # Depth 0 at the far edge of the sea, 1 at its near edge: the slide grows, the waves widen.
         top, bottom = float(ys.min()), float(max(ys.max(), ys.min() + 1))
         depth = np.clip((rows - top) / (bottom - top), 0, 1)
-        self.slide = ((FAR_SLIDE + (NEAR_SLIDE - FAR_SLIDE) * depth) * scale).astype(np.float32)
+        self.slide = ((FAR_SLIDE + (NEAR_SLIDE - FAR_SLIDE) * depth) * scale * gain).astype(np.float32)
         self.band = (26 * depth**1.7).astype(np.float32)  # bands thin out towards the horizon
         self.band2 = (9 * depth**1.3 + 2).astype(np.float32)
         self.cols = (cols / max(1.0, 0.18 * w)).astype(np.float32)
