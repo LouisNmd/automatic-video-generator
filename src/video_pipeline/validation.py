@@ -518,6 +518,18 @@ def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str, c
 # ------------------------------------------------------------------ validation
 
 
+def _unfinished_scenes(run_dir: Path) -> str | None:
+    """A scene added by hand (#300) has no text or no shot until the person writes them."""
+    scenes = (_raw_script(run_dir) or {}).get("scenes") or []
+    for i, scene in enumerate(scenes):
+        if not str(scene.get("text", "")).strip():
+            return f"La scène {i + 1} n'a pas de texte : écrivez-le avant de valider le script."
+        shot = scene.get("shot") or {}
+        if not str(shot.get("frame") or shot.get("action") or "").strip() and "shot" in scene:
+            return f"La scène {i + 1} n'a pas de plan d'image : écrivez-le avant de valider le script."
+    return None
+
+
 def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck: bool = False) -> list[StageState]:
     """Validate ``stage`` (after every earlier stage was validated) and return the states.
 
@@ -543,6 +555,11 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
         raise ValueError(f"« {target.label} » est en cours : attendez la fin de la tâche.")
     if target.status == "failed":
         raise ValueError(f"« {target.label} » a échoué ({target.error}) : relancez-la avant de la valider.")
+
+    if stage == "script":
+        unfinished = _unfinished_scenes(run_dir)
+        if unfinished:
+            raise ValueError(unfinished)
 
     if stage == "factcheck" and settings.factcheck.enabled:
         report = _report(run_dir)

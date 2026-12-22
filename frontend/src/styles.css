@@ -544,3 +544,12 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 /* Character size of a 2D scene (#278). */
 .size-choice { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .size-sheet { width: 100%; }
+
+.scene-structure li {
+  margin-bottom: 0.75rem;
+}
+
+.scene-structure .add-scene {
+  display: inline-flex;
+  gap: 0.25rem;
+}

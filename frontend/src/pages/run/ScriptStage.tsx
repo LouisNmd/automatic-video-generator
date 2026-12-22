@@ -2,6 +2,7 @@ import { TextsEditor } from "../../components/Editors";
 import { ProofreadingPanel } from "../../components/ProofreadingPanel";
 import { RewritePanel } from "../../components/RewritePanel";
 import { ScriptReader } from "../../components/ScriptReader";
+import { SceneStructure } from "../../components/SceneStructure";
 import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
 
@@ -55,6 +56,17 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           busy={r.busy}
           onEdit={() => r.setEditingTexts(true)}
           onRewriteDuration={(range) => void r.rewriteForDuration(range)}
+        />
+        <SceneStructure
+          detail={detail}
+          busy={r.busy}
+          proposal={r.planProposal}
+          onPlan={(scene) => void r.proposePlan(scene)}
+          onChanged={() => {
+            r.setPlanProposal(null);
+            void r.load();
+          }}
+          beforeSave={r.guardEdit("script")}
         />
         <RewritePanel
           detail={detail}

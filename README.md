@@ -66,6 +66,8 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - **Vérification des faits bloquante** : la page affiche, scène par scène, les affirmations fausses avec leurs sources et propose « J'ai corrigé, reprendre » ou « Maintenir le texte » (avec confirmation). **Corriger sur place** : sur une scène contestée, « Corriger cette scène » ouvre un petit éditeur (texte lu et affirmations à vérifier ; « Reprendre la correction » copie la correction proposée dans l'affirmation, jamais dans le texte lu). Le script reste validé ; la vérification passe « à revérifier » et « Revérifier les scènes modifiées (N) » ne refait (et ne facture) que ces scènes, avec confirmation.
 - Quitter l'app pendant une tâche demande confirmation, puis arrête la tâche.
 
+**Ajouter, retirer ou déplacer des scènes** (étape Script) : possible tant qu'aucune image n'existe. Une scène ne se déplace qu'à l'intérieur de sa partie du récit, la première ne se supprime pas, et le plan d'une scène ajoutée s'écrit à la main ou avec Claude.
+
 **Publier** : la page d'une vidéo assemblée propose, pour chaque plateforme, les textes à copier, la page d'envoi à ouvrir, un rappel à cocher et « Marquer comme publiée » (voir « Publier une vidéo »). L'app ne publie rien elle-même.
 
 **Voix** (menu Voix) : recherche dans la bibliothèque ElevenLabs (voix masculines ou féminines, mot-clé, nombre) avec écoute de l'extrait de chaque voix, « Ajouter à mon compte », « Tester avec mes réglages » (extrait lu dans l'app, ~200 caractères facturés, confirmé), « Utiliser cette voix ». La voix par défaut (« Adam ») est américaine et sonne plat en français.

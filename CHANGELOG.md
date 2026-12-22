@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Ajouter, retirer, déplacer des scènes** (#300) : à l'étape Script, tant qu'aucune image n'existe. Le plan d'une scène ajoutée s'écrit à la main ou est proposé par Claude (environ 0,02 $, confirmé, rien n'est appliqué sans clic). La voix et la vérification sont alors à refaire, seulement pour les scènes changées côté vérification.
+
 - **Transitions entre scènes** (#306) : au Montage, « Transition glissée » par coupure (désactivée par défaut), ou en un clic aux changements de partie. La nouvelle image entre par la droite en 6 images, sans décaler ni la voix ni les coupes, sans son ni flash ; une au plus toutes les 3 coupures.
 
 - **Moteur 2D : la pluie** (#316) : un décor extérieur décrit comme pluvieux (rain, drizzle, storm…) reçoit une pluie inclinée sur trois profondeurs, en bruine, moyenne ou forte, derrière le personnage. Ni éclair ni clignotement. La version du moteur change : les scènes 2D sont à recalculer (gratuit).

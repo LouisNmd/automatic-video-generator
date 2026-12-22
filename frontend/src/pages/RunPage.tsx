@@ -1,4 +1,5 @@
 import { DraftsContext } from "../components/drafts";
+import type { PlanProposal } from "../components/SceneStructure";
 import { JobPanel } from "../components/JobPanel";
 import { ActionBar } from "./run/ActionBar";
 import { AssembleStage } from "./run/AssembleStage";
@@ -41,6 +42,8 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
               r.setProposal({ scene: r.rewriting, motion: motions[String(r.rewriting)], seq: Date.now() });
             }
             r.setRewriting(null);
+            const planned = finished.result as ({ scene?: number; shot?: unknown } & object) | null;
+            if (planned?.shot) r.setPlanProposal({ ...(planned as Omit<PlanProposal, "seq">), seq: Date.now() });
             r.load();
           }}
           onResume={(accept) =>

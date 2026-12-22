@@ -1586,6 +1586,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Scene */
+        post: operations["add_scene_api_runs__run__script_scenes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Scene */
+        delete: operations["remove_scene_api_runs__run__script_scenes__index__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes/{index}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Scene */
+        post: operations["move_scene_api_runs__run__script_scenes__index__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes/{index}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Scene Plan
+         * @description Keeps the shot of one scene, proposed or written by hand, while scenes may still change.
+         */
+        put: operations["save_scene_plan_api_runs__run__script_scenes__index__plan_put"];
+        /**
+         * Propose Scene Plan
+         * @description Claude proposes the shot of one scene: paid, nothing is applied.
+         */
+        post: operations["propose_scene_plan_api_runs__run__script_scenes__index__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/stages/{stage}/run": {
         parameters: {
             query?: never;
@@ -3498,6 +3573,14 @@ export interface components {
             /** Hint */
             hint?: string | null;
         };
+        /** MoveScene */
+        MoveScene: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+        };
         /** MusicGenerate */
         MusicGenerate: {
             /**
@@ -3595,6 +3678,13 @@ export interface components {
             personal: boolean;
             /** Title */
             title: string;
+        };
+        /** NewScene */
+        NewScene: {
+            /** Beat */
+            beat: string;
+            /** Index */
+            index: number;
         };
         /** NewVideo */
         NewVideo: {
@@ -3826,6 +3916,24 @@ export interface components {
             video_id: string;
         };
         /**
+         * Position
+         * @description What may be done with one scene; ``delete`` is None when it may be removed, else the reason.
+         */
+        Position: {
+            /** Delete */
+            delete?: string | null;
+            /**
+             * Down
+             * @default false
+             */
+            down: boolean;
+            /**
+             * Up
+             * @default false
+             */
+            up: boolean;
+        };
+        /**
          * Preview
          * @description What a choice would give, without writing anything (the screen shows it while the person types).
          */
@@ -4053,6 +4161,16 @@ export interface components {
         RestoreImage: {
             /** Version */
             version: string;
+        };
+        /**
+         * Restructured
+         * @description What a structure change left behind (#300): the stages, and what the person should know.
+         */
+        Restructured: {
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+            /** Warnings */
+            warnings?: string[];
         };
         /** ResultsList */
         ResultsList: {
@@ -4298,6 +4416,7 @@ export interface components {
             steps?: {
                 [key: string]: components["schemas"]["StepSummary"];
             };
+            structure?: components["schemas"]["SceneStructure"] | null;
             /** Target Duration */
             target_duration?: number[];
             /** Title */
@@ -4511,6 +4630,11 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** ScenePlanBody */
+        ScenePlanBody: {
+            shot: components["schemas"]["Shot"];
+            staging?: components["schemas"]["Staging"] | null;
+        };
         /** ScenePrompt */
         ScenePrompt: {
             /** Common */
@@ -4542,6 +4666,23 @@ export interface components {
             }[];
             /** Stages */
             stages: components["schemas"]["StageState"][];
+        };
+        /**
+         * SceneStructure
+         * @description What the app may offer (the front computes nothing).
+         */
+        SceneStructure: {
+            /** Allowed */
+            allowed: boolean;
+            /** Beats */
+            beats?: string[][];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Scenes */
+            scenes?: components["schemas"]["Position"][];
         };
         /**
          * SceneValidated
@@ -8131,6 +8272,183 @@ export interface operations {
             header?: never;
             path: {
                 run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_scene_api_runs__run__script_scenes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewScene"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_scene_api_runs__run__script_scenes__index__delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_scene_api_runs__run__script_scenes__index__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveScene"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_scene_plan_api_runs__run__script_scenes__index__plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenePlanBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_scene_plan_api_runs__run__script_scenes__index__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
             };
             cookie?: never;
         };
