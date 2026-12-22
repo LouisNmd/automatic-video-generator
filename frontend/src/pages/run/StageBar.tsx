@@ -20,7 +20,7 @@ export function StageBar({ r }: { r: RunCtx }) {
                 : "Cette étape est validée. Si vous la modifiez, les étapes suivantes concernées devront être revalidées."}
             </p>
           ) : null}
-          {currentState.status === "locked" ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
+          {currentState.status === "locked" && !r.inBoard ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
           {currentState.error ? <p className="error small">{currentState.error}</p> : null}
         </div>
       ) : null}

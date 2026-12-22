@@ -37,7 +37,7 @@ from ..script_rewrite import REWRITE, Rewrite, apply_rewrite
 from ..silent_edits import silent_equivalent
 from ..silent_voice import voice_impact
 from ..timeline import Timeline
-from ..validation import StageState, stage_states
+from ..validation import StageState, for_screen, screen_label, stage_states
 from ..visuals import CAST_DIR, CREDITS, history, load_script, scene_image
 from ..visuals import INDEX as VISUALS_INDEX
 from ..visuals.images import sha256
@@ -518,6 +518,9 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     )
     try:
         detail.stages = stage_states(run_dir, settings, running)
+        for view in detail.stages:
+            view.label = screen_label(view.stage)
+            view.stale_reason = for_screen(view.stale_reason) if view.stale_reason else None
     except Exception as e:  # a hand-broken script.json must not stop the page from opening
         problems.append(f"états des étapes indisponibles : {e}")
     try:
@@ -677,7 +680,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         problems.append("script.json date d'avant le format dessin animé (pas de plan par scène)")
     missing_images = [s.index for s in detail.scenes if s.image is None]
     if detail.scenes and missing_images:
-        detail.missing.append(f"Images clés manquantes : scènes {', '.join(map(str, missing_images))}")
+        detail.missing.append(f"Images manquantes : scènes {', '.join(map(str, missing_images))}")
     if detail.scenes and settings.clips.enabled:
         without = [s.index for s in detail.scenes if s.selected and s.clip.status in ("missing", "pending")]
         if without:

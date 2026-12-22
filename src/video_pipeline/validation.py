@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -50,6 +51,19 @@ LABELS: dict[str, str] = {
     "assemble": "Assemblage",
     "publish": "Publication",
 }
+
+
+def screen_label(stage: str) -> str:
+    """The name of a stage in the app, where both image stages are « Scènes » (#372)."""
+    return "Scènes" if stage in ("keyframes", "clips") else LABELS[stage]
+
+
+def for_screen(text: str) -> str:
+    """The app shows one « Scènes » step where the engine has two stages (#372): its messages name that one."""
+    text = re.sub(r"« (?:Images clés|Animation) »(?! de la scène)", "« Scènes »", text)
+    text = re.sub(r"^(?:Images clés|Animation) (?:modifiée?|a changé) depuis", "Les scènes ont changé depuis", text)
+    return text
+
 
 #: Stages whose output depends on another stage's output: the dependency's fingerprint is recorded at
 #: validation, and a change makes the stage stale. The script itself is not a dependency: its title or
@@ -420,7 +434,7 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
             f"{'personnage à redessiner' if len(cast) == 1 else 'personnages à redessiner'} : {', '.join(cast)}"
         )
     if drawn:
-        reasons["keyframes"] = f"images clés à refaire : scènes {', '.join(map(str, drawn))}"
+        reasons["keyframes"] = f"images à refaire : scènes {', '.join(map(str, drawn))}"
     return reasons
 
 

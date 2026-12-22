@@ -177,7 +177,7 @@ def _plan_whole_run(settings: Settings) -> Plan:
     plan.add("voice", f"Voix : environ {words * 6} caractères", costs.estimate_voice(settings, words * 6))
     images = costs.estimate_images(settings, scenes + MAX_CAST)
     images.usd_low = costs.estimate_images(settings, scenes + 1).usd_low
-    plan.add("visuals", f"Images : 1 à {MAX_CAST} personnages et environ {scenes} images clés", images, scenes)
+    plan.add("visuals", f"Images : 1 à {MAX_CAST} personnages et environ {scenes} images de scène", images, scenes)
     plan.notes.append("Estimation : le nombre de scènes et de personnages dépend du script écrit par Claude.")
     plan.notes.append("Les clips animés (payants) ne sont faits qu'après votre validation.")
     return plan
@@ -271,7 +271,7 @@ def plan_run(
         if cast:
             parts.append(f"personnages {', '.join(cast)}")
         if drawn:
-            parts.append(f"images clés des scènes {_scenes_text(drawn)}")
+            parts.append(f"images des scènes {_scenes_text(drawn)}")
         plan.add(
             "visuals",
             "Images : " + " ; ".join(parts),
@@ -446,7 +446,7 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
         if stage == "keyframes" and drawn:
             plan.add(
                 "visuals",
-                f"Images clés des scènes {_scenes_text(drawn)}",
+                f"Images des scènes {_scenes_text(drawn)}",
                 costs.estimate_images(settings, len(drawn)),
                 len(drawn),
             )

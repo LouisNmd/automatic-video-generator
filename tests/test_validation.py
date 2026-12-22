@@ -19,7 +19,7 @@ from video_pipeline.main import build_parser, run_command
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.run_lock import RunLockedError, run_lock
 from video_pipeline.timeline import WordTiming
-from video_pipeline.validation import fingerprint, stage_states, validate_stage
+from video_pipeline.validation import fingerprint, for_screen, screen_label, stage_states, validate_stage
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 
@@ -134,7 +134,7 @@ def test_changed_frame_makes_only_the_key_frames_stale(pipe: tuple[Pipeline, dic
     assert got["keyframes"] == "stale"
     assert got["voice"] == "validated", "a frame does not change the voice"
     assert got["cast"] == "validated"
-    assert reasons(run_dir, settings)["keyframes"] == "images clés à refaire : scènes 1"
+    assert reasons(run_dir, settings)["keyframes"] == "images à refaire : scènes 1"
 
 
 @requires_ffmpeg
@@ -473,3 +473,10 @@ def test_the_legacy_title_values_of_the_montage_fingerprint_never_change() -> No
     # A Montage validated before the title option was removed (#191) must stay validated: these are the values it
     # was fingerprinted with.
     assert _LEGACY_TITLE_SETTINGS == {"title_font_size": 70, "title_margin_v": 260, "title_seconds": 2.0}
+
+
+def test_the_app_names_one_scenes_step() -> None:
+    assert for_screen("Validez d'abord « Images clés » : …") == "Validez d'abord « Scènes » : …"
+    assert for_screen("Images clés a changé depuis la validation") == "Les scènes ont changé depuis la validation"
+    assert for_screen("« Animation » de la scène 2") == "« Animation » de la scène 2"  # a part of a scene
+    assert screen_label("clips") == "Scènes" and screen_label("voice") == "Voix"

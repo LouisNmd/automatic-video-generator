@@ -120,7 +120,7 @@ afterEach(() => {
   cleanup();
 });
 
-test("the stepper shows the eight stages, locked ones cannot be opened, and the stage shown is marked", async () => {
+test("the stepper shows one « Scènes » step for both image stages, locked ones cannot be opened, and the stage shown is marked", async () => {
   current = detail(baseStages);
   fakeFetch();
   render(
@@ -129,7 +129,7 @@ test("the stepper shows the eight stages, locked ones cannot be opened, and the 
     </ConfirmProvider>,
   );
   const stepper = await screen.findByRole("list", { name: "Étapes de la vidéo" });
-  expect(within(stepper).getAllByRole("button")).toHaveLength(8);
+  expect(within(stepper).getAllByRole("button")).toHaveLength(7);
   expect(screen.getByRole("button", { name: "1. Script : à valider" }).getAttribute("aria-current")).toBe("step");
   expect((screen.getByRole("button", { name: "3. Voix : verrouillée" }) as HTMLButtonElement).disabled).toBe(true);
   // Only the stage shown is mounted (#225): the others are not in the page at all.

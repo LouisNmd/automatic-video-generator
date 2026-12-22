@@ -3,7 +3,7 @@ import { HistoryClear } from "../../components/HistoryClear";
 import { SceneBoard } from "../../components/SceneBoard";
 import type { RunCtx } from "./useRun";
 
-/** « Scènes » (stages `keyframes` and `clips`): the scene board, or a message for a run too old to have one. */
+/** « Scènes » (stages `keyframes` and `clips`): the scene board, or why it is not there yet. */
 export function ScenesStage({ r }: { r: RunCtx }) {
   // Key frames drawn right now: the « scene » events of the step `visuals` carry the scene number.
   const drawing = r.working("visuals")
@@ -25,9 +25,21 @@ export function ScenesStage({ r }: { r: RunCtx }) {
         : info.phase === "preview"
           ? "Aperçu…"
           : null;
-  if (r.inBoard) {
+  if (!r.inBoard) return null;
+  const before = r.scenesBlocker;
+  const goBefore = before ? (
+    <button className="small" onClick={() => void r.go(before.stage)}>
+      Aller à l'étape « {before.label} »
+    </button>
+  ) : null;
+  if (r.showBoard) {
     return (
       <>
+        {r.castPending ? (
+          <p className="warn small" role="note">
+            Personnages à valider : les scènes restent consultables. {goBefore}
+          </p>
+        ) : null}
         <LayersReview
           run={r.detail.id}
           items={r.detail.layers_review ?? []}
@@ -60,16 +72,21 @@ export function ScenesStage({ r }: { r: RunCtx }) {
       </>
     );
   }
-  if (!r.boardMode && (r.current === "keyframes" || r.current === "clips")) {
-    return (
-      <section className="card" role="note">
-        <h3>Scènes</h3>
+  const scenes = r.detail.scenes ?? [];
+  return (
+    <section className="card" role="note">
+      <h3>Scènes</h3>
+      {scenes.length > 0 && !r.boardMode ? (
         <p>
           Cette vidéo est trop ancienne pour le tableau de scènes : elle reste lisible, mais ne peut plus être modifiée
           ici.
         </p>
-      </section>
-    );
-  }
-  return null;
+      ) : (
+        <p>
+          {before ? `Validez d'abord « ${before.label} ». ` : "Les scènes arrivent avec le script. "}
+          {goBefore}
+        </p>
+      )}
+    </section>
+  );
 }
