@@ -65,6 +65,8 @@ class AppConfig(BaseModel):
     caption_font_migrated: bool = False
     #: The reading speed threshold stored by an older version was moved to the new default once (#298).
     reading_limit_migrated: bool = False
+    #: Same for the old, too quiet, levels of the background music (#327).
+    music_level_migrated: bool = False
     #: Balances typed from the consoles, by service (``claude``, ``gemini``).
     balances: dict[str, EnteredBalance] = Field(default_factory=dict)
 
@@ -95,28 +97,39 @@ def load_settings_for_app() -> Settings:
 def migrate_settings() -> None:
     """Follow defaults Louis chose to change: ``settings.json`` holds every value, the old defaults too.
 
-    Caption font (#322) and reading speed threshold (#298). Each is moved once, so that choosing the old
-    value again afterwards is kept.
+    Caption font (#322), reading speed threshold (#298) and music level (#327). Each is moved once, so that
+    choosing the old value again afterwards is kept.
     """
     config = load_config()
-    if config.caption_font_migrated and config.reading_limit_migrated:
+    if config.caption_font_migrated and config.reading_limit_migrated and config.music_level_migrated:
         return
     try:
         data = stored_settings_data()
     except (OSError, ValueError):
         return  # unreadable settings are reported by their readers; tried again at the next start
     captions = data.get("captions")
+    changed = False
     if isinstance(captions, dict):
-        changed = False
         if not config.caption_font_migrated and captions.get("font") == "Montserrat":
             captions["font"] = "Titan One"
             changed = True
         if not config.reading_limit_migrated and captions.get("max_cps") == 20:
             captions["max_cps"] = 30.0
             changed = True
-        if changed:
-            write_json_atomic(settings_path(), data)
-    config.caption_font_migrated = config.reading_limit_migrated = True
+    assembler = data.get("assembler")
+    if not config.music_level_migrated and isinstance(assembler, dict):
+        ducking = assembler.get("ducking")
+        for holder, name, old, new in (
+            (assembler, "music_volume", 0.15, 0.3),
+            (ducking, "threshold", 0.05, 0.1),
+            (ducking, "ratio", 8.0, 3.0),
+        ):
+            if isinstance(holder, dict) and holder.get(name) == old:
+                holder[name] = new
+                changed = True
+    if changed:
+        write_json_atomic(settings_path(), data)
+    config.caption_font_migrated = config.reading_limit_migrated = config.music_level_migrated = True
     save_config(config)
 
 

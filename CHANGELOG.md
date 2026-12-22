@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- La musique de fond est plus forte par défaut (environ 18 dB sous la voix au lieu de 29). Les réglages restés aux anciennes valeurs sont repris une fois ; les vidéos déjà validées le restent, et le nouveau volume s'applique au prochain réassemblage (#327).
+
 - La page d'une vidéo dont le `manifest.json` manque ou est illisible s'ouvre de nouveau au lieu de planter.
 
 - L'alerte de vitesse de lecture des sous-titres ne se déclenche plus qu'au-dessus de 30 caractères par seconde (au lieu de 20), seuil choisi d'après deux vraies vidéos ; un réglage resté à 20 passe à 30 une fois (#298).

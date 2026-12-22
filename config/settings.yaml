@@ -136,7 +136,7 @@ assembler:
   ken_burns: true
   ken_burns_zoom: 0.18
   music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
-  music_volume: 0.15  # [R10] niveau avant la baisse sous la voix (ducking ci-dessous) : la voix reste intelligible
+  music_volume: 0.3   # [R10] niveau avant la baisse sous la voix (ducking ci-dessous) : environ 18 dB sous la voix
   # Musique des vidéos qui n'en choisissent pas (choix par vidéo : étape Montage, ou `assemble --music`).
   # Un identifiant du catalogue assets/music/catalog.json, "mine" (music_path), "none" (aucune) ;
   # vide = music_path s'il existe, sinon aucune musique.
@@ -170,8 +170,8 @@ assembler:
     frames: 4
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true
-    threshold: 0.05
-    ratio: 8.0
+    threshold: 0.1
+    ratio: 3.0
     release: 400
   ambience:                  # bruitage d'une scène (champ « Bruitage de la scène »), baissé sous la voix
     ambience_volume: 0.35    # avant la baisse sous la voix ; première estimation, à régler à l'oreille

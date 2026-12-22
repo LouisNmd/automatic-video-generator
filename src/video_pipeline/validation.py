@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from . import run_state as rs
 from .ambience import used
 from .clips import ClipsIndex
-from .config import Settings
+from .config import AssemblerConfig, Settings
 from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .music import USER_PREFIX, resolve_music
@@ -287,6 +287,25 @@ _LEGACY_SOUND_SETTINGS: dict[str, object] = {
 _LEGACY_SOUND_FILES = [["whoosh/synth_01.wav", 45060], ["impact/synth_01.wav", 39768], ["riser/synth_01.wav", 132378]]
 
 
+def _level(value: float, old: float, new: float) -> float:
+    """The level as hashed: the new default counts as the old one, so that a validated Montage stays validated.
+
+    The two are swapped rather than merged: going back to the old value is still a change.
+    """
+    return old if value == new else new if value == old else value
+
+
+def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
+    """The assembly settings that change the edit, with the music levels as older versions hashed them (#327)."""
+    # The music folder is left out: only the file it gives (music_file) changes the edit.
+    # The background sounds (#276) count only when one is used: their settings alone change nothing.
+    data = cfg.model_dump(exclude={"music_folder", "from_segments", "ambience", "transition_frames"})
+    data["music_volume"] = _level(cfg.music_volume, 0.15, 0.3)
+    data["ducking"]["threshold"] = _level(cfg.ducking.threshold, 0.05, 0.1)
+    data["ducking"]["ratio"] = _level(cfg.ducking.ratio, 8.0, 3.0)
+    return data | _LEGACY_SOUND_SETTINGS
+
+
 def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
     """Choices left out of the fingerprint while they are automatic: a validated Montage must stay validated."""
     empty = {"camera_moves": options.camera_moves, "transition_scenes": options.transition_scenes}
@@ -312,12 +331,11 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         "edit",
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
         {**options.model_dump(exclude=_automatic_choices(options)), **_LEGACY_SOUND_CHOICES, "title": legacy_title},
-        # The music folder is left out: only the file it gives (music_file) changes the edit.
-        # The background sounds (#276) count only when one is used, below: their settings alone change nothing.
-        settings.assembler.model_dump(exclude={"music_folder", "from_segments", "ambience", "transition_frames"})
-        | _LEGACY_SOUND_SETTINGS,
+        _assembler_choices(settings.assembler),
         # ``lines`` is left out at its default, so that the videos assembled before it stay validated (#315).
-        settings.captions.model_dump(exclude={"warn_reading"} | ({"lines"} if settings.captions.lines == 1 else set())),
+        settings.captions.model_dump(exclude={"warn_reading"} | ({"lines"} if settings.captions.lines == 1 else set()))
+        # The reading threshold only drives a warning: hashed as its first default whatever it is (#298).
+        | {"max_cps": 20.0},
         _LEGACY_SOUND_FILES,
         music_file,
     ]
