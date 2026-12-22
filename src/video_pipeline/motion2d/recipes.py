@@ -86,6 +86,8 @@ SNOW_PROFILES = (
 )
 #: Beyond this the vignette would swallow the picture.
 VIGNETTE_MAX = 1.3
+#: Specks in the lit zones of a picture at 100 %, and their pace (#398: seen, yet light).
+ZONE_DUST_COUNT, ZONE_DUST_PACE = 410, 2.5
 STILL_NOTE = (
     "Rien à animer dans ce décor : l'image reste fixe. Choisissez un autre type de plan, redessinez le décor, "
     "ou faites-en un clip IA."
@@ -416,7 +418,8 @@ class Decor:
             out = self.specks(out, t)
         if self.dust is not None:
             beam = np.asarray(self.dust, dtype=np.float32) / np.float32(255)
-            specks = dust_motes(out.shape[:2], beam, t, count=max(1, round(280 * self.strength)))
+            count = max(1, round(ZONE_DUST_COUNT * self.strength))
+            specks = dust_motes(out.shape[:2], beam, t * ZONE_DUST_PACE, count=count)
             if self.strength < 1.0:
                 specks = np.asarray(cv2.convertScaleAbs(specks, alpha=self.strength), dtype=np.uint8)
             out[:] = cv2.add(out, cv2.merge([np.asarray(specks * 0.9, dtype=np.uint8)] * 3))

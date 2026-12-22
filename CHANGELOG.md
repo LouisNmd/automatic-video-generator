@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Moteur 2D : la poussière, la lumière qui vacille et l'ombre de nuage se voient mieux. La respiration et les fenêtres allumées ne changent pas (#398).
+
 - Moteur 2D : le faisceau de lumière se voit. Des traînées descendent le long du rayon avec des grains de poussière, et les grains immobiles dessinés dans le rayon sont effacés. Le curseur « Intensité » règle la force et le nombre de grains. Les scènes concernées sont re-rendues (gratuit) (#398).
 
 - Le crayon « Dessin en cours » reste dans son cadre et suit son trait ; les dessins sont appelés « Scène 2 », « Décor, scène 3 »… au lieu d'un identifiant (#390).

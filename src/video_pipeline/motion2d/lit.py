@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from .ambience import flick
+from .ambience import dust_motes
 from .layer import Image
 from .table import CANVAS
 
@@ -23,6 +23,8 @@ __all__ = ["breathing", "cloud_shadow", "dust", "flame"]
 W, H = CANVAS.width, CANVAS.height
 QW, QH = W // 4, H // 4
 TAU = 2 * math.pi
+#: Specks of the lit object at 100 %, and how much faster than ``dust_motes`` they drift (#398: seen, yet light).
+DUST_COUNT, DUST_PACE = 140, 3.0
 #: Warm tint of the light (BGR share of the added brightness).
 WARM = (0.60, 0.85, 1.0)
 Effect = Callable[[Image, float], Image]
@@ -42,7 +44,7 @@ def _enlarge(small: Mask) -> Image:
 
 
 def flame(img: Image, light: tuple[float, float]) -> Effect:
-    """The halo pulses like a flame, the brightest paint follows."""
+    """The halo pulses like a flame, the brightest paint follows. Deep enough to be seen, below 3 Hz (#398)."""
     bright = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (QW, QH), interpolation=cv2.INTER_AREA)
     paint = np.clip((cv2.GaussianBlur(bright, (0, 0), 3).astype(np.float32) - 90) / 130, 0, 1)
     mask = np.asarray(np.clip(_halo(*light) * (0.55 + 0.45 * paint) * 1.25, 0, 1), dtype=np.float32)
@@ -50,31 +52,20 @@ def flame(img: Image, light: tuple[float, float]) -> Effect:
     boost = cv2.merge([cv2.convertScaleAbs(lit[..., c], alpha=share) for c, share in enumerate(WARM)])
 
     def apply(frame: Image, t: float) -> Image:
-        return np.asarray(cv2.addWeighted(frame, 1.0, boost, 0.16 * flick(t), 0), dtype=np.uint8)
+        level = 0.55 * (0.65 * math.sin(TAU * 1.7 * t) + 0.35 * math.sin(TAU * 2.8 * t + 1.7))
+        return np.asarray(cv2.addWeighted(frame, 1.0, boost, level, 0), dtype=np.uint8)
 
     return apply
 
 
-def _specks(beam: Mask, t: float, count: int) -> NDArray[np.uint8]:
-    """A few small specks of dust (0.9 to 2.3 px of radius), seen only where the light falls. Fixed seed."""
-    mask = np.zeros((H, W), np.uint8)
-    for x, y, a, k, v, e in np.random.default_rng(7).random((count, 6)):
-        px = (x * W + 26 * t * (v - 0.35) + 20 * math.sin(TAU * (0.10 + 0.12 * k) * t + a * 6.28)) % W
-        py = (y * H - 20 * t * (0.4 + v) + 16 * math.sin(TAU * (0.08 + 0.10 * e) * t + k * 6.28)) % H
-        s = float(beam[int(py), int(px)]) * (0.55 + 0.45 * math.sin(TAU * (0.3 + 0.4 * e) * t + a * 9))
-        if s > 0.04:
-            centre, radius = (int(px * 8), int(py * 8)), int((0.9 + 1.4 * k) * 8)
-            cv2.circle(mask, centre, radius, int(235 * min(1.0, s)), -1, cv2.LINE_AA, 3)
-    return np.asarray(cv2.GaussianBlur(mask, (0, 0), 0.7), dtype=np.uint8)
-
-
 def dust(light: tuple[float, float], strength: float = 1.0) -> Effect:
-    count = max(1, round(110 * strength))
-    beam = np.asarray(cv2.resize(_halo(*light), (W, H)), dtype=np.float32)
+    """Specks of dust drifting where the light falls."""
+    count = max(1, round(DUST_COUNT * strength))
+    beam = np.asarray(np.clip(cv2.resize(_halo(*light), (W, H)) * 1.6, 0, 1), dtype=np.float32)
 
     def apply(frame: Image, t: float) -> Image:
-        specks = _specks(beam, t, count)
-        level = 0.75 * min(1.0, strength)
+        specks = dust_motes((H, W), beam, t * DUST_PACE, count=count)
+        level = min(1.0, strength)
         layer = cv2.merge([cv2.convertScaleAbs(specks, alpha=level * share) for share in WARM])
         return np.asarray(cv2.add(frame, layer), dtype=np.uint8)
 
@@ -82,16 +73,19 @@ def dust(light: tuple[float, float], strength: float = 1.0) -> Effect:
 
 
 def cloud_shadow(duration: float) -> Effect:
-    """The soft shadow of a cloud crosses the picture."""
+    """The soft shadow of a cloud crosses the picture, one and a half times over the scene (#398)."""
     ys, xs = np.mgrid[0:QH, 0:QW].astype(np.float32)
     along = xs + 0.35 * ys
-    sigma = 0.45 * QW
-    start, end = -1.4 * sigma, float(along.max()) + 1.4 * sigma
+    sigma = 0.28 * QW
+    far = float(along.max())
+    speed = 1.5 * (far + 2.8 * sigma) / duration
+    # It leaves and comes back further out than the picture shows it: no jump from one crossing to the next.
+    start, end = -2.6 * sigma, far + 2.6 * sigma
 
     def apply(frame: Image, t: float) -> Image:
-        centre = start + (end - start) * t / duration
+        centre = start + (1.2 * sigma + speed * t) % (end - start)
         band = np.asarray(np.exp(-(((along - centre) / sigma) ** 2)), dtype=np.float32)
-        shade = cv2.multiply(frame, _enlarge(band), scale=0.22 / 255.0)
+        shade = cv2.multiply(frame, _enlarge(band), scale=0.45 / 255.0)
         return np.asarray(cv2.subtract(frame, shade), dtype=np.uint8)
 
     return apply
