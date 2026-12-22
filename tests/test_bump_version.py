@@ -128,8 +128,9 @@ def test_check_fails_when_a_file_differs(root: Path, capsys: pytest.CaptureFixtu
 
 
 def test_the_command_line_bumps_and_refuses_in_french(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    major, minor, _ = bump.current_version(root).split(".")
     assert bump.main(["--root", str(root), "--bump", "minor"]) == 0
-    assert set(_all(root).values()) == {"0.9.0"}
+    assert set(_all(root).values()) == {f"{major}.{int(minor) + 1}.0"}
     (root / bump.CHANGELOG).write_text("# Journal\n", encoding="utf-8")
     assert bump.main(["--root", str(root), "--bump", "patch"]) == 1
     assert "Rien à publier" in capsys.readouterr().err
