@@ -62,6 +62,14 @@ export function barPlan(r: RunCtx): BarPlan {
       why: "Publiez à la main : l'application n'envoie rien. Marquez ensuite chaque plateforme comme publiée.",
     };
   }
+  const before = r.inBoard ? r.scenesBlocker : null;
+  if (before && (state.status === "locked" || !r.showBoard)) {
+    return {
+      primary: { label: `Aller à l'étape « ${before.label} »`, onClick: () => void r.go(before.stage), disabled: busy },
+      secondary: [],
+      why: `Validez d'abord « ${before.label} ».`,
+    };
+  }
   if (state.status === "locked")
     return { ...none, why: "Validez d'abord l'étape précédente." };
   if (state.status === "skipped")
@@ -73,6 +81,7 @@ export function barPlan(r: RunCtx): BarPlan {
   const canRun = r.canRun;
 
   // Scene board: the images and the animation are validated scene by scene; the video is assembled from here.
+  if (r.inBoard && !r.showBoard) return none; // the message is in the stage itself (ScenesStage)
   if (r.inBoard) {
     const assemble = r.stages.find((s) => s.stage === "assemble");
     const open = !!assemble && assemble.status !== "locked";
@@ -161,10 +170,6 @@ export function barPlan(r: RunCtx): BarPlan {
       why,
     };
   }
-  if (!r.boardMode && (current === "keyframes" || current === "clips")) {
-    return none; // the message is in the stage itself (ScenesStage)
-  }
-
   if (
     current === "voice" &&
     (state.status === "to_validate" || state.status === "validated")

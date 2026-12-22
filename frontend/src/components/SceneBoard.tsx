@@ -65,22 +65,23 @@ const partState = (scene: SceneView, part: Part) => scene.states?.[part];
 const isDone = (scene: SceneView) =>
   PARTS.every((part) => ["validated", "skipped"].includes(partState(scene, part)?.status ?? ""));
 
-/** The board replaces the three screens only for a run whose scenes carry their states (older runs keep the old view). */
+const hasStates = (scene: SceneView) => PARTS.every((part) => partState(scene, part));
+
+/** The board can be drawn for a run whose scenes carry their states (older runs only say why it is not there). */
 export function hasBoard(detail: RunDetail): boolean {
   const scenes = detail.scenes ?? [];
-  const cast = (detail.stages ?? []).find((s) => s.stage === "cast");
-  return (
-    scenes.length > 0 &&
-    scenes.every((s) => PARTS.every((part) => partState(s, part))) &&
-    !!cast &&
-    ["validated", "stale"].includes(cast.status) &&
-    (detail.stages ?? []).some((s) => s.stage === "keyframes")
-  );
+  return scenes.length > 0 && scenes.every(hasStates);
 }
 
+/** True once something of a scene exists: the board then stays readable even if the characters are reopened (#372). */
+export const anySceneMade = (scenes: SceneView[]) =>
+  scenes.some((s) =>
+    PARTS.some((part) => ["to_validate", "validated", "stale", "failed", "running"].includes(partState(s, part)?.status ?? "")),
+  );
+
 /**
- * The stages of the stepper when the board is shown: « Images clés » and « Animation » become one « Scènes » step
- * (« 5 / 9 scènes validées »), and the assembly stage is « Assemblage ». The engine decides every status.
+ * The stages of the stepper, the same from the first day of a video to its publication (#372): the engine's two
+ * image stages are always one « Scènes » step (« 5 / 9 scènes validées »). The engine decides every status.
  */
 export function boardStages(stages: StageState[], scenes: SceneView[]): StageState[] {
   const keyframes = stages.find((s) => s.stage === "keyframes");
@@ -91,9 +92,12 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
   if (states.includes("failed")) status = "failed";
   else if (states.includes("running")) status = "running";
   else if (states.includes("stale")) status = "stale";
-  else if (done === scenes.length) status = "validated";
+  else if (scenes.length > 0 && done === scenes.length) status = "validated";
   else if (states.includes("to_validate")) status = "to_validate";
-  else if (keyframes?.status === "locked") status = "locked";
+  else if (keyframes?.status === "locked" || scenes.length === 0) status = "locked";
+  // Scenes without states (an old run): the engine's two stages say where it stands.
+  const known = scenes.every(hasStates);
+  if (!known) status = [keyframes, clips].find((s) => s && s.status !== "validated" && s.status !== "skipped")?.status ?? "validated";
   // A forced stage is validated whatever its scenes say (#352): the engine decided, the board repeats it.
   const global = [keyframes, clips].filter((s): s is StageState => !!s);
   const forced =
@@ -107,7 +111,7 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
     stage: "scenes",
     label: "Scènes",
     status,
-    detail: `${done} / ${scenes.length} scènes validées`,
+    detail: known && scenes.length > 0 ? `${done} / ${scenes.length} scènes validées` : "",
     stale_reason: forced ? null : (clips?.stale_reason ?? keyframes?.stale_reason ?? null),
   } as StageState;
   const out: StageState[] = [];

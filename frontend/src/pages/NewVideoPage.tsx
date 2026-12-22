@@ -241,7 +241,7 @@ export function NewVideoPage() {
         </div>
         <p className="small muted">
           Seul le script est écrit. Vous le relisez, puis vous validez chaque étape (vérification des faits, voix,
-          personnages, images clés, animation, montage) ; chacune ne se lance qu'après votre accord, avec son coût.
+          personnages, scènes, assemblage) ; chacune ne se lance qu'après votre accord, avec son coût.
         </p>
       </section>
       {error ? <p className="error">{error}</p> : null}

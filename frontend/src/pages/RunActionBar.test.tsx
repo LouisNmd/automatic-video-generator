@@ -384,10 +384,8 @@ describe("« Autres actions » et « Ancienne vue » n'existent plus", () => {
   });
 
   it("une vidéo trop ancienne pour le tableau reste lisible et dit qu'elle n'est plus modifiable ici", async () => {
-    // Characters not validated: `hasBoard` is false although the stage shown is the key frames.
-    const stages = stagesAt("keyframes", "to_validate").map((s) =>
-      s.stage === "cast" ? { ...s, status: "to_validate" as const } : s,
-    );
+    // Scenes without their states: only a very old run.
+    const stages = stagesAt("keyframes", "to_validate");
     current = make(stages, [
       {
         index: 0,
@@ -753,5 +751,33 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
     show("assemble");
     await userEvent.click(await screen.findByRole("button", { name: "Ouvrir la scène 2" }));
     await waitFor(() => expect(window.location.hash).toContain("/scenes/2"));
+  });
+});
+
+describe("les étapes restent les mêmes (#372)", () => {
+  const reopened = () =>
+    stagesAt("keyframes", "locked").map((s) => (s.stage === "cast" ? { ...s, status: "to_validate" as const } : s));
+
+  it("personnages rouverts avec des scènes faites : le tableau reste, avec le rappel", async () => {
+    current = make(reopened(), boardScenes());
+    fake();
+    show("keyframes");
+    await screen.findByRole("region", { name: "Tableau de scènes" });
+    expect(screen.getByText(/Personnages à valider/)).toBeTruthy();
+    expect(screen.queryByText(/trop ancienne/)).toBeNull();
+    expect(screen.queryByText(/Images clés/)).toBeNull();
+  });
+
+  it("rien de dessiné : « Scènes » dit quelle étape valider d'abord", async () => {
+    const untouched = boardScenes().map((s) => ({
+      ...s,
+      states: { image: { status: "locked" }, animation: { status: "locked" }, montage: { status: "locked" } },
+    })) as unknown as SceneView[];
+    current = make(reopened(), untouched);
+    fake();
+    show("keyframes");
+    expect((await screen.findAllByText(/Validez d'abord « /)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("region", { name: "Tableau de scènes" })).toBeNull();
+    expect(screen.queryByText(/trop ancienne/)).toBeNull();
   });
 });

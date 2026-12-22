@@ -292,7 +292,7 @@ def test_plans_follow_the_cache_rules(real_run: tuple[Path, Settings]) -> None:
     script["scenes"][1]["shot"]["action"] = "the king juggles"
     (run / rs.SCRIPT).write_text(json.dumps(script))
     changed = plan_run(run, settings, "resume")
-    assert changed.items[0].label == "Images : images clés des scènes 1"
+    assert changed.items[0].label == "Images : images des scènes 1"
 
     make_color_image(run / "visuals" / "cast" / "roi.png", "blue", "360x640")  # a character dropped by hand
     redrawn = plan_run(run, settings, "resume")
@@ -409,7 +409,7 @@ def test_an_edited_prompt_redraws_only_its_scene(real_run: tuple[Path, Settings]
     script["scenes"][1]["image_prompt"] = "A quiet study at dawn."
     (run / rs.SCRIPT).write_text(json.dumps(script))
     changed = plan_run(run, settings, "resume")
-    assert [i.label for i in changed.items] == ["Images : images clés des scènes 1"]
+    assert [i.label for i in changed.items] == ["Images : images des scènes 1"]
 
 
 def test_rewriting_a_motion_is_confirmed_and_only_proposes(app: tuple[TestClient, AppContext, Path]) -> None:

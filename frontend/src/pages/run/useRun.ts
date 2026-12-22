@@ -17,7 +17,7 @@ import type { Draft } from "../../components/drafts";
 import { useLeaveGuard } from "../../components/drafts";
 import type { JobInfo } from "../../components/JobPanel";
 import type { PlanProposal } from "../../components/SceneStructure";
-import { boardStages, hasBoard, sceneDrafts } from "../../components/SceneBoard";
+import { anySceneMade, boardStages, hasBoard, sceneDrafts } from "../../components/SceneBoard";
 import type { RunActionBody } from "./shared";
 
 /**
@@ -81,8 +81,19 @@ export function useRun(id: string, stage?: string, scene?: number) {
     stages.find((s) => s.status !== "validated" && s.status !== "skipped")?.stage ?? stages[stages.length - 1]?.stage ?? null;
   const current = picked && stages.some((s) => s.stage === picked) ? picked : firstOpen;
   const boardMode = !!detail && hasBoard(detail);
-  const inBoard = boardMode && (current === "keyframes" || current === "clips");
-  const viewStages = boardMode ? boardStages(stages, detail?.scenes ?? []) : stages;
+  // « Scènes » is shown for both engine stages, whatever their state (#372).
+  const inBoard = current === "keyframes" || current === "clips";
+  const viewStages = boardStages(stages, detail?.scenes ?? []);
+  const castPending = stages.some((s) => s.stage === "cast" && !["validated", "skipped"].includes(s.status));
+  // Reopened characters do not hide the scenes already made.
+  const showBoard =
+    boardMode &&
+    (!stages.some((s) => s.stage === "cast" && !["validated", "stale", "skipped"].includes(s.status)) ||
+      anySceneMade(detail?.scenes ?? []));
+  // The first earlier stage still to validate: what a locked « Scènes » step names.
+  const scenesAt = viewStages.findIndex((s) => s.stage === "scenes");
+  const scenesBlocker =
+    viewStages.slice(0, Math.max(scenesAt, 0)).find((s) => s.status !== "validated" && s.status !== "skipped") ?? null;
   const viewCurrent = inBoard ? "scenes" : current;
   const currentIndex = stages.findIndex((s) => s.stage === current);
   // The title carries the number and the name the stepper shows: the same list feeds both (#224).
@@ -328,7 +339,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, sheet, setSheet, setFocusScene,
     rewriting, setRewriting, proposal, setProposal, planProposal, setPlanProposal, proposePlan,
     models, model, modelId, loadModels, runCost,
-    stages, current, currentState, nextStage, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
+    stages, current, currentState, nextStage, boardMode, showBoard, castPending, scenesBlocker, inBoard, viewStages, viewCurrent, viewStageTitle,
     canValidate, canRun, shows, go, labelOf,
     scenesList,
     runAction, runStage, reviewScript, proofreadScript, rewriteScript, instructions, setInstructions, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,

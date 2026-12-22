@@ -139,7 +139,7 @@ def test_full_run_view(tmp_path: Path) -> None:
     assert "#h" in detail.caption
     assert not hasattr(detail, "checklist") and not hasattr(detail, "clips_estimate"), "removed from the page (#230)"
     assert detail.assembly_outdated is False, "no fingerprint recorded: nothing is claimed"
-    assert "Images clés manquantes : scènes 2" in detail.missing
+    assert "Images manquantes : scènes 2" in detail.missing
     assert detail.problems == []
 
 

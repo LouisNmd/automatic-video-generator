@@ -32,6 +32,7 @@ from typing import Any, Literal
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -41,6 +42,7 @@ from fastapi.responses import (
     StreamingResponse,
 )
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__, scene_structure, silent_voice, task_log, user_folders
 from .. import costs as costing
@@ -80,9 +82,11 @@ from ..validation import (
     MANUAL_START,
     VALIDATABLE,
     StageState,
+    for_screen,
     job_args,
     next_stage,
     revalidate_after_edit,
+    screen_label,
     stage_states,
     validate_stage,
 )
@@ -816,6 +820,12 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     app.state.updater = updater
     use_workdir(current_workdir())
 
+    @app.exception_handler(StarletteHTTPException)
+    async def refusal(request: Request, error: StarletteHTTPException) -> Response:
+        if isinstance(error.detail, str):
+            error = StarletteHTTPException(error.status_code, for_screen(error.detail), error.headers)
+        return await http_exception_handler(request, error)
+
     @app.exception_handler(keystore.KeychainUnavailableError)
     async def keychain_error(request: Request, error: keystore.KeychainUnavailableError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=503)
@@ -1222,7 +1232,12 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(409, str(e)) from e
         job = None
         if following is not None and job_args(following, run_dir) is not None:
-            job = _start(_stage_args(following, run_dir, body.model), f"Lancer : {LABELS[following]}", run, run_dir)
+            job = _start(
+                _stage_args(following, run_dir, body.model),
+                f"Lancer : {screen_label(following)}",
+                run,
+                run_dir,
+            )
         return StageResult(stages=states, job=job)
 
     @app.post("/api/runs/{run}/scenes/{index}/validate", response_model=SceneValidated)
@@ -1302,7 +1317,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, str(e)) from e
         if plan.paid and not body.confirmed:
             return _needs_confirmation(plan)
-        return _start(_stage_args(stage, run_dir, body.model), f"Lancer : {LABELS[stage]}", run, run_dir)
+        return _start(_stage_args(stage, run_dir, body.model), f"Lancer : {screen_label(stage)}", run, run_dir)
 
     @app.get("/api/jobs", response_model=list[JobView])
     def jobs(run: str | None = None) -> list[JobView]:
