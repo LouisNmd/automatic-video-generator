@@ -263,7 +263,7 @@ def test_claude_writes_rain_in_the_decor_and_gets_the_closed_lists() -> None:
     assert sorted(ambience["enum"]) == ["dust", "none", "smoke", "snow"]
     assert "staging" in schema["$defs"]["Scene"]["properties"]
     assert schema["$defs"]["Character"]["properties"]["size"]["enum"] == ["adult", "child", "animal"]
-    prompt = ScriptGenerator._load_system_prompt()
+    prompt = ScriptGenerator(Settings(), llm=object())._load_system_prompt()  # type: ignore[arg-type]
     for word in ("Mise en scène", "trigger", "decor_id", "cheers", "manipulates", "close_up", "drizzle"):
         assert word in prompt
     assert "R16" not in prompt, "the comment lines are stripped before the prompt is sent"
