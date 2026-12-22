@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.1.1 — décembre 2026
 
 - Accroche : surtout des questions, ancrées dans le script (passage à l'appui sur la carte) ; les questions de cours, les phrases lourdes et les détails absents du script sont refusés (#370).
 
