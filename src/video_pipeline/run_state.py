@@ -66,6 +66,8 @@ class Validation(BaseModel):
     at: str = Field(default_factory=_now)
     fingerprint: str
     inputs: dict[str, str] = Field(default_factory=dict)
+    #: Made by ``validate --force`` (#352): it holds whatever the cache rules say, until a fingerprint changes.
+    forced: bool = False
 
 
 class Publication(BaseModel):
@@ -125,6 +127,9 @@ class RunState(BaseModel):
     published: dict[str, Publication] = Field(default_factory=dict)
     #: Validated stages (``STAGES``). A run without validations is simply « nothing validated yet ».
     validations: dict[str, Validation] = Field(default_factory=dict)
+    #: ``validate <run> assemble --force`` before the video exists: the lock due to the scenes is lifted while the
+    #: voice, the key frames and the clips stay as they were (#352).
+    forced_unlock: Validation | None = None
     #: Validations scene by scene (#160): ``{"<index>": {"image"|"animation"|"montage": Validation}}``. Additive:
     #: a run without it keeps the validations of its stages, nothing is migrated.
     scene_validations: dict[str, dict[str, Validation]] = Field(default_factory=dict)

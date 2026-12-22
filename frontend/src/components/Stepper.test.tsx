@@ -31,3 +31,9 @@ test("the eight states have eight different accessible labels, and a locked stag
   expect(screen.getByText("à revalider")).toBeTruthy();
   expect(screen.queryByText("validée")).toBeNull();
 });
+
+test("a forced stage says so", () => {
+  render(<Stepper stages={[stage("voice", "Voix", "validated", { forced: true })]} current={null} onSelect={() => undefined} />);
+  expect(screen.getByText("validée de force")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "1. Voix : validée de force" })).toBeTruthy();
+});

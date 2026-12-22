@@ -287,6 +287,8 @@ video-gen validate output/<run> script           # vous l'avez relu
 video-gen resume output/<run> --until factcheck  # puis la vérification des faits…
 ```
 
+**Débloquer après un bug** : `video-gen validate output/<run> <étape> --force` valide l'étape et toutes les précédentes bloquées, et les liste. Le forçage **ne répare rien** et ne change pas le cache (relancer une étape forcée peut la refaire, et la payer). Il tient tant que les fichiers de l'étape et de ses dépendances ne changent pas ; une validation normale ou une réouverture l'enlève. Des faits jugés faux demandent toujours `--accept-factcheck` ; une étape jamais produite est refusée, sauf `assemble`, qui est alors seulement débloqué. L'app affiche « validée de force » et n'a pas de bouton pour forcer.
+
 Les étapes, dans l'ordre : `script`, `factcheck` (vérification), `voice` (voix et sous-titres), `cast` (personnages), `keyframes` (images clés), puis `clips` (animation, payante, par `animate`), `assemble` (montage) et `publish`. `--until` s'arrête **après** l'étape demandée et ne change aucune clé de cache ; sans `--until`, rien ne change (tout est enchaîné jusqu'à la pause avant l'animation). `validate RUN ETAPE` enregistre votre validation dans le manifeste ; elle refuse si une étape précédente n'est pas validée ou si l'étape n'est pas faite (`--accept-factcheck` pour maintenir un texte dont des affirmations sont jugées fausses). Une étape validée repasse **« à revalider »** seulement si ses fichiers ont changé (image déposée à la main, texte modifié) ou si un `resume` la referait ; rouvrir ou revalider une étape sans rien changer n'invalide rien. `video-gen status --json` donne l'état de chaque étape (`stages`).
 
 ### 2. Validation et corrections

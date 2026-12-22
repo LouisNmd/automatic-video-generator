@@ -644,6 +644,15 @@ class Pipeline:
         logger.success(f"Étape « {validation.LABELS[stage]} » validée.")
         return states
 
+    def force_validate(self, run_dir: Path, stage: str, accept_factcheck: bool = False) -> validation.ForceResult:
+        """``validate --force`` (see :func:`.validation.force_stage`), under the run lock."""
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "validate"):
+            result = validation.force_stage(run_dir, self.settings, stage, accept_factcheck)
+        names = ", ".join(validation.LABELS[name] for name in result.forced) or "aucune"
+        logger.warning(f"Étapes validées de force : {names}. Le forçage ne répare rien : vérifiez la vidéo.")
+        return result
+
     def status_data(self, run_dir: Path) -> dict[str, Any]:
         """Full state of a run, as plain data (``video-gen status --json``).
 
@@ -693,6 +702,8 @@ class Pipeline:
             line = f"  {view.label:<13} {_STATE_NAMES.get(view.status, view.status):<12}"
             if view.validated_at and view.status in ("validated", "stale"):
                 line += f" validée le {view.validated_at[:10]}"
+            if view.forced:
+                line += " (validée de force)"
             note = view.stale_reason or view.error
             lines.append((line + (f" — {note}" if note else "")).rstrip())
         lines += ["", f"Dossier de données : {data_root()}"]

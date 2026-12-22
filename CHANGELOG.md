@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- `video-gen validate <dossier> <étape> --force` débloque une vidéo restée coincée après un bug : l'étape et les précédentes bloquées sont validées, listées et marquées « validée de force » (#352).
+
 - La musique de fond est plus forte par défaut (environ 18 dB sous la voix au lieu de 29). Les réglages restés aux anciennes valeurs sont repris une fois ; les vidéos déjà validées le restent, et le nouveau volume s'applique au prochain réassemblage (#327).
 
 - La page d'une vidéo dont le `manifest.json` manque ou est illisible s'ouvre de nouveau au lieu de planter.

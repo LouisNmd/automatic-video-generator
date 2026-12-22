@@ -93,13 +93,21 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
   else if (done === scenes.length) status = "validated";
   else if (states.includes("to_validate")) status = "to_validate";
   else if (keyframes?.status === "locked") status = "locked";
+  // A forced stage is validated whatever its scenes say (#352): the engine decided, the board repeats it.
+  const global = [keyframes, clips].filter((s): s is StageState => !!s);
+  const forced =
+    status !== "running" &&
+    global.some((s) => s.forced) &&
+    global.every((s) => s.status === "validated" || s.status === "skipped");
+  if (forced) status = "validated";
   const board = {
     ...(keyframes ?? clips),
+    forced,
     stage: "scenes",
     label: "Scènes",
     status,
     detail: `${done} / ${scenes.length} scènes validées`,
-    stale_reason: clips?.stale_reason ?? keyframes?.stale_reason ?? null,
+    stale_reason: forced ? null : (clips?.stale_reason ?? keyframes?.stale_reason ?? null),
   } as StageState;
   const out: StageState[] = [];
   for (const stage of stages) {

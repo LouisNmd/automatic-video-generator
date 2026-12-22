@@ -14,7 +14,11 @@ export function StageBar({ r }: { r: RunCtx }) {
         <div className="stage-head">
           {currentState.status === "stale" ? <p className="warn small">À revalider : {currentState.stale_reason}</p> : null}
           {currentState.status === "validated" ? (
-            <p className="small muted">Cette étape est validée. Si vous la modifiez, les étapes suivantes concernées devront être revalidées.</p>
+            <p className={currentState.forced ? "warn small" : "small muted"}>
+              {currentState.forced
+                ? "Cette étape est validée de force : rien n'est réparé, regardez la vidéo avant de la publier."
+                : "Cette étape est validée. Si vous la modifiez, les étapes suivantes concernées devront être revalidées."}
+            </p>
           ) : null}
           {currentState.status === "locked" ? <p className="small muted">Validez d'abord l'étape précédente.</p> : null}
           {currentState.error ? <p className="error small">{currentState.error}</p> : null}
