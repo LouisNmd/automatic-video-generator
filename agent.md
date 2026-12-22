@@ -43,6 +43,7 @@ Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et pla
                 ↓
 - Aperçu d'une scène (#288) : montré seulement s'il est à jour (`scene_render.preview_stale`, par dates de fichiers).
          KeyframeGenerator → Gemini : un dessin par personnage (référence),
+- Consigne portrait (#274) : ajoutée à l'envoi à Gemini (`ai_image.PORTRAIT_RULE`), absente des prompts enregistrés et des clés de cache ; pas sur les calques.
 - Aperçu d'une scène (#288) : montré seulement s'il est à jour (`scene_render.preview_stale`, par dates de fichiers).
                              puis une image clé par scène avec les références
 - Aperçu d'une scène (#288) : montré seulement s'il est à jour (`scene_render.preview_stale`, par dates de fichiers).

@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Images Gemini : scènes couchées dans un faux cadre de téléphone** (#274). Chaque demande de personnage ou d'image clé se termine par une consigne portrait (hors prompt enregistré : aucune image existante n'est redessinée), et les nouveaux scripts composent les plans en hauteur. À vérifier sur un vrai tirage.
+
 - **Journal d'une tâche lisible** (#301) : les longues lignes passent à la ligne, la dernière n'est plus cachée par la barre de défilement, et le journal suit les nouvelles lignes (« Aller à la fin du journal » si vous êtes remonté).
 
 - **Correction : « Dessins à vérifier » restait affiché après un changement d'animation** (#297). Seuls les dessins utilisés par le mode et le plan actuels de chaque scène sont listés ; rien n'est supprimé.
