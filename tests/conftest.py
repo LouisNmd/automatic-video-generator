@@ -85,3 +85,9 @@ def _no_balance_network(monkeypatch: pytest.MonkeyPatch) -> None:
             raise requests.ConnectionError("réseau coupé dans les tests")
 
     monkeypatch.setattr("video_pipeline.app.balances_api.new_session", lambda: Offline())
+
+
+@pytest.fixture(autouse=True)
+def _own_app_support(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The CLI reads the app's ``settings.json`` (#313): no test may see the one of the developer's machine."""
+    monkeypatch.setenv("VIDEO_GEN_APP_SUPPORT", str(tmp_path_factory.mktemp("app_support")))

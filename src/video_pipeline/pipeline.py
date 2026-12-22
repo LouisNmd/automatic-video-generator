@@ -23,7 +23,7 @@ from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .clip_models import ClipModel, get_model
 from .clips import ClipGenerator
-from .config import Settings, check_duration
+from .config import Settings, check_duration, data_root
 from .effects import AssemblyOptions, build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .loudness import music_gain as music_gain_for
@@ -49,6 +49,18 @@ REGENERABLE = ("script", "factcheck", "voice", "visuals", "captions", "clips")
 
 class FactCheckBlocked(RuntimeError):
     """Raised when the fact-check found false claims and the user has not accepted them."""
+
+
+_STATE_NAMES = {
+    "validated": "validée",
+    "to_validate": "à valider",
+    "stale": "à revalider",
+    "running": "en cours",
+    "failed": "en échec",
+    "ready": "prête",
+    "locked": "verrouillée",
+    "skipped": "sans objet",
+}
 
 
 class Pipeline:
@@ -555,6 +567,9 @@ class Pipeline:
             "checklist": [item.model_dump() for item in validation_checklist(run_dir, self.settings)],
             "clips_estimate": estimate.model_dump() if estimate else None,
             "stages": [view.model_dump() for view in validation.stage_states(run_dir, self.settings)],
+            "data_dir": str(data_root()),
+            "settings_source": self.settings.source,
+            "settings_from_app": list(self.settings.from_app),
         }
 
     def status(self, run_dir: Path) -> str:
@@ -577,6 +592,18 @@ class Pipeline:
             lines.append(line)
         for platform, publication in state.published.items():
             lines.append(f"  publié    {platform:<9} {publication.at} {publication.url or publication.status}")
+        lines += ["", "Étapes (comme dans l'application) :"]
+        for view in validation.stage_states(run_dir, self.settings):
+            line = f"  {view.label:<13} {_STATE_NAMES.get(view.status, view.status):<12}"
+            if view.validated_at and view.status in ("validated", "stale"):
+                line += f" validée le {view.validated_at[:10]}"
+            note = view.stale_reason or view.error
+            lines.append((line + (f" — {note}" if note else "")).rstrip())
+        lines += ["", f"Dossier de données : {data_root()}"]
+        if self.settings.source:
+            lines.append(f"Réglages : {self.settings.source}")
+        if self.settings.from_app:
+            lines.append(f"Réglage pris dans settings.json : {', '.join(self.settings.from_app)}")
         return "\n".join(lines)
 
     # --------------------------------------------------------------------- steps

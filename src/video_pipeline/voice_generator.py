@@ -195,6 +195,8 @@ class VoiceGenerator:
             else:
                 logger.warning(f"{missing_setting('ELEVENLABS_API_KEY')} : voix edge-tts utilisée")
 
+        # A fallback voice has no take key: an older one would make the states compare the wrong voice (#313).
+        (scenes_dir / TAKE_DATA).unlink(missing_ok=True)
         clips = self._generate_all(texts, scenes_dir, force)
         timeline = self._build_timeline(texts, clips)
         self._join(clips, output_path)

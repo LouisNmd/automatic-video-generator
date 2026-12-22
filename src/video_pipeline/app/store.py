@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from ..config import Settings, load_app_settings, settings_to_json
+from ..config import Settings, app_support_dir, load_app_settings, settings_to_json
 
 APP_NAME = "Video Generator"
 APP_CONFIG = "app.json"
@@ -27,13 +26,8 @@ _NOT_STORED = ("output_dir", "temp_dir")
 
 
 def support_dir() -> Path:
-    """``~/Library/Application Support/Video Generator`` (``~/.config/video-generator`` off macOS)."""
-    forced = os.getenv("VIDEO_GEN_APP_SUPPORT", "").strip()
-    if forced:
-        return Path(forced).expanduser()
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP_NAME
-    return Path.home() / ".config" / "video-generator"
+    """Folder of ``app.json`` and ``settings.json`` (see :func:`config.app_support_dir`)."""
+    return app_support_dir()
 
 
 def default_workdir() -> Path:
