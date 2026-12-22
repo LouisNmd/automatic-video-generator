@@ -82,6 +82,16 @@ def _protected_zones(index: LayersIndex, ids: list[str], layers_dir: Path) -> li
     return zones
 
 
+def _light(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[float, float] | None:
+    """The source of a lit object, from the mark of its drawing (part of the cache key through the marks file)."""
+    for layer_id in ids:
+        entry = index.layers[layer_id]
+        found = load_marks(layers_dir, entry) if entry.kind == "lit_object" else None
+        if found is not None and "light" in found.points:
+            return found.points["light"].x, found.points["light"].y
+    return None
+
+
 def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | None:
     """The drawing ids of scene ``number`` when it can be drawn by the engine, else None."""
     scene = index.scenes.get(str(number))
@@ -153,6 +163,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         opening=number == 0,
         protect=_protected_zones(index, ids, visuals / "layers"),
         size=chosen.size,
+        light=_light(index, ids, visuals / "layers"),
     )
     table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
@@ -215,7 +226,9 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
     if threading.current_thread() is threading.main_thread():
         previous = signal.signal(signal.SIGTERM, stop)
     try:
-        with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash) as out:
+        # One thread for a pulsing light: with several, x264 did not give the same file twice (#280).
+        threads = 1 if inputs.recipe == "lit_object" else 0
+        with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash, threads) as out:
             for i in range(inputs.frames):
                 out.write(frame(i))
                 if i % PROGRESS_EVERY == 0:

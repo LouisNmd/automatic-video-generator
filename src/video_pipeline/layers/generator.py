@@ -31,7 +31,7 @@ from loguru import logger
 
 from .. import costs, events
 from ..config import Settings, resource_path
-from ..scene2d_choices import load_choices
+from ..scene2d_choices import load_choices, resolved_mode
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, RETIRED, Recipe, plan_recipes
 from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
@@ -42,7 +42,7 @@ from . import marks as marks_mod
 from .analysis import load_bgr, save_png
 from .checks import Inspection, inspect_layer, matte_of
 from .compose import compose_still
-from .models import CUTOUT_KINDS, LayerEntry, LayersIndex, Marks, SceneLayers
+from .models import CUTOUT_KINDS, MARKED_KINDS, LayerEntry, LayersIndex, Marks, SceneLayers
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
 from .specs import LayerError, LayerSpec, scene_specs
 
@@ -211,6 +211,16 @@ class LayerGenerator:
                 if choice.recipe:
                     asked[int(key)] = RETIRED.get(choice.recipe, choice.recipe)
         asked.update(override or {})
+        choices = load_choices(visuals_dir).scenes if visuals_dir is not None else {}
+        for i, scene in enumerate(script.scenes):
+            # An object scene that the engine does not draw asks for no drawing (#310).
+            staging = scene.staging
+            wanted = asked.get(i)
+            if staging is None or staging.subject != "object" or wanted in RECIPE_LABELS:
+                continue
+            # A removed plan (« gesture », #279) leaves the still image until another one is picked.
+            if wanted is not None or resolved_mode(scene, choices.get(str(i))) != "2d":
+                chosen[i] = None
         for i, recipe in asked.items():
             # A choice made by hand also applies to a scene the table gives no plan (an object, #289).
             if 0 <= i < len(chosen) and script.scenes[i].staging is not None and recipe in RECIPE_LABELS:
@@ -622,7 +632,7 @@ class LayerGenerator:
         for spec in specs.values():
             entry = index.layers.get(spec.id)
             own = layers_dir / spec.file
-            if spec.kind not in CUTOUT_KINDS or entry is None or not (layers_dir / entry.file).exists():
+            if spec.kind not in MARKED_KINDS or entry is None or not (layers_dir / entry.file).exists():
                 continue
             key = _key(sha256(own))
             if entry.marks_key == key and marks_path(layers_dir, entry).exists():
@@ -638,6 +648,8 @@ class LayerGenerator:
 
     @staticmethod
     def _compute_marks(spec: LayerSpec, layers_dir: Path) -> Marks:
+        if spec.kind == "lit_object":
+            return marks_mod.light_marks(load_bgr(layers_dir / spec.file))
         layer = matte_of(load_bgr(layers_dir / spec.file))
         if spec.animal:
             return marks_mod.animal_marks(layer, profile=spec.kind == "profile")

@@ -115,7 +115,7 @@ class Staging(BaseModel):
     subject: Subject = Field(
         description=(
             "Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, "
-            "montré en gros : image fixe ou clip), scenery (le décor seul, sans personnage)."
+            "montré en gros), scenery (le décor seul, sans personnage)."
         )
     )
     action: Action = Field(
@@ -152,6 +152,9 @@ class Staging(BaseModel):
     #: Where an object ends up: ignored since the « gesture » plan was removed (#279). Still read in old scripts,
     #: no longer asked of Claude (hidden from its schema, like ``image_prompt``).
     target: Annotated[str, SkipJsonSchema()] = ""
+    #: Set by the generation on the object scenes of a new script (#310): their default is the « Objet éclairé »
+    #: plan. A script written before keeps its still images: nothing is drawn (and paid) again.
+    lit_default: Annotated[bool | None, SkipJsonSchema()] = None
     ambience: Ambience = Field(
         default="none",
         description="Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.",

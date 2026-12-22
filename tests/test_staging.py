@@ -44,7 +44,7 @@ def stage(subject: str, action: str = "none", framing: str = "medium", **extra: 
 @pytest.mark.parametrize(
     ("staging", "expected"),
     [
-        (stage("object", "manipulates"), []),
+        (stage("object", "manipulates"), ["lit_object"]),
         (stage("scenery"), ["living_set"]),
         (stage("group", "cheers"), ["living_scene", "living_set"]),
         (stage("group", "reacts"), ["living_scene", "living_set"]),
@@ -78,8 +78,7 @@ def test_without_a_second_choice_the_first_is_kept() -> None:
     assert plan_recipes([stage("group", "cheers")] * 4) == [
         "living_scene", "living_set", "living_scene", "living_set",
     ], "a whole picture with characters is never used twice in a row (#290)"  # fmt: skip
-    # An object has no plan type since #279 (the gesture was removed): a fixed image, which the engine never plays.
-    assert plan_recipes([stage("object", "manipulates")] * 3) == [None] * 3
+    assert plan_recipes([stage("object", "manipulates")] * 3) == ["lit_object"] * 3
 
 
 def test_the_plan_is_deterministic_and_a_missing_description_breaks_the_run() -> None:
@@ -113,7 +112,7 @@ MAYOR_CAT = [
 def test_the_mayor_cat_video_gives_the_distribution_of_the_prototype() -> None:
     chosen = plan_recipes([stage(*row) for row in MAYOR_CAT])
     assert len(chosen) == 17
-    assert Counter(chosen) == {"living_set": 4, "living_scene": 4, "presence": 6, None: 2, "entrance": 1}
+    assert Counter(chosen) == {"living_set": 4, "living_scene": 4, "presence": 6, "lit_object": 2, "entrance": 1}
 
 
 def test_the_reason_is_in_french_and_names_the_second_choice() -> None:
@@ -273,11 +272,11 @@ def test_claude_is_never_offered_rain_and_gets_the_closed_lists() -> None:
 # --- the « gesture » plan was removed (#279) -------------------------------------------------------------------
 
 
-def test_an_object_scene_has_no_plan_type_and_is_a_fixed_image_by_default() -> None:
+def test_an_object_scene_of_an_older_script_stays_a_fixed_image() -> None:
     from video_pipeline.scene2d_choices import SceneChoice, resolved_mode
 
     staging = stage("object", "manipulates", object="a pen")
-    assert candidates(staging) == [] and plan_recipes([staging]) == [None]
+    assert candidates(staging) == ["lit_object"]
     assert resolved_mode({"staging": staging.model_dump()}) == "still"
     assert resolved_mode({"staging": staging.model_dump()}, SceneChoice(mode="clip")) == "clip"
 

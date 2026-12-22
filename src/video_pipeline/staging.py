@@ -28,7 +28,7 @@ __all__ = [
 ]
 
 #: The recipes the engine plays (#180), in the order of the table.
-Recipe = Literal["entrance", "living_set", "living_scene", "presence"]
+Recipe = Literal["entrance", "living_set", "living_scene", "presence", "lit_object"]
 
 #: Plan types removed in #296, and the one that now plays a scene that had asked for them. Applied when a choice or an
 #: old drawing index is read, never written back: a later version could give the plan again.
@@ -40,6 +40,7 @@ RECIPE_LABELS: dict[str, str] = {
     "living_set": "Décor vivant",
     "living_scene": "Décor vivant avec personnage",
     "presence": "Présence",
+    "lit_object": "Objet éclairé",
 }
 
 #: Never more than this many times in a row the same recipe: a video of one subject must not look the same.
@@ -52,11 +53,11 @@ ARRIVAL_LEAD = 0.7  # an arrival is « in place » on the word: it needs this lo
 def candidates(staging: Staging) -> list[Recipe]:
     """The recipes that fit the description, best first (the second choice serves the variety rule).
 
-    An object shown large has none since #279: the « gesture » plan was removed, such a scene is a still image
-    (the empty list), which the user can turn into an AI clip.
+    An object shown large is a « lit object » (#310). Whether that is its default is not decided here:
+    ``scene2d_choices.resolved_mode`` keeps the still image of the scripts written before it.
     """
     if staging.subject == "object":
-        return []
+        return ["lit_object"]
     if staging.subject == "scenery":
         return ["living_set"]
     if staging.subject == "group":
@@ -70,8 +71,7 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
     """First possible choice for every scene, never more than ``MAX_IN_A_ROW`` times in a row the same recipe.
 
     When the first choice would come back too often the next one is taken; with no next choice the first is kept.
-    A scene without description (a script written before the engine) gets ``None`` and breaks the run; an object
-    scene gets ``None`` too (a fixed image, #279).
+    A scene without description (a script written before the engine) gets ``None`` and breaks the run.
     """
     chosen: list[Recipe | None] = []
     for staging in scenes:
@@ -79,9 +79,6 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
             chosen.append(None)
             continue
         options = candidates(staging)
-        if not options:
-            chosen.append(None)  # an object scene: no plan type, a fixed image (#279)
-            continue
         recent = chosen[-MAX_IN_A_ROW:]
         free = [r for r in options if len(recent) < MAX_IN_A_ROW or recent != [r] * MAX_IN_A_ROW]
         if chosen and chosen[-1] == "living_scene":
@@ -92,9 +89,10 @@ def plan_recipes(scenes: Sequence[Staging | None]) -> list[Recipe | None]:
 
 def reason(staging: Staging, recipe: Recipe) -> str:
     """Why this recipe, in French, for the app (« personnage qui arrive : entrée en scène »)."""
-    options = candidates(staging)
-    first = options[0] if options else recipe
-    if staging.subject == "scenery":
+    first = candidates(staging)[0]
+    if staging.subject == "object":
+        why = "objet"
+    elif staging.subject == "scenery":
         why = "décor seul"
     elif staging.subject == "group":
         why = "groupe"

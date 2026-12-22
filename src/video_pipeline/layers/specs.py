@@ -89,6 +89,10 @@ def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[
         place()
     elif recipe == "living_set":
         place()
+    elif recipe == "lit_object":
+        if not staging.object.strip():
+            raise LayerError(f"scène {index + 1} : le plan « Objet éclairé » demande un objet (staging.object)")
+        add(LayerSpec(f"object:{index}", "lit_object", prompts.lit_object(style, script, staging)))
     elif recipe == "living_scene":
         add(_whole_picture(style, script, index))
     elif recipe == "presence":

@@ -72,6 +72,21 @@ MOVABLE_RULE = (
 )
 
 
+def lit_object(style: str, script: Script, staging: Staging) -> str:
+    """One object, lit from one side (#310): the wording tried with the prototype of #280."""
+    return _join(
+        style.strip(),
+        _setting(script),
+        f"{staging.object}, alone in the centre of the picture, in this place: {staging.decor}.",
+        "Lit by a single source just outside the picture, on one side only: deep soft shadows, the light falling "
+        "off towards the other side. The object is the only subject, with calm space around it.",
+        "No character, no person, no hands.",
+        "Vertical 9:16 portrait picture, upright and never rotated, ground at the bottom. The drawing fills the whole "
+        "picture edge to edge: no border, no frame, no black bars, no rounded corners, no phone screen.",
+        "No text, no letters, no logos, no watermark.",
+    )
+
+
 def living_scene(style: str, script: Script, scene: Scene, staging: Staging) -> str:
     """The place and its characters in one picture: the key frame prompt, plus what must be able to move."""
     return _join(keyframe_prompt(style, script, scene), f"The place: {staging.decor}.", MOVABLE_RULE)

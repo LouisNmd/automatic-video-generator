@@ -31,6 +31,7 @@ from .ambience import Snow, chimneys, dust_motes, glow, is_daytime, smoke
 from .curves import clamp01
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
+from .lit import lit_frames
 from .nature import Water, has_water, water_mask
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
 from .table import CANVAS, FRAMINGS, box, cover, ground_line, subject_scale
@@ -77,6 +78,8 @@ class SceneInputs:
     #: « Taille du personnage » chosen for the scene; ``height`` overrides the table (comparison sheet only).
     size: str | None = None
     height: float | None = None
+    #: Where the source of a lit object is (relative x, y), from the mark of its drawing (#310).
+    light: tuple[float, float] | None = None
 
     @property
     def tm(self) -> float:
@@ -376,7 +379,19 @@ def entrance(inputs: SceneInputs) -> Frame:
     return frame
 
 
+def lit_object(inputs: SceneInputs) -> Frame:
+    """One object lit from outside the picture: a flame and its dust, or a cloud and a vignette by day (#310)."""
+    drawing = inputs.images["lit_object"]
+    scale = cover(drawing.shape, 1.0)
+    interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_LANCZOS4
+    big = cv2.resize(drawing, None, fx=scale, fy=scale, interpolation=interpolation)
+    x, y = (big.shape[1] - CANVAS.width) // 2, (big.shape[0] - CANVAS.height) // 2
+    picture = np.ascontiguousarray(big[y : y + CANVAS.height, x : x + CANVAS.width], dtype=np.uint8)
+    return lit_frames(picture, inputs.light or (0.0, 0.25), inputs.decor_text, inputs.fps, inputs.frames)
+
+
 RECIPES: dict[str, Callable[[SceneInputs], Frame]] = {
+    "lit_object": lit_object,
     "entrance": entrance,
     "living_set": living_set,
     "living_scene": living_scene,

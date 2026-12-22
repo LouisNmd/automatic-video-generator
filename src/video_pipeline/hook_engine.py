@@ -333,7 +333,7 @@ def filter_problems(
     problems += _claim_problems(entry, report)
     scene = Scene(text=entry.text, beat="hook", shot=entry.shot, claims=[entry.claim], staging=entry.staging)
     problems += [p.replace("scène 1 : ", "") for p in staging_problems(0, scene)]
-    if not recipe_candidates(entry.staging):
+    if entry.staging.subject == "object" or not recipe_candidates(entry.staging):  # a hook shows someone
         problems.append("aucun plan type possible pour cette mise en scène")
     if TURNS.search(entry.shot.motion):
         problems.append("le personnage se tourne dans le plan (de face puis de profil) : le moteur 2D ne le gère pas")

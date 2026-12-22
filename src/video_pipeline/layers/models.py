@@ -22,6 +22,7 @@ LayerKind = Literal[
     "standing",  # one character standing, on green
     "decor",  # a place with no character
     "scene",  # a whole picture, place and characters together, no green (#290)
+    "lit_object",  # one object in the centre, lit from one side, no green (#310)
     # Read-only: drawings of removed plans (« gesture » in #279; crossing, crowd and close-up in #296). They stay in
     # the ``index.json`` of old runs (and their files on disk), but nothing plans, checks, redraws or lists them.
     "walker",
@@ -40,6 +41,9 @@ LEGACY_KINDS: frozenset[str] = frozenset(
 
 #: The kinds drawn on a flat green background and cut out by the matte.
 CUTOUT_KINDS: frozenset[str] = frozenset({"profile", "standing"})
+
+#: The drawings with computed marks (the ground point of a cut-out, the source of a lit object).
+MARKED_KINDS: frozenset[str] = CUTOUT_KINDS | {"lit_object"}
 
 #: ``kept``: refused by the automatic check, kept as it is by the person (#257): the check is then an opinion.
 Origin = Literal["generated", "manual", "kept"]

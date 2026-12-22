@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Moteur 2D : plan « Objet éclairé »** (#310) : dans les nouveaux scripts, une scène d'objet est dessinée (un objet seul, éclairé d'un côté) et animée : flamme et poussière en intérieur ou de nuit, ombre de nuage et respiration de jour. La lumière se corrige d'un clic (« Vérifier les repères »). Vos vidéos existantes gardent leurs images fixes.
+
 - **Moteur 2D : personnage plus grand** (#278) : un personnage debout remplit 60 % de la hauteur en plan moyen et 38 % en plan large (45 et 30 % avant). Réglage gratuit « Taille du personnage » (Petit, Normal, Grand) par scène, et « Comparer les tailles » (ou `video-gen size-sheet RUN --scene N`). La version du moteur change : les scènes 2D sont à recalculer (gratuit).
 
 - **Polices candidates pour les sous-titres** (#322, étape 1). `scripts/demo_fonts.py` rend cinq polices libres sur la même image. La police des vidéos ne change pas tant que le choix n'est pas fait.
