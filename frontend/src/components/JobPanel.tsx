@@ -1,3 +1,4 @@
+import { LogView } from "./LogView";
 import { useEffect, useMemo, useState } from "react";
 import { api, type JobEvent, type JobView } from "../api/client";
 import { STEP_LABELS } from "../format";
@@ -253,12 +254,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
         <button className="link small" onClick={() => setShowLog((v) => !v)}>
           {showLog ? "Masquer le journal" : `Journal (${summary.logs.length} lignes)`}
         </button>
-        {showLog ? (
-          <pre className="log">
-            {summary.logs.map((l) => `${l.level.padEnd(8)} ${l.message}`).join("\n")}
-            {job.stderr?.length ? "\n--- sortie d'erreur ---\n" + job.stderr.join("\n") : ""}
-          </pre>
-        ) : null}
+        {showLog ? <LogView lines={summary.logs} stderr={job.stderr} /> : null}
       </details>
       {summary.layers && !running ? (
         <div className="layers-report">
