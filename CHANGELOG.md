@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Journal d'une tâche lisible** (#301) : les longues lignes passent à la ligne, la dernière n'est plus cachée par la barre de défilement, et le journal suit les nouvelles lignes (« Aller à la fin du journal » si vous êtes remonté).
+
 - **Correction : « Dessins à vérifier » restait affiché après un changement d'animation** (#297). Seuls les dessins utilisés par le mode et le plan actuels de chaque scène sont listés ; rien n'est supprimé.
 
 - **Correction : après un redessin, l'ancienne vidéo d'aperçu d'une scène restait affichée** (#288). Un aperçu plus ancien que l'image, le clip, les calques, la voix ou le montage est remplacé par l'image, avec la phrase « L'aperçu animé date d'avant la dernière modification. » Aucun fichier n'est supprimé.

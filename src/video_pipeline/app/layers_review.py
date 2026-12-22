@@ -2,8 +2,8 @@
 
 One list for the whole run, computed on the server from ``visuals/layers/index.json`` (the front reads it and
 computes nothing). Only the drawings a scene uses today are listed, with its mode and plan type (#297): the others
-stay on disk, and come back with the old plan. A drawing the person already kept (``origin == "kept"``), a drawing of the removed « gesture » plan
-and a drawing without file are never listed. Free: no network, nothing written.
+stay on disk, and come back with the old plan. A drawing the person already kept (``origin == "kept"``), a drawing
+of the removed « gesture » plan and a drawing without file are never listed. Free: no network, nothing written.
 """
 
 from __future__ import annotations

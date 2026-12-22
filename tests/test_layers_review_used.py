@@ -19,7 +19,7 @@ def test_another_mode_hides_the_drawings_and_coming_back_lists_them_again(tmp_pa
     visuals = run / rs.VISUALS_DIR
     settings = Settings()
     raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
-    specs, scenes, _ = LayerGenerator(settings).specs(raw, None, visuals)
+    specs, _, _ = LayerGenerator(settings).specs(raw, None, visuals)
     spec = specs[0]
     index = LayerGenerator.load_index(visuals)
     from video_pipeline.layers.models import LayerEntry
