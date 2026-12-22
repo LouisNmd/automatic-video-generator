@@ -29,8 +29,9 @@ class FrameWriter:
         vf: filtres FFmpeg appliqués aux images (le flash blanc du début de scène, par exemple).
     """
 
-    def __init__(self, target: Path, canvas: Canvas, fps: int, frames: int, vf: str = "") -> None:
+    def __init__(self, target: Path, canvas: Canvas, fps: int, frames: int, vf: str = "", threads: int = 0) -> None:
         self.target, self.canvas, self.fps, self.frames, self.vf = target, canvas, fps, frames, vf
+        self.threads = threads
         self._written = 0
         self._tmp = target.with_name(target.stem + ".new.mp4")
         self._process: subprocess.Popen[bytes] | None = None
@@ -43,7 +44,7 @@ class FrameWriter:
             "-r", str(self.fps), "-i", "-",
             *(["-vf", self.vf] if self.vf else []),
             "-an", "-c:v", "libx264", "-preset", SEGMENT_PRESET, "-crf", str(SEGMENT_CRF),
-            "-pix_fmt", "yuv420p", "-frames:v", str(self.frames),
+            "-pix_fmt", "yuv420p", "-frames:v", str(self.frames), "-threads", str(self.threads),
             # Deux rendus des mêmes images donnent le même fichier : ni date ni version de l'encodeur dans le conteneur.
             "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact",
             str(self._tmp),

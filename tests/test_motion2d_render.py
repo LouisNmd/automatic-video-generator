@@ -164,7 +164,7 @@ def test_the_decor_lives_with_a_fixed_seed() -> None:
 
 
 def test_every_recipe_has_a_renderer() -> None:
-    assert set(RECIPES) == {"entrance", "living_set", "living_scene", "presence"}
+    assert set(RECIPES) == {"entrance", "living_set", "living_scene", "presence", "lit_object"}
     assert ENGINE_VERSION >= 2
 
 

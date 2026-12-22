@@ -23,7 +23,7 @@ from ..config import Settings
 from ..effects import trigger_problem
 from ..layers.analysis import save_png
 from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks, marks_path
-from ..layers.models import CONFIDENCE_THRESHOLD, CUTOUT_KINDS, LayerEntry, Mark, Marks
+from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks
 from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
@@ -61,6 +61,7 @@ MARK_LABELS: dict[str, str] = {
     "head": "le centre de la tête",
     "tail": "le bout de la queue",
     "top": "le haut de la tête",
+    "light": "la source de lumière",
     **{name: f"le personnage {n}" for n, name in enumerate(ZONE_NAMES, 1)},
 }
 MODES = ("2d", "clip", "still")
@@ -354,6 +355,8 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     options: list[RecipeOption] = []
     by_hand = staging.subject == "object"  # no automatic plan: every plan can be picked (#289)
     for recipe, label in RECIPE_LABELS.items():
+        if recipe == "lit_object" and not (by_hand or staging.object.strip()):
+            continue  # nothing to light: the plan is not offered
         option = RecipeOption(recipe=recipe, label=label, current=recipe == current, automatic=recipe == automatic)
         found = generator.plan(raw, visuals, {index}, None, {index: recipe})
         if index in found.unplayable:
@@ -483,7 +486,7 @@ def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
         return
-    if by_id[layer].kind not in CUTOUT_KINDS:
+    if by_id[layer].kind not in MARKED_KINDS:
         raise HTTPException(422, "Ce dessin n'a pas de repères.")
     layers_dir = visuals / LAYERS_DIR
     try:
@@ -649,7 +652,11 @@ def register(
                 if "recipe" in fields:
                     choice.recipe = (
                         None
-                        if asked is None or asked == plan_recipes([s.staging for s in script.scenes])[index]
+                        if asked is None
+                        or (
+                            scene.staging.subject != "object"
+                            and asked == plan_recipes([s.staging for s in script.scenes])[index]
+                        )
                         else asked
                     )
                 if "size" in fields:

@@ -59,8 +59,9 @@ def compose_still(framing: str, drawings: dict[str, Image]) -> Image:
     Raises:
         KeyError: without a decor.
     """
-    if "scene" in drawings:
-        return _cover(drawings["scene"])  # the characters are already in the picture (#290)
+    for whole in ("scene", "lit_object"):
+        if whole in drawings:
+            return _cover(drawings[whole])  # a whole picture: nothing to put on it (#290, #310)
     frame = _cover(drawings["decor"])
     for role in ("profile", "standing"):
         if role in drawings:

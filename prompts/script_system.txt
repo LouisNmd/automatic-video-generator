@@ -98,7 +98,7 @@ Plans (`shot`, un par scène) : pense chaque scène comme un petit film d'animat
 - Pas de marque, de logo ni de personnage protégé par le droit d'auteur.
 
 Mise en scène (`staging`, un par scène, obligatoire) : un moteur d'animation 2D joue la scène. Tu ne choisis ni style ni mouvement : tu DÉCRIS la scène avec les mots des listes ci-dessous, et le moteur en déduit le plan.
-- `subject` (ce qu'on regarde) : character (un personnage), group (un groupe, une foule), object (un objet montré en gros : la scène sera une image fixe, ou un clip animé), scenery (le décor seul, aucun personnage : alors `shot.characters` est vide).
+- `subject` (ce qu'on regarde) : character (un personnage), group (un groupe, une foule), object (un objet montré en gros, seul, éclairé d'un côté), scenery (le décor seul, aucun personnage : alors `shot.characters` est vide).
 - `action` (ce qui se passe) : moves (se déplace d'un lieu à l'autre), arrives (arrive dans le plan), reacts (réagit sur place), manipulates (manipule un objet), cheers (acclame), none (rien : décor ou simple présence).
 - `framing` : close_up (gros plan), medium (moyen), wide (large).
 - `trigger` : UN mot de `text`, recopié exactement, sur lequel l'action se produit. L'arrivant est en place sur ce mot ; la foule explose sur ce mot. Les autres plans l'ignorent mais tu en choisis quand même un. Ce n'est pas `emphasis` (le mot mis en valeur à l'écran), même s'ils peuvent être le même mot ; si le mot revient dans la phrase, c'est sa première occurrence qui compte. Laisse du temps avant lui : une arrivée ne peut pas tomber sur le premier mot de la scène.

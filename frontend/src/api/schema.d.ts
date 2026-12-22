@@ -4946,7 +4946,7 @@ export interface components {
             object: string;
             /**
              * Subject
-             * @description Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros : image fixe ou clip), scenery (le décor seul, sans personnage).
+             * @description Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros), scenery (le décor seul, sans personnage).
              * @enum {string}
              */
             subject: "character" | "group" | "object" | "scenery";

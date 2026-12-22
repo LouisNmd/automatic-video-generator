@@ -19,6 +19,7 @@ from .models import CONFIDENCE_THRESHOLD, Mark, Marks
 
 __all__ = [
     "animal_marks",
+    "light_marks",
     "merge",
     "standing_marks",
 ]
@@ -35,6 +36,28 @@ def _point(x: float, y: float, shape: tuple[int, ...], confidence: float) -> Mar
 
 def _clip(value: float) -> float:
     return float(np.clip(value, 0.0, 1.0))
+
+
+def light_marks(picture: Image) -> Marks:
+    """Where the off-screen source of a lit object probably is (#310), with how much the picture says so.
+
+    The brightest paint pulls a centroid away from the middle; that direction is prolonged to the edge of the frame.
+    When it does not lean anywhere, the light is supposed on the left and the mark asks for a click.
+    """
+    size = (270, 480)
+    gray = cv2.cvtColor(cv2.resize(picture, size, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    weight = (cv2.GaussianBlur(gray, (0, 0), 9).astype(np.float32) / 255.0) ** 4
+    total = float(weight.sum())
+    x, y, confidence = 0.0, 0.25, 0.0
+    if total > 0:
+        ys, xs = np.mgrid[0 : size[1], 0 : size[0]]
+        dx = float((weight * xs).sum()) / total / size[0] - 0.5
+        dy = float((weight * ys).sum()) / total / size[1] - 0.5
+        reach = max(abs(dx), abs(dy))
+        if reach >= 0.02:
+            x, y, confidence = 0.5 + 0.5 * dx / reach, 0.5 + 0.5 * dy / reach, 0.8
+    mark = Mark(x=round(x, 5), y=round(y, 5), confidence=confidence)
+    return Marks(points={"light": mark}, confidence=confidence)
 
 
 def standing_marks(layer: Image) -> Marks:

@@ -76,6 +76,9 @@ class ScriptGenerator:
 
         # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
         data = self._dump(script)
+        for scene in data["scenes"]:
+            if (scene.get("staging") or {}).get("subject") == "object":
+                scene["staging"]["lit_default"] = True
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info(
@@ -131,7 +134,11 @@ class ScriptGenerator:
 
     @staticmethod
     def _dump(script: Script) -> dict[str, Any]:
-        return script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
+        data = script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
+        for scene in data["scenes"]:
+            if scene.get("staging") and scene["staging"].get("lit_default") is None:
+                scene["staging"].pop("lit_default", None)
+        return data
 
     def _user_prompt(self, topic: str, brief: str = "", settings: Settings | None = None) -> str:
         settings = settings or self.settings
