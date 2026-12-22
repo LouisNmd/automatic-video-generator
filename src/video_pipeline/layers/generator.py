@@ -499,7 +499,7 @@ class LayerGenerator:
         tmp = target.with_name(f"{target.stem}.new.png")
         first_scene = min(spec.scenes) if spec.scenes else None
         with costs.scene(first_scene):
-            self.ai.generate(spec.prompt, tmp, references, portrait_rule=False)
+            self.ai.generate(spec.prompt, tmp, references, scene_rules=False)
         img = load_bgr(tmp)
         inspected = inspect_layer(spec.kind, img)
         self._journal(layers_dir, spec, 1, inspected)

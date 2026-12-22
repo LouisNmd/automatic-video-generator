@@ -1,4 +1,4 @@
-"""The portrait rule is sent with every key frame and character prompt, and changes nothing stored (#274)."""
+"""The anatomy (#268) and portrait (#274) rules are sent with each scene and character prompt, never stored."""
 
 from __future__ import annotations
 
@@ -9,10 +9,12 @@ import pytest
 
 from video_pipeline.config import Settings, resource_path
 from video_pipeline.script_generator import strip_prompt_comments
-from video_pipeline.visuals.ai_image import PORTRAIT_RULE, GeminiImageGenerator
+from video_pipeline.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
+
+_SENT = f"Un roi.\n{ANATOMY_RULE}\n{PORTRAIT_RULE}"
 
 
-@pytest.mark.parametrize(("portrait", "expected"), [(True, f"Un roi.\n{PORTRAIT_RULE}"), (False, "Un roi.")])
+@pytest.mark.parametrize(("portrait", "expected"), [(True, _SENT), (False, "Un roi.")])
 def test_the_rule_is_added_when_sending_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, portrait: bool, expected: str
 ) -> None:
@@ -22,7 +24,7 @@ def test_the_rule_is_added_when_sending_only(
     monkeypatch.setattr("video_pipeline.visuals.ai_image.costs.record_gemini", lambda *a, **k: None)
     settings = Settings()
     settings.gemini_api_key = "k"
-    GeminiImageGenerator(settings).generate("Un roi.", tmp_path / "a.png", portrait_rule=portrait)
+    GeminiImageGenerator(settings).generate("Un roi.", tmp_path / "a.png", scene_rules=portrait)
     assert sent[0][-1]["text"] == expected
 
 
