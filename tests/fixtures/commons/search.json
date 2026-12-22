@@ -1,0 +1,391 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 1,
+    "index": 1,
+    "title": "File:Pont_by_sa.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_by_sa.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_by_sa.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_by_sa.jpg/500px-Pont_by_sa.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-SA 4.0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 2,
+    "index": 2,
+    "title": "File:Pont_pd.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_pd.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_pd.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_pd.jpg/500px-Pont_pd.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "Public domain"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 3,
+    "index": 3,
+    "title": "File:Pont_cc0.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_cc0.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_cc0.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_cc0.jpg/500px-Pont_cc0.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 4,
+    "index": 4,
+    "title": "File:Pont_by.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_by.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_by.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_by.jpg/500px-Pont_by.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY 2.5"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 5,
+    "index": 5,
+    "title": "File:Pont_nc.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_nc.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_nc.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_nc.jpg/500px-Pont_nc.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-NC 2.0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 6,
+    "index": 6,
+    "title": "File:Pont_nd.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_nd.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_nd.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_nd.jpg/500px-Pont_nd.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-ND 4.0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 7,
+    "index": 7,
+    "title": "File:Pont_reserved.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_reserved.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_reserved.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_reserved.jpg/500px-Pont_reserved.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "All rights reserved"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 8,
+    "index": 8,
+    "title": "File:Pont_vide.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_vide.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_vide.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_vide.jpg/500px-Pont_vide.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 9,
+    "index": 9,
+    "title": "File:Pont_petit.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_petit.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_petit.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_petit.jpg/500px-Pont_petit.jpg",
+      "width": 800,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 10,
+    "index": 10,
+    "title": "File:Pont_video.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_video.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_video.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_video.jpg/500px-Pont_video.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "video/webm",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 11,
+    "index": 11,
+    "title": "File:Pont_lourd.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_lourd.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_lourd.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_lourd.jpg/500px-Pont_lourd.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 40000000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 12,
+    "index": 12,
+    "title": "File:Pont_personne.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_personne.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_personne.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_personne.jpg/500px-Pont_personne.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:J\">Jean Durand</a>"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Living people|Bridges"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 13,
+    "index": 13,
+    "title": "File:Pont_anonyme_by.jpg",
+    "imageinfo": [
+     {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont_anonyme_by.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Pont_anonyme_by.jpg",
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pont_anonyme_by.jpg/500px-Pont_anonyme_by.jpg",
+      "width": 2400,
+      "height": 1800,
+      "size": 900000,
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY 4.0"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Bridges in France"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -553,3 +553,17 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
   display: inline-flex;
   gap: 0.25rem;
 }
+
+.archive-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-results img {
+  width: 100%;
+  height: 9rem;
+  object-fit: contain;
+}

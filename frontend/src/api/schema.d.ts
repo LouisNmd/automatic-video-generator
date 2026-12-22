@@ -1270,6 +1270,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Archive */
+        get: operations["search_archive_api_runs__run__scenes__index__archive_get"];
+        /** Choose Archive */
+        put: operations["choose_archive_api_runs__run__scenes__index__archive_put"];
+        post?: never;
+        /** Remove Archive */
+        delete: operations["remove_archive_api_runs__run__scenes__index__archive_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/archive/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Queries */
+        post: operations["archive_queries_api_runs__run__scenes__index__archive_queries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/engine2d": {
         parameters: {
             query?: never;
@@ -2143,6 +2179,43 @@ export interface components {
             /** Workdir */
             workdir: string | null;
         };
+        /** ArchivePicture */
+        ArchivePicture: {
+            /** Author */
+            author: string;
+            /** Family */
+            family: string;
+            /** Height */
+            height: number;
+            /** License */
+            license: string;
+            /**
+             * License Url
+             * @default
+             */
+            license_url: string;
+            /** Mime */
+            mime: string;
+            /** Page Url */
+            page_url: string;
+            /** Size */
+            size: number;
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
+            /** Title Key */
+            title_key: string;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** ArchiveResults */
+        ArchiveResults: {
+            /** Pictures */
+            pictures: components["schemas"]["ArchivePicture"][];
+        };
         /** AssemblyChoice */
         AssemblyChoice: {
             /** Camera Moves */
@@ -2454,6 +2527,11 @@ export interface components {
             stages: components["schemas"]["StageState"][];
             /** Voice Warning */
             voice_warning?: string | null;
+        };
+        /** ChooseArchive */
+        ChooseArchive: {
+            /** Title */
+            title: string;
         };
         /** ChosenVideo */
         ChosenVideo: {
@@ -4036,6 +4114,14 @@ export interface components {
              */
             url: string;
         };
+        /** QueriesRequest */
+        QueriesRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
         /**
          * ReachView
          * @description The scene during which the average viewer stops (the projection of the average watch time).
@@ -4107,6 +4193,27 @@ export interface components {
             usd_high: number;
             /** Why Not */
             why_not?: string | null;
+        };
+        /** Record */
+        Record: {
+            /** Author */
+            author: string;
+            /** Credit Text */
+            credit_text: string;
+            /** Date */
+            date: string;
+            /** License */
+            license: string;
+            /** Previous Mode */
+            previous_mode?: string | null;
+            /** Scene */
+            scene: number;
+            /** Sha256 */
+            sha256: string;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
         };
         /**
          * RedrawCharacter
@@ -4335,6 +4442,11 @@ export interface components {
         };
         /** RunDetail */
         RunDetail: {
+            /**
+             * Archive Enabled
+             * @default false
+             */
+            archive_enabled: boolean;
             /**
              * Assembly Outdated
              * @default false
@@ -4705,6 +4817,7 @@ export interface components {
              * @default true
              */
             animation_shown: boolean;
+            archive?: components["schemas"]["Record"] | null;
             /** Beat */
             beat?: string | null;
             /** Claims */
@@ -7700,6 +7813,148 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_archive_api_runs__run__scenes__index__archive_get: {
+        parameters: {
+            query: {
+                query: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_archive_api_runs__run__scenes__index__archive_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseArchive"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_archive_api_runs__run__scenes__index__archive_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_queries_api_runs__run__scenes__index__archive_queries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueriesRequest"];
             };
         };
         responses: {

@@ -152,6 +152,95 @@
         "title": "AppInfo",
         "type": "object"
       },
+      "ArchivePicture": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "license_url": {
+            "default": "",
+            "title": "License Url",
+            "type": "string"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "page_url": {
+            "title": "Page Url",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "thumbnail": {
+            "title": "Thumbnail",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "title_key": {
+            "title": "Title Key",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "title_key",
+          "author",
+          "license",
+          "family",
+          "page_url",
+          "url",
+          "thumbnail",
+          "width",
+          "height",
+          "size",
+          "mime"
+        ],
+        "title": "ArchivePicture",
+        "type": "object"
+      },
+      "ArchiveResults": {
+        "properties": {
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/ArchivePicture"
+            },
+            "title": "Pictures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pictures"
+        ],
+        "title": "ArchiveResults",
+        "type": "object"
+      },
       "AssemblyChoice": {
         "properties": {
           "camera_moves": {
@@ -851,6 +940,20 @@
           "plan"
         ],
         "title": "ChoiceResult",
+        "type": "object"
+      },
+      "ChooseArchive": {
+        "properties": {
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ChooseArchive",
         "type": "object"
       },
       "ChosenVideo": {
@@ -4417,6 +4520,17 @@
         "title": "QualityWarningView",
         "type": "object"
       },
+      "QueriesRequest": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "QueriesRequest",
+        "type": "object"
+      },
       "ReachView": {
         "description": "The scene during which the average viewer stops (the projection of the average watch time).",
         "properties": {
@@ -4534,6 +4648,65 @@
           "label"
         ],
         "title": "RecipeOption",
+        "type": "object"
+      },
+      "Record": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "credit_text": {
+            "title": "Credit Text",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "previous_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Mode"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene",
+          "sha256",
+          "title",
+          "author",
+          "license",
+          "source_url",
+          "credit_text",
+          "date"
+        ],
+        "title": "Record",
         "type": "object"
       },
       "RedrawCharacter": {
@@ -5014,6 +5187,11 @@
       },
       "RunDetail": {
         "properties": {
+          "archive_enabled": {
+            "default": false,
+            "title": "Archive Enabled",
+            "type": "boolean"
+          },
           "assembly_outdated": {
             "default": false,
             "title": "Assembly Outdated",
@@ -6028,6 +6206,16 @@
             "default": true,
             "title": "Animation Shown",
             "type": "boolean"
+          },
+          "archive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Record"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "beat": {
             "anyOf": [
@@ -11067,6 +11255,231 @@
           }
         },
         "summary": "Regenerate"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/archive": {
+      "delete": {
+        "operationId": "remove_archive_api_runs__run__scenes__index__archive_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Remove Archive Api Runs  Run  Scenes  Index  Archive Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Archive"
+      },
+      "get": {
+        "operationId": "search_archive_api_runs__run__scenes__index__archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "title": "Query",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Archive"
+      },
+      "put": {
+        "operationId": "choose_archive_api_runs__run__scenes__index__archive_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseArchive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Choose Archive Api Runs  Run  Scenes  Index  Archive Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Archive"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/archive/queries": {
+      "post": {
+        "operationId": "archive_queries_api_runs__run__scenes__index__archive_queries_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueriesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Queries"
       }
     },
     "/api/runs/{run}/scenes/{index}/engine2d": {

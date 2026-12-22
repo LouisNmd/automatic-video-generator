@@ -68,6 +68,8 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 **Ajouter, retirer ou déplacer des scènes** (étape Script) : possible tant qu'aucune image n'existe. Une scène ne se déplace qu'à l'intérieur de sa partie du récit, la première ne se supprime pas, et le plan d'une scène ajoutée s'écrit à la main ou avec Claude.
 
+**Images d'archive** (Réglages → « Images d'archive », désactivé par défaut) : à l'écran d'une scène, « Image d'archive » cherche sur Wikimedia Commons (gratuit, sans clé ; « Proposer des mots-clés » coûte environ 0,001 $). Seuls le domaine public, CC0, CC BY et CC BY-SA sont proposés, à partir de 1080 px de large. Le crédit s'ajoute à `credits.txt` et à la légende. Une image paysage est posée sur son propre fond flouté. Vérifiez vous-même qu'aucune personne vivante ni aucun enfant n'est reconnaissable, et sachez que la licence CC BY-SA demande de partager les adaptations sous la même licence.
+
 **Publier** : la page d'une vidéo assemblée propose, pour chaque plateforme, les textes à copier, la page d'envoi à ouvrir, un rappel à cocher et « Marquer comme publiée » (voir « Publier une vidéo »). L'app ne publie rien elle-même.
 
 **Voix** (menu Voix) : recherche dans la bibliothèque ElevenLabs (voix masculines ou féminines, mot-clé, nombre) avec écoute de l'extrait de chaque voix, « Ajouter à mon compte », « Tester avec mes réglages » (extrait lu dans l'app, ~200 caractères facturés, confirmé), « Utiliser cette voix ». La voix par défaut (« Adam ») est américaine et sonne plat en français.

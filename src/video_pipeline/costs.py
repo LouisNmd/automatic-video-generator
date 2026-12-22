@@ -519,6 +519,14 @@ def estimate_proofreading(settings: Settings) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
 
 
+def estimate_archive_queries(settings: Settings) -> Estimate:
+    """Search words for an archive picture (#305): one short call."""
+    model = settings.archive.query_model
+    low = claude_usd(settings, model, {"input_tokens": 300, "output_tokens": 80})
+    high = claude_usd(settings, model, {"input_tokens": 800, "output_tokens": 600})
+    return Estimate(usd_low=round(low, 4), usd_high=round(high, 4), detail=f"Claude {model}")
+
+
 def estimate_hook(settings: Settings) -> Estimate:
     """The hook engine (#188): candidates (one call), a viewer reading and an author check per survivor, then the
     pairwise ranking in both orders. Low: few survivors. High: the guards of the engine (8 checks, 6 ranked)."""

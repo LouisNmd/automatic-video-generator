@@ -97,6 +97,7 @@ Modules principaux :
 - Aperçu d'une scène (#288) : montré seulement s'il est à jour (`scene_render.preview_stale`, par dates de fichiers).
 - `script_models.Script.essentials` : 4 à 7 informations à faire comprendre (`fact`, `scenes`), avant `scenes` dans le schéma ; exigées pour un script écrit par Claude (`require_motion`), facultatives pour un ancien script ; non modifiables dans la vue « Textes » mais conservées
 - Scènes ajoutées, retirées ou déplacées (#300) : `scene_structure.py`, seulement tant qu'aucune image ni choix par scène n'existe ; plan d'une scène ajoutée proposé par `plan_writer.py` (`prompts/plan_system.txt`).
+- Images d'archive (#305) : `archive/` (Wikimedia Commons), choisies à la main ; la scène passe en image fixe et n'est ni animée ni dessinée.
 - Aperçu d'une scène (#288) : montré seulement s'il est à jour (`scene_render.preview_stale`, par dates de fichiers).
 - `fact_checker` : vérification des affirmations avec recherche web
 - Aperçu d'une scène (#288) : montré seulement s'il est à jour (`scene_render.preview_stale`, par dates de fichiers).

@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import run_state as rs
+from ..archive import records
 from ..clips import ClipGenerator
 from ..config import Settings
 from ..effects import trigger_problem
@@ -643,6 +644,8 @@ def register(
             problem = trigger_problem(scene.text, body.trigger)
             if problem:
                 raise HTTPException(422, problem)
+        if fields & {"mode", "recipe"} and index in records.active(run_dir):
+            raise HTTPException(422, "Cette scène montre une image d'archive : retirez-la d'abord.")
         try:
             with run_lock(run_dir, "engine2d"):
                 choices = load_choices(visuals)

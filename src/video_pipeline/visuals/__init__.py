@@ -341,7 +341,10 @@ class KeyframeGenerator:
 
     def _write_credits(self, output_dir: Path) -> None:
         """Disclosure used in the post caption (``publishing``)."""
+        from ..archive import records  # it reads this module
+
         (output_dir.parent / CREDITS).write_text(f"Illustrations générées par IA ({self.ai.model})\n", encoding="utf-8")
+        records.sync_credits(output_dir.parent)
 
     @staticmethod
     def load_index(output_dir: Path) -> VisualsIndex:
