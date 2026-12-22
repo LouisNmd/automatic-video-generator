@@ -195,6 +195,7 @@ def _cast_image(visuals: Path, member_id: str) -> Path | None:
 
 def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     """Hash of what the stage produced, or None when the stage is not done. Reads files only."""
+    settings = settings.state_view()
     visuals = run_dir / rs.VISUALS_DIR
     if stage == "script":
         raw = _raw_script(run_dir)
@@ -351,6 +352,7 @@ def _scenes_modified(scenes: list[int]) -> str:
 
 def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dict[str, str]:
     """Stages the engine's cache rules would redo now (French reason), without calling any API."""
+    settings = settings.state_view()
     reasons: dict[str, str] = {}
     if settings.factcheck.enabled:
         report = _report(run_dir)
@@ -361,11 +363,12 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
             else:
                 reasons["factcheck"] = "le texte ou une affirmation a changé : à vérifier de nouveau"
     texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
-    if settings.use_elevenlabs and settings.elevenlabs_api_key and texts:
+    # Decided from the run, never from a key or a switch of the moment: only an ElevenLabs take records a key.
+    cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+    if isinstance(cached, dict) and cached.get("key") and texts:
         generator = VoiceGenerator(settings)
         key = generator._take_key(generator.take_text(texts, scene_beats(raw.get("scenes", []))))
-        cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
-        if not isinstance(cached, dict) or cached.get("key") != key:
+        if cached["key"] != key:
             reasons["voice"] = "le texte a changé : toute la voix est à refaire"
     try:
         cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR, None)
@@ -400,6 +403,7 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
     Args:
         running: the stage a task is making right now, if the caller knows it.
     """
+    settings = settings.state_view()
     state = RunState.load(run_dir)
     raw = _raw_script(run_dir)
     fps = {stage: fingerprint(run_dir, settings, stage) for stage in STAGES}

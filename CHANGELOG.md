@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Correction : des étapes validées dans l'application apparaissaient « à revalider » en ligne de commande** (#313). Les états ne dépendent plus d'aucune clé d'API ni variable d'environnement ; la ligne de commande lit en priorité le `settings.json` de l'application pour les réglages concernés, et `video-gen status` affiche les étapes comme l'application.
+
 - **« Valider » ne lance plus rien** (#292). La validation ouvre l'étape suivante, que « Lancer » démarre ; le prix est affiché sur « Lancer » et confirmé avant tout paiement.
 
 - **Correction : « Valider » envoyait l'action avant de parler des modifications non enregistrées** (#311). Une seule fenêtre s'affiche désormais avant tout envoi : « Enregistrer puis continuer », « Continuer sans enregistrer » ou « Annuler ». Rien n'est demandé si rien n'a changé. La fermeture de la fenêtre de l'application n'est pas couverte.

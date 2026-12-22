@@ -27,7 +27,7 @@ from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from . import user_folders
 
@@ -524,6 +524,35 @@ class PricingConfig(BaseModel):
     monthly_budget_eur: float = 50.0
 
 
+#: The only settings a stage state depends on (#313): a closed list, without any secret nor switch read from the
+#: environment alone. The app and ``video-gen status`` must read the same values for them.
+STATE_FIELDS = (
+    "project",
+    "factcheck",
+    "hook",
+    "voice",
+    "elevenlabs_voice_id",
+    "music",
+    "visuals",
+    "clips",
+    "captions",
+    "assembler",
+)
+#: French name of each of these settings, for the line of ``status`` that says where they come from.
+_STATE_LABELS = {
+    "project": "format",
+    "factcheck": "vérification",
+    "hook": "accroche",
+    "voice": "voix",
+    "elevenlabs_voice_id": "voix",
+    "music": "montage",
+    "visuals": "images",
+    "clips": "animation",
+    "captions": "sous-titres",
+    "assembler": "montage",
+}
+
+
 class Settings(BaseModel):
     project: ProjectConfig = Field(default_factory=ProjectConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
@@ -552,6 +581,30 @@ class Settings(BaseModel):
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
     log_level: str = _env("LOG_LEVEL", "INFO")
 
+    #: Files the CLI read them from, and what the app's ``settings.json`` replaced (for ``status``).
+    _source: str = PrivateAttr(default="")
+    _from_app: tuple[str, ...] = PrivateAttr(default=())
+
+    @property
+    def source(self) -> str:
+        return self._source
+
+    @property
+    def from_app(self) -> tuple[str, ...]:
+        """French names of the settings taken from the app's ``settings.json`` instead of the CLI's own."""
+        return self._from_app
+
+    def state_view(self) -> Settings:
+        """Only what the stage states may depend on (:data:`STATE_FIELDS`).
+
+        Everything else is a fixed default, never a key nor an environment variable: a state is then the same
+        whoever computes it (the app's server has no key, the CLI reads them from ``.env``).
+        """
+        values: dict[str, Any] = {name: getattr(self, name) for name in STATE_FIELDS}
+        values |= {name: "" for name in SECRET_FIELDS}
+        values |= {"use_elevenlabs": True, "output_dir": self.output_dir, "temp_dir": self.temp_dir}
+        return Settings.model_construct(pricing=PricingConfig(), log_level="INFO", **values)
+
 
 #: Settings fields that hold secrets: read from the
 #: environment only, never from or to a settings file. The app keeps them in the macOS keychain.
@@ -563,6 +616,50 @@ SECRET_FIELDS = (
     "sand_api_key",
     "wavespeed_api_key",
 )
+
+
+def app_support_dir() -> Path:
+    """``~/Library/Application Support/Video Generator`` (``~/.config/video-generator`` off macOS)."""
+    forced = os.getenv("VIDEO_GEN_APP_SUPPORT", "").strip()
+    if forced:
+        return Path(forced).expanduser()
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Video Generator"
+    return Path.home() / ".config" / "video-generator"
+
+
+def _with_app_settings(settings: Settings) -> Settings:
+    """CLI mode: the app's ``settings.json``, when it exists, wins for the settings of the stage states (#313).
+
+    Raises:
+        ValueError: if the file is not readable JSON or does not match the settings model.
+    """
+    path = app_support_dir() / "settings.json"
+    if not path.exists():
+        return settings
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8")) or {}
+        own = settings.model_dump(mode="json")
+        merged = dict(own)
+        for name in STATE_FIELDS:
+            if name in stored:
+                value = stored[name]
+                merged[name] = _overlay(own[name], value) if isinstance(value, dict) else value
+        result = Settings.model_validate(merged)
+    except (OSError, ValueError) as e:
+        raise ValueError(f"Réglages de l'application illisibles ({path}) : {e}") from e
+    after = result.model_dump(mode="json")
+    result._from_app = tuple(dict.fromkeys(_STATE_LABELS[n] for n in STATE_FIELDS if after[n] != own[n]))
+    result._source = f"{settings.source} et {path}"
+    return result
+
+
+def _overlay(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in over.items():
+        nested = isinstance(value, dict) and isinstance(merged.get(key), dict)
+        merged[key] = _overlay(merged[key], value) if nested else value
+    return merged
 
 
 def _resolve_dirs(settings: Settings) -> Settings:
@@ -598,7 +695,9 @@ def load_settings(config_path: str | Path | None = None, settings_json: str | Pa
     if path.exists():
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
-    return _resolve_dirs(Settings(**data))
+    settings = Settings(**data)
+    settings._source = str(path)
+    return _resolve_dirs(_with_app_settings(settings))
 
 
 def load_app_settings(path: str | Path | None = None) -> Settings:

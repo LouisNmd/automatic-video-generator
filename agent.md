@@ -168,6 +168,7 @@ Voir le guide de validation dans README.md.
 - Panneau « Qualité » (#120) : `quality.py` rassemble les avertissements des contrôles existants par étape (`RunDetail.quality`) ; chaque avertissement porte sa ligne `R…` du registre. Il n'ajoute aucune règle et ne bloque jamais « Valider ». Depuis #228, `RunDetail.quality` est la seule liste d'alertes de la page, avec un niveau (`watch` / `blocking`) ; les avertissements de lecture portent leur scène ; le front les affiche dans un bouton de l'en-tête (`AlertsButton`) et non plus dans chaque étape.
 - Scène atteinte (#104) : `stats/reach.py` projette la durée moyenne sur `timeline.json` ; `GET /api/runs/{run}/stats` ajoute `scenes`, `duration`, `reach` (sans `timeline.json` : rien). Un seul appel en plus de #103 : l'essai `audienceWatchRatio` (YouTube).
 
+- États identiques entre l'app et la CLI (#313) : `stage_states` ne lit que `Settings.state_view()` (liste fermée `config.STATE_FIELDS`, sans secret) et le run ; la CLI reprend en priorité le `settings.json` de l'application.
 - Validation par étape (#157) : `validation.MANUAL_START` = `clips` et `assemble`. « Valider » ne lance rien (#292 ; le champ `continue` de l'API reste pour les agents et les tests, sans jamais lancer l'animation ni le montage) ; le montage (gratuit, choix de musique, flashs, sons et titre dans `assembly.json`) démarre depuis `POST /api/runs/{run}/stages/assemble/run`.
 
 
