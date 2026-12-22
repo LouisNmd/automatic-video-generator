@@ -78,8 +78,8 @@ def test_a_choice_already_made_is_kept(app: tuple[TestClient, AppContext, Path])
 
 def test_the_engine_still_animates_every_scene_without_a_selection(tmp_path: Path) -> None:
     assert ClipGenerator.selection(tmp_path) is None
-    assert ClipGenerator._chosen(ClipsIndex(), 3) == {0, 1, 2}
-    assert ClipGenerator._chosen(ClipsIndex(selected=[]), 3) == set()
+    assert ClipGenerator._chosen(ClipsIndex(), 3, tmp_path) == {0, 1, 2}
+    assert ClipGenerator._chosen(ClipsIndex(selected=[]), 3, tmp_path) == set()
 
 
 def test_an_empty_selection_cannot_be_paid(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811

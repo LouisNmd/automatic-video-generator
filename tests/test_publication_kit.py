@@ -59,13 +59,13 @@ def test_kit_texts_per_platform_and_shorts_tag(tmp_path: Path) -> None:
     youtube = build_kit(_content(tmp_path), "youtube")
     assert [t.id for t in youtube.texts] == ["title", "description"]
     assert youtube.texts[0].text == "Le roi qui a renoncé" and youtube.texts[0].limit == YOUTUBE_TITLE_LIMIT
-    assert "#Shorts" in youtube.texts[1].text and "#histoire" in youtube.texts[1].text
+    assert "#shorts" in youtube.texts[1].text and "#histoire" in youtube.texts[1].text
     assert not youtube.warnings
     assert any("pas conçu pour les enfants" in r.text for r in youtube.reminders)
     assert any("IA" in r.text for r in youtube.reminders)
     tiktok = build_kit(_content(tmp_path), "tiktok")
-    assert "#Shorts" not in tiktok.texts[0].text
-    assert build_kit(_content(tmp_path, hashtags=["Shorts"]), "youtube").texts[1].text.count("#Shorts") == 1
+    assert "#shorts" not in tiktok.texts[0].text
+    assert build_kit(_content(tmp_path, hashtags=["Shorts"]), "youtube").texts[1].text.count("#shorts") == 1
 
 
 def test_kit_length_warnings_never_block(tmp_path: Path) -> None:
