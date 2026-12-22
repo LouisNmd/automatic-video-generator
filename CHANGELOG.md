@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Moteur 2D : le faisceau de lumière se voit. Des traînées descendent le long du rayon avec des grains de poussière, et les grains immobiles dessinés dans le rayon sont effacés. Le curseur « Intensité » règle la force et le nombre de grains. Les scènes concernées sont re-rendues (gratuit) (#398).
+
 - Le crayon « Dessin en cours » reste dans son cadre et suit son trait ; les dessins sont appelés « Scène 2 », « Décor, scène 3 »… au lieu d'un identifiant (#390).
 
 - Bloc Image : la description envoyée à Gemini se lit et se réécrit en français (consigne, avant/après, « Accepter »), décor et objet compris. « Prompt envoyé à Gemini » montre le dessin du plan choisi. Rien n'est redessiné sans votre clic (#391).

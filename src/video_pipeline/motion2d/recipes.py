@@ -226,7 +226,10 @@ class Decor:
 
     def _beams(self) -> list[Beam]:
         def find() -> Any:
-            lit = [Beam(self.base, band, self.keep, seed=7 + n) for n, band in enumerate(find_beams(self.base))]
+            lit = [
+                Beam(self.base, band, self.keep, seed=7 + n, strength=self.strength)
+                for n, band in enumerate(find_beams(self.base))
+            ]
             return [beam for beam in lit if beam.mask.max() > 0.2]
 
         return list(self._cached("beams", find))
@@ -389,6 +392,8 @@ class Decor:
             self.under.apply(out, t)
         if self.smoke is not None:
             self.smoke.clean(out)
+        for ray in self.beams:
+            ray.clean(out)
         if self.clouds is not None:
             self.clouds.apply(out, t)
         if self.smoke is not None:
@@ -402,10 +407,7 @@ class Decor:
         for light in self.lights:
             out = light(out, t)
         for ray in self.beams:
-            before = out.copy() if self.strength != 1.0 else None
             ray.apply(out, t)
-            if before is not None:
-                out = _mix(before, out, self.strength)
         for s in self.snow:
             s.draw(out, t)
         for drops in self.rain:
