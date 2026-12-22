@@ -465,7 +465,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     except (OSError, ValueError) as e:
         problems.append(f"manifest.json illisible : {e}")
 
-    detail.layers_review = layers_review(run_dir)
+    detail.layers_review = layers_review(run_dir, settings)
     script = _json(run_dir / rs.SCRIPT, problems)
     if not isinstance(script, dict):
         script = {}

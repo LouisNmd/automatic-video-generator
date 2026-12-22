@@ -512,7 +512,7 @@ def register(
             if scene.staging is not None and resolved_mode(scene, choices.get(str(i))) == "2d"
         ]
         chosen = in_2d if scenes is None else scenes
-        summary = LayersSummary(scenes_2d=[i + 1 for i in in_2d], review=layers_review(run_dir))
+        summary = LayersSummary(scenes_2d=[i + 1 for i in in_2d], review=layers_review(run_dir, cfg))
         if not chosen:
             return [], Plan(action="layers"), summary
         plan = plan_layers(run_dir, cfg, chosen)
