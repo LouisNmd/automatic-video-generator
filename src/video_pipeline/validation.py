@@ -314,7 +314,8 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         # The music folder is left out: only the file it gives (music_file) changes the edit.
         # The background sounds (#276) count only when one is used, below: their settings alone change nothing.
         settings.assembler.model_dump(exclude={"music_folder", "from_segments", "ambience"}) | _LEGACY_SOUND_SETTINGS,
-        settings.captions.model_dump(exclude={"warn_reading"}),
+        # ``lines`` is left out at its default, so that the videos assembled before it stay validated (#315).
+        settings.captions.model_dump(exclude={"warn_reading"} | ({"lines"} if settings.captions.lines == 1 else set())),
         _LEGACY_SOUND_FILES,
         music_file,
     ]

@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Sous-titres sur deux lignes** (#315). Réglage « Lignes de sous-titres » : 2 affiche 4 mots sur deux lignes, le mot dit surligné. Défaut 1 : les vidéos existantes ne changent pas.
+
 - **Plus de réécriture automatique du script** (#299). La relecture signale les points flous ; « Réécrire les points signalés » (payant) propose un nouveau texte, que vous acceptez scène par scène. Le réglage `review.auto_rewrite` est supprimé (un ancien fichier qui le contient se charge).
 
 - **Relecture orthographique** (#303). Bouton « Relire l'orthographe » dans l'étape Script (~0,001 $) : des corrections proposées une à une, rien n'est coché ni appliqué sans vous. Les nombres, dates et noms propres ne sont jamais touchés.

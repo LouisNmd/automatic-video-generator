@@ -352,6 +352,8 @@ class CaptionsConfig(BaseModel):
     outline: int = 6
     #: Distance from the bottom edge; keeps captions above the platforms' buttons.
     margin_v: int = 650
+    #: 1 line of ``words_per_group`` words, or 2 lines shown together (#315).
+    lines: int = Field(default=1, ge=1, le=2)
     words_per_group: int = 2
     max_chars_per_group: int = 16
     #: Reading speed (characters per second) above which a caption group is reported (a warning, never a block).
