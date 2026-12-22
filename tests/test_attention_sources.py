@@ -15,9 +15,11 @@ ROWS = set(re.findall(r"^\| (R\d+) \|", REGISTRY, flags=re.M))
 
 
 def test_the_prompt_sent_to_claude_has_no_source_comment() -> None:
-    sent = ScriptGenerator(Settings(), llm=object())._load_system_prompt()  # type: ignore[arg-type]
+    settings = Settings()
+    sent = ScriptGenerator(settings, llm=object())._load_system_prompt()  # type: ignore[arg-type]
     assert ";;" not in sent and "[R" not in sent
-    assert sent == "\n".join(line for line in PROMPT.split("\n") if not line.startswith(";;"))
+    kept = "\n".join(line for line in PROMPT.split("\n") if not line.startswith(";;"))
+    assert sent == kept.replace("{max_key_words}", str(settings.project.max_key_words))
 
 
 def test_the_comments_only_remove_whole_lines() -> None:
