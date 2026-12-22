@@ -65,10 +65,11 @@ from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
 from ..redact import redact
 from ..run_lock import RunLockedError, run_lock
-from ..run_state import CLIPS_DIR, FINAL, TIMELINE, VISUALS_DIR, RunState, check_brief
+from ..run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
 from ..scene2d_choices import choice_of, resolved_mode
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
+from ..script_review import ReviewRecord, texts_hash
 from ..timeline import Timeline
 from ..utils import probe_duration
 from ..validation import (
@@ -999,10 +1000,29 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         plan = Plan(action="review")
-        plan.add("review", "Relecture du script (Claude)", costing.estimate_review(settings, rewrite=False), count=1)
+        plan.add("review", "Relecture du script (Claude)", costing.estimate_review(settings), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         return _start(["review", str(run_dir)], "Relire le script", run, run_dir)
+
+    @app.post("/api/runs/{run}/script/rewrite", response_model=JobView)
+    def rewrite_script(run: str, body: ReviewRequest) -> Response | JobView:
+        """Propose a rewrite of the points of the reading (#299): paid, nothing is applied."""
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings = _settings()
+        record = ReviewRecord.load(run_dir / REVIEW)
+        try:
+            current = record is not None and record.texts_hash == texts_hash(editing.read_script(run_dir))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if record is None or not current or not record.has_findings:
+            raise HTTPException(422, "Pas de point signalé à réécrire : relisez le script d'abord.")
+        plan = Plan(action="rewrite")
+        plan.add("rewrite", "Réécriture des points signalés (Claude)", costing.estimate_rewrite(settings), count=1)
+        if not body.confirmed:
+            return _needs_confirmation(plan)
+        return _start(["review", str(run_dir), "--rewrite", "--yes"], "Réécrire les points signalés", run, run_dir)
 
     @app.post("/api/runs/{run}/script/proofread", response_model=JobView)
     def proofread_script(run: str, body: ReviewRequest) -> Response | JobView:

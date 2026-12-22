@@ -4751,6 +4751,30 @@
         "title": "ReviewView",
         "type": "object"
       },
+      "Rewrite": {
+        "properties": {
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneRewrite"
+            },
+            "title": "Scenes",
+            "type": "array"
+          }
+        },
+        "title": "Rewrite",
+        "type": "object"
+      },
       "RunAction": {
         "description": "A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first).",
         "properties": {
@@ -5059,6 +5083,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rewrite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rewrite"
               },
               {
                 "type": "null"
@@ -5672,6 +5706,36 @@
           "prompt"
         ],
         "title": "ScenePrompt",
+        "type": "object"
+      },
+      "SceneRewrite": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "before",
+          "after"
+        ],
+        "title": "SceneRewrite",
         "type": "object"
       },
       "SceneStatesResult": {
@@ -11557,6 +11621,56 @@
           }
         },
         "summary": "Review Script"
+      }
+    },
+    "/api/runs/{run}/script/rewrite": {
+      "post": {
+        "description": "Propose a rewrite of the points of the reading (#299): paid, nothing is applied.",
+        "operationId": "rewrite_script_api_runs__run__script_rewrite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rewrite Script"
       }
     },
     "/api/runs/{run}/stages/{stage}/run": {

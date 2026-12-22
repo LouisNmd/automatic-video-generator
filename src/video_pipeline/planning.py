@@ -125,7 +125,7 @@ def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: 
 
 
 def _add_review(plan: Plan, settings: Settings) -> None:
-    """The reading that follows a written script (and its possible rewrite), when it is switched on."""
+    """The reading that follows a written script, when it is switched on."""
     if settings.review.enabled:
         plan.add("review", "Relecture du script (Claude)", costs.estimate_review(settings))
 

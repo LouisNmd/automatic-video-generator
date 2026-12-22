@@ -72,7 +72,7 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
-        script = self._review_and_rewrite(script, problems, output_path.parent, system, user, settings)
+        self._read_as_viewer(script, output_path.parent)
 
         # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
         data = self._dump(script)
@@ -84,38 +84,25 @@ class ScriptGenerator:
         )
         return data
 
-    def _review_and_rewrite(
-        self, script: Script, problems: list[str], run_dir: Path, system: str, user: str, settings: Settings
-    ) -> Script:
-        """The naive-viewer reading, at most one targeted rewrite, then the final reading (saved in review.json).
+    def _read_as_viewer(self, script: Script, run_dir: Path) -> None:
+        """The naive-viewer reading, saved in review.json. Nothing is rewritten here (#299): the person decides.
 
-        The reading never blocks the writing: when it fails, the script is kept and a warning says so. The
-        rewrite is never repeated (no loop) and is dropped when it breaks more rules than the original.
+        The reading never blocks the writing: when it fails, the script is kept and a warning says so.
         """
         review_path = run_dir / rs.REVIEW
         if not self.settings.review.enabled:
             review_path.unlink(missing_ok=True)  # a reading of a previous script says nothing about this one
-            return script
+            return
         try:
             events.progress("script", "Relecture comme un spectateur qui ne sait rien", phase="review")
-            record = self.reviewer.record(self._dump(script), run_dir)
-            if self.settings.review.auto_rewrite and record.has_findings:
-                events.progress("script", "Réécriture ciblée des points flous", phase="rewriting")
-                logger.info("La relecture signale des points flous : une réécriture ciblée, une seule fois")
-                rewritten = self._rewrite(script, record.review, system, user)
-                if rewritten is not None and len(validate_script(rewritten, settings, require_motion=True)) <= len(
-                    problems
-                ):
-                    script = rewritten
-                    events.progress("script", "Seconde relecture", phase="review")
-                    self.reviewer.record(self._dump(script), run_dir, rewritten=True)
-                else:
-                    logger.warning("La réécriture ciblée est refusée (règles non respectées) : script d'origine gardé")
-                    self.reviewer.record(self._dump(script), run_dir)
+            self.reviewer.record(self._dump(script), run_dir)
         except Exception as e:
             review_path.unlink(missing_ok=True)
             logger.warning(f"Relecture impossible, script enregistré sans relecture : {e}")
-        return script
+
+    def rewrite_points(self, script: Script, review: Review, topic: str, brief: str = "") -> Script | None:
+        """The rewrite of the points of a reading, asked by the person (#299). ``None`` when the call fails."""
+        return self._rewrite(script, review, self._load_system_prompt(), self._user_prompt(topic, brief))
 
     def _rewrite(self, script: Script, review: Review, system: str, user: str) -> Script | None:
         """One Claude call that fixes only the points found by the reader. ``None`` when it fails."""

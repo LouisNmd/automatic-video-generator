@@ -222,6 +222,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const runStage = (name: string) =>
     guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post(`/stages/${name}/run`, { model: modelId })));
   const proofreadScript = () => guarded(() => startJob("Relire l'orthographe", post("/script/proofread", {})));
+  const rewritePoints = () => guarded(() => startJob("Réécrire les points signalés", post("/script/rewrite", {})));
   const reviewScript = () => guarded(() => startJob("Relire le script", post("/script/review", {})));
   const rewriteForDuration = ([low, high]: [number, number]) =>
     guarded(() =>
@@ -320,7 +321,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     stages, current, currentState, nextStage, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
     canValidate, canRun, shows, go, labelOf,
     scenesList,
-    runAction, runStage, reviewScript, proofreadScript, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
+    runAction, runStage, reviewScript, proofreadScript, rewritePoints, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
     onSaved, onFactcheckFixed, guardEdit, drafts,
   };
 }

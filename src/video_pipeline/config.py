@@ -205,8 +205,6 @@ class ReviewConfig(BaseModel):
     enabled: bool = True
     #: Not a weaker model than the author's: a weaker reader misses what the author got wrong.
     model: str = "claude-sonnet-5-5"
-    #: Rewrite once, only the points the reader found, when the script is generated (never after a hand edit).
-    auto_rewrite: bool = True
 
 
 class ProofreadingConfig(BaseModel):
