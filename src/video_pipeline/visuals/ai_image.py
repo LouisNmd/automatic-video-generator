@@ -38,6 +38,13 @@ PORTRAIT_RULE = (
     "bars, no rounded corners, no notch, no phone or screen frame, no film frame, no film strip."
 )
 
+#: Sent with the portrait rule, outside the cache key too (#268): Louis's images are not redrawn. Said positively
+#: (a negation tends to draw the flaw), and leaving animals and objects their own shape.
+ANATOMY_RULE = (
+    "Anatomy: each human character has exactly one head, two arms, two legs and two hands with five fingers, each "
+    "limb drawn once, with consistent human proportions. Animals and animated objects keep their own natural anatomy."
+)
+
 
 class GeminiImageGenerator:
     def __init__(self, settings: Settings) -> None:
@@ -52,12 +59,12 @@ class GeminiImageGenerator:
         return self.settings.visuals.model
 
     def generate(
-        self, prompt: str, target: Path, references: list[Path] | None = None, portrait_rule: bool = True
+        self, prompt: str, target: Path, references: list[Path] | None = None, scene_rules: bool = True
     ) -> Path:
         """Generate one 9:16 image for ``prompt`` into ``target``.
 
         Args:
-            portrait_rule: False for the layer drawings, whose checks were calibrated without it.
+            scene_rules: False for the layer drawings, whose checks were calibrated without it.
             references: images sent before the prompt, in order (the prompt
                 refers to them as "reference image 1", "2"…).
 
@@ -68,7 +75,7 @@ class GeminiImageGenerator:
             raise ValueError("GEMINI_API_KEY manquant : ajoutez votre clé Google AI Studio dans .env")
         parts: list[dict[str, Any]] = [self._image_part(path) for path in references or []]
         # Added only here, never to the stored prompt nor to the cache key: no image already paid is redrawn (#274).
-        parts.append({"text": f"{prompt}\n{PORTRAIT_RULE}" if portrait_rule else prompt})
+        parts.append({"text": f"{prompt}\n{ANATOMY_RULE}\n{PORTRAIT_RULE}" if scene_rules else prompt})
         data = self._request(parts)
         costs.record_gemini(self.settings, self.model, data, images=self.image_count(data))
         target.parent.mkdir(parents=True, exist_ok=True)

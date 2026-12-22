@@ -107,7 +107,7 @@ def test_gemini_sends_references_before_the_prompt(tmp_path: Path, monkeypatch: 
     body = sent[0]["json"]
     parts = body["contents"][0]["parts"]
     assert parts[0]["inline_data"] == {"mime_type": "image/png", "data": base64.b64encode(b"ref").decode()}
-    assert parts[1]["text"].startswith("a prompt\nComposition: ")  # the portrait rule (#274)
+    assert parts[1]["text"].startswith("a prompt\nAnatomy: ")  # the rules added when sending (#268, #274)
     assert body["generationConfig"]["imageConfig"] == {"aspectRatio": "9:16", "imageSize": "1K"}
     assert "gemini-3.1-flash-image:generateContent" in sent[0]["url"]
     assert sent[0]["headers"]["x-goog-api-key"] == "k"
@@ -149,7 +149,7 @@ class FakeAI(GeminiImageGenerator):
         return True
 
     def generate(
-        self, prompt: str, target: Path, references: list[Path] | None = None, portrait_rule: bool = True
+        self, prompt: str, target: Path, references: list[Path] | None = None, scene_rules: bool = True
     ) -> Path:
         name = target.name.replace(".new.png", "")
         if name in self.fail:

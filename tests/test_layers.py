@@ -95,7 +95,7 @@ class FakeGemini:
         return True
 
     def generate(
-        self, prompt: str, target: Path, references: list[Path] | None = None, portrait_rule: bool = True
+        self, prompt: str, target: Path, references: list[Path] | None = None, scene_rules: bool = True
     ) -> Path:
         kind = self.kind(prompt)
         self.calls.append((kind, prompt, list(references or [])))
