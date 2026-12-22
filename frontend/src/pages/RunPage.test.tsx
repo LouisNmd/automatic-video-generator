@@ -1,4 +1,4 @@
-import { fireEvent, act, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ClipModelView, RunDetail } from "../api/client";
 import { pageFromHash } from "../App";
