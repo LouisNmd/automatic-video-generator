@@ -26,14 +26,11 @@ export function barPlan(r: RunCtx): BarPlan {
     currentState: state,
     busy,
     detail,
-    nextStage,
-    nextCost,
-    manualNext,
+    runCost,
   } = r;
   const none: BarPlan = { primary: null, secondary: [], why: null };
   if (!current || !state) return none;
-  const price =
-    !manualNext && nextCost?.paid ? ` · ${formatUsd(nextCost.usd_high)}` : "";
+  const price = runCost?.paid ? ` · ${formatUsd(runCost.usd_high)}` : "";
   const waiting = busy
     ? "Les actions reviennent à la fin de la tâche en cours."
     : null;
@@ -44,7 +41,7 @@ export function barPlan(r: RunCtx): BarPlan {
     disabled: busy,
   });
   const relaunch = (label: string): BarButton => ({
-    label,
+    label: label + price,
     onClick: () => void r.runStage(current),
     disabled: busy,
   });
@@ -194,7 +191,7 @@ export function barPlan(r: RunCtx): BarPlan {
   if (current === "assemble") {
     if (state.status === "ready")
       return {
-        primary: relaunch("Assembler la vidéo · gratuit"),
+        primary: { ...relaunch(""), label: "Assembler la vidéo · gratuit" },
         secondary,
         why: waiting,
       };
@@ -232,7 +229,7 @@ export function barPlan(r: RunCtx): BarPlan {
     const rest = canRun ? [relaunch("Proposer d'autres accroches")] : [];
     if (state.status === "to_validate") {
       return {
-        primary: validate("Valider l'accroche et continuer" + price),
+        primary: validate("Valider l'accroche"),
         secondary: [relaunch("Proposer d'autres accroches"), ...secondary],
         why: waiting,
       };
@@ -250,9 +247,9 @@ export function barPlan(r: RunCtx): BarPlan {
     (detail.factcheck?.false_count ?? 0) > 0
   ) {
     return {
-      primary: { ...validate("Valider et continuer"), disabled: true },
+      primary: { ...validate("Valider"), disabled: true },
       secondary: [
-        validate("Maintenir le texte et continuer", true),
+        validate("Maintenir le texte", true),
         {
           label: "Corriger le script",
           onClick: () => void r.go("script"),
@@ -265,15 +262,9 @@ export function barPlan(r: RunCtx): BarPlan {
     };
   }
 
-  const validateLabel =
-    nextStage === "clips"
-      ? "Valider et choisir les scènes à animer"
-      : nextStage
-        ? "Valider et continuer"
-        : "Valider";
   if (state.status === "to_validate") {
     return {
-      primary: validate(validateLabel + price),
+      primary: validate("Valider"),
       secondary,
       why: waiting,
     };
@@ -290,7 +281,7 @@ export function barPlan(r: RunCtx): BarPlan {
     };
   }
   return {
-    primary: canValidate ? validate(validateLabel + price) : null,
+    primary: canValidate ? validate("Valider") : null,
     secondary,
     why: waiting,
   };

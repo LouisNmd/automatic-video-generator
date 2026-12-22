@@ -290,16 +290,16 @@ const boardScenes = () => [
 
 describe("une seule action principale par étape et par état", () => {
   const cases: [string, StageState["status"], string | null][] = [
-    ["script", "to_validate", "Valider et continuer"],
+    ["script", "to_validate", "Valider"],
     ["script", "stale", "Relancer"],
     ["script", "failed", "Relancer"],
-    ["factcheck", "to_validate", "Valider et continuer"],
+    ["factcheck", "to_validate", "Valider"],
     ["factcheck", "ready", "Lancer"],
     ["hook", "ready", "Chercher des accroches"],
-    ["hook", "to_validate", "Valider l'accroche et continuer"],
-    ["voice", "to_validate", "Valider et continuer"],
+    ["hook", "to_validate", "Valider l'accroche"],
+    ["voice", "to_validate", "Valider"],
     ["voice", "stale", "Relancer"],
-    ["cast", "to_validate", "Valider et continuer"],
+    ["cast", "to_validate", "Valider"],
     ["cast", "stale", "Relancer"],
     ["assemble", "ready", "Assembler la vidéo · gratuit"],
     ["assemble", "to_validate", "Valider et passer à la publication"],
@@ -357,13 +357,13 @@ describe("une seule action principale par étape et par état", () => {
     expect(
       (
         region.getByRole("button", {
-          name: "Valider et continuer",
+          name: "Valider",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
     expect(region.getByText(/jugée fausse/)).toBeTruthy();
     expect(
-      region.getByRole("button", { name: "Maintenir le texte et continuer" }),
+      region.getByRole("button", { name: "Maintenir le texte" }),
     ).toBeTruthy();
     expect(
       region.getByRole("button", { name: "Corriger le script" }),
@@ -593,7 +593,7 @@ describe("alertes de la page (#228)", () => {
     fake();
     show("voice");
     const region = await bar();
-    expect((region.getByRole("button", { name: "Valider et continuer" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((region.getByRole("button", { name: "Valider" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

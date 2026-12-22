@@ -383,7 +383,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
               </ul>
               <div className="actions">
                 <button disabled={busy} onClick={keep}>
-                  Maintenir le texte et continuer
+                  Maintenir le texte
                 </button>
               </div>
             </div>

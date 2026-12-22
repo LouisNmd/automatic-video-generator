@@ -51,7 +51,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
   const [models, setModels] = useState<ClipModelView[]>([]);
   const [picked, setPicked] = useState<string | null>(stage === "scenes" ? "keyframes" : (stage ?? null));
-  const [nextPlan, setNextPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
+  const [runPlan, setRunPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
   const base = `/api/runs/${encodeURIComponent(id)}`;
 
   const loadModels = useCallback(
@@ -87,19 +87,19 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const currentState = currentIndex >= 0 ? stages[currentIndex] : null;
   // A stage that does not apply to this video (« Accroche » switched off, or a run made before it) is passed.
   const nextStage = currentIndex >= 0 ? (stages.slice(currentIndex + 1).find((s) => s.status !== "skipped")?.stage ?? null) : null;
-  const manualNext = nextStage === "clips" || nextStage === "hook";
-  const nextKey = `${nextStage}|${modelId ?? ""}|${detail?.version ?? ""}`;
+  // What « Lancer » would pay for the stage shown: only that button starts anything (#292).
+  const runnable = !!currentState && current !== "publish" && ["ready", "failed", "stale"].includes(currentState.status);
+  const planKey = `${current}|${modelId ?? ""}|${detail?.version ?? ""}`;
   useEffect(() => {
-    // What the next stage would pay, shown on « Valider et continuer » before the click.
-    if (!nextStage || nextStage === "publish") return;
-    const key = `${nextStage}|${modelId ?? ""}|${detail?.version ?? ""}`;
+    if (!runnable || !current) return;
+    const key = `${current}|${modelId ?? ""}|${detail?.version ?? ""}`;
     const withModel = modelId ? `&model=${encodeURIComponent(modelId)}` : "";
-    api<Plan>(`${base}/plan?stage=${encodeURIComponent(nextStage)}${withModel}`).then(
-      (p) => setNextPlan({ key, plan: p }),
-      () => setNextPlan({ key, plan: null }),
+    api<Plan>(`${base}/plan?stage=${encodeURIComponent(current)}${withModel}`).then(
+      (p) => setRunPlan({ key, plan: p }),
+      () => setRunPlan({ key, plan: null }),
     );
-  }, [base, nextStage, modelId, detail?.version]);
-  const nextCost = nextPlan && nextPlan.key === nextKey ? nextPlan.plan : null;
+  }, [base, runnable, current, modelId, detail?.version]);
+  const runCost = runnable && runPlan && runPlan.key === planKey ? runPlan.plan : null;
   useEffect(() => {
     // The stage shown is kept in the address, so that reloading or going back shows the same one.
     if (!current || stages.length === 0) return;
@@ -240,12 +240,10 @@ export function useRun(id: string, stage?: string, scene?: number) {
     }
   };
 
-  /** Validates the stage shown; with a next stage, it is started at once (its cost confirmed first). */
+  /** Validates the stage shown and opens the next one; nothing is started by it (#292). */
   const validateCurrent = async (acceptFactcheck = false) => {
     if (!current || !currentState || !(await confirmLeave())) return;
-    const title = nextStage
-      ? `Valider « ${currentState.label} » et lancer « ${labelOf(nextStage)} »`
-      : `Valider « ${currentState.label} »`;
+    const title = `Valider « ${currentState.label} »`;
     setActionError(null);
     try {
       const result = await withConfirmation(
@@ -254,15 +252,11 @@ export function useRun(id: string, stage?: string, scene?: number) {
         (confirmed) =>
           api<StageResult>(
             `${base}/stages/${current}/validate`,
-            json("POST", { continue: nextStage !== null, accept_factcheck: acceptFactcheck, model: modelId, confirmed }),
+            json("POST", { continue: false, accept_factcheck: acceptFactcheck, model: modelId, confirmed }),
           ),
         acceptFactcheck ? "Les affirmations jugées fausses resteront dans la vidéo." : undefined,
       );
       if (result) {
-        if (result.job) {
-          setJobId(result.job.id);
-          setJobRunning(true);
-        }
         // The drafts were dealt with before the request: nothing is asked a second time.
         setPicked(nextStage ?? current);
         load();
@@ -321,8 +315,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
     jobId, jobRunning, setJobRunning, jobInfo, setJobInfo, working, followJob, actionError, setActionError, notice, saved, setSaved,
     editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, sheet, setSheet, setFocusScene,
     rewriting, setRewriting, proposal, setProposal,
-    models, model, modelId, loadModels, nextCost,
-    stages, current, currentState, nextStage, manualNext, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
+    models, model, modelId, loadModels, runCost,
+    stages, current, currentState, nextStage, boardMode, inBoard, viewStages, viewCurrent, viewStageTitle,
     canValidate, canRun, shows, go, labelOf,
     scenesList,
     runAction, runStage, reviewScript, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,

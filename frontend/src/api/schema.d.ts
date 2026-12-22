@@ -4679,6 +4679,9 @@ export interface components {
         /**
          * StageValidate
          * @description Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first).
+         *
+         *     The app never sends ``continue`` any more (#292): « Valider » starts nothing, « Lancer » is a separate action.
+         *     The field stays for agents and tests, with the same behaviour.
          */
         StageValidate: {
             /**
