@@ -42,7 +42,7 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .. import __version__, task_log, user_folders
+from .. import __version__, silent_voice, task_log, user_folders
 from .. import costs as costing
 from ..bug_report import build_report
 from ..config import Settings, check_duration, resource_path
@@ -566,6 +566,8 @@ class FactcheckFix(BaseModel):
 
     text: str
     claims: list[str]
+    #: The person ticked « ne change pas la prononciation » (#302).
+    silent_voice: bool | None = None
 
 
 class FactcheckFixed(BaseModel):
@@ -1262,11 +1264,17 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/runs/{run}/script/check", response_model=editing.ScriptCheck)
     def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:
+        run_dir = _run(run)
         try:
-            raw = editing.apply_patch(editing.read_script(_run(run)), patch)
+            before = editing.read_script(run_dir)
+            raw = editing.apply_patch(before, patch)
         except ValueError as e:
             return editing.ScriptCheck(valid=False, error=str(e))
-        return editing.check_script(raw, rs_settings(_run(run), _settings()))
+        settings = rs_settings(run_dir, _settings())
+        check = editing.check_script(raw, settings)
+        if check.valid:
+            check.voice = silent_voice.voice_impact(run_dir, settings, before, raw)
+        return check
 
     @app.get("/api/runs/{run}/scenes/{index}/prompt", response_model=ScenePrompt)
     def scene_prompt(run: str, index: int) -> ScenePrompt:
@@ -1291,7 +1299,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _editable(run)
         settings = rs_settings(run_dir, _settings())
         try:
-            raw = editing.apply_patch(editing.read_script(run_dir), patch)
+            before = editing.read_script(run_dir)
+            raw = editing.apply_patch(before, patch)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         check = editing.check_script(raw, settings)
@@ -1299,6 +1308,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, check.error or "Script invalide")
         editing.keep_original(run_dir)
         editing.save_script(run_dir, raw)
+        if silent_voice.keep_voice(run_dir, settings, before, raw, bool(patch.silent_voice)) and patch.silent_voice:
+            revalidate_after_edit(run_dir, settings, "script")  # the person has just written this very text
         return ScriptSaved(
             check=check,
             plan=plan_run(run_dir, settings, "resume"),
@@ -1346,6 +1357,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             with run_lock(run_dir, "factcheck-fix"):
                 editing.keep_original(run_dir)
                 editing.save_script(run_dir, raw)
+                silent_voice.keep_voice(run_dir, settings, raw_before, raw, bool(body.silent_voice))
                 states = revalidate_after_edit(run_dir, settings, "script")
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e

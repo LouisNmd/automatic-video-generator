@@ -1,10 +1,11 @@
+import { VoiceImpactNotice } from "./VoiceImpactNotice";
 import { useEffect, useRef, useState } from "react";
 import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
 import { useUnsaved } from "./drafts";
 import { formatUsd, sceneNumber } from "../format";
 
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
-function useLiveCheck(run: string, patch: ScriptPatch | null) {
+export function useLiveCheck(run: string, patch: ScriptPatch | null) {
   const [check, setCheck] = useState<ScriptCheck | null>(null);
   const key = JSON.stringify(patch);
   useEffect(() => {
@@ -162,6 +163,7 @@ export function TextsEditor({
     cast: [],
   };
   const check = useLiveCheck(run, patch);
+  const [agreed, setAgreed] = useState(false);
 
   /** Gives back the text the script had before the first app edit, for this scene only. */
   const restoreText = (i: number) => {
@@ -181,7 +183,7 @@ export function TextsEditor({
 
   const save = async () => {
     if (beforeSave && !(await beforeSave())) return false;
-    return api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(
+    return api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", { ...patch, ...(agreed && check?.voice?.silent ? { silent_voice: true } : {}) })).then(
       (result) => {
         onSaved(result);
         return true;
@@ -275,6 +277,7 @@ export function TextsEditor({
         l'étape « Scènes ».
       </p>
       <CheckResult check={check} />
+      <VoiceImpactNotice impact={check?.voice ?? null} agreed={agreed} onChange={setAgreed} />
       {notice ? <p className="small muted">{notice}</p> : null}
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">

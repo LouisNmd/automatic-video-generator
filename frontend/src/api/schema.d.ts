@@ -2781,6 +2781,8 @@ export interface components {
         FactcheckFix: {
             /** Claims */
             claims: string[];
+            /** Silent Voice */
+            silent_voice?: boolean | null;
             /** Text */
             text: string;
         };
@@ -4512,6 +4514,7 @@ export interface components {
             problems?: string[];
             /** Valid */
             valid: boolean;
+            voice?: components["schemas"]["VoiceImpact"] | null;
         };
         /**
          * ScriptPatch
@@ -4532,6 +4535,8 @@ export interface components {
             scenes?: components["schemas"]["ScenePatch"][];
             /** Setting */
             setting?: string | null;
+            /** Silent Voice */
+            silent_voice?: boolean | null;
             /** Title */
             title?: string | null;
         };
@@ -5019,6 +5024,16 @@ export interface components {
         VoiceChoice: {
             /** Voice Id */
             voice_id: string;
+        };
+        /**
+         * VoiceImpact
+         * @description What saving the edited texts would do to the voice already paid for.
+         */
+        VoiceImpact: {
+            /** Message */
+            message: string;
+            /** Silent */
+            silent: boolean;
         };
         /** VoiceInfo */
         VoiceInfo: {

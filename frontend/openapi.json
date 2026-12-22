@@ -1897,6 +1897,17 @@
             "title": "Claims",
             "type": "array"
           },
+          "silent_voice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Voice"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -5962,6 +5973,16 @@
           "valid": {
             "title": "Valid",
             "type": "boolean"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6044,6 +6065,17 @@
               }
             ],
             "title": "Setting"
+          },
+          "silent_voice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Voice"
           },
           "title": {
             "anyOf": [
@@ -7068,6 +7100,25 @@
           "voice_id"
         ],
         "title": "VoiceChoice",
+        "type": "object"
+      },
+      "VoiceImpact": {
+        "description": "What saving the edited texts would do to the voice already paid for.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "silent": {
+            "title": "Silent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "silent",
+          "message"
+        ],
+        "title": "VoiceImpact",
         "type": "object"
       },
       "VoiceInfo": {
