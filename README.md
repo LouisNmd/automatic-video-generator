@@ -34,6 +34,9 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
    - **macOS 12 Monterey** : clic droit (ou Ctrl-clic) sur l'app › **Ouvrir**, puis **Ouvrir** dans la fenêtre d'avertissement. Sinon : **Préférences Système › Sécurité et confidentialité › Général › « Ouvrir quand même »**.
    - **macOS 13 et 14** : clic droit › Ouvrir fonctionne aussi ; sinon **Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »**.
    - **macOS 15 et plus récents** : le clic droit ne suffit plus : **Réglages Système › Confidentialité et sécurité**, en bas, **« Ouvrir quand même »**, puis confirmez.
+4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
+5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
+
 **Mettre à jour depuis l'app** (à partir de la version qui suit la 1.1.0, installée elle-même à la main) : la bannière « Version X disponible » › **Voir et mettre à jour** › **Mettre à jour**. L'app télécharge (avec progression et annulation), vérifie le fichier, se ferme et se rouvre, sans « Ouvrir quand même ». **Réglages › Mise à jour de l'app** permet de chercher une version à la demande et de **revenir à la version précédente** (une seule est gardée, dans un dossier caché à côté de l'app). Rien n'est installé sans clic.
 
 - Refusé, avec le motif, tant qu'une tâche tourne (app ou terminal), depuis l'application non installée (« glissez l'app dans Applications ») ou hors de l'app packagée.
@@ -42,8 +45,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 - macOS peut redemander l'accès au trousseau après chaque mise à jour (la signature change).
 - **Limite** : l'empreinte SHA-256 vient de GitHub, comme le fichier. Elle protège d'un téléchargement abîmé, pas d'un compte GitHub compromis.
 
-4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
-5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
+L'icône de l'app peut rester l'ancienne après une mise à jour (macOS la garde en mémoire) : retirez l'app du Dock, puis remettez-la.
 
 **Valider une vidéo** : cliquez sur une vidéo de la liste. Sa page rassemble tout ce qu'il faut vérifier, sans ouvrir le Finder ni un autre lecteur : coût, durée réelle comparée à la cible, état de chaque étape (avec l'erreur), moteur de voix réellement utilisé (le repli edge-tts est signalé), liste de validation à cocher (les cases restent dans l'app, pas dans le run), vérification des faits (verdicts, explications, sources ; affirmations fausses ou douteuses en évidence), lecteur de la voix avec le **texte surligné mot par mot** (un clic sur un mot ou sur une scène lit depuis là), personnages, et pour chaque scène : image clé (« générée », « déposée à la main » ou « manquante »), texte, temps du récit, plan, prompt envoyé, clip et son statut. Puis la vidéo finale et la légende qui sera publiée. La page se met à jour toute seule quand une tâche modifie le run.
 

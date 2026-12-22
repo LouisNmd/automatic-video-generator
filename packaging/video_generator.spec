@@ -79,6 +79,7 @@ coll = COLLECT(exe, a.binaries, a.datas, name="Video Generator")
 app = BUNDLE(
     coll,
     name="Video Generator.app",
+    icon=str(ROOT / "assets/icon/icon.icns"),
     bundle_identifier="io.github.louisnmd.videogenerator",
     version=VERSION,
     info_plist={
