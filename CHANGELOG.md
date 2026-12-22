@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- Moteur 2D : une scène = un seul dessin entier. Nouveau plan « Personnage éclairé » (lumière animée, visage lisible) ; les plans Entrée et Présence, le fond vert, le mot déclencheur et les tailles de personnages disparaissent ; les objets sont animés par défaut. Les vidéos en cours doivent redessiner leurs scènes 2D (rien n'est supprimé ni payé à l'ouverture) (#382).
+
 ## 1.1.2 — décembre 2026
 
 - Moteur 2D : un bloc « Effets » par scène pour cocher, combiner et doser ce qui bouge (poussière, lumière qui vacille, faisceau, eau, neige…), avec un curseur d'intensité. Sans choix de votre part, les vidéos sont rendues exactement comme avant (#381).

@@ -83,7 +83,7 @@ def test_a_boat_in_the_sea_stays_still() -> None:
 
 
 def _decor(text: str, img: np.ndarray | None = None) -> Decor:
-    return Decor(_scene() if img is None else img, text, True, "wide")
+    return Decor(_scene() if img is None else img, text, True)
 
 
 def test_the_water_moves_and_only_the_water() -> None:
@@ -141,10 +141,8 @@ def test_the_water_never_slides_further_than_the_limit() -> None:
 def test_a_one_scene_render_moves_the_water() -> None:
     inputs = SceneInputs(
         recipe="living_set",
-        framing="wide",
         frames=30,
         fps=30,
-        trigger=None,
         images={"decor": _scene()},
         decor_text=SEA_TEXT,
     )

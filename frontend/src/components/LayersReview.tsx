@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, json, runFileUrl, type JobView } from "../api/client";
 import type { components } from "../api/schema";
-import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
+import { useConfirm, withConfirmation } from "./Confirm";
 
 type Item = components["schemas"]["ReviewItem"];
 
@@ -25,7 +25,6 @@ export function LayersReview({
   onJob: (job: JobView) => void;
 }) {
   const ask = useConfirm();
-  const askText = useConfirmText();
   const [note, setNote] = useState<string | null>(null);
   const acted = useRef<string | null>(null);
   const shown = useRef<string[]>([]);
@@ -52,16 +51,6 @@ export function LayersReview({
   };
 
   const redraw = async (item: Item) => {
-    const scenes = item.scenes ?? [];
-    if (
-      item.shared &&
-      !(await askText(
-        `Redessiner ${item.id} ?`,
-        `Ce dessin sert aussi les scènes ${scenes.join(", ")} : elles seront toutes modifiées.`,
-        "Continuer",
-      ))
-    )
-      return;
     onError(null);
     try {
       const job = await withConfirmation(ask, `Redessiner ${item.id}`, (confirmed) =>

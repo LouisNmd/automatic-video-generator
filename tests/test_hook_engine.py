@@ -46,10 +46,10 @@ def _shot(motion: str = "A man lifts a heavy iron key above his head and walks i
     )  # fmt: skip
 
 
-def _staging(trigger: str = "clé") -> Staging:
+def _staging(subject: str = "character") -> Staging:
     return Staging(
-        subject="character", action="reacts", framing="close_up", trigger=trigger,
-        decor="a quiet harbour at dawn", decor_id="harbour", object="", target="",
+        subject=subject, action="reacts", framing="close_up",
+        decor="a quiet harbour at dawn", object="", target="",
     )  # fmt: skip
 
 
@@ -58,7 +58,7 @@ def cand(
 ) -> Candidate:
     data: dict[str, Any] = dict(
         text=text, family=family, form=form, claim_scene=1, claim=claim, facing="front", shot=_shot(),
-        staging=_staging(text.split()[-1].strip(".?!")), sound="sea waves", open_question="Pourquoi ?",
+        staging=_staging(), sound="sea waves", open_question="Pourquoi ?",
         answered_in_scene=3, edits=[], script_evidence=Evidence(scene=1, passage="Angleterre, janvier 1936"),
     )  # fmt: skip
     data.update(kw)
@@ -185,13 +185,11 @@ def test_a_doubtful_claim_needs_the_legend_in_the_sentence(settings: Settings) -
     assert filter_problems(legend, rep, settings, []) == []
 
 
-def test_a_staging_without_a_valid_trigger_or_with_a_turn_in_the_shot_is_refused(settings: Settings) -> None:
-    bad_trigger = entry_of("Il garde la clé.", settings)
-    bad_trigger.staging = _staging("banane")
-    assert any("trigger" in p for p in filter_problems(bad_trigger, report(), settings, []))
-    turning = entry_of("Il garde la clé.", settings)
-    turning.shot = _shot("A man stands in profile, then turns to face the camera.")
-    assert any("de face puis de profil" in p for p in filter_problems(turning, report(), settings, []))
+def test_a_hook_on_an_object_or_an_empty_decor_is_refused(settings: Settings) -> None:
+    for subject in ("object", "scenery"):
+        still = entry_of("Il garde la clé.", settings)
+        still.staging = _staging(subject)
+        assert any("quelqu'un" in p for p in filter_problems(still, report(), settings, []))
 
 
 def test_two_almost_identical_sentences_keep_only_the_first(settings: Settings) -> None:
@@ -282,7 +280,7 @@ def test_the_ranking_does_not_depend_on_the_position_of_the_sentences(settings: 
 def test_a_pairwise_preference_is_kept_in_both_orders(settings: Settings) -> None:
     written = [
         cand("Il garde la clé."),
-        cand("Pourquoi cette clé de fer ?", form="question", family="contradiction", staging=_staging("clé")),
+        cand("Pourquoi cette clé de fer ?", form="question", family="contradiction", staging=_staging()),
     ]
     fake = FakeLLM(written)
     fake.prefer = "de fer"

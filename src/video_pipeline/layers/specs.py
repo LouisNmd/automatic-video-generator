@@ -1,7 +1,7 @@
-"""The drawings each scene needs, from its recipe (#179). One spec per drawing, shared between scenes.
+"""The drawing each scene needs, from its recipe (#179). One scene, one drawing (#382).
 
-Two scenes that name the same ``decor_id`` share one decor; the same character in the same pose shares one drawing.
-Reuse is what keeps the average under 2 drawings per scene.
+Nothing is shared between two scenes, so that every picture shows what the voice says at that moment. A drawing
+already made for a scene is never asked again as long as its request is the same.
 """
 
 from __future__ import annotations
@@ -9,13 +9,17 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..script_models import Character, Scene, Script
-from ..staging import Recipe
+from ..script_models import Script
+from ..staging import Recipe, plan_recipes
 from ..visuals.prompts import scene_cast
 from . import prompts
 from .models import LayerKind
 
-__all__ = ["LayerError", "LayerSpec", "scene_specs"]
+__all__ = ["LayerError", "LayerSpec", "light_side", "scene_specs"]
+
+#: The recipes whose picture is lit from one side.
+_LIT = ("lit_character", "lit_object")
+_SOURCE = r"(?:sun|moon)?light|\blit\b|\blamp\b|\bcandle\b|\bglow\b|\bwindow\b|\bfire\b"
 
 
 class LayerError(ValueError):
@@ -31,110 +35,64 @@ class LayerSpec:
     prompt: str
     #: Characters whose reference image is sent with the prompt (``visuals/cast/<id>.png``).
     cast: list[str] = field(default_factory=list)
-    #: The character is an animal (ears, tail), for the marks.
-    animal: bool = False
+    #: The scene of the drawing (a set of one, as stored in the index).
     scenes: set[int] = field(default_factory=set)
+    #: ``left`` or ``right``: where the light of a lit picture comes from, and where its mark starts.
+    side: str = "left"
 
     @property
     def file(self) -> str:
         return re.sub(r"[^a-z0-9]+", "_", self.id.lower()).strip("_") + ".png"
 
 
-def _characters(script: Script, scene: Scene) -> list[Character]:
-    by_id = {c.id: c for c in script.cast}
-    return [by_id[i] for i in scene.shot.characters if i in by_id]
+def _written_side(light: str, frame: str) -> str | None:
+    """The side the shot itself gives to the light, if it gives one."""
+    found = re.search(r"\b(left|right)\b", light, re.I)
+    if found is None:
+        near = rf"(?:{_SOURCE})[^.,;]*?\b(left|right)\b|\b(left|right)\b[^.,;]{{0,20}}?(?:{_SOURCE})"
+        found = re.search(near, frame, re.I)
+    return None if found is None else next(g for g in found.groups() if g).lower()
 
 
-def _first(script: Script, scene: Scene, index: int, recipe: str) -> Character:
-    characters = _characters(script, scene)
-    if not characters:
-        raise LayerError(
-            f"scène {index + 1} : le plan « {recipe} » demande un personnage de la distribution dans shot.characters"
-        )
-    return characters[0]
+def light_side(script: Script, index: int) -> str:
+    """The side of the light of a lit scene: the one the shot writes, else left and right in turn.
+
+    The turn is counted on the plans of the table, not on the hand-made choices: changing one scene must not change
+    the request (and so the price) of another.
+    """
+    shot = script.scenes[index].shot
+    written = _written_side(shot.light, shot.frame)
+    if written:
+        return written
+    before = plan_recipes([s.staging for s in script.scenes])[:index]
+    return "left" if sum(r in _LIT for r in before) % 2 == 0 else "right"
 
 
 def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[LayerSpec]:
-    """The drawings scene ``index`` needs for ``recipe``, in the order they must be made.
+    """The drawing scene ``index`` needs for ``recipe``.
 
-    LayerError: when the scene cannot be drawn this way (no staging, a plan that needs a character and none is named).
+    LayerError: when the scene cannot be drawn this way (no staging, a lit object and no object).
     """
     scene = script.scenes[index]
     staging = scene.staging
     if staging is None:
         raise LayerError(
-            f"scène {index + 1} : pas de mise en scène (staging) : elle ne peut pas être dessinée en calques"
+            f"scène {index + 1} : pas de mise en scène (staging) : elle ne peut pas être dessinée par le moteur"
         )
-    specs: list[LayerSpec] = []
-
-    def add(spec: LayerSpec) -> LayerSpec:
-        spec.scenes.add(index)
-        specs.append(spec)
-        return spec
-
-    def place() -> LayerSpec:
-        return add(LayerSpec(f"decor:{staging.decor_id}", "decor", prompts.decor(style, script, staging)))
-
-    if recipe == "entrance":
-        character = _first(script, scene, index, recipe)
-        add(
-            LayerSpec(
-                f"profile:{character.id}:arrives",
-                "profile",
-                prompts.profile(style, script, character, arriving=True),
-                cast=[character.id],
-                animal=character.size == "animal",
-            )
-        )
-        place()
-    elif recipe == "living_set":
-        place()
+    cast = [c.id for c in scene_cast(script, scene)]
+    side = light_side(script, index)
+    if recipe == "living_set":
+        spec = LayerSpec(f"decor:{index}", "decor", prompts.decor(style, script, scene, staging))
+    elif recipe == "living_scene":
+        spec = LayerSpec(f"scene:{index}", "scene", prompts.living_scene(style, script, scene, staging), cast)
+    elif recipe == "lit_character":
+        prompt = prompts.lit_character(style, script, scene, staging, side)
+        spec = LayerSpec(f"lit:{index}", "lit_character", prompt, cast)
     elif recipe == "lit_object":
         if not staging.object.strip():
             raise LayerError(f"scène {index + 1} : le plan « Objet éclairé » demande un objet (staging.object)")
-        add(LayerSpec(f"object:{index}", "lit_object", prompts.lit_object(style, script, staging)))
-    elif recipe == "living_scene":
-        add(_whole_picture(style, script, index))
-    elif recipe == "presence":
-        character = _first(script, scene, index, recipe)
-        add(
-            LayerSpec(
-                f"standing:{character.id}",
-                "standing",
-                prompts.standing(style, script, character),
-                cast=[character.id],
-                animal=character.size == "animal",
-            )
-        )
-        place()
+        spec = LayerSpec(f"object:{index}", "lit_object", prompts.lit_object(style, script, scene, staging, side))
     else:  # pragma: no cover - the recipes are a closed list
         raise LayerError(f"scène {index + 1} : plan inconnu « {recipe} »")
-    return _unique(specs)
-
-
-def _whole_picture(style: str, script: Script, index: int) -> LayerSpec:
-    """The one drawing of « Décor vivant avec personnage »: ``scene:<first scene asking for the same picture>``.
-
-    Two scenes share it only when they would send exactly the same request; the id then does not depend on which
-    scenes are being drawn, so it is made (and paid) once.
-    """
-
-    def request(number: int) -> tuple[str, list[str]] | None:
-        scene = script.scenes[number]
-        if scene.staging is None:
-            return None
-        ids = [c.id for c in scene_cast(script, scene)]
-        return prompts.living_scene(style, script, scene, scene.staging), ids
-
-    mine = request(index)
-    assert mine is not None
-    first = next(i for i in range(index + 1) if request(i) == mine)
-    return LayerSpec(f"scene:{first}", "scene", mine[0], cast=mine[1])
-
-
-def _unique(specs: list[LayerSpec]) -> list[LayerSpec]:
-    """Drop a drawing named twice by the same scene (characters never share an id, but a decor can come twice)."""
-    seen: dict[str, LayerSpec] = {}
-    for spec in specs:
-        seen.setdefault(spec.id, spec)
-    return list(seen.values())
+    spec.scenes, spec.side = {index}, side
+    return [spec]

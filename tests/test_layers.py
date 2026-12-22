@@ -1,15 +1,16 @@
-"""The layer drawings of the 2D engine (#179): checks, marks, generator with a fake Gemini. No network."""
+"""The drawings of the 2D engine (#179, #382): one per scene. Fake Gemini, no network."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 pytest.importorskip("cv2")
-
 
 from video_pipeline import costs
 from video_pipeline.config import Settings
@@ -18,7 +19,9 @@ from video_pipeline.layers import prompts as layer_prompts
 from video_pipeline.layers.compose import CANVAS, compose_still
 from video_pipeline.layers.generator import LAYERS_DIR, LayerGenerator, load_marks
 from video_pipeline.layers.models import Mark, Marks
+from video_pipeline.script_models import Script
 from video_pipeline.visuals import KeyframeGenerator
+from video_pipeline.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
 from video_pipeline.visuals.images import sha256
 from video_pipeline.visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
 
@@ -31,39 +34,41 @@ PRICE = 0.067
 # --------------------------------------------------------------------------- the script of the tests
 
 
-def _scene(text: str, trigger: str, characters: list[str], decor_id: str, **staging: Any) -> dict[str, Any]:
+def _scene(text: str, characters: list[str], place: str, **staging: Any) -> dict[str, Any]:
     scene = json.loads(json.dumps(EXAMPLE["scenes"][0]))
     scene["text"] = text
     scene["emphasis"] = None
     scene["claims"] = []
     scene["shot"]["characters"] = characters
-    base = {
-        "subject": "character",
-        "action": "reacts",
-        "framing": "medium",
-        "trigger": trigger,
-        "decor": f"a quiet {decor_id} with nothing in it",
-        "decor_id": decor_id,
-    }
+    scene["shot"]["light"] = "soft light"
+    base = {"subject": "character", "action": "reacts", "framing": "medium", "decor": f"a quiet {place}"}
     scene["staging"] = base | staging
     return scene
 
 
 def make_script() -> dict[str, Any]:
-    """Seven scenes sharing three decors: 7 drawings (3 decors, 2 profiles, 1 standing, 1 whole picture)."""
+    """Seven scenes, so seven drawings: lit characters and object, an empty place and whole pictures."""
     script = json.loads(json.dumps(EXAMPLE))
     script["scenes"] = [
-        _scene("Edward fixe la plume.", "plume", ["edward"], "study", framing="close_up"),  # presence
-        _scene("La place est vide.", "place", [], "square", subject="scenery", action="none", framing="wide"),
-        _scene("Wallis arrive enfin.", "arrive", ["wallis"], "study", action="arrives"),  # entrance
-        _scene("Baldwin traverse la place.", "traverse", ["baldwin"], "square", action="moves"),  # entrance
-        _scene("Edward se tait.", "tait", ["edward"], "desk", framing="close_up"),  # presence
-        _scene(
-            "La foule explose.", "explose", ["elizabeth"], "square", subject="group", action="cheers"
-        ),  # living scene
-        _scene("Edward attend.", "attend", ["edward"], "study"),  # presence
+        _scene("Edward fixe la plume.", ["edward"], "study", framing="close_up"),
+        _scene("La place est vide.", [], "square", subject="scenery", action="none", framing="wide"),
+        _scene("Wallis arrive enfin.", ["wallis"], "study", action="arrives"),
+        _scene("La foule explose.", ["elizabeth"], "square", subject="group", action="cheers"),
+        _scene("La plume attend.", [], "desk", subject="object", framing="close_up", object="a quill"),
+        _scene("Baldwin traverse la place.", ["baldwin"], "square", action="moves"),
+        _scene("Edward attend.", ["edward"], "study", subject="group", action="cheers"),
     ]
     return script
+
+
+RECIPES = [
+    "lit_character", "living_set", "lit_character", "living_scene", "lit_object", "lit_character", "living_scene",
+]  # fmt: skip
+
+
+def flat() -> Any:
+    """A picture with nothing that could move: refused as a whole scene."""
+    return np.full((d.H, d.W, 3), 90, np.uint8)
 
 
 class FakeGemini:
@@ -84,30 +89,23 @@ class FakeGemini:
     def kind(prompt: str) -> str:
         if "elements that could move" in prompt:
             return "scene"
-        if "just arriving" in prompt:
-            return "profile"
-        if "standing" in prompt:
-            return "standing"
+        if "never a black silhouette" in prompt:
+            return "lit_character"
+        if "Only the object is shown" in prompt:
+            return "lit_object"
         return "decor"
 
     @property
     def available(self) -> bool:
         return True
 
-    def generate(
-        self, prompt: str, target: Path, references: list[Path] | None = None, scene_rules: bool = True
-    ) -> Path:
+    def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
         kind = self.kind(prompt)
         self.calls.append((kind, prompt, list(references or [])))
         if kind in self.failing:
             raise RuntimeError("le service ne répond pas")
         tries = sum(1 for k, _, _ in self.calls if k == kind)
-        ruined = tries <= self.bad.get(kind, 0)
-        pictures = {"decor": d.decor, "scene": d.decor, "profile": d.standing, "standing": d.standing}
-        img = d.decor(3) if ruined and kind != "decor" else pictures[kind]()
-        if ruined and kind == "decor":
-            img = d.standing()  # a decor that kept its green background
-        analysis.save_png(target, img)
+        analysis.save_png(target, flat() if tries <= self.bad.get(kind, 0) else d.decor())
         costs.record("gemini", PRICE, model=self.model, quantity={"images": 1.0}, settings=self.settings)
         return target
 
@@ -150,25 +148,38 @@ def test_the_plan_counts_the_drawings_and_stays_under_three_per_scene(run: tuple
     assert not (visuals / LAYERS_DIR).exists(), "a plan never writes"
 
 
-def test_a_decor_is_drawn_once_for_every_scene_that_names_it() -> None:
+def test_each_scene_has_its_own_drawing_even_in_the_same_place() -> None:
     gen, _ = make()
-    specs, _, _ = gen.specs(make_script())
-    decors = [s for s in specs if s.kind == "decor"]
-    assert sorted(s.id for s in decors) == ["decor:desk", "decor:square", "decor:study"]
-    study = next(s for s in decors if s.id == "decor:study")
-    assert study.scenes == {0, 2, 6}
+    specs, used, _ = gen.specs(make_script())
+    assert used == list(range(7)) and [s.scenes for s in specs] == [{i} for i in range(7)]
+    assert [s.kind for s in specs] == ["lit_character", "decor", "lit_character", "scene", "lit_object",
+                                       "lit_character", "scene"]  # fmt: skip
+    assert specs[2].prompt != specs[6].prompt, "scenes 3 and 7 are in the same study"
+    assert LayerGenerator.recipes(Script.model_validate(make_script()), None) == RECIPES
 
 
-def test_each_recipe_asks_for_the_drawings_of_the_table(run: tuple[Path, Path]) -> None:
+def test_changing_one_scene_asks_for_one_drawing(run: tuple[Path, Path]) -> None:
+    _, visuals = run
+    make()[0].generate(make_script(), visuals)
+    script = make_script()
+    script["scenes"][2]["shot"]["frame"] = "Wallis closes the door behind her"
+    gen, ai = make()
+    assert gen.plan(script, visuals).new == ["lit:2"]
+    gen.generate(script, visuals)
+    assert ai.kinds() == ["lit_character"]
+
+
+def test_the_light_side_alternates_unless_the_shot_gives_one() -> None:
     gen, _ = make()
     specs, _, _ = gen.specs(make_script())
-    by_scene: dict[int, list[str]] = {i: [] for i in range(7)}
-    for s in specs:
-        for i in s.scenes:
-            by_scene[i].append(s.kind)
-    by_scene = {i: sorted(kinds) for i, kinds in by_scene.items()}
-    presence, entrance = ["decor", "standing"], ["decor", "profile"]
-    assert [by_scene[i] for i in range(7)] == [presence, ["decor"], entrance, entrance, presence, ["scene"], presence]
+    lit = [s for s in specs if s.kind in ("lit_character", "lit_object")]
+    assert [s.side for s in lit] == ["left", "right", "left", "right"]
+    assert all(f"on the {s.side} side only" in s.prompt for s in lit)
+    script = make_script()
+    script["scenes"][0]["shot"]["light"] = "a lamp on the right"
+    script["scenes"][2]["shot"]["frame"] = "Wallis in the light of a window on the left"
+    specs, _, _ = gen.specs(script)
+    assert specs[0].side == "right" and specs[2].side == "left"
 
 
 # --------------------------------------------------------------------------- generation, cost, reuse
@@ -204,11 +215,11 @@ def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run
     assert str(visuals) not in raw and "/home" not in raw
     index = gen.load_index(visuals)
     assert all("/" not in e.file and (layers / e.file).exists() for e in index.layers.values())
-    profile = index.layers["profile:baldwin:arrives"]
+    profile = index.layers["lit:2"]
     found = load_marks(layers, profile)
-    assert found is not None and found.points["ground"].y < 1
-    assert (layers / "profile_baldwin_arrives.marks.json").exists()
-    assert load_marks(layers, index.layers["decor:study"]) is None
+    assert found is not None and found.points["light"].x == 1.0
+    assert (layers / "lit_2.marks.json").exists()
+    assert load_marks(layers, index.layers["decor:1"]) is None
     assert not list(layers.glob("*.try*.png")), "no temporary drawing is left"
 
 
@@ -343,64 +354,55 @@ def test_using_the_composed_image_is_refused_while_a_drawing_is_missing(run: tup
 @pytest.mark.slow
 def test_a_refused_drawing_is_asked_once_kept_in_place_and_listed(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
-    gen, ai = make(bad={"standing": 1})
+    gen, ai = make(bad={"scene": 2})
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)  # does not raise: a refusal is not a failure
     assert len(ai.calls) == 7, "one call per drawing, never a second try"
-    assert list(report.refused) == ["standing:edward"] and not report.failed
+    assert sorted(report.refused) == ["scene:3", "scene:6"] and not report.failed
     assert len(journal(run_dir)) == 7 and sum(e.usd for e in journal(run_dir)) == pytest.approx(7 * PRICE)
-    entry = gen.load_index(visuals).layers["standing:edward"]
+    entry = gen.load_index(visuals).layers["scene:3"]
     assert entry.refused and (visuals / LAYERS_DIR / entry.file).exists(), "the drawing is in place"
     assert not (visuals / LAYERS_DIR / "_refusés").exists(), "nothing is set aside any more"
-    assert [f["id"] for f in report.flagged] == ["standing:edward"]
-    assert report.flagged[0]["scenes"] == [1, 5, 7] and report.flagged[0]["reasons"]
+    assert sorted(f["scenes"] for f in report.flagged) == [[4], [7]] and all(f["reasons"] for f in report.flagged)
 
 
 @pytest.mark.slow
 def test_a_refused_drawing_is_neither_drawn_nor_paid_again_by_a_rerun(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
-    gen, ai = make(bad={"standing": 9})
+    gen, _ = make(bad={"scene": 9})
     with costs.context(run_dir, "visuals"):
         gen.generate(make_script(), visuals)
-    assert ai.kinds().count("standing") == 1
-    entry = gen.load_index(visuals).layers["standing:edward"]
-    assert entry.refused and "fond vert" in " ".join(entry.refusals)
+    assert gen.load_index(visuals).layers["scene:3"].refused
     paid = len(journal(run_dir))
-    again, ai2 = make(bad={"standing": 9})
+    again, ai2 = make(bad={"scene": 9})
     with costs.context(run_dir, "visuals"):
         again.generate(make_script(), visuals)
-    assert "standing" not in ai2.kinds() and len(journal(run_dir)) == paid
+    assert ai2.calls == [] and len(journal(run_dir)) == paid
     # a redraw on purpose is one new paid call
-    third, ai3 = make(bad={"standing": 9})
+    third, ai3 = make(bad={"scene": 9})
     with costs.context(run_dir, "visuals"):
-        third.generate(make_script(), visuals, redraw={"standing:edward"})
-    assert ai3.kinds().count("standing") == 1
+        third.generate(make_script(), visuals, redraw={"scene:3"})
+    assert ai3.kinds() == ["scene"]
 
 
 # --------------------------------------------------------------------------- drawings dropped by hand
 
 
 @pytest.mark.slow
-def test_a_drawing_dropped_by_the_user_wins_and_its_marks_are_computed(run: tuple[Path, Path]) -> None:
+def test_a_drawing_dropped_by_the_user_wins_and_its_mark_is_computed(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     layers = visuals / LAYERS_DIR
-    name = "profile_baldwin_arrives.png"
-    analysis.save_png(layers / name, d.standing(120))
+    analysis.save_png(layers / "lit_2.png", d.decor(2))
     gen, ai = make()
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert ai.kinds().count("profile") == 1 and "profile:baldwin:arrives" in report.manual
-    entry = gen.load_index(visuals).layers["profile:baldwin:arrives"]
-    assert entry.origin == "manual"
-    found = load_marks(layers, entry)
-    assert found is not None
-    # an image replaced after the first run is also kept and its marks recomputed
-    analysis.save_png(layers / name, d.standing(200))
+    assert len(ai.calls) == 6 and "lit:2" in report.manual
+    entry = gen.load_index(visuals).layers["lit:2"]
+    assert entry.origin == "manual" and load_marks(layers, entry) is not None
+    analysis.save_png(layers / "lit_2.png", d.decor(4))  # replaced after the first run: also kept
     again, ai2 = make()
     again.generate(make_script(), visuals)
     assert ai2.calls == []
-    wider = load_marks(layers, again.load_index(visuals).layers["profile:baldwin:arrives"])
-    assert wider is not None and wider.values["width"] > found.values["width"]
 
 
 def test_old_runs_are_left_alone(run: tuple[Path, Path]) -> None:
@@ -415,16 +417,16 @@ def test_old_runs_are_left_alone(run: tuple[Path, Path]) -> None:
 
 
 @pytest.mark.slow
-def test_a_scene_that_needs_a_character_and_has_none_cannot_be_played_and_the_others_go_on(
+def test_a_lit_object_without_an_object_cannot_be_played_and_the_others_go_on(
     run: tuple[Path, Path],
 ) -> None:
     _, visuals = run
     script = make_script()
-    script["scenes"][3]["shot"]["characters"] = []
+    script["scenes"][4]["staging"]["object"] = ""
     gen, _ = make()
     report = gen.generate(script, visuals)
-    assert list(report.unplayable) == [3] and "personnage" in report.unplayable[3]
-    assert "profile:baldwin:arrives" not in gen.load_index(visuals).layers and len(report.drawn) == 6
+    assert list(report.unplayable) == [4] and "objet" in report.unplayable[4]
+    assert "object:4" not in gen.load_index(visuals).layers and len(report.drawn) == 6
 
 
 @pytest.mark.slow
@@ -434,7 +436,7 @@ def test_a_missing_character_reference_fails_that_drawing_in_french_and_keeps_th
     gen, _ = make()
     with pytest.raises(RuntimeError, match="image de référence manquante : baldwin"):
         gen.generate(make_script(), visuals)
-    assert "decor:square" in gen.load_index(visuals).layers
+    assert "decor:1" in gen.load_index(visuals).layers
 
 
 # --------------------------------------------------------------------------- automatic checks
@@ -444,63 +446,17 @@ def refusal_codes(kind: Any, img: Any) -> list[str]:
     return [r.code for r in checks.check_layer(kind, img)]
 
 
-def test_good_drawings_are_accepted() -> None:
-    assert refusal_codes("standing", d.standing()) == []
-    assert refusal_codes("profile", d.standing()) == []
-    assert refusal_codes("decor", d.decor()) == []
-
-
-def test_a_background_that_is_not_green_is_refused_with_its_reason() -> None:
-    refusals = checks.check_layer("standing", d.decor())
-    assert [r.code for r in refusals] == ["fond"] and refusals[0].french == "fond vert absent ou non uni"
-    assert "flat pure green" in refusals[0].english
-
-
-def test_a_background_that_is_not_flat_is_refused() -> None:
-    img = d.standing()
-    img[::2, :] = (60, 255, 60)  # greener than... but not flat: stripes of another green
-    img[1::3, :] = (110, 255, 110)
-    assert "fond" in refusal_codes("standing", img)
-
-
-def test_two_separate_elements_are_refused() -> None:
-    img = d.standing()
-    img[300:600, 20:120] = d.CLOTH
-    assert "elements" in refusal_codes("standing", img)
-
-
-def test_a_drawing_cut_by_the_edge_is_refused_except_where_it_may_be() -> None:
-    cut = d.standing()
-    cut[:, :60] = d.CLOTH
-    refusals = checks.check_layer("standing", cut)
-    assert any(r.code == "bord" and "gauche" in r.french for r in refusals)
-
-
-def test_a_decor_that_kept_a_green_background_is_refused() -> None:
-    assert [r.code for r in checks.check_layer("decor", d.standing())] == ["fond"]
+def test_only_a_whole_picture_with_nothing_to_move_is_refused() -> None:
+    assert refusal_codes("decor", flat()) == refusal_codes("lit_character", flat()) == []
+    assert refusal_codes("scene", flat()) == ["immobile"]
 
 
 # --------------------------------------------------------------------------- marks
 
 
-def test_the_marks_are_the_same_every_time() -> None:
-    layer = checks.matte_of(d.standing())
-    assert marks.standing_marks(layer).model_dump() == marks.standing_marks(layer).model_dump()
-
-
-def test_the_ears_of_an_animal_give_the_head_and_the_neck() -> None:
-    found = marks.animal_marks(checks.matte_of(d.cat_bust()), profile=False)
-    assert found.flags["ears"] is True
-    left, right = found.points["ear_left"], found.points["ear_right"]
-    assert left.x * d.W == pytest.approx(140, abs=10) and right.x * d.W == pytest.approx(400, abs=10)
-    distance = (right.x - left.x) * d.W
-    assert found.points["neck"].y * d.H == pytest.approx(400 + 1.22 * distance, abs=12)
-    assert found.points["head"].y * d.H == pytest.approx(400 + 0.66 * distance, abs=12)
-
-
-def test_a_silhouette_without_ears_gives_no_confidence() -> None:
-    found = marks.animal_marks(checks.matte_of(d.standing()), profile=False)
-    assert found.flags["ears"] is False and found.confidence == 0.0
+def test_the_light_mark_starts_on_the_side_of_the_light() -> None:
+    assert marks.light_marks("left").points["light"].x == 0.0
+    assert marks.light_marks("right").points["light"].x == 1.0
 
 
 def test_a_clicked_mark_is_never_recomputed_and_a_weak_mark_asks_for_a_click() -> None:
@@ -527,43 +483,47 @@ def test_a_click_survives_a_new_calculation_in_the_run(run: tuple[Path, Path]) -
     gen, _ = make()
     gen.generate(make_script(), visuals)
     layers = visuals / LAYERS_DIR
-    entry = gen.load_index(visuals).layers["standing:edward"]
+    entry = gen.load_index(visuals).layers["lit:0"]
     stored = load_marks(layers, entry)
     assert stored is not None
-    stored.points["ground"] = Mark(x=0.11, y=0.22, confidence=1.0, source="click")
-    (layers / "standing_edward.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
+    stored.points["light"] = Mark(x=0.11, y=0.22, confidence=1.0, source="click")
+    (layers / "lit_0.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
     entry.marks_key = None  # force the calculation again
     index = gen.load_index(visuals)
-    index.layers["standing:edward"] = entry
+    index.layers["lit:0"] = entry
     gen.save_index(visuals, index)
     again, _ = make()
     again.generate(make_script(), visuals)
-    kept = load_marks(layers, again.load_index(visuals).layers["standing:edward"])
-    assert kept is not None and kept.points["ground"].x == 0.11 and kept.points["ground"].source == "click"
+    kept = load_marks(layers, again.load_index(visuals).layers["lit:0"])
+    assert kept is not None and kept.points["light"].x == 0.11 and kept.points["light"].source == "click"
 
 
 # --------------------------------------------------------------------------- prompts and still image
 
 
-def test_the_prompts_carry_the_fixed_texts_of_the_project() -> None:
-    from video_pipeline.script_models import Script
+def test_the_prompts_are_built_from_the_shot_without_green_nor_empty_ground() -> None:
+    gen, _ = make()
+    specs, _, _ = gen.specs(make_script())
+    for spec in specs:
+        low = spec.prompt.lower()
+        assert "green screen" not in low and "#00ff00" not in low and "lower third" not in low
+        assert "trigger" not in low
+    decor = specs[1].prompt
+    assert layer_prompts.NO_CHARACTER in decor and "No text" in decor
+    assert "a quiet square" in decor and "Wide shot" in decor
 
-    script = Script.model_validate(EXAMPLE)
-    standing = layer_prompts.standing("STYLE", script, script.cast[0])
-    assert standing.endswith(layer_prompts.GREEN_RULE)
-    assert (
-        "#00FF00" in layer_prompts.GREEN_RULE and "Nothing in the drawn elements is green" in layer_prompts.GREEN_RULE
-    )
-    assert "No character" in layer_prompts.decor("STYLE", script, script.scenes[0].staging)  # type: ignore[arg-type]
+
+def test_a_hand_written_image_prompt_is_honoured() -> None:
+    script = make_script()
+    script["scenes"][0]["image_prompt"] = "my own words"
+    gen, _ = make()
+    specs, _, _ = gen.specs(script)
+    assert "my own words" in specs[0].prompt
 
 
 @pytest.mark.slow
-def test_every_framing_composes_an_image_of_the_video_size() -> None:
-    drawings: dict[str, Any] = {"decor": d.decor(), "standing": d.standing()}
-    for framing in ("close_up", "medium", "wide"):
-        assert compose_still(framing, drawings).shape == (CANVAS.height, CANVAS.width, 3)
-    with pytest.raises(KeyError):
-        compose_still("medium", {"standing": d.standing()})
+def test_the_composed_image_is_the_size_of_the_video() -> None:
+    assert compose_still(d.decor()).shape == (CANVAS.height, CANVAS.width, 3)
 
 
 # --------------------------------------------------------------------------- command and plan
@@ -583,7 +543,7 @@ def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
     args = build_parser().parse_args(["layers", str(run_dir), "--plan"])
     run_command(args, Settings())
     printed = capsys.readouterr().out
-    assert "7 dessins en calques" in printed and "0.47 à 0.47 $" in printed
+    assert "7 dessins" in printed and "0.47 à 0.47 $" in printed
     assert not (visuals / LAYERS_DIR).exists() and not (run_dir / "costs.jsonl").exists()
 
 
@@ -598,8 +558,8 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
     monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
     args = build_parser().parse_args(["layers", str(run_dir), "--scene", "3"])
     run_command(args, Settings())
-    assert sorted(ai.kinds()) == ["decor", "profile"]
-    assert {e.step for e in journal(run_dir)} == {"visuals"} and len(journal(run_dir)) == 2
+    assert ai.kinds() == ["scene"]
+    assert {e.step for e in journal(run_dir)} == {"visuals"} and len(journal(run_dir)) == 1
     assert (visuals / "scene_03.png").exists() and not (visuals / "scene_00.png").exists()
 
 
@@ -615,7 +575,7 @@ def test_launching_draws_then_renders_the_preview_of_each_scene_in_the_same_task
     previews: list[int] = []
     monkeypatch.setattr("video_pipeline.scene_render.render_preview", lambda s, r, n: previews.append(n) or r)
     Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
-    assert sorted(ai.kinds()) == ["decor", "profile"] and previews == [3]
+    assert ai.kinds() == ["scene"] and previews == [3]
 
 
 def test_a_failed_drawing_does_not_launch_the_preview(run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -633,19 +593,10 @@ def test_a_failed_drawing_does_not_launch_the_preview(run: tuple[Path, Path], mo
     assert previews == []
 
 
-def test_the_plan_names_the_scenes_a_shared_drawing_also_changes(run: tuple[Path, Path]) -> None:
-    from video_pipeline.planning import plan_layers
-
-    run_dir, _ = run
-    _write_run(run_dir)
-    plan = plan_layers(run_dir, Settings(), [3])  # scene 4 draws the « square » decor, shared with scene 2 and 6
-    assert any("decor:square" in n and "scènes 2, 4" in n for n in plan.notes)
-
-
 # --------------------------------------------------------------------------- circuit breaker (#216)
 
-EVERYTHING_REFUSED = {k: 99 for k in ("decor", "standing", "profile")}
-EVERYTHING_FAILS = {"decor", "standing", "profile"}
+EVERYTHING_REFUSED = {"scene": 99}
+EVERYTHING_FAILS = {"decor", "lit_character", "lit_object", "scene"}
 
 
 def test_refused_drawings_never_open_the_circuit_breaker(run: tuple[Path, Path]) -> None:
@@ -657,7 +608,7 @@ def test_refused_drawings_never_open_the_circuit_breaker(run: tuple[Path, Path])
         report = gen.generate(make_script(), visuals)
     assert len(ai.calls) == 7 and not report.tripped and not report.failed
     assert len(journal(run_dir)) == 7
-    assert sum(1 for entry in gen.load_index(visuals).layers.values() if entry.refused) == 6
+    assert sum(1 for entry in gen.load_index(visuals).layers.values() if entry.refused) == 2
 
 
 def test_the_circuit_breaker_stops_the_calls_after_four_technical_failures(run: tuple[Path, Path]) -> None:
@@ -693,12 +644,12 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
     seen: list[dict[str, Any]] = []
     settings = Settings()
     settings.visuals.max_workers = 1
-    gen, _ = make(settings, bad={"standing": 9})
+    gen, _ = make(settings, bad={"scene": 9})
     with events.listening(seen.append):
         gen.generate(make_script(), visuals)
     report = next(e for e in reversed(seen) if e["type"] == "layers_report")
-    assert report["refused_scenes"] == [1, 5, 7] and report["drawn"] == 7 and report["tripped"] is False
-    assert [f["id"] for f in report["flagged"]] == ["standing:edward"]
+    assert report["refused_scenes"] == [4, 7] and report["drawn"] == 7 and report["tripped"] is False
+    assert sorted(f["id"] for f in report["flagged"]) == ["scene:3", "scene:6"]
     steps = [
         e["detail"]
         for e in seen
@@ -707,19 +658,39 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
     assert any(e.get("phase") == "compose" for e in seen if e["type"] == "progress")
     drawings = {e["scene"]: e["status"] for e in seen if e["type"] == "scene" and isinstance(e["scene"], str)}
-    assert drawings["standing:edward"] == "done", "each drawing says started then done (#272)"
+    assert drawings["scene:3"] == "done", "each drawing says started then done (#272)"
 
 
-def test_the_other_kinds_are_as_strict_as_before_about_the_sides() -> None:
-    standing = d.standing()
-    standing[:, :60] = d.CLOTH
-    assert any(r.code == "bord" and "gauche" in r.french for r in checks.check_layer("standing", standing))
-    assert "bord" in refusal_codes("profile", standing)
-    assert checks.EDGES["standing"] == frozenset({"bas"})
+# --------------------------------------------------------------------------- one drawing per scene (#382)
 
 
-def test_the_second_try_of_a_cut_drawing_asks_for_a_margin_on_every_side() -> None:
-    standing = d.standing()
-    standing[:, :60] = d.CLOTH
-    other = next(r for r in checks.check_layer("standing", standing) if r.code == "bord").english
-    assert other == "Keep the whole drawing inside the picture, with a margin of green on every side."
+def test_every_prompt_is_sent_with_the_portrait_and_anatomy_rules(tmp_path: Path, monkeypatch: Any) -> None:
+    gemini = GeminiImageGenerator(Settings(gemini_api_key="x"))
+    sent: list[str] = []
+
+    def request(parts: list[dict[str, Any]]) -> dict[str, Any]:
+        sent.append(parts[-1]["text"])
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(gemini, "_request", request)
+    specs, _, _ = LayerGenerator(Settings()).specs(make_script())
+    for spec in specs:
+        with pytest.raises(RuntimeError):
+            gemini.generate(spec.prompt, tmp_path / "picture.png")
+    assert len(sent) == len(specs) == 7
+    for prompt in sent:
+        assert ANATOMY_RULE in prompt and PORTRAIT_RULE in prompt
+        assert not re.search(r"green screen|#00ff00|empty ground|trigger", prompt, re.IGNORECASE), prompt
+
+
+def test_the_removed_screen_is_gone_from_the_code_and_the_prompts() -> None:
+    root = Path(__file__).resolve().parents[1]
+    removed = re.compile(
+        r"green screen|fond vert|decor_id|lit_default|reused_in|size[-_]sheet|trigger_instant"
+        r"|[\"'](presence|entrance)[\"']",
+        re.IGNORECASE,
+    )
+    files = [p for d in ("src", "prompts", "frontend/src") for p in (root / d).rglob("*")]
+    for path in (p for p in files if p.suffix in {".py", ".txt", ".ts", ".tsx", ".css"}):
+        found = removed.search(path.read_text(encoding="utf-8"))
+        assert found is None, f"{path.relative_to(root)}: {found}"

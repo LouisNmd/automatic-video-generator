@@ -29,15 +29,8 @@ def _example() -> dict[str, Any]:
     return script
 
 
-#: The example's object scenes: since #279 no plan type draws them, so they keep a key frame.
-OBJECT_SCENES = [5, 12]
-
-
 def _staged() -> dict[str, Any]:
-    """The example script as it is: every scene has a staging, so the 2D engine draws it (#271).
-
-    Except the two object scenes (5 and 12): the gesture plan is gone (#279), they are fixed images with a key frame.
-    """
+    """The example script as it is: every scene has a staging, so the 2D engine draws it (#271, #382)."""
     return json.loads(json.dumps(EXAMPLE))
 
 
@@ -311,8 +304,8 @@ def test_a_2d_scene_gets_no_key_frame_but_its_cast_is_drawn(
     gen, ai = generator
     script = _staged()
     frames = gen.generate(script, tmp_path / "visuals")
-    assert [i for i, f in enumerate(frames) if f is not None] == OBJECT_SCENES
-    assert sorted(c[0] for c in ai.calls if c[0].startswith("scene_")) == ["scene_05", "scene_12"]
+    assert [i for i, f in enumerate(frames) if f is not None] == [], "object scenes are 2D too (#382)"
+    assert [c[0] for c in ai.calls if c[0].startswith("scene_")] == []
     assert sorted(c[0] for c in ai.calls if not c[0].startswith("scene_")) == [
         "baldwin",
         "edward",
@@ -332,8 +325,8 @@ def test_a_scene_taken_out_of_the_engine_draws_its_key_frame(
     out = tmp_path / "visuals"
     save_choices(out, Choices(scenes={"2": SceneChoice(mode="still")}))
     frames = gen.generate(script, out)
-    assert [i for i, f in enumerate(frames) if f is not None] == [2, *OBJECT_SCENES]
-    assert [c for c in ai.names() if c.startswith("scene_")] == ["scene_02", "scene_05", "scene_12"]
+    assert [i for i, f in enumerate(frames) if f is not None] == [2]
+    assert [c for c in ai.names() if c.startswith("scene_")] == ["scene_02"]
 
 
 def test_force_draws_a_2d_scene_and_an_existing_key_frame_is_kept(

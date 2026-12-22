@@ -27,17 +27,17 @@ from . import test_layers_drawings as d
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
 from .test_engine2d_api import _drawn_run
-from .test_layers import journal, make, make_script, run  # noqa: F401
+from .test_layers import FakeGemini, journal, make, make_script, run  # noqa: F401
 
 SCRIPT = make_script()
 
 
-def _refuse_standing(run: tuple[Path, Path]) -> tuple[LayerGenerator, object, Path, Path]:
-    """A run where the standing drawing is refused: kept in place and listed (one call, #275)."""
+def _refuse_scene(run: tuple[Path, Path]) -> tuple[LayerGenerator, FakeGemini, Path, Path]:
+    """A run where the whole pictures are refused: kept in place and listed (one call, #275)."""
     run_dir, visuals = run
     settings = Settings()
     settings.visuals.max_workers = 1
-    gen, ai = make(settings, bad={"standing": 9})
+    gen, ai = make(settings, bad={"scene": 9})
     with costs.context(run_dir, "visuals"):
         gen.generate(SCRIPT, visuals)
     return gen, ai, run_dir, visuals
@@ -46,50 +46,49 @@ def _refuse_standing(run: tuple[Path, Path]) -> tuple[LayerGenerator, object, Pa
 def test_a_refused_drawing_leaves_one_line_with_its_measures_and_nothing_is_set_aside(
     run: tuple[Path, Path],
 ) -> None:
-    gen, _ai, run_dir, visuals = _refuse_standing(run)
+    gen, _ai, run_dir, visuals = _refuse_scene(run)
     layers = visuals / LAYERS_DIR
-    lines = [x for x in refusals.read_journal(layers) if x["layer"] == "standing:edward"]
+    lines = [x for x in refusals.read_journal(layers) if x["layer"] == "scene:3"]
     assert [x["attempt"] for x in lines] == [1], "one call, one line"
     first = lines[0]
-    assert first["kind"] == "standing" and first["date"]
+    assert first["kind"] == "scene" and first["date"]
     assert first["refusals"][0]["code"] and first["refusals"][0]["french"]
-    assert "bord_vert_part" in first["measures"], "the values measured are kept, not only the verdict"
     assert (layers / refusals.REFUSALS).read_text(encoding="utf-8").count("\n") >= 1
     assert str(run_dir) not in (layers / refusals.REFUSALS).read_text(encoding="utf-8"), "no absolute path in a run"
     # The only try is the drawing: nothing is set aside, no .new file is left.
     assert not (layers / "_refusés").exists() and not list(layers.glob("*.new*.png"))
-    assert (layers / gen.load_index(visuals).layers["standing:edward"].file).is_file()
+    assert (layers / gen.load_index(visuals).layers["scene:3"].file).is_file()
 
 
 def test_keeping_a_refused_drawing_is_free_and_it_is_never_drawn_again(run: tuple[Path, Path]) -> None:
-    gen, ai, run_dir, visuals = _refuse_standing(run)
+    gen, ai, run_dir, visuals = _refuse_scene(run)
     paid = len(journal(run_dir))
     index = gen.load_index(visuals)
-    assert index.layers["standing:edward"].refused
+    assert index.layers["scene:3"].refused
 
-    done = gen.keep(SCRIPT, visuals, "standing:edward")
-    kept = gen.load_index(visuals).layers["standing:edward"]
+    done = gen.keep(SCRIPT, visuals, "scene:3")
+    kept = gen.load_index(visuals).layers["scene:3"]
     assert kept.origin == "kept" and not kept.refused and kept.refusals, "the reasons stay as an opinion"
-    assert done.layer == "standing:edward"
+    assert done.layer == "scene:3"
     assert len(journal(run_dir)) == paid, "keeping costs nothing"
 
     calls = len(ai.calls)
     ai.bad = {}
     with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):
         gen.generate(SCRIPT, visuals)
-    assert "standing" not in ai.kinds()[calls:], "a kept drawing is never drawn again by « Tout dessiner »"
-    assert gen.load_index(visuals).layers["standing:edward"].origin == "kept"
+    assert "scene" not in ai.kinds()[calls:], "a kept drawing is never drawn again by « Tout dessiner »"
+    assert gen.load_index(visuals).layers["scene:3"].origin == "kept"
 
     # Only an explicit redraw replaces it, and the old file goes to the history first.
     with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):
-        gen.generate(SCRIPT, visuals, redraw={"standing:edward"})
-    assert "standing" in ai.kinds()[calls:]
+        gen.generate(SCRIPT, visuals, redraw={"scene:3"})
+    assert "scene" in ai.kinds()[calls:]
     stem = visuals / LAYERS_DIR / Path(kept.file).with_suffix("").name
     assert history.versions(visuals, stem), "the kept drawing was put aside, not lost"
 
 
 def test_keeping_refuses_what_is_not_refused_or_unknown(run: tuple[Path, Path]) -> None:
-    gen, _ai, _run_dir, visuals = _refuse_standing(run)
+    gen, _ai, _run_dir, visuals = _refuse_scene(run)
     with pytest.raises(ValueError, match="Dessin inconnu"):
         gen.keep(SCRIPT, visuals, "nope")
     good = next(k for k, v in gen.load_index(visuals).layers.items() if not v.refusals)
@@ -98,8 +97,8 @@ def test_keeping_refuses_what_is_not_refused_or_unknown(run: tuple[Path, Path]) 
 
 
 def _strict(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A rule that refuses every cut-out drawing (as a threshold too hard would)."""
-    monkeypatch.setattr(checks, "MIN_GREEN_BORDER", 1.01)
+    """A rule that refuses every whole picture (as a threshold too hard would)."""
+    monkeypatch.setattr(checks, "_has_movable_zone", lambda img: False)
 
 
 def test_rechecking_accepts_what_passes_now_without_any_call_and_leaves_the_kept_and_dropped_ones(
@@ -114,21 +113,18 @@ def test_rechecking_accepts_what_passes_now_without_any_call_and_leaves_the_kept
         gen.generate(SCRIPT, visuals)
     index = gen.load_index(visuals)
     refused = sorted(k for k, v in index.layers.items() if v.refused)
-    assert len(refused) == 3
+    assert refused == ["scene:3", "scene:6"]
     gen.keep(SCRIPT, visuals, refused[0])
     index = gen.load_index(visuals)
-    index.layers[refused[1]].origin = "manual"  # as if the person had dropped their own file
-    gen.save_index(visuals, index)
     calls, paid = len(ai.calls), len(journal(run_dir))
 
     monkeypatch.undo()  # the rule is fixed
     found = gen.recheck(SCRIPT, visuals)
-    assert sorted(found.accepted) == refused[2:], "only the drawings still refused are checked again"
+    assert sorted(found.accepted) == refused[1:], "only the drawings still refused are checked again"
     assert len(ai.calls) == calls and len(journal(run_dir)) == paid, "no call, no cost"
     after = gen.load_index(visuals).layers
-    assert not any(after[k].refusals for k in refused[2:])
+    assert not any(after[k].refusals for k in refused[1:])
     assert after[refused[0]].origin == "kept" and after[refused[0]].refusals
-    assert after[refused[1]].origin == "manual"
 
 
 def test_rechecking_keeps_the_refusal_with_the_new_reasons_and_measures(
@@ -143,10 +139,9 @@ def test_rechecking_keeps_the_refusal_with_the_new_reasons_and_measures(
         gen.generate(SCRIPT, visuals)
     before = len(refusals.read_journal(visuals / LAYERS_DIR))
     found = gen.recheck(SCRIPT, visuals)
-    assert found.accepted == [] and len(found.still_refused) == 3
+    assert found.accepted == [] and len(found.still_refused) == 2
     new = refusals.read_journal(visuals / LAYERS_DIR)[before:]
-    assert len(new) == 3 and {x["attempt"] for x in new} == {0}, "a recheck is journaled as try 0"
-    assert all(x["measures"] for x in new)
+    assert len(new) == 2 and {x["attempt"] for x in new} == {0}, "a recheck is journaled as try 0"
 
 
 def test_the_report_groups_by_kind_and_code_and_old_runs_have_none(tmp_path: Path) -> None:
@@ -172,16 +167,6 @@ def test_the_report_groups_by_kind_and_code_and_old_runs_have_none(tmp_path: Pat
     assert "standing (2 dessins)" in text and "bord : 2 fois" in text and "contact_droite" in text
 
 
-def test_the_checks_say_what_they_measured() -> None:
-    cut = d.standing()
-    cut[:, :6] = (30, 30, 30)  # a drawing running off the left edge
-    inspected = checks.inspect_layer("standing", cut)
-    assert any(r.code == "bord" for r in inspected.refusals)
-    assert inspected.measures["contact_gauche"] > 0 and "bord_vert_part" in inspected.measures
-    assert all(r.measures == inspected.measures for r in inspected.refusals)
-    assert [r.code for r in checks.check_layer("standing", cut)] == [r.code for r in inspected.refusals]
-
-
 # ---------------------------------------------------------------------------------------------- the app
 
 
@@ -190,7 +175,7 @@ def _refused_run(workdir: Path) -> Path:
     visuals = run_dir / "visuals"
     settings = Settings()
     settings.visuals.max_workers = 1
-    gen, ai = make(settings, bad={"standing": 9})
+    gen, ai = make(settings, bad={"scene": 9})
     ai.model = LayerGenerator(Settings()).ai.model
     gen.generate(SCRIPT, visuals)
     return run_dir
@@ -204,18 +189,18 @@ def test_the_app_keeps_a_refused_drawing_for_free_and_says_so(
     run_dir = _refused_run(workdir)
     base = f"/api/runs/{run_dir.name}/layers"
     views = {v["id"]: v for v in http.get(base).json()}
-    assert views["standing:edward"]["status"] == "refused" and views["standing:edward"]["reasons"]
+    assert views["scene:3"]["status"] == "refused" and views["scene:3"]["reasons"]
 
     assert http.put(f"{base}/keep", json={"layer": "nope"}).status_code == 422
-    done = http.put(f"{base}/keep", json={"layer": "standing:edward"})  # no ``confirmed``: it is free
+    done = http.put(f"{base}/keep", json={"layer": "scene:3"})  # no ``confirmed``: it is free
     assert done.status_code == 200
     kept = done.json()["layer"]
     assert kept["status"] == "kept" and kept["reasons"], "the reasons are still shown, as an opinion"
-    assert http.put(f"{base}/keep", json={"layer": "standing:edward"}).status_code == 200, "keeping twice is harmless"
+    assert http.put(f"{base}/keep", json={"layer": "scene:3"}).status_code == 200, "keeping twice is harmless"
     good = next(k for k, v in views.items() if v["status"] == "accepted")
     assert http.put(f"{base}/keep", json={"layer": good}).status_code == 422
     with run_lock(run_dir, "assemble"):
-        assert http.put(f"{base}/keep", json={"layer": "standing:edward"}).status_code == 409
+        assert http.put(f"{base}/keep", json={"layer": "scene:3"}).status_code == 409
 
 
 def test_the_app_rechecks_and_reports_for_free(
@@ -226,10 +211,10 @@ def test_the_app_rechecks_and_reports_for_free(
     run_dir = _refused_run(workdir)
     base = f"/api/runs/{run_dir.name}/layers"
     report = http.get(f"{base}/refusals").json()
-    assert report["lines"] >= 1 and report["kinds"][0]["kind"] == "standing"
+    assert report["lines"] >= 1 and report["kinds"][0]["kind"] == "scene"
     before = (run_dir / "costs.jsonl").read_bytes() if (run_dir / "costs.jsonl").exists() else b""
     found = http.post(f"{base}/recheck")
-    assert found.status_code == 200 and "standing:edward" in found.json()["still_refused"]
+    assert found.status_code == 200 and "scene:3" in found.json()["still_refused"]
     after = (run_dir / "costs.jsonl").read_bytes() if (run_dir / "costs.jsonl").exists() else b""
     assert after == before, "a recheck costs nothing"
     with run_lock(run_dir, "assemble"):

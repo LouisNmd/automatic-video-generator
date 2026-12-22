@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from .effects import emphasis_problem, trigger_problem
+from .effects import emphasis_problem
 
 REWRITE = "rewrite.json"
 #: Longest instruction, like the angle of a video (``RunState.brief``).
@@ -29,7 +29,6 @@ class ProposedScene(BaseModel):
     text: str = Field(description="La nouvelle phrase dite par la voix.")
     claims: list[str] = Field(description="Les affirmations factuelles vérifiables de la nouvelle phrase.")
     emphasis: str | None = Field(description="Mot clé de la nouvelle phrase, recopié exactement, ou null.")
-    trigger: str = Field(description="UN mot de la nouvelle phrase sur lequel l'action de l'image se produit.")
     depends_on: list[int] = Field(
         description="Index des autres scènes proposées sans lesquelles celle-ci ne se lit plus bien. Vide sinon."
     )
@@ -47,7 +46,6 @@ class SceneRewrite(BaseModel):
     after: str
     claims: list[str] = Field(default_factory=list)
     emphasis: str | None = None
-    trigger: str = ""
     depends_on: list[int] = Field(default_factory=list)
     reason: str = ""
     #: Scenes of the same group are accepted together.
@@ -130,7 +128,6 @@ def build_proposal(
                 after=new.text.strip(),
                 claims=new.claims,
                 emphasis=new.emphasis,
-                trigger=new.trigger,
                 depends_on=new.depends_on,
                 reason=new.reason.strip(),
             )
@@ -144,15 +141,8 @@ def build_proposal(
     return Rewrite(scenes=rewrites, instructions=instructions, texts=texts)
 
 
-def _default_trigger(text: str, emphasis: str) -> str:
-    """A word of ``text`` for the action to fall on: the key word, else the longest one after the first."""
-    words = text.split()
-    pool = emphasis.split()[:1] or words[1:] or words
-    return max(pool, key=len).strip(".,;:!?…«»\"'()")
-
-
 def apply_rewrite(raw: dict[str, Any], group: list[SceneRewrite]) -> dict[str, Any]:
-    """A copy of ``raw`` with the scenes of ``group``: text, claims, key word and trigger. The shots stay."""
+    """A copy of ``raw`` with the scenes of ``group``: text, claims and key word. The shots stay."""
     script: dict[str, Any] = json.loads(json.dumps(raw))
     for new in group:
         scene = script["scenes"][new.index]
@@ -162,11 +152,4 @@ def apply_rewrite(raw: dict[str, Any], group: list[SceneRewrite]) -> dict[str, A
         had = scene.get("emphasis")
         words = (" ".join(str(word or "").split()) for word in ((new.emphasis, had) if had else ()))
         scene["emphasis"] = next((word for word in words if word and not emphasis_problem(new.after, word)), None)
-        staging = scene.get("staging")
-        if isinstance(staging, dict):
-            candidates = (new.trigger, str(staging.get("trigger", "")))
-            staging["trigger"] = next(
-                (word for word in candidates if not trigger_problem(new.after, word)),
-                _default_trigger(new.after, scene["emphasis"] or ""),
-            )
     return script

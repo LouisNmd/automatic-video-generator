@@ -433,20 +433,3 @@ def test_the_flash_warning_is_singular_for_one_flash_and_plural_for_more() -> No
         "flash retirés en scènes 4, 5, 6 : pas plus de 3 flashs par seconde "
         "(sécurité pour les personnes photosensibles)"
     ]
-
-
-def test_a_trigger_word_is_one_word_of_the_text_in_french_messages() -> None:
-    from video_pipeline.effects import trigger_problem
-
-    assert trigger_problem("Edward frappe la table.", "Frappe") is None, "case and punctuation do not count"
-    assert trigger_problem("Edward frappe la table.", "table") is None
-    assert (
-        trigger_problem("Edward frappe la table.", "") == "mot déclencheur vide : choisis un mot du texte de la scène"
-    )
-    assert (
-        trigger_problem("Edward frappe la table.", "frappe la") == "le mot déclencheur fait 2 mots, un seul est attendu"
-    )
-    assert (
-        trigger_problem("Edward frappe la table.", " chaise ")
-        == "le mot déclencheur « chaise » n'est pas dans le texte de la scène"
-    )

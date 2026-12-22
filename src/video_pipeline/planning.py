@@ -379,7 +379,7 @@ def plan_layers(
 ) -> Plan:
     """What ``video-gen layers`` would draw (layered drawings of the 2D engine) and its cost, calling nothing.
 
-    One call per drawing (#275), so the cost is exact. The notes name the scenes a shared drawing also changes (#272).
+    One call per drawing (#275), so the cost is exact.
     """
     from .layers.generator import LayerGenerator
 
@@ -400,13 +400,6 @@ def plan_layers(
         len(found.new),
     )
     plan.notes.extend(f"Scène {i + 1} : {why}" for i, why in sorted(found.unplayable.items()))
-    asked = set(scenes) if scenes else None
-    for layer_id in found.new:
-        used = found.used_by.get(layer_id, [])
-        outside = [i for i in used if asked is not None and i not in asked]
-        if outside and len(used) > 1:
-            numbers = ", ".join(str(i + 1) for i in used)
-            plan.notes.append(f"Le dessin {layer_id} sert aussi les scènes {numbers} : elles seront toutes modifiées.")
     return plan
 
 

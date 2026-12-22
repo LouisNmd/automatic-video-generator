@@ -233,10 +233,8 @@ def _read_run(tmp_path: Path, review: Review) -> Path:
     return run
 
 
-def _proposed(index: int, text: str, depends_on: list[int] | None = None, trigger: str = "") -> ProposedScene:
-    return ProposedScene(
-        index=index, text=text, claims=[], emphasis=None, trigger=trigger, depends_on=depends_on or [], reason=""
-    )
+def _proposed(index: int, text: str, depends_on: list[int] | None = None) -> ProposedScene:
+    return ProposedScene(index=index, text=text, claims=[], emphasis=None, depends_on=depends_on or [], reason="")
 
 
 def _fake_rewrite(monkeypatch: pytest.MonkeyPatch, answer: RewriteAnswer) -> list[tuple[bool, str]]:
@@ -300,15 +298,6 @@ def test_a_chosen_hook_is_only_rewritten_when_asked() -> None:
     for instructions, expected in (("plus de tension", [2]), ("accroche plus courte", [0, 2])):
         proposal = build_proposal(_generated(), answer, instructions, hook_locked=True, hook_flagged=False)
         assert [s.index for s in proposal.scenes] == expected
-
-
-def test_the_word_the_action_falls_on_stays_in_the_text() -> None:
-    raw = _generated()
-    raw["scenes"][1]["staging"] = {"trigger": "disparu"}
-    proposal = build_proposal(
-        raw, RewriteAnswer(scenes=[_proposed(1, "Le roi abdique.", trigger="absent")]), "x", False, False
-    )
-    assert apply_rewrite(raw, proposal.scenes)["scenes"][1]["staging"]["trigger"] == "abdique"
 
 
 def test_an_old_proposal_still_loads(tmp_path: Path) -> None:

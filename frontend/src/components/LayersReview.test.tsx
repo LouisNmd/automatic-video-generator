@@ -10,7 +10,6 @@ const item = {
   reasons: ["dessin coupé par le bord (droite)"],
   file: "visuals/layers/decor_desk.png",
   version: "1",
-  shared: true,
 };
 
 let calls: { url: string; method: string }[];

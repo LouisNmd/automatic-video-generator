@@ -1,9 +1,10 @@
 """Draw, check and keep the layer drawings of the 2D engine (#179).
 
-For every scene with a description (``staging``), the plan type (``staging.plan_recipes``) tells which drawings
-are needed (``specs.scene_specs``). They are drawn by Gemini with the video's style and the references of the
-characters, checked automatically (``checks``), and their marks are computed (``marks``). A drawing is asked **once**
-(#275): when the check refuses it, the drawing is kept all the same, in place, with its reasons, and listed in the
+For every scene with a description (``staging``), the plan type (``staging.plan_recipes``) tells which drawing
+is needed, one per scene (``specs.scene_specs``). It is drawn by Gemini with the video's style and the references
+of the characters, checked automatically (``checks``), and its mark is computed (``marks``). A drawing is asked
+**once** (#275): when the check refuses it, the drawing is kept all the same, in place,
+with its reasons, and listed in the
 « Dessins à vérifier » for the person to keep or redraw (the check is an opinion, never a lock). Nothing paid is ever
 sent twice for the same answer: every drawing is written to the index the moment it is received, and a drawing is not
 drawn again until the prompt changes, the user drops their own image, or a redraw is asked.
@@ -31,19 +32,18 @@ from loguru import logger
 
 from .. import costs, events
 from ..config import Settings, resource_path
-from ..scene2d_choices import load_choices, resolved_mode
+from ..scene2d_choices import load_choices
 from ..script_models import Script
-from ..staging import RECIPE_LABELS, RETIRED, Recipe, plan_recipes
+from ..staging import RECIPE_LABELS, Recipe, plan_recipes
 from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label, sha256
 from ..visuals.models import COMPOSED, MANUAL, ImageEntry
 from . import marks as marks_mod
 from .analysis import load_bgr, save_png
-from .checks import Inspection, inspect_layer, matte_of
+from .checks import Inspection, inspect_layer
 from .compose import compose_still
 from .models import (
-    CUTOUT_KINDS,
     INDEX,
     LAYERS_DIR,
     MARKED_KINDS,
@@ -99,8 +99,6 @@ class LayersPlan:
     unplayable: dict[int, str] = field(default_factory=dict)
     #: Scenes of the plan (those with a description that can be drawn).
     scenes: list[int] = field(default_factory=list)
-    #: For each new drawing: every scene of the whole script that uses it (0-based).
-    used_by: dict[str, list[int]] = field(default_factory=dict)
 
     @property
     def extra(self) -> int:
@@ -113,9 +111,9 @@ class LayersPlan:
         return len(self.new) / len(self.scenes) if self.scenes else 0.0
 
     def label(self) -> str:
-        text = f"{len(self.new)} dessins en calques"
+        text = f"{len(self.new)} dessins"
         if self.reused or self.manual:
-            text += f" ({len(self.reused) + len(self.manual)} réutilisés)"
+            text += f" ({len(self.reused) + len(self.manual)} déjà faits)"
         return text
 
 
@@ -147,7 +145,8 @@ class LayersReport:
     scenes_of: dict[str, list[int]] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
-        """What the app shows after the task (#216): counts and the scenes to take up again (numbers shown, 1-based)."""
+        """What the app shows after the task (#216): counts and the scenes to take up again (numbers shown,
+        1-based)."""
 
         def scenes(ids: Iterable[str]) -> list[int]:
             return sorted({i + 1 for each in ids for i in self.scenes_of.get(each, [])})
@@ -191,7 +190,7 @@ def _find_cast(visuals_dir: Path, character_id: str) -> Path | None:
 
 
 class LayerGenerator:
-    """Make the layer drawings of a run, once, and reuse them from one scene to the next."""
+    """Make the drawings of a run, one per scene, and never ask twice for the same one."""
 
     def __init__(self, settings: Settings, ai: GeminiImageGenerator | None = None) -> None:
         self.settings = settings
@@ -213,20 +212,10 @@ class LayerGenerator:
         if visuals_dir is not None:
             for key, choice in load_choices(visuals_dir).scenes.items():
                 if choice.recipe:
-                    asked[int(key)] = RETIRED.get(choice.recipe, choice.recipe)
+                    asked[int(key)] = choice.recipe
         asked.update(override or {})
-        choices = load_choices(visuals_dir).scenes if visuals_dir is not None else {}
-        for i, scene in enumerate(script.scenes):
-            # An object scene that the engine does not draw asks for no drawing (#310).
-            staging = scene.staging
-            wanted = asked.get(i)
-            if staging is None or staging.subject != "object" or wanted in RECIPE_LABELS:
-                continue
-            # A removed plan (« gesture », #279) leaves the still image until another one is picked.
-            if wanted is not None or resolved_mode(scene, choices.get(str(i))) != "2d":
-                chosen[i] = None
         for i, recipe in asked.items():
-            # A choice made by hand also applies to a scene the table gives no plan (an object, #289).
+            # A plan that no longer exists is ignored: the scene follows the table again.
             if 0 <= i < len(chosen) and script.scenes[i].staging is not None and recipe in RECIPE_LABELS:
                 chosen[i] = cast(Recipe, recipe)
         return chosen
@@ -238,14 +227,14 @@ class LayerGenerator:
         visuals_dir: Path | None = None,
         override: dict[int, str] | None = None,
     ) -> tuple[list[LayerSpec], list[int], dict[int, str]]:
-        """The drawings of the chosen scenes, merged by id, in an order where every reference comes first.
+        """The drawings of the chosen scenes, one each, in their order.
 
         Returns:
             the specs, the scenes they come from, and the scenes that cannot be drawn with their reason.
         """
         script = load_script(raw_script)
         recipes = self.recipes(script, visuals_dir, override)
-        merged: dict[str, LayerSpec] = {}
+        merged: list[LayerSpec] = []
         used: list[int] = []
         unplayable: dict[int, str] = {}
         for i, recipe in enumerate(recipes):
@@ -257,12 +246,8 @@ class LayerGenerator:
                 unplayable[i] = str(e)
                 continue
             used.append(i)
-            for spec in found:
-                if spec.id in merged:
-                    merged[spec.id].scenes |= spec.scenes
-                else:
-                    merged[spec.id] = spec
-        return list(merged.values()), used, unplayable
+            merged += found
+        return merged, used, unplayable
 
     def _model_key(self) -> str:
         return f"{self.ai.model}|{self.settings.visuals.image_size}"
@@ -329,14 +314,6 @@ class LayerGenerator:
                 plan.manual.append(spec.id)
             else:
                 plan.reused.append(spec.id)
-        if plan.new:
-            # A drawing is shared by every scene that names it, also those outside this plan (#272).
-            every, _, _ = self.specs(raw_script, None, visuals_dir, override)
-            full = {s.id: s for s in every}
-            for layer_id in plan.new:
-                found = full.get(layer_id)
-                if found is not None:
-                    plan.used_by[layer_id] = sorted(found.scenes)
         return plan
 
     # ------------------------------------------------------------------ drawing
@@ -513,7 +490,7 @@ class LayerGenerator:
         tmp = target.with_name(f"{target.stem}.new.png")
         first_scene = min(spec.scenes) if spec.scenes else None
         with costs.scene(first_scene):
-            self.ai.generate(spec.prompt, tmp, references, scene_rules=False)
+            self.ai.generate(spec.prompt, tmp, references)
         img = load_bgr(tmp)
         inspected = inspect_layer(spec.kind, img)
         self._journal(layers_dir, spec, 1, inspected)
@@ -581,7 +558,7 @@ class LayerGenerator:
         warnings: list[str] = []
         self._marks_pass(by_id, layers_dir, index)
         found = load_marks(layers_dir, entry)
-        if found is None and by_id[layer_id].kind in CUTOUT_KINDS:
+        if found is None and by_id[layer_id].kind in MARKED_KINDS:
             warnings.append(
                 "Les repères de ce dessin n'ont pas pu être calculés : placez-les à la main dans le panneau."
             )
@@ -632,7 +609,7 @@ class LayerGenerator:
     # ------------------------------------------------------------------ marks
 
     def _marks_pass(self, specs: dict[str, LayerSpec], layers_dir: Path, index: LayersIndex) -> None:
-        """Compute the marks of every cut-out drawing that changed. A clicked mark is kept."""
+        """Compute the mark of every lit drawing that changed. A clicked mark is kept."""
         for spec in specs.values():
             entry = index.layers.get(spec.id)
             own = layers_dir / spec.file
@@ -642,22 +619,13 @@ class LayerGenerator:
             if entry.marks_key == key and marks_path(layers_dir, entry).exists():
                 continue
             try:
-                fresh = self._compute_marks(spec, layers_dir)
+                fresh = marks_mod.light_marks(spec.side)
             except Exception as e:  # a drawing the analysis cannot read must not stop the others
                 logger.warning(f"{spec.id} : repères non calculés ({e})")
                 continue
             fresh = marks_mod.merge(fresh, load_marks(layers_dir, entry))
             _write_atomic(marks_path(layers_dir, entry), fresh.model_dump_json(indent=2))
             entry.marks_key = key
-
-    @staticmethod
-    def _compute_marks(spec: LayerSpec, layers_dir: Path) -> Marks:
-        if spec.kind == "lit_object":
-            return marks_mod.light_marks(load_bgr(layers_dir / spec.file))
-        layer = matte_of(load_bgr(layers_dir / spec.file))
-        if spec.animal:
-            return marks_mod.animal_marks(layer, profile=spec.kind == "profile")
-        return marks_mod.standing_marks(layer)
 
     # ------------------------------------------------------------------ still image of the scene
 
@@ -712,8 +680,7 @@ class LayerGenerator:
                     report.kept_stills.append(i)
                 index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids)
                 continue
-            drawings = self._roles(scene_specs_, layers_dir, index)
-            frame = compose_still(scene.staging.framing, drawings)
+            frame = compose_still(load_bgr(files[0]))
             target = visuals_dir / f"scene_{i:02d}.png"
             if previous is not None and previous.kind != COMPOSED:
                 history.archive(visuals_dir, target.with_suffix(""), previous)  # a paid or dropped still is kept (#238)
@@ -812,15 +779,6 @@ class LayerGenerator:
         if previous.kind == COMPOSED and previous.key == key:
             return "unchanged"
         return None
-
-    @staticmethod
-    def _roles(specs: list[LayerSpec], layers_dir: Path, index: LayersIndex) -> dict[str, Any]:
-        """The drawings of a scene by role, for ``compose_still``."""
-        out: dict[str, Any] = {}
-        for spec in specs:
-            path = layers_dir / index.layers[spec.id].file
-            out.setdefault(spec.kind, load_bgr(path))
-        return out
 
     # ------------------------------------------------------------------ files
 

@@ -47,10 +47,8 @@ def picture() -> np.ndarray[Any, Any]:
 def scene_inputs(protect: list[tuple[float, float, float]]) -> R.SceneInputs:
     return R.SceneInputs(
         recipe="living_scene",
-        framing="close_up",  # even a close-up is neither enlarged nor blurred
         frames=60,
         fps=30,
-        trigger=None,
         images={"scene": picture()},
         decor_text=TEXT,
         protect=protect,
@@ -65,7 +63,7 @@ def _disc(zone: tuple[float, float, float]) -> np.ndarray[Any, Any]:
 
 def test_nothing_changes_inside_a_protected_zone_while_the_rest_moves() -> None:
     frame = R.renderer(scene_inputs([ZONE]))
-    base = R._decor_canvas(picture(), "medium")
+    base = R._decor_canvas(picture())
     inside = _disc(ZONE)
     assert inside.sum() > 100_000
     for i in (0, 7, 31, 59):
@@ -98,12 +96,10 @@ def test_a_picture_with_nothing_to_move_is_listed_to_check() -> None:
     assert check_layer("scene", picture()) == []
 
 
-def test_one_drawing_with_the_characters_references_shared_only_when_the_request_is_the_same(tmp_path: Path) -> None:
+def test_one_drawing_per_scene_with_the_characters_references(tmp_path: Path) -> None:
     raw = make_script()
-    raw["scenes"].append(dict(raw["scenes"][5]))  # the same group scene again
-    specs, used, _ = LayerGenerator(Settings()).specs(raw, {7}, tmp_path)
-    assert used == [7] and [s.id for s in specs] == ["scene:5"], "named by the first scene asking the same picture"
-    assert specs[0].cast == ["elizabeth"] and "elements that could move" in specs[0].prompt
-    alone, _, _ = LayerGenerator(Settings()).specs(raw, {5}, tmp_path)
-    assert alone[0].id == "scene:5" and alone[0].prompt == specs[0].prompt
-    assert Script.model_validate(raw).scenes[5].staging is not None
+    raw["scenes"].insert(5, dict(raw["scenes"][3]))  # the same group scene again, after an object
+    specs, used, _ = LayerGenerator(Settings()).specs(raw, None, tmp_path)
+    first, again = (next(s for s in specs if s.id == f"scene:{i}") for i in (3, 5))
+    assert first.cast == again.cast == ["elizabeth"] and "elements that could move" in first.prompt
+    assert Script.model_validate(raw).scenes[3].staging is not None and used == list(range(8))

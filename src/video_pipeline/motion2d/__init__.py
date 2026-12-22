@@ -15,9 +15,10 @@ import importlib
 __all__ = ["ENGINE_VERSION", "MotionUnavailableError", "require"]
 
 #: 3 (#217 : le ciel de jour ne scintille plus). 4 (#267 : geste). 5 (#273 : la mer bouge).
+#: 11 (#382 : plus de découpe ni de personnage déplacé).
 #: À incrémenter à chaque retouche du code qui change une image rendue : elle entre dans la clé de cache
 #: des segments (#180), pour qu'un rendu périmé ne soit jamais réutilisé.
-ENGINE_VERSION = 10
+ENGINE_VERSION = 11
 
 
 class MotionUnavailableError(RuntimeError):

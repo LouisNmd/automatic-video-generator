@@ -43,10 +43,8 @@ def ray(image: np.ndarray) -> np.ndarray:
 def _inputs(**kw: Any) -> SceneInputs:
     base: dict[str, Any] = {
         "recipe": "living_set",
-        "framing": "medium",
         "frames": 90,
         "fps": 30,
-        "trigger": 1.0,
         "images": {"decor": ray(room())},
         "decor_text": "a quiet room",
     }

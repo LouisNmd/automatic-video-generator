@@ -60,10 +60,10 @@ def _run(tmp_path: Path, style: RewriteAnswer | Exception, settings: Settings | 
     return _generate(tmp_path, llm, settings), llm
 
 
-def test_the_new_text_is_kept_with_its_trigger_and_the_hook_follows(tmp_path: Path) -> None:
+def test_the_new_text_is_kept_and_the_hook_follows(tmp_path: Path) -> None:
     text = "Un roi repose sa plume. Car il vient de renoncer à tout un empire."
-    data, llm = _run(tmp_path, RewriteAnswer(scenes=[_proposed(0, text, trigger="plume")]))
-    assert data["scenes"][0]["text"] == text and data["scenes"][0]["staging"]["trigger"] == "plume"
+    data, llm = _run(tmp_path, RewriteAnswer(scenes=[_proposed(0, text)]))
+    assert data["scenes"][0]["text"] == text
     assert data["scenes"][0]["emphasis"] == "plume"
     assert data["hook"] == "Un roi repose sa plume"
     assert llm.calls == ["script", "style", "review"]

@@ -85,7 +85,7 @@ class _Facts(BaseModel):
     #: Model and seconds chosen for a scene (#161).
     scene_models: dict[str, str] = {}
     scene_durations: dict[str, int] = {}
-    #: The 2D engine choices of a scene (mode, plan type, trigger word), in their stored form (#181).
+    #: The 2D engine choices of a scene (mode, plan type), in their stored form (#181).
     engine: dict[int, str] = {}
     #: Scenes the 2D engine draws (no key frame, #271): « made » without an image file.
     two_d: set[int] = set()

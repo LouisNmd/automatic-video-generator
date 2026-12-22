@@ -151,7 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--redraw",
         action="append",
         metavar="DESSIN",
-        help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. standing:baldwin) ; payant, répétable",
+        help="Redessiner ce dessin refusé (identifiant du message d'erreur, ex. lit:2) ; payant, répétable",
     )
     lay.add_argument(
         "--then-preview",
@@ -236,10 +236,6 @@ def build_parser() -> argparse.ArgumentParser:
     wk.add_argument("args", nargs=argparse.REMAINDER, help="Commande et arguments, comme pour video-gen")
 
     sub.add_parser("check", help="Vérifier la configuration : fichier .env lu, clés trouvées")
-    sheet = sub.add_parser("size-sheet", help="Comparer les tailles du personnage d'une scène 2D (gratuit)")
-    sheet.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
-    sheet.add_argument("--scene", type=int, required=True, help="Numéro de la scène (à partir de 1)")
-
     sub.add_parser(
         "motion-check",
         help="Rendre une seconde de diagnostic du moteur 2D (NumPy, OpenCV) : durée et mémoire maximale",
@@ -294,8 +290,6 @@ def main(argv: list[str] | None = None) -> None:
                 f"Moteur 2D : NumPy {result['numpy']}, OpenCV {result['opencv']} — {result['frames']} images "
                 f"en {result['size']} : {result['seconds']} s, mémoire maximale {result['peak_memory_mb']} Mo"
             )
-        elif args.command == "size-sheet":
-            print(f"Planche de comparaison écrite : {result}")
         elif args.command == "hook":
             _print_hook(result)
         elif args.command == "validate":
@@ -362,15 +356,6 @@ def run_command(
 
         require()
         return render_check(settings)
-    if args.command == "size-sheet":
-        from .motion2d import require
-        from .motion2d.size_sheet import size_sheet
-
-        require()
-        from .run_lock import run_lock
-
-        with run_lock(args.run_dir, "engine2d"):
-            return size_sheet(settings, args.run_dir, args.scene - 1)
     if args.command == "voices":
         return _voices(settings, args)
     if args.command == "music":

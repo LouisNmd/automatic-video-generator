@@ -25,7 +25,6 @@ function complete(raw: RawView): View {
         ...l,
         reasons: l.reasons ?? [],
         scenes: l.scenes ?? [],
-        reused_in: l.reused_in ?? [],
         marks: l.marks ?? [],
         to_check: l.to_check ?? [],
       }) as Layer,
@@ -33,7 +32,6 @@ function complete(raw: RawView): View {
   return {
     ...(raw as Required<RawView>),
     options: raw.options ?? [],
-    words: raw.words ?? [],
     effects: raw.effects ?? [],
     to_check: raw.to_check ?? [],
     layers,
@@ -330,13 +328,9 @@ interface Props {
   taskText?: string | null;
 }
 
-const SIZES = [
-  ["small", "Petit"],
-  ["normal", "Normal"],
-  ["large", "Grand"],
-] as const;
 
-/** The 2D engine of a scene: mode, plan type, trigger word, marks and drawings. The server computes everything. */
+
+/** The 2D engine of a scene: mode, plan type, effects, marks and drawings. The server computes everything. */
 export function Engine2DPanel({
   run,
   index,
@@ -361,13 +355,6 @@ export function Engine2DPanel({
   const ask = useConfirm();
   const askText = useConfirmText();
   const fail = (e: unknown) => onError((e as Error).message);
-  const [sheet, setSheet] = useState<{ path: string; version: string } | null>(null);
-  const compare = () =>
-    api<{ image: { path: string; version: string } }>(`${url}/size-sheet`, { method: "POST" }).then(
-      (done) => setSheet(done.image),
-      (e: Error) => onError(e.message),
-    );
-
   const load = useCallback(() => {
     api<RawView>(url).then(
       (raw) => setView(complete(raw)),
@@ -493,16 +480,6 @@ export function Engine2DPanel({
   };
 
   const redraw = async (layer: Layer) => {
-    const lines: string[] = [];
-    if (layer.reused_in.length)
-      lines.push(
-        `Ce dessin est utilisé par les scènes ${sceneList(layer.scenes)}.`,
-      );
-    if (
-      lines.length &&
-      !(await askText(`Redessiner ${layer.id} ?`, lines.join(" "), "Continuer"))
-    )
-      return;
     onError(null);
     try {
       const job = await withConfirmation(
@@ -676,67 +653,6 @@ export function Engine2DPanel({
               onChange={(body) => void change("Changer les effets", body)}
               onPreview={view.missing_drawings > 0 ? undefined : () => void launch()}
             />
-          ) : null}
-          <div className="small">
-            <span id={`trigger-${index}`}>
-              Mot déclencheur (cliquez sur un mot) :
-            </span>{" "}
-            <span role="group" aria-labelledby={`trigger-${index}`}>
-              {view.words.map((w) => (
-                <button
-                  key={w.index}
-                  type="button"
-                  className="small word"
-                  aria-pressed={view.trigger === w.text}
-                  disabled={busy}
-                  onClick={() =>
-                    void change("Changer le mot déclencheur", {
-                      trigger: w.text,
-                    })
-                  }
-                >
-                  {w.text}
-                </button>
-              ))}
-            </span>{" "}
-            {view.trigger_manual ? (
-              <button
-                className="small"
-                disabled={busy}
-                onClick={() =>
-                  void change("Revenir au choix automatique", { trigger: null })
-                }
-              >
-                Revenir au mot automatique
-              </button>
-            ) : null}
-          </div>
-          {view.size_percent != null ? (
-            <fieldset className="small size-choice" disabled={busy}>
-              <legend>Taille du personnage</legend>
-              {SIZES.map(([value, label]) => (
-                <label key={value} className="check">
-                  <input
-                    type="radio"
-                    name={`size-${index}`}
-                    checked={view.size === value}
-                    onChange={() => void change("Changer la taille du personnage", { size: value })}
-                  />
-                  {label}
-                </label>
-              ))}
-              <p>Le personnage fait {view.size_percent} % de la hauteur de l'image.</p>
-              <button type="button" className="small" onClick={() => void compare()}>
-                Comparer les tailles
-              </button>
-              {sheet ? (
-                <img
-                  className="size-sheet"
-                  alt={`Tailles du personnage, scène ${number}`}
-                  src={runFileUrl(run, sheet.path, sheet.version)}
-                />
-              ) : null}
-            </fieldset>
           ) : null}
           {view.still_kept ? (
             <div className="small" role="status">
@@ -1015,18 +931,6 @@ export function Engine2DPanel({
                     {l.id} · {STATUS_TEXT[l.status] ?? l.status}
                     {l.reasons.length ? ` (${l.reasons.join(" ; ")})` : ""}
                   </span>
-                  {l.reused_in.length ? (
-                    <span className="small muted">
-                      {" "}
-                      Utilisé par les scènes {sceneList(l.scenes)}.
-                    </span>
-                  ) : null}
-                  {l.counted_at != null && l.counted_at !== index ? (
-                    <span className="small muted">
-                      {" "}
-                      Coût compté à la scène {l.counted_at + 1}.
-                    </span>
-                  ) : null}
                 </li>
               ))}
             </ul>

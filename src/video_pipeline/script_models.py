@@ -36,7 +36,6 @@ Action = Literal["moves", "arrives", "reacts", "manipulates", "cheers", "none"]
 Framing = Literal["close_up", "medium", "wide"]
 #: Rain has no value here: the engine reads it in the words of ``decor`` (#316), as it does for snow.
 Ambience = Literal["none", "snow", "dust", "smoke"]
-CastSize = Literal["adult", "child", "animal"]
 
 _YEAR = re.compile(r"\b(1[0-9]{3}|20[0-9]{2})\b")
 
@@ -47,10 +46,6 @@ class Character(BaseModel):
     id: str = Field(description="Identifiant court en minuscules, sans espace ni accent (ex : 'edward', 'pilote').")
     name: str = Field(description="Nom tel que la voix le dit (ex : 'Edward VIII', 'le pilote').")
     real_person: bool = Field(description="true si c'est une personne historique réelle.")
-    size: CastSize = Field(
-        default="adult",
-        description="adult, child (enfant : dessiné plus petit) ou animal. Sert à la mise en place des plans.",
-    )
     look: str = Field(
         description=(
             "En anglais : âge, silhouette, visage, coiffure, vêtements d'époque et UN détail signature "
@@ -125,24 +120,11 @@ class Staging(BaseModel):
         )
     )
     framing: Framing = Field(description="Taille à l'image : close_up (gros plan), medium (moyen), wide (large).")
-    trigger: str = Field(
-        description=(
-            "UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le "
-            "mot, la foule explose sur le mot. Si le mot revient dans la phrase, "
-            "c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), "
-            "mais ils peuvent être égaux."
-        )
-    )
     decor: str = Field(
         description=(
-            "En anglais : le lieu, sans aucun personnage ni objet manipulé (ex : 'a snowy village street at "
-            "night, lit windows, a wooden fence')."
-        )
-    )
-    decor_id: str = Field(
-        description=(
-            "Identifiant court du décor (minuscules, chiffres, - ou _). Un même lieu garde le même identifiant "
-            "dans toutes les scènes où il revient : le dessin n'est fait qu'une fois."
+            "En anglais : le lieu où se passe la scène, pour la situer (ex : 'a snowy village street at night, lit "
+            "windows, a wooden fence'). Ce qu'on y voit est dans `shot.frame`. Quand l'histoire revient au même "
+            "endroit, décris-le avec les mêmes éléments."
         )
     )
     object: str = Field(
@@ -152,9 +134,6 @@ class Staging(BaseModel):
     #: Where an object ends up: ignored since the « gesture » plan was removed (#279). Still read in old scripts,
     #: no longer asked of Claude (hidden from its schema, like ``image_prompt``).
     target: Annotated[str, SkipJsonSchema()] = ""
-    #: Set by the generation on the object scenes of a new script (#310): their default is the « Objet éclairé »
-    #: plan. A script written before keeps its still images: nothing is drawn (and paid) again.
-    lit_default: Annotated[bool | None, SkipJsonSchema()] = None
     ambience: Ambience = Field(
         default="none",
         description="Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). "
@@ -418,21 +397,12 @@ def validate_script(
 
 def staging_problems(index: int, scene: Scene) -> list[str]:
     """The description of the scene for the 2D engine: complete, and consistent (for a script written by Claude)."""
-    from .effects import trigger_problem  # lazy: effects → motion_writer → this module
-
     staging = scene.staging
     if staging is None:
-        return [f"scène {index} : staging absent (sujet, action, cadrage, mot déclencheur, décor)"]
+        return [f"scène {index} : staging absent (sujet, action, cadrage, décor)"]
     problems: list[str] = []
-    problem = trigger_problem(scene.text, staging.trigger)
-    if problem:
-        problems.append(f"scène {index} : staging.trigger : {problem}")
     if not staging.decor.strip():
-        problems.append(f"scène {index} : staging.decor vide (le lieu, sans personnage)")
-    if not re.fullmatch(r"[a-z0-9_-]+", staging.decor_id):
-        problems.append(
-            f"scène {index} : staging.decor_id « {staging.decor_id} » invalide (minuscules, chiffres, - ou _)"
-        )
+        problems.append(f"scène {index} : staging.decor vide (le lieu de la scène)")
     wants_object = staging.subject == "object" or staging.action == "manipulates"
     if wants_object and not staging.object.strip():
         problems.append(f"scène {index} : staging.object vide alors que la scène montre ou manipule un objet")

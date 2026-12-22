@@ -1,21 +1,19 @@
-"""The plan types of the 2D engine (#180, #296, #290): entrance, living set, living scene, presence.
+"""The plan types of the 2D engine (#180, #290, #310, #382): living set, living scene, lit character, lit object.
 
 A recipe is a function of the time: ``renderer(inputs)`` returns a function ``frame(i) -> BGR image``. Nothing here
 draws at random, calls an API or depends on the order of the frames, so two renders give the same pixels. The
 formulas and constants are the ones of the prototype that Louis validated (« claude/moteur-animation-algorithme »).
 
-* **Entrance**: the subject slides in and is *in place on the trigger word*, with no bounce and no squash.
-* **Living set** and **presence**: the decor alone, or one character that breathes and moves a little.
+The drawing is never cut out nor moved: only the light and the place live.
+
+* **Living set**: a place with no character.
 * **Living scene**: one picture holding the place *and* the characters. They never move; the place lives around the
   zones the person placed on them.
-
-The first scene of a video (``SceneInputs.opening``) is played with the action under way from the first frame
-(#191): the arrival starts in view, the character breathes and the cloth moves from the start.
+* **Lit character** and **lit object**: one picture lit from one side, and a light that lives.
 """
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -24,31 +22,21 @@ import cv2
 import numpy as np
 from loguru import logger
 
-from ..layers.analysis import alpha_mask, bbox
-from ..layers.checks import matte_of
 from ..scene2d_effects import EFFECT_IDS, normalize
-from . import layer as lay
 from .ambience import RAIN_PROFILES, Rain, Snow, chimneys, dust_motes, glow, is_daytime, rain_intensity, smoke
 from .beam import BEAM_WORDS, Beam, find_beams
-from .curves import clamp01
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
 from .lit import breathing, cloud_shadow, dust, flame
 from .nature import Water, has_water, water_mask
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
-from .table import CANVAS, FRAMINGS, box, cover, ground_line, subject_scale
+from .table import BACKGROUND, CANVAS, cover
 from .underwater import Underwater, has_underwater
 from .words import has_word
 
 __all__ = ["Frame", "RenderRefused", "SceneInputs", "renderer"]
 
 Frame = Callable[[int], Image]
-TWO_PI = 2 * math.pi
-#: The arrival lasts this long and ends on the trigger word.
-ARRIVAL = 0.85
-#: First scene: share of the arrival already done on the first frame, and how much stronger the breathing is.
-OPEN_ARRIVAL = 0.30
-OPEN_BREATH = 1.8
 
 
 class RenderRefused(ValueError):
@@ -57,31 +45,19 @@ class RenderRefused(ValueError):
 
 @dataclass
 class SceneInputs:
-    """Everything a recipe reads: the drawings by role (BGR on green, decor opaque), the marks, the timing."""
+    """Everything a recipe reads: the drawing by role (BGR), the marks, the length of the scene."""
 
     recipe: str
-    framing: str
     frames: int
     fps: int
-    #: Seconds from the start of the scene at which the trigger word is heard (None: not found, the recipe guesses).
-    trigger: float | None
-    #: ``decor``, ``profile``, ``standing``, ``scene``.
+    #: ``decor``, ``scene``, ``lit_character``, ``lit_object``.
     images: dict[str, Image]
     #: The decor description of the script (English): words such as « snow » switch the weather on.
     decor_text: str = ""
-    child: bool = False
-    #: -1: arrives from the right towards the left (the drawing's own direction); +1: mirrored.
-    direction: int = -1
-    #: The first scene of the video (#191): something of the subject already moves on the very first frame, so that
-    #: the three first seconds do not start on a still picture. Only the first scene is concerned.
-    opening: bool = False
     #: Zones to leave alone in a whole picture: ``(x, y, radius)``, x over the width, y and radius over the height.
     protect: list[tuple[float, float, float]] = field(default_factory=list)
 
-    #: « Taille du personnage » chosen for the scene; ``height`` overrides the table (comparison sheet only).
-    size: str | None = None
-    height: float | None = None
-    #: Where the source of a lit object is (relative x, y), from the mark of its drawing (#310).
+    #: Where the source of a lit picture is (relative x, y), from the mark of its drawing (#310).
     light: tuple[float, float] | None = None
     #: ``staging.ambience`` of the script: ``none``, ``snow``, ``dust`` or ``smoke`` (#380).
     ambience: str = "none"
@@ -93,11 +69,6 @@ class SceneInputs:
     seen: tuple[list[str], dict[str, str]] | None = None
     #: Filled by the recipe: what the person must know about this render, in French (never blocking).
     notes: list[str] = field(default_factory=list)
-
-    @property
-    def tm(self) -> float:
-        """The trigger instant (a third of the scene when the word was not found)."""
-        return self.trigger if self.trigger is not None else self.frames / self.fps / 3
 
 
 # ---------------------------------------------------------------------------------------------------- the decor
@@ -131,7 +102,7 @@ def _protection(picture: tuple[int, ...], circles: list[tuple[float, float, floa
     if not circles:
         return None
     h, w = picture[:2]
-    scale = cover((h, w), FRAMINGS["medium"].background)  # the placement of ``_decor_canvas`` for this plan
+    scale = cover((h, w), BACKGROUND)  # the placement of ``_decor_canvas``
     x0, y0 = (round(w * scale) - CANVAS.width) // 2, (round(h * scale) - CANVAS.height) // 2
     yy, xx = np.mgrid[0 : CANVAS.height, 0 : CANVAS.width].astype(np.float32)
     out = np.zeros((CANVAS.height, CANVAS.width), np.float32)
@@ -143,17 +114,13 @@ def _protection(picture: tuple[int, ...], circles: list[tuple[float, float, floa
     return np.asarray(np.round(out * 255), dtype=np.uint8)
 
 
-def _decor_canvas(decor: Image, framing: str) -> Image:
-    """The decor covering the canvas, enlarged beyond the frame by the table (42 % and blurred in a close-up)."""
-    table = FRAMINGS[framing]
-    scale = cover(decor.shape, table.background)
+def _decor_canvas(decor: Image, zoom: float = BACKGROUND) -> Image:
+    """The drawing covering the canvas, enlarged by ``zoom``."""
+    scale = cover(decor.shape, zoom)
     interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LANCZOS4
     big = cv2.resize(decor, None, fx=scale, fy=scale, interpolation=interp)
     x0, y0 = (big.shape[1] - CANVAS.width) // 2, (big.shape[0] - CANVAS.height) // 2
-    out = np.ascontiguousarray(big[y0 : y0 + CANVAS.height, x0 : x0 + CANVAS.width])
-    if table.blur:
-        out = np.asarray(cv2.GaussianBlur(out, (0, 0), table.blur), dtype=np.uint8)
-    return np.asarray(out, dtype=np.uint8)
+    return np.asarray(np.ascontiguousarray(big[y0 : y0 + CANVAS.height, x0 : x0 + CANVAS.width]), dtype=np.uint8)
 
 
 class Decor:
@@ -170,7 +137,6 @@ class Decor:
         image: Image,
         text: str,
         smoke_allowed: bool,
-        framing: str,
         keep: Image | None = None,
         calm: bool = False,
         ambience: str = "none",
@@ -184,10 +150,10 @@ class Decor:
         """``keep``: weight of the zones no effect may touch. ``calm``: only the effects that move no shape.
 
         ``ambience``: what the script asks for on top of the words of ``text`` (``none`` cancels nothing).
-        ``chosen``: the effects ticked by hand (None: the engine's own). ``lit``: a lit object, whose picture is
-        already at the size of the video. ``survey``: also find what every effect could do, into :attr:`seen`.
+        ``chosen``: the effects ticked by hand (None: the engine's own). ``lit``: a picture lit from one side, which
+        is not enlarged. ``survey``: also find what every effect could do, into :attr:`seen`.
         """
-        self.base = image if lit else _decor_canvas(image, framing)
+        self.base = image if lit else _decor_canvas(image)
         self.keep = keep
         self.hole: Any = None if keep is None else keep > 0
         self.words = text.lower()
@@ -491,37 +457,6 @@ def _brightest(picture: Image) -> tuple[float, float]:
     return x / size[0], y / size[1]
 
 
-def _place(frame: Image, layer: Image, x: float, ground: float, scale: float, **kw: float) -> None:
-    """Stand a premultiplied cut-out by its bottom middle on ``(x, ground)``."""
-    left, top, right, bottom = bbox(alpha_mask(layer))
-    cut = lay.upscale(layer[top:bottom, left:right], scale, 0.15)
-    h, w = cut.shape[:2]
-    lay.put(frame, cut, lay.pose(x, ground, 1, kw.get("sy", 1.0), kw.get("rot", 0.0), w / 2, h, kw.get("shear", 0.0)))
-
-
-def _shadow(frame: Image, x: float, ground: float, width: float) -> None:
-    sh = lay.shadow(int(width), max(8, int(width * 0.13)), 0.35)
-    lay.put(frame, sh, lay.pose(x, ground, 1, 1, 0, sh.shape[1] / 2, sh.shape[0] / 2))
-
-
-#: The share of the height at which the shadow (0.3 of the width) was validated; it follows the character (#278).
-SHADOW_HEIGHT = 0.45
-
-
-def _subject(inputs: SceneInputs) -> tuple[Image, float, float, float]:
-    """The subject's cut-out, its scale from the table, the ground line and the width of its shadow."""
-    for role in ("profile", "standing"):
-        if role in inputs.images:
-            layer = matte_of(inputs.images[role])
-            mask = alpha_mask(layer)
-            scale = subject_scale(mask, inputs.framing, inputs.child, size=inputs.size, height=inputs.height)
-            x0, y0, x1, y1 = box(mask)
-            standing = FRAMINGS[inputs.framing].height is not None and (y1 - y0) >= 1.4 * (x1 - x0)
-            share = (y1 - y0) * scale / CANVAS.height / SHADOW_HEIGHT if standing else 1.0
-            return layer, scale, ground_line(inputs.framing), 0.3 * CANVAS.width * share
-    raise RenderRefused("Pas de personnage à animer dans cette scène : refaites les calques (video-gen layers).")
-
-
 # ---------------------------------------------------------------------------------------------------- recipes
 
 
@@ -535,10 +470,10 @@ def _tell(inputs: SceneInputs, decor: Decor, hint: str) -> None:
         logger.warning(note)
 
 
-def _decor(inputs: SceneInputs, image: Image, smoke_allowed: bool, framing: str, **kw: Any) -> Decor:
+def _decor(inputs: SceneInputs, image: Image, **kw: Any) -> Decor:
     """The decor of a scene with its timing, its ambience and the effects ticked for it."""
     decor = Decor(
-        image, inputs.decor_text, smoke_allowed, framing, ambience=inputs.ambience, chosen=inputs.chosen,
+        image, inputs.decor_text, True, ambience=inputs.ambience, chosen=inputs.chosen,
         strength=inputs.strength, duration=inputs.frames / inputs.fps, survey=inputs.survey, **kw,
     )  # fmt: skip
     inputs.seen = decor.seen
@@ -547,7 +482,7 @@ def _decor(inputs: SceneInputs, image: Image, smoke_allowed: bool, framing: str,
 
 def living_set(inputs: SceneInputs) -> Frame:
     """The decor alone: snow, smoke, flickering windows, dust and moving water, with nothing else."""
-    decor = _decor(inputs, inputs.images["decor"], True, inputs.framing, light=inputs.light)
+    decor = _decor(inputs, inputs.images["decor"], light=inputs.light)
     _tell(inputs, decor, "")
     return lambda i: decor.frame(i / inputs.fps)
 
@@ -562,79 +497,34 @@ def living_scene(inputs: SceneInputs) -> Frame:
     keep = _protection(picture.shape, inputs.protect)
     if keep is None:
         logger.warning("Aucune zone protégée sur le personnage : eau, feuillage, oiseaux et fumée restent immobiles.")
-    decor = _decor(inputs, picture, True, "medium", keep=keep, calm=keep is None, light=inputs.light)
+    decor = _decor(inputs, picture, keep=keep, calm=keep is None, light=inputs.light)
     hint = "" if keep is not None else " Protéger les personnages permet aussi d'animer l'eau et le feuillage."
     _tell(inputs, decor, hint)
     return lambda i: decor.frame(i / inputs.fps)
 
 
-def presence(inputs: SceneInputs) -> Frame:
-    """One character standing: it breathes, moves its head a little and its clothes move in the wind."""
-    decor = _decor(inputs, inputs.images["decor"], False, inputs.framing)
-    layer, scale, ground, shade = _subject(inputs)
-
-    def frame(i: int) -> Image:
-        t = i / inputs.fps
-        out = decor.frame(t)
-        gain = OPEN_BREATH if inputs.opening else 1.0
-        breath = 1 + 0.008 * gain * math.sin(TWO_PI * 0.30 * t)
-        _shadow(out, CANVAS.width / 2, ground, shade)
-        _place(
-            out, layer, CANVAS.width / 2, ground, scale,
-            sy=breath, rot=0.6 * gain * math.sin(TWO_PI * 0.17 * t), shear=0.012 * gain * math.sin(TWO_PI * 0.45 * t),
-        )  # fmt: skip
-        return out
-
-    return frame
-
-
-def entrance(inputs: SceneInputs) -> Frame:
-    """The subject slides in from the edge and stands in place *on the trigger word*; nothing bounces."""
-    decor = _decor(inputs, inputs.images["decor"], True, inputs.framing)
-    layer, scale, ground, shade = _subject(inputs)
-    if inputs.direction > 0:
-        layer = lay.mirror(layer)
-    left, _top, right, _bottom = bbox(alpha_mask(layer))
-    half = (right - left) * scale / 2
-    tm = inputs.tm
-    # First scene: the arrival starts on the first frame, already part of the way, and ends on the trigger word.
-    duration = (tm if inputs.opening else min(ARRIVAL, tm)) if tm > 0 else 0.0
-    final = CANVAS.width / 2
-    start = CANVAS.width + half + 20 if inputs.direction < 0 else -half - 20
-
-    def frame(i: int) -> Image:
-        t = i / inputs.fps
-        out = decor.frame(t)
-        u = 1.0 if duration <= 0 else clamp01((t - (tm - duration)) / duration)
-        if inputs.opening and duration > 0:
-            u = OPEN_ARRIVAL + (1 - OPEN_ARRIVAL) * u
-        x = final + (start - final) * (1 - math.sin(u * math.pi / 2))
-        if u > 0:
-            _shadow(out, x, ground, shade)
-            _place(out, layer, x, ground, scale)
-        return out
-
-    return frame
-
-
-def lit_object(inputs: SceneInputs) -> Frame:
-    """One object lit from outside the picture: a flame and its dust, or a cloud and a vignette by day (#310)."""
-    drawing = inputs.images["lit_object"]
-    scale = cover(drawing.shape, 1.0)
-    interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_LANCZOS4
-    big = cv2.resize(drawing, None, fx=scale, fy=scale, interpolation=interpolation)
-    x, y = (big.shape[1] - CANVAS.width) // 2, (big.shape[0] - CANVAS.height) // 2
-    picture = np.ascontiguousarray(big[y : y + CANVAS.height, x : x + CANVAS.width], dtype=np.uint8)
-    decor = _decor(inputs, picture, True, "medium", light=inputs.light or (0.0, 0.25), lit=True)
+def _lit(inputs: SceneInputs, drawing: Image, calm: bool) -> Frame:
+    """A picture lit from outside: a flame and its dust, or a cloud and a vignette by day (#310)."""
+    picture = _decor_canvas(drawing, 1.0)
+    decor = _decor(inputs, picture, light=inputs.light or (0.0, 0.25), lit=True, calm=calm)
     return lambda i: decor.frame(i / inputs.fps)
 
 
+def lit_object(inputs: SceneInputs) -> Frame:
+    """One object, lit from one side."""
+    return _lit(inputs, inputs.images["lit_object"], calm=False)
+
+
+def lit_character(inputs: SceneInputs) -> Frame:
+    """The characters in their place, lit from one side (#382): no effect that would deform them."""
+    return _lit(inputs, inputs.images["lit_character"], calm=True)
+
+
 RECIPES: dict[str, Callable[[SceneInputs], Frame]] = {
+    "lit_character": lit_character,
     "lit_object": lit_object,
-    "entrance": entrance,
     "living_set": living_set,
     "living_scene": living_scene,
-    "presence": presence,
 }
 
 

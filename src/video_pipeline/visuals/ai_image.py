@@ -58,13 +58,10 @@ class GeminiImageGenerator:
     def model(self) -> str:
         return self.settings.visuals.model
 
-    def generate(
-        self, prompt: str, target: Path, references: list[Path] | None = None, scene_rules: bool = True
-    ) -> Path:
+    def generate(self, prompt: str, target: Path, references: list[Path] | None = None) -> Path:
         """Generate one 9:16 image for ``prompt`` into ``target``.
 
         Args:
-            scene_rules: False for the layer drawings, whose checks were calibrated without it.
             references: images sent before the prompt, in order (the prompt
                 refers to them as "reference image 1", "2"…).
 
@@ -75,7 +72,7 @@ class GeminiImageGenerator:
             raise ValueError("GEMINI_API_KEY manquant : ajoutez votre clé Google AI Studio dans .env")
         parts: list[dict[str, Any]] = [self._image_part(path) for path in references or []]
         # Added only here, never to the stored prompt nor to the cache key: no image already paid is redrawn (#274).
-        parts.append({"text": f"{prompt}\n{ANATOMY_RULE}\n{PORTRAIT_RULE}" if scene_rules else prompt})
+        parts.append({"text": f"{prompt}\n{ANATOMY_RULE}\n{PORTRAIT_RULE}"})
         data = self._request(parts)
         costs.record_gemini(self.settings, self.model, data, images=self.image_count(data))
         target.parent.mkdir(parents=True, exist_ok=True)

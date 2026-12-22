@@ -5,7 +5,7 @@ A scene is *2D* when ``visuals/layers/index.json`` holds its drawings, all accep
 others; captions, voice, music and sounds stay in the final pass. A 2D scene gets **no** Ken Burns, no punch-in and
 no camera move (validated by Louis): the movement is the engine's. The flash of the first frames stays.
 
-Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the trigger instant, the frame
+Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the frame
 count, the engine version and the encoding. Never the hash of a render. The version (``ENGINE_VERSION``) is raised
 by any change of the code that alters an image.
 """
@@ -24,15 +24,14 @@ from .. import events
 from .. import run_state as rs
 from ..layers.analysis import load_bgr
 from ..layers.generator import LayerGenerator, load_marks
-from ..layers.models import LayersIndex
+from ..layers.models import MARKED_KINDS, LayersIndex
 from ..scene2d_choices import choice_of
 from ..scene2d_effects import normalize, write_seen
 from ..script_models import Scene
-from ..staging import RETIRED, trigger_instant
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
 from .recipes import RECIPES, RenderRefused, SceneInputs, renderer
-from .table import CANVAS, FRAMINGS
+from .table import CANVAS
 from .writer import FrameWriter
 
 if TYPE_CHECKING:
@@ -86,10 +85,10 @@ def _protected_zones(index: LayersIndex, ids: list[str], layers_dir: Path) -> li
 
 
 def _light(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[float, float] | None:
-    """The source of a lit object, from the mark of its drawing (part of the cache key through the marks file)."""
+    """The source of a lit picture, from the mark of its drawing (part of the cache key through the marks file)."""
     for layer_id in ids:
         entry = index.layers[layer_id]
-        found = load_marks(layers_dir, entry) if entry.kind == "lit_object" else None
+        found = load_marks(layers_dir, entry) if entry.kind in MARKED_KINDS else None
         if found is not None and "light" in found.points:
             return found.points["light"].x, found.points["light"].y
     return None
@@ -101,15 +100,8 @@ def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | 
     if scene is None or not scene.layers:
         return None
     recipe, layers = scene.recipe, list(scene.layers)
-    if recipe in RETIRED:
-        # A scene drawn for a removed plan (#296) plays at once only when its drawings are enough for the new one:
-        # the decor alone for a living set. The others wait for « Lancer l'animation 2D » (still image meanwhile).
-        recipe = RETIRED[recipe]
-        layers = [i for i in layers if (entry := index.layers.get(i)) is not None and entry.kind == "decor"]
-        if recipe != "living_set" or not layers:
-            return None
     if recipe not in RECIPES:
-        return None
+        return None  # a removed plan: the scene waits for « Lancer l'animation 2D » (still image meanwhile)
     if choice_of(layers_dir.parent, number).mode in ("still", "clip"):
         return None  # the user took this scene away from the engine: the classic path draws it
     for layer_id in layers:
@@ -148,50 +140,29 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
     if staging is None:
         raise ValueError(f"La scène {number} n'a pas de mise en scène (staging) : refaites le script.")
     images, hashes = _roles(index, ids, visuals / "layers")
-    timing = inputs.timeline.scenes[number]
     chosen = choice_of(visuals, number)
-    instant = trigger_instant(timing, chosen.trigger or staging.trigger)
-    cast = {c.id: c for c in script.cast}
-    first = next((cast[c] for c in scene.shot.characters if c in cast), None)
     setup = SceneInputs(
-        recipe=RETIRED.get(index.scenes[str(number)].recipe, index.scenes[str(number)].recipe),
-        framing=staging.framing,
+        recipe=index.scenes[str(number)].recipe,
         frames=inputs.frames[number],
         fps=inputs.fps,
-        trigger=instant,
         images=images,
         decor_text=staging.decor,
-        child=first is not None and first.size == "child",
-        direction=-1 if number % 2 == 0 else 1,
-        opening=number == 0,
         protect=_protected_zones(index, ids, visuals / "layers"),
-        size=chosen.size,
         light=_light(index, ids, visuals / "layers"),
         ambience=staging.ambience,
         chosen=None if chosen.effects is None else tuple(normalize(chosen.effects)),
         strength=(chosen.intensity or 100) / 100,
     )
-    table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
         sorted(hashes),
         setup.recipe,
-        setup.framing,
-        table,
-        None if instant is None else round(instant, 3),
         setup.frames,
         setup.fps,
         ENGINE_VERSION,
         setup.decor_text,
-        setup.child,
-        setup.direction,
         (CANVAS.width, CANVAS.height),
         tuple(settings.assembler.size),
     ]
-    if setup.opening:
-        # Only the first scene: the other segments keep the key they had (nothing is drawn again for them).
-        parts.append("opening")
-    if setup.size:
-        parts.append(["size", setup.size])
     if setup.ambience != "none":
         parts.append(["ambience", setup.ambience])
     if setup.chosen is not None:
