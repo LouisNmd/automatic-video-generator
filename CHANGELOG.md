@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- Le prompt d'écriture demande une plume de conteur, plus percutante et un peu littéraire : plus de fiche d'identité, des phrases qui s'enchaînent, au plus une étiquette (« Problème : ») par vidéo. `scripts/eval_scripts.py --compare` compare l'ancien et le nouveau prompt à l'aveugle (#359).
+
 ## 1.0.0 — décembre 2026
 
 - `video-gen validate <dossier> <étape> --force` débloque une vidéo restée coincée après un bug : l'étape et les précédentes bloquées sont validées, listées et marquées « validée de force » (#352).
