@@ -31,6 +31,7 @@ IssueKind = Literal[
     "hook_question",
     "hook_silent",
     "hook_untrue",
+    "hook_school",
     "misleading",
     "other",
 ]
@@ -42,6 +43,7 @@ KIND_LABELS: dict[str, str] = {
     "hook_payoff": "chute ou accroche",
     "hook_question": "accroche : pas une seule question",
     "hook_silent": "accroche incompréhensible sans le son",
+    "hook_school": "l'accroche est une question de cours",
     "hook_untrue": "accroche inexacte",
     "misleading": "titre ou accroche trompeur",
     "other": "autre",
@@ -86,6 +88,13 @@ class HookReading(BaseModel):
             "de la voix ni sur une image) ?"
         )
     )
+    not_school_question: HookCheck | None = Field(
+        default=None,
+        description=(
+            "L'accroche évite-t-elle la question de cours (définition, origine, culture générale : « qu'est-ce "
+            "que… ? », « d'où vient… ? ») ?"
+        ),
+    )
     true_as_said: HookCheck = Field(
         description=(
             "Le récit qui suit confirme-t-il l'accroche telle qu'elle est dite (rien d'exagéré ni de contredit) ?"
@@ -97,6 +106,7 @@ HOOK_KINDS: dict[str, str] = {
     "single_question": "hook_question",
     "without_sound": "hook_silent",
     "true_as_said": "hook_untrue",
+    "not_school_question": "hook_school",
 }
 
 
@@ -198,8 +208,8 @@ def hook_issues(review: Review) -> None:
         return
     already = {issue.kind for issue in review.issues if issue.scene == 0}
     for field, kind in HOOK_KINDS.items():
-        check: HookCheck = getattr(review.hook, field)
-        if check.ok or kind in already:
+        check: HookCheck | None = getattr(review.hook, field)
+        if check is None or check.ok or kind in already:
             continue
         review.issues.append(
             ReviewIssue(

@@ -213,11 +213,13 @@ def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
 def _follow_hook(path: Path, raw: dict[str, Any]) -> None:
     """``hook`` is the first sentence of scene 1: it follows when that text is edited (#369)."""
     try:
-        before = json.loads(path.read_text(encoding="utf-8"))["scenes"][0]["text"]
+        previous = json.loads(path.read_text(encoding="utf-8"))
+        before = previous["scenes"][0]["text"]
         after = str(raw["scenes"][0]["text"])
     except (OSError, ValueError, LookupError, TypeError):
         return
-    if after != before:
+    # A caller that set ``hook`` itself (hook choice, going back) is left alone.
+    if after != before and raw.get("hook") == previous.get("hook"):
         raw["hook"] = first_sentence(after).strip()
 
 

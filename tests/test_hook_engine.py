@@ -20,6 +20,7 @@ from video_pipeline.hook_engine import (
     AuthorCheck,
     Candidate,
     CandidateBatch,
+    Evidence,
     HookEngine,
     HookEntry,
     HookError,
@@ -58,7 +59,7 @@ def cand(
     data: dict[str, Any] = dict(
         text=text, family=family, form=form, claim_scene=1, claim=claim, facing="front", shot=_shot(),
         staging=_staging(text.split()[-1].strip(".?!")), sound="sea waves", open_question="Pourquoi ?",
-        answered_in_scene=3, edits=[],
+        answered_in_scene=3, edits=[], script_evidence=Evidence(scene=1, passage="Angleterre, janvier 1936"),
     )  # fmt: skip
     data.update(kw)
     return Candidate(**data)
@@ -344,7 +345,7 @@ def test_the_candidates_prompt_asks_for_the_families_questions_and_nine_words(se
     _, fake = run_engine(settings, [cand("Il garde la clé.")])
     system = next(s for name, s, _ in fake.calls if name == "CandidateBatch")
     assert "9 mots au plus" in system and "défie le bon sens" in system
-    assert "Au moins 4 candidates" in system and "Au moins 3 candidates sont des questions" in system
+    assert "Au moins 2 candidates" in system and "Au moins 9 candidates sont des questions" in system
     user = next(u for name, _, u in fake.calls if name == "CandidateBatch")
     assert "[confirmed] Il garde la clé." in user and "Il a vingt ans." in user
 
@@ -416,13 +417,14 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.30, "the target is 0.30 $ per video at most"
 
 
-def test_the_twelve_judged_sentences_are_in_no_prompt() -> None:
+def test_the_judged_sentences_are_in_no_prompt() -> None:
     """The evaluation script is worthless if its sentences leak into a prompt."""
     forbidden = [
         "Il ne croit pas qu'ils vont tirer", "Cette guerre a duré moins d'une heure", "Le matin, un sultan",
         "Ils s'attachent des oreillers", "Tout le monde fuit. Lui fonce", "Son pilote veut faire demi-tour",
         "Un bâton et une ombre", "sans quitter l'Égypte", "Une fois par an, l'ombre disparaît",
         "foncé vers un volcan", "mesurer la terre entière", "plus courte qu'un épisode",
+        "D'où viennent les couleurs", "poussé Newton à percer",
     ]  # fmt: skip
     texts = [Path("src/video_pipeline/hook_engine.py").read_text(encoding="utf-8")]
     texts += [p.read_text(encoding="utf-8") for p in Path("prompts").glob("*.txt")]

@@ -4,7 +4,7 @@ Run it by hand, with a real ``ANTHROPIC_API_KEY`` (about 0.40 $)::
 
     python scripts/eval_hooks.py --out eval_hooks.md
 
-For each of the nine hooks below, with a short summary of its story, the judge (the « viewer » reading, then the
+For each of the hooks below, with a short summary of its story, the judge (the « viewer » reading, then the
 « author » check) says whether the hook would be kept or refused and why. The report then compares the three
 **published** hooks pairwise, in both orders, to see where the judge puts the one that kept 44.2 % of the viewers.
 
@@ -12,7 +12,7 @@ What is expected: the hooks Louis found good, best or excellent pass the refusal
 last one), the ones he refused do not, and the Zanzibar war is ranked last of the three published hooks. The gap
 between the two others is too small to be a test.
 
-**These twelve sentences must never enter a prompt** (neither in ``hook_engine.py`` nor in
+**These judged sentences must never enter a prompt** (neither in ``hook_engine.py`` nor in
 ``prompts/``): otherwise this evaluation proves nothing. A test checks it.
 """
 
@@ -25,6 +25,7 @@ from pathlib import Path
 from video_pipeline.config import load_settings
 from video_pipeline.hook_engine import (
     AuthorCheck,
+    Form,
     HookEngine,
     HookEntry,
     ViewerReading,
@@ -49,6 +50,11 @@ STORIES = {
         "Syène. Le même jour, à Alexandrie, un bâton projette une ombre. L'angle et la distance lui donnent la "
         "circonférence de la Terre."
     ),
+    "Newton": (
+        "En 1666, Isaac Newton ferme ses volets et y perce un trou. Un rayon de soleil traverse un prisme de verre et "
+        "s'étale en bandes de couleur sur le mur. Avec un second prisme, il montre que ces couleurs sont déjà dans la "
+        "lumière blanche."
+    ),
 }
 
 # (story, hook, Louis's opinion). Louis's own words, not the model's.
@@ -62,6 +68,8 @@ JUDGED = [
     ("Ératosthène", "Un bâton et une ombre. Il mesure la Terre.", "réserve : dénouement annoncé"),
     ("Ératosthène", "Il mesure la Terre sans quitter l'Égypte.", "excellente, sauf le nom de pays"),
     ("Ératosthène", "Une fois par an, l'ombre disparaît de ce puits.", "refusée : mystère trop faible"),
+    ("Newton", "D'où viennent les couleurs qui sortent d'un morceau de verre ?", "refusée : question de cours"),
+    ("Newton", "Qu'est-ce qui a poussé Newton à percer ses volets ?", "bonne"),
 ]
 PUBLISHED = [
     ("Pourquoi ce savant a-t-il foncé vers un volcan en éruption ?", "67,9 %"),
@@ -76,7 +84,8 @@ def _entry(n: int, text: str) -> HookEntry:
     staging = Staging(
         subject="character", action="none", framing="medium", trigger="x", decor="", decor_id="x", object="", target=""
     )
-    return HookEntry(id=n, text=text, family="current", form="statement", shot=shot, staging=staging)
+    form: Form = "question" if text.endswith("?") else "statement"
+    return HookEntry(id=n, text=text, family="current", form=form, shot=shot, staging=staging)
 
 
 def main() -> None:
@@ -101,7 +110,7 @@ def main() -> None:
             AuthorCheck,
             model=settings.hook.model,
         )
-        lines += [f"Refus de l'auteur : {author_problems(author) or 'aucun'}", ""]
+        lines += [f"Refus de l'auteur : {author_problems(author, entry.form) or 'aucun'}", ""]
     points = {i: 0 for i in range(len(PUBLISHED))}
     entries = [_entry(i, text) for i, (text, _) in enumerate(PUBLISHED)]
     for i, a in enumerate(entries):
