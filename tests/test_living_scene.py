@@ -83,7 +83,7 @@ def test_without_a_zone_water_leaves_and_birds_stay_still(monkeypatch: pytest.Mo
     monkeypatch.setattr(R, "Decor", spy)
     R.renderer(scene_inputs([]))
     calm = made[-1]
-    assert calm.water is None and calm.foliage is None and calm.birds is None and not calm.chimneys
+    assert calm.water is None and calm.foliage is None and calm.birds is None and calm.smoke is None
     assert calm.snow and calm.moves, "snow moves no shape: it stays"
     R.renderer(scene_inputs([ZONE]))
     assert made[-1].water is not None and made[-1].foliage is not None

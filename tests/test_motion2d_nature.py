@@ -83,7 +83,7 @@ def test_a_boat_in_the_sea_stays_still() -> None:
 
 
 def _decor(text: str, img: np.ndarray | None = None) -> Decor:
-    return Decor(_scene() if img is None else img, text, True)
+    return Decor(_scene() if img is None else img, text)
 
 
 def test_the_water_moves_and_only_the_water() -> None:

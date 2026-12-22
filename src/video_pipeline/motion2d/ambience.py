@@ -1,4 +1,4 @@
-"""The living decor (#180): snow, smoke, flickering windows, dust. Formulas of the time, fixed seeds.
+"""The living decor (#180): snow, rain, flickering windows, dust. Formulas of the time, fixed seeds.
 
 Everything here is a pure function of the time (and of a seed written in the code): the same decor and the same
 instant give the same pixels. Nothing draws at random.
@@ -22,13 +22,11 @@ __all__ = [
     "Glow",
     "Rain",
     "Snow",
-    "chimneys",
     "dust_motes",
     "flick",
     "glow",
     "is_daytime",
     "rain_intensity",
-    "smoke",
     "warm",
 ]
 
@@ -108,22 +106,6 @@ def flick(t: float, seed: float = 0.0) -> float:
         + 0.3 * math.sin(TWO_PI * 3.1 * t + 1.7 + seed)
         + 0.2 * math.sin(TWO_PI * 5.3 * t + 0.4 + seed)
     )
-
-
-def chimneys(layer: Image) -> list[tuple[float, float, float]]:
-    """Narrow peaks at the top of a roof line, as ``(x, top y, width)``; empty when the layer has no roofs."""
-    alpha = layer[..., 3] > 128
-    h, w = alpha.shape
-    top = np.where(alpha.any(0), alpha.argmax(0), h).astype(np.float32)[None]
-    kernel = np.ones((1, int(0.024 * w) | 1), np.uint8)
-    prominence = (cv2.morphologyEx(top, cv2.MORPH_CLOSE, kernel) - top)[0]
-    count, labels = cv2.connectedComponents((prominence > 0.018 * h).astype(np.uint8)[None])
-    out: list[tuple[float, float, float]] = []
-    for i in range(1, count):
-        cols = np.where(labels[0] == i)[0]
-        if 0.004 * w < len(cols) < 0.02 * w and 0.01 * w < cols.mean() < 0.99 * w:
-            out.append((float(cols.mean()), float(top[0, cols].min()), float(len(cols))))
-    return out
 
 
 def warm(img: Image) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
@@ -326,32 +308,6 @@ class Rain:
         alpha = np.asarray(cv2.convertScaleAbs(alpha, alpha=self.op), dtype=np.uint8)
         color = cv2.merge([cv2.convertScaleAbs(alpha, alpha=c / 255) for c in self.color])
         frame[:] = cv2.add(cv2.multiply(frame, cv2.merge([255 - alpha] * 3), scale=1 / 255.0), color)
-
-
-def smoke(shape: tuple[int, int], x: float, y: float, w: float, t: float, seed: float = 0.0) -> Image:
-    """Smoke drawn as swirls (a union of circles, filled then outlined in ink), as a BGRA layer of ``shape``."""
-    h, width = shape
-    k = np.zeros((h, width), np.uint8)
-    reach = w * 5.2
-    count, life = 17, 4.2
-    for i in range(count):
-        u = (t / life + i / count) % 1
-        r = w * (0.72 + 1.75 * u) * (1 - 0.55 * max(0.0, (u - 0.6) / 0.4) ** 2)
-        cx = x + w * (5.5 * u**1.3 + 0.9 * math.sin(6.28 * (u * 1.4 + seed + i * 0.31)))
-        cy = y - reach * 2.5 * u
-        if u < 0.96:
-            cv2.circle(k, (int(cx * 8), int(cy * 8)), int(r * 8), 255, -1, cv2.LINE_AA, 3)
-    k = np.asarray(cv2.threshold(cv2.GaussianBlur(k, (0, 0), w * 0.28), 120, 255, cv2.THRESH_BINARY)[1], dtype=np.uint8)
-    k = np.asarray(cv2.GaussianBlur(k, (3, 3), 0), dtype=np.uint8)
-    fade = np.clip((np.arange(h, dtype=np.float32) - (y - reach * 2.6)) / (reach * 1.3), 0, 1)[:, None] * 0.92
-    edge = cv2.subtract(k, cv2.erode(k, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))))
-    shifted = np.roll(np.roll(k, int(w * 0.35), 0), int(-w * 0.3), 1)
-    lit = cv2.bitwise_and(k, shifted)
-    col = np.zeros((h, width, 3), np.float32) + np.array([150, 132, 120])
-    col = col * (1 - lit[..., None] / 255.0) + np.array([186, 170, 160]) * (lit[..., None] / 255.0)
-    col = col * (1 - edge[..., None] / 255.0) + np.array([30, 24, 20]) * (edge[..., None] / 255.0)
-    a = (k / 255.0 * fade)[..., None]
-    return np.asarray(np.dstack([col * a, a * 255]), dtype=np.uint8)
 
 
 def dust_motes(
