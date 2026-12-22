@@ -73,6 +73,17 @@ def _sky_colour(lab: Any, mask: NDArray[np.bool_]) -> bool:
     return chroma >= 8 or light >= 100
 
 
+def _window_colour(lab: Any, paint: NDArray[np.bool_]) -> bool:
+    """:func:`_sky_colour` for a sky seen through a window, which may fade from pale blue to cream (#402).
+
+    The median of the whole gradient is warm and dull, like a wall: its blue part, when large enough, speaks for it.
+    """
+    if _sky_colour(lab, paint):
+        return True
+    blue = paint & (lab[..., 2] <= 131) & (lab[..., 0] > 165)
+    return bool(blue.sum() > 0.25 * paint.sum()) and _sky_colour(lab, blue)
+
+
 def _from_top(small: Image, lab: Any) -> Mask:
     """The paint followed from the top edge through small steps of colour, stopped by ink."""
     sh, sw = small.shape[:2]
@@ -118,7 +129,7 @@ def _window_patches(small: Image, lab: Any) -> list[Mask]:
             paint = _morph(paint & (chroma >= 12).astype(np.uint8), cv2.MORPH_OPEN, 3)
         if paint.mean() < MIN_WINDOW_SKY or float(np.where(paint)[0].mean()) > 0.55 * len(paint):
             continue
-        if _sky_colour(lab, paint > 0) and not any((paint & other).any() for other in out):
+        if _window_colour(lab, paint > 0) and not any((paint & other).any() for other in out):
             out.append(paint)
     return out
 

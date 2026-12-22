@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- Moteur 2D : un ciel en dégradé, du bleu pâle au crème, est reconnu à travers une fenêtre. Quand un ciel de fenêtre a des nuages ou une fumée dessinée, ils bougent sans rien cocher, dans tous les plans (#402).
+
 ## 1.3.0 — décembre 2026
 
 - Moteur 2D : la poussière, la lumière qui vacille et l'ombre de nuage se voient mieux. La respiration et les fenêtres allumées ne changent pas (#398).
