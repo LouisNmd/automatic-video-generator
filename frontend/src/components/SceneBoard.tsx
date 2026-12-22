@@ -24,6 +24,7 @@ import { ImageLoading } from "./Loading";
 import { PreviewPlayer } from "./PreviewPlayer";
 import { ImagePlan, MotionPlan } from "./ScenePlan";
 import { Engine2DPanel } from "./Engine2DPanel";
+import { TextArea } from "./TextArea";
 
 export const PARTS = ["image", "animation", "montage"] as const;
 type Part = (typeof PARTS)[number];
@@ -1028,11 +1029,10 @@ function ScenePanel({
           </p>
         ) : (
           <div>
-            <textarea
+            <TextArea
               aria-label={`Texte de la scène ${number}`}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              rows={3}
             />
             <div className="actions">
               <button className="small primary" onClick={() => void saveText()}>
@@ -1151,8 +1151,7 @@ function ScenePanel({
                       <summary className="small">Prompt complet de l'animation</summary>
                     <label className="small">
                       Prompt complet de l'animation{" "}
-                      <textarea
-                        rows={3}
+                      <TextArea
                         value={motionPrompt || scene.motion_prompt_default || ""}
                         onChange={(e) => setMotionPrompt(e.target.value)}
                         onBlur={() =>
@@ -1252,8 +1251,7 @@ function ScenePanel({
                 <summary className="small">Prompt complet de l'image</summary>
                 <label className="small">
                   Prompt complet de l'image{" "}
-                  <textarea
-                    rows={3}
+                  <TextArea
                     value={imagePrompt || scene.image_prompt_default || ""}
                     onChange={(e) => setImagePrompt(e.target.value)}
                     onBlur={() =>

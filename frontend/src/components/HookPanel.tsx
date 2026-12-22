@@ -12,6 +12,7 @@ import {
 import { useConfirm, withConfirmation } from "./Confirm";
 import { useUnsaved } from "./drafts";
 import { HOOK_FAMILY_LABELS } from "../labels";
+import { Field } from "./Field";
 
 interface Props {
   run: string;
@@ -284,10 +285,9 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
 
           {picked ? (
             <section className="hook-edit" aria-label="Retouches et phrase">
-              <label>
-                Phrase d'accroche
+              <Field label="Phrase d'accroche">
                 <input value={text} onChange={(e) => setText(e.target.value)} aria-describedby="hook-count" />
-              </label>
+              </Field>
               {preview ? (
                 <p id="hook-count" className={`small ${preview.words > preview.max_words ? "warn" : "muted"}`}>
                   {preview.words} mot{preview.words > 1 ? "s" : ""} ({preview.max_words} au plus) · durée estimée de la vidéo :{" "}

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api, json, type JobView, type MusicLibrary } from "../api/client";
 import { useConfirm, withConfirmation } from "./Confirm";
 import { finished } from "../waitJob";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 const FREE = "Libre";
 
@@ -91,8 +93,7 @@ export function MusicSection() {
       </p>
       {library.unavailable ? <p className="banner warn">{library.unavailable}</p> : null}
       <div className="row">
-        <label>
-          Ambiance
+        <Field label="Ambiance">
           <select value={mood} onChange={(e) => chooseMood(e.target.value)}>
             {Object.keys(library.prompts).map((name) => (
               <option key={name} value={name}>
@@ -101,9 +102,8 @@ export function MusicSection() {
             ))}
             <option value={FREE}>{FREE}</option>
           </select>
-        </label>
-        <label>
-          Durée (s)
+        </Field>
+        <Field label="Durée (s)">
           <input
             type="number"
             min={library.min_seconds}
@@ -112,12 +112,11 @@ export function MusicSection() {
             value={seconds}
             onChange={(e) => setSeconds(Number(e.target.value))}
           />
-        </label>
+        </Field>
       </div>
-      <label>
-        Description de la musique (en anglais de préférence, sans nom d'artiste)
-        <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-      </label>
+      <Field label="Description de la musique" hint="En anglais de préférence, sans nom d'artiste">
+        <TextArea value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      </Field>
       <div className="actions">
         <button className="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => void generate()}>
           {busy ? "Génération…" : trial ? "Une autre version" : "Générer"}
@@ -126,10 +125,9 @@ export function MusicSection() {
       {trial ? (
         <div>
           <audio controls autoPlay src={trial.url} aria-label="Essai de musique" />
-          <label>
-            Titre
+          <Field label="Titre">
             <input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
+          </Field>
           <button disabled={busy || !title.trim()} onClick={() => void keep()}>
             Garder cette musique
           </button>

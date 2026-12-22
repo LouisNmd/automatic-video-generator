@@ -5,6 +5,8 @@ import { api, json, type FactcheckFixed, type RunDetail } from "../api/client";
 import { formatUsd } from "../format";
 import { useUnsaved } from "./drafts";
 import { spokenWords } from "./Editors";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 interface Props {
   run: string;
@@ -79,10 +81,9 @@ function SceneFix({
 
   return (
     <div className="fix-editor">
-      <label>
-        Texte dit à voix haute
-        <textarea aria-label={`Texte de la scène ${index + 1}`} value={text} rows={3} onChange={(e) => setText(e.target.value)} />
-      </label>
+      <Field label="Texte dit à voix haute">
+        <TextArea aria-label={`Texte de la scène ${index + 1}`} value={text} onChange={(e) => setText(e.target.value)} />
+      </Field>
       <p className={`small ${limit && words > limit ? "warn" : "muted"}`}>
         {words} mot{words > 1 ? "s" : ""}
         {limit ? ` (${limit} au plus)` : ""}

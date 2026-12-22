@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, json, type JobView, type SceneView, type Schemas } from "../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
+import { Field } from "./Field";
 
 type Picture = Schemas["ArchivePicture"];
 
@@ -87,10 +88,9 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
           </div>
         </>
       ) : null}
-      <label className="small">
-        Mots à chercher sur Wikimedia Commons
+      <Field label="Mots à chercher sur Wikimedia Commons">
         <input value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
+      </Field>
       <div className="actions">
         <button type="button" className="small" disabled={disabled || !query.trim()} onClick={() => void search(query)}>
           Chercher une archive

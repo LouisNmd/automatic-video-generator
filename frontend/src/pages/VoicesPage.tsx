@@ -3,6 +3,7 @@ import { api, json, type JobView, type SettingsForm, type VoiceInfo } from "../a
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { MusicSection } from "../components/MusicSection";
 import { finished } from "../waitJob";
+import { Field } from "../components/Field";
 
 const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
 
@@ -82,29 +83,25 @@ export function VoicesPage() {
       )}
       <section className="card">
         <div className="row">
-          <label>
-            Voix
+          <Field label="Voix">
             <select value={gender} onChange={(e) => setGender(e.target.value as "male" | "female")}>
               <option value="male">masculines</option>
               <option value="female">féminines</option>
             </select>
-          </label>
-          <label className="grow">
-            Mot-clé
+          </Field>
+          <Field className="grow" label="Mot-clé">
             <input value={search} placeholder="ex : narration, documentaire, grave" onChange={(e) => setSearch(e.target.value)} />
-          </label>
-          <label>
-            Nombre
+          </Field>
+          <Field label="Nombre">
             <input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Number(e.target.value))} />
-          </label>
+          </Field>
           <button className="primary" onClick={find}>
             Chercher
           </button>
         </div>
-        <label>
-          Texte des tests (facultatif)
+        <Field label="Texte des tests (facultatif)">
           <input value={text} placeholder="Par défaut : un extrait d'histoire d'environ 200 caractères" onChange={(e) => setText(e.target.value)} />
-        </label>
+        </Field>
       </section>
       {error ? <p className="error">{error}</p> : null}
       {voices?.length === 0 ? <p className="empty">Aucune voix trouvée : essayez sans mot-clé.</p> : null}

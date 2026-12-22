@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, api, json, type AppInfo, type FoldersState, type SettingsForm } from "../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../settingsSchema";
+import { TextArea } from "../components/TextArea";
 
 type Values = Record<string, unknown>;
 
@@ -140,7 +141,7 @@ function TextInput({ id, field, value, onChange }: { id: string; field: Field; v
     onChange(parseInput(field, next));
   };
   if (typeof value === "string" && value.length > 60) {
-    return <textarea id={id} rows={3} value={text} onChange={(e) => change(e.target.value)} />;
+    return <TextArea id={id} value={text} onChange={(e) => change(e.target.value)} />;
   }
   const numeric = field.kind === "number" || field.kind === "integer";
   return <input id={id} value={text} inputMode={numeric ? "decimal" : undefined} onChange={(e) => change(e.target.value)} />;
@@ -152,10 +153,9 @@ function JsonInput({ id, value, onChange }: { id: string; value: unknown; onChan
   const [bad, setBad] = useState(false);
   return (
     <>
-      <textarea
+      <TextArea
         id={id}
-        rows={Math.min(12, text.split("\n").length + 1)}
-        className={bad ? "invalid" : ""}
+        className={bad ? "code invalid" : "code"}
         value={text}
         onChange={(e) => {
           setText(e.target.value);

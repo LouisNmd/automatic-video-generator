@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, json, type StatsConnections } from "../api/client";
+import { TextArea } from "../components/TextArea";
 
 /** Réglages › Statistiques: read-only access to YouTube and Instagram. Credentials go to the keychain, never back. */
 export function StatsSection() {
@@ -49,9 +50,8 @@ export function StatsSection() {
             Collez le contenu du fichier client Google (type « Application de bureau », projet en mode test, vous comme
             seul testeur ; pas à pas dans le README).
           </p>
-          <textarea
+          <TextArea
             aria-label="Fichier client Google"
-            rows={4}
             value={client}
             onChange={(e) => setClient(e.target.value)}
           />

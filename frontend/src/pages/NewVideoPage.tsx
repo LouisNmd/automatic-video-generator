@@ -3,6 +3,8 @@ import { api, json, type JobView } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { EMOTION_LABELS } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
+import { Field } from "../components/Field";
+import { TextArea } from "../components/TextArea";
 
 interface Theme {
   title?: string;
@@ -157,14 +159,12 @@ export function NewVideoPage() {
       <section className="card">
         <h3>Thèmes suggérés</h3>
         <div className="row">
-          <label>
-            Nombre
+          <Field label="Nombre">
             <input type="number" min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
-          </label>
-          <label className="grow">
-            Orientation (facultatif)
+          </Field>
+          <Field className="grow" label="Orientation (facultatif)">
             <input value={seed} placeholder="ex : rois, inventions, Moyen Âge" onChange={(e) => setSeed(e.target.value)} />
-          </label>
+          </Field>
           <button onClick={suggest} disabled={suggesting}>
             {suggesting ? "Recherche…" : "Suggérer"}
           </button>
@@ -195,17 +195,14 @@ export function NewVideoPage() {
       </section>
       <section className="card">
         <h3>Sujet</h3>
-        <label>
-          Choisissez un thème ci-dessus ou écrivez votre sujet
-          <textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={2} />
-        </label>
-        <label>
-          Angle / contexte (facultatif)
-          <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={3} maxLength={1000} />
-        </label>
+        <Field label="Choisissez un thème ci-dessus ou écrivez votre sujet">
+          <TextArea value={topic} onChange={(e) => setTopic(e.target.value)} />
+        </Field>
+        <Field label="Angle / contexte" hint="Facultatif">
+          <TextArea value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={1000} />
+        </Field>
         <div className="row">
-          <label>
-            Durée visée : minimum (s)
+          <Field label="Durée visée : minimum (s)">
             <input
               type="number"
               min={20}
@@ -217,9 +214,8 @@ export function NewVideoPage() {
                 setLow(e.target.value);
               }}
             />
-          </label>
-          <label>
-            maximum (s)
+          </Field>
+          <Field label="maximum (s)">
             <input
               type="number"
               min={20}
@@ -231,7 +227,7 @@ export function NewVideoPage() {
                 setHigh(e.target.value);
               }}
             />
-          </label>
+          </Field>
         </div>
         <p className="small muted">
           Laissez tel quel pour la durée habituelle ({usual[0]}-{usual[1]} s). De 20 à 90 s, 40 s d'écart au plus.

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, json } from "../api/client";
 import type { components } from "../api/schema";
 import { copyText } from "./PublishKit";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 type Report = components["schemas"]["BugReportView"];
 
@@ -78,14 +80,12 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
     <div className="modal-backdrop" onKeyDown={onKey}>
       <div className="modal bug-report" role="dialog" aria-modal="true" aria-label="Signaler un bug" ref={box}>
         <h3>Signaler un bug</h3>
-        <label>
-          Ce que vous avez observé (facultatif)
-          <textarea rows={3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
-        <label>
-          Aperçu du rapport
-          <textarea className="bug-preview" rows={14} readOnly value={report?.text ?? "Préparation…"} />
-        </label>
+        <Field label="Ce que vous avez observé (facultatif)">
+          <TextArea maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+        <Field label="Aperçu du rapport">
+          <TextArea className="code" maxRows={14} readOnly value={report?.text ?? "Préparation…"} />
+        </Field>
         {report ? (
           <p className="small muted">
             {report.size} caractères.{report.omitted.length ? ` Omis : ${report.omitted.join(" ; ")}.` : ""}

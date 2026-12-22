@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api, json, type RunDetail, type ScriptSaved } from "../api/client";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 const MAX = 1000;
 
@@ -58,16 +60,14 @@ export function RewritePanel({
 
   return (
     <section className="rewrite" aria-label="Réécriture du script">
-      <label className="small">
-        Consignes de réécriture
-        <textarea
-          rows={3}
+      <Field label="Consignes de réécriture">
+        <TextArea
           maxLength={MAX}
           value={instructions}
           placeholder="Par exemple : scène 2 moins scolaire, plus de tension au milieu."
           onChange={(e) => onInstructions(e.target.value)}
         />
-      </label>
+      </Field>
       {found ? <p className="small">La relecture a trouvé {found} point{found > 1 ? "s" : ""}.</p> : null}
       {found && written ? (
         <label className="small">

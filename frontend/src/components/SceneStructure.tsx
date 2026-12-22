@@ -2,6 +2,8 @@ import { useState } from "react";
 import { api, json, type RunDetail, type SceneView, type Schemas } from "../api/client";
 import { sceneNumber } from "../format";
 import { useConfirmText } from "./Confirm";
+import { Field } from "./Field";
+import { TextArea } from "./TextArea";
 
 /** What Claude proposed for one scene: kept here until the person saves it. */
 export interface PlanProposal {
@@ -157,14 +159,12 @@ function PlanForm({
   return (
     <div className="editor">
       {proposal ? <p className="small muted">Proposition de Claude : rien n'est enregistré tant que vous n'avez pas cliqué.</p> : null}
-      <label>
-        Image de départ (en anglais)
-        <textarea aria-label={`Image de départ de la scène ${number}`} value={frame} onChange={(e) => setFrame(e.target.value)} rows={2} />
-      </label>
-      <label>
-        Mouvement (en anglais)
-        <textarea aria-label={`Mouvement de la scène ${number}`} value={motion} onChange={(e) => setMotion(e.target.value)} rows={2} />
-      </label>
+      <Field label="Image de départ" hint="En anglais">
+        <TextArea aria-label={`Image de départ de la scène ${number}`} value={frame} onChange={(e) => setFrame(e.target.value)} />
+      </Field>
+      <Field label="Mouvement" hint="En anglais">
+        <TextArea aria-label={`Mouvement de la scène ${number}`} value={motion} onChange={(e) => setMotion(e.target.value)} />
+      </Field>
       <div className="actions">
         <button type="button" className="small" disabled={busy || !scene.text.trim()} onClick={onPlan}>
           Écrire le plan avec Claude
