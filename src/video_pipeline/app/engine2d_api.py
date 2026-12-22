@@ -31,6 +31,7 @@ from ..planning import Plan, plan_layers
 from ..preview_state import PreviewState
 from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
+from ..scene2d_effects import EFFECTS, INTENSITIES, normalize, read_seen
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, RETIRED, plan_recipes, reason
 from ..visuals import load_script
@@ -135,6 +136,20 @@ def _is_child(script: Script, scene: Any) -> bool:
     return first is not None and first.size == "child"
 
 
+class EffectView(BaseModel):
+    """One box of the « Effets » block (#381)."""
+
+    id: str
+    label: str
+    group: str
+    checked: bool = False
+    #: The engine plays it by itself on this drawing (False while nothing is known of the drawing).
+    automatic: bool = False
+    available: bool = True
+    #: Why it cannot be played on this drawing, in French.
+    reason: str | None = None
+
+
 class Engine2DView(BaseModel):
     #: False for a run whose script has no description of the scene (nothing to show: the old screen is kept).
     available: bool
@@ -173,6 +188,13 @@ class Engine2DView(BaseModel):
     preview_stale: bool = False
     #: What the last 2D render of the scene had to say (« rien à animer »), in French (#380).
     render_notes: list[str] = Field(default_factory=list)
+    #: The effects of the scene (#381), their strength in percent and what the screen says about them.
+    effects: list[EffectView] = Field(default_factory=list)
+    effects_manual: bool = False
+    #: False until a preview has looked at the drawing: the automatic boxes are not known yet.
+    effects_known: bool = False
+    intensity: int = 100
+    effects_warning: str | None = None
 
 
 class UseComposed(BaseModel):
@@ -187,6 +209,10 @@ class EngineChoice(BaseModel):
     trigger: str | None = None
     #: ``normal`` or ``null`` = the table's size.
     size: Literal["small", "normal", "large"] | None = None
+    #: The ticked effects (#381): ``null`` = the engine's own, an empty list = none. Unknown ids are ignored.
+    effects: list[str] | None = None
+    #: 25 to 175 percent by steps of 25; ``null`` or 100 = the engine's own.
+    intensity: int | None = None
     confirmed: bool = False
 
 
@@ -322,6 +348,40 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
     )
 
 
+#: Beyond this number of effects the screen warns, without forbidding anything.
+MANY_EFFECTS = 3
+
+
+def _effects(visuals: Path, index: int, choice: SceneChoice) -> dict[str, Any]:
+    """The « Effets » block: read from the choice and from what the last render found, computed by no one here."""
+    seen = read_seen(visuals, index)
+    automatic = set(seen.automatic) if seen else set()
+    ticked = automatic if choice.effects is None else set(choice.effects)
+    views = []
+    for effect in EFFECTS:
+        reason = seen.unavailable.get(effect.id) if seen else None
+        views.append(
+            EffectView(
+                id=effect.id,
+                label=effect.label,
+                group=effect.group,
+                checked=effect.id in ticked,
+                automatic=effect.id in automatic,
+                available=reason is None,
+                reason=reason,
+            )
+        )
+    played = sum(1 for v in views if v.checked and v.available)
+    warning = f"{played} effets : l'image peut devenir confuse et le rendu plus long."
+    return {
+        "effects": views,
+        "effects_manual": choice.effects is not None or choice.intensity is not None,
+        "effects_known": seen is not None,
+        "intensity": choice.intensity or 100,
+        "effects_warning": warning if played > MANY_EFFECTS else None,
+    }
+
+
 def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     """Everything the 2D panel of a scene shows, computed without any network."""
     raw, script = _script(run_dir)
@@ -406,6 +466,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
     )
     previews = PreviewState(settings, run_dir)
     return Engine2DView(
+        **_effects(visuals, index, choice),
         available=True,
         mode=mode,
         mode_automatic=default_mode,
@@ -648,6 +709,8 @@ def register(
             problem = trigger_problem(scene.text, body.trigger)
             if problem:
                 raise HTTPException(422, problem)
+        if "intensity" in fields and body.intensity is not None and body.intensity not in INTENSITIES:
+            raise HTTPException(422, "L'intensité va de 25 à 175 %, par pas de 25.")
         if fields & {"mode", "recipe"} and index in records.active(run_dir):
             raise HTTPException(422, "Cette scène montre une image d'archive : retirez-la d'abord.")
         try:
@@ -666,6 +729,10 @@ def register(
                         )
                         else asked
                     )
+                if "effects" in fields:
+                    choice.effects = None if body.effects is None else normalize(body.effects)
+                if "intensity" in fields:
+                    choice.intensity = None if body.intensity in (None, 100) else body.intensity
                 if "size" in fields:
                     choice.size = None if body.size == "normal" else body.size
                 if "trigger" in fields:

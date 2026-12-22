@@ -822,3 +822,24 @@ def test_the_character_size_is_free_shows_its_share_and_can_be_compared(
     sheet = http.post(f"{_url(run, index)}/size-sheet")
     assert sheet.status_code == 200, sheet.text
     assert (run / sheet.json()["image"]["path"]).is_file()
+
+
+@pytest.mark.slow
+def test_the_effects_are_chosen_for_free_and_taken_back_in_one_call(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, ctx, workdir = app
+    run = _drawn_run(workdir)
+    view = http.get(_url(run, 0)).json()
+    assert view["effects_known"] is False and view["effects_manual"] is False and view["intensity"] == 100
+    assert http.put(_url(run, 0), json={"intensity": 110}).status_code == 422
+    chosen = ["vignette", "unknown", "dust", "beam", "flicker"]
+    done = http.put(_url(run, 0), json={"effects": chosen, "intensity": 150}).json()
+    assert done["job"] is None and done["view"]["effects_manual"] is True
+    ticked = [e["id"] for e in done["view"]["effects"] if e["checked"]]
+    assert ticked == ["dust", "flicker", "vignette", "beam"]
+    assert done["view"]["effects_warning"].startswith("4 effets")
+    assert load_choices(run / "visuals").scenes["0"].intensity == 150
+    back = http.put(_url(run, 0), json={"effects": None, "intensity": None}).json()
+    assert back["view"]["effects_manual"] is False and load_choices(run / "visuals").scenes == {}
+    assert not ctx.jobs.running()

@@ -3060,6 +3060,35 @@ export interface components {
              */
             scene_text: string;
         };
+        /**
+         * EffectView
+         * @description One box of the « Effets » block (#381).
+         */
+        EffectView: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Checked
+             * @default false
+             */
+            checked: boolean;
+            /** Group */
+            group: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason?: string | null;
+        };
         /** Engine2DView */
         Engine2DView: {
             /** Available */
@@ -3074,6 +3103,25 @@ export interface components {
              * @default false
              */
             drawn: boolean;
+            /** Effects */
+            effects?: components["schemas"]["EffectView"][];
+            /**
+             * Effects Known
+             * @default false
+             */
+            effects_known: boolean;
+            /**
+             * Effects Manual
+             * @default false
+             */
+            effects_manual: boolean;
+            /** Effects Warning */
+            effects_warning?: string | null;
+            /**
+             * Intensity
+             * @default 100
+             */
+            intensity: number;
             /** Layers */
             layers?: components["schemas"]["LayerView"][];
             /**
@@ -3160,6 +3208,10 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Effects */
+            effects?: string[] | null;
+            /** Intensity */
+            intensity?: number | null;
             /** Mode */
             mode?: ("2d" | "clip" | "still") | null;
             /** Recipe */

@@ -4,6 +4,7 @@ import { api, json, runFileUrl, type JobView } from "../api/client";
 import type { components } from "../api/schema";
 import { formatUsd } from "../format";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
+import { Effects } from "./Effects";
 import { ImageDrop } from "./Editors";
 import { ImageLoading } from "./Loading";
 
@@ -33,6 +34,7 @@ function complete(raw: RawView): View {
     ...(raw as Required<RawView>),
     options: raw.options ?? [],
     words: raw.words ?? [],
+    effects: raw.effects ?? [],
     to_check: raw.to_check ?? [],
     layers,
   };
@@ -662,6 +664,19 @@ export function Engine2DPanel({
                 : "Choisir ce plan ne coûte rien ; aucun nouveau dessin n'est à faire."}
             </span>
           </p>
+          {view.effects.length ? (
+            <Effects
+              number={number}
+              effects={view.effects}
+              manual={view.effects_manual}
+              known={view.effects_known}
+              intensity={view.intensity}
+              warning={view.effects_warning}
+              disabled={busy}
+              onChange={(body) => void change("Changer les effets", body)}
+              onPreview={view.missing_drawings > 0 ? undefined : () => void launch()}
+            />
+          ) : null}
           <div className="small">
             <span id={`trigger-${index}`}>
               Mot déclencheur (cliquez sur un mot) :

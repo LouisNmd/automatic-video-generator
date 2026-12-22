@@ -1764,6 +1764,56 @@
         "title": "EditView",
         "type": "object"
       },
+      "EffectView": {
+        "description": "One box of the « Effets » block (#381).",
+        "properties": {
+          "automatic": {
+            "default": false,
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "checked": {
+            "default": false,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "group"
+        ],
+        "title": "EffectView",
+        "type": "object"
+      },
       "Engine2DView": {
         "properties": {
           "available": {
@@ -1779,6 +1829,39 @@
             "default": false,
             "title": "Drawn",
             "type": "boolean"
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/EffectView"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "effects_known": {
+            "default": false,
+            "title": "Effects Known",
+            "type": "boolean"
+          },
+          "effects_manual": {
+            "default": false,
+            "title": "Effects Manual",
+            "type": "boolean"
+          },
+          "effects_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effects Warning"
+          },
+          "intensity": {
+            "default": 100,
+            "title": "Intensity",
+            "type": "integer"
           },
           "layers": {
             "items": {
@@ -1975,6 +2058,31 @@
             "default": false,
             "title": "Confirmed",
             "type": "boolean"
+          },
+          "effects": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effects"
+          },
+          "intensity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
           },
           "mode": {
             "anyOf": [
