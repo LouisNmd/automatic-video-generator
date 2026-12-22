@@ -42,18 +42,26 @@ from . import marks as marks_mod
 from .analysis import load_bgr, save_png
 from .checks import Inspection, inspect_layer, matte_of
 from .compose import compose_still
-from .models import CUTOUT_KINDS, MARKED_KINDS, LayerEntry, LayersIndex, Marks, SceneLayers
+from .models import (
+    CUTOUT_KINDS,
+    INDEX,
+    LAYERS_DIR,
+    MARKED_KINDS,
+    LayerEntry,
+    LayersIndex,
+    Marks,
+    SceneLayers,
+    marks_path,
+)
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
 from .specs import LayerError, LayerSpec, scene_specs
 
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_marks"]
 
-LAYERS_DIR = "layers"
 #: Circuit breaker (#216): once this many drawings of one run could not be made at all (the call failed: refusal of
 #: the service, network, missing reference), no new call is started. A drawing refused by our own checks is kept and
 #: does not count (#275). Not a setting: a small, reversible choice.
 MAX_FINAL_FAILURES = 4
-INDEX = "index.json"
 #: Where first tries of drawings went before #275 (one try only now): old files stay there, never deleted.
 REFUSED_DIR = "_refusés"
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
@@ -68,10 +76,6 @@ def _write_atomic(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".new")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
-
-
-def marks_path(layers_dir: Path, entry: LayerEntry) -> Path:
-    return layers_dir / (Path(entry.file).stem + ".marks.json")
 
 
 def load_marks(layers_dir: Path, entry: LayerEntry) -> Marks | None:

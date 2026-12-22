@@ -23,14 +23,14 @@ from ..clips import ClipGenerator
 from ..config import Settings
 from ..effects import trigger_problem
 from ..layers.analysis import save_png
-from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks, marks_path
-from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks
+from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks
+from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks, marks_path
 from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
+from ..preview_state import PreviewState
 from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
-from ..scene_render import preview_stale
 from ..script_models import Script
 from ..staging import RECIPE_LABELS, RETIRED, plan_recipes, reason
 from ..visuals import load_script
@@ -424,7 +424,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         missing_drawings=mine.new_drawings if mine else 0,
         draw_usd=mine.usd_high if mine else 0.0,
         preview_made=(run_dir / "segments" / f"preview_{index:02d}.mp4").is_file(),
-        preview_stale=preview_stale(run_dir, index),
+        preview_stale=PreviewState(settings, run_dir).stale(index),
         still_kept=generator.still_kept(visuals, index) if scene_layers is not None and drawn else None,
     )
 

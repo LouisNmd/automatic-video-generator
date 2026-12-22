@@ -9,6 +9,7 @@ Lengths are relative to the height of the drawing.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -117,3 +118,13 @@ class SceneLayers(BaseModel):
 class LayersIndex(BaseModel):
     layers: dict[str, LayerEntry] = Field(default_factory=dict)
     scenes: dict[str, SceneLayers] = Field(default_factory=dict)
+
+
+#: Where the drawings are, under ``visuals/``, and their index.
+LAYERS_DIR = "layers"
+INDEX = "index.json"
+
+
+def marks_path(layers_dir: Path, entry: LayerEntry) -> Path:
+    """The marks written next to a drawing."""
+    return layers_dir / (Path(entry.file).stem + ".marks.json")

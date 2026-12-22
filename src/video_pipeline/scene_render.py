@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -36,7 +37,6 @@ from .clips import ClipGenerator, clip_file
 from .config import Settings
 from .effects import AssemblyOptions, Effects, build_effects
 from .motion_writer import write_json_atomic
-from .scene2d_choices import CHOICES
 from .timeline import Timeline
 from .tools import ffmpeg
 from .transitions import write_slide
@@ -150,13 +150,15 @@ def load_inputs(settings: Settings, run_dir: Path) -> RenderInputs:
     )
 
 
-def _chain(assembler: Assembler, inputs: RenderInputs, index: int) -> tuple[str, float | None]:
+def _chain(
+    assembler: Assembler, inputs: RenderInputs, index: int, probe: Callable[[Path], float] | None = None
+) -> tuple[str, float | None]:
     """The video filter chain of scene ``index`` (the very one of the final pass) and its clip length, if any."""
     duration = inputs.frames[index] / inputs.fps
     fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
     clip = inputs.clips[index]
     if clip is not None:
-        clip_duration = probe_duration(clip)
+        clip_duration = (probe or probe_duration)(clip)
         return assembler._clip_filter(duration, clip_duration, index, fx), clip_duration
     return assembler._scene_filter(index, duration, fx), None
 
@@ -446,40 +448,6 @@ def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str 
     )
 
 
-def preview_stale(run_dir: Path, index: int) -> bool:
-    """Whether the preview of a scene is older than something it shows or plays (#288). By file dates only.
-
-    No preview, nothing stale. ``segments/index.json`` is not looked at: the render writes it.
-    """
-    # Imported here: the layers need NumPy and OpenCV, which a command without the 2D engine never loads.
-    from .layers.generator import INDEX as LAYERS_INDEX
-    from .layers.generator import LAYERS_DIR, LayerGenerator
-
-    preview = run_dir / SEGMENTS_DIR / f"preview_{index:02d}.mp4"
-    if not preview.is_file():
-        return False
-    visuals = run_dir / rs.VISUALS_DIR
-    sources = [
-        scene_image(visuals, index),
-        clip_file(run_dir / rs.CLIPS_DIR, index),
-        run_dir / rs.VOICE,
-        run_dir / rs.TIMELINE,
-        run_dir / rs.ASSEMBLY,
-        run_dir / rs.AMBIENCE,
-        visuals / LAYERS_DIR / CHOICES,
-    ]
-    layers = LayerGenerator.load_index(visuals)
-    mine = layers.scenes.get(str(index))
-    if mine is not None:
-        sources.append(visuals / LAYERS_DIR / LAYERS_INDEX)
-        sources += [visuals / LAYERS_DIR / layers.layers[i].file for i in mine.layers if i in layers.layers]
-    if index and index in (AssemblyOptions.load(run_dir).transition_scenes or []):
-        # The slide shows the end of the scene before.
-        sources += [scene_image(visuals, index - 1), clip_file(run_dir / rs.CLIPS_DIR, index - 1)]
-    made = preview.stat().st_mtime_ns
-    return any(path is not None and path.is_file() and path.stat().st_mtime_ns > made for path in sources)
-
-
 def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     """The segment of scene ``index`` with its slice of the voice: ``segments/preview_NN.mp4``.
 
@@ -545,5 +513,8 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
         logger.error(f"FFmpeg (aperçu {index}) : {result.stderr[-2000:]}")
         raise RuntimeError(f"L'aperçu de la scène {index + 1} a échoué : voir le journal.")
     new.replace(target)
+    from .preview_state import PreviewState  # lazy: it reads this module
+
+    PreviewState(settings, run_dir).record(index)
     events.scene("preview", index, "done", detail=f"{length:.1f} s")
     return target
