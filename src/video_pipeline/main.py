@@ -68,8 +68,9 @@ def build_parser() -> argparse.ArgumentParser:
     reg.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     reg.add_argument(
         "step",
-        choices=(*REGENERABLE, "motion", "plan"),
-        help="Étape à refaire (motion : écrit le mouvement des scènes ; plan : propose le plan d'une scène)",
+        choices=(*REGENERABLE, "motion", "plan", "image-text"),
+        help="Étape à refaire (motion : écrit le mouvement des scènes ; plan : propose le plan d'une scène ; "
+        "image-text : propose de nouveaux textes pour l'image d'une scène, ou les traduit)",
     )
     reg.add_argument("--model", default=None, help=MODEL_HELP)
     reg.add_argument("--duration", default=None, type=_duration, help=DURATION_HELP + " Étape script seulement.")
@@ -87,7 +88,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="motion : réécrire aussi le mouvement déjà présent (y compris celui que vous avez écrit)",
     )
     reg.add_argument(
-        "--hint", default=None, help=f"motion : consigne libre pour Claude ({MAX_HINT_CHARS} caractères au plus)"
+        "--hint",
+        default=None,
+        help=f"motion, image-text : consigne pour Claude (motion : {MAX_HINT_CHARS} caractères au plus)",
+    )
+    reg.add_argument(
+        "--french",
+        action="append",
+        metavar="CHAMP=TEXTE",
+        help="image-text : texte français à traduire en proposition (champs : frame, image_prompt, decor, object)",
     )
     reg.add_argument(
         "--propose",
@@ -407,6 +416,15 @@ def run_command(
                 hint=args.hint,
                 propose=args.propose,
             )
+        if args.step == "image-text":
+            if not args.scenes or len(args.scenes) != 1:
+                raise ValueError("image-text : donnez une seule scène avec --scene")
+            french = dict(item.split("=", 1) for item in args.french or [] if "=" in item)
+            if len(french) != len(args.french or []):
+                raise ValueError("--french attend CHAMP=TEXTE")
+            return pipeline.image_text(args.run_dir, args.scenes[0], hint=args.hint, french=french or None)
+        if args.french:
+            raise ValueError("--french ne s'applique qu'à l'étape image-text")
         if args.step == "plan":
             if not args.scenes or len(args.scenes) != 1:
                 raise ValueError("plan : donnez une seule scène avec --scene")

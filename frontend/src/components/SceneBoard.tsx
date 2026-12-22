@@ -23,6 +23,7 @@ import { ImageVersions } from "./ImageVersions";
 import { ImageLoading } from "./Loading";
 import { PreviewPlayer } from "./PreviewPlayer";
 import { ImagePlan, MotionPlan } from "./ScenePlan";
+import { typed as drafts, useDraft } from "./drafts";
 import { Engine2DPanel } from "./Engine2DPanel";
 import { TextArea } from "./TextArea";
 
@@ -720,7 +721,6 @@ interface PanelProps {
 /** Typed but not yet saved values, kept outside the component so that leaving the stage does not lose them. */
 /** The value of the text draft while the text is not being edited. */
 const NOT_EDITING = "\u0000";
-const drafts = new Map<string, { value: string; base: string }>();
 
 /**
  * The typed and not yet saved drafts of the scenes of a run (spoken text, animation): they survive the panel, so the
@@ -739,19 +739,6 @@ export function sceneDrafts(run: string, scenes: SceneView[]) {
       return [{ patch: { index: scene.index, ...patch(entry.value) }, discard: () => void drafts.delete(id) }];
     });
   });
-}
-
-/** A text draft: the value typed, else ``initial``; a draft written over an older server value is ignored. */
-function useDraft(key: string, initial: string): [string, (value: string) => void] {
-  const [, refresh] = useState(0);
-  const entry = drafts.get(key);
-  const value = entry && entry.base === initial ? entry.value : initial;
-  const set = (next: string) => {
-    if (next === initial) drafts.delete(key);
-    else drafts.set(key, { value: next, base: initial });
-    refresh((n) => n + 1);
-  };
-  return [value, set];
 }
 
 function ScenePanel({
@@ -1210,7 +1197,21 @@ function ScenePanel({
             "image",
             "Image",
             <>
-            <ImagePlan base={base} scene={scene} busy={busy} version={version} cast={cast} onSave={patchScript} />
+            <ImagePlan
+              base={base}
+              scene={scene}
+              busy={busy}
+              version={version}
+              cast={cast}
+              onSave={patchScript}
+              draftKey={draftKey}
+              onSaved={reload}
+              onAsk={(title, body) =>
+                void task(title, (confirmed) =>
+                  api<JobView>(`${base}/scenes/${i}/image-text`, json("POST", { ...body, confirmed })),
+                )
+              }
+            />
             <ImageDrop
               url={`${base}/images/scene/${i}`}
               disabled={busy}

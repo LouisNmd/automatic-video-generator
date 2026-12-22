@@ -13,9 +13,11 @@ from fastapi.testclient import TestClient
 from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
 
+from video_pipeline import image_texts
 from video_pipeline import run_state as rs
 from video_pipeline.app import jobs, keys, store, updates
 from video_pipeline.app.server import TOKEN_HEADER, AppContext, create_app
+from video_pipeline.image_texts import Proposal, ProposedText
 from video_pipeline.visuals import load_script
 from video_pipeline.visuals.prompts import common_prompt, keyframe_prompt
 
@@ -347,9 +349,60 @@ def test_the_prompt_of_a_scene_is_the_one_the_engine_sends(client: tuple[TestCli
 
     script = load_script(json.loads(example.read_text(encoding="utf-8")))
     style = rs.settings_of_run(run, store.load_settings_for_app()).visuals.style
-    assert answer["prompt"] == keyframe_prompt(style, script, script.scenes[0])
+    # The example scenes are described for the 2D engine: what is shown is the drawing of their plan (#391).
+    plan = image_texts.drawing(rs.settings_of_run(run, store.load_settings_for_app()), run / "visuals", script, 0)
+    assert answer["prompt"] == plan.prompt and [f["id"] for f in answer["fields"]] == [f.id for f in plan.fields]
+    assert keyframe_prompt(style, script, script.scenes[0]).split(".")[0] in answer["prompt"]
     assert answer["common"] == common_prompt(style, script)
     assert http.get(f"/api/runs/{run.name}/scenes/99/prompt").status_code == 422
+
+
+def test_new_texts_of_an_image_are_only_written_once_accepted(
+    client: tuple[TestClient, AppContext, Path],
+) -> None:
+    http, _, tmp_path = client
+    workdir = tmp_path / "work"
+    run = make_run(workdir / "output", "20261201_100000_roi")
+    example = Path(__file__).parent.parent / "examples" / "script_example.json"
+    (run / rs.SCRIPT).write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    assert http.put("/api/app/workdir", json={"path": str(workdir)}).status_code == 200
+    url = f"/api/runs/{run.name}/scenes/0"
+
+    for body in (
+        {"action": "rewrite", "instructions": "plus sombre"},
+        {"action": "to_french"},
+        {"action": "from_french", "french": {"decor": "une cave"}},
+    ):
+        asked = http.post(f"{url}/image-text", json=body)
+        assert asked.status_code == 409 and asked.json()["plan"]["usd_high"] > 0, body
+    for body in ({"action": "rewrite", "instructions": " "}, {"action": "from_french", "french": {"title": "x"}}):
+        assert http.post(f"{url}/image-text", json=body).status_code == 422, body
+
+    shown = http.get(f"{url}/prompt").json()
+    decor = next(f for f in shown["fields"] if f["id"] == "decor")
+    before = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    change = ProposedText(id="decor", label="Décor", before=decor["text"], after="a cellar", after_fr="une cave")
+    image_texts.save_proposal(run, 0, Proposal(fingerprint="stale", fields=[change]))
+    assert http.get(f"{url}/prompt").json()["proposal_outdated"] is True
+    assert http.post(f"{url}/image-text/accept").status_code == 409
+
+    plan = image_texts.drawing(
+        rs.settings_of_run(run, store.load_settings_for_app()), run / "visuals", load_script(before), 0
+    )
+    image_texts.save_proposal(run, 0, Proposal(fingerprint=plan.fingerprint, fields=[change]))
+    assert json.loads((run / rs.SCRIPT).read_text(encoding="utf-8")) == before, "nothing is applied by itself"
+    assert http.post(f"{url}/image-text/accept").status_code == 200
+
+    after = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    assert after["scenes"][0]["staging"]["decor"] == "a cellar" and after["scenes"][1:] == before["scenes"][1:]
+    shown = http.get(f"{url}/prompt").json()
+    assert "a cellar" in shown["prompt"] and shown["proposal"] is None
+    assert next(f for f in shown["fields"] if f["id"] == "decor")["french"] == "une cave"
+    assert not (run / "visuals" / "layers").exists(), "nothing is drawn"
+
+    image_texts.save_proposal(run, 0, Proposal(fingerprint="x", fields=[change]))
+    assert http.delete(f"{url}/image-text").status_code == 204
+    assert http.get(f"{url}/prompt").json()["proposal"] is None
 
 
 def test_a_shot_edited_from_the_scenes_changes_only_that_shot(client: tuple[TestClient, AppContext, Path]) -> None:

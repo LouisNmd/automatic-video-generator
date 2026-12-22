@@ -52,6 +52,9 @@ class ScenePatch(BaseModel):
     claims: list[str] | None = None
     #: Key word of the scene (a word or a group of 3 at most, as written in the text); ``""`` removes it.
     emphasis: str | None = None
+    #: Place and object of the 2D plan (``staging``), in English: texts only, the closed lists are not edited here.
+    decor: str | None = None
+    object: str | None = None
 
 
 #: At most this many claims per scene, each at most this long (characters).
@@ -172,6 +175,14 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             scene["image_prompt"] = change.image_prompt.strip() or None
         if change.motion_prompt is not None:
             scene["motion_prompt"] = change.motion_prompt.strip() or None
+        for name, value, label in (("decor", change.decor, "Le décor"), ("object", change.object, "L'objet")):
+            if value is None:
+                continue
+            if not isinstance(scene.get("staging"), dict):
+                raise ValueError(f"Scène {change.index + 1} : pas de mise en scène pour le moteur 2D.")
+            if not value.strip():
+                raise ValueError(f"{label} ne peut pas être vide.")
+            scene["staging"][name] = value.strip()
     cast = {member.get("id"): member for member in script.get("cast") or [] if isinstance(member, dict)}
     for member_change in patch.cast:
         if member_change.id not in cast:

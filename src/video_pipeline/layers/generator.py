@@ -26,15 +26,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from loguru import logger
 
 from .. import costs, events
 from ..config import Settings, resource_path
-from ..scene2d_choices import load_choices
 from ..script_models import Script
-from ..staging import RECIPE_LABELS, Recipe, plan_recipes
+from ..staging import Recipe
 from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label, sha256
@@ -54,7 +53,7 @@ from .models import (
     marks_path,
 )
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
-from .specs import LayerError, LayerSpec, scene_specs
+from .specs import LayerError, LayerSpec, planned_recipes, scene_specs
 
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_marks"]
 
@@ -207,18 +206,7 @@ class LayerGenerator:
 
         ``override`` lets the app ask « what would this plan need? » before storing the choice.
         """
-        chosen = plan_recipes([scene.staging for scene in script.scenes])
-        asked: dict[int, str] = {}
-        if visuals_dir is not None:
-            for key, choice in load_choices(visuals_dir).scenes.items():
-                if choice.recipe:
-                    asked[int(key)] = choice.recipe
-        asked.update(override or {})
-        for i, recipe in asked.items():
-            # A plan that no longer exists is ignored: the scene follows the table again.
-            if 0 <= i < len(chosen) and script.scenes[i].staging is not None and recipe in RECIPE_LABELS:
-                chosen[i] = cast(Recipe, recipe)
-        return chosen
+        return planned_recipes(script, visuals_dir, override)
 
     def specs(
         self,

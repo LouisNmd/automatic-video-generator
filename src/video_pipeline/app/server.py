@@ -44,11 +44,12 @@ from fastapi.responses import (
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import __version__, scene_structure, silent_voice, task_log, user_folders
+from .. import __version__, image_texts, scene_structure, silent_voice, task_log, user_folders
 from .. import costs as costing
 from ..bug_report import build_report
 from ..config import Settings, check_duration, resource_path
 from ..effects import AssemblyOptions, limit_flashes, scene_starts
+from ..image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import (
     MINE,
@@ -69,9 +70,8 @@ from ..redact import redact
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
-from ..scene2d_choices import choice_of, resolved_mode
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
-from ..script_models import Shot, Staging
+from ..script_models import Script, Shot, Staging
 from ..script_review import ReviewRecord, texts_hash
 from ..script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
 from ..timeline import Timeline
@@ -92,7 +92,7 @@ from ..validation import (
 )
 from ..visuals import history as image_history
 from ..visuals import load_script
-from ..visuals.prompts import common_prompt, keyframe_prompt
+from ..visuals.prompts import common_prompt
 from . import (
     ambience_api,
     archive_api,
@@ -321,6 +321,16 @@ class RewriteAccept(BaseModel):
 class RedrawCharacter(BaseModel):
     """Redraw a character's reference image (paid: ``confirmed`` after the plan)."""
 
+    confirmed: bool = False
+
+
+class ImageTextRequest(BaseModel):
+    """Texts of one scene's drawing (#391). Paid, so confirmed."""
+
+    action: Literal["rewrite", "to_french", "from_french"]
+    instructions: str | None = None
+    #: French texts edited by the person, by field identifier.
+    french: dict[str, str] = Field(default_factory=dict)
     confirmed: bool = False
 
 
@@ -621,10 +631,27 @@ class FactcheckFixed(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class ImageTextView(image_texts.ImageText):
+    #: Its French translation, when one was asked for and the English has not changed since.
+    french: str | None = None
+
+
 class ScenePrompt(BaseModel):
+    #: The texts of this scene that are sent for its plan and may be changed here (#391), in the order sent.
+    fields: list[ImageTextView] = Field(default_factory=list)
+    plan_label: str = ""
+    #: Whether the characters, the camera framing and the light of the shot are part of what is sent.
+    sends_characters: bool = True
+    sends_camera: bool = True
+    sends_light: bool = True
+    #: The drawing of this 2D scene was dropped by hand: it stays.
+    dropped: bool = False
+    proposal: image_texts.Proposal | None = None
+    #: The proposal was made for texts that have changed since.
+    proposal_outdated: bool = False
     #: Style, palette, era and place: shared by every image of the video.
     common: str
-    #: The whole text sent to Gemini for the key frame of the scene.
+    #: The whole text sent to Gemini to draw the scene, for its plan.
     prompt: str
     note: str | None = None
 
@@ -1438,10 +1465,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             check.voice = silent_voice.voice_impact(run_dir, settings, before, raw)
         return check
 
-    @app.get("/api/runs/{run}/scenes/{index}/prompt", response_model=ScenePrompt)
-    def scene_prompt(run: str, index: int) -> ScenePrompt:
-        """The key frame prompt of a scene as it would be sent now (#293). Free: nothing is called."""
-        run_dir = _run(run)
+    def _drawing(run_dir: Path, index: int) -> tuple[Settings, Script, image_texts.Drawing]:
         settings = rs_settings(run_dir, _settings())
         try:
             script = load_script(editing.read_script(run_dir))
@@ -1449,12 +1473,93 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, str(e)) from e
         if not 0 <= index < len(script.scenes):
             raise HTTPException(422, f"Scène {index + 1} inconnue")
-        scene = script.scenes[index]
-        note = None
-        if resolved_mode(scene, choice_of(run_dir / VISUALS_DIR, index)) == "2d":
-            note = "Cette scène est dessinée par le moteur 2D : ce prompt n'est pas envoyé, ses calques ont les leurs."
-        style = settings.visuals.style
-        return ScenePrompt(common=common_prompt(style, script), prompt=keyframe_prompt(style, script, scene), note=note)
+        return settings, script, image_texts.drawing(settings, run_dir / VISUALS_DIR, script, index)
+
+    @app.get("/api/runs/{run}/scenes/{index}/prompt", response_model=ScenePrompt)
+    def scene_prompt(run: str, index: int) -> ScenePrompt:
+        """What drawing the scene would send now (#293, #391). Free: nothing is called."""
+        run_dir = _run(run)
+        settings, script, plan = _drawing(run_dir, index)
+        proposal = image_texts.proposal_of(run_dir, index)
+        return ScenePrompt(
+            common=common_prompt(settings.visuals.style, script),
+            prompt=plan.prompt,
+            note=plan.problem,
+            plan_label=plan.plan_label,
+            fields=[
+                ImageTextView(**field.model_dump(), french=image_texts.french_of(run_dir, field.text))
+                for field in plan.fields
+            ],
+            sends_characters=plan.characters,
+            sends_camera=plan.camera,
+            sends_light=plan.light,
+            dropped=image_texts.dropped(run_dir / VISUALS_DIR, script, index, plan.recipe),
+            proposal=proposal,
+            proposal_outdated=proposal is not None and proposal.fingerprint != plan.fingerprint,
+        )
+
+    @app.post("/api/runs/{run}/scenes/{index}/image-text", response_model=JobView)
+    def ask_image_text(run: str, index: int, body: ImageTextRequest) -> Response | JobView:
+        """Rewrite, translate to French or from French (#391). Paid, so confirmed; nothing is applied."""
+        run_dir = _run(run)
+        _busy(run, run_dir)
+        settings, _script, plan = _drawing(run_dir, index)
+        number = index + 1
+        args = ["regenerate", str(run_dir), "image-text", "--scene", str(index)]
+        instructions = " ".join(body.instructions.split()) if body.instructions is not None else None
+        if body.action == "rewrite":
+            if not instructions:
+                raise HTTPException(422, "Écrivez une consigne de réécriture.")
+            if len(instructions) > MAX_IMAGE_INSTRUCTIONS:
+                raise HTTPException(422, f"La consigne fait plus de {MAX_IMAGE_INSTRUCTIONS} caractères.")
+            label, estimate = "Réécrire la description", costing.estimate_image_rewrite(settings)
+            args.append(f"--hint={instructions}")
+        else:
+            estimate = costing.estimate_image_translation(settings)
+            label = "Voir en français" if body.action == "to_french" else "Traduire en anglais"
+            if body.action == "from_french":
+                known = {field.id for field in plan.fields}
+                french = {name: text.strip() for name, text in body.french.items()}
+                if not french or set(french) - known or not all(french.values()):
+                    raise HTTPException(422, "Modifiez un des textes français affichés, sans le vider.")
+                args += [f"--french={name}={text}" for name, text in french.items()]
+        charge = Plan(action="image-text")
+        charge.add("image-text", f"{label} (scène {number}, Claude)", estimate, count=1)
+        if not body.confirmed:
+            return _needs_confirmation(charge)
+        return _start(args, f"{label} (scène {number})", run, run_dir)
+
+    @app.post("/api/runs/{run}/scenes/{index}/image-text/accept", response_model=ScriptSaved)
+    def accept_image_text(run: str, index: int) -> ScriptSaved:
+        """Write the proposed texts in the script. Free: nothing is drawn again."""
+        run_dir = _editable(run)
+        settings, _script, plan = _drawing(run_dir, index)
+        proposal = image_texts.proposal_of(run_dir, index)
+        if proposal is None:
+            raise HTTPException(422, "Aucune proposition pour cette scène.")
+        if proposal.fingerprint != plan.fingerprint:
+            raise HTTPException(
+                409, "Les textes ont changé depuis cette proposition : redemandez-la. Rien n'est enregistré."
+            )
+        change: dict[str, Any] = {"index": index}
+        for proposed in proposal.fields:
+            if proposed.id == "frame":
+                change["shot"] = {"frame": proposed.after}
+            else:
+                change[proposed.id] = proposed.after
+        try:
+            before = editing.read_script(run_dir)
+            raw = editing.apply_patch(before, editing.ScriptPatch(scenes=[editing.ScenePatch(**change)]))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        saved = _save_edited(run_dir, settings, before, raw)
+        image_texts.keep_french(run_dir, {new.after: new.after_fr for new in proposal.fields})
+        image_texts.save_proposal(run_dir, index, None)
+        return saved
+
+    @app.delete("/api/runs/{run}/scenes/{index}/image-text", status_code=204)
+    def reject_image_text(run: str, index: int) -> None:
+        image_texts.save_proposal(_editable(run), index, None)
 
     @app.put("/api/runs/{run}/script", response_model=ScriptSaved)
     def save_script(run: str, patch: editing.ScriptPatch) -> ScriptSaved:

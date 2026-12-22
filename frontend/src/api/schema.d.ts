@@ -1372,6 +1372,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/image-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Image Text
+         * @description Rewrite, translate to French or from French (#391). Paid, so confirmed; nothing is applied.
+         */
+        post: operations["ask_image_text_api_runs__run__scenes__index__image_text_post"];
+        /** Reject Image Text */
+        delete: operations["reject_image_text_api_runs__run__scenes__index__image_text_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/image-text/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Image Text
+         * @description Write the proposed texts in the script. Free: nothing is drawn again.
+         */
+        post: operations["accept_image_text_api_runs__run__scenes__index__image_text_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/motion": {
         parameters: {
             query?: never;
@@ -1420,7 +1461,7 @@ export interface paths {
         };
         /**
          * Scene Prompt
-         * @description The key frame prompt of a scene as it would be sent now (#293). Free: nothing is called.
+         * @description What drawing the scene would send now (#293, #391). Free: nothing is called.
          */
         get: operations["scene_prompt_api_runs__run__scenes__index__prompt_get"];
         put?: never;
@@ -3581,6 +3622,42 @@ export interface components {
             redrawn_scenes?: number[];
         };
         /**
+         * ImageTextRequest
+         * @description Texts of one scene's drawing (#391). Paid, so confirmed.
+         */
+        ImageTextRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "rewrite" | "to_french" | "from_french";
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** French */
+            french?: {
+                [key: string]: string;
+            };
+            /** Instructions */
+            instructions?: string | null;
+        };
+        /** ImageTextView */
+        ImageTextView: {
+            /** French */
+            french?: string | null;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "frame" | "image_prompt" | "decor" | "object";
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * ImageVersion
          * @description An image set aside when it was replaced (#238); going back to it is free.
          */
@@ -4272,6 +4349,42 @@ export interface components {
              * @default false
              */
             outdated: boolean;
+        };
+        /** Proposal */
+        Proposal: {
+            /** Fields */
+            fields: components["schemas"]["ProposedText"][];
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
+        /** ProposedText */
+        ProposedText: {
+            /** After */
+            after: string;
+            /**
+             * After Fr
+             * @default
+             */
+            after_fr: string;
+            /** Before */
+            before: string;
+            /**
+             * Before Fr
+             * @default
+             */
+            before_fr: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "frame" | "image_prompt" | "decor" | "object";
+            /** Label */
+            label: string;
         };
         /** PublicationSummary */
         PublicationSummary: {
@@ -5003,6 +5116,8 @@ export interface components {
         ScenePatch: {
             /** Claims */
             claims?: string[] | null;
+            /** Decor */
+            decor?: string | null;
             /** Emphasis */
             emphasis?: string | null;
             /** Image Prompt */
@@ -5011,6 +5126,8 @@ export interface components {
             index: number;
             /** Motion Prompt */
             motion_prompt?: string | null;
+            /** Object */
+            object?: string | null;
             shot?: components["schemas"]["ShotPatch"] | null;
             /** Text */
             text?: string | null;
@@ -5024,10 +5141,43 @@ export interface components {
         ScenePrompt: {
             /** Common */
             common: string;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+            /** Fields */
+            fields?: components["schemas"]["ImageTextView"][];
             /** Note */
             note?: string | null;
+            /**
+             * Plan Label
+             * @default
+             */
+            plan_label: string;
             /** Prompt */
             prompt: string;
+            proposal?: components["schemas"]["Proposal"] | null;
+            /**
+             * Proposal Outdated
+             * @default false
+             */
+            proposal_outdated: boolean;
+            /**
+             * Sends Camera
+             * @default true
+             */
+            sends_camera: boolean;
+            /**
+             * Sends Characters
+             * @default true
+             */
+            sends_characters: boolean;
+            /**
+             * Sends Light
+             * @default true
+             */
+            sends_light: boolean;
         };
         /** SceneRewrite */
         SceneRewrite: {
@@ -8440,6 +8590,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FactcheckFixed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_image_text_api_runs__run__scenes__index__image_text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageTextRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_image_text_api_runs__run__scenes__index__image_text_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_image_text_api_runs__run__scenes__index__image_text_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSaved"];
                 };
             };
             /** @description Validation Error */
