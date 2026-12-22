@@ -28,7 +28,7 @@ def test_one_event_per_word_with_two_lines():
 
 def test_only_the_wide_group_gets_a_smaller_font():
     config = Settings().captions
-    config.lines = 2
+    config.lines, config.font = 2, "Montserrat"  # Titan One is narrower: these words fit
     text = build_ass(_words("mm ww. mmmmmmm mmmmmmm"), config, (1080, 1920))
     styles = [line.split(",")[3] for line in text.splitlines() if line.startswith("Dialogue")]
     assert styles[:2] == ["Default", "Default"] and styles[2].startswith("Size")

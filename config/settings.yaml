@@ -112,9 +112,9 @@ clips:
   hook_min_motion: 0.1
 
 captions:
-  font: "Montserrat"
+  font: "Titan One"              # ou "Montserrat" ; nom de famille lu dans le fichier
   font_size: 90
-  fonts_dir: "assets/fonts"     # déposez-y Montserrat-ExtraBold.ttf (voir README)
+  fonts_dir: "assets/fonts"     # polices fournies : Titan One et Montserrat (voir README)
   highlight_color: "&H00FFFF&"  # format ASS &HBBGGRR& : jaune
   highlight_scale: 115          # taille du mot prononcé (%)
   outline: 6

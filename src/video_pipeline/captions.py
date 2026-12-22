@@ -18,7 +18,7 @@ from typing import Any
 
 from loguru import logger
 
-from .caption_widths import text_width
+from .caption_widths import ass_bold, ass_size, text_width
 from .config import CaptionsConfig, Settings
 from .effects import key_words
 from .numbers_fr import merge_numbers
@@ -358,7 +358,8 @@ def _group_font(group: list[WordTiming], config: CaptionsConfig, size: tuple[int
     for start, line in enumerate(split_lines(group, config.words_per_group)):
         first = start * config.words_per_group
         base = [
-            text_width(_clean(w.text), config.font_size) * (config.emphasis_scale / 100 if first + j in keys else 1)
+            text_width(_clean(w.text), config.font_size, config.font)
+            * (config.emphasis_scale / 100 if first + j in keys else 1)
             for j, w in enumerate(line)
         ]
         # The spoken word grows: the widest case is the longest plain word of the line being highlighted.
@@ -366,7 +367,7 @@ def _group_font(group: list[WordTiming], config: CaptionsConfig, size: tuple[int
             (base[j] * (config.highlight_scale / 100 - 1) for j in range(len(line)) if first + j not in keys),
             default=0.0,
         )
-        widest = max(widest, sum(base) + growth + text_width(" ", config.font_size) * (len(line) - 1))
+        widest = max(widest, sum(base) + growth + text_width(" ", config.font_size, config.font) * (len(line) - 1))
     available = size[0] - SIDE_MARGINS
     return config.font_size if widest <= available else int(config.font_size * available / widest)
 
@@ -472,8 +473,9 @@ def _header(
 
     def style(name: str, font_size: int) -> str:
         return (
-            f"Style: {name},{config.font},{font_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
-            f"-1,0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
+            f"Style: {name},{config.font},{ass_size(config.font, font_size)},"
+            "&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
+            f"{ass_bold(config.font)},0,0,0,100,100,0,0,1,{config.outline},2,2,60,60,{config.margin_v},1\n"
         )
 
     reduced = "".join(style(f"Size{n}", n) for n in sizes or [])

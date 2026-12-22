@@ -1,7 +1,7 @@
-"""Advance widths of Montserrat ExtraBold (per 1000 units of the em), to fit two lines of captions (#315).
+"""Metrics of the shipped caption fonts (per 1000 units of the em).
 
-Read once from ``assets/fonts``: no image library is needed at run time. Another caption font only makes the fit
-approximate.
+Read once from ``assets/fonts``: no image library is needed at run time. A font dropped by hand is measured as
+Montserrat, which only makes the fit of two lines approximate.
 """
 
 from __future__ import annotations
@@ -61,7 +61,79 @@ _UNKNOWN = 900
 _EM_PER_SIZE = 1000 / 1219
 
 
-def text_width(text: str, font_size: float) -> float:
+_TITAN = {
+    " ": 225,
+    "'": 261,
+    "’": 274,
+    ":.,": 293,
+    "!": 332,
+    "I": 359,
+    "J": 410,
+    "()": 450,
+    "1": 453,
+    '"': 522,
+    "7": 539,
+    "L": 544,
+    "-": 553,
+    "F": 586,
+    "?": 599,
+    "3": 609,
+    "E": 610,
+    "5": 611,
+    "2": 614,
+    "4": 618,
+    "€": 625,
+    "Z": 627,
+    "T": 651,
+    "S": 654,
+    "C": 656,
+    "8": 659,
+    "69": 662,
+    "$": 664,
+    "G": 674,
+    "»": 694,
+    "Y": 698,
+    "B": 705,
+    "P": 707,
+    "K": 709,
+    "«R": 716,
+    "X": 721,
+    "0U": 726,
+    "VH": 727,
+    "D": 731,
+    "N": 734,
+    "A": 738,
+    "Q": 746,
+    "O": 756,
+    "M": 880,
+    "…": 948,
+    "%": 975,
+    "Æ": 1004,
+    "W": 1016,
+    "Œ": 1024,
+}
+_TITAN_WIDTHS = {char: width for chars, width in _TITAN.items() for char in chars}
+
+#: libass sizes a font by the height of its Windows metrics. These give Titan One the same size of letters as
+#: Montserrat ExtraBold (1145 units against 1562), so that ``captions.font_size`` keeps its meaning.
+_SIZE_SCALE = {"Titan One": 1145 / 1562}
+#: Fonts with a single weight: ASS ``Bold`` would thicken and blur them.
+_NO_BOLD = {"Titan One"}
+
+
+def ass_size(font: str, font_size: int) -> int:
+    """The size written in the ASS style for ``font_size`` of the settings."""
+    return round(font_size * _SIZE_SCALE.get(font, 1.0))
+
+
+def ass_bold(font: str) -> int:
+    return 0 if font in _NO_BOLD else -1
+
+
+def text_width(text: str, font_size: float, font: str = "Montserrat") -> float:
     """Width in pixels of ``text`` in capitals at ``font_size`` (accents do not change a width)."""
     base = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    if font == "Titan One":
+        # The measured height: ``ass_size`` × 1000 / 1145 = ``font_size`` × 1000 / 1562.
+        return sum(_TITAN_WIDTHS.get(c, _UNKNOWN) for c in base) * font_size / 1562
     return sum(_WIDTHS.get(c, _UNKNOWN) for c in base) * font_size * _EM_PER_SIZE / 1000

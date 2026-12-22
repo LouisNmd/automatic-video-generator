@@ -61,6 +61,8 @@ class AppConfig(BaseModel):
 
     #: Working folder chosen by the user (None until the first launch is done).
     workdir: str | None = None
+    #: The stored caption font followed the default change to Titan One (#322), once.
+    caption_font_migrated: bool = False
     #: Balances typed from the consoles, by service (``claude``, ``gemini``).
     balances: dict[str, EnteredBalance] = Field(default_factory=dict)
 
@@ -86,6 +88,26 @@ def settings_path() -> Path:
 def load_settings_for_app() -> Settings:
     """The engine settings as the worker will see them (defaults when nothing is stored yet)."""
     return load_app_settings(settings_path())
+
+
+def migrate_settings() -> None:
+    """Follow Louis's choice of caption font (#322): ``settings.json`` holds every value, the old default too.
+
+    Done once, so that choosing Montserrat again afterwards is kept.
+    """
+    config = load_config()
+    if config.caption_font_migrated:
+        return
+    try:
+        data = stored_settings_data()
+    except (OSError, ValueError):
+        return  # unreadable settings are reported by their readers; tried again at the next start
+    captions = data.get("captions")
+    if isinstance(captions, dict) and captions.get("font") == "Montserrat":
+        captions["font"] = "Titan One"
+        write_json_atomic(settings_path(), data)
+    config.caption_font_migrated = True
+    save_config(config)
 
 
 def stored_settings_data() -> dict[str, Any]:

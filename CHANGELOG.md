@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Nouvelle police des sous-titres : Titan One** (#322), à la même taille de lettres qu'avant. Les réglages enregistrés avec Montserrat passent à Titan One une fois ; Montserrat reste disponible. Les vidéos assemblées et non publiées sont à réassembler (gratuit).
+
 - **Images d'archive** (#305) : une photo réelle de Wikimedia Commons peut remplacer l'image d'une scène, choisie à la main (domaine public, CC0, CC BY, CC BY-SA), avec son crédit dans `credits.txt` et la légende. Désactivé par défaut (Réglages, « Images d'archive »).
 
 - **Ajouter, retirer, déplacer des scènes** (#300) : à l'étape Script, tant qu'aucune image n'existe. Le plan d'une scène ajoutée s'écrit à la main ou est proposé par Claude (environ 0,02 $, confirmé, rien n'est appliqué sans clic). La voix et la vérification sont alors à refaire, seulement pour les scènes changées côté vérification.

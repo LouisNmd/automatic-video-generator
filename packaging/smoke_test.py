@@ -104,6 +104,9 @@ def main(app: Path) -> None:
     forbidden = [p for p in app.rglob("*") if p.name in (".env", "settings.yaml")]
     if forbidden:
         fail(f"fichiers interdits dans l'app : {forbidden}")
+    for font in ("TitanOne-Regular.ttf", "Montserrat-ExtraBold.ttf"):
+        if not next(iter(app.rglob(font)), None):
+            fail(f"police des sous-titres absente de l'app : {font}")
     ffmpeg = next(iter(app.rglob("bin/ffmpeg")), None)
     ffprobe = next(iter(app.rglob("bin/ffprobe")), None)
     if ffmpeg is None or ffprobe is None:
