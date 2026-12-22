@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .. import run_state as rs
 from ..config import Settings
 from ..effects import emphasis_problem
+from ..publishing.base import normalize_hashtags
 from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, validate_script
 from ..visuals import CAST_DIR, history, load_script
 from ..visuals.models import ImageEntry
@@ -128,7 +129,7 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
     for name in ("title", "description", "hashtags"):
         value = getattr(patch, name)
         if value is not None:
-            script[name] = [tag.strip().lstrip("#") for tag in value if tag.strip()] if name == "hashtags" else value
+            script[name] = normalize_hashtags(value) if name == "hashtags" else value
     if patch.setting is not None:
         script["setting"] = patch.setting.strip()
     if patch.palette is not None:

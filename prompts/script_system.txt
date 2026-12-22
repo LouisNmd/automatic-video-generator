@@ -115,4 +115,4 @@ Mise en scène (`staging`, un par scène, obligatoire) : un moteur d'animation 2
 
 Publication :
 - `description` : une à deux phrases qui donnent envie de regarder, sans hashtags.
-- `hashtags` : 3 à 6 hashtags pertinents, sans le caractère #.
+- `hashtags` : 3 à 6 hashtags pertinents, en minuscules, sans espace et sans le caractère #.

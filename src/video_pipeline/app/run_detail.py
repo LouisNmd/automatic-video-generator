@@ -23,6 +23,7 @@ from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
+from ..publishing.base import normalize_hashtags
 from ..quality import SOURCES_URL, QualityWarning, collect
 from ..run_lock import is_locked
 from ..scene_render import preview_stale
@@ -375,7 +376,7 @@ def _caption(run_dir: Path, script: dict[str, Any]) -> str:
         video_path=run_dir / rs.FINAL,
         title=str(script.get("title") or ""),
         description=str(script.get("description") or ""),
-        hashtags=[str(tag) for tag in script.get("hashtags") or []],
+        hashtags=normalize_hashtags([str(tag) for tag in script.get("hashtags") or []]),
         ai_images="générée" in credits and "par IA" in credits,
         ai_clips="Animations générées par IA" in credits,
     )
@@ -485,7 +486,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         detail.review = _review_view(run_dir, script)
     detail.title = script.get("title") or None
     detail.description = script.get("description") or None
-    detail.hashtags = [str(tag) for tag in script.get("hashtags") or []]
+    detail.hashtags = normalize_hashtags([str(tag) for tag in script.get("hashtags") or []])
     detail.setting = script.get("setting") or None
     detail.palette = script.get("palette") or None
     detail.emotion = script.get("emotion") or None

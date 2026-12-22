@@ -86,14 +86,14 @@ def utf16_length(text: str) -> int:
 
 
 def _hashtag_count(content: PostContent) -> int:
-    return len([tag for tag in content.hashtags if tag.strip().lstrip("#")])
+    return len(content.hashtags)
 
 
 def _with_shorts(content: PostContent) -> PostContent:
-    """YouTube Shorts: keep ``#Shorts`` among the hashtags unless the script already has it."""
-    if any(tag.lstrip("#").lower() == "shorts" for tag in content.hashtags):
+    """YouTube Shorts: keep ``#shorts`` among the hashtags unless the script already has it."""
+    if "shorts" in content.hashtags:
         return content
-    return dataclasses.replace(content, hashtags=[*content.hashtags, "Shorts"])
+    return dataclasses.replace(content, hashtags=[*content.hashtags, "shorts"])
 
 
 def _over(label: str, length: int, limit: int, unit: str = "caractères") -> str:

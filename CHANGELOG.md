@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Hashtags toujours en minuscules** (#308), y compris `#shorts`, sans doublon ni ponctuation. Les anciens scripts ne sont pas réécrits.
+
 - **Personnages à l'anatomie fausse** (#268) : une consigne (une tête, deux bras, deux jambes) est ajoutée aux demandes d'images de personnages et de scènes, sans redessiner les images existantes. Effet à juger sur quelques vidéos.
 
 - **Images Gemini : scènes couchées dans un faux cadre de téléphone** (#274). Chaque demande de personnage ou d'image clé se termine par une consigne portrait (hors prompt enregistré : aucune image existante n'est redessinée), et les nouveaux scripts composent les plans en hauteur. À vérifier sur un vrai tirage.
