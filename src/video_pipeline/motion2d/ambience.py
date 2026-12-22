@@ -98,6 +98,29 @@ def _contrast(gray: NDArray[np.float32], zone: NDArray[np.bool_], area: int) -> 
 
 TWO_PI = 2 * math.pi
 
+#: A warm zone this low in the picture, whose paint also covers this much of the rest of it, is a floor seen
+#: between legs or furniture and not a pane (#404). Colours are compared in Lab, lightness counting less.
+FLOOR_BELOW, FLOOR_SHARE, SAME_PAINT = 0.66, 0.06, 15.0
+
+
+def _floors(img: Image, labels: NDArray[Any], zones: list[int]) -> set[int]:
+    """The warm zones that are floor: low in the picture, painted like large surfaces elsewhere."""
+    h = labels.shape[0]
+    low = [i for i in zones if float(np.mean(np.nonzero(labels == i)[0])) > FLOOR_BELOW * h]
+    if not low:
+        return set()
+    lab = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2LAB).astype(np.float32)
+    lab[..., 0] *= 0.6
+    lights = np.isin(labels, zones).astype(np.uint8)
+    elsewhere = cv2.dilate(lights, np.ones((31, 31), np.uint8)) == 0
+    found = set()
+    for i in low:
+        paint = np.median(lab[labels == i], axis=0)
+        near = np.sum((lab - paint) ** 2, axis=2) < SAME_PAINT**2
+        if float((near & elsewhere).mean()) > FLOOR_SHARE:
+            found.add(i)
+    return found
+
 
 def flick(t: float, seed: float = 0.0) -> float:
     """A flicker between about −1 and 1: three slow waves that never line up."""
@@ -122,12 +145,14 @@ def warm(img: Image) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
     core = np.zeros(mask.shape, np.float32)
     halo = core.copy()
     limit = 0.0012 * min(h * w, (w * 16 / 9) * w, (h * 9 / 16) * h)
-    for i in range(1, count):
+    lights = [
+        i
+        for i in range(1, count)
+        if stats[i, cv2.CC_STAT_AREA] >= max(400, limit * 0.8)
+        and _contrast(gray, labels == i, int(stats[i, cv2.CC_STAT_AREA])) >= MIN_LIGHT_CONTRAST
+    ]
+    for i in sorted(set(lights) - _floors(img, labels, lights)):
         area = stats[i, cv2.CC_STAT_AREA]
-        if area < max(400, limit * 0.8):
-            continue
-        if _contrast(gray, labels == i, int(area)) < MIN_LIGHT_CONTRAST:
-            continue
         zone = (labels == i).astype(np.float32)
         core = np.maximum(core, cv2.GaussianBlur(zone, (0, 0), 3))
         sigma = 0.55 * math.sqrt(area)
