@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Fenêtre** : la lumière qui vacille n'éclaire plus le ciel vu par la fenêtre, la vignette qui respire ne laisse plus la trace des nuages déplacés, et un nuage coupé par le bord du ciel n'entre plus sous forme de barre plate (#402).
 - Moteur 2D : un ciel en dégradé, du bleu pâle au crème, est reconnu à travers une fenêtre. Quand un ciel de fenêtre a des nuages ou une fumée dessinée, ils bougent sans rien cocher, dans tous les plans (#402).
 
 ## 1.3.0 — décembre 2026

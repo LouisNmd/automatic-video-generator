@@ -355,7 +355,9 @@ class Decor:
         if "vignette" in wanted:
             self.lights.append(_scaled(breathing(self.base, self.duration), min(k, VIGNETTE_MAX)))
         if "flicker" in wanted:
-            self.lights.append(_scaled(flame(self.base, self.light or _brightest(self.base)), k))
+            sky = self._found_sky()
+            outside = sky.mask if sky is not None and sky.window else None
+            self.lights.append(_scaled(flame(self.base, self.light or _brightest(self.base), outside), k))
         self.beams = self._beams() if "beam" in wanted else []
         shown = min(1.0, 0.5 + 0.5 * k)  # a light snow or rain is also a little fainter
         self.snow = [

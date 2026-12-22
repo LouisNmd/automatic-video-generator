@@ -186,6 +186,17 @@ def test_what_an_older_engine_found_is_forgotten(tmp_path: Path, monkeypatch: py
     assert scene2d_effects.read_seen(tmp_path, 0) is None
 
 
+@pytest.mark.parametrize("light", ["flicker", "vignette"])
+def test_a_light_leaves_no_ghost_of_the_clouds_that_moved(light: str) -> None:
+    alone = Decor(_gradient_room(), "a study", lit=True, calm=True, duration=5.0, chosen=("clouds",))
+    both = Decor(_gradient_room(), "a study", lit=True, calm=True, duration=5.0, chosen=("clouds", light))
+    moved = _changed(alone.frame(4.0), alone.base)
+    assert moved.any()
+    # Where the clouds were or are, the light changes the sky as it does its neighbours, never by the old outline.
+    gap = both.frame(4.0).astype(int) - alone.frame(4.0).astype(int)
+    assert np.abs(np.diff(gap[moved], axis=0)).mean() < 3
+
+
 def test_a_warm_gradient_sky_is_found_with_its_clouds_and_smoke() -> None:
     sky = find_sky(_gradient_room(), ROOM)
     assert sky is not None and sky.window and sky.mask[WALL].sum() == 0 and sky.mask[WINDOW].mean() > 0.7
