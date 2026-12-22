@@ -1,8 +1,12 @@
 # Journal des versions
 
-## 1.1.2 — décembre 2026
+## Non publié
+
+- Publication : un seul workflow macOS. La mise à jour depuis l'app est testée pendant la release quand elle a pu changer, et un échec bloque la publication (#386).
 
 - Moteur 2D : un bloc « Effets » par scène pour cocher, combiner et doser ce qui bouge (poussière, lumière qui vacille, faisceau, eau, neige…), avec un curseur d'intensité. Sans choix de votre part, les vidéos sont rendues exactement comme avant (#381).
+
+## 1.1.2 — décembre 2026
 
 - « Décor vivant » : un rayon de lumière dessiné dans le décor s'anime (intensité qui respire, grains de poussière), l'ambiance du script (poussière, neige) s'affiche enfin, et un décor où rien ne bouge le dit. Des vidéos en cours changent d'aspect au prochain rendu (#380).
 

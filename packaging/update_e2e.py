@@ -1,8 +1,8 @@
-"""End-to-end update between built apps, on a macOS CI runner only (.github/workflows/update-e2e.yml).
+"""End-to-end update between built apps, on a macOS CI runner only (.github/workflows/release.yml).
 
     python packaging/update_e2e.py OLD.app NEW.app BROKEN.app
 
-A local server stands for GitHub (OLD and NEW are built with its address, see the spec). Three exchanges with the real
+A local server stands for GitHub (OLD and NEW hold its address in ``update_test.json``). Three exchanges with the real
 ``ditto``, ``codesign``, ``/bin/sh`` script and ``open``: update to NEW, whose window must write its start marker;
 update to BROKEN, which never does and must be rolled back; then « Revenir à la version précédente » back to OLD.
 It uses the real Application Support folder, hence CI only.
