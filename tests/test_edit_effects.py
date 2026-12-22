@@ -6,6 +6,7 @@ audio, so the total duration and the instant of every cut are the same with and 
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,9 @@ from typing import Any
 import pytest
 
 from video_pipeline.assembler import Assembler
+from video_pipeline.caption_widths import ass_size, descent, key_size
 from video_pipeline.captions import build_ass
-from video_pipeline.config import Settings
+from video_pipeline.config import CaptionsConfig, Settings
 from video_pipeline.effects import (
     AssemblyOptions,
     Effects,
@@ -207,15 +209,85 @@ def test_ducking_only_exists_with_music(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ captions
 
 
-def test_the_key_word_has_its_own_colour_and_size_in_the_captions() -> None:
+def _words(*texts: str) -> list[WordTiming]:
+    return [WordTiming(text=t, start=i * 0.5, end=i * 0.5 + 0.4) for i, t in enumerate(texts)]
+
+
+def test_the_key_word_is_only_told_apart_by_its_font() -> None:
     settings = Settings()
-    words = [WordTiming(text=t, start=i * 0.5, end=i * 0.5 + 0.4) for i, t in enumerate(["Il", "perd", "tout."])]
+    marked = build_ass(_words("Il", "Perd", "tout."), settings.captions, (1080, 1920), {1})
+    used = set(re.findall(r"(\{\\r\\fnPlayball[^}]*\})([^{]*)", marked))
+    assert used == {(r"{\r\fnPlayball\fs132\b0\c&HFFFFFF&}", "Perd")}, "same font, white, own case, in every state"
+    assert "PERD" not in marked and r"\pos(540,1270)" not in marked
+
+
+def test_captions_without_a_key_word_do_not_change() -> None:
+    settings = Settings()
+    words = _words("Il", "perd", "tout.", "Puis", "rien.")
+    other = settings.captions.model_copy(update={"emphasis_font": ""})
     plain = build_ass(words, settings.captions, (1080, 1920))
-    marked = build_ass(words, settings.captions, (1080, 1920), {1})
-    assert settings.captions.emphasis_color not in plain
-    assert marked.count(settings.captions.emphasis_color) >= 2, "coloured before and while it is spoken"
-    assert rf"\fscx{settings.captions.emphasis_scale}" in marked
-    assert settings.captions.emphasis_scale > settings.captions.highlight_scale
+    assert plain == build_ass(words, other, (1080, 1920)) and "pos" not in plain
+
+
+def test_the_other_words_keep_their_baseline_beside_a_key_word() -> None:
+    settings = Settings()
+    settings.captions.lines = 2
+    marked = build_ass(_words("Il", "perd", "tout", "vite."), settings.captions, (1080, 1920), {2})
+    main = ass_size(settings.captions.font, settings.captions.font_size)
+    bottom = 1920 - settings.captions.margin_v
+    ys = {int(y) for y in re.findall(r"\\pos\(540,(\d+)\)", marked)}
+    big = key_size("Playball", main)
+    lower = bottom + round(descent("Playball", big) - descent(settings.captions.font, main))
+    assert ys == {bottom - main, lower}
+
+
+def test_a_long_key_word_still_fits_the_screen() -> None:
+    settings = Settings()
+    words = _words("Anticonstitutionnellementissimement,", "oui.")
+    assert "Size" in build_ass(words, settings.captions, (1080, 1920), {0})
+
+
+def test_neighbouring_key_words_share_one_run_of_the_font() -> None:
+    settings = Settings()
+    settings.captions.words_per_group = 3
+    settings.captions.max_chars_per_group = 30
+    marked = build_ass(_words("la", "reine", "Elizabeth"), settings.captions, (1080, 1920), {1, 2})
+    assert "}reine Elizabeth{" in marked
+
+
+def _yellow_rows(tmp_path: Path, content: str) -> tuple[int, int]:
+    """Top and bottom rows of the highlighted (yellow) word on a rendered frame."""
+    import cv2
+
+    (tmp_path / "c.ass").write_text(content, encoding="utf-8")
+    fonts = Path("assets/fonts").resolve()
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=1080x1920:d=1", "-vf",
+         f"ass=c.ass:fontsdir={fonts}", "-ss", "0.2", "-frames:v", "1", "c.png"],
+        cwd=tmp_path, check=True,
+    )  # fmt: skip
+    frame = cv2.imread(str(tmp_path / "c.png"))
+    yellow = (frame[:, :, 2] > 200) & (frame[:, :, 1] > 200) & (frame[:, :, 0] < 90)
+    rows = yellow.any(axis=1).nonzero()[0]
+    return int(rows[0]), int(rows[-1])
+
+
+@requires_ffmpeg
+@pytest.mark.parametrize(("lines", "key"), [(1, 1), (2, 3), (2, 1)])
+def test_the_rendered_words_do_not_move_when_a_key_word_appears(tmp_path: Path, lines: int, key: int) -> None:
+    settings = Settings()
+    settings.captions.lines = lines
+    words = _words("Il", "perd", "tout", "vite.")[: 2 * lines]
+    size = (1080, 1920)
+    later = [w.model_copy(update={"start": w.start * 2, "end": w.end * 2}) for w in words]
+    plain = _yellow_rows(tmp_path, build_ass(later, settings.captions, size))
+    marked = _yellow_rows(tmp_path, build_ass(later, settings.captions, size, {key}))
+    assert abs(plain[0] - marked[0]) <= 1 and abs(plain[1] - marked[1]) <= 1
+
+
+def test_old_key_word_settings_are_ignored() -> None:
+    old = {"emphasis_color": "&H2D5AFF&", "emphasis_scale": 135}
+    assert CaptionsConfig.model_validate(old).emphasis_font == "Playball"
 
 
 # ------------------------------------------------------------------ real renders

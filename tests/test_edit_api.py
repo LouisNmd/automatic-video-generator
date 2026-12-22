@@ -206,4 +206,4 @@ def test_the_whole_pipeline_assembles_with_the_new_edit(pipe: tuple[Pipeline, di
     pipeline.assemble(run_dir)
     assert (run_dir / rs.FINAL).stat().st_size > 0
     assert "DEUXIÈME" in (run_dir / rs.CAPTIONS).read_text(encoding="utf-8").upper()
-    assert pipeline.settings.captions.emphasis_color in (run_dir / rs.CAPTIONS).read_text(encoding="utf-8")
+    assert pipeline.settings.captions.emphasis_font in (run_dir / rs.CAPTIONS).read_text(encoding="utf-8")

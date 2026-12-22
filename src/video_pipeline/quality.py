@@ -51,11 +51,10 @@ class QualityWarning:
             object.__setattr__(self, "message", _SCENE_PREFIX.sub("", self.message, count=1))
 
 
-def script_warnings(script: Script) -> list[QualityWarning]:
-    """Peak-end (R3), key words on the essentials (R4) and a story that answers itself (R2) in the written script."""
+def script_warnings(script: Script, max_key_words: int = 3) -> list[QualityWarning]:
+    """Peak-end (R3), the number of key words (R4) and a story that answers itself (R2) in the written script."""
     from .rhythm import (  # lazy: rhythm → script_models
         emphasis_problems,
-        essential_emphasis_problems,
         peak_end_problems,
         sequel_problems,
     )
@@ -63,7 +62,7 @@ def script_warnings(script: Script) -> list[QualityWarning]:
     found: list[QualityWarning] = []
     for rule, problems in (
         ("R3", peak_end_problems(script)),
-        ("R4", emphasis_problems(script) + essential_emphasis_problems(script)),
+        ("R4", emphasis_problems(script, max_key_words)),
         ("R2", sequel_problems(script)),
     ):
         found += [QualityWarning("script", rule, problem) for problem in problems]
@@ -142,7 +141,7 @@ def collect(
     """
     found: list[QualityWarning] = []
     if script is not None:
-        found += script_warnings(script)
+        found += script_warnings(script, settings.project.max_key_words)
     if not review_outdated:
         for issue in review_issues:
             rule = _REVIEW_RULES.get(issue.kind, "R5")

@@ -68,6 +68,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "Style d'écriture",
         "Comment le narrateur doit écrire, pour chaque nouveau script. Ne passe jamais avant l'exactitude ni la durée.",
     ),
+    "project.max_key_words": ("Mots clés par vidéo", "Dans un nouveau script. À la main, plus est permis."),
     "project.style_pass": (
         "Passe de style",
         "Claude retravaille le phrasé d'un nouveau script (environ 0,05 à 0,12 $).",
@@ -205,8 +206,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "Chaque scène est rendue une fois et gardée : changer une scène ou la musique ne refait que ce qui change. "
         "Décochez pour revenir à l'assemblage d'origine, en une seule passe.",
     ),
-    "captions.emphasis_color": ("Couleur du mot clé", "Format ASS (&HBBGGRR&). Orange-rouge par défaut."),
-    "captions.emphasis_scale": ("Grossissement du mot clé (%)", ""),
+    "captions.emphasis_font": ("Police du mot clé", "Playball (calligraphie). Vide : la police des autres mots."),
     "assembler.transition_frames": ("Durée d'une transition (images)", "Glissé choisi au Montage."),
     "assembler.ken_burns_moves": ("Mouvements des images fixes", "Suite répétée : in, out, left, right."),
     "assembler.punch_in.enabled": ("Cadrage plus serré à chaque coupe", "Punch-in sur chaque scène sauf la première."),

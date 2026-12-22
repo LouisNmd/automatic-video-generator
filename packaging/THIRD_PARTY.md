@@ -22,3 +22,7 @@ listées sur la page d'evermeet.cx). Licence : https://www.gnu.org/licenses/gpl-
 
 L'application contient l'interpréteur Python (licence PSF) et les paquets listés dans `pyproject.toml`
 (extras `app`), chacun sous sa propre licence (métadonnées incluses dans l'application).
+
+## Police Playball
+
+Sous-titres : la police du mot clé (#376). Copyright 2011 The Playball Project Authors, SIL Open Font License 1.1 (`assets/fonts/OFL-playball.txt`). Source : https://github.com/google/fonts/tree/main/ofl/playball

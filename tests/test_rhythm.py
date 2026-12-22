@@ -9,11 +9,10 @@ from typing import Any
 
 from video_pipeline.config import Settings
 from video_pipeline.rhythm import (
-    EMPHASIS_MAX_SHARE,
     PAYOFF_MAX_SCENES,
     connectors_in,
     emphasis_problems,
-    essential_emphasis_problems,
+    limit_key_words,
     peak_end_problems,
     rhythm_problems,
     sequel_problems,
@@ -114,7 +113,7 @@ def test_a_key_word_in_nearly_every_scene_is_flagged() -> None:
     for scene in script.scenes:
         scene.emphasis = scene.text.split()[0].strip(".,:…")
     problems = emphasis_problems(script)
-    assert problems and "une scène sur trois" in problems[-1]
+    assert problems and "3 conseillés" in problems[-1]
 
 
 def test_a_scene_without_key_word_is_fine() -> None:
@@ -123,7 +122,7 @@ def test_a_scene_without_key_word_is_fine() -> None:
 
 def test_the_key_word_is_asked_of_claude_in_the_schema() -> None:
     field = Scene.model_json_schema()["properties"]["emphasis"]
-    assert "Recopié exactement comme dans `text`" in field["description"]
+    assert "recopié exactement, seulement sur un des rares moments" in field["description"]
     assert "Un mot (ou un groupe de 3 mots au plus)" in field["description"]
 
 
@@ -138,7 +137,7 @@ def test_the_prompt_asks_for_relances_connectors_open_loop_and_key_words() -> No
     assert "Il signe l'accord. Pourtant, il part." in PROMPT
     assert "une seule par vidéo" in PROMPT
     assert "comptent dans la limite de mots" in PROMPT
-    assert "`emphasis`" in PROMPT and "environ une scène sur trois" in PROMPT
+    assert "`emphasis`" in PROMPT and "mots clés dans TOUTE la vidéo" in PROMPT
 
 
 def test_the_reviewer_flags_connectors_that_oppose_nothing() -> None:
@@ -231,41 +230,33 @@ def test_the_prompt_reserves_the_peak_to_the_turn() -> None:
     assert "réservé à la scène `turn`" in PROMPT and "La dernière phrase est la plus marquante" in PROMPT
 
 
-# ------------------------------------------------------------------ the key word on the essential (#108)
+# ------------------------------------------------------------------ few key words (#376)
 
 
-def test_the_shipped_example_puts_a_key_word_on_every_essential() -> None:
+def _four_key_words() -> Script:
     script = Script.model_validate(EXAMPLE)
-    assert essential_emphasis_problems(script) == []
-    chosen = sum(1 for scene in script.scenes if (scene.emphasis or "").strip())
-    assert chosen <= EMPHASIS_MAX_SHARE * len(script.scenes), "the maximum share of key words is still respected"
+    for scene in script.scenes:
+        scene.emphasis = None
+    for index in (1, 2, 3, len(script.scenes) - 1):
+        script.scenes[index].emphasis = script.scenes[index].text.split()[0]
+    return script
 
 
-def test_an_essential_without_any_key_word_is_flagged_with_its_scenes() -> None:
-    script = Script.model_validate(EXAMPLE)
-    for index in script.essentials[3].scenes:  # « Le gouvernement refuse ce mariage » (scene 6)
-        script.scenes[index].emphasis = None
-    problems = essential_emphasis_problems(script)
-    assert len(problems) == 1
-    assert "l'information 4" in problems[0] and "scènes 6" in problems[0] and "mot clé" in problems[0]
-    assert problems[0] in rhythm_problems(script), "reported for a script written by Claude"
+def test_too_many_key_words_are_cut_to_three_keeping_the_strongest_moments() -> None:
+    script = _four_key_words()
+    assert "4 mots clés, 3 conseillés" in emphasis_problems(script)
+    limit_key_words(script, 3)
+    kept = [i for i, scene in enumerate(script.scenes) if scene.emphasis]
+    assert len(kept) == 3 and len(script.scenes) - 1 in kept, "the payoff is kept before the context"
+    assert emphasis_problems(script) == []
 
 
-def test_one_key_word_among_the_scenes_of_an_essential_is_enough() -> None:
-    script = Script.model_validate(EXAMPLE)
-    first = script.essentials[0]  # scenes 0 and 8
-    script.scenes[first.scenes[0]].emphasis = None
-    assert essential_emphasis_problems(script) == []
-
-
-def test_essentials_pointing_to_missing_scenes_are_left_to_the_essentials_check() -> None:
-    script = Script.model_validate(EXAMPLE)
-    script.essentials[0].scenes = [99]
-    assert essential_emphasis_problems(script) == []
-
-
-def test_the_prompt_asks_for_the_key_word_on_the_essential() -> None:
-    assert "au moins une des scènes qui la disent met en `emphasis`" in PROMPT
+def test_the_shipped_prompt_follows_the_setting() -> None:
+    settings = Settings()
+    settings.project.max_key_words = 2
+    prompt = ScriptGenerator(settings, llm=object())._load_system_prompt()  # type: ignore[arg-type]
+    assert "0 à 2 mots clés" in prompt and "{max_key_words}" not in prompt
+    assert "essentials` qui la disent" not in prompt
 
 
 # ------------------------------------------------------------------ no sequel (ticket #100)

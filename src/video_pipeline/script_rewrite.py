@@ -158,7 +158,9 @@ def apply_rewrite(raw: dict[str, Any], group: list[SceneRewrite]) -> dict[str, A
         scene = script["scenes"][new.index]
         scene["text"] = new.after
         scene["claims"] = list(new.claims)
-        words = (" ".join(str(word or "").split()) for word in (new.emphasis, scene.get("emphasis")))
+        # Only a scene that had a key word keeps one: a rewrite adds none, nor brings back one that was removed (#376).
+        had = scene.get("emphasis")
+        words = (" ".join(str(word or "").split()) for word in ((new.emphasis, had) if had else ()))
         scene["emphasis"] = next((word for word in words if word and not emphasis_problem(new.after, word)), None)
         staging = scene.get("staging")
         if isinstance(staging, dict):

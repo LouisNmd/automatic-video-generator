@@ -114,6 +114,88 @@ _TITAN = {
 }
 _TITAN_WIDTHS = {char: width for chars, width in _TITAN.items() for char in chars}
 
+_PLAYBALL = {
+    "'": 143,
+    "’": 159,
+    "j": 214,
+    "i": 217,
+    "l": 247,
+    "t": 249,
+    ",.": 271,
+    "I": 280,
+    ":": 284,
+    " \xa0": 300,
+    "r": 335,
+    "f": 339,
+    ";": 342,
+    "1": 349,
+    "!": 351,
+    "ce": 358,
+    '"': 373,
+    "s": 378,
+    "F": 380,
+    "J": 389,
+    "p": 394,
+    "T": 399,
+    "v": 404,
+    "k": 411,
+    "y": 425,
+    "z": 426,
+    "gn": 436,
+    "h": 438,
+    "b": 443,
+    "x": 448,
+    "ou": 449,
+    "V": 450,
+    "$/": 455,
+    "q": 463,
+    "a": 473,
+    "d": 476,
+    "-": 490,
+    "P": 491,
+    "S": 523,
+    "7": 539,
+    "?": 551,
+    "X": 560,
+    "2": 568,
+    "EL": 570,
+    ")": 575,
+    "B": 581,
+    "5": 582,
+    "6": 583,
+    "8": 587,
+    "3": 600,
+    "0R": 610,
+    "9": 613,
+    "(": 620,
+    "æ": 621,
+    "KN": 640,
+    "€": 646,
+    "…œ": 648,
+    "*": 652,
+    "m": 665,
+    "%": 670,
+    "«": 672,
+    "w": 677,
+    "CH": 680,
+    "Z": 683,
+    "Y": 684,
+    "4": 688,
+    "»": 693,
+    "DU": 710,
+    "+": 721,
+    "G": 740,
+    "A": 750,
+    "_": 758,
+    "Q": 763,
+    "O": 783,
+    "M": 840,
+    "Æ": 977,
+    "W": 1000,
+    "Œ": 1118,
+}
+_PLAYBALL_WIDTHS = {char: width for chars, width in _PLAYBALL.items() for char in chars}
+
 #: libass sizes a font by the height of its Windows metrics. These give Titan One the same size of letters as
 #: Montserrat ExtraBold (1145 units against 1562), so that ``captions.font_size`` keeps its meaning.
 _SIZE_SCALE = {"Titan One": 1145 / 1562}
@@ -124,6 +206,35 @@ _NO_BOLD = {"Titan One"}
 def ass_size(font: str, font_size: int) -> int:
     """The size written in the ASS style for ``font_size`` of the settings."""
     return round(font_size * _SIZE_SCALE.get(font, 1.0))
+
+
+#: The key word in its own font (#376): its ASS size as a share of the one of the other words. Playball's small
+#: letters (400 units of 1450) at twice the size reach 90 % of the capitals of Titan One, and its ascenders stay
+#: within the line pitch.
+_KEY_SCALE = {"Playball": 2.0}
+#: Share of the size under the baseline (usWinDescent / (usWinAscent + usWinDescent)).
+_DESCENT = {"Titan One": 175 / 1145, "Montserrat": 251 / 1219, "Playball": 400 / 1450}
+
+
+def key_size(key_font: str, main_ass_size: int) -> int:
+    """The ASS size of the key word beside words of ``main_ass_size``."""
+    return round(main_ass_size * _KEY_SCALE.get(key_font, 1.0))
+
+
+def descent(font: str, size: int) -> float:
+    """Pixels between the baseline and the bottom of the line box for ``font`` at the ASS ``size``."""
+    return size * _DESCENT.get(font, _DESCENT["Montserrat"])
+
+
+def key_width(text: str, key_font: str, size: int) -> float:
+    """Width in pixels of ``text`` as written (not in capitals) at the ASS ``size`` of the key word font."""
+    if key_font != "Playball":
+        return text_width(text.upper(), size, key_font)
+    return sum(_PLAYBALL_WIDTHS.get(c, _PLAYBALL_WIDTHS.get(_plain_char(c), 600)) for c in text) * size / 1450
+
+
+def _plain_char(char: str) -> str:
+    return unicodedata.normalize("NFD", char)[0]
 
 
 def ass_bold(font: str) -> int:
