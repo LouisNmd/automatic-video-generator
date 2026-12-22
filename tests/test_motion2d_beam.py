@@ -12,6 +12,7 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
+from video_pipeline.motion2d import beam
 from video_pipeline.motion2d.beam import Beam, find_beams
 from video_pipeline.motion2d.layer import Image
 from video_pipeline.motion2d.recipes import (
@@ -288,3 +289,45 @@ def test_a_found_beam_is_told_to_the_screen_going_down() -> None:
     renderer(inputs)
     [shape] = inputs.beam_shapes or []
     assert shape.y1 < shape.y2 and shape.x1 > shape.x2
+
+
+def shuttered(angle: int = 30) -> Image:
+    """A widening ray from a hole in a shutter, ink lines behind it, ending behind an inked head (#401)."""
+    out = room()
+    for x in (430, 640, 850):
+        cv2.line(out, (x, 100), (x, 1400), (15, 15, 20), 5)
+    a = math.radians(angle)
+    hole = np.array([900.0, 420.0])
+    down = np.array([-math.cos(a), math.sin(a)])
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    along = (xx - hole[0]) * down[0] + (yy - hole[1]) * down[1]
+    across = np.abs((xx - hole[0]) * down[1] - (yy - hole[1]) * down[0])
+    half = 30 + np.clip(along, 0, None) * 0.04
+    mask = np.clip((half - across) / 14 + 0.5, 0, 1) * np.clip(along / 40, 0, 1) * np.clip((1000 - along) / 80, 0, 1)
+    out = np.clip(out + mask[..., None] * 80 * np.array([0.5, 0.8, 1.0]), 0, 255).astype(np.uint8)
+    head = tuple(int(v) for v in hole + down * 600 + (20, 90))
+    cv2.ellipse(out, head, (110, 130), 0, 0, 360, (30, 50, 80), -1)
+    cv2.ellipse(out, head, (110, 130), 0, 0, 360, (10, 10, 12), 9)
+    return out
+
+
+def test_a_slanted_ray_that_passes_behind_a_head_is_found_at_its_angle() -> None:
+    [band] = find_beams(shuttered())
+    assert abs(band.angle - 30) <= 5
+
+
+def test_a_faint_band_on_a_wall_is_not_light() -> None:
+    assert find_beams(ray(room(), x=330, y=500, angle=100, gain=19)) == []
+    assert len(find_beams(ray(room(), x=330, y=500, angle=100, gain=30))) == 1
+
+
+@pytest.mark.parametrize(("length", "found"), [(160.0, [30.0]), (110.0, [])])
+def test_ink_hides_a_shorter_reading_but_not_a_much_longer_clean_one(
+    monkeypatch: pytest.MonkeyPatch, length: float, found: list[float]
+) -> None:
+    # What a ray passing behind a head reads as: a short bright reading edged with ink, then a long clean one.
+    short = beam.Band(135.0, 100.0, 35.0, 15.0, -48.0, 49.0, 48.0)
+    long = beam.Band(135.0, 100.0, 30.0, 11.0, -length / 2, length / 2, 46.0)
+    monkeypatch.setattr(beam, "_candidates", lambda gray: [short, long])
+    monkeypatch.setattr(beam, "_outlined", lambda turned, column, half, rows: half == 15)
+    assert [b.angle for b in find_beams(room())] == found

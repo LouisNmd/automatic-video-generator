@@ -56,6 +56,11 @@ HALVES = (8, 11, 15, 20, 26)
 SEGMENT, OFFSETS = 30, (-33, -11, 11, 33)
 #: Grey levels the core must have over its brighter side, on every segment.
 MIN_SCORE = 14.0
+#: A reading is only lit above this: between the two, it still tells what is there, but in doubt no effect (#401).
+SURE = 20.0
+#: An inked band hides the readings of its structure, but not an ink-free one this many times longer: a ray that
+#: passes behind a head reads as inked there, and as a long clean band beside it.
+BEYOND = 1.5
 #: The faintest segment of a ray has at least this share of the clearest one.
 EVEN = 0.45
 #: A ray is at least this many times longer than it is wide: a lamp's halo is not one.
@@ -194,34 +199,38 @@ def _near_axis(band: Band, other: Band) -> bool:
 def find_beams(picture: Image, count: int = 2) -> list[Band]:
     """The beams of a picture, clearest first (at most ``count``), in its own pixels. Empty when none is sure.
 
-    A structure judged not to be light (flat, or edged with ink) takes with it every weaker reading of itself.
+    A structure judged not to be light takes with it every weaker reading of itself: a flat one all of them, one
+    edged with ink all but those that run much further without any ink.
     """
     scale = picture.shape[1] / SEARCH_WIDTH
     size = (SEARCH_WIDTH, max(1, round(picture.shape[0] / scale)))
     small = cv2.resize(picture[..., :3], size, interpolation=cv2.INTER_AREA)
     sharp = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.float32)  # thin ink lines must survive
     gray = np.asarray(cv2.cvtColor(cv2.medianBlur(small, 5), cv2.COLOR_BGR2GRAY), np.float32)
-    seen: list[Band] = []
+    seen: list[tuple[Band, bool]] = []  # each reading judged, and whether ink alone refused it
     found: list[Band] = []
     for band in _candidates(gray):
-        if len(found) >= count:
+        if len(found) >= count or band.score < SURE:
             break
-        if band.end - band.start < SLENDER * 2 * band.half:
+        length = band.end - band.start
+        if length < SLENDER * 2 * band.half:
             continue
-        if any(_near_axis(other, band) for other in seen):
+        veto = [(other, inked) for other, inked in seen if _near_axis(other, band)]
+        if any(not inked or length < BEYOND * (other.end - other.start) for other, inked in veto):
             continue
         # A second beam must be nearly as clear as the first: a weak echo is not one.
         if found and band.score < found[0].score * 0.6:
             break
-        seen.append(band)
         if not FLATTEST <= band.angle <= 180 - FLATTEST:
-            continue  # a floor, a table, a road
+            seen.append((band, False))  # a floor, a table, a road
+            continue
         turned, _, matrix = _rotated(sharp, band.angle)
         column, row = matrix @ np.array([band.x, band.y, 1.0])
         rows = (max(0, int(row - band.end)), min(len(turned), int(row - band.start) + 1))
-        if _outlined(turned, round(column), int(band.half), rows):
-            continue
-        found.append(band)
+        inked = _outlined(turned, round(column), int(band.half), rows)
+        seen.append((band, inked))
+        if not inked:
+            found.append(band)
     return [
         Band(b.x * scale, b.y * scale, b.angle, b.half * scale, b.start * scale, b.end * scale, b.score) for b in found
     ]
