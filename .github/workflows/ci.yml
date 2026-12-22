@@ -68,6 +68,16 @@ jobs:
       - name: Démo du moteur 2D (un rendu par plan type, dessins générés par code)
         run: python scripts/demo_motion2d.py demo-2d
 
+      - name: Planches des polices candidates (#322)
+        run: python scripts/demo_fonts.py demo-polices
+
+      - name: Publier les planches des polices
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-polices
+          path: demo-polices/*.png
+          retention-days: 14
+
       - name: Publier la démo
         uses: actions/upload-artifact@v4
         with:
