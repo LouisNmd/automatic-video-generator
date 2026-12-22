@@ -33,8 +33,6 @@ class ReviewItem(BaseModel):
     #: Path under the run folder, and a version for the cache (the picture the person judges).
     file: str | None = None
     version: str | None = None
-    #: True when other scenes use it too: redrawing it changes all of them.
-    shared: bool = False
 
 
 def _used_today(run_dir: Path, settings: Settings) -> dict[str, list[int]]:
@@ -73,7 +71,6 @@ def layers_review(run_dir: Path, settings: Settings) -> list[ReviewItem]:
                 reasons=list(entry.refusals),
                 file=f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}",
                 version=sha256(path)[:12],
-                shared=len(used[layer_id]) > 1,
             )
         )
     return sorted(found, key=lambda item: (item.scenes[:1] or [10**6], item.id))

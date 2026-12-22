@@ -32,7 +32,6 @@ from .llm import LLMClient
 from .motion_writer import write_json_atomic
 from .script_models import Scene, Script, Shot, Staging, hook_sentence, spoken_words, staging_problems
 from .script_style import capitalised, numbers_in
-from .staging import candidates as recipe_candidates
 
 Family = Literal[
     "defies_sense",
@@ -102,8 +101,6 @@ EMPTY_ANNOUNCES = re.compile(
     r"je vais vous (?:raconter|expliquer|parler)|on va (?:voir|parler|découvrir)",
     re.IGNORECASE,
 )
-#: A turn of the character inside the shot: front **and** profile in the same plan is not drawn by the 2D engine.
-TURNS = re.compile(r"\bturn(?:s|ed|ing)?\b[^.]*\b(?:around|camera|front|profile|towards? us|toward the viewer)", re.I)
 
 
 class HookError(RuntimeError):
@@ -142,9 +139,6 @@ class Candidate(BaseModel):
     claim_scene: int = Field(description="Scène (à partir de 0) de l'affirmation de la liste dont l'accroche part.")
     claim: str = Field(description="L'affirmation d'origine, recopiée de la liste fournie.")
     script_evidence: Evidence = Field(description="Le passage du récit qui dit ce que l'accroche montre.")
-    facing: Literal["front", "profile"] = Field(
-        description="Le personnage est de face ou de profil pendant TOUT le plan, jamais l'un puis l'autre."
-    )
     shot: Shot = Field(description="Le plan de la scène 0 : l'image que cette accroche montre.")
     staging: Staging = Field(description="La mise en scène de la scène 0 pour le moteur 2D.")
     sound: str = Field(description="En anglais : le bruit lié à l'action, ou vide.")
@@ -374,10 +368,8 @@ def filter_problems(
     problems += _claim_problems(entry, report)
     scene = Scene(text=entry.text, beat="hook", shot=entry.shot, claims=[entry.claim], staging=entry.staging)
     problems += [p.replace("scène 1 : ", "") for p in staging_problems(0, scene)]
-    if entry.staging.subject == "object" or not recipe_candidates(entry.staging):  # a hook shows someone
-        problems.append("aucun plan type possible pour cette mise en scène")
-    if TURNS.search(entry.shot.motion):
-        problems.append("le personnage se tourne dans le plan (de face puis de profil) : le moteur 2D ne le gère pas")
+    if entry.staging.subject in ("object", "scenery"):
+        problems.append("une accroche montre quelqu'un, pas un objet ni un décor seul")
     words_here = _words(entry.text)
     for other in earlier:
         shared = len(words_here & _words(other.text)) / max(1, min(len(words_here), len(_words(other.text))))
@@ -475,10 +467,10 @@ CANDIDATES_SYSTEM = (
     "- Ne donne ni la cause ni le dénouement, et dans une affirmation jamais à la fois le résultat et le moyen. "
     "Ouvrir sur l'image du retournement est permis, sans donner l'issue.\n"
     "- Chaque candidate est une seule scène : donne le plan (`shot`) et la mise en scène (`staging`) de la scène 0, "
-    "le personnage de face OU de profil pendant tout le plan (`facing`), le bruit lié à l'action, la question ouverte, "
+    "le bruit lié à l'action, la question ouverte, "
     "le numéro de la scène du récit qui y répond, et les retouches que le récit demanderait (scène, avant, après, "
     "indispensable ou non).\n"
-    "- Le mot déclencheur du `staging` est un mot de la phrase, recopié exactement.\n"
+    "- L'image est fixe : montre l'instant le plus fort, seuls la lumière et le décor vivent.\n"
     "Écris exactement {count} candidates."
 )
 
@@ -739,10 +731,7 @@ class HookEngine:
 
 def _fallback_staging(text: str) -> Staging:
     """A script written before the 2D engine has no description: the current hook then fails the staging filter."""
-    word = (spoken_words(text) or [""])[0]
-    return Staging(
-        subject="character", action="none", framing="medium", trigger=word, decor="", decor_id="", object="", target=""
-    )
+    return Staging(subject="character", action="none", framing="medium", decor="", object="", target="")
 
 
 def viewer_problems(reading: ViewerReading) -> list[str]:

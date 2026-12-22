@@ -1,4 +1,4 @@
-"""The description of a scene for the 2D engine (#178): the choice table, the variety rule, the trigger word."""
+"""The description of a scene for the 2D engine (#178): the choice table, the variety rule, the fields."""
 
 from __future__ import annotations
 
@@ -13,15 +13,7 @@ from video_pipeline import quality
 from video_pipeline.config import Settings
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Scene, Script, Staging, staging_problems, validate_script
-from video_pipeline.staging import (
-    ARRIVAL_LEAD,
-    candidates,
-    plan_recipes,
-    reason,
-    timing_problems,
-    trigger_instant,
-)
-from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
+from video_pipeline.staging import candidates, plan_recipes, reason
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -31,9 +23,7 @@ def stage(subject: str, action: str = "none", framing: str = "medium", **extra: 
         "subject": subject,
         "action": action,
         "framing": framing,
-        "trigger": "mot",
         "decor": "a quiet street",
-        "decor_id": "street",
     }
     return Staging.model_validate(data | extra)
 
@@ -46,24 +36,15 @@ def stage(subject: str, action: str = "none", framing: str = "medium", **extra: 
     [
         (stage("object", "manipulates"), ["lit_object"]),
         (stage("scenery"), ["living_set"]),
-        (stage("group", "cheers"), ["living_scene", "living_set"]),
-        (stage("group", "reacts"), ["living_scene", "living_set"]),
-        (stage("group", "moves"), ["living_scene", "living_set"]),
-        (stage("character", "moves"), ["entrance", "presence"]),
-        (stage("character", "arrives"), ["entrance", "presence"]),
-        (stage("character", "reacts", "close_up"), ["presence", "entrance"]),
-        (stage("character", "manipulates", "close_up"), ["presence", "entrance"]),
-        (stage("character", "reacts", "medium"), ["presence", "entrance"]),
-        (stage("character", "none", "wide"), ["presence", "entrance"]),
-        (stage("character", "cheers", "wide"), ["presence", "entrance"]),
+        (stage("group", "cheers"), ["living_scene", "lit_character"]),
+        (stage("group", "moves"), ["living_scene", "lit_character"]),
+        (stage("character", "moves"), ["lit_character", "living_scene"]),
+        (stage("character", "reacts", "close_up"), ["lit_character", "living_scene"]),
+        (stage("character", "none", "wide"), ["lit_character", "living_scene"]),
     ],
 )
 def test_the_table_row_by_row(staging: Staging, expected: list[str]) -> None:
     assert candidates(staging) == expected
-
-
-def test_the_action_decides_before_the_framing_for_a_character_that_moves() -> None:
-    assert candidates(stage("character", "moves", "close_up"))[0] == "entrance"
 
 
 # --- the variety rule ------------------------------------------------------------------------------------------
@@ -71,19 +52,19 @@ def test_the_action_decides_before_the_framing_for_a_character_that_moves() -> N
 
 def test_never_more_than_two_in_a_row_the_same_recipe() -> None:
     same = [stage("character", "reacts")] * 6
-    assert plan_recipes(same) == ["presence", "presence", "entrance", "presence", "presence", "entrance"]
+    assert plan_recipes(same) == ["lit_character", "lit_character", "living_scene"] * 2
 
 
 def test_without_a_second_choice_the_first_is_kept() -> None:
     assert plan_recipes([stage("group", "cheers")] * 4) == [
-        "living_scene", "living_set", "living_scene", "living_set",
+        "living_scene", "lit_character", "living_scene", "lit_character",
     ], "a whole picture with characters is never used twice in a row (#290)"  # fmt: skip
     assert plan_recipes([stage("object", "manipulates")] * 3) == ["lit_object"] * 3
 
 
 def test_the_plan_is_deterministic_and_a_missing_description_breaks_the_run() -> None:
     scenes: list[Staging | None] = [stage("character")] * 2 + [None] + [stage("character")] * 2
-    expected = ["presence", "presence", None, "presence", "presence"]
+    expected = ["lit_character", "lit_character", None, "lit_character", "lit_character"]
     assert plan_recipes(scenes) == plan_recipes(scenes) == expected
 
 
@@ -109,15 +90,15 @@ MAYOR_CAT = [
 ]
 
 
-def test_the_mayor_cat_video_gives_the_distribution_of_the_prototype() -> None:
+def test_the_mayor_cat_video_is_mostly_characters_and_places() -> None:
     chosen = plan_recipes([stage(*row) for row in MAYOR_CAT])
-    assert len(chosen) == 17
-    assert Counter(chosen) == {"living_set": 4, "living_scene": 4, "presence": 6, "lit_object": 2, "entrance": 1}
+    assert len(chosen) == 17 and set(chosen) == {"living_set", "living_scene", "lit_character", "lit_object"}
+    assert Counter(chosen)["living_set"] == 2 and Counter(chosen)["lit_object"] == 2
 
 
 def test_the_reason_is_in_french_and_names_the_second_choice() -> None:
-    assert reason(stage("character", "arrives"), "entrance") == "personnage qui arrive : entrée en scène"
-    assert "deuxième choix" in reason(stage("character", "reacts"), "entrance")
+    assert reason(stage("character", "arrives"), "lit_character").startswith("personnage")
+    assert "deuxième choix" in reason(stage("character", "reacts"), "living_scene")
 
 
 # --- old scripts -----------------------------------------------------------------------------------------------
@@ -127,10 +108,8 @@ def test_a_script_without_staging_loads_and_gets_no_new_warning() -> None:
     data = json.loads(json.dumps(EXAMPLE))
     for scene in data["scenes"]:
         scene.pop("staging")
-    for member in data["cast"]:
-        member.pop("size")
     script = Script.model_validate(data)
-    assert all(scene.staging is None for scene in script.scenes) and script.cast[0].size == "adult"
+    assert all(scene.staging is None for scene in script.scenes)
     assert not any("staging" in p for p in validate_script(script, Settings()))
     assert plan_recipes([scene.staging for scene in script.scenes]) == [None] * len(script.scenes)
     assert quality.script_warnings(script) == quality.script_warnings(Script.model_validate(EXAMPLE))
@@ -140,15 +119,12 @@ def test_a_script_written_by_claude_must_describe_every_scene() -> None:
     data = json.loads(json.dumps(EXAMPLE))
     data["scenes"][3].pop("staging")
     problems = validate_script(Script.model_validate(data), Settings(), require_motion=True)
-    assert "scène 3 : staging absent (sujet, action, cadrage, mot déclencheur, décor)" in problems
+    assert "scène 3 : staging absent (sujet, action, cadrage, décor)" in problems
 
 
 def test_the_example_is_valid_for_the_engine() -> None:
     script = Script.model_validate(EXAMPLE)
     assert not [p for p in validate_script(script, Settings(), require_motion=True) if "staging" in p]
-
-
-# --- the trigger word ------------------------------------------------------------------------------------------
 
 
 def scene(text: str, **staging: Any) -> Scene:
@@ -161,65 +137,6 @@ def scene(text: str, **staging: Any) -> Scene:
     return Scene.model_validate(base | {"staging": stage(staging.pop("subject", "character"), **staging).model_dump()})
 
 
-@pytest.mark.parametrize(
-    ("text", "trigger", "expected"),
-    [
-        ("Un chaton arrive sur la place.", "chaton", None),
-        ("Un chaton arrive sur la place.", "Chaton", None),
-        ("Elle tombe… Soudain !", "soudain", None),  # punctuation and case do not count
-        ("Elle tombe… Soudain !", "Soudain !", None),
-        ("Le roi renonce à l'Église.", "Église", "le mot déclencheur « Église » n'est pas dans le texte de la scène"),
-        ("Un chaton arrive.", "un chaton", "le mot déclencheur fait 2 mots, un seul est attendu"),
-        ("Un chaton arrive.", "  ", "mot déclencheur vide : choisis un mot du texte de la scène"),
-        ("Un chaton arrive.", "souris", "le mot déclencheur « souris » n'est pas dans le texte de la scène"),
-    ],
-)
-def test_the_trigger_is_one_word_of_the_text(text: str, trigger: str, expected: str | None) -> None:
-    problems = staging_problems(4, scene(text, trigger=trigger))
-    if expected is None:
-        assert not [p for p in problems if "trigger" in p]
-    else:
-        assert f"scène 4 : staging.trigger : {expected}" in problems
-
-
-def timing(text: str, starts: list[float], duration: float, offset: float = 10.0) -> SceneTiming:
-    words = [
-        WordTiming(text=w, start=offset + s, end=offset + s + 0.2) for w, s in zip(text.split(), starts, strict=True)
-    ]
-    return SceneTiming(index=0, text=text, audio_path="", start=offset, duration=duration, words=words)
-
-
-def test_the_instant_is_the_first_occurrence_from_the_start_of_the_scene() -> None:
-    t = timing("Le roi dit : le roi part.", [0.0, 0.4, 0.8, 1.0, 1.4, 1.8, 2.2], 3.0)
-    assert trigger_instant(t, "roi") == pytest.approx(0.4)
-    assert trigger_instant(t, "part.") == pytest.approx(2.2)
-    assert trigger_instant(t, "absent") is None
-
-
-def test_an_arrival_too_early_is_a_warning() -> None:
-    staging = stage("character", "arrives", trigger="chaton")
-    early = timing("Un chaton arrive.", [0.0, 0.2, 0.9], 2.0)
-    late = timing("Soudain un chaton arrive.", [0.0, 0.5, 1.0, 1.5], 3.0)
-    assert any(f"{ARRIVAL_LEAD}" in p for p in timing_problems(0, staging, "entrance", early))
-    assert timing_problems(0, staging, "entrance", late) == []
-    assert timing_problems(0, staging, "presence", early) == [], "the other recipes ignore the trigger"
-
-
-def test_the_quality_panel_collects_the_timing_warnings_under_r16() -> None:
-    data = json.loads(json.dumps(EXAMPLE))
-    script = Script.model_validate(data)
-    # scene 11 is an entrance: with every word read at once, its trigger word falls before the arrival can be in place
-    words = script.scenes[11].text.split()
-    starts = [0.0 for _ in words]
-    timeline = Timeline(
-        voice_engine="test",
-        scenes=[timing(script.scenes[11].text, starts, 4.0).model_copy(update={"index": 11})],
-    )
-    found = quality.staging_warnings(script, timeline)
-    assert found and {w.rule for w in found} == {"R16"} and all(w.stage == "voice" and w.scene == 11 for w in found)
-    assert quality.staging_warnings(script, Timeline(voice_engine="test", scenes=[])) == []
-
-
 # --- consistency of the fields ---------------------------------------------------------------------------------
 
 
@@ -229,28 +146,21 @@ def test_the_quality_panel_collects_the_timing_warnings_under_r16() -> None:
         ({"subject": "object", "action": "manipulates", "target": "the desk"}, "staging.object vide"),
         ({"subject": "character", "action": "manipulates"}, "staging.object vide"),
         ({"decor": " "}, "staging.decor vide"),
-        ({"decor_id": "Village Square"}, "staging.decor_id « Village Square » invalide"),
     ],
 )
 def test_inconsistent_fields_are_returned_to_claude(staging: dict[str, Any], message: str) -> None:
-    problems = staging_problems(2, scene("Un mot suffit.", trigger="mot", **staging))
+    problems = staging_problems(2, scene("Un mot suffit.", **staging))
     assert any(message in p for p in problems), problems
 
 
 def test_a_scenery_scene_shows_nobody() -> None:
-    s = scene("Un mot suffit.", trigger="mot", subject="scenery").model_copy(deep=True)
+    s = scene("Un mot suffit.", subject="scenery").model_copy(deep=True)
     s.shot.characters = ["edward"]
     assert any("scenery" in p for p in staging_problems(0, s))
 
 
 def test_an_object_scene_needs_no_target_any_more() -> None:
-    s = scene(
-        "Elle glisse le bulletin.",
-        trigger="bulletin",
-        subject="object",
-        action="manipulates",
-        object="a ballot",
-    )
+    s = scene("Elle glisse le bulletin.", subject="object", action="manipulates", object="a ballot")
     assert staging_problems(0, s) == []
 
 
@@ -262,23 +172,24 @@ def test_claude_writes_rain_in_the_decor_and_gets_the_closed_lists() -> None:
     ambience = schema["$defs"]["Staging"]["properties"]["ambience"]
     assert sorted(ambience["enum"]) == ["dust", "none", "smoke", "snow"]
     assert "staging" in schema["$defs"]["Scene"]["properties"]
-    assert schema["$defs"]["Character"]["properties"]["size"]["enum"] == ["adult", "child", "animal"]
+    assert "size" not in schema["$defs"]["Character"]["properties"]
+    assert not {"trigger", "decor_id"} & set(schema["$defs"]["Staging"]["properties"])
     prompt = ScriptGenerator(Settings(), llm=object())._load_system_prompt()  # type: ignore[arg-type]
-    for word in ("Mise en scène", "trigger", "decor_id", "cheers", "manipulates", "close_up", "drizzle"):
+    for word in ("Mise en scène", "cheers", "manipulates", "close_up", "drizzle"):
         assert word in prompt
-    assert "R16" not in prompt, "the comment lines are stripped before the prompt is sent"
+    assert "R16" not in prompt and "trigger" not in prompt and "decor_id" not in prompt
 
 
 # --- the « gesture » plan was removed (#279) -------------------------------------------------------------------
 
 
-def test_an_object_scene_of_an_older_script_stays_a_fixed_image() -> None:
+def test_an_object_scene_is_drawn_by_the_engine_unless_another_mode_is_chosen() -> None:
     from video_pipeline.scene2d_choices import SceneChoice, resolved_mode
 
     staging = stage("object", "manipulates", object="a pen")
-    assert candidates(staging) == ["lit_object"]
-    assert resolved_mode({"staging": staging.model_dump()}) == "still"
+    assert resolved_mode({"staging": staging.model_dump()}) == "2d"
     assert resolved_mode({"staging": staging.model_dump()}, SceneChoice(mode="clip")) == "clip"
+    assert resolved_mode({"text": "no description"}) == "still"
 
 
 def test_the_target_is_no_longer_asked_of_claude_but_old_scripts_still_load() -> None:

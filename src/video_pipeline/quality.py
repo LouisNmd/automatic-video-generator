@@ -69,21 +69,6 @@ def script_warnings(script: Script, max_key_words: int = 3) -> list[QualityWarni
     return found
 
 
-def staging_warnings(script: Script, timeline: Timeline) -> list[QualityWarning]:
-    """Trigger words of the 2D engine that fall too early or too late for their recipe (R16, hypothesis)."""
-    from .staging import plan_recipes, timing_problems  # lazy: staging → effects → motion_writer
-
-    recipes = plan_recipes([scene.staging for scene in script.scenes])
-    found: list[QualityWarning] = []
-    for index, (scene, recipe) in enumerate(zip(script.scenes, recipes, strict=True)):
-        timing = next((t for t in timeline.scenes if t.index == index), None)
-        if scene.staging is None or timing is None:
-            continue
-        problems = timing_problems(index, scene.staging, recipe, timing)
-        found += [QualityWarning("voice", "R16", problem, index) for problem in problems]
-    return found
-
-
 #: Longest first scene and longest silence before the first word that are not reported (#191). Editorial limits,
 #: marked ``[hypothèse]`` in the registry: no study gives these figures.
 MAX_OPENING_SECONDS = 4.0
@@ -152,8 +137,6 @@ def collect(
             found.append(QualityWarning("voice", "R7", item))
         else:
             found.append(QualityWarning("voice", "R7", item.message, item.scene))
-    if script is not None and timeline is not None:
-        found += staging_warnings(script, timeline)
     if timeline is not None:
         found += opening_warnings(settings, timeline)
     if hook_clip_warning:

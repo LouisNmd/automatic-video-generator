@@ -1958,22 +1958,6 @@
             "title": "Render Notes",
             "type": "array"
           },
-          "size": {
-            "default": "normal",
-            "title": "Size",
-            "type": "string"
-          },
-          "size_percent": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Size Percent"
-          },
           "still_kept": {
             "anyOf": [
               {
@@ -2008,40 +1992,6 @@
               "type": "array"
             },
             "title": "To Check",
-            "type": "array"
-          },
-          "trigger": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trigger"
-          },
-          "trigger_automatic": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trigger Automatic"
-          },
-          "trigger_manual": {
-            "default": false,
-            "title": "Trigger Manual",
-            "type": "boolean"
-          },
-          "words": {
-            "items": {
-              "$ref": "#/components/schemas/video_pipeline__app__engine2d_api__Word"
-            },
-            "title": "Words",
             "type": "array"
           }
         },
@@ -2110,33 +2060,6 @@
               }
             ],
             "title": "Recipe"
-          },
-          "size": {
-            "anyOf": [
-              {
-                "enum": [
-                  "small",
-                  "normal",
-                  "large"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Size"
-          },
-          "trigger": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trigger"
           }
         },
         "title": "EngineChoice",
@@ -3304,17 +3227,6 @@
       },
       "LayerView": {
         "properties": {
-          "counted_at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Counted At"
-          },
           "file": {
             "anyOf": [
               {
@@ -3346,13 +3258,6 @@
               "type": "string"
             },
             "title": "Reasons",
-            "type": "array"
-          },
-          "reused_in": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Reused In",
             "type": "array"
           },
           "scenes": {
@@ -5239,11 +5144,6 @@
             "title": "Scenes",
             "type": "array"
           },
-          "shared": {
-            "default": false,
-            "title": "Shared",
-            "type": "boolean"
-          },
           "version": {
             "anyOf": [
               {
@@ -6414,11 +6314,6 @@
             "title": "Reason",
             "type": "string"
           },
-          "trigger": {
-            "default": "",
-            "title": "Trigger",
-            "type": "string"
-          },
           "voice_note": {
             "default": "",
             "title": "Voice Note",
@@ -6794,7 +6689,7 @@
           },
           "words": {
             "items": {
-              "$ref": "#/components/schemas/video_pipeline__app__run_detail__Word"
+              "$ref": "#/components/schemas/Word"
             },
             "title": "Words",
             "type": "array"
@@ -7327,18 +7222,6 @@
         "title": "ShowCondition",
         "type": "object"
       },
-      "SizeSheet": {
-        "properties": {
-          "image": {
-            "$ref": "#/components/schemas/Media"
-          }
-        },
-        "required": [
-          "image"
-        ],
-        "title": "SizeSheet",
-        "type": "object"
-      },
       "SourceView": {
         "properties": {
           "title": {
@@ -7584,13 +7467,8 @@
             "type": "string"
           },
           "decor": {
-            "description": "En anglais : le lieu, sans aucun personnage ni objet manipulé (ex : 'a snowy village street at night, lit windows, a wooden fence').",
+            "description": "En anglais : le lieu où se passe la scène, pour la situer (ex : 'a snowy village street at night, lit windows, a wooden fence'). Ce qu'on y voit est dans `shot.frame`. Quand l'histoire revient au même endroit, décris-le avec les mêmes éléments.",
             "title": "Decor",
-            "type": "string"
-          },
-          "decor_id": {
-            "description": "Identifiant court du décor (minuscules, chiffres, - ou _). Un même lieu garde le même identifiant dans toutes les scènes où il revient : le dessin n'est fait qu'une fois.",
-            "title": "Decor Id",
             "type": "string"
           },
           "framing": {
@@ -7619,20 +7497,13 @@
             ],
             "title": "Subject",
             "type": "string"
-          },
-          "trigger": {
-            "description": "UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), mais ils peuvent être égaux.",
-            "title": "Trigger",
-            "type": "string"
           }
         },
         "required": [
           "subject",
           "action",
           "framing",
-          "trigger",
-          "decor",
-          "decor_id"
+          "decor"
         ],
         "title": "Staging",
         "type": "object"
@@ -8261,38 +8132,7 @@
         "title": "VoiceTest",
         "type": "object"
       },
-      "WorkdirRequest": {
-        "properties": {
-          "path": {
-            "title": "Path",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "title": "WorkdirRequest",
-        "type": "object"
-      },
-      "video_pipeline__app__engine2d_api__Word": {
-        "properties": {
-          "index": {
-            "title": "Index",
-            "type": "integer"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "index",
-          "text"
-        ],
-        "title": "Word",
-        "type": "object"
-      },
-      "video_pipeline__app__run_detail__Word": {
+      "Word": {
         "properties": {
           "end": {
             "title": "End",
@@ -8313,6 +8153,19 @@
           "end"
         ],
         "title": "Word",
+        "type": "object"
+      },
+      "WorkdirRequest": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "WorkdirRequest",
         "type": "object"
       }
     }
@@ -11989,7 +11842,7 @@
         "summary": "Engine View"
       },
       "put": {
-        "description": "Change the mode, the plan type or the trigger word of a scene. Always free (#272): a new plan type only\nsaves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D ».",
+        "description": "Change the mode, the plan type or the effects of a scene. Always free (#272): a new plan type only\nsaves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D ».",
         "operationId": "engine_set_api_runs__run__scenes__index__engine2d_put",
         "parameters": [
           {
@@ -12044,55 +11897,6 @@
           }
         },
         "summary": "Engine Set"
-      }
-    },
-    "/api/runs/{run}/scenes/{index}/engine2d/size-sheet": {
-      "post": {
-        "description": "The scene at several character heights (#278): free, local, in no fingerprint.",
-        "operationId": "make_size_sheet_api_runs__run__scenes__index__engine2d_size_sheet_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run",
-            "required": true,
-            "schema": {
-              "title": "Run",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "index",
-            "required": true,
-            "schema": {
-              "title": "Index",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SizeSheet"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Make Size Sheet"
       }
     },
     "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {

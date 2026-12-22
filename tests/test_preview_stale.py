@@ -39,8 +39,7 @@ def _run(run: Path) -> Path:
     scenes, timings = [], []
     index = LayersIndex()
     for i in range(3):
-        staging = {"subject": "scenery", "action": "none", "framing": "wide", "decor": "a harbour", "trigger": "un"}
-        staging["decor_id"] = "harbour"
+        staging = {"subject": "scenery", "action": "none", "framing": "wide", "decor": "a harbour"}
         shot = {"frame": "a quay", "motion": "he waits", "camera": "static", "light": "day", "characters": ["a"]}
         scenes.append({"text": "un deux", "beat": "hook", "claims": [], "shot": shot, "staging": staging})
         words = [{"text": "un", "start": i * 2.0, "end": i * 2.0 + 1}]
@@ -52,7 +51,7 @@ def _run(run: Path) -> Path:
         _file(run / rs.VISUALS_DIR / "layers" / f"decor_{i}.marks.json", 100, "{}")
         index.layers[f"decor_{i}"] = LayerEntry(key="k", kind="decor", file=f"decor_{i}.png")
         index.scenes[str(i)] = SceneLayers(recipe="living_set", layers=[f"decor_{i}"])
-    cast = [{"id": "a", "name": "Ada", "real_person": False, "size": "adult", "look": "a red scarf"}]
+    cast = [{"id": "a", "name": "Ada", "real_person": False, "look": "a red scarf"}]
     script = {"title": "t", "description": "d", "hashtags": [], "hook": "un", "setting": "s", "palette": "warm"}
     _file(run / rs.SCRIPT, 100, json.dumps({**script, "cast": cast, "scenes": scenes}))
     _file(run / rs.TIMELINE, 100, json.dumps({"voice_engine": "edge", "scenes": timings}))
@@ -97,8 +96,6 @@ def _sound(run: Path) -> None:
 SCENE_CHANGES: dict[str, Callable[[Path], None]] = {
     "plan": _choice(recipe="character_walks"),
     "mode": _choice(mode="still"),
-    "trigger": _choice(trigger="deux"),
-    "size": _choice(size="large"),
     "drawing": lambda run: _file(run / rs.VISUALS_DIR / "layers" / "decor_1.png", 100, "another drawing") and None,
     "marker": lambda run: _file(run / rs.VISUALS_DIR / "layers" / "decor_1.marks.json", 100, '{"a": 1}') and None,
     "staging by hand": _script(lambda s: s["staging"].update(decor="a market")),
@@ -189,14 +186,9 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
         path = run / rs.VISUALS_DIR / "layers" / "choices.json"
         return path.exists() and '"still"' in path.read_text(encoding="utf-8")
 
-    def cast(run: Path) -> None:
-        _edit(run / rs.SCRIPT, lambda d: d["cast"][0].update(size="child"))
-
     changes = {
         **SCENE_CHANGES,
         "ambience": _script(lambda s: s["staging"].update(ambience="dust")),
-        "cast": cast,
-        "framing": _script(lambda s: s["staging"].update(framing="medium")),
     }
     changed = []
     for name, change in changes.items():
@@ -207,7 +199,7 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
         if before[0] != after[0]:
             changed.append(name)
             assert before[1] != after[1], name
-    assert {"mode", "trigger", "drawing", "flash", "framing", "cast", "ambience"} <= set(changed)
+    assert {"mode", "drawing", "flash", "ambience"} <= set(changed)
 
 
 def test_the_page_tells_the_stale_previews_without_loading_numpy_or_opencv(tmp_path: Path) -> None:

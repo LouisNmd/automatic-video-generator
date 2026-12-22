@@ -33,7 +33,7 @@ def test_a_refused_drawing_and_a_complete_run_are_never_drawn_again_by_themselve
     run: tuple[Path, Path],  # noqa: F811
 ) -> None:
     _, visuals = run
-    gen, _ = make(bad={"decor": 1})
+    gen, _ = make(bad={"scene": 1})
     report = gen.generate(make_script(), visuals)
     assert report.refused or report.flagged
     again, ai = make()

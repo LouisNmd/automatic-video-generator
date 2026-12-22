@@ -81,9 +81,7 @@ PUBLISHED = [
 def _entry(n: int, text: str) -> HookEntry:
     """No image is known for these sentences: the judge reads them with a neutral, empty description."""
     shot = Shot(frame="(image non précisée)", motion="(non précisé)", characters=[], camera="static", light="")
-    staging = Staging(
-        subject="character", action="none", framing="medium", trigger="x", decor="", decor_id="x", object="", target=""
-    )
+    staging = Staging(subject="character", action="none", framing="medium", decor="", object="", target="")
     form: Form = "question" if text.endswith("?") else "statement"
     return HookEntry(id=n, text=text, family="current", form=form, shot=shot, staging=staging)
 

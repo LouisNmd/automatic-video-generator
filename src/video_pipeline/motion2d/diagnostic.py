@@ -1,7 +1,7 @@
 """Rendu de diagnostic : prouve que le moteur 2D tourne (ici, dans l'app empaquetée, sur le Mac de Louis).
 
-Tout est généré : un décor et un « personnage » sur fond vert dessinés par le code, détourés, posés, animés
-une seconde, encodés par FFmpeg. Aucun fichier de Louis, aucun réseau, aucun appel payant.
+Tout est généré : une image dessinée par le code, animée une seconde par le moteur et encodée par FFmpeg.
+Aucun fichier de Louis, aucun réseau, aucun appel payant.
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ import cv2
 import numpy as np
 
 from ..config import Settings
-from .curves import smooth
-from .layer import Canvas, camera, compose, opaque, pose, put
-from .matte import matte
+from .layer import Canvas
+from .lit import breathing
+from .table import CANVAS
 from .writer import FrameWriter
 
 __all__ = ["peak_memory_mb", "render_check", "report_lines"]
@@ -33,35 +33,14 @@ def peak_memory_mb() -> float:
     return peak / (1024 * 1024 if sys.platform == "darwin" else 1024)
 
 
-def _drawings(canvas: Canvas) -> tuple[Any, Any]:
-    """Un décor opaque et un personnage sur fond vert, tous deux synthétiques."""
+def _drawing(canvas: Canvas) -> Any:
+    """Une image synthétique : un ciel, un sol et une forme."""
     h, w = canvas.height, canvas.width
-    sky = np.zeros((h, w, 3), np.uint8)
-    sky[:] = (170, 120, 70)
-    cv2.rectangle(sky, (0, int(h * 0.7)), (w, h), (90, 140, 90), -1)
-    figure = np.zeros((h // 3, w // 4, 3), np.uint8)
-    figure[:] = (0, 255, 0)
-    cv2.ellipse(
-        figure,
-        (figure.shape[1] // 2, figure.shape[0] // 2),
-        (figure.shape[1] // 3, figure.shape[0] // 2 - 8),
-        0,
-        0,
-        360,
-        (40, 60, 200),
-        -1,
-    )
-    cv2.ellipse(
-        figure,
-        (figure.shape[1] // 2, figure.shape[0] // 2),
-        (figure.shape[1] // 3, figure.shape[0] // 2 - 8),
-        0,
-        0,
-        360,
-        (14, 14, 16),
-        6,
-    )
-    return opaque(sky), matte(figure).layer
+    picture = np.zeros((h, w, 3), np.uint8)
+    picture[:] = (170, 120, 70)
+    cv2.rectangle(picture, (0, int(h * 0.7)), (w, h), (90, 140, 90), -1)
+    cv2.ellipse(picture, (w // 2, int(h * 0.62)), (w // 10, h // 9), 0, 0, 360, (40, 60, 200), -1, cv2.LINE_AA)
+    return picture
 
 
 def render_check(settings: Settings, target: Path | None = None) -> dict[str, Any]:
@@ -75,35 +54,15 @@ def render_check(settings: Settings, target: Path | None = None) -> dict[str, An
     canvas, fps = Canvas(width, height), settings.assembler.fps
     frames = round(SECONDS * fps)
     started = time.perf_counter()
-    background, character = _drawings(canvas)
+    picture = _drawing(CANVAS)  # the effects work at the size of the engine
+    light = breathing(picture, SECONDS)
     with tempfile.TemporaryDirectory() as tmp:
         out = target or Path(tmp) / "diagnostic.mp4"
         with FrameWriter(out, canvas, fps, frames) as writer:
             for i in range(frames):
-                u = smooth(i / max(1, frames - 1))
-                frame = np.zeros((height, width, 3), np.uint8)
-                cam = camera(canvas, 1 + 0.05 * u)
-                put(
-                    frame,
-                    background,
-                    compose(pose(width / 2, height, 1, px=background.shape[1] / 2, py=background.shape[0]), cam),
+                writer.write(
+                    np.asarray(cv2.resize(light(picture, i / fps), (width, height), interpolation=cv2.INTER_AREA))
                 )
-                put(
-                    frame,
-                    character,
-                    compose(
-                        pose(
-                            width * (0.3 + 0.4 * u),
-                            height * 0.8,
-                            1,
-                            rot=6 * (u - 0.5),
-                            px=character.shape[1] / 2,
-                            py=character.shape[0],
-                        ),
-                        cam,
-                    ),
-                )
-                writer.write(frame)
         size = out.stat().st_size
     return {
         "numpy": np.__version__,

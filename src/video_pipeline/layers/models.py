@@ -19,13 +19,14 @@ CONFIDENCE_THRESHOLD = 0.40
 
 #: What a drawing is. The kind decides its prompt, its checks and its marks.
 LayerKind = Literal[
-    "profile",  # one character or animal in profile, standing or arriving, on green
-    "standing",  # one character standing, on green
+    "lit_character",  # the characters in their place, lit from one side (#382)
     "decor",  # a place with no character
-    "scene",  # a whole picture, place and characters together, no green (#290)
-    "lit_object",  # one object in the centre, lit from one side, no green (#310)
-    # Read-only: drawings of removed plans (« gesture » in #279; crossing, crowd and close-up in #296). They stay in
+    "scene",  # a whole picture, place and characters together (#290)
+    "lit_object",  # one object in the centre, lit from one side (#310)
+    # Read-only: drawings of removed plans (#279, #296, and the cut-outs on green of #382). They stay in
     # the ``index.json`` of old runs (and their files on disk), but nothing plans, checks, redraws or lists them.
+    "profile",
+    "standing",
     "walker",
     "face",
     "face_closed",
@@ -37,14 +38,11 @@ LayerKind = Literal[
 
 #: The kinds that only exist in old runs: loaded, never used.
 LEGACY_KINDS: frozenset[str] = frozenset(
-    {"walker", "face", "face_closed", "crowd", "hand_held", "hand_open", "decor_object"}
+    {"profile", "standing", "walker", "face", "face_closed", "crowd", "hand_held", "hand_open", "decor_object"}
 )
 
-#: The kinds drawn on a flat green background and cut out by the matte.
-CUTOUT_KINDS: frozenset[str] = frozenset({"profile", "standing"})
-
-#: The drawings with computed marks (the ground point of a cut-out, the source of a lit object).
-MARKED_KINDS: frozenset[str] = CUTOUT_KINDS | {"lit_object"}
+#: The drawings with a computed mark: the source of the light.
+MARKED_KINDS: frozenset[str] = frozenset({"lit_character", "lit_object"})
 
 #: ``kept``: refused by the automatic check, kept as it is by the person (#257): the check is then an opinion.
 Origin = Literal["generated", "manual", "kept"]

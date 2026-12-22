@@ -38,9 +38,9 @@ def test_the_streaks_are_the_same_at_the_same_instant_and_fall() -> None:
 
 
 def test_a_decor_without_rain_is_unchanged_and_a_rainy_one_moves() -> None:
-    dry = Decor(d.decor(), "a street", True, "medium")
-    wet = Decor(d.decor(), "a rainy street", True, "medium")
+    dry = Decor(d.decor(), "a street", True)
+    wet = Decor(d.decor(), "a rainy street", True)
     assert not dry.rain and wet.rain and wet.moves
     assert not np.array_equal(dry.frame(0.2), wet.frame(0.2))
-    assert Decor(d.decor(), "a rainy street", False, "medium").rain, "behind a standing character too"
-    assert not Decor(d.decor(), "a reef under the rain, underwater", True, "medium").rain
+    assert Decor(d.decor(), "a rainy street", False).rain, "in a whole picture too"
+    assert not Decor(d.decor(), "a reef under the rain, underwater", True).rain

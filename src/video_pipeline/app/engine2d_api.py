@@ -1,4 +1,4 @@
-"""The 2D engine in the app (#181): per-scene mode, plan type and trigger word, marks, drawings.
+"""The 2D engine in the app (#181): per-scene mode, plan type, effects, marks, drawings.
 
 The front shows, the server computes. Nothing here draws or pays by itself: what costs money answers 409 with its
 plan until the request says ``confirmed``. Every write takes ``run.lock`` and is atomic; a mark placed by the user
@@ -21,9 +21,9 @@ from .. import run_state as rs
 from ..archive import records
 from ..clips import ClipGenerator
 from ..config import Settings
-from ..effects import trigger_problem
 from ..layers.analysis import save_png
 from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks
+from ..layers.marks import light_marks
 from ..layers.models import CONFIDENCE_THRESHOLD, MARKED_KINDS, LayerEntry, Mark, Marks, marks_path
 from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
@@ -33,19 +33,16 @@ from ..run_lock import RunLockedError, run_lock
 from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
 from ..scene2d_effects import EFFECTS, INTENSITIES, normalize, read_seen
 from ..script_models import Script
-from ..staging import RECIPE_LABELS, RETIRED, plan_recipes, reason
+from ..staging import RECIPE_LABELS, plan_recipes, reason
 from ..visuals import load_script
 from ..visuals.images import sha256
 from . import editing
 from .jobs import JobView
 from .layers_review import ReviewItem, layers_review
-from .run_detail import Media
 
 __all__ = ["register"]
 
 #: What the user is asked to click, in French, by mark name (« Clique sur … »).
-#: A plan with a character, picked for a scene that names none (#289).
-NO_CHARACTER = "Cette scène n'a pas de personnage pour ce plan"
 #: Names of the zones placed on a whole picture, one per character (#290).
 ZONE_NAMES = tuple(f"person_{n}" for n in range(1, 5))
 #: Radius of a zone, relative to the height of the drawing: the default, the smallest and the largest.
@@ -56,13 +53,6 @@ NO_ZONE_NOTICE = (
 )
 
 MARK_LABELS: dict[str, str] = {
-    "ground": "le sol sous les pieds",
-    "neck": "la base du cou",
-    "ear_left": "l'oreille gauche",
-    "ear_right": "l'oreille droite",
-    "head": "le centre de la tête",
-    "tail": "le bout de la queue",
-    "top": "le haut de la tête",
     "light": "la source de lumière",
     **{name: f"le personnage {n}" for n, name in enumerate(ZONE_NAMES, 1)},
 }
@@ -92,10 +82,8 @@ class LayerView(BaseModel):
     #: Path under the run folder, with a version for the cache (``files/<path>?v=<version>``).
     file: str | None = None
     version: str | None = None
-    #: Scenes (from 0) that use this drawing, the one that made it first, and the other drawing of its pair.
+    #: The scene of the drawing (from 0).
     scenes: list[int] = Field(default_factory=list)
-    reused_in: list[int] = Field(default_factory=list)
-    counted_at: int | None = None
     marks: list[MarkView] = Field(default_factory=list)
     #: Marks under the confidence threshold: the app asks to click them, one at a time.
     to_check: list[str] = Field(default_factory=list)
@@ -112,28 +100,6 @@ class RecipeOption(BaseModel):
     #: Drawings this plan type still needs (to draw, paid) and what they would cost at most.
     new_drawings: int = 0
     usd_high: float = 0.0
-
-
-class Word(BaseModel):
-    index: int
-    text: str
-
-
-def _size_percent(recipe: str | None, staging: Any, child: bool, size: str | None) -> int | None:
-    """The share of the height the character is given (the table's, with the scene's size): what the screen says."""
-    from ..motion2d.table import CHILD, FRAMINGS, HEADROOM, SIZES
-
-    table = FRAMINGS[staging.framing]
-    if recipe not in ("presence", "entrance") or table.height is None:
-        return None
-    share = table.height * SIZES[size or "normal"] * (CHILD if child else 1.0)
-    return round(min(share, table.ground - HEADROOM) * 100)
-
-
-def _is_child(script: Script, scene: Any) -> bool:
-    cast = {c.id: c for c in script.cast}
-    first = next((cast[c] for c in scene.shot.characters if c in cast), None)
-    return first is not None and first.size == "child"
 
 
 class EffectView(BaseModel):
@@ -160,13 +126,6 @@ class Engine2DView(BaseModel):
     recipe_manual: bool = False
     reason: str | None = None
     options: list[RecipeOption] = Field(default_factory=list)
-    trigger: str | None = None
-    trigger_automatic: str | None = None
-    trigger_manual: bool = False
-    #: « Taille du personnage » (#278). ``size_percent`` is None when the scene has no standing character.
-    size: str = "normal"
-    size_percent: int | None = None
-    words: list[Word] = Field(default_factory=list)
     layers: list[LayerView] = Field(default_factory=list)
     #: ``[layer id, mark name, French label]`` of every mark that needs a click.
     to_check: list[tuple[str, str, str]] = Field(default_factory=list)
@@ -206,18 +165,11 @@ class EngineChoice(BaseModel):
 
     mode: Literal["2d", "clip", "still"] | None = None
     recipe: str | None = None
-    trigger: str | None = None
-    #: ``normal`` or ``null`` = the table's size.
-    size: Literal["small", "normal", "large"] | None = None
     #: The ticked effects (#381): ``null`` = the engine's own, an empty list = none. Unknown ids are ignored.
     effects: list[str] | None = None
     #: 25 to 175 percent by steps of 25; ``null`` or 100 = the engine's own.
     intensity: int | None = None
     confirmed: bool = False
-
-
-class SizeSheet(BaseModel):
-    image: Media
 
 
 class EngineResult(BaseModel):
@@ -271,7 +223,7 @@ class LayersSummary(BaseModel):
     scenes_2d: list[int] = Field(default_factory=list)
     #: Of those, the scenes that have drawings to make.
     scenes_to_draw: list[int] = Field(default_factory=list)
-    #: Drawings to make (a shared drawing counts once).
+    #: Drawings to make (one per scene).
     drawings: int = 0
     usd_low: float = 0.0
     #: The exact cost: one call per drawing (#275), so the same as ``usd_low`` unless the sizes differ.
@@ -342,7 +294,6 @@ def _layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) ->
         file=file,
         version=version,
         scenes=list(entry.scenes),
-        counted_at=min(entry.scenes) if entry.scenes else None,
         marks=marks,
         to_check=[m.name for m in marks if not m.trusted],
     )
@@ -412,50 +363,29 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         _layer_view(run_dir, i, entries) if i in entries else _missing_view(i, missing.get(i, i.split(":")[0]), index)
         for i in ids
     ]
-    shared = {v.id: [s for s in v.scenes if s != index] for v in views}
-    for v in views:
-        v.reused_in = shared[v.id]
     options: list[RecipeOption] = []
-    by_hand = staging.subject == "object"  # no automatic plan: every plan can be picked (#289)
     for recipe, label in RECIPE_LABELS.items():
-        if recipe == "lit_object" and not (by_hand or staging.object.strip()):
+        if recipe == "lit_object" and not staging.object.strip():
             continue  # nothing to light: the plan is not offered
         option = RecipeOption(recipe=recipe, label=label, current=recipe == current, automatic=recipe == automatic)
         found = generator.plan(raw, visuals, {index}, None, {index: recipe})
         if index in found.unplayable:
-            if by_hand:
-                option.why_not = NO_CHARACTER  # said, not forbidden: the drawing checks have the last word
-            else:
-                option.playable, option.why_not = False, found.unplayable[index]
+            option.playable, option.why_not = False, found.unplayable[index]
         else:
             option.new_drawings = len(found.new)
             option.usd_high = plan_layers(run_dir, settings, [index], None, {index: recipe}).usd_high
         options.append(option)
-    words = [Word(index=n, text=w) for n, w in enumerate(scene.text.split())]
     default_mode = resolved_mode(scene)
     mode = resolved_mode(scene, choice)
     notice: str | None = None
-    stored = choice.recipe or (scene_layers.recipe if scene_layers is not None else None)
-    if by_hand and current is None:
-        if stored is not None and RETIRED.get(stored, stored) not in RECIPE_LABELS:
-            # A plan that no longer exists (« gesture », #279): the scene falls back to its still image.
-            mode = "still"
-            notice = (
-                "Le plan « Geste sur un objet » a été retiré : cette scène est maintenant une image fixe. "
-                "Vous pouvez choisir un autre plan type ou la passer en Clip IA."
-            )
-        elif mode == "2d":
-            notice = "Choisissez un plan type pour cette scène."
-    elif by_hand and next(o for o in options if o.current).why_not:
-        notice = f"{NO_CHARACTER} : les calques ne peuvent pas être dessinés."
     if (
         notice is None
         and current == "living_scene"
         and any(v.kind == "scene" and v.file and not v.marks for v in views)
     ):
         notice = NO_ZONE_NOTICE
-    asked_before = (choice.recipe, scene_layers.recipe if scene_layers is not None else None)
-    if current and any(recipe in RETIRED for recipe in asked_before):
+    stored = choice.recipe or (scene_layers.recipe if scene_layers is not None else None)
+    if current and stored is not None and stored not in RECIPE_LABELS:
         notice = f"Ce plan n'existe plus : la scène utilise « {RECIPE_LABELS[current]} »."
     mine = next((o for o in options if o.current), None)
     drawn = (
@@ -476,12 +406,6 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         recipe_manual=bool(choice.recipe),
         reason=reason(staging, current) if current else None,
         options=options,
-        trigger=choice.trigger or staging.trigger,
-        trigger_automatic=staging.trigger,
-        trigger_manual=bool(choice.trigger),
-        size=choice.size or "normal",
-        size_percent=_size_percent(current, staging, _is_child(script, scene), choice.size) if mode == "2d" else None,
-        words=words,
         layers=views,
         to_check=[(v.id, name, MARK_LABELS.get(name, name)) for v in views for name in v.to_check],
         drawn=drawn,
@@ -558,19 +482,12 @@ def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
     try:
         with run_lock(run_dir, "marks"):
             try:
-                fresh = generator._compute_marks(by_id[layer], layers_dir)
+                fresh = light_marks(by_id[layer].side)
             except Exception as e:  # an unreadable drawing: a French message, nothing is lost
                 raise HTTPException(422, f"Repères non calculés : {e}") from e
             _atomic_marks(layers_dir, entry, fresh)
     except RunLockedError as e:
         raise HTTPException(409, str(e)) from e
-
-
-def _forget_drawn_scene(visuals_dir: Path, index: int) -> None:
-    """Unregister the drawings of an object scene that has no plan any more: they stay on disk (#218)."""
-    layers = LayerGenerator.load_index(visuals_dir)
-    if layers.scenes.pop(str(index), None) is not None:
-        LayerGenerator.save_index(visuals_dir, layers)
 
 
 def _set_selection(run_dir: Path, index: int, count: int, clip: bool) -> None:
@@ -685,7 +602,7 @@ def register(
 
     @app.put("/api/runs/{run}/scenes/{index}/engine2d", response_model=EngineResult)
     def engine_set(run: str, index: int, body: EngineChoice) -> Any:
-        """Change the mode, the plan type or the trigger word of a scene. Always free (#272): a new plan type only
+        """Change the mode, the plan type or the effects of a scene. Always free (#272): a new plan type only
         saves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D »."""
         run_dir = editable(run)
         cfg = _settings_of(run_dir)
@@ -702,13 +619,9 @@ def register(
             if body.recipe not in RECIPE_LABELS:
                 raise HTTPException(422, f"Plan type inconnu : {body.recipe}")
             found = LayerGenerator(cfg).plan(raw, visuals, {index}, None, {index: body.recipe})
-            if index in found.unplayable and scene.staging.subject != "object":
+            if index in found.unplayable:
                 raise HTTPException(422, found.unplayable[index])
             asked = body.recipe
-        if "trigger" in fields and body.trigger is not None:
-            problem = trigger_problem(scene.text, body.trigger)
-            if problem:
-                raise HTTPException(422, problem)
         if "intensity" in fields and body.intensity is not None and body.intensity not in INTENSITIES:
             raise HTTPException(422, "L'intensité va de 25 à 175 %, par pas de 25.")
         if fields & {"mode", "recipe"} and index in records.active(run_dir):
@@ -720,28 +633,12 @@ def register(
                 if "mode" in fields:
                     choice.mode = body.mode
                 if "recipe" in fields:
-                    choice.recipe = (
-                        None
-                        if asked is None
-                        or (
-                            scene.staging.subject != "object"
-                            and asked == plan_recipes([s.staging for s in script.scenes])[index]
-                        )
-                        else asked
-                    )
+                    automatic = plan_recipes([s.staging for s in script.scenes])[index]
+                    choice.recipe = None if asked in (None, automatic) else asked
                 if "effects" in fields:
                     choice.effects = None if body.effects is None else normalize(body.effects)
                 if "intensity" in fields:
                     choice.intensity = None if body.intensity in (None, 100) else body.intensity
-                if "size" in fields:
-                    choice.size = None if body.size == "normal" else body.size
-                if "trigger" in fields:
-                    choice.trigger = None if body.trigger in (None, scene.staging.trigger) else body.trigger
-                if scene.staging.subject == "object" and "mode" not in fields and "recipe" in fields:
-                    if asked is not None and choice.mode == "still":
-                        choice.mode = None  # picking a plan asks for the engine (#289)
-                    elif asked is None:
-                        _forget_drawn_scene(visuals, index)  # back to the still image: nothing left to play
                 choices.scenes[str(index)] = choice
                 save_choices(visuals, choices)
                 if "mode" in fields:
@@ -749,22 +646,6 @@ def register(
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
         return EngineResult(view=build_view(run_dir, cfg, index))
-
-    @app.post("/api/runs/{run}/scenes/{index}/engine2d/size-sheet", response_model=SizeSheet)
-    def make_size_sheet(run: str, index: int) -> SizeSheet:
-        """The scene at several character heights (#278): free, local, in no fingerprint."""
-        from ..motion2d import MotionUnavailableError
-        from ..motion2d.size_sheet import size_sheet
-
-        run_dir = editable(run)
-        try:
-            with run_lock(run_dir, "engine2d"):
-                path = size_sheet(_settings_of(run_dir), run_dir, index)
-        except RunLockedError as e:
-            raise HTTPException(409, str(e)) from e
-        except (ValueError, MotionUnavailableError) as e:
-            raise HTTPException(422, str(e)) from e
-        return SizeSheet(image=Media(path=path.relative_to(run_dir).as_posix(), version=str(path.stat().st_mtime_ns)))
 
     @app.put("/api/runs/{run}/layers/marks", response_model=None)
     def mark_set(run: str, body: MarkMove) -> None:

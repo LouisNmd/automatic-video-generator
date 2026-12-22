@@ -33,9 +33,7 @@ def _entry(entry_id: int, edits: list[Edit], claim: str = "Une clé existe.", te
         camera="static",
         light="dawn",
     )
-    staging = Staging(
-        subject="character", action="reacts", framing="close_up", trigger="clé", decor="a harbour", decor_id="harbour"
-    )
+    staging = Staging(subject="character", action="reacts", framing="close_up", decor="a harbour")
     return HookEntry(
         id=entry_id, text=text, family="mysterious_object", form="statement", claim=claim, claim_scene=1,
         shot=shot, staging=staging, edits=edits, status="finalist",
@@ -110,7 +108,6 @@ def test_a_finalist_with_one_edit_accepted_and_one_refused(run: Path) -> None:
     assert choice.accepted_edits == [0] and choice.refused_edits == [1]
     assert choice.changed_scenes == [0, 2]
     assert raw["scenes"][0]["claims"] == ["Une clé existe."]
-    assert raw["scenes"][0]["staging"]["trigger"] == "clé"
     assert (run / "script.original.json").exists() and (run / hook_choice.HOOK_BEFORE).exists()
 
 
@@ -340,7 +337,7 @@ def test_api_view_gives_the_plan_type_the_edit_counts_and_the_preview(
     make_run(target)
     view = http.get(f"/api/runs/{target.name}/hook").json()
     card = view["finalists"][0]
-    assert card["recipe_label"] == "Présence"
+    assert card["recipe_label"] == "Personnage éclairé"
     assert card["edit_count"] == 2 and card["essential_count"] == 1
     assert view["current_card"] is None and view["previous"] == []
     answer = http.post(

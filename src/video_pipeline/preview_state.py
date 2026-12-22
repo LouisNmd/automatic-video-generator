@@ -123,15 +123,14 @@ class PreviewState:
         scenes = self._script.get("scenes") or []
         scene = scenes[index] if index < len(scenes) else {}
         shown = (scene.get("shot") or {}).get("characters") or []
-        cast = {c.get("id"): c.get("size") for c in self._script.get("cast") or []}
         parts: list[Any] = [
             inputs.frames[index],
-            inputs.timeline.scenes[index].model_dump(mode="json"),  # the trigger is a word of the voice
+            inputs.timeline.scenes[index].model_dump(mode="json"),  # word timings place the captions
             clip is None,
             _content(source),
             chain,  # image or clip fitting, camera, flash
             scene.get("staging"),
-            [[c, cast.get(c)] for c in shown],
+            list(shown),
         ]
         if clip is None:  # a clip wins over the 2D engine
             parts.append(choice_of(self.visuals, index).model_dump(mode="json"))

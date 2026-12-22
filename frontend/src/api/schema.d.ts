@@ -1317,31 +1317,11 @@ export interface paths {
         get: operations["engine_view_api_runs__run__scenes__index__engine2d_get"];
         /**
          * Engine Set
-         * @description Change the mode, the plan type or the trigger word of a scene. Always free (#272): a new plan type only
+         * @description Change the mode, the plan type or the effects of a scene. Always free (#272): a new plan type only
          *     saves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D ».
          */
         put: operations["engine_set_api_runs__run__scenes__index__engine2d_put"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run}/scenes/{index}/engine2d/size-sheet": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Make Size Sheet
-         * @description The scene at several character heights (#278): free, local, in no fingerprint.
-         */
-        post: operations["make_size_sheet_api_runs__run__scenes__index__engine2d_size_sheet_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3166,13 +3146,6 @@ export interface components {
             recipe_manual: boolean;
             /** Render Notes */
             render_notes?: string[];
-            /**
-             * Size
-             * @default normal
-             */
-            size: string;
-            /** Size Percent */
-            size_percent?: number | null;
             /** Still Kept */
             still_kept?: string | null;
             /**
@@ -3186,17 +3159,6 @@ export interface components {
                 string,
                 string
             ][];
-            /** Trigger */
-            trigger?: string | null;
-            /** Trigger Automatic */
-            trigger_automatic?: string | null;
-            /**
-             * Trigger Manual
-             * @default false
-             */
-            trigger_manual: boolean;
-            /** Words */
-            words?: components["schemas"]["video_pipeline__app__engine2d_api__Word"][];
         };
         /**
          * EngineChoice
@@ -3216,10 +3178,6 @@ export interface components {
             mode?: ("2d" | "clip" | "still") | null;
             /** Recipe */
             recipe?: string | null;
-            /** Size */
-            size?: ("small" | "normal" | "large") | null;
-            /** Trigger */
-            trigger?: string | null;
         };
         /** EngineResult */
         EngineResult: {
@@ -3739,8 +3697,6 @@ export interface components {
         };
         /** LayerView */
         LayerView: {
-            /** Counted At */
-            counted_at?: number | null;
             /** File */
             file?: string | null;
             /** Id */
@@ -3751,8 +3707,6 @@ export interface components {
             marks?: components["schemas"]["MarkView"][];
             /** Reasons */
             reasons?: string[];
-            /** Reused In */
-            reused_in?: number[];
             /** Scenes */
             scenes?: number[];
             /** Status */
@@ -4641,11 +4595,6 @@ export interface components {
             reasons?: string[];
             /** Scenes */
             scenes?: number[];
-            /**
-             * Shared
-             * @default false
-             */
-            shared: boolean;
             /** Version */
             version?: string | null;
         };
@@ -5105,11 +5054,6 @@ export interface components {
              */
             reason: string;
             /**
-             * Trigger
-             * @default
-             */
-            trigger: string;
-            /**
              * Voice Note
              * @default
              */
@@ -5235,7 +5179,7 @@ export interface components {
             /** Versions */
             versions?: components["schemas"]["ImageVersion"][];
             /** Words */
-            words?: components["schemas"]["video_pipeline__app__run_detail__Word"][];
+            words?: components["schemas"]["Word"][];
         };
         /** ScriptCheck */
         ScriptCheck: {
@@ -5430,10 +5374,6 @@ export interface components {
             /** Field */
             field: string;
         };
-        /** SizeSheet */
-        SizeSheet: {
-            image: components["schemas"]["Media"];
-        };
         /** SourceView */
         SourceView: {
             /** Title */
@@ -5550,14 +5490,9 @@ export interface components {
             ambience: "none" | "snow" | "dust" | "smoke";
             /**
              * Decor
-             * @description En anglais : le lieu, sans aucun personnage ni objet manipulé (ex : 'a snowy village street at night, lit windows, a wooden fence').
+             * @description En anglais : le lieu où se passe la scène, pour la situer (ex : 'a snowy village street at night, lit windows, a wooden fence'). Ce qu'on y voit est dans `shot.frame`. Quand l'histoire revient au même endroit, décris-le avec les mêmes éléments.
              */
             decor: string;
-            /**
-             * Decor Id
-             * @description Identifiant court du décor (minuscules, chiffres, - ou _). Un même lieu garde le même identifiant dans toutes les scènes où il revient : le dessin n'est fait qu'une fois.
-             */
-            decor_id: string;
             /**
              * Framing
              * @description Taille à l'image : close_up (gros plan), medium (moyen), wide (large).
@@ -5576,11 +5511,6 @@ export interface components {
              * @enum {string}
              */
             subject: "character" | "group" | "object" | "scenery";
-            /**
-             * Trigger
-             * @description UN mot de `text` (recopié exactement) sur lequel l'action se produit : l'arrivant est en place sur le mot, la foule explose sur le mot. Si le mot revient dans la phrase, c'est sa première occurrence qui compte. Différent de `emphasis` (le mot mis en valeur à l'écran), mais ils peuvent être égaux.
-             */
-            trigger: string;
         };
         /** StatsConnections */
         StatsConnections: {
@@ -5877,26 +5807,19 @@ export interface components {
             /** Voice Id */
             voice_id: string;
         };
-        /** WorkdirRequest */
-        WorkdirRequest: {
-            /** Path */
-            path: string;
-        };
         /** Word */
-        video_pipeline__app__engine2d_api__Word: {
-            /** Index */
-            index: number;
-            /** Text */
-            text: string;
-        };
-        /** Word */
-        video_pipeline__app__run_detail__Word: {
+        Word: {
             /** End */
             end: number;
             /** Start */
             start: number;
             /** Text */
             text: string;
+        };
+        /** WorkdirRequest */
+        WorkdirRequest: {
+            /** Path */
+            path: string;
         };
     };
     responses: never;
@@ -8445,38 +8368,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    make_size_sheet_api_runs__run__scenes__index__engine2d_size_sheet_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run: string;
-                index: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SizeSheet"];
                 };
             };
             /** @description Validation Error */

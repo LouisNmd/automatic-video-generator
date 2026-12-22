@@ -1,8 +1,8 @@
-"""What Louis chose for a scene of the 2D engine (#181): its mode, its plan type, its trigger word.
+"""What Louis chose for a scene of the 2D engine (#181): its mode, its plan type, its effects.
 
 Stored **outside the script**, like the per-scene settings of #161, in ``visuals/layers/choices.json``. A scene
-without an entry follows the engine: the recipe of the fixed table (``staging.plan_recipes``), the trigger word of
-the script, the 2D engine when the script has a description. Pure data: no NumPy, no network, nothing is paid here.
+without an entry follows the engine: the recipe of the fixed table (``staging.plan_recipes``), the 2D engine when
+the script has a description. Pure data: no NumPy, no network, nothing is paid here.
 """
 
 from __future__ import annotations
@@ -27,10 +27,6 @@ class SceneChoice(BaseModel):
     mode: Mode | None = None
     #: A plan type of ``staging.Recipe``; ``None`` = the choice of the table.
     recipe: str | None = None
-    #: A word of the scene's text; ``None`` = the trigger word of the script.
-    trigger: str | None = None
-    #: « Taille du personnage » (#278); ``None`` = normal.
-    size: Literal["small", "large"] | None = None
     #: The effects ticked by hand (#381); ``None`` = the engine's own, an empty list = none at all.
     effects: list[str] | None = None
     #: « Intensité » in percent; ``None`` = 100.
@@ -44,7 +40,7 @@ class SceneChoice(BaseModel):
 
     @property
     def empty(self) -> bool:
-        values = (self.mode, self.recipe, self.trigger, self.size, self.effects, self.intensity)
+        values = (self.mode, self.recipe, self.effects, self.intensity)
         return all(value is None for value in values)
 
 
@@ -82,22 +78,10 @@ def choice_of(visuals_dir: Path, index: int) -> SceneChoice:
 def resolved_mode(scene: Any, choice: SceneChoice | None = None) -> Mode:
     """The mode a scene really has: the user's choice, else « 2d » when the script describes it, else « still » (#271).
 
-    An object shown large is drawn by the engine (« Objet éclairé ») in the scripts written since #310
-    (``staging.lit_default``); in an older one it stays a still image until the person picks a plan (#289).
-
     The single place that decides it, shared by the scene view, the 2D render and the key-frame generator, so that
-    they cannot disagree about whether a key frame is needed. A 2D scene has none: its drawings are made apart.
+    they cannot disagree about whether a key frame is needed. A 2D scene has none: its drawing is made apart.
     """
     if choice is not None and choice.mode is not None:
         return choice.mode
     staging = scene.get("staging") if isinstance(scene, dict) else getattr(scene, "staging", None)
-    if staging is None:
-        return "still"
-    subject = staging.get("subject") if isinstance(staging, dict) else getattr(staging, "subject", None)
-    lit = staging.get("lit_default") if isinstance(staging, dict) else getattr(staging, "lit_default", None)
-    if subject != "object" or lit:
-        return "2d"
-    from .staging import RECIPE_LABELS, RETIRED  # lazy: staging → effects → motion_writer
-
-    recipe = choice.recipe if choice is not None else None
-    return "2d" if recipe is not None and RETIRED.get(recipe, recipe) in RECIPE_LABELS else "still"
+    return "still" if staging is None else "2d"

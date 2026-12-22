@@ -18,8 +18,6 @@ const layer = (id: string, extra: Record<string, unknown> = {}) => ({
   file: `visuals/layers/${id}.png`,
   version: "1",
   scenes: [1],
-  reused_in: [],
-  counted_at: 1,
   marks: [],
   to_check: [],
   ...extra,
@@ -50,26 +48,17 @@ beforeEach(() => {
     available: true,
     mode: "2d",
     mode_automatic: "2d",
-    recipe: "presence",
-    recipe_automatic: "presence",
+    recipe: "lit_character",
+    recipe_automatic: "lit_character",
     recipe_manual: false,
     reason: "le personnage parle : gros plan sur son visage",
     options: [
-      option("presence", "Présence", { current: true, automatic: true }),
-      option("entrance", "Entrée", { new_drawings: 2, usd_high: 0.27 }),
-    ],
-    trigger: null,
-    trigger_automatic: null,
-    trigger_manual: false,
-    words: [
-      { index: 0, text: "Il" },
-      { index: 1, text: "frappe" },
+      option("lit_character", "Personnage éclairé", { current: true, automatic: true }),
+      option("living_scene", "Décor vivant avec personnages", { new_drawings: 2, usd_high: 0.27 }),
     ],
     layers: [
       layer("decor:study", {
         scenes: [1, 4, 8],
-        reused_in: [4, 8],
-        counted_at: 1,
       }),
     ],
     to_check: [],
@@ -89,9 +78,6 @@ beforeEach(() => {
       if (method === "PUT" && String(url).endsWith("/engine2d")) {
         view = {
           ...view,
-          ...(body.trigger !== undefined
-            ? { trigger: body.trigger, trigger_manual: body.trigger !== null }
-            : {}),
           ...(body.recipe ? { recipe: body.recipe, recipe_manual: true } : {}),
         };
         return new Response(JSON.stringify({ view, job: null }), {
@@ -125,7 +111,7 @@ test("the plan type is shown with its reason and the cost of the drawings it wou
   panel();
   expect(await screen.findByText(/gros plan sur son visage/)).toBeTruthy();
   expect(
-    screen.getByRole("option", { name: /Entrée · 2 dessins à faire/ }),
+    screen.getByRole("option", { name: /Décor vivant avec personnages · 2 dessins à faire/ }),
   ).toBeTruthy();
   expect(screen.queryByText("Revenir au choix automatique")).toBeNull();
 });
@@ -135,52 +121,21 @@ test("changing the plan type only saves the choice: free, no confirmation, no dr
   await screen.findByText(/gros plan/);
   await userEvent.selectOptions(
     screen.getByLabelText("Plan type de la scène 2"),
-    "entrance",
+    "living_scene",
   );
   await waitFor(() =>
     expect(
-      calls.some((c) => c.method === "PUT" && c.body.recipe === "entrance"),
+      calls.some((c) => c.method === "PUT" && c.body.recipe === "living_scene"),
     ).toBe(true),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(calls.some((c) => c.url.endsWith("/layers/draw"))).toBe(false);
   expect(
-    calls.find((c) => c.method === "PUT" && c.body.recipe === "entrance")?.body
+    calls.find((c) => c.method === "PUT" && c.body.recipe === "living_scene")?.body
       .confirmed,
   ).toBeFalsy();
   expect(await screen.findByText("Revenir au choix automatique")).toBeTruthy();
   expect(screen.getByText(/dessinera 2 dessins \(≈/)).toBeTruthy();
-});
-
-test("a word of the text is clicked to become the trigger word", async () => {
-  panel();
-  const word = await screen.findByRole("button", { name: "frappe" });
-  expect(word.getAttribute("aria-pressed")).toBe("false");
-  await userEvent.click(word);
-  await waitFor(() =>
-    expect(
-      calls.some((c) => c.method === "PUT" && c.body.trigger === "frappe"),
-    ).toBe(true),
-  );
-  await waitFor(() =>
-    expect(
-      screen
-        .getByRole("button", { name: "frappe" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true"),
-  );
-});
-
-test("a reused drawing says where it is used before being redrawn", async () => {
-  panel();
-  await screen.findByText(/gros plan/);
-  await userEvent.click(screen.getByText(/dessins de la scène/));
-  expect(screen.getByText(/Utilisé par les scènes 2, 5 et 9/)).toBeTruthy();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Redessiner l'image" }),
-  );
-  const dialog = await screen.findByRole("dialog");
-  expect(dialog.textContent).toContain("utilisé par les scènes 2, 5 et 9");
 });
 
 test("one launch button and one redraw button per scene, no duplicate", async () => {
@@ -838,7 +793,7 @@ test("an object scene left as a still image offers every plan, and picking one o
     recipe_automatic: null,
     options: [
       option("living_set", "Décor vivant"),
-      option("presence", "Présence", {
+      option("lit_character", "Personnage éclairé", {
         why_not: "Cette scène n'a pas de personnage pour ce plan",
       }),
     ],
@@ -848,7 +803,7 @@ test("an object scene left as a still image offers every plan, and picking one o
   const select = await screen.findByLabelText("Plan type de la scène 2");
   expect(
     screen.getByRole("option", {
-      name: /Présence · Cette scène n'a pas de personnage/,
+      name: /Personnage éclairé · Cette scène n'a pas de personnage/,
     }),
   ).toBeTruthy();
   await userEvent.selectOptions(select, "living_set");
@@ -890,15 +845,3 @@ test("every mark has a number and a line of legend saying its state in words (#2
   expect(screen.getByRole("button", { name: "Repère la tête (à la main)" }).className).toContain("mark-hand");
 });
 
-test("the size of the character is chosen with its share of the height, and the sizes are compared", async () => {
-  Object.assign(view, { size: "normal", size_percent: 60 });
-  panel();
-  expect(await screen.findByText(/fait 60 % de la hauteur/)).toBeTruthy();
-  fireEvent.click(screen.getByLabelText("Grand"));
-  await waitFor(() =>
-    expect(
-      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PUT" && String(init.body).includes('"size":"large"')),
-    ).toBe(true),
-  );
-  expect(screen.getByRole("button", { name: "Comparer les tailles" })).toBeTruthy();
-});
