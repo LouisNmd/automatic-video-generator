@@ -108,7 +108,9 @@ def test_generator_retries_with_the_problems(tmp_path: Path) -> None:
         scene["shot"]["motion"] = "The king lifts his pen, holds it still, and his eyes close slowly."
     good = Script.model_validate(answered)
     llm = FakeLLM([bad, good])
-    data = ScriptGenerator(Settings(), llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
+    settings = Settings()
+    settings.project.style_pass = False
+    data = ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
     assert len(llm.prompts) == 2
     assert "corrige" in llm.prompts[1]
     # The example is in the previous format: the saved script is in the new one, its action becomes the frame.

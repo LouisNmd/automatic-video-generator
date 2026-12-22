@@ -27,6 +27,7 @@ def generator() -> ScriptGenerator:
 
 def test_prompt_without_brief_is_the_usual_one() -> None:
     gen = generator()
+    gen.settings.project.writing_style = ""
     prompt = gen._user_prompt("Le roi")
     assert prompt.startswith("Sujet : Le roi\n\nContraintes : ")
     assert gen._user_prompt("Le roi", "") == prompt

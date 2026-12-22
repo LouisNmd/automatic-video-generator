@@ -18,7 +18,7 @@ from .. import run_state as rs
 from ..config import Settings
 from ..effects import emphasis_problem
 from ..publishing.base import normalize_hashtags
-from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, validate_script
+from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, first_sentence, validate_script
 from ..silent_voice import VoiceImpact
 from ..visuals import CAST_DIR, history, load_script
 from ..visuals.models import ImageEntry
@@ -210,8 +210,20 @@ def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
     )
 
 
+def _follow_hook(path: Path, raw: dict[str, Any]) -> None:
+    """``hook`` is the first sentence of scene 1: it follows when that text is edited (#369)."""
+    try:
+        before = json.loads(path.read_text(encoding="utf-8"))["scenes"][0]["text"]
+        after = str(raw["scenes"][0]["text"])
+    except (OSError, ValueError, LookupError, TypeError):
+        return
+    if after != before:
+        raw["hook"] = first_sentence(after).strip()
+
+
 def save_script(run_dir: Path, raw: dict[str, Any]) -> None:
     """Atomic write: a temporary file, then a rename (a crash never leaves half a script)."""
+    _follow_hook(run_dir / rs.SCRIPT, raw)
     write_json_atomic(run_dir / rs.SCRIPT, raw)
 
 

@@ -69,6 +69,8 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
     );
   } else if (field.path in FOLDER_FIELDS) {
     input = <FolderInput id={id} kind={FOLDER_FIELDS[field.path]} value={String(value ?? "")} onChange={set} />;
+  } else if (field.kind === "multiline") {
+    input = <TextArea id={id} value={String(value ?? "")} maxLength={1000} onChange={(e) => set(e.target.value)} />;
   } else if (field.kind === "json") {
     input = <JsonInput id={id} value={value} onChange={set} />;
   } else {

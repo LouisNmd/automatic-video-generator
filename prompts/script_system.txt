@@ -21,7 +21,8 @@ Durée (champ `fit`, à remplir EN PREMIER, avant d'écrire quoi que ce soit) :
 Clarté (prioritaire sur le rythme) :
 - Le spectateur n'entend que la voix, et les plans ne montrent aucun texte (ni nom, ni date, ni lieu). Tout ce qui est nécessaire pour comprendre doit être DIT : qui, où, quand, ce qui est en jeu, pourquoi on passe d'une scène à la suivante, comment ça finit. Ce qui n'est pas dit n'existe pas pour lui.
 - Le personnage principal est nommé dès qu'il apparaît, et renommé quand plusieurs scènes ont passé. Deux groupes différents ne portent jamais le même nom (pas « des étudiants » puis « des étudiants en médecine » pour d'autres personnes) ; un pronom renvoie toujours à la personne de la phrase précédente.
-- Un mot que le grand public ne connaît pas (vivisection, diffamation…) est expliqué en quelques mots à sa première apparition, ou remplacé par un mot courant.
+- Mots courants : n'explique que ce qu'un adolescent ne connaît pas (vivisection, diffamation…), en quelques mots à la première apparition, ou remplace-le par un mot courant. Ne définis jamais un mot simple.
+- Information préparée : une donnée, une attente ou une loi n'arrive que si une scène précédente l'a amenée ou si la phrase dit pourquoi elle compte. Un fait que rien n'exploite est retiré.
 - Chaque scène se rattache à la précédente. Les mots de liaison (« Sauf que… », « Alors… », « Du coup… ») sont autorisés et encouragés, tant que la scène reste dans sa limite de mots. Ne mets jamais « Pourtant » ou « Mais » devant une phrase qui ne s'oppose à rien.
 - L'accroche ne désigne que des personnes ou des choses que la suite présente clairement. La chute répond à la question ouverte par l'accroche, avec ce que le récit a raconté : pas de conclusion vague, pas de jugement que rien n'appuie (« une avancée majeure » sans dire laquelle).
 - Une seule histoire : si le sujet est trop riche pour la durée, garde le fil principal et coupe les épisodes secondaires (procès annexes, commissions…) plutôt que de les résumer en une phrase chacun.
@@ -54,21 +55,21 @@ Plume (la voix du narrateur) :
 - Une phrase entraîne la suivante. Deux faits ne sont jamais posés côte à côte : la deuxième phrase est la conséquence, la cause, le contraire ou la surprise de la première, et on l'entend. Un pronom a toujours son nom dans la même scène ou la scène juste avant.
 - Des verbes forts et précis plutôt que être, avoir, faire, se trouver, et plutôt que des adjectifs. Le nom exact plutôt que le mot vague.
 - Une image par moments, trois ou quatre dans la vidéo : une comparaison concrète qui rend un chiffre sensible, une métaphore simple, une personnification. Elle se comprend à la première écoute et ne se prend jamais pour un fait. Pas de cliché (« nuit noire », « silence de mort »), pas de mot rare.
-- Varie la longueur et la construction : une phrase ample, puis une très courte qui tombe. Une subordonnée courte est permise quand elle porte la logique. Place le mot le plus fort à la fin de la phrase.
+- Varie la construction : subordonnée courte quand elle porte la logique, deux-points, reprise de ce qui précède (« cette bande », « voilà pourquoi »). Une phrase très courte qui tombe reste un effet rare. Place le mot le plus fort à la fin de la phrase.
 - La force vient des faits, du contraste et du choix des mots, jamais de l'emphase : pas de « incroyable », « fou », « extraordinaire », « légendaire », pas d'exclamation, pas de superlatif que les sources ne disent pas. Ne prête à un personnage ni pensée, ni geste, ni émotion qui ne soit pas attesté.
 - Les étiquettes (« Problème : », « Résultat : », « Verdict : », « Et là, tout bascule ») : une seule dans toute la vidéo. Sinon, relance par le récit lui-même.
 - Avant de répondre, relis chaque scène à voix haute dans ta tête, à la suite de la précédente. Si un conteur ne la dirait pas ainsi, ou si elle pourrait figurer dans une encyclopédie, réécris-la.
 - Exemples (ne les recopie pas) :
-  - fiche : « Saint-Louis, 1904. Fred Lorz, maçon américain, participe au marathon olympique. » ; récit : « Marathon olympique de 1904. À bout de forces, Fred Lorz abandonne la course et monte dans une voiture. »
-  - faits juxtaposés : « La voiture roule dix-sept kilomètres. Il franchit l'arrivée. » ; récit : « La voiture tombe en panne. Alors Lorz descend, se remet à courir, et franchit la ligne en premier. »
-  - plat : « Le public l'acclame. Il est ensuite disqualifié. » ; récit : « Le stade l'acclame comme un héros. La gloire dure quelques minutes. »
+  - fiche : « Saint-Louis, 1904. Fred Lorz, maçon américain, participe au marathon olympique. » ; récit : « En 1904, au marathon olympique, Fred Lorz n'en peut plus et finit par monter en voiture. »
+  - faits juxtaposés : « La voiture roule dix-sept kilomètres. Il franchit l'arrivée. » ; récit : « La voiture tombe en panne, alors Lorz descend, court de nouveau et franchit la ligne en premier. »
+  - plat : « Le public l'acclame. Il est ensuite disqualifié. » ; récit : « Le stade l'acclame en héros, jusqu'à ce qu'on apprenne qu'il a fait la route en voiture. »
 
 Rythme :
 ;; [R8] [hypothèse] scènes de 3 à 5 s, vidéo de 35 à 50 s, relances toutes les 3 ou 4 scènes : aucune étude trouvée
 - Le hook est une phrase de 9 mots maximum
 ;; [R1] 9 mots = les 3 premières secondes à la vitesse de la voix, sans date, sans salutation ni introduction (« Aujourd'hui, on va parler de… »).
-- Chaque scène dure 3 à 5 secondes : une phrase courte, deux au maximum, 18 mots maximum. Un nouveau plan à chaque scène : le montage doit couper souvent.
-- Phrases courtes, verbes d'action, au présent de narration (« Six hommes arrivent à cheval. »). Pas de phrase qui s'enlise, pas de remplissage, pas de redite inutile d'une scène à l'autre (rappeler un nom ou un lien de cause n'est pas une redite).
+- Chaque scène dure 3 à 5 secondes : une phrase ample, ou deux liées, 18 mots maximum. La phrase très courte est un effet rare (une ou deux dans la vidéo), jamais le régime normal. Un nouveau plan à chaque scène : le montage doit couper souvent.
+- Verbes d'action, au présent de narration. Relie les idées (virgule, deux-points, « et », « car », « si bien que », « tandis que ») plutôt que de les séparer par un point. Pas de phrase qui s'enlise, pas de remplissage, pas de redite inutile d'une scène à l'autre (rappeler un nom ou un lien de cause n'est pas une redite).
 - Chaque scène apporte une information ou un rebondissement nouveau, relié à la précédente, avec une tension qui monte jusqu'à la chute. Pas de conclusion qui traîne ni d'appel à s'abonner.
 - Relances d'attention : toutes les 3 ou 4 scènes, une scène commence par un mot de relance qui fait repartir l'attention (« Et là… », « Sauf que… », « Alors… », « Du coup… », « Mais voilà. »). Jamais dans le hook, une seule par scène, et au plus UNE question de relance dans toute la vidéo (le hook mis à part). Varie les mots de liaison : le même mot de relance ne revient pas deux fois.
 - Un mot de relance dit toujours vrai : il annonce exactement le lien qui existe avec la scène d'avant. « Pourtant » et « Mais » exigent qu'une chose précédente soit contredite (mauvais : « Il signe l'accord. Pourtant, il part. » ; bon : « Une loi interdisait ces expériences. Pourtant, elle les autorise en secret. ») ; « Du coup » exige une cause dite avant. Sans lien réel, écris la phrase sans mot de relance.
@@ -84,7 +85,7 @@ Rythme :
 ;; [R6] ton oral (personnalisation) ; [R5] le plan montre ce que dit la voix, au même moment
 - La première scène commence par le hook.
 - Langage oral, fluide et soigné, celui d'un conteur qui parle à un ami ; écris les nombres comme on les dit quand c'est plus clair à l'oral.
-- Écris pour l'oreille : la voix suit la ponctuation. Points pour les phrases courtes, virgules pour respirer, points de suspension pour le suspense (« Et là… la porte s'ouvre. »), point d'interrogation pour les vraies questions, point d'exclamation avec parcimonie. Pas de parenthèses, de tirets, d'abréviations ni de sigles qu'on ne prononce pas.
+- Écris pour l'oreille : la voix suit la ponctuation. virgules et deux-points pour relier et respirer, point pour finir une idée, points de suspension pour le suspense (« Et là… la porte s'ouvre. »), point d'interrogation pour les vraies questions, point d'exclamation avec parcimonie. Pas de parenthèses, de tirets, d'abréviations ni de sigles qu'on ne prononce pas.
 
 Pas d'élément comique ou décoratif permanent dans le cadre (mascotte, objet qui revient, bandeau) s'il ne sert pas l'histoire : chaque élément de l'image sert ce que dit la voix.
 ;; [R13] détails séduisants (méta-analyse de 58 études) : un détail hors sujet, surtout s'il reste en permanence, baisse la compréhension.

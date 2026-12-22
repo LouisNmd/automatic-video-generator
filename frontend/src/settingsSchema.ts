@@ -1,6 +1,7 @@
 /** Turning the JSON schema of the engine's settings into form fields (no field is written by hand). */
 
 export type JsonSchema = {
+  "x-multiline"?: boolean;
   type?: string | string[];
   $ref?: string;
   anyOf?: JsonSchema[];
@@ -15,7 +16,7 @@ export type JsonSchema = {
   $defs?: Record<string, JsonSchema>;
 };
 
-export type FieldKind = "boolean" | "number" | "integer" | "text" | "select" | "list" | "group" | "json";
+export type FieldKind = "boolean" | "number" | "integer" | "text" | "select" | "list" | "group" | "json" | "multiline";
 
 export interface Field {
   path: string;
@@ -68,7 +69,7 @@ export function fieldsOf(schema: JsonSchema, root: JsonSchema, prefix = "", hidd
     } else if (type === "object" && s.properties) {
       field = { path, name, kind: "group", nullable, children: fieldsOf(s, root, path, hidden) };
     } else if (type === "object") field = { path, name, kind: "json", nullable };
-    else field = { path, name, kind: "text", nullable };
+    else field = { path, name, kind: s["x-multiline"] ? "multiline" : "text", nullable };
     fields.push(field);
   }
   return fields;
