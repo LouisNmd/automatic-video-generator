@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.3.0 — décembre 2026
 
 - Moteur 2D : la poussière, la lumière qui vacille et l'ombre de nuage se voient mieux. La respiration et les fenêtres allumées ne changent pas (#398).
 
