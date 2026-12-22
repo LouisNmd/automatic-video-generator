@@ -25,11 +25,11 @@ from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
+from ..preview_state import PreviewState
 from ..proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
 from ..publishing.base import normalize_hashtags
 from ..quality import SOURCES_URL, QualityWarning, collect
 from ..run_lock import is_locked
-from ..scene_render import preview_stale
 from ..scene_structure import SceneStructure, structure
 from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
 from ..script_models import Script
@@ -611,6 +611,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         part_states = []
     scene_costs = costs_by_scene(run_dir)
     scripted = _scripted(script)
+    previews = PreviewState(settings, run_dir)  # the common files are read once for the page
     for i, raw in enumerate(script.get("scenes") or []):
         if not isinstance(raw, dict):
             continue
@@ -670,7 +671,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         scene.clip_model_choice = (clips_data.get("scene_models") or {}).get(str(i))
         scene.clip_duration_choice = (clips_data.get("scene_durations") or {}).get(str(i))
         scene.preview = media(run_dir, run_dir / "segments" / f"preview_{i:02d}.mp4")
-        scene.preview_stale = preview_stale(run_dir, i)
+        scene.preview_stale = previews.stale(i)
         scene.animation_shown = _animation_shown(run_dir, i, raw, scene)
         if i in scene_costs:
             scene.cost_by_step = scene_costs[i]

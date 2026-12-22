@@ -1,8 +1,12 @@
 # Journal des versions
 
-## 1.1.1 — décembre 2026
+## Non publié
+
+- Modifier une scène ne périme plus l'aperçu des autres (#378) : seul ce qui change dans la scène elle-même compte (et la scène d'avant en cas de glissement). Revenir au choix précédent rend l'aperçu à nouveau valable.
 
 - Sous-titres : le mot clé est écrit en calligraphie (Playball), blanc et sans animation ; 3 au plus dans un nouveau script. Les réglages de couleur et de grossissement du mot clé disparaissent (#376).
+
+## 1.1.1 — décembre 2026
 
 - Accroche : surtout des questions, ancrées dans le script (passage à l'appui sur la carte) ; les questions de cours, les phrases lourdes et les détails absents du script sont refusés (#370).
 
