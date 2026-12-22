@@ -23,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..run_lock import is_locked
@@ -140,6 +141,8 @@ class JobRegistry:
     max_events = 2000
 
     def __init__(self, argv: ArgvBuilder | None = None, env: Callable[[], dict[str, str]] | None = None) -> None:
+        #: Called when a task ends, before its status changes (the server records it in the video's folder).
+        self.on_end: Callable[[Job, str], None] | None = None
         self._argv = argv or (lambda args: worker_argv(*args))
         self._env = env
         self._jobs: dict[str, Job] = {}
@@ -260,6 +263,11 @@ class JobRegistry:
             if job.error is None:
                 tail = " ".join(list(job.stderr)[-3:])
                 job.error = JobError(kind="Crash", message=f"La tâche s'est arrêtée (code {code}). {tail}".strip())
+        if self.on_end is not None:
+            try:
+                self.on_end(job, status)
+            except Exception as e:  # keeping a trace must never make a task fail
+                logger.warning(f"Tâche non enregistrée dans tasks.jsonl : {e}")
         job.status = status  # last: whoever sees the final status sees the whole outcome
 
     @staticmethod
@@ -268,3 +276,23 @@ class JobRegistry:
         for line in job.process.stderr:
             if line.strip():
                 job.stderr.append(line.rstrip())
+
+
+def task_record(job: Job, status: str, clean: Callable[[str], str]) -> dict[str, Any]:
+    """One line of ``tasks.jsonl`` (#264); ``clean`` removes keys and local paths from every text."""
+    events = [
+        {k: clean(str(e[k]))[:200] for k in ("type", "step", "status", "detail", "message", "error") if e.get(k)}
+        for e in job.events[-5:]
+    ]
+    error = job.error
+    return {
+        "id": job.id,
+        "label": clean(job.label),
+        "args": [clean(a) for a in job.command],
+        "status": status,
+        "started_at": job.started_at,
+        "ended_at": job.ended_at,
+        "error": {"kind": error.kind, "message": clean(error.message)[:2000]} if error else None,
+        "stderr": [clean(line)[:300] for line in list(job.stderr)[-20:]],
+        "last_events": events,
+    }

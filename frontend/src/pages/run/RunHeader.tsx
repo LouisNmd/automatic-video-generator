@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, json, type CostsReport } from "../../api/client";
 import { AlertsButton, type Alert } from "../../components/AlertsButton";
+import { BugReportButton } from "../../components/BugReportButton";
 import { STEP_LABELS, formatDate, formatUsd } from "../../format";
 import type { RunCtx } from "./useRun";
 
@@ -71,6 +72,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
           </div>
         </details>
         <AlertsButton alerts={watch} blocking={blocking.length} stageLabel={r.labelOf} onOpen={open} />
+        <BugReportButton run={r.id} scene={r.inBoard ? r.sceneIndex : null} />
         <details>
           <summary aria-label="Autres options de la vidéo">⋯</summary>
           <div className="run-pop">

@@ -532,6 +532,60 @@
         "title": "BalancesView",
         "type": "object"
       },
+      "BugReportRequest": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          }
+        },
+        "title": "BugReportRequest",
+        "type": "object"
+      },
+      "BugReportView": {
+        "properties": {
+          "omitted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Omitted",
+            "type": "array"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "omitted",
+          "size"
+        ],
+        "title": "BugReportView",
+        "type": "object"
+      },
       "Candidate": {
         "description": "A recent video of the channel that might be the one of the run.",
         "properties": {
@@ -7464,6 +7518,45 @@
         "summary": "Put Balance"
       }
     },
+    "/api/bug-report": {
+      "post": {
+        "description": "The report of the app alone (read only, free).",
+        "operationId": "app_bug_report_api_bug_report_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BugReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "App Bug Report"
+      }
+    },
     "/api/clipboard": {
       "post": {
         "description": "Copy a text with ``pbcopy`` (``clipboard.copy_to_clipboard``: UTF-8, checked, never logged).\n\n``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.\nOutside macOS (CI, ``--browser``) the copy is left to the browser.",
@@ -8675,6 +8768,56 @@
           }
         },
         "summary": "Set Assembly"
+      }
+    },
+    "/api/runs/{run}/bug-report": {
+      "post": {
+        "description": "The report of one video (read only, free, even while a task works on it).",
+        "operationId": "run_bug_report_api_runs__run__bug_report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BugReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Bug Report"
       }
     },
     "/api/runs/{run}/clips/scenes/{index}": {

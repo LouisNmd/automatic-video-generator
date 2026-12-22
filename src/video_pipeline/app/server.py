@@ -42,8 +42,9 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .. import __version__, user_folders
+from .. import __version__, task_log, user_folders
 from .. import costs as costing
+from ..bug_report import build_report
 from ..config import Settings, check_duration, resource_path
 from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..motion_writer import MAX_HINT_CHARS
@@ -62,6 +63,7 @@ from ..planning import Plan, plan_new_video, plan_run, plan_stage
 from ..publishing.cover import COVER, export_cover
 from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
+from ..redact import redact
 from ..run_lock import RunLockedError, run_lock
 from ..run_state import CLIPS_DIR, FINAL, TIMELINE, VISUALS_DIR, RunState, check_brief
 from ..run_state import settings_of_run as rs_settings
@@ -88,7 +90,7 @@ from . import keys as keystore
 from .clipboard import copy_to_clipboard
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
 from .health import Check, installation_report
-from .jobs import JobRegistry, JobView, RunBusyError, worker_env
+from .jobs import Job, JobRegistry, JobView, RunBusyError, task_record, worker_env
 from .publication import PublishKit, preview
 from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
@@ -468,6 +470,19 @@ class Done(BaseModel):
     #: the front then falls back to the browser's own way, or shows ``detail``.
     done: bool = True
     detail: str = ""
+
+
+class BugReportRequest(BaseModel):
+    #: The scene shown (0-based).
+    scene: int | None = None
+    note: str = Field(default="", max_length=4000)
+
+
+class BugReportView(BaseModel):
+    title: str
+    text: str
+    omitted: list[str]
+    size: int
 
 
 class VoiceInfo(BaseModel):
@@ -1183,6 +1198,56 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
     # ------------------------------------------------------------- corrections
+
+    def _secrets() -> list[str]:
+        values = [os.environ.get(name, "") for name in keystore.KEY_NAMES]
+        with contextlib.suppress(keystore.KeychainUnavailableError):
+            values += [keystore.get_key(name) for name in (*keystore.KEY_NAMES, *keystore.STATS_NAMES)]
+        return values
+
+    def _keys_set() -> dict[str, bool]:
+        try:
+            return keystore.key_status()
+        except keystore.KeychainUnavailableError:
+            return {}
+
+    def _record_task(job: Job, status: str) -> None:
+        folder = run_folder(output_dir(), job.run) if job.run else None
+        if folder is None:
+            return
+        secrets = _secrets()
+        record = task_record(job, status, lambda text: redact(text, secrets, current_workdir()))
+        task_log.append(folder, record)
+
+    ctx.jobs.on_end = _record_task
+
+    def _bug_report(run_dir: Path | None, body: BugReportRequest) -> BugReportView:
+        secrets = _secrets()
+        tasks = None
+        if run_dir is None:
+            tasks = [task_record(j, j.status, lambda t: redact(t, secrets, current_workdir())) for j in ctx.jobs.all()]
+        built = build_report(
+            _settings(),
+            run_dir,
+            scene=body.scene,
+            note=body.note,
+            keys_set=_keys_set(),
+            secrets=secrets,
+            workdir=current_workdir(),
+            tasks=tasks[::-1] if tasks else None,
+            mode="app",
+        )
+        return BugReportView(title=built.title, text=built.text, omitted=built.omitted, size=built.size)
+
+    @app.post("/api/bug-report", response_model=BugReportView)
+    def app_bug_report(body: BugReportRequest) -> BugReportView:
+        """The report of the app alone (read only, free)."""
+        return _bug_report(None, body)
+
+    @app.post("/api/runs/{run}/bug-report", response_model=BugReportView)
+    def run_bug_report(run: str, body: BugReportRequest) -> BugReportView:
+        """The report of one video (read only, free, even while a task works on it)."""
+        return _bug_report(_run(run), body)
 
     def _editable(run: str) -> Path:
         run_dir = _run(run)
