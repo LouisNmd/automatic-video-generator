@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from video_pipeline.config import Settings
 from video_pipeline.script_generator import ScriptGenerator, strip_prompt_comments
 
 REGISTRY = Path("docs/attention-sources.md").read_text(encoding="utf-8")
@@ -14,7 +15,7 @@ ROWS = set(re.findall(r"^\| (R\d+) \|", REGISTRY, flags=re.M))
 
 
 def test_the_prompt_sent_to_claude_has_no_source_comment() -> None:
-    sent = ScriptGenerator._load_system_prompt()
+    sent = ScriptGenerator(Settings(), llm=object())._load_system_prompt()  # type: ignore[arg-type]
     assert ";;" not in sent and "[R" not in sent
     assert sent == "\n".join(line for line in PROMPT.split("\n") if not line.startswith(";;"))
 

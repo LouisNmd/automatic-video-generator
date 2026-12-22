@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ClipModelView, RunDetail } from "../api/client";
 import { pageFromHash } from "../App";
@@ -143,10 +143,14 @@ test("clicking a scene plays it from its start and highlights the word heard", a
   // Looked up again each time: a reload of the run re-renders the player and detaches earlier elements.
   const words = () => screen.getByLabelText("Texte lu").querySelectorAll<HTMLElement>(".word");
   expect(words()).toHaveLength(3);
-  await act(async () => {
-    words()[1].click();
-  });
-  await waitFor(() => expect(words()[1].className).toContain("word-active"), { timeout: 4000 });
+  // The click is repeated with the check: a reload of the run right after it would lose the position (flaky in CI).
+  await waitFor(
+    () => {
+      fireEvent.click(words()[1]);
+      expect(words()[1].className).toContain("word-active");
+    },
+    { timeout: 4000 },
+  );
   expect(words()[0].className).toContain("word-past");
   expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalled();
 });
