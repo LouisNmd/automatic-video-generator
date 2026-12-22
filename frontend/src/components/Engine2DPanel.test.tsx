@@ -889,3 +889,16 @@ test("every mark has a number and a line of legend saying its state in words (#2
   expect(screen.getByRole("button", { name: "Repère le cou" }).firstElementChild?.className).toContain("mark-left");
   expect(screen.getByRole("button", { name: "Repère la tête (à la main)" }).className).toContain("mark-hand");
 });
+
+test("the size of the character is chosen with its share of the height, and the sizes are compared", async () => {
+  Object.assign(view, { size: "normal", size_percent: 60 });
+  panel();
+  expect(await screen.findByText(/fait 60 % de la hauteur/)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Grand"));
+  await waitFor(() =>
+    expect(
+      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PUT" && String(init.body).includes('"size":"large"')),
+    ).toBe(true),
+  );
+  expect(screen.getByRole("button", { name: "Comparer les tailles" })).toBeTruthy();
+});

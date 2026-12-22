@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Moteur 2D : personnage plus grand** (#278) : un personnage debout remplit 60 % de la hauteur en plan moyen et 38 % en plan large (45 et 30 % avant). Réglage gratuit « Taille du personnage » (Petit, Normal, Grand) par scène, et « Comparer les tailles » (ou `video-gen size-sheet RUN --scene N`). La version du moteur change : les scènes 2D sont à recalculer (gratuit).
+
 - **Polices candidates pour les sous-titres** (#322, étape 1). `scripts/demo_fonts.py` rend cinq polices libres sur la même image. La police des vidéos ne change pas tant que le choix n'est pas fait.
 
 - **Sous-titres sur deux lignes** (#315). Réglage « Lignes de sous-titres » : 2 affiche 4 mots sur deux lignes, le mot dit surligné. Défaut 1 : les vidéos existantes ne changent pas.

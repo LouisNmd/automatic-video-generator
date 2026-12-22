@@ -29,10 +29,12 @@ class SceneChoice(BaseModel):
     recipe: str | None = None
     #: A word of the scene's text; ``None`` = the trigger word of the script.
     trigger: str | None = None
+    #: « Taille du personnage » (#278); ``None`` = normal.
+    size: Literal["small", "large"] | None = None
 
     @property
     def empty(self) -> bool:
-        return self.mode is None and self.recipe is None and self.trigger is None
+        return self.mode is None and self.recipe is None and self.trigger is None and self.size is None
 
 
 class Choices(BaseModel):

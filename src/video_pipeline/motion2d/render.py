@@ -152,6 +152,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         direction=-1 if number % 2 == 0 else 1,
         opening=number == 0,
         protect=_protected_zones(index, ids, visuals / "layers"),
+        size=chosen.size,
     )
     table = {k: vars(v) if hasattr(v, "__dict__") else str(v) for k, v in FRAMINGS.items()}
     parts: list[Any] = [
@@ -172,6 +173,8 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
     if setup.opening:
         # Only the first scene: the other segments keep the key they had (nothing is drawn again for them).
         parts.append("opening")
+    if setup.size:
+        parts.append(["size", setup.size])
     return SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
 
 

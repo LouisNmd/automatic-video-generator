@@ -328,6 +328,12 @@ interface Props {
   taskText?: string | null;
 }
 
+const SIZES = [
+  ["small", "Petit"],
+  ["normal", "Normal"],
+  ["large", "Grand"],
+] as const;
+
 /** The 2D engine of a scene: mode, plan type, trigger word, marks and drawings. The server computes everything. */
 export function Engine2DPanel({
   run,
@@ -353,6 +359,12 @@ export function Engine2DPanel({
   const ask = useConfirm();
   const askText = useConfirmText();
   const fail = (e: unknown) => onError((e as Error).message);
+  const [sheet, setSheet] = useState<{ path: string; version: string } | null>(null);
+  const compare = () =>
+    api<{ image: { path: string; version: string } }>(`${url}/size-sheet`, { method: "POST" }).then(
+      (done) => setSheet(done.image),
+      (e: Error) => onError(e.message),
+    );
 
   const load = useCallback(() => {
     api<RawView>(url).then(
@@ -684,6 +696,33 @@ export function Engine2DPanel({
               </button>
             ) : null}
           </div>
+          {view.size_percent != null ? (
+            <fieldset className="small size-choice" disabled={busy}>
+              <legend>Taille du personnage</legend>
+              {SIZES.map(([value, label]) => (
+                <label key={value} className="check">
+                  <input
+                    type="radio"
+                    name={`size-${index}`}
+                    checked={view.size === value}
+                    onChange={() => void change("Changer la taille du personnage", { size: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+              <p>Le personnage fait {view.size_percent} % de la hauteur de l'image.</p>
+              <button type="button" className="small" onClick={() => void compare()}>
+                Comparer les tailles
+              </button>
+              {sheet ? (
+                <img
+                  className="size-sheet"
+                  alt={`Tailles du personnage, scène ${number}`}
+                  src={runFileUrl(run, sheet.path, sheet.version)}
+                />
+              ) : null}
+            </fieldset>
+          ) : null}
           {view.still_kept ? (
             <div className="small" role="status">
               <p>

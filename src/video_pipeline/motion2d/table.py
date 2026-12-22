@@ -18,6 +18,7 @@ __all__ = [
     "CHILD",
     "FPS_DEFAULT",
     "FRAMINGS",
+    "SIZES",
     "Framing",
     "box",
     "cover",
@@ -30,6 +31,10 @@ CANVAS = Canvas(1080, 1920)
 FPS_DEFAULT = 30
 #: A child is this share of an adult.
 CHILD = 0.82
+#: « Taille du personnage » of one scene (#278): a factor on the height of the table.
+SIZES = {"small": 0.85, "normal": 1.0, "large": 1.25}
+#: A resized character keeps its head in the frame: this share of the height stays above it, and its width fits.
+HEADROOM, MAX_WIDTH = 0.08, 0.95
 
 
 @dataclass(frozen=True)
@@ -50,8 +55,8 @@ class Framing:
 
 FRAMINGS: dict[str, Framing] = {
     "close_up": Framing(width=0.90, height=None, ground=0.88, background=1.42, blur=7.0),
-    "medium": Framing(width=0.78, height=0.45, ground=0.88, background=1.03),
-    "wide": Framing(width=0.45, height=0.30, ground=0.84, background=1.03),
+    "medium": Framing(width=0.78, height=0.60, ground=0.88, background=1.03),
+    "wide": Framing(width=0.45, height=0.38, ground=0.84, background=1.03),
 }
 
 
@@ -69,18 +74,30 @@ def cover(image_shape: tuple[int, ...], zoom: float, canvas: Canvas = CANVAS) ->
 
 
 def subject_scale(
-    mask: NDArray[np.bool_], framing: str, child: bool = False, canvas: Canvas = CANVAS, cut_by_bottom: bool = False
+    mask: NDArray[np.bool_],
+    framing: str,
+    child: bool = False,
+    canvas: Canvas = CANVAS,
+    cut_by_bottom: bool = False,
+    size: str | None = None,
+    height: float | None = None,
 ) -> float:
     """Scale of a drawing: a whole standing character fills a share of the height, any other subject of the width.
 
     A character is « whole and standing » when it is at least 1.4 times taller than wide and does not touch the
     bottom of its picture. A close-up always goes by the width. A child is 82 % of an adult.
+
+    Since 22 December 2026 a standing character fills 60 % of the height in a medium shot and 38 % in a wide one
+    (45 % and 30 % before): against real decors it looked too small on a phone (#278). ``size`` is the choice of the
+    scene, ``height`` replaces the table's share for the comparison sheet.
     """
     table = FRAMINGS[framing]
     x0, y0, x1, y1 = box(mask)
     standing = (y1 - y0) >= 1.4 * (x1 - x0) and not cut_by_bottom
     if framing != "close_up" and table.height is not None and standing:
-        return table.height * canvas.height / (y1 - y0) * (CHILD if child else 1.0)
+        share = (height if height is not None else table.height) * SIZES[size or "normal"] * (CHILD if child else 1.0)
+        share = min(share, table.ground - HEADROOM)
+        return min(share * canvas.height / (y1 - y0), MAX_WIDTH * canvas.width / (x1 - x0))
     return table.width * canvas.width / (x1 - x0)
 
 

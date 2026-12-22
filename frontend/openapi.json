@@ -1717,6 +1717,22 @@
             "title": "Recipe Manual",
             "type": "boolean"
           },
+          "size": {
+            "default": "normal",
+            "title": "Size",
+            "type": "string"
+          },
+          "size_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Percent"
+          },
           "still_kept": {
             "anyOf": [
               {
@@ -1828,6 +1844,22 @@
               }
             ],
             "title": "Recipe"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "small",
+                  "normal",
+                  "large"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
           },
           "trigger": {
             "anyOf": [
@@ -6574,6 +6606,18 @@
         "title": "ShowCondition",
         "type": "object"
       },
+      "SizeSheet": {
+        "properties": {
+          "image": {
+            "$ref": "#/components/schemas/Media"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "SizeSheet",
+        "type": "object"
+      },
       "SourceView": {
         "properties": {
           "title": {
@@ -10943,6 +10987,55 @@
           }
         },
         "summary": "Engine Set"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/engine2d/size-sheet": {
+      "post": {
+        "description": "The scene at several character heights (#278): free, local, in no fingerprint.",
+        "operationId": "make_size_sheet_api_runs__run__scenes__index__engine2d_size_sheet_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizeSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Size Sheet"
       }
     },
     "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {
