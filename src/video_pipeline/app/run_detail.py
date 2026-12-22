@@ -25,6 +25,7 @@ from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
 from ..fact_checker import VERDICT_LABELS
+from ..image_texts import PROPOSALS, TRANSLATIONS
 from ..preview_state import PreviewState
 from ..proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
 from ..publishing.base import normalize_hashtags
@@ -390,6 +391,9 @@ def run_version(run_dir: Path) -> str:
         rs.VOICE,
         f"{rs.VISUALS_DIR}/{VISUALS_INDEX}",
         f"{rs.CLIPS_DIR}/index.json",
+        PROPOSALS,
+        f"{rs.VISUALS_DIR}/{TRANSLATIONS}",
+        f"{rs.VISUALS_DIR}/layers/index.json",
     ):
         path = run_dir / name
         if path.exists():

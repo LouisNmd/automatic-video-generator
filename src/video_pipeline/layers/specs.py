@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
 
+from ..scene2d_choices import load_choices
 from ..script_models import Script
-from ..staging import Recipe, plan_recipes
+from ..staging import RECIPE_LABELS, Recipe, plan_recipes
 from ..visuals.prompts import scene_cast
 from . import prompts
 from .models import LayerKind
@@ -66,6 +69,24 @@ def light_side(script: Script, index: int) -> str:
         return written
     before = plan_recipes([s.staging for s in script.scenes])[:index]
     return "left" if sum(r in _LIT for r in before) % 2 == 0 else "right"
+
+
+def planned_recipes(
+    script: Script, visuals_dir: Path | None, override: dict[int, str] | None = None
+) -> list[Recipe | None]:
+    """The plan type of every scene: the table's choice, then the user's (``choices.json``), then ``override``."""
+    chosen = plan_recipes([scene.staging for scene in script.scenes])
+    asked: dict[int, str] = {}
+    if visuals_dir is not None:
+        for key, choice in load_choices(visuals_dir).scenes.items():
+            if choice.recipe:
+                asked[int(key)] = choice.recipe
+    asked.update(override or {})
+    for i, recipe in asked.items():
+        # A plan that no longer exists is ignored: the scene follows the table again.
+        if 0 <= i < len(chosen) and script.scenes[i].staging is not None and recipe in RECIPE_LABELS:
+            chosen[i] = cast(Recipe, recipe)
+    return chosen
 
 
 def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[LayerSpec]:

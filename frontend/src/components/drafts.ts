@@ -1,4 +1,20 @@
-import { createContext, useContext, useEffect, type MutableRefObject } from "react";
+import { createContext, useContext, useEffect, useState, type MutableRefObject } from "react";
+
+/** Typed but not yet saved values, kept outside the components so that leaving a stage does not lose them. */
+export const typed = new Map<string, { value: string; base: string }>();
+
+/** A text draft: the value typed, else ``initial``; a draft written over an older server value is ignored. */
+export function useDraft(key: string, initial: string): [string, (value: string) => void] {
+  const [, refresh] = useState(0);
+  const entry = typed.get(key);
+  const value = entry && entry.base === initial ? entry.value : initial;
+  const set = (next: string) => {
+    if (next === initial) typed.delete(key);
+    else typed.set(key, { value: next, base: initial });
+    refresh((n) => n + 1);
+  };
+  return [value, set];
+}
 
 /** One editor with changes that are not saved yet (#311). */
 export interface Draft {

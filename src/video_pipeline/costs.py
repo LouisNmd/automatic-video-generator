@@ -496,6 +496,22 @@ def estimate_plan(settings: Settings) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
 
 
+def estimate_image_rewrite(settings: Settings) -> Estimate:
+    """The texts of one scene's drawing rewritten (#391): one call, at most two attempts."""
+    model = settings.llm.model
+    low = claude_usd(settings, model, {"input_tokens": 2_000, "output_tokens": 500})
+    high = 2 * claude_usd(settings, model, {"input_tokens": 3_000, "output_tokens": 1_500})
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
+
+
+def estimate_image_translation(settings: Settings) -> Estimate:
+    """The texts of one scene's drawing translated (#391): a fraction of a cent."""
+    model = settings.assembler.ambience.translate_model
+    low = claude_usd(settings, model, {"input_tokens": 400, "output_tokens": 200})
+    high = claude_usd(settings, model, {"input_tokens": 1_500, "output_tokens": 2_000})
+    return Estimate(usd_low=round(low, 4), usd_high=round(high, 4), detail=f"Claude {model}")
+
+
 def estimate_rewrite(settings: Settings) -> Estimate:
     """The rewrite asked by the person (#299, #360): one call with the whole script."""
     model = settings.llm.model

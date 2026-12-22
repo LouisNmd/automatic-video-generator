@@ -2909,6 +2909,88 @@
         "title": "ImageRestored",
         "type": "object"
       },
+      "ImageTextRequest": {
+        "description": "Texts of one scene's drawing (#391). Paid, so confirmed.",
+        "properties": {
+          "action": {
+            "enum": [
+              "rewrite",
+              "to_french",
+              "from_french"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "french": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "French",
+            "type": "object"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ImageTextRequest",
+        "type": "object"
+      },
+      "ImageTextView": {
+        "properties": {
+          "french": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "French"
+          },
+          "id": {
+            "enum": [
+              "frame",
+              "image_prompt",
+              "decor",
+              "object"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "text"
+        ],
+        "title": "ImageTextView",
+        "type": "object"
+      },
       "ImageVersion": {
         "description": "An image set aside when it was replaced (#238); going back to it is free.",
         "properties": {
@@ -4524,6 +4606,76 @@
           }
         },
         "title": "ProofreadingView",
+        "type": "object"
+      },
+      "Proposal": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedText"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "instructions": {
+            "default": "",
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "fields"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "ProposedText": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "after_fr": {
+            "default": "",
+            "title": "After Fr",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "before_fr": {
+            "default": "",
+            "title": "Before Fr",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "frame",
+              "image_prompt",
+              "decor",
+              "object"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "before",
+          "after"
+        ],
+        "title": "ProposedText",
         "type": "object"
       },
       "PublicationSummary": {
@@ -6149,6 +6301,17 @@
             ],
             "title": "Claims"
           },
+          "decor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decor"
+          },
           "emphasis": {
             "anyOf": [
               {
@@ -6185,6 +6348,17 @@
               }
             ],
             "title": "Motion Prompt"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object"
           },
           "shot": {
             "anyOf": [
@@ -6242,6 +6416,18 @@
             "title": "Common",
             "type": "string"
           },
+          "dropped": {
+            "default": false,
+            "title": "Dropped",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ImageTextView"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
           "note": {
             "anyOf": [
               {
@@ -6253,9 +6439,44 @@
             ],
             "title": "Note"
           },
+          "plan_label": {
+            "default": "",
+            "title": "Plan Label",
+            "type": "string"
+          },
           "prompt": {
             "title": "Prompt",
             "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_outdated": {
+            "default": false,
+            "title": "Proposal Outdated",
+            "type": "boolean"
+          },
+          "sends_camera": {
+            "default": true,
+            "title": "Sends Camera",
+            "type": "boolean"
+          },
+          "sends_characters": {
+            "default": true,
+            "title": "Sends Characters",
+            "type": "boolean"
+          },
+          "sends_light": {
+            "default": true,
+            "title": "Sends Light",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12017,6 +12238,153 @@
         "summary": "Fix Contested Scene"
       }
     },
+    "/api/runs/{run}/scenes/{index}/image-text": {
+      "delete": {
+        "operationId": "reject_image_text_api_runs__run__scenes__index__image_text_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Image Text"
+      },
+      "post": {
+        "description": "Rewrite, translate to French or from French (#391). Paid, so confirmed; nothing is applied.",
+        "operationId": "ask_image_text_api_runs__run__scenes__index__image_text_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageTextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Image Text"
+      }
+    },
+    "/api/runs/{run}/scenes/{index}/image-text/accept": {
+      "post": {
+        "description": "Write the proposed texts in the script. Free: nothing is drawn again.",
+        "operationId": "accept_image_text_api_runs__run__scenes__index__image_text_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Image Text"
+      }
+    },
     "/api/runs/{run}/scenes/{index}/motion": {
       "post": {
         "operationId": "rewrite_motion_api_runs__run__scenes__index__motion_post",
@@ -12126,7 +12494,7 @@
     },
     "/api/runs/{run}/scenes/{index}/prompt": {
       "get": {
-        "description": "The key frame prompt of a scene as it would be sent now (#293). Free: nothing is called.",
+        "description": "What drawing the scene would send now (#293, #391). Free: nothing is called.",
         "operationId": "scene_prompt_api_runs__run__scenes__index__prompt_get",
         "parameters": [
           {

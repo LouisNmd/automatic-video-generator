@@ -17,7 +17,7 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
-from . import ambience, costs, events, validation
+from . import ambience, costs, events, image_texts, validation
 from . import run_state as rs
 from .archive import queries as archive_queries
 from .assembler import Assembler
@@ -27,6 +27,7 @@ from .clips import ClipGenerator
 from .config import Settings, check_duration, data_root
 from .effects import AssemblyOptions, build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
+from .image_rewriter import ImageRewriter
 from .llm import LLMClient
 from .loudness import music_gain as music_gain_for
 from .motion_writer import MotionWriter, apply_motions, write_json_atomic
@@ -526,6 +527,39 @@ class Pipeline:
                 raise
             events.step("motion", "done", detail="1 proposition")
             return {"scene": index, **plan.model_dump(mode="json", exclude_none=True)}
+
+    def image_text(
+        self, run_dir: Path, index: int, hint: str | None = None, french: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        """The texts of one scene's drawing (#391): rewritten (``hint``), from French (``french``), else translated.
+
+        A rewrite or an edited French text is stored as a proposal; nothing is applied to the script.
+        """
+        run_dir = run_dir.resolve()
+        settings = rs.settings_of_run(run_dir, self.settings)
+        with events.listening(self.on_event), run_lock(run_dir, "image-text"):
+            script = load_script(self._load_script(run_dir))
+            if not 0 <= index < len(script.scenes):
+                raise ValueError(f"Scène {index + 1} inconnue")
+            plan = image_texts.drawing(settings, run_dir / rs.VISUALS_DIR, script, index)
+            writer = ImageRewriter(settings)
+            events.step("motion", "started")
+            try:
+                with costs.context(run_dir, "script"):
+                    proposal = None
+                    if hint is not None:
+                        proposal = writer.rewrite(run_dir, script, index, plan, hint)
+                    elif french:
+                        proposal = writer.from_french(run_dir, plan, french)
+                    else:
+                        writer.to_french(run_dir, plan)
+            except Exception as e:
+                events.step("motion", "failed", error=str(e))
+                raise
+            if proposal is not None:
+                image_texts.save_proposal(run_dir, index, proposal)
+            events.step("motion", "done", detail="1 proposition" if proposal else "traduction")
+            return {"scene": index, "proposal": proposal.model_dump() if proposal else None}
 
     def archive_queries(self, run_dir: Path, scene: int) -> dict[str, Any]:
         """Search words for an archive picture of ``scene`` (#305). Nothing is searched nor saved."""

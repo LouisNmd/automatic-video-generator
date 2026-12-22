@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { api, type CastView, type ScenePrompt, type SceneView } from "../api/client";
+import { useCallback, useEffect, useState } from "react";
+import { api, json, type CastView, type ScenePrompt, type SceneView } from "../api/client";
 import { CopyButton } from "./PublishKit";
 import { Field } from "./Field";
 import { TextArea } from "./TextArea";
+import { typed, useDraft, useUnsaved } from "./drafts";
 
 /** The framings a shot may have (the labels of the assembly moves are not among them). */
 const SHOT_CAMERAS: Record<string, string> = {
@@ -13,9 +14,131 @@ const SHOT_CAMERAS: Record<string, string> = {
   crash_zoom: "zoom brusque (révélation)",
 };
 
+type ImageField = ScenePrompt["fields"] extends (infer F)[] | undefined ? F : never;
+
+const FIELD_NAMES: Record<string, string> = {
+  frame: "Description de l'image",
+  image_prompt: "Prompt écrit de l'image",
+  decor: "Décor",
+  object: "Objet montré",
+};
+
+/** The change of the script that writes ``value`` in the field ``id``. */
+const patchOf = (id: string, value: string): Record<string, unknown> =>
+  id === "frame" ? { shot: { frame: value } } : { [id]: value };
+
+/** One text sent to Gemini: in French when it was translated (the English folded), else in English. */
+function ImageTextField({
+  field,
+  number,
+  busy,
+  draftKey,
+  onSave,
+  onFrench,
+}: {
+  field: ImageField;
+  number: number;
+  busy: boolean;
+  draftKey: string;
+  onSave: (patch: Record<string, unknown>) => Promise<void>;
+  /** Tells the block the French text now differs from the translation (null: it does not). */
+  onFrench: (id: string, text: string | null) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [french, setFrench] = useDraft(`${draftKey}:fr-${field.id}`, field.french ?? "");
+  const name = `${FIELD_NAMES[field.id]} de la scène ${number}`;
+  const changed = field.french && french !== field.french ? french : null;
+
+  useEffect(() => onFrench(field.id, changed), [field.id, changed, onFrench]);
+
+  const save = async () => {
+    if (draft !== null && draft !== field.text) await onSave(patchOf(field.id, draft));
+    setDraft(null);
+  };
+  useUnsaved(
+    `${draftKey}:${field.id}`,
+    draft !== null && draft !== field.text,
+    async () => {
+      await save();
+      return true;
+    },
+    () => setDraft(null),
+  );
+
+  const english = (
+    <TextArea
+      aria-label={field.french ? `${name}, en anglais` : name}
+      value={draft ?? field.text}
+      disabled={busy}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => void save()}
+    />
+  );
+  if (!field.french) return <Field label={field.label}>{english}</Field>;
+  return (
+    <>
+      <Field label={field.label}>
+        <TextArea aria-label={name} value={french} disabled={busy} onChange={(e) => setFrench(e.target.value)} />
+      </Field>
+      <details>
+        <summary className="small">Anglais envoyé à Gemini</summary>
+        {english}
+      </details>
+    </>
+  );
+}
+
+/** A proposal of new texts: before and after in French, the English folded. */
+function ImageProposal({
+  proposal,
+  outdated,
+  number,
+  busy,
+  onAccept,
+  onReject,
+}: {
+  proposal: NonNullable<ScenePrompt["proposal"]>;
+  outdated: boolean;
+  number: number;
+  busy: boolean;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  return (
+    <section className="card" aria-label={`Proposition pour l'image de la scène ${number}`}>
+      {proposal.instructions ? <p className="small muted">Votre consigne : {proposal.instructions}</p> : null}
+      {proposal.fields.map((f) => (
+        <div key={f.id}>
+          <p className="small">
+            <strong>{f.label}</strong>
+          </p>
+          <p className="small muted prompt-text">Avant : {f.before_fr || f.before}</p>
+          <p className="small prompt-text">Après : {f.after_fr || f.after}</p>
+          <details>
+            <summary className="small">En anglais</summary>
+            <p className="small muted prompt-text">Avant : {f.before}</p>
+            <p className="small prompt-text">Après : {f.after}</p>
+          </details>
+        </div>
+      ))}
+      {outdated ? <p className="small warn">Les textes ont changé depuis : redemandez la proposition.</p> : null}
+      <div className="actions">
+        {outdated ? null : (
+          <button type="button" className="small primary" disabled={busy} onClick={onAccept}>
+            Accepter
+          </button>
+        )}
+        <button type="button" className="small" disabled={busy} onClick={onReject}>
+          Refuser
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /**
- * What the key frame of a scene is made of (#293): the common style, the description of this image, and the
- * whole prompt sent to Gemini. The server composes the text; nothing is put together here.
+ * What the image of a scene is made of (#293, #391): the common style, the texts sent for its plan (read and
+ * rewritten in French), and the whole prompt. The server lists and composes the texts; nothing is guessed here.
  */
 export function ImagePlan({
   base,
@@ -24,6 +147,9 @@ export function ImagePlan({
   version,
   cast,
   onSave,
+  draftKey,
+  onAsk,
+  onSaved,
 }: {
   cast: CastView[];
   base: string;
@@ -31,26 +157,82 @@ export function ImagePlan({
   busy: boolean;
   version: string | undefined;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
+  draftKey: string;
+  /** Asks a paid action of Claude on the texts (rewrite or translation), after confirmation. */
+  onAsk: (title: string, body: Record<string, unknown>) => void;
+  onSaved: () => void;
 }) {
   const number = scene.index + 1;
-  const frame = scene.shot?.frame ?? "";
-  const [draft, setDraft] = useState<string | null>(null);
   const light = scene.shot?.light ?? "";
   const [lightDraft, setLightDraft] = useState<string | null>(null);
   const camera = scene.shot?.camera ?? "static";
   const characters = scene.shot?.characters ?? [];
   const [sent, setSent] = useState<ScenePrompt | null>(null);
+  const [tick, setTick] = useState(0);
+  const [hint, setHint] = useDraft(`${draftKey}:image-hint`, "");
+  const [french, setFrench] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const url = `${base}/scenes/${scene.index}`;
 
   useEffect(() => {
     let current = true;
-    api<ScenePrompt>(`${base}/scenes/${scene.index}/prompt`).then(
+    api<ScenePrompt>(`${url}/prompt`).then(
       (p) => current && setSent(p),
       () => current && setSent(null),
     );
     return () => {
       current = false;
     };
-  }, [base, scene.index, version]);
+  }, [url, version, tick]);
+
+  const onFrench = useCallback((id: string, text: string | null) => {
+    setFrench((all) => {
+      if ((all[id] ?? null) === text) return all;
+      const next = { ...all };
+      if (text === null) delete next[id];
+      else next[id] = text;
+      return next;
+    });
+  }, []);
+
+  // Until the server has answered, the description of the script stands for the texts it will list.
+  const written = scene.image_prompt;
+  const fields: ImageField[] = sent?.fields?.length
+    ? sent.fields
+    : [
+        written
+          ? { id: "image_prompt", label: "Prompt de l'image écrit à la main", text: written }
+          : { id: "frame", label: "Description de cette image", text: scene.shot?.frame ?? "" },
+      ];
+  const translated = fields.every((f) => f.french || !f.text.trim());
+  const translate = () => onAsk("Traduire la description en anglais", { action: "from_french", french });
+  useUnsaved(
+    `${draftKey}:french`,
+    Object.keys(french).length > 0,
+    async () => {
+      translate();
+      return false;
+    },
+    () => fields.forEach((f) => typed.delete(`${draftKey}:fr-${f.id}`)),
+  );
+
+  const decide = async (method: "accept" | "reject") => {
+    setError(null);
+    setMessage(null);
+    try {
+      if (method === "accept") {
+        await api(`${url}/image-text/accept`, json("POST", {}));
+        setMessage("Description enregistrée. L'image actuelle ne change pas tant que vous ne la redessinez pas.");
+        onSaved();
+      } else await api(`${url}/image-text`, { method: "DELETE" });
+      fields.forEach((f) => typed.delete(`${draftKey}:fr-${f.id}`));
+      setFrench({});
+      setTick((n) => n + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   return (
     <div className="image-plan">
@@ -60,51 +242,97 @@ export function ImagePlan({
         </p>
         <p className="small muted prompt-text">{sent?.common ?? "–"}</p>
       </section>
-      <Field label="Description de cette image">
+      {sent?.plan_label ? <p className="small muted">Plan : {sent.plan_label}</p> : null}
+      {fields.map((field) => (
+        <ImageTextField
+          key={`${scene.index}-${field.id}`}
+          field={field}
+          number={number}
+          busy={busy}
+          draftKey={draftKey}
+          onSave={onSave}
+          onFrench={onFrench}
+        />
+      ))}
+      <div className="actions">
+        {translated ? null : (
+          <button type="button" className="small" disabled={busy} onClick={() => onAsk("Voir en français", { action: "to_french" })}>
+            Voir en français
+          </button>
+        )}
+        {Object.keys(french).length ? (
+          <button type="button" className="small primary" disabled={busy} onClick={translate}>
+            Traduire
+          </button>
+        ) : null}
+      </div>
+      <Field label="Consigne de réécriture" hint="Par exemple : « plus sombre, vu de profil, sans la bougie ».">
         <TextArea
-          aria-label={`Description de l'image de la scène ${number}`}
-          value={draft ?? frame}
+          aria-label={`Consigne de réécriture de l'image de la scène ${number}`}
+          maxLength={1000}
+          value={hint}
           disabled={busy}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            if (draft === null) return;
-            if (draft === frame) setDraft(null);
-            else void onSave({ shot: { frame: draft } }).then(() => setDraft(null));
-          }}
+          onChange={(e) => setHint(e.target.value)}
         />
       </Field>
+      <div className="actions">
+        <button
+          type="button"
+          className="small"
+          disabled={busy || !hint.trim()}
+          onClick={() => onAsk("Réécrire la description", { action: "rewrite", instructions: hint })}
+        >
+          Réécrire la description
+        </button>
+      </div>
+      {sent?.proposal ? (
+        <ImageProposal
+          proposal={sent.proposal}
+          outdated={sent.proposal_outdated === true}
+          number={number}
+          busy={busy}
+          onAccept={() => void decide("accept")}
+          onReject={() => void decide("reject")}
+        />
+      ) : null}
+      {message ? <p className="small" role="status">{message}</p> : null}
+      {error ? <p className="error small">{error}</p> : null}
       <p className="small">
-        <label>
-          Cadrage et caméra{" "}
-          <select
-            aria-label={`Cadrage de la scène ${number}`}
-            value={camera}
-            disabled={busy}
-            onChange={(e) => void onSave({ shot: { camera: e.target.value } })}
-          >
-            {Object.entries(SHOT_CAMERAS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>{" "}
-        <label>
-          Lumière{" "}
-          <input
-            aria-label={`Lumière de la scène ${number}`}
-            value={lightDraft ?? light}
-            disabled={busy}
-            onChange={(e) => setLightDraft(e.target.value)}
-            onBlur={() => {
-              if (lightDraft === null) return;
-              if (lightDraft === light) setLightDraft(null);
-              else void onSave({ shot: { light: lightDraft } }).then(() => setLightDraft(null));
-            }}
-          />
-        </label>
+        {sent?.sends_camera === false ? null : (
+          <label>
+            Cadrage et caméra{" "}
+            <select
+              aria-label={`Cadrage de la scène ${number}`}
+              value={camera}
+              disabled={busy}
+              onChange={(e) => void onSave({ shot: { camera: e.target.value } })}
+            >
+              {Object.entries(SHOT_CAMERAS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}{" "}
+        {sent?.sends_light === false ? null : (
+          <label>
+            Lumière{" "}
+            <input
+              aria-label={`Lumière de la scène ${number}`}
+              value={lightDraft ?? light}
+              disabled={busy}
+              onChange={(e) => setLightDraft(e.target.value)}
+              onBlur={() => {
+                if (lightDraft === null) return;
+                if (lightDraft === light) setLightDraft(null);
+                else void onSave({ shot: { light: lightDraft } }).then(() => setLightDraft(null));
+              }}
+            />
+          </label>
+        )}
       </p>
-      {cast.length ? (
+      {cast.length && sent?.sends_characters !== false ? (
         <p className="small" role="group" aria-label={`Personnages présents dans la scène ${number}`}>
           Personnages présents :{" "}
           {cast.map((member) => (
@@ -129,17 +357,20 @@ export function ImagePlan({
         </p>
       ) : null}
       <p className="small muted">Modifier l'image redessine l'image clé (payant) et refait son clip à l'animation.</p>
+      {sent?.dropped || scene.image_kind === "manual" ? (
+        <p className="small warn">Image déposée à la main : elle reste prioritaire, les textes ne la changent pas.</p>
+      ) : null}
       {scene.image_prompt ? (
         <p className="small warn">
-          Le prompt de cette image est écrit à la main : il remplace cette description. Le style commun reste ajouté.
+          Le prompt de cette image est écrit à la main : c'est lui que vous modifiez ici. Le style commun reste ajouté.
         </p>
       ) : null}
       <section aria-label={`Prompt envoyé à Gemini pour la scène ${number}`}>
         <p className="small">
-          <strong>Prompt envoyé à Gemini</strong> {sent ? <CopyButton text={sent.prompt} /> : null}
+          <strong>Prompt envoyé à Gemini</strong> {sent?.prompt ? <CopyButton text={sent.prompt} /> : null}
         </p>
         {sent?.note ? <p className="small muted">{sent.note}</p> : null}
-        <p className="small muted prompt-text">{sent?.prompt ?? "Indisponible"}</p>
+        <p className="small muted prompt-text">{sent?.prompt || "Indisponible"}</p>
       </section>
     </div>
   );
