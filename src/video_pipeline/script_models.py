@@ -34,7 +34,7 @@ MAX_CAST = 4
 Subject = Literal["character", "group", "object", "scenery"]
 Action = Literal["moves", "arrives", "reacts", "manipulates", "cheers", "none"]
 Framing = Literal["close_up", "medium", "wide"]
-#: Rain is not offered on purpose: the engine has no rain yet (it is not prototyped, #180).
+#: Rain has no value here: the engine reads it in the words of ``decor`` (#316), as it does for snow.
 Ambience = Literal["none", "snow", "dust", "smoke"]
 CastSize = Literal["adult", "child", "animal"]
 
@@ -157,7 +157,8 @@ class Staging(BaseModel):
     lit_default: Annotated[bool | None, SkipJsonSchema()] = None
     ambience: Ambience = Field(
         default="none",
-        description="Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.",
+        description="Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). "
+        "Pour la pluie, écrire rain, drizzle ou storm dans decor.",
     )
 
 

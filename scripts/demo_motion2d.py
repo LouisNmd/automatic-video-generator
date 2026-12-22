@@ -27,8 +27,8 @@ FPS, FRAMES, TRIGGER = 30, 120, 1.8
 
 
 def drawings(recipe: str) -> dict[str, object]:
-    if recipe == "living_scene":
-        return {"scene": d.decor()}
+    if recipe in ("living_scene", "lit_object"):
+        return {"scene" if recipe == "living_scene" else recipe: d.decor()}
     base: dict[str, object] = {"decor": d.decor()}
     if recipe == "entrance":
         base["profile"] = d.standing()
@@ -40,10 +40,11 @@ def drawings(recipe: str) -> dict[str, object]:
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "demo-2d")
     out.mkdir(parents=True, exist_ok=True)
-    for recipe, opening in [(r, o) for r in RECIPES for o in (False, True)]:
+    runs = [(r, o, "") for r in RECIPES for o in (False, True)] + [("living_set", False, "a rainy street")]
+    for recipe, opening, weather in runs:
         images = drawings(recipe)
-        name = f"ouverture-{recipe}" if opening else recipe
-        text = "a snowy village street" if recipe in ("living_set", "living_scene") else ""
+        name = "pluie" if weather else f"ouverture-{recipe}" if opening else recipe
+        text = weather or ("a snowy village street" if recipe in ("living_set", "living_scene") else "")
         setup = SceneInputs(
             recipe=recipe,
             framing="medium",

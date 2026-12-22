@@ -6847,7 +6847,7 @@
           },
           "ambience": {
             "default": "none",
-            "description": "Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.",
+            "description": "Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Pour la pluie, écrire rain, drizzle ou storm dans decor.",
             "enum": [
               "none",
               "snow",

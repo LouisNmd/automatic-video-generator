@@ -280,7 +280,7 @@ def test_the_demo_script_draws_every_recipe() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     for recipe in RECIPES:
-        assert {"decor", "scene"} & set(module.drawings(recipe))
+        assert {"decor", "scene", "lit_object"} & set(module.drawings(recipe))
 
 
 @pytest.mark.parametrize(("retired", "plays"), [("crowd", False), ("crossing", False), ("closeup", False)])

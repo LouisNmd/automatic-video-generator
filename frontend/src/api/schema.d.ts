@@ -4917,7 +4917,7 @@ export interface components {
             action: "moves" | "arrives" | "reacts" | "manipulates" | "cheers" | "none";
             /**
              * Ambience
-             * @description Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Jamais de pluie.
+             * @description Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Pour la pluie, écrire rain, drizzle ou storm dans decor.
              * @default none
              * @enum {string}
              */

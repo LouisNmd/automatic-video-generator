@@ -27,7 +27,7 @@ from loguru import logger
 from ..layers.analysis import alpha_mask, bbox
 from ..layers.checks import matte_of
 from . import layer as lay
-from .ambience import Snow, chimneys, dust_motes, glow, is_daytime, smoke
+from .ambience import RAIN_PROFILES, Rain, Snow, chimneys, dust_motes, glow, is_daytime, rain_intensity, smoke
 from .curves import clamp01
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
@@ -36,6 +36,7 @@ from .nature import Water, has_water, water_mask
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds, sky_mask
 from .table import CANVAS, FRAMINGS, box, cover, ground_line, subject_scale
 from .underwater import Underwater, has_underwater
+from .words import has_word
 
 __all__ = ["Frame", "RenderRefused", "SceneInputs", "renderer"]
 
@@ -165,7 +166,14 @@ class Decor:
             else None
         )
         self.clouds = self._clouds(words)
-        if weather and "snow" in words:
+        # Rain does not wait for ``weather``: someone standing under a rainy sky with no rain would look wrong.
+        strength = rain_intensity(words) if outdoors else None
+        night = not is_daytime(words) and has_word(words, ("night", "dusk", "evening"))
+        self.rain = [
+            Rain(CANVAS, *profile, seed=21 + n, night=night)
+            for n, profile in enumerate(RAIN_PROFILES[strength] if strength else ())
+        ]
+        if weather and "snow" in words and not has_word(words, ("sleet",)):
             self.snow = [
                 Snow(CANVAS, 70, 2.6, 70, -14, 11, 0.55, 2.0),
                 Snow(CANVAS, 45, 4.2, 120, -22, 12, 0.8, 0.8),
@@ -188,6 +196,7 @@ class Decor:
         return bool(
             self.glow.box is not None
             or self.snow
+            or self.rain
             or self.chimneys
             or self.dust is not None
             or self.water
@@ -241,6 +250,8 @@ class Decor:
             self.birds.draw(out, t)
         for s in self.snow:
             s.draw(out, t)
+        for drops in self.rain:
+            drops.draw(out, t)
         for n, (x, y, w) in enumerate(self.chimneys):
             puff = smoke(out.shape[:2], x, y, max(6.0, w), t, 0.17 * n)
             a = puff[..., 3:4].astype(np.uint16)
@@ -309,7 +320,8 @@ def living_set(inputs: SceneInputs) -> Frame:
     if not decor.moves:
         # A decor with nothing to animate stays a still picture: say so instead of letting it pass unnoticed.
         logger.warning(
-            "Décor sans mouvement : ni mer, ni neige, ni fumée, ni poussière, ni fenêtre allumée dans ce dessin."
+            "Décor sans mouvement : ni mer, ni neige, ni pluie, ni fumée, ni poussière, "
+            "ni fenêtre allumée dans ce dessin."
         )
     return lambda i: decor.frame(i / inputs.fps)
 
