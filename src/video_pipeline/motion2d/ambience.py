@@ -15,8 +15,22 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .layer import Canvas, Image
+from .words import has_word
 
-__all__ = ["Glow", "Snow", "chimneys", "dust_motes", "flick", "glow", "is_daytime", "smoke", "warm"]
+__all__ = [
+    "RAIN_PROFILES",
+    "Glow",
+    "Rain",
+    "Snow",
+    "chimneys",
+    "dust_motes",
+    "flick",
+    "glow",
+    "is_daytime",
+    "rain_intensity",
+    "smoke",
+    "warm",
+]
 
 MIN_LIGHT_CONTRAST = 110.0
 """Brightness (0-255) a warm zone must have over its ring to count as a light (#217).
@@ -219,6 +233,98 @@ class Snow:
             alpha = np.asarray(cv2.GaussianBlur(alpha, (0, 0), self.blur), dtype=np.uint8)
         alpha = np.asarray(cv2.convertScaleAbs(alpha, alpha=self.op), dtype=np.uint8)
         color = np.dstack([alpha, cv2.convertScaleAbs(alpha, alpha=0.97), cv2.convertScaleAbs(alpha, alpha=0.93)])
+        frame[:] = cv2.add(cv2.multiply(frame, cv2.merge([255 - alpha] * 3), scale=1 / 255.0), color)
+
+
+_RAIN_WORDS = (
+    "rain",
+    "rainy",
+    "raining",
+    "rainfall",
+    "drizzle",
+    "downpour",
+    "storm",
+    "stormy",
+    "thunderstorm",
+    "sleet",
+)
+_INDOOR_WORDS = ("indoors", "inside", "interior", "room", "cabin", "hall", "cellar")
+#: Three depths per strength, far to near: (streaks, width px, length px, speed px/s, wind px/s, opacity, blur).
+RAIN_PROFILES: dict[str, tuple[tuple[int, int, int, int, int, float, float], ...]] = {
+    "drizzle": (
+        (160, 1, 14, 700, -40, 0.30, 0),
+        (80, 1, 22, 900, -55, 0.40, 0),
+        (25, 2, 30, 1100, -70, 0.45, 0.8),
+    ),
+    "medium": (
+        (220, 1, 26, 1300, -170, 0.35, 0),
+        (110, 2, 44, 1700, -220, 0.45, 0),
+        (35, 3, 70, 2200, -290, 0.55, 1.0),
+    ),
+    "heavy": (
+        (320, 1, 34, 1700, -380, 0.40, 0),
+        (170, 2, 58, 2200, -490, 0.52, 0),
+        (55, 3, 92, 2800, -620, 0.62, 1.2),
+    ),
+}
+
+
+def rain_intensity(text: str) -> str | None:
+    """The strength of the rain a decor description asks for, ``None`` when it asks for none (whole words).
+
+    No rain indoors (it would cross the ceiling). With snow, the snow wins, except for ``sleet``. Under the water is
+    decided by the caller, with the other surface effects.
+    """
+    if not has_word(text, _RAIN_WORDS) or has_word(text, _INDOOR_WORDS):
+        return None
+    if "snow" in text.lower() and not has_word(text, ("sleet",)):
+        return None
+    if has_word(text, ("downpour", "storm", "stormy", "thunderstorm")):
+        return "heavy"
+    return "drizzle" if has_word(text, ("drizzle",)) else "medium"
+
+
+class Rain:
+    """Slanted streaks of rain at one depth, falling under a constant wind. A fixed seed places every streak.
+
+    No lightning and no flash of any kind: a storm is only heavier rain.
+    """
+
+    def __init__(
+        self,
+        canvas: Canvas,
+        n: int,
+        width: int,
+        length: int,
+        speed: int,
+        wind: int,
+        op: float,
+        blur: float,
+        seed: int,
+        night: bool = False,
+    ) -> None:
+        self.canvas = canvas
+        self.p = np.random.default_rng(seed).random((n, 3))
+        self.width, self.length, self.speed, self.wind, self.blur = width, length, speed, wind, blur
+        self.op = op * (0.75 if night else 1.0)
+        self.color = (225, 195, 170) if night else (235, 225, 215)  # BGR: colder by night
+
+    def draw(self, frame: Image, t: float) -> None:
+        w, h = self.canvas.width, self.canvas.height
+        span, height = w + 160, h + 2 * self.length
+        lean = self.wind / self.speed
+        alpha = np.zeros((h, w), np.uint8)
+        for x, y, z in self.p:
+            pace = 0.85 + 0.3 * z
+            yy = (y * height + self.speed * pace * t) % height - self.length
+            xx = (x * span + self.wind * pace * t) % span - 80
+            start = (int(xx * 8), int(yy * 8))
+            end = (int((xx + lean * self.length) * 8), int((yy + self.length) * 8))
+            cv2.line(alpha, start, end, int(255 * (0.7 + 0.3 * z)), self.width, cv2.LINE_AA, 3)
+        if self.blur:
+            alpha = np.asarray(cv2.GaussianBlur(alpha, (0, 0), self.blur), dtype=np.uint8)
+        alpha = np.asarray(cv2.convertScaleAbs(alpha, alpha=self.op), dtype=np.uint8)
+        color = cv2.merge([cv2.convertScaleAbs(alpha, alpha=c / 255) for c in self.color])
         frame[:] = cv2.add(cv2.multiply(frame, cv2.merge([255 - alpha] * 3), scale=1 / 255.0), color)
 
 
