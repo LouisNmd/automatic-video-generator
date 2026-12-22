@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Le crayon « Dessin en cours » reste dans son cadre et suit son trait ; les dessins sont appelés « Scène 2 », « Décor, scène 3 »… au lieu d'un identifiant (#390).
+
 - Bloc Image : la description envoyée à Gemini se lit et se réécrit en français (consigne, avant/après, « Accepter »), décor et objet compris. « Prompt envoyé à Gemini » montre le dessin du plan choisi. Rien n'est redessiné sans votre clic (#391).
 
 - Moteur 2D : le ciel vu par une fenêtre est trouvé (un mur ne bouge plus à sa place) et la fumée dessinée ondule depuis la cheminée, avec l'effet « Fumée ». L'ancienne fumée ajoutée, devenue impossible sur les dessins entiers, est retirée. Les scènes concernées sont re-rendues (gratuit) (#394).

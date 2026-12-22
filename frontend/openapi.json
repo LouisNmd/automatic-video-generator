@@ -3335,6 +3335,11 @@
             "title": "Marks",
             "type": "array"
           },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
           "reasons": {
             "items": {
               "type": "string"
@@ -5280,6 +5285,11 @@
           },
           "kind": {
             "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
             "type": "string"
           },
           "reasons": {

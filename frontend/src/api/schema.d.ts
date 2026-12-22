@@ -3782,6 +3782,11 @@ export interface components {
             kind: string;
             /** Marks */
             marks?: components["schemas"]["MarkView"][];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
             /** Reasons */
             reasons?: string[];
             /** Scenes */
@@ -4704,6 +4709,11 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
             /** Reasons */
             reasons?: string[];
             /** Scenes */

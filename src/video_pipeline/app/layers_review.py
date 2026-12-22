@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .. import run_state as rs
 from ..config import Settings
 from ..layers.generator import LAYERS_DIR, LayerGenerator
-from ..layers.models import LEGACY_KINDS
+from ..layers.models import LEGACY_KINDS, layer_name
 from ..scene2d_choices import load_choices, resolved_mode
 from ..visuals.images import sha256
 
@@ -25,6 +25,8 @@ __all__ = ["ReviewItem", "layers_review"]
 
 class ReviewItem(BaseModel):
     id: str
+    #: French name shown on screen.
+    name: str = ""
     kind: str
     #: Displayed numbers (1-based) of the scenes that use the drawing.
     scenes: list[int] = Field(default_factory=list)
@@ -66,6 +68,7 @@ def layers_review(run_dir: Path, settings: Settings) -> list[ReviewItem]:
         found.append(
             ReviewItem(
                 id=layer_id,
+                name=layer_name(layer_id, str(entry.kind), used[layer_id], {}),
                 kind=str(entry.kind),
                 scenes=[i + 1 for i in used[layer_id]],
                 reasons=list(entry.refusals),

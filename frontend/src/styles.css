@@ -418,8 +418,10 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .skeleton-line { display: block; height: 0.8rem; border-radius: 4px; background: var(--line); opacity: 0.8; animation: loading-pulse 1.4s ease-in-out infinite; }
 .image-loading { display: grid; place-items: center; aspect-ratio: 9 / 16; width: 100%; max-width: 12rem; }
 .image-loading-frame { fill: none; stroke: var(--line); stroke-width: 2; stroke-dasharray: 6 5; }
-.image-loading-stroke { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 160; stroke-dashoffset: 160; animation: loading-draw 2.2s ease-in-out infinite; }
-.image-loading-pencil { fill: var(--accent); animation: loading-pencil 2.2s ease-in-out infinite; }
+.image-loading-stroke { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 79; stroke-dashoffset: 79; animation: loading-draw 2.2s linear infinite; }
+.image-loading-pencil { fill: var(--accent); animation: loading-pencil 2.2s linear infinite; }
+/* The pencil ends a little to the right of the frame. */
+.image-loading svg { overflow: visible; }
 .wave-loading { display: flex; align-items: center; gap: 4px; height: 2.4rem; margin: 0.5rem 0; }
 .wave-loading span { display: block; width: 5px; height: 100%; border-radius: 3px; background: var(--accent); transform-origin: center; animation: loading-wave 1s ease-in-out infinite; }
 .phase-list { list-style: none; margin: 0.3rem 0; padding: 0; }
@@ -431,11 +433,22 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 .loading-zone[aria-busy="true"] { position: relative; }
 @keyframes loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
 @keyframes loading-wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
-@keyframes loading-draw { 0% { stroke-dashoffset: 160; } 70%, 100% { stroke-dashoffset: 0; } }
-@keyframes loading-pencil { 0% { transform: translate(-30px, 60px); } 70%, 100% { transform: translate(0, 0); } }
+@keyframes loading-draw { 0% { stroke-dashoffset: 79; } 70%, 100% { stroke-dashoffset: 0; } }
+/* The tip of the pencil, at (36, 68) when not moved, follows the stroke (points of the curve, at a steady speed). */
+@keyframes loading-pencil {
+  0% { transform: translate(-14px, 42px); }
+  10% { transform: translate(-9.6px, 31.6px); }
+  20% { transform: translate(-1px, 24.8px); }
+  30% { transform: translate(10.2px, 23.9px); }
+  40% { transform: translate(20.2px, 19.3px); }
+  50% { transform: translate(26px, 9.7px); }
+  60% { transform: translate(29.6px, -1.1px); }
+  70%, 100% { transform: translate(32px, -12px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line, .image-loading-stroke, .image-loading-pencil, .wave-loading span { animation: none; }
   .image-loading-stroke { stroke-dashoffset: 0; }
+  .image-loading-pencil { transform: translate(32px, -12px); }
   .dimmed { transition: none; }
 }
 .hook-skeletons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
@@ -531,7 +544,11 @@ mark.emphasis { background: transparent; color: #ff5a2d; font-weight: 700; }
 
 /* « Lancer l'animation 2D » (#272): a drawing being made (old image dimmed, pencil on top) and the menu of free actions. */
 .thumb-making { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 0.2rem; }
-.thumb-making .thumb-pencil { position: absolute; top: 0; left: 0; display: block; opacity: 0.9; pointer-events: none; }
+/* The image and the pencil share one cell of the width of the thumbnail: the pencil takes its room in the page. */
+.thumb-stage { display: grid; justify-items: center; }
+.thumb-stage > * { grid-area: 1 / 1; }
+.thumb-stage img { display: block; width: 100%; }
+.thumb-making .thumb-pencil { display: block; width: 100%; opacity: 0.9; pointer-events: none; }
 .pick-layer { display: grid; gap: 0.4rem; }
 .pick-layer .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .more-actions { display: inline-block; }

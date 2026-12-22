@@ -126,3 +126,22 @@ INDEX = "index.json"
 def marks_path(layers_dir: Path, entry: LayerEntry) -> Path:
     """The marks written next to a drawing."""
     return layers_dir / (Path(entry.file).stem + ".marks.json")
+
+
+_NAMES = {"scene": "Scène {n}", "lit": "Scène {n}", "decor": "Décor, scène {n}", "object": "Objet, scène {n}"}
+_KINDS = {"decor": "Décor", "object": "Objet", "lit_object": "Objet", "composed": "Image composée"}
+
+
+def layer_name(layer_id: str, kind: str, scenes: list[int], cast: dict[str, str]) -> str:
+    """What the app calls a drawing: a French name, never its identifier (#390).
+
+    ``scenes`` counts from 0; ``cast`` gives the names of the characters, for the drawings of an older run.
+    """
+    prefix, _, rest = layer_id.partition(":")
+    if rest in cast:
+        return cast[rest]
+    numbers = ", ".join(str(i + 1) for i in scenes) or (str(int(rest) + 1) if rest.isdigit() else "")
+    if numbers and prefix in _NAMES:
+        return _NAMES[prefix].format(n=numbers)
+    label = _KINDS.get(kind, "Dessin")
+    return f"{label}, scène {numbers}" if numbers else label

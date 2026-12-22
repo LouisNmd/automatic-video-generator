@@ -43,7 +43,7 @@ export function LayersReview({
     try {
       await api(`${base}/layers/keep`, json("PUT", { layer: item.id }));
       acted.current = item.id;
-      setNote(`${item.id} : gardé tel quel, gratuitement.`);
+      setNote(`${item.name || item.id} : gardé tel quel, gratuitement.`);
       reload();
     } catch (e) {
       fail(e);
@@ -53,7 +53,7 @@ export function LayersReview({
   const redraw = async (item: Item) => {
     onError(null);
     try {
-      const job = await withConfirmation(ask, `Redessiner ${item.id}`, (confirmed) =>
+      const job = await withConfirmation(ask, `Redessiner ${item.name || item.id}`, (confirmed) =>
         api<JobView>(`${base}/layers/redraw`, json("POST", { layers: [item.id], confirmed })),
       );
       if (job) onJob(job);
@@ -75,18 +75,18 @@ export function LayersReview({
             {items.map((item) => {
               const scenes = item.scenes ?? [];
               return (
-                <li key={item.id} aria-label={`Dessin à vérifier ${item.id}`}>
+                <li key={item.id} aria-label={`Dessin à vérifier ${item.name || item.id}`}>
                   {item.file ? (
                     <a href={runFileUrl(run, item.file, item.version ?? undefined)} target="_blank" rel="noreferrer">
                       <img
                         src={runFileUrl(run, item.file, item.version ?? undefined)}
-                        alt={`Dessin à vérifier ${item.id}`}
+                        alt={`Dessin à vérifier ${item.name || item.id}`}
                         style={{ maxWidth: "8rem" }}
                       />
                     </a>
                   ) : null}
                   <span className="small">
-                    {item.id} ({scenes.length > 1 ? "scènes" : "scène"} {scenes.join(", ")}) :{" "}
+                    {item.name || item.id} ({scenes.length > 1 ? "scènes" : "scène"} {scenes.join(", ")}) :{" "}
                     {(item.reasons ?? []).join(" ; ") || "refusé"}
                   </span>{" "}
                   <button className="small" disabled={busy} onClick={() => void keep(item)}>
