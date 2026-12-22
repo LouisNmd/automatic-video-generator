@@ -1,0 +1,142 @@
+"""Archive pictures from Wikimedia Commons (#305). No network: the API answers are frozen in ``fixtures/commons``."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from video_pipeline import run_state as rs
+from video_pipeline.app.server import AppContext
+from video_pipeline.archive import actions, commons, records
+from video_pipeline.clips import ClipGenerator, ClipsIndex
+from video_pipeline.config import Settings
+from video_pipeline.publishing.base import PostContent
+from video_pipeline.scene2d_choices import choice_of
+from video_pipeline.visuals import KeyframeGenerator
+
+from .test_app_actions import app  # noqa: F401
+from .test_app_api import keychain, support  # noqa: F401
+from .test_run_page import full_run
+
+ANSWER = json.loads((Path(__file__).parent / "fixtures" / "commons" / "search.json").read_text(encoding="utf-8"))
+ALL = list(commons.FAMILIES)
+
+
+class _Response:
+    status_code = 200
+
+    def __init__(self, data: dict[str, Any] | None = None, body: bytes = b"") -> None:
+        self.data, self.body = data, body
+
+    def raise_for_status(self) -> None:
+        pass
+
+    def json(self) -> dict[str, Any]:
+        assert self.data is not None
+        return self.data
+
+    def iter_content(self, size: int) -> list[bytes]:
+        return [self.body]
+
+    def __enter__(self) -> _Response:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def commons_api(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    calls: list[str] = []
+
+    def get(url: str, **kwargs: Any) -> _Response:
+        calls.append(url)
+        assert "github.com/LouisNmd" in kwargs["headers"]["User-Agent"]
+        if url != commons.API:
+            return _Response(body=b"\xff\xd8\xff archive " + url.encode())
+        params = kwargs["params"]
+        assert params["iiurlwidth"] == 500  # a standard thumbnail width
+        if "titles" not in params:
+            return _Response(ANSWER)
+        found = [p for p in ANSWER["query"]["pages"] if p["title"] == params["titles"]]
+        return _Response({"query": {"pages": found or [{"missing": True}]}})
+
+    monkeypatch.setattr(commons.requests, "get", get)
+    return calls
+
+
+def test_only_the_accepted_licences_and_usable_files_are_kept(commons_api: list[str]) -> None:
+    found = commons.search("pont", ALL)
+    assert [p.title for p in found] == ["Pont by sa", "Pont pd", "Pont cc0", "Pont by"]
+    assert found[0].author == "Jean Durand" and found[1].author == commons.UNKNOWN_AUTHOR
+    assert [p.title for p in commons.search("pont", ["cc0"])] == ["Pont cc0"]
+    for name in ("Pont_nc", "Pont_petit", "Pont_personne", "Pont_anonyme_by"):
+        with pytest.raises(commons.ArchiveError):
+            commons.picture(f"File:{name}.jpg", ALL)
+
+
+def _enabled(limit: int = 1) -> Settings:
+    return Settings.model_validate({"archive": {"enabled": True, "max_per_video": limit}})
+
+
+def test_using_an_archive_keeps_the_old_image_credits_it_and_stops_the_engines(
+    commons_api: list[str], tmp_path: Path
+) -> None:
+    run = full_run(tmp_path)
+    old = (run / "visuals" / "scene_00.png").read_bytes()
+    ClipGenerator.set_selection(run / rs.CLIPS_DIR, [0, 1], 2)
+    actions.use(run, _enabled(), 0, "File:Pont_by_sa.jpg")
+
+    kept = [p.read_bytes() for p in (run / "visuals" / "_remplacées").rglob("*.png")]
+    assert old in kept
+    assert records.active(run)[0].license == "CC BY-SA 4.0"
+    credit = records.credits(run)[0]
+    assert "Jean Durand, CC BY-SA 4.0, Wikimedia Commons" in credit
+    assert credit in (run / "credits.txt").read_text(encoding="utf-8")
+    assert choice_of(run / rs.VISUALS_DIR, 0).mode == "still"
+    assert ClipGenerator.selection(run / rs.CLIPS_DIR) == [1]
+    assert 0 not in ClipGenerator._chosen(ClipsIndex(), 2, run / rs.CLIPS_DIR)
+    index = KeyframeGenerator.load_index(run / rs.VISUALS_DIR)
+    assert index.scenes["0"].kind == "manuel"  # a resume keeps it: nothing is drawn, nothing is paid
+
+    with pytest.raises(ValueError, match="au plus 1"):
+        actions.use(run, _enabled(), 1, "File:Pont_cc0.jpg")
+
+    actions.remove(run, 0)
+    assert records.active(run) == {} and "Image d'archive" not in (run / "credits.txt").read_text(encoding="utf-8")
+    assert list((run / "visuals" / "_remplacées").rglob("*.jpg"))  # the picture itself is kept
+    assert choice_of(run / rs.VISUALS_DIR, 0).mode is None
+
+
+def test_the_caption_carries_the_credit(
+    commons_api: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = full_run(tmp_path)
+    actions.use(run, _enabled(), 0, "File:Pont_cc0.jpg")  # even a licence that asks for nothing
+    (run / rs.FINAL).write_bytes(b"video")
+    monkeypatch.setattr("video_pipeline.publishing.base.probe_duration", lambda path: 40.0)
+    assert "Image d'archive : « Pont cc0 », Jean Durand, CC0" in PostContent.from_run(run).caption
+
+
+def test_the_app_searches_only_when_enabled(
+    commons_api: list[str],
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _, workdir = app
+    run = full_run(workdir / "output")
+    base = f"/api/runs/{run.name}/scenes/0/archive"
+    assert http.get(f"{base}?query=pont").status_code == 422
+    assert commons_api == []
+    http.put("/api/settings", json={"values": {"archive": {"enabled": True}, "use_elevenlabs": False}})
+    assert len(http.get(f"{base}?query=pont").json()["pictures"]) == 4
+    assert http.put(base, json={"title": "File:Pont_nc.jpg"}).status_code == 422
+    assert http.put(base, json={"title": "File:Pont_by_sa.jpg"}).status_code == 200
+    detail = http.get(f"/api/runs/{run.name}").json()
+    assert detail["archive_enabled"] and detail["scenes"][0]["archive"]["author"] == "Jean Durand"
+    refused = http.post(f"{base}/queries", json={})
+    assert refused.status_code == 409 and refused.json()["plan"]["usd_high"] < 0.01
+    assert http.delete(base).status_code == 200

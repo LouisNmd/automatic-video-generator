@@ -214,3 +214,12 @@ pricing:
 # Relecture orthographique (bouton « Relire l'orthographe », ~0,001 $)
 proofreading:
   model: claude-haiku-5-5
+
+# Images d'archive de Wikimedia Commons, choisies à la main à l'écran des scènes (#305). Gratuit, sans clé.
+archive:
+  enabled: false
+  max_per_video: 1
+  # Familles de licences acceptées : domaine public, CC0, CC BY, CC BY-SA.
+  licenses: [pd, cc0, cc-by, cc-by-sa]
+  # Petit modèle qui propose des mots-clés (~0,001 $ par demande).
+  query_model: claude-haiku-5-5

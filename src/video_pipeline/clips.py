@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from . import costs, events
+from .archive import records
 from .clip_models import ClipModel, get_model
 from .config import Settings
 from .utils import probe_duration
@@ -530,7 +531,7 @@ class ClipGenerator:
         model = model or get_model(self.settings)
         output_dir.mkdir(parents=True, exist_ok=True)
         index = self.load_index(output_dir)
-        chosen = self._chosen(index, len(script.scenes))
+        chosen = self._chosen(index, len(script.scenes), output_dir)
         min_speed = self.settings.clips.min_speed
 
         todo: dict[int, tuple[str, str, int, str, ClipModel]] = {}
@@ -634,7 +635,7 @@ class ClipGenerator:
         force, redrawn = force or set(), redrawn or set()
         model = model or get_model(self.settings)
         index = self.load_index(output_dir)
-        chosen = self._chosen(index, len(script.scenes))
+        chosen = self._chosen(index, len(script.scenes), output_dir)
         min_speed = self.settings.clips.min_speed
         todo: dict[int, int] = {}
         for i, scene in enumerate(script.scenes):
@@ -832,9 +833,10 @@ class ClipGenerator:
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     @staticmethod
-    def _chosen(index: ClipsIndex, count: int) -> set[int]:
+    def _chosen(index: ClipsIndex, count: int, output_dir: Path) -> set[int]:
         """The scenes that may be animated: the selection of the run, all scenes when there is none."""
-        return set(range(count)) if index.selected is None else set(index.selected)
+        chosen = set(range(count)) if index.selected is None else set(index.selected)
+        return chosen - set(records.active(output_dir.parent))  # an archive picture is never animated (#305)
 
     @staticmethod
     def selection(output_dir: Path) -> list[int] | None:

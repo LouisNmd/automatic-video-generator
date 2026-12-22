@@ -16,6 +16,7 @@ import {
 import { STEP_LABELS, formatUsd } from "../format";
 import { CAMERA_LABELS } from "../labels";
 import { AmbienceBlock } from "./AmbienceBlock";
+import { ArchivePanel } from "./ArchivePanel";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { ImageDrop } from "./Editors";
 import { ImageVersions } from "./ImageVersions";
@@ -658,6 +659,7 @@ export function SceneBoard({
           onSelect={(checked) => void selectOne(scene.index, checked)}
           ambience={ambience}
           onAmbience={setAmbience}
+          archiveEnabled={detail.archive_enabled ?? false}
         />
       ) : null}
       {nextWaiting && scene && nextWaiting.index !== scene.index ? (
@@ -697,6 +699,8 @@ interface PanelProps {
   task: (title: string, send: (confirmed: boolean) => Promise<JobView>, warning?: string) => Promise<void>;
   onSelect: (checked: boolean) => void;
   ambience: AmbienceView | null;
+  /** Archive pictures are offered (setting « archive.enabled »). */
+  archiveEnabled: boolean;
   onAmbience: (view: AmbienceView) => void;
 }
 
@@ -763,6 +767,7 @@ function ScenePanel({
   onRewrite,
   ambience,
   onAmbience,
+  archiveEnabled,
 }: PanelProps) {
   const base = `/api/runs/${encodeURIComponent(run)}`;
   const i = scene.index;
@@ -1259,6 +1264,9 @@ function ScenePanel({
                 </div>
               </details>
             </ImageDrop>
+            {archiveEnabled || scene.archive ? (
+              <ArchivePanel base={base} scene={scene} busy={busy} onChanged={reload} onJob={onJob} />
+            ) : null}
             </>,
           )}
 

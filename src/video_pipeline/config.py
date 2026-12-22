@@ -213,6 +213,18 @@ class ProofreadingConfig(BaseModel):
     model: str = "claude-haiku-5-5"
 
 
+class ArchiveConfig(BaseModel):
+    """Archive pictures from Wikimedia Commons, always chosen by hand (#305)."""
+
+    enabled: bool = False
+    #: At most this many scenes of a video show one.
+    max_per_video: int = Field(default=1, ge=1, le=3)
+    #: Accepted licence families; anything else is refused.
+    licenses: list[Literal["pd", "cc0", "cc-by", "cc-by-sa"]] = Field(default=["pd", "cc0", "cc-by", "cc-by-sa"])
+    #: Small model that proposes search words.
+    query_model: str = "claude-haiku-5-5"
+
+
 class HookConfig(BaseModel):
     """The hook engine (#188): candidates, filters, a « viewer » judge, an « author » check, a ranking."""
 
@@ -568,6 +580,7 @@ class Settings(BaseModel):
     review: ReviewConfig = Field(default_factory=ReviewConfig)
     proofreading: ProofreadingConfig = Field(default_factory=ProofreadingConfig)
     hook: HookConfig = Field(default_factory=HookConfig)
+    archive: ArchiveConfig = Field(default_factory=ArchiveConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     music: MusicConfig = Field(default_factory=MusicConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)

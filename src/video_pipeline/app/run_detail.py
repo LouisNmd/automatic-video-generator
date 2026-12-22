@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 
 from .. import run_state as rs
 from ..ambience import short_sounds
+from ..archive import records
+from ..archive.records import Record as ArchiveRecord
 from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
 from ..config import Settings, round_duration
@@ -140,6 +142,8 @@ class SceneView(BaseModel):
     duration: float | None = None
     words: list[Word] = Field(default_factory=list)
     clip: ClipView = Field(default_factory=ClipView)
+    #: The archive picture the scene shows (#305), with what its credit says.
+    archive: ArchiveRecord | None = None
     #: Whether this scene is animated by ``animate`` (the run's clip selection; True when there is none).
     selected: bool = True
     #: State of the three parts of the scene (``image``, ``animation``, ``montage``), see ``scene_validation``.
@@ -280,6 +284,8 @@ class RunDetail(BaseModel):
     title: str | None = None
     description: str | None = None
     hashtags: list[str] = Field(default_factory=list)
+    #: The archive pictures are offered on the scenes (#305).
+    archive_enabled: bool = False
     #: Whether scenes may be added, removed or moved (#300), and what each one allows.
     structure: SceneStructure | None = None
     #: Time and place of the story, and the palette ("warm" / "cold"), as the script has them.
@@ -564,6 +570,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     clips_data = _json(run_dir / rs.CLIPS_DIR / "index.json", problems) or {}
     clips_index = clips_data.get("scenes") or {}
     clips_selection = clips_data.get("selected")
+    archives = records.active(run_dir)
+    detail.archive_enabled = settings.archive.enabled
 
     for member in script.get("cast") or []:
         if not isinstance(member, dict) or not member.get("id"):
@@ -625,7 +633,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
             duration=timing.get("duration"),
             words=[Word(**w) for w in timing.get("words") or [] if isinstance(w, dict)],
         )
-        scene.selected = clips_selection is None or i in clips_selection
+        scene.archive = archives.get(i)
+        scene.selected = scene.archive is None and (clips_selection is None or i in clips_selection)
         clip_entry = clips_index.get(str(i)) or {}
         clip_file = _find(run_dir / rs.CLIPS_DIR, f"scene_{i:02d}", _CLIP_SUFFIXES)
         status = clip_entry.get("status") or ("manual" if clip_file else "missing")

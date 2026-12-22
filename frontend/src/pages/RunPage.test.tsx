@@ -11,6 +11,7 @@ const detail: RunDetail = {
   max_hook_words: 12,
   brief: "",
   assembly_outdated: false,
+  archive_enabled: false,
   created_at: "2026-12-08T10:00:00",
   title: "Le roi 👑",
   description: "d",

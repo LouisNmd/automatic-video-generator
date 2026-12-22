@@ -191,6 +191,10 @@ def build_parser() -> argparse.ArgumentParser:
     rev.add_argument("--rewrite", action="store_true", help="Proposer la réécriture des points signalés (payant)")
     rev.add_argument("--yes", action="store_true", help="Confirmer la réécriture payante")
 
+    archive = sub.add_parser("archive-queries", help="Proposer des mots-clés pour chercher une image d'archive")
+    archive.add_argument("run_dir", type=Path)
+    archive.add_argument("--scene", type=int, required=True)
+
     proof = sub.add_parser("proofread", help="Proposer des corrections d'orthographe (rien n'est modifié)")
     proof.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
@@ -369,6 +373,8 @@ def run_command(
                 f"La réécriture est payante ({estimate.usd_low:.2f} à {estimate.usd_high:.2f} $) : ajoutez --yes."
             )
         return pipeline.rewrite_points(args.run_dir)
+    if args.command == "archive-queries":
+        return pipeline.archive_queries(args.run_dir, args.scene)
     if args.command == "proofread":
         return pipeline.proofread(args.run_dir)
     if args.command == "hook":

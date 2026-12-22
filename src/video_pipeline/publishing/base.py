@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import run_state as rs
+from ..archive import records
 from ..utils import probe_duration
 
 
@@ -56,9 +57,11 @@ class PostContent:
             parts.append("Bruitages générés par IA.")
         if self.credits:
             music = [c for c in self.credits if c.startswith("Musique : ")]
-            images = [c for c in self.credits if not c.startswith("Musique : ")]
+            archives = [c for c in self.credits if c.startswith(records.CREDIT_PREFIX)]
+            images = [c for c in self.credits if c not in music and c not in archives]
             if images:
                 parts.append("Images : " + " ; ".join(images))
+            parts.extend(archives)
             parts.extend(music)
         return "\n\n".join(part for part in parts if part)
 
@@ -80,8 +83,11 @@ class PostContent:
                 ai_images = ai_images or ("générée" in text and "par IA" in text)
                 ai_sounds = ai_sounds or text.startswith("Bruitages générés par IA")
                 ai_clips = ai_clips or text.startswith("Animations générées par IA")
+                if line.startswith(records.CREDIT_PREFIX):
+                    continue  # read from the records below: the line cannot be lost or left behind
                 if (("CC BY" in text) or text.startswith("Musique : ")) and text not in credits:
                     credits.append(text)
+        credits += records.credits(run_dir)
         return cls(
             video_path=video,
             title=script.get("title", "").strip(),

@@ -19,6 +19,7 @@ from loguru import logger
 
 from . import ambience, costs, events, validation
 from . import run_state as rs
+from .archive import queries as archive_queries
 from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .clip_models import ClipModel, get_model
@@ -525,6 +526,17 @@ class Pipeline:
                 raise
             events.step("motion", "done", detail="1 proposition")
             return {"scene": index, **plan.model_dump(mode="json", exclude_none=True)}
+
+    def archive_queries(self, run_dir: Path, scene: int) -> dict[str, Any]:
+        """Search words for an archive picture of ``scene`` (#305). Nothing is searched nor saved."""
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "archive"):
+            script = load_script(self._load_script(run_dir))
+            if not 0 <= scene < len(script.scenes):
+                raise ValueError(f"Scène {scene + 1} inconnue")
+            with costs.context(run_dir, "visuals"), costs.scene(scene):
+                queries = archive_queries.propose(self.settings, script, scene)
+            return {"scene": scene, "queries": queries}
 
     def review(self, run_dir: Path) -> dict[str, Any]:
         """Read the script as a viewer who knows nothing (one Claude call) and save ``review.json``.

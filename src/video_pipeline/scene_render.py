@@ -135,7 +135,7 @@ def load_inputs(settings: Settings, run_dir: Path) -> RenderInputs:
     visuals = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(count)]
     clips: list[Path | None] = [None] * count
     if settings.clips.enabled and (run_dir / rs.CLIPS_DIR).is_dir():
-        chosen = ClipGenerator._chosen(ClipGenerator.load_index(run_dir / rs.CLIPS_DIR), count)
+        chosen = ClipGenerator._chosen(ClipGenerator.load_index(run_dir / rs.CLIPS_DIR), count, run_dir / rs.CLIPS_DIR)
         clips = [clip_file(run_dir / rs.CLIPS_DIR, i) if i in chosen else None for i in range(count)]
     options = AssemblyOptions.load(run_dir)
     effects = build_effects(
