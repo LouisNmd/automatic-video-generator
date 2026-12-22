@@ -71,6 +71,7 @@ from ..scene2d_choices import choice_of, resolved_mode
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
 from ..script_review import ReviewRecord, texts_hash
 from ..timeline import Timeline
+from ..transitions import limit_transitions, suggestions
 from ..utils import probe_duration
 from ..validation import (
     LABELS,
@@ -300,6 +301,9 @@ class AssemblyView(BaseModel):
 
     #: Scenes (0-based) that open with a white flash; empty by default.
     flash_scenes: list[int] = []
+    #: Scenes (0-based) that slide in over the one before (#306), and the cuts proposed for it (change of part).
+    transition_scenes: list[int] = []
+    transition_suggestions: list[int] = []
     #: Music of this video: None = the default one, ``"none"`` = none, else a catalogue id or ``"mine"``.
     music: str | None = None
     #: What plays when this video does not choose (``"none"`` or a track id), to highlight it in the list.
@@ -317,6 +321,8 @@ class AssemblyView(BaseModel):
 
 class AssemblyChoice(BaseModel):
     flash_scenes: list[int] = []
+    #: Absent = left as it is; ``null`` or ``[]`` = no transition.
+    transition_scenes: list[int] | None = None
     #: Absent = the music choice is left as it is.
     music: str | None = None
     #: Absent = left as it is; ``null`` or ``{}`` = back to automatic; else the move of each scene named (#161).
@@ -1599,6 +1605,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except (OSError, ValueError):
             return []
         warnings = limit_flashes(options.flash_scenes, scene_starts([scene.duration for scene in timeline.scenes]))[1]
+        warnings += limit_transitions(options.transition_scenes or [], len(timeline.scenes))[1]
         animated = _animated_scenes(run_dir)
         for index, move in sorted((options.camera_moves or {}).items()):
             if index in animated and move != "none":
@@ -1657,6 +1664,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return AssemblyView(
             warnings=_assembly_warnings(run_dir, options),
             flash_scenes=options.flash_scenes,
+            transition_scenes=options.transition_scenes or [],
+            transition_suggestions=suggestions([s.get("beat") if isinstance(s, dict) else None for s in scenes]),
             music=options.music,
             music_default=resolve_music(_settings(), None).id,
             turn_scene=turn,
@@ -1683,6 +1692,13 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(
                 422, f"Scène(s) inconnue(s) pour le flash : {', '.join(map(str, unknown))} (la vidéo en a {count})."
             )
+        wrong = sorted({n for n in body.transition_scenes or [] if not 0 < n < count})
+        if wrong:
+            raise HTTPException(
+                422,
+                f"Pas de transition possible en scène {', '.join(str(n + 1) for n in wrong)} : "
+                f"choisissez une scène de 2 à {count}.",
+            )
         if body.camera_moves:
             from ..effects import CAMERA_MOVES
 
@@ -1708,6 +1724,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     flash_scenes=sorted(set(body.flash_scenes)),
                     music=music,
                     camera_moves=_kept(body, previous, "camera_moves") or None,
+                    transition_scenes=sorted(set(_kept(body, previous, "transition_scenes") or [])) or None,
                 )
                 options.save(run_dir)
         except RunLockedError as e:

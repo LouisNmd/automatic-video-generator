@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Transitions entre scènes** (#306) : au Montage, « Transition glissée » par coupure (désactivée par défaut), ou en un clic aux changements de partie. La nouvelle image entre par la droite en 6 images, sans décaler ni la voix ni les coupes, sans son ni flash ; une au plus toutes les 3 coupures.
+
 - **Moteur 2D : la pluie** (#316) : un décor extérieur décrit comme pluvieux (rain, drizzle, storm…) reçoit une pluie inclinée sur trois profondeurs, en bruine, moyenne ou forte, derrière le personnage. Ni éclair ni clignotement. La version du moteur change : les scènes 2D sont à recalculer (gratuit).
 
 - **Moteur 2D : plan « Objet éclairé »** (#310) : dans les nouveaux scripts, une scène d'objet est dessinée (un objet seul, éclairé d'un côté) et animée : flamme et poussière en intérieur ou de nuit, ombre de nuage et respiration de jour. La lumière se corrige d'un clic (« Vérifier les repères »). Vos vidéos existantes gardent leurs images fixes.

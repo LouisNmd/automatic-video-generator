@@ -52,6 +52,8 @@ const MOVES: [string, string][] = [
 
 interface Assembly {
   flash_scenes: number[];
+  transition_scenes?: number[];
+  transition_suggestions?: number[];
   camera_moves: Record<string, string> | null;
   camera_effective: string[];
   warnings: string[];
@@ -1305,6 +1307,31 @@ function ScenePanel({
                   />{" "}
                   Flash blanc
                 </label>
+                {i > 0 ? (
+                  <label className="small">
+                    <input
+                      type="checkbox"
+                      checked={(assembly?.transition_scenes ?? []).includes(i)}
+                      disabled={busy || !assembly}
+                      onChange={(e) =>
+                        void saveAssembly({
+                          transition_scenes: toggleIn(assembly?.transition_scenes ?? [], e.target.checked),
+                        })
+                      }
+                    />{" "}
+                    Transition glissée
+                  </label>
+                ) : null}
+                {i > 0 && assembly?.transition_suggestions?.includes(i) && !assembly.transition_scenes?.length ? (
+                  <button
+                    type="button"
+                    className="small"
+                    disabled={busy}
+                    onClick={() => void saveAssembly({ transition_scenes: assembly.transition_suggestions })}
+                  >
+                    Transitions aux changements de partie
+                  </button>
+                ) : null}
               </div>
               <AmbienceBlock
                 run={run}

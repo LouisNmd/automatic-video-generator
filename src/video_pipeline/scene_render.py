@@ -39,6 +39,7 @@ from .motion_writer import write_json_atomic
 from .scene2d_choices import CHOICES
 from .timeline import Timeline
 from .tools import ffmpeg
+from .transitions import write_slide
 from .utils import probe_duration
 from .visuals import scene_image
 from .visuals.images import sha256
@@ -66,6 +67,8 @@ class SegmentsIndex(BaseModel):
     #: The joined segments with the captions burnt in (``segments/captioned.mp4``): redone only when a segment, the
     #: captions or the encoding changes, so a new music or sound only mixes the audio again (#163).
     captioned: SegmentEntry | None = None
+    #: The slides between two scenes (#306), by arriving scene.
+    transitions: dict[str, SegmentEntry] = Field(default_factory=dict)
 
     @classmethod
     def load(cls, folder: Path) -> SegmentsIndex:
@@ -288,6 +291,35 @@ def render_scene(
     return Segment(index, target, frames, fps, False)
 
 
+def transitioned(settings: Settings, run_dir: Path, segment: Segment, inputs: RenderInputs) -> Path:
+    """The file the video plays for ``segment``: itself, or the segment sliding in over the scene before (#306).
+
+    Cached beside the segments (``trans_NN.mp4``), keyed on both of them: changing a scene redoes only the slide
+    that shows it. The segments themselves are untouched. A slide that cannot be made is said, never blocking.
+    """
+    index = segment.index
+    effects = inputs.effects.scenes
+    if index == 0 or index >= len(effects) or not effects[index].transition:
+        return segment.path
+    previous = render_scene(settings, run_dir, index - 1, inputs)
+    folder = run_dir / SEGMENTS_DIR
+    target = folder / f"trans_{index:02d}.mp4"
+    n = settings.assembler.transition_frames
+    key = hashlib.sha256(f"{sha256(previous.path)}:{sha256(segment.path)}:{n}".encode()).hexdigest()[:16]
+    cache = SegmentsIndex.load(folder)
+    kept = cache.transitions.get(str(index))
+    if kept and kept.key == key and target.exists() and sha256(target) == kept.sha256:
+        return target
+    if not write_slide(previous.path, previous.frames, segment.path, target, segment.frames, segment.fps, n):
+        logger.warning(f"Scène {index + 1} : la transition n'a pas pu être faite, coupure franche.")
+        return segment.path
+    cache.transitions[str(index)] = SegmentEntry(
+        key=key, frames=segment.frames, fps=segment.fps, file=target.name, sha256=sha256(target)
+    )
+    cache.save(folder)
+    return target
+
+
 def assemble_from_segments(
     settings: Settings,
     run_dir: Path,
@@ -309,11 +341,10 @@ def assemble_from_segments(
         ValueError: when a scene has neither image nor clip, or the run has no voice yet.
     """
     inputs = load_inputs(settings, run_dir)
-    for index in range(inputs.count):
-        render_scene(settings, run_dir, index, inputs)
+    segments = [render_scene(settings, run_dir, index, inputs) for index in range(inputs.count)]
+    names = [transitioned(settings, run_dir, segment, inputs).name for segment in segments]
     folder = run_dir / SEGMENTS_DIR
     cache = SegmentsIndex.load(folder)
-    names = [f"scene_{i:02d}.mp4" for i in range(inputs.count)]
     (folder / "concat.txt").write_text("".join(f"file '{name}'\n" for name in names), encoding="utf-8")
     captions = run_dir / rs.CAPTIONS
     if not captions.exists():
@@ -321,7 +352,17 @@ def assemble_from_segments(
     cfg = settings.assembler
     key = hashlib.sha256(
         json.dumps(
-            [[cache.scenes[str(i)].key for i in range(inputs.count)], sha256(captions), cfg.fps, cfg.size], default=str
+            [
+                # A slide is a different file: its own key, so that videos without one keep theirs.
+                [
+                    cache.transitions[str(i)].key if names[i].startswith("trans_") else cache.scenes[str(i)].key
+                    for i in range(inputs.count)
+                ],
+                sha256(captions),
+                cfg.fps,
+                cfg.size,
+            ],
+            default=str,
         ).encode("utf-8")
     ).hexdigest()[:16]
     assembler = Assembler(settings)
@@ -432,6 +473,9 @@ def preview_stale(run_dir: Path, index: int) -> bool:
     if mine is not None:
         sources.append(visuals / LAYERS_DIR / LAYERS_INDEX)
         sources += [visuals / LAYERS_DIR / layers.layers[i].file for i in mine.layers if i in layers.layers]
+    if index and index in (AssemblyOptions.load(run_dir).transition_scenes or []):
+        # The slide shows the end of the scene before.
+        sources += [scene_image(visuals, index - 1), clip_file(run_dir / rs.CLIPS_DIR, index - 1)]
     made = preview.stat().st_mtime_ns
     return any(path is not None and path.is_file() and path.stat().st_mtime_ns > made for path in sources)
 
@@ -454,7 +498,18 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     cfg = settings.assembler
     start = sum(inputs.frames[:index]) / inputs.fps
     length = segment.frames / inputs.fps
-    cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(segment.path), "-ss", f"{start:.6f}", "-t", f"{length:.6f}"]
+    cmd = [
+        ffmpeg(),
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        str(transitioned(settings, run_dir, segment, inputs)),
+        "-ss",
+        f"{start:.6f}",
+        "-t",
+        f"{length:.6f}",
+    ]
     cmd += ["-i", str(voice)]
     filters = [f"[1:a]volume={cfg.voice_volume}[aout]"]
     background = ambience.background_of(run_dir, inputs.timeline, index)

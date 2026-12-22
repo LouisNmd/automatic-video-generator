@@ -411,6 +411,8 @@ class AssemblerConfig(BaseModel):
     #: The zoom never changes by more than this between two frames of a scene (0.006 = 0.6 %): no jerk.
     max_zoom_step: float = 0.006
     #: Sequence of camera moves of the still images, repeated (deterministic: the same run gives the same edit).
+    #: Length of the slide between two scenes, when the Montage asks for one (#306).
+    transition_frames: int = Field(default=6, ge=2, le=15)
     ken_burns_moves: list[Literal["in", "out", "left", "right"]] = Field(
         default_factory=lambda: ["in", "out", "left", "right"]  # type: ignore[arg-type]
     )

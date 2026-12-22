@@ -2081,6 +2081,8 @@ export interface components {
             flash_scenes: number[];
             /** Music */
             music?: string | null;
+            /** Transition Scenes */
+            transition_scenes?: number[] | null;
         };
         /**
          * AssemblyView
@@ -2113,6 +2115,16 @@ export interface components {
              * @default 0
              */
             scenes: number;
+            /**
+             * Transition Scenes
+             * @default []
+             */
+            transition_scenes: number[];
+            /**
+             * Transition Suggestions
+             * @default []
+             */
+            transition_suggestions: number[];
             /** Turn Scene */
             turn_scene?: number | null;
             /**

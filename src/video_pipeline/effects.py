@@ -19,6 +19,7 @@ from . import run_state as rs
 from .config import Settings
 from .motion_writer import write_json_atomic
 from .timeline import Timeline, WordTiming
+from .transitions import limit_transitions
 
 #: A key word is a word or a short group.
 EMPHASIS_MAX_WORDS = 3
@@ -38,6 +39,9 @@ class AssemblyOptions(BaseModel):
     #: that is absent = the automatic alternation of ``assembler.ken_burns_moves`` (#161). Hidden from the edit
     #: fingerprint while empty.
     camera_moves: dict[int, str] | None = None
+    #: Scenes (0-based) that slide in over the last frame of the one before (#306); None = no transition. Hidden
+    #: from the edit fingerprint while empty.
+    transition_scenes: list[int] | None = None
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:
@@ -116,6 +120,8 @@ class SceneEffects:
     """What one scene gets: whether it opens with a flash, and its camera move."""
 
     flash: bool = False
+    #: The scene slides in over the last frame of the one before (#306).
+    transition: bool = False
     #: The move chosen for this scene (``in``, ``out``, ``left``, ``right``, ``none``); None = automatic.
     camera_move: str | None = None
 
@@ -201,7 +207,17 @@ def build_effects(
     if 0 in options.flash_scenes:
         # The opening has no fade-in, not even a white one: the first image must be readable at once (#110).
         effects.warnings.append("pas de flash en scène 1 : la première image doit être lisible tout de suite")
-    flashes, flash_warnings = limit_flashes([i for i in options.flash_scenes if 0 < i < count], starts)
+    transitions, transition_warnings = limit_transitions(options.transition_scenes or [], count)
+    effects.warnings += transition_warnings
+    for index in transitions:
+        effects.scenes[index].transition = True
+    both = sorted(set(transitions) & set(options.flash_scenes))
+    if both:
+        names = ", ".join(str(i + 1) for i in both)
+        effects.warnings.append(f"flash ignoré en scène {names} : la coupure a déjà une transition")
+    flashes, flash_warnings = limit_flashes(
+        [i for i in options.flash_scenes if 0 < i < count and i not in transitions], starts
+    )
     effects.warnings += flash_warnings
     for index in flashes:
         effects.scenes[index].flash = True
