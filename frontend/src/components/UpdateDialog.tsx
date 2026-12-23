@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, json, type UpdateProgress, type UpdateView } from "../api/client";
 import { confirmLeaveAll } from "./drafts";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 
 export const RELEASES = "https://github.com/LouisNmd/automatic-video-generator/releases/latest";
 
@@ -69,8 +71,7 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
 
   const busy = phase === "downloading" || phase === "checking";
   return (
-    <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Mise à jour">
+    <Dialog label="Mise à jour" onClose={closing ? undefined : busy ? () => void cancel() : onClose}>
         <h3>
           Version {update.current} → {update.latest}
         </h3>
@@ -101,20 +102,19 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
         {closing ? null : (
           <div className="actions end">
             {busy ? (
-              <button onClick={() => void cancel()}>Annuler</button>
+              <Button onClick={() => void cancel()}>Annuler</Button>
             ) : (
               <>
-                <button onClick={onClose}>Plus tard</button>
+                <Button onClick={onClose}>Plus tard</Button>
                 {update.can_install ? (
-                  <button className="primary" onClick={() => void (phase === "ready" ? install() : start())}>
+                  <Button variant="primary" onClick={() => void (phase === "ready" ? install() : start())}>
                     Mettre à jour
-                  </button>
+                  </Button>
                 ) : null}
               </>
             )}
           </div>
         )}
-      </div>
-    </div>
+    </Dialog>
   );
 }

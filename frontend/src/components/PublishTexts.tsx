@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { api, json, type ScriptPatch, type ScriptSaved } from "../api/client";
 import { useUnsaved } from "./drafts";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 /** Title, description and hashtags, corrected at « Publication » (#407): no stage is to validate again. */
 export function PublishTexts({

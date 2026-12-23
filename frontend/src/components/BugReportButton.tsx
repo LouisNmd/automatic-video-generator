@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, json } from "../api/client";
 import type { components } from "../api/schema";
 import { copyText } from "./PublishKit";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 
 type Report = components["schemas"]["BugReportView"];
 
@@ -23,9 +25,9 @@ export function BugReportButton({ run, scene }: { run?: string; scene?: number |
   }, []);
   return (
     <>
-      <button type="button" className="small" ref={opener} onClick={() => setOpen(true)}>
+      <Button size="small" ref={opener} onClick={() => setOpen(true)}>
         Signaler un bug
-      </button>
+      </Button>
       {open ? <BugDialog run={run} scene={scene ?? null} close={close} /> : null}
     </>
   );
@@ -35,13 +37,9 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
   const [note, setNote] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const url = run ? `/api/runs/${run}/bug-report` : "/api/bug-report";
 
-  useEffect(() => {
-    box.current?.querySelector("textarea")?.focus();
-  }, []);
   useEffect(() => {
     let current = true;
     const timer = window.setTimeout(
@@ -60,28 +58,15 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
     };
   }, [url, run, scene, note]);
 
-  /** Escape closes; Tab stays inside the window. */
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") return close();
-    if (e.key !== "Tab") return;
-    const items = Array.from(box.current?.querySelectorAll<HTMLElement>("textarea, button:not([disabled])") ?? []);
-    const edge = e.shiftKey ? items[0] : items[items.length - 1];
-    if (document.activeElement === edge) {
-      e.preventDefault();
-      items[e.shiftKey ? items.length - 1 : 0]?.focus();
-    }
-  };
-
   const copy = async () => {
     if (report) setMessage((await copyText(report.text)) ? "Copié" : "La copie a échoué : sélectionnez le texte et copiez-le.");
   };
 
   return (
-    <div className="modal-backdrop" onKeyDown={onKey}>
-      <div className="modal bug-report" role="dialog" aria-modal="true" aria-label="Signaler un bug" ref={box}>
+    <Dialog label="Signaler un bug" className="bug-report" onClose={close}>
         <h3>Signaler un bug</h3>
         <Field label="Ce que vous avez observé (facultatif)">
-          <TextArea maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <TextArea autoFocus maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <Field label="Aperçu du rapport">
           <TextArea className="code" maxRows={14} readOnly value={report?.text ?? "Préparation…"} />
@@ -99,14 +84,13 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
           {message}
         </p>
         <div className="actions">
-          <button type="button" onClick={close}>
+          <Button onClick={close}>
             Fermer
-          </button>
-          <button type="button" className="primary" disabled={!report} onClick={() => void copy()}>
+          </Button>
+          <Button variant="primary" disabled={!report} onClick={() => void copy()}>
             Copier
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, json, type RunDetail, type ScriptSaved } from "../api/client";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 const MAX = 1000;
 

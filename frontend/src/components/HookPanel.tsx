@@ -12,7 +12,7 @@ import {
 import { useConfirm, withConfirmation } from "./Confirm";
 import { useUnsaved } from "./drafts";
 import { HOOK_FAMILY_LABELS } from "../labels";
-import { Field } from "./Field";
+import { Field } from "../ui/Field";
 
 interface Props {
   run: string;

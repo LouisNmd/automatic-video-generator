@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import { Slider } from "./Slider";
+import { Slider } from "../ui/Slider";
 
 export type Effect = components["schemas"]["EffectView"];
 
