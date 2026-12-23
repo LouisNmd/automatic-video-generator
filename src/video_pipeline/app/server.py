@@ -106,6 +106,7 @@ from . import (
     self_update,
     stats_api,
     store,
+    titles_api,
     update_api,
 )
 from . import keys as keystore
@@ -1469,6 +1470,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     engine2d_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
     hook_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
+    titles_api.register(app, _run, _editable, _settings, _start, _needs_confirmation, _save_edited)
     archive_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
     ambience_api.register(
         app, _run, _editable, _settings, _start, _needs_confirmation, lambda: keystore.get_key("ELEVENLABS_API_KEY")

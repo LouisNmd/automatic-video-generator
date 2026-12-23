@@ -1970,6 +1970,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Titles */
+        get: operations["get_titles_api_runs__run__titles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/titles/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose
+         * @description Free. The title goes into the script (the same way as « Modifier les textes »), the text into titles.json.
+         */
+        put: operations["choose_api_runs__run__titles_choice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/titles/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Titles */
+        post: operations["search_titles_api_runs__run__titles_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -2921,6 +2975,16 @@ export interface components {
         ChooseArchive: {
             /** Title */
             title: string;
+        };
+        /**
+         * Chosen
+         * @description What the person picked. The title is in ``script.json``; the thumbnail text is read from here (#424).
+         */
+        Chosen: {
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ChosenVideo */
         ChosenVideo: {
@@ -4328,6 +4392,20 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** Pair */
+        Pair: {
+            /**
+             * Angle
+             * @default
+             */
+            angle: string;
+            /** Id */
+            id: number;
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
+        };
         /** PickFolderRequest */
         PickFolderRequest: {
             /** Start */
@@ -4850,6 +4928,20 @@ export interface components {
              * @default 0
              */
             lines: number;
+        };
+        /** Refused */
+        Refused: {
+            /** Reason */
+            reason: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "filters" | "reader" | "author";
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
         };
         /** ReminderView */
         ReminderView: {
@@ -5624,6 +5716,14 @@ export interface components {
             clip_plan?: components["schemas"]["Plan"] | null;
             plan: components["schemas"]["Plan"];
         };
+        /** SearchRequest */
+        SearchRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
         /**
          * SettingsForm
          * @description What the settings page needs: the schema, French labels, current and default values.
@@ -5951,6 +6051,55 @@ export interface components {
             count: number;
             /** Seed */
             seed?: string | null;
+        };
+        /**
+         * TitleChoice
+         * @description What is taken: a title, a thumbnail text, or both (a proposal or typed by the person). None = unchanged.
+         */
+        TitleChoice: {
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** TitlesView */
+        TitlesView: {
+            /**
+             * Aimed Chars
+             * @default 40
+             */
+            aimed_chars: number;
+            /** @default {} */
+            chosen: components["schemas"]["Chosen"];
+            /**
+             * Finalists
+             * @default []
+             */
+            finalists: components["schemas"]["Pair"][];
+            /**
+             * Outdated
+             * @default false
+             */
+            outdated: boolean;
+            /**
+             * Refused
+             * @default []
+             */
+            refused: components["schemas"]["Refused"][];
+            /**
+             * Searched
+             * @default false
+             */
+            searched: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Usd High */
+            usd_high: number;
+            /** Usd Low */
+            usd_low: number;
         };
         /** TokenValue */
         TokenValue: {
@@ -9932,6 +10081,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_titles_api_runs__run__titles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitlesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_runs__run__titles_choice_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TitleChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitlesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_titles_api_runs__run__titles_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

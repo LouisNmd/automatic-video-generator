@@ -1,5 +1,6 @@
 import { PublishKit } from "../../components/PublishKit";
 import { PublishTexts } from "../../components/PublishTexts";
+import { TitlesPanel } from "../../components/TitlesPanel";
 import type { RunCtx } from "./useRun";
 
 /**
@@ -14,6 +15,14 @@ export function PublishStage({ r }: { r: RunCtx }) {
   return (
     <section className="card">
       <PublishKit run={detail.id} onChange={r.load} revision={texts}>
+        <TitlesPanel
+          run={detail.id}
+          revision={`${texts}|${r.busy}`}
+          disabled={r.busy}
+          published={(detail.published ?? []).length > 0}
+          onJob={(job) => r.followJob(job)}
+          onSaved={() => void r.load()}
+        />
         {/* Remounted once saved: the fields show what the script now holds (hashtags normalised). */}
         <PublishTexts
           key={texts}

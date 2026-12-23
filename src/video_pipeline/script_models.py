@@ -232,7 +232,7 @@ class Script(BaseModel):
             "La chute la provoque. Jamais de colère fabriquée ni d'indignation, et pas seulement de la tristesse."
         ),
     )
-    title: str = Field(description="Titre court et émotionnel, terminé par un seul emoji (ex : 'Il a tout quitté 😨').")
+    title: str = Field(description="Titre provisoire : court, exact, mots simples, sans donner la chute, sans emoji.")
     hook: str = Field(description="Phrase d'accroche très courte, reprise au début de la première scène.")
     setting: str = Field(
         description="En anglais : époque et lieu de l'histoire (ex : 'England, 1936, royal palaces, London streets')."

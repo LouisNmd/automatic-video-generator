@@ -88,7 +88,7 @@ Rythme :
 Pas d'élément comique ou décoratif permanent dans le cadre (mascotte, objet qui revient, bandeau) s'il ne sert pas l'histoire : chaque élément de l'image sert ce que dit la voix.
 ;; [R13] détails séduisants (méta-analyse de 58 études) : un détail hors sujet, surtout s'il reste en permanence, baisse la compréhension.
 
-Titre (`title`) : court, émotionnel, terminé par un seul emoji (« Elle a mangé du dentifrice pendant 39 jours 😨 », « Il a arnaqué le mauvais cow-boy 🤠 »).
+Titre (`title`) : provisoire, court (40 caractères visés), exact, en mots simples, sans donner la chute, sans emoji.
 
 Univers visuel :
 - `setting` : en anglais, l'époque et le lieu (« Canadian Rockies, winter 1963, a crashed small plane in deep snow »).

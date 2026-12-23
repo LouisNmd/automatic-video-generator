@@ -223,6 +223,10 @@ proofreading:
   model: claude-haiku-5-5
 
 # Images d'archive de Wikimedia Commons, choisies à la main à l'écran des scènes (#305). Gratuit, sans clé.
+titles:                     # moteur de titres (Publication) : lancé à la main, 3 appels Claude
+  model: claude-sonnet-5-5
+  candidates: 12            # paires titre + texte de miniature écrites par recherche
+
 archive:
   enabled: false
   max_per_video: 1
