@@ -115,6 +115,8 @@ class Candles:
         gray = cv2.cvtColor(picture[..., :3], cv2.COLOR_BGR2GRAY)
         # Never the ink or the dark cloth that may sit just above a flame: only paint a flame's light could be.
         paint = ((picture[..., 2].astype(np.int16) - picture[..., 0] > 40) & (gray > 110)).astype(np.uint8) * 255
+        #: Brighter still: what may be taken away. The dim glow of a flame on cloth stays, with the lines in it.
+        lit = ((paint > 0) & (gray > 140)).astype(np.uint8) * 255
         shapes = []
         #: What lies behind the flames is read from a copy where the ink over a flame cannot bleed into it.
         source = picture[..., :3].copy()
@@ -128,7 +130,7 @@ class Candles:
             for up in (0.25, 0.5, 0.75):  # the orange tip is drawn well above the hot heart
                 tip = np.array([[1, 0, 0], [0, 1, -up * f.h]], np.float32)
                 shape = np.asarray(np.maximum(shape, cv2.warpAffine(shape, tip, shape.shape[::-1])), np.uint8)
-            shape = np.asarray(np.maximum(shape & paint[area], heart), np.uint8)
+            shape = np.asarray(np.maximum(shape & lit[area], heart), np.uint8)
             # The flame ends below the first row of ink or shadow over it: a sleeve just above is left alone.
             over = paint[area[0].start : f.y, f.x : f.x + f.w]
             closed = np.flatnonzero(~over.any(axis=1))
@@ -141,7 +143,7 @@ class Candles:
                 blocked[top : top + line, cols] |= gray[top : top + line, cols] < 80
             shape = np.asarray(np.maximum(shape, heart), np.uint8)
             wide = np.asarray(cv2.dilate(shape, np.ones((5, 5), np.uint8)), np.uint8)
-            erased[area] = np.maximum(erased[area], wide & (paint[area] | heart))
+            erased[area] = np.maximum(erased[area], wide & (lit[area] | heart))
             shapes.append(shape)
         rough = np.asarray(cv2.inpaint(source, erased, 6, cv2.INPAINT_TELEA), np.uint8)
         # Only what really stands out of its background is the flame: the wall caught around it stays where it is.
@@ -154,7 +156,7 @@ class Candles:
             kept[heart_of(f, area) > 0] = 255
             shape[:] = np.clip(kept, 0, 255).astype(np.uint8)
             wide = np.asarray(cv2.dilate((shape > 25).astype(np.uint8) * 255, np.ones((5, 5), np.uint8)), np.uint8)
-            erased[area] = np.maximum(erased[area], wide & (paint[area] | shape))
+            erased[area] = np.maximum(erased[area], wide & (lit[area] | shape))
         plate = np.asarray(cv2.inpaint(source, erased, 6, cv2.INPAINT_TELEA), np.uint8)
         self.where = cv2.boundingRect(erased)
         x, y, w, h = self.where
