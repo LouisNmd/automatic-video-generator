@@ -35,14 +35,14 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
    - **macOS 13 et 14** : clic droit › Ouvrir fonctionne aussi ; sinon **Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »**.
    - **macOS 15 et plus récents** : le clic droit ne suffit plus : **Réglages Système › Confidentialité et sécurité**, en bas, **« Ouvrir quand même »**, puis confirmez.
 4. Au premier lancement, choisissez le **dossier de travail** (par défaut `~/Documents/Video Generator`). Il contiendra vos runs (`output/`), les journaux et la musique importée. Choisir le dossier actuel du dépôt reprend vos runs existants tels quels.
-5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. macOS peut demander d'autoriser l'accès au trousseau (à nouveau après chaque mise à jour, la signature changeant). **État de l'installation** doit être entièrement vert.
+5. Dans **Réglages › Clés API**, collez vos clés : elles sont rangées dans le **trousseau macOS** et ne sont jamais réaffichées. Après une mise à jour (la signature de l'app change), macOS redemande **une fois** le mot de passe du Mac : l'app l'annonce d'abord, choisissez « Toujours autoriser ». **État de l'installation** doit être entièrement vert.
 
 **Mettre à jour depuis l'app** (à partir de la version qui suit la 1.1.0, installée elle-même à la main) : la bannière « Version X disponible » › **Voir et mettre à jour** › **Mettre à jour**. L'app télécharge (avec progression et annulation), vérifie le fichier, se ferme et se rouvre, sans « Ouvrir quand même ». **Réglages › Mise à jour de l'app** permet de chercher une version à la demande et de **revenir à la version précédente** (une seule est gardée, dans un dossier caché à côté de l'app). Rien n'est installé sans clic.
 
 - Refusé, avec le motif, tant qu'une tâche tourne (app ou terminal), depuis l'application non installée (« glissez l'app dans Applications ») ou hors de l'app packagée.
 - Si la nouvelle version ne démarre pas en 2 minutes, l'ancienne revient toute seule, avec vos réglages d'avant.
 - Si macOS refuse le remplacement : **Réglages Système › Confidentialité et sécurité › Gestion des apps**, ou le lien « Télécharger à la main », toujours affiché.
-- macOS peut redemander l'accès au trousseau après chaque mise à jour (la signature change).
+- Trousseau : toutes les clés sont dans **une seule entrée** « Video Generator » / `secrets`, d'où une seule demande par nouvelle version (deux fenêtres peuvent se suivre). À la première version qui les regroupe, il y a une demande par ancienne clé, pour la dernière fois ; les anciennes entrées sont supprimées à la version suivante. Après un refus : Réglages › Clés API › « Réessayer ».
 - **Limite** : l'empreinte SHA-256 vient de GitHub, comme le fichier. Elle protège d'un téléchargement abîmé, pas d'un compte GitHub compromis.
 
 L'icône de l'app peut rester l'ancienne après une mise à jour (macOS la garde en mémoire) : retirez l'app du Dock, puis remettez-la.

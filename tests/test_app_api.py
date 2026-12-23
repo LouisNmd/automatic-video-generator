@@ -160,14 +160,14 @@ def test_keys_go_to_the_keychain_and_never_come_back(
     response = http.put("/api/keys/ANTHROPIC_API_KEY", json={"value": "  sk-ant-very-secret  "})
     assert response.status_code == 200
     assert "sk-ant-very-secret" not in response.text
-    assert keychain.store[(keys.SERVICE, "ANTHROPIC_API_KEY")] == "sk-ant-very-secret"
+    assert json.loads(keychain.store[(keys.SERVICE, keys.MAIN)])["values"]["ANTHROPIC_API_KEY"] == "sk-ant-very-secret"
     assert next(s for s in response.json() if s["name"] == "ANTHROPIC_API_KEY")["set"] is True
     assert "sk-ant-very-secret" not in http.get("/api/keys").text
 
     assert http.put("/api/keys/ANTHROPIC_API_KEY", json={"value": "  "}).status_code == 422
     assert http.put("/api/keys/NOT_A_KEY", json={"value": "x"}).status_code == 404
     assert http.delete("/api/keys/ANTHROPIC_API_KEY").status_code == 200
-    assert (keys.SERVICE, "ANTHROPIC_API_KEY") not in keychain.store
+    assert json.loads(keychain.store[(keys.SERVICE, keys.MAIN)])["values"] == {}
     assert http.delete("/api/keys/ANTHROPIC_API_KEY").status_code == 200, "deleting twice is harmless"
 
 

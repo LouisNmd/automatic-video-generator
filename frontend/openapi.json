@@ -3350,6 +3350,33 @@
         "title": "KeyValue",
         "type": "object"
       },
+      "KeychainState": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "notice": {
+            "default": false,
+            "title": "Notice",
+            "type": "boolean"
+          },
+          "old_entries": {
+            "default": 0,
+            "title": "Old Entries",
+            "type": "integer"
+          }
+        },
+        "title": "KeychainState",
+        "type": "object"
+      },
       "KindStats": {
         "properties": {
           "codes": {
@@ -9354,6 +9381,42 @@
           }
         },
         "summary": "Stop Job"
+      }
+    },
+    "/api/keychain": {
+      "get": {
+        "operationId": "keychain_state_api_keychain_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeychainState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Keychain State"
+      }
+    },
+    "/api/keychain/unlock": {
+      "post": {
+        "operationId": "keychain_unlock_api_keychain_unlock_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeychainState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Keychain Unlock"
       }
     },
     "/api/keys": {

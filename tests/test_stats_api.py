@@ -62,7 +62,7 @@ def test_the_credentials_go_to_the_keychain_and_never_come_back(env: Env, keycha
     assert http.put("/api/stats/instagram/token", json={"value": "  "}).status_code == 422
     done = http.put("/api/stats/instagram/token", json={"value": "tok-secret"})
     assert done.json()["instagram"]["state"] == "connected" and "tok-secret" not in done.text
-    assert any(v == "tok-secret" for v in keychain.store.values())
+    assert any("tok-secret" in v for v in keychain.store.values())
     assert "INSTAGRAM_ACCESS_TOKEN" not in {
         k.name for k in __import__("video_pipeline.app.keys", fromlist=["KEYS"]).KEYS
     }

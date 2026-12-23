@@ -184,6 +184,13 @@ def main(app: Path) -> None:
             for tool in ("ffmpeg", "ffprobe", "libass"):
                 if checks[tool]["level"] != "ok":
                     fail(f"état de l'installation : {checks[tool]}")
+            # Asks the real keychain whether an entry exists, without reading it (#419): nothing on a clean machine.
+            token = {"X-Video-Gen-Token": info["token"]}
+            request = urllib.request.Request(f"{info['url']}/api/keychain", headers=token)
+            with urllib.request.urlopen(request, timeout=30) as response:
+                keychain = json.load(response)
+            if keychain["notice"] or keychain["error"]:
+                fail(f"trousseau d'une installation neuve : {keychain}")
             # An update waits for this marker before dropping the previous version (#366).
             update = Path(tmp) / "support" / "update"
             update.mkdir(parents=True, exist_ok=True)

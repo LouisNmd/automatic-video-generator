@@ -12,9 +12,20 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
   const [editing, setEditing] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
+  const load = () =>
+    api<KeyState[]>("/api/keys").then(
+      (list) => {
+        setKeys(list);
+        setError(null);
+        onChange?.();
+      },
+      (e: Error) => setError(e.message),
+    );
   useEffect(() => {
     api<KeyState[]>("/api/keys").then(setKeys, (e: Error) => setError(e.message));
   }, []);
+  // After a refused question of macOS (#419): ask again, on a click only.
+  const retry = () => api("/api/keychain/unlock", json("POST", {})).then(load, (e: Error) => setError(e.message));
 
   const done = (list: KeyState[], name: string) => {
     setKeys(list);
@@ -45,6 +56,7 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
         lancées par l'application les reçoivent.
       </p>
       {error ? <p className="error">{error}</p> : null}
+      {error && keys.length === 0 ? <Button onClick={() => void retry()}>Réessayer</Button> : null}
       <Table className="keys">
         <tbody>
           {keys.map((key) => (
