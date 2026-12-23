@@ -33,15 +33,7 @@ export function ScriptStage({ r }: { r: RunCtx }) {
       {r.editingTexts ? (
         <TextsEditor
           run={detail.id}
-          value={{
-            title: detail.title ?? "",
-            description: detail.description ?? "",
-            hashtags: detail.hashtags ?? [],
-            setting: detail.setting ?? "",
-            palette: detail.palette ?? "warm",
-            emotion: detail.emotion ?? "",
-            scenes: r.scenesList,
-          }}
+          value={{ scenes: r.scenesList }}
           disabled={r.busy}
           beforeSave={r.guardEdit("script")}
           onCancel={() => r.setEditingTexts(false)}
@@ -56,6 +48,8 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           detail={detail}
           busy={r.busy}
           onEdit={() => r.setEditingTexts(true)}
+          reviewOpen={r.opened.review}
+          onToggleReview={(open) => r.setOpen("review", open)}
           onRewriteDuration={(range) => void r.rewriteForDuration(range)}
         />
         <SceneStructure
@@ -82,6 +76,8 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           detail={detail}
           busy={r.busy}
           onRead={() => void r.proofreadScript()}
+          open={r.opened.proofreading}
+          onToggle={(open) => r.setOpen("proofreading", open)}
           beforeSave={r.guardEdit("script")}
           onSaved={r.onSaved}
         />

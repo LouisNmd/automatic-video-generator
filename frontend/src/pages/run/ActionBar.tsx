@@ -72,6 +72,8 @@ export function barPlan(r: RunCtx): BarPlan {
   }
   if (state.status === "locked")
     return { ...none, why: "Validez d'abord l'étape précédente." };
+  if (state.status === "skipped" && current === "mood")
+    return { ...none, why: "Les personnages sont déjà dessinés : rien à valider ici. Les réglages restent modifiables." };
   if (state.status === "skipped")
     return { ...none, why: "Cette étape ne s'applique pas à cette vidéo." };
   if (state.status === "running")

@@ -20,6 +20,8 @@ function highlighted(text: string, emphasis: string | null | undefined) {
   );
 }
 
+export const count = (n: number, noun: string) => `${n} ${noun}${n > 1 ? "s" : ""}`;
+
 /**
  * The whole script, readable without a click: the text the voice reads, the story beats, the cast, the claims
  * to be checked (the shots are in « Scènes », #291). The warnings are the engine's (``script_check``): the
@@ -31,6 +33,8 @@ export function ScriptReader({
   onEdit,
   onReview,
   onRewriteDuration,
+  reviewOpen,
+  onToggleReview,
 }: {
   detail: RunDetail;
   busy: boolean;
@@ -39,6 +43,9 @@ export function ScriptReader({
   onReview?: () => void;
   /** Writes the script again for another duration (paid: the page confirms the plan first). */
   onRewriteDuration?: (duration: [number, number]) => void;
+  /** « Relecture » is folded unless the page opens it (a review the person asked for). */
+  reviewOpen?: boolean;
+  onToggleReview?: (open: boolean) => void;
 }) {
   const [kept, setKept] = useState(false); // « Garder ce script »: a display choice, nothing is sent
   const scenes = detail.scenes ?? [];
@@ -59,6 +66,8 @@ export function ScriptReader({
   const suggested = fit?.suggested?.length === 2 ? (fit.suggested as [number, number]) : null;
   const wanted = `${low}-${high} s`;
   const essentials = detail.essentials ?? [];
+  const remarks = (review?.issues ?? []).length + (review?.missed ?? []).length;
+  const reviewState = !review ? "pas encore faite" : remarks ? count(remarks, "remarque") : "aucune remarque";
   const issuesOf = (index: number) => (review?.issues ?? []).filter((issue) => issue.scene === index);
   const goTo = (index: number) =>
     document.getElementById(`script-scene-${index}`)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -69,9 +78,6 @@ export function ScriptReader({
     <div className="script-reader">
       <div className="script-head">
         <div>
-          <p>
-            <strong>{detail.title || "Sans titre"}</strong>
-          </p>
           <p className="small muted">
             {check?.valid && check.duration != null ? `~${Math.round(check.duration)} s` : "durée inconnue"} · {total} mots
             {target ? ` (${target})` : ""}
@@ -127,7 +133,11 @@ export function ScriptReader({
       ) : null}
 
       <section className="script-review" aria-label="Relecture du script">
-        <h4>Relecture</h4>
+        <details open={reviewOpen ?? false} onToggle={(e) => onToggleReview?.(e.currentTarget.open)}>
+        <summary>
+          Relecture · {reviewState}
+          {review?.outdated ? " · texte modifié depuis" : ""}
+        </summary>
         {review ? (
           <>
             <p className="small">{review.summary}</p>
@@ -168,11 +178,12 @@ export function ScriptReader({
           </button>
         ) : null}
         <p className="small muted">Ces remarques sont des avertissements : elles ne bloquent pas la validation.</p>
+        </details>
       </section>
 
       {essentials.length ? (
-        <>
-          <h4>Ce que le spectateur doit comprendre</h4>
+        <details>
+          <summary>Ce que le spectateur doit comprendre · {count(essentials.length, "point")}</summary>
           <ul className="script-essentials">
             {essentials.map((item) => (
               <li key={item.fact} className="small">
@@ -185,22 +196,7 @@ export function ScriptReader({
               </li>
             ))}
           </ul>
-        </>
-      ) : null}
-
-      {cast.length ? (
-        <>
-          <h4>Personnages</h4>
-          <ul className="script-cast">
-            {cast.map((member) => (
-              <li key={member.id}>
-                <strong>{member.name || member.id}</strong>
-                {member.real_person ? <span className="pill">personne réelle</span> : null}
-                <span className="small muted"> {member.look}</span>
-              </li>
-            ))}
-          </ul>
-        </>
+        </details>
       ) : null}
 
       <h4>Scènes</h4>
@@ -263,17 +259,11 @@ export function ScriptReader({
         ))}
       </ol>
 
-      <h4>Publication</h4>
-      <p className="small">{detail.description}</p>
-      <p className="small muted">{(detail.hashtags ?? []).map((h) => `#${h}`).join(" ")}</p>
       {detail.brief ? (
         <p className="small muted brief">
           Angle demandé : <span className="brief-text">{detail.brief}</span>
         </p>
       ) : null}
-      <p className="small muted">
-        Ambiance : {detail.setting ?? "non renseignée"} · palette {detail.palette === "cold" ? "froide" : "chaude"}
-      </p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { PublishKit } from "../../components/PublishKit";
+import { PublishTexts } from "../../components/PublishTexts";
 import type { RunCtx } from "./useRun";
 
 /**
@@ -9,9 +10,22 @@ import type { RunCtx } from "./useRun";
 export function PublishStage({ r }: { r: RunCtx }) {
   const { detail } = r;
   if (!detail.final || !r.shows("publish")) return null;
+  const texts = JSON.stringify([detail.title, detail.description, detail.hashtags]);
   return (
     <section className="card">
-      <PublishKit run={detail.id} onChange={r.load} />
+      <PublishKit run={detail.id} onChange={r.load} revision={texts}>
+        {/* Remounted once saved: the fields show what the script now holds (hashtags normalised). */}
+        <PublishTexts
+          key={texts}
+          run={detail.id}
+          title={detail.title ?? ""}
+          description={detail.description ?? ""}
+          hashtags={detail.hashtags ?? []}
+          published={(detail.published ?? []).length > 0}
+          disabled={r.busy}
+          onSaved={r.onSaved}
+        />
+      </PublishKit>
     </section>
   );
 }

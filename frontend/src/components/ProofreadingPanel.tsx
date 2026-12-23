@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, json, type RunDetail, type ScriptSaved } from "../api/client";
 import { useLiveCheck } from "./Editors";
+import { count } from "./ScriptReader";
 import { VoiceImpactNotice } from "./VoiceImpactNotice";
 
 /** « Relecture orthographique » (#303): proposals with boxes, none ticked; saved through the usual texts route. */
@@ -10,12 +11,16 @@ export function ProofreadingPanel({
   onRead,
   beforeSave,
   onSaved,
+  open,
+  onToggle,
 }: {
   detail: RunDetail;
   busy: boolean;
   onRead: () => void;
   beforeSave: () => Promise<boolean>;
   onSaved: (result: ScriptSaved) => void;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
 }) {
   const [ticked, setTicked] = useState<number[]>([]);
   const [agreed, setAgreed] = useState(false);
@@ -30,6 +35,12 @@ export function ProofreadingPanel({
   const patch = changed.size ? { scenes: [...changed].map(([index, text]) => ({ index, text })), cast: [] } : null;
   const check = useLiveCheck(detail.id, patch);
   const impact = patch ? (check?.voice ?? null) : null;
+
+  const found = !reading
+    ? "pas encore faite"
+    : fixes.length
+      ? count(fixes.length, "proposition")
+      : "aucune faute";
 
   const apply = async () => {
     setError(null);
@@ -46,7 +57,11 @@ export function ProofreadingPanel({
 
   return (
     <section className="proofreading" aria-label="Relecture orthographique">
-      <h4>Relecture orthographique</h4>
+      <details open={open ?? false} onToggle={(e) => onToggle?.(e.currentTarget.open)}>
+      <summary>
+        Relecture orthographique · {found}
+        {reading?.outdated ? " · texte modifié depuis" : ""}
+      </summary>
       {reading && !fixes.length ? (
         <p className="small">{reading.outdated ? "Plus aucune proposition pour ces textes." : "Aucune faute trouvée."}</p>
       ) : null}
@@ -80,6 +95,7 @@ export function ProofreadingPanel({
           </button>
         ) : null}
       </div>
+      </details>
     </section>
   );
 }

@@ -1,8 +1,8 @@
 """Human validation, one stage at a time: what is done, what is validated, what must be checked again.
 
 The stages are the ones the person looks at (:data:`run_state.STAGES`): script, fact-check, voice,
-characters, key frames, animation, assembly, publication. Each stage is validated by the person, and
-validating a stage is what allows the next one to run.
+mood (time, place and palette), characters, key frames, animation, assembly, publication. Each stage is validated
+by the person, and validating a stage is what allows the next one to run.
 
 No API is called here. A stage has a **fingerprint** (a hash of its own files: script, take key,
 character images…), and a validation records the fingerprint of the stage and of the stages it
@@ -45,6 +45,7 @@ LABELS: dict[str, str] = {
     "factcheck": "Vérification",
     "hook": "Accroche",
     "voice": "Voix",
+    "mood": "Ambiance",
     "cast": "Personnages",
     "keyframes": "Images clés",
     "clips": "Animation",
@@ -191,6 +192,24 @@ def _hook_skipped(run_dir: Path, settings: Settings) -> bool:
     return later or (run_dir / rs.VOICE).exists()
 
 
+def _mood_skipped(run_dir: Path) -> bool:
+    """The stage « Ambiance » (#407) does not apply: characters were drawn before anyone validated it.
+
+    A run made before the stage that already has characters, or a validation of a later stage, keeps the path it had.
+    Once validated, the stage stays: a new palette then sends it back to « to redo ».
+    """
+    try:
+        state = RunState.load(run_dir)
+    except (OSError, ValueError):
+        return False
+    if "mood" in state.validations:
+        return False
+    if any(name in state.validations for name in STAGES[STAGES.index("mood") + 1 :]) or state.scene_validations:
+        return True
+    visuals = run_dir / rs.VISUALS_DIR
+    return any(_cast_image(visuals, cid) is not None for cid in _cast_ids(_raw_script(run_dir) or {}))
+
+
 def _selection_made(run_dir: Path) -> bool:
     """True when every scene chosen for animation has its clip (an empty selection has nothing to make)."""
     try:
@@ -249,6 +268,9 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
         cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
         key = cached.get("key") if isinstance(cached, dict) else None
         return _digest("take", key) if key else _digest("file", _sha(run_dir / rs.VOICE))
+    if stage == "mood":
+        raw = _raw_script(run_dir)
+        return None if raw is None else _digest("mood", raw.get("setting"), raw.get("palette"))
     if stage == "cast":
         raw = _raw_script(run_dir)
         if raw is None:
@@ -461,7 +483,8 @@ def _stale_reason(stage: str, validation: Validation, fps: dict[str, str | None]
     if stage in redo:
         return redo[stage]
     if fps.get(stage) != validation.fingerprint:
-        return f"{LABELS[stage]} modifié depuis la validation"
+        changed = "modifiée" if stage == "mood" else "modifié"
+        return f"{LABELS[stage]} {changed} depuis la validation"
     for dep in DEPENDS.get(stage, ()):
         if fps.get(dep) != validation.inputs.get(dep):
             return f"{LABELS[dep]} a changé depuis la validation de cette étape"
@@ -506,7 +529,8 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
             view.detail = ", ".join(state.published) or None
             states.append(view)
             continue
-        if stage == "hook" and _hook_skipped(run_dir, settings) and running != stage:
+        hook_skipped = stage == "hook" and running != stage and _hook_skipped(run_dir, settings)
+        if hook_skipped or (stage == "mood" and _mood_skipped(run_dir)):
             view.status = "skipped"
         elif running == stage:
             view.status = "running"

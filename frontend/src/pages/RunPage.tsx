@@ -6,6 +6,7 @@ import { AssembleStage } from "./run/AssembleStage";
 import { CastStage } from "./run/CastStage";
 import { FactcheckStage } from "./run/FactcheckStage";
 import { HookStage } from "./run/HookStage";
+import { MoodStage } from "./run/MoodStage";
 import { PublishStage } from "./run/PublishStage";
 import { ScenesStage } from "./run/ScenesStage";
 import { ScriptStage } from "./run/ScriptStage";
@@ -60,6 +61,7 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
       <FactcheckStage r={r} />
       <HookStage r={r} />
       <VoiceStage r={r} />
+      <MoodStage r={r} />
       <CastStage r={r} />
       <ScenesStage r={r} />
       <ScriptStage r={r} />

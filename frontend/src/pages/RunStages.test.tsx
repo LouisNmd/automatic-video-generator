@@ -357,7 +357,7 @@ test("a failed or stale montage offers « Réassembler », and a video already m
 });
 
 const openTexts = async (statuses = [{ ...baseStages[0], status: "to_validate" as const }, stage("factcheck", "Vérification", "ready")]) => {
-  current = detail([...statuses, ...baseStages.slice(2)]);
+  current = { ...detail([...statuses, ...baseStages.slice(2)]), scenes: [{ index: 0, text: "Le roi part." }] } as typeof current;
   fakeFetch();
   const base = globalThis.fetch;
   const writes: string[] = [];
@@ -386,7 +386,7 @@ test("an editor opened without a change asks nothing (#311)", async () => {
 
 test("unsaved changes are asked about before leaving, and cancelling keeps the editor (#311)", async () => {
   const writes = await openTexts();
-  await userEvent.type(screen.getByLabelText("Titre"), " !");
+  await userEvent.type(screen.getAllByLabelText("Texte lu")[0], " !");
   await userEvent.click(screen.getByRole("button", { name: /^2\. Vérification/ }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText(/modifications non enregistrées/)).toBeTruthy();
@@ -402,7 +402,7 @@ test.each([
   ["Annuler", []],
 ])("« Valider » sends nothing before the answer: %s (#311)", async (choice, expected) => {
   const writes = await openTexts();
-  await userEvent.type(screen.getByLabelText("Titre"), " !");
+  await userEvent.type(screen.getAllByLabelText("Texte lu")[0], " !");
   await userEvent.click(screen.getByRole("button", { name: /^Valider/ }));
   const dialog = await screen.findByRole("dialog");
   expect(writes).toEqual([]);

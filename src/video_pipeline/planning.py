@@ -29,7 +29,7 @@ from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
 from .script_models import MAX_CAST
 from .silent_edits import heard_texts
-from .visuals import KeyframeGenerator, load_script, scene_image
+from .visuals import CAST_DIR, KeyframeGenerator, load_script, scene_image
 from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
 
 Action = Literal["generate", "resume", "regenerate", "animate", "assemble", "layers", "ambience"]
@@ -400,6 +400,24 @@ def plan_layers(
         len(found.new),
     )
     plan.notes.extend(f"Scène {i + 1} : {why}" for i, why in sorted(found.unplayable.items()))
+    return plan
+
+
+def plan_redraw(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> Plan:
+    """The images already there that the script ``raw`` (not saved yet) would have drawn again, and their cost."""
+    plan = Plan(action="redraw")
+    visuals = run_dir / rs.VISUALS_DIR
+    try:
+        cast, drawn = KeyframeGenerator(settings).plan(raw, visuals)
+    except ValueError:
+        return plan
+    cast = [cid for cid in cast if any((visuals / CAST_DIR).glob(f"{cid}.*"))]
+    drawn = [i for i in drawn if scene_image(visuals, i) is not None]
+    if cast:
+        plan.add("visuals", f"Personnages : {', '.join(cast)}", costs.estimate_images(settings, len(cast)), len(cast))
+    if drawn:
+        label = f"Images des scènes {_scenes_text([i + 1 for i in drawn])}"
+        plan.add("visuals", label, costs.estimate_images(settings, len(drawn)), len(drawn))
     return plan
 
 

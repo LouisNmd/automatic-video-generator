@@ -26,7 +26,7 @@ from video_pipeline.voice_generator import VoiceGenerator
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .test_pipeline import SCRIPT, FakeScriptGen
 
-ORDER = ["script", "factcheck", "hook", "voice", "cast", "keyframes", "clips", "assemble", "publish"]
+ORDER = ["script", "factcheck", "hook", "voice", "mood", "cast", "keyframes", "clips", "assemble", "publish"]
 
 
 def statuses(run_dir: Path, settings: Settings) -> dict[str, str]:

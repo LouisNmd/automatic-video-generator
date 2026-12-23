@@ -103,7 +103,9 @@ export function useRun(id: string, stage?: string, scene?: number) {
   // A stage that does not apply to this video (« Accroche » switched off, or a run made before it) is passed.
   const nextStage = currentIndex >= 0 ? (stages.slice(currentIndex + 1).find((s) => s.status !== "skipped")?.stage ?? null) : null;
   // What « Lancer » would pay for the stage shown: only that button starts anything (#292).
-  const runnable = !!currentState && current !== "publish" && ["ready", "failed", "stale"].includes(currentState.status);
+  // « Publication » and « Ambiance » (#407) have nothing to start.
+  const startsNothing = current === "publish" || current === "mood";
+  const runnable = !!currentState && !startsNothing && ["ready", "failed", "stale"].includes(currentState.status);
   const planKey = `${current}|${modelId ?? ""}|${detail?.version ?? ""}`;
   useEffect(() => {
     if (!runnable || !current) return;
@@ -163,7 +165,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const working = (step: string) => !!jobInfo?.running && jobInfo.active.includes(step);
   const scenesList: SceneView[] = detail?.scenes ?? [];
   const canValidate = currentState !== null && current !== "publish" && ["to_validate", "stale"].includes(currentState.status);
-  const canRun = currentState !== null && current !== "publish" && ["ready", "failed", "stale"].includes(currentState.status);
+  const canRun = currentState !== null && !startsNothing && ["ready", "failed", "stale"].includes(currentState.status);
   const labelOf = (name: string | null) => stages.find((s) => s.stage === name)?.label ?? name ?? "";
   /** True when this stage is shown (every stage while the run has none yet). */
   const shows = (...names: string[]) => stages.length === 0 || names.includes(current ?? "");
@@ -238,11 +240,20 @@ export function useRun(id: string, stage?: string, scene?: number) {
     guarded(() => startJob(title, post("/jobs", { ...body }), warning));
   const runStage = (name: string) =>
     guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post(`/stages/${name}/run`, { model: modelId })));
-  const proofreadScript = () => guarded(() => startJob("Relire l'orthographe", post("/script/proofread", {})));
+  // The folded blocks of « Script »: a review the person asks for opens its own, so that its result is seen (#407).
+  const [opened, setOpened] = useState({ review: false, proofreading: false });
+  const setOpen = useCallback(
+    (block: "review" | "proofreading", open: boolean) =>
+      setOpened((all) => (all[block] === open ? all : { ...all, [block]: open })),
+    [],
+  );
+  const proofreadScript = () =>
+    guarded(() => startJob("Relire l'orthographe", post("/script/proofread", {}), undefined, () => setOpen("proofreading", true)));
   const [instructions, setInstructions] = useState("");
   const rewriteScript = (includePoints: boolean) =>
     guarded(() => startJob("Réécrire le script", post("/script/rewrite", { instructions, include_points: includePoints })));
-  const reviewScript = () => guarded(() => startJob("Relire le script", post("/script/review", {})));
+  const reviewScript = () =>
+    guarded(() => startJob("Relire le script", post("/script/review", {}), undefined, () => setOpen("review", true)));
   const rewriteForDuration = ([low, high]: [number, number]) =>
     guarded(() =>
       startJob(`Réécrire le script en ${low}-${high} s`, post("/jobs", { action: "regenerate", step: "script", duration: [low, high] })),
@@ -343,7 +354,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     canValidate, canRun, shows, go, labelOf,
     scenesList,
     runAction, runStage, reviewScript, proofreadScript, rewriteScript, instructions, setInstructions, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
-    onSaved, onFactcheckFixed, guardEdit, drafts,
+    onSaved, onFactcheckFixed, guardEdit, drafts, opened, setOpen,
   };
 }
 

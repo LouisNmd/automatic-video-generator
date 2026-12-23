@@ -90,7 +90,7 @@ interface SceneDraft {
   emphasis: string;
 }
 
-const PALETTE_LABELS: Record<string, string> = {
+export const PALETTE_LABELS: Record<string, string> = {
   warm: "chaude (pêche, ocre, orange brûlé)",
   cold: "froide (neige, nuit, mer, une seule source chaude)",
 };
@@ -101,15 +101,8 @@ export const EMOTION_LABELS: Record<string, string> = {
   tension: "Tension",
 };
 
-/** Everything the texts of a run hold, edited together. */
+/** Everything the « Textes » editor changes: the scenes (title and hashtags: « Publication » ; mood: « Ambiance »). */
 export interface TextsValue {
-  title: string;
-  description: string;
-  hashtags: string[];
-  setting: string;
-  palette: string;
-  /** ``awe`` / ``surprise`` / ``tension``, or "" for an older script that has none (#114). */
-  emotion: string;
   scenes: SceneView[];
 }
 
@@ -121,8 +114,8 @@ function draftOf(scene: SceneView): SceneDraft {
 }
 
 /**
- * Every text of a run in one view, saved with one click: title, publication, mood, and each scene's
- * text and key word. What is seen and what moves is edited in « Scènes » (#291). The scenes stay in place: nothing is added, removed or reordered.
+ * Each scene's text and key word, saved with one click. What is seen and what moves is edited in « Scènes » (#291).
+ * The scenes stay in place: nothing is added, removed or reordered.
  */
 export function TextsEditor({
   run,
@@ -132,12 +125,6 @@ export function TextsEditor({
   disabled,
   beforeSave,
 }: EditorProps<TextsValue>) {
-  const [title, setTitle] = useState(value.title);
-  const [description, setDescription] = useState(value.description);
-  const [hashtags, setHashtags] = useState(value.hashtags.join(" "));
-  const [setting, setSetting] = useState(value.setting);
-  const [palette, setPalette] = useState(value.palette || "warm");
-  const [emotion, setEmotion] = useState(value.emotion || "");
   const [scenes, setScenes] = useState<SceneDraft[]>(() => value.scenes.map(draftOf));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -146,13 +133,6 @@ export function TextsEditor({
     setScenes((list) => list.map((draft, j) => (j === i ? { ...draft, ...changes } : draft)));
 
   const patch: ScriptPatch = {
-    title,
-    description,
-    hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
-    setting,
-    palette,
-    // Sent only when it changed: an older script without an emotion is left as it is.
-    emotion: emotion !== (value.emotion || "") ? emotion : undefined,
     scenes: value.scenes.map((scene, i) => {
       const draft = scenes[i];
       return {
@@ -196,54 +176,11 @@ export function TextsEditor({
       },
     );
   };
-  const dirty =
-    title !== value.title ||
-    description !== value.description ||
-    hashtags !== value.hashtags.join(" ") ||
-    setting !== value.setting ||
-    palette !== (value.palette || "warm") ||
-    emotion !== (value.emotion || "") ||
-    JSON.stringify(scenes) !== JSON.stringify(value.scenes.map(draftOf));
+  const dirty = JSON.stringify(scenes) !== JSON.stringify(value.scenes.map(draftOf));
   useUnsaved("texts", dirty, save, onCancel);
 
   return (
     <div className="editor texts">
-      <h4>Publication</h4>
-      <Field label="Titre">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </Field>
-      <Field label="Description">
-        <TextArea value={description} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
-      <Field label="Hashtags" hint="Séparés par des espaces">
-        <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} />
-      </Field>
-
-      <h4>Ambiance</h4>
-      <Field label="Époque et lieu" hint="En anglais">
-        <input value={setting} onChange={(e) => setSetting(e.target.value)} />
-      </Field>
-      <Field label="Palette">
-        <select value={palette} onChange={(e) => setPalette(e.target.value)}>
-          {Object.entries(PALETTE_LABELS).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field label="Émotion visée">
-        <select value={emotion} onChange={(e) => setEmotion(e.target.value)}>
-          <option value="">Aucune (ancien script)</option>
-          {Object.entries(EMOTION_LABELS).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </Field>
-
       <h4>Scènes</h4>
       {value.scenes.map((scene, i) => {
         const draft = scenes[i];

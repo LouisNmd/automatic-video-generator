@@ -234,14 +234,26 @@ function PlatformCard({
  * one column per platform, in the order of the work: the texts to copy, the reminders of the form, the upload page,
  * and « C'est publié » once Louis has posted the video himself.
  */
-export function PublishKit({ run, onChange }: { run: string; onChange?: () => void }) {
+export function PublishKit({
+  run,
+  onChange,
+  revision,
+  children,
+}: {
+  run: string;
+  onChange?: () => void;
+  /** Changes when the texts were saved: the columns are read again. */
+  revision?: string;
+  /** Shown above the columns: the editor of the texts (#407). */
+  children?: React.ReactNode;
+}) {
   const [kit, setKit] = useState<Kit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const url = `/api/runs/${encodeURIComponent(run)}/publish`;
 
   useEffect(() => {
     api<Kit>(url).then(setKit, (e: Error) => setError(e.message));
-  }, [url]);
+  }, [url, revision]);
 
   const update = useCallback(
     (next: Kit) => {
@@ -334,6 +346,7 @@ export function PublishKit({ run, onChange }: { run: string; onChange?: () => vo
           {error}
         </p>
       ) : null}
+      {children}
       <div className="platform-kits">
         {platforms.map((p) => (
           <PlatformCard key={p.platform} run={run} platform={p} onKit={update} onError={setError} />
