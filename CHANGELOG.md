@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.5.1 — décembre 2026
 
 - **Trousseau** : toutes les clés sont regroupées en une seule entrée, donc macOS ne demande le mot de passe qu'une fois par nouvelle version, après un message qui l'annonce. À cette première mise à jour, une dernière demande par ancienne clé ; aucune clé à ressaisir (#419).
 
