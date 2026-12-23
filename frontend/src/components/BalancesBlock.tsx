@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, json, type BalancesView } from "../api/client";
 import { formatDate, formatEur, formatUsd } from "../format";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
+import { Badge } from "../ui/Badge";
+import { Panel } from "../ui/Panel";
 
 type Balance = BalancesView["balances"][number];
 
@@ -36,8 +40,7 @@ export function BalancesBlock() {
     );
 
   return (
-    <section className="card balances" aria-label="Soldes">
-      <h3>Soldes</h3>
+    <Panel title="Soldes" level={3} className="balances" aria-label="Soldes">
       {error ? <p className="error small">{error}</p> : null}
       <div className="balance-cards">
         {(data?.balances ?? []).map((balance) => (
@@ -47,10 +50,10 @@ export function BalancesBlock() {
       {data?.admin_key_set ? (
         <p className="muted small">Clé Admin Claude renseignée : les dépenses réelles remplacent l'estimation locale.</p>
       ) : null}
-      <button disabled={busy} onClick={() => void refresh()}>
+      <Button disabled={busy} onClick={() => void refresh()}>
         {busy ? "Lecture…" : "Actualiser"}
-      </button>
-    </section>
+      </Button>
+    </Panel>
   );
 }
 
@@ -62,7 +65,7 @@ function BalanceCard({ balance, rate, onEnter }: { balance: Balance; rate: numbe
   return (
     <article className={`balance-card ${STATUS_CLASS[balance.status] ?? ""}`} aria-label={balance.label}>
       <h4>
-        {balance.label} <span className="pill">{source}</span>
+        {balance.label} <Badge>{source}</Badge>
       </h4>
       {balance.status === "ok" && balance.value !== null && balance.value !== undefined ? (
         <>
@@ -110,11 +113,11 @@ function BalanceCard({ balance, rate, onEnter }: { balance: Balance; rate: numbe
         >
           <label>
             Solde lu sur la console ($){" "}
-            <input inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="12,50" />
+            <TextInput inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="12,50" />
           </label>
-          <button type="submit" disabled={!valid}>
+          <Button type="submit" disabled={!valid}>
             Enregistrer
-          </button>{" "}
+          </Button>{" "}
           {balance.console_url ? (
             <a href={balance.console_url} target="_blank" rel="noreferrer" className="small">
               Ouvrir la console

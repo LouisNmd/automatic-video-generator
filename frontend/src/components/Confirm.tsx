@@ -3,6 +3,7 @@ import { ApiError, type Plan } from "../api/client";
 import { formatEur, formatUsd } from "../format";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { Table } from "../ui/Table";
 
 interface Request {
   title: string;
@@ -95,7 +96,7 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
               </p>
             ))}
             {(plan.items ?? []).length ? (
-              <table className="totals">
+              <Table className="totals">
                 <tbody>
                   {(plan.items ?? []).map((item, i) => (
                     <tr key={i}>
@@ -110,7 +111,7 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             ) : null}
             <p className="big">
               Coût estimé : {range}{" "}

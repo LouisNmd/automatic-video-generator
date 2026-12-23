@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Schemas } from "../api/client";
 import { useConfirmText } from "./Confirm";
+import { Button } from "../ui/Button";
 
 type Usage = Schemas["Usage"];
 type Cleared = Schemas["HistoryCleared"];
@@ -71,9 +72,9 @@ export function HistoryClear({ run, scope, busy, refresh, onDone, onError }: Pro
     : `Vider l'historique des images (${versions} version${versions > 1 ? "s" : ""}, ${megabytes(bytes)})`;
   return (
     <div className="history-clear">
-      <button className="small" disabled={busy || versions === 0} onClick={() => void clear()}>
+      <Button size="small" disabled={busy || versions === 0} onClick={() => void clear()}>
         {label}
-      </button>
+      </Button>
       {versions === 0 && !scope ? (
         <p className="small muted">Aucune ancienne image à supprimer : une image remplacée est gardée ici.</p>
       ) : null}

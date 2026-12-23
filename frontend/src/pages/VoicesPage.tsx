@@ -4,6 +4,10 @@ import { useConfirm, withConfirmation } from "../components/Confirm";
 import { MusicSection } from "../components/MusicSection";
 import { finished } from "../waitJob";
 import { Field } from "../ui/Field";
+import { Button } from "../ui/Button";
+import { NumberInput, Select, TextInput } from "../ui/inputs";
+import { Notice } from "../ui/Notice";
+import { EmptyState } from "../ui/EmptyState";
 
 const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
 
@@ -75,7 +79,7 @@ export function VoicesPage() {
         <h2>Voix et sons</h2>
       </header>
       {current === DEFAULT_VOICE || !current ? (
-        <p className="banner">La voix par défaut (« Adam ») est américaine et sonne plat en français : choisissez une voix française native ci-dessous.</p>
+        <Notice tone="attention">La voix par défaut (« Adam ») est américaine et sonne plat en français : choisissez une voix française native ci-dessous.</Notice>
       ) : (
         <p className="small">
           Voix utilisée : <code>{current}</code>
@@ -84,27 +88,27 @@ export function VoicesPage() {
       <section className="card">
         <div className="row">
           <Field label="Voix">
-            <select value={gender} onChange={(e) => setGender(e.target.value as "male" | "female")}>
+            <Select value={gender} onChange={(e) => setGender(e.target.value as "male" | "female")}>
               <option value="male">masculines</option>
               <option value="female">féminines</option>
-            </select>
+            </Select>
           </Field>
           <Field className="grow" label="Mot-clé">
-            <input value={search} placeholder="ex : narration, documentaire, grave" onChange={(e) => setSearch(e.target.value)} />
+            <TextInput value={search} placeholder="ex : narration, documentaire, grave" onChange={(e) => setSearch(e.target.value)} />
           </Field>
           <Field label="Nombre">
-            <input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+            <NumberInput min={1} max={50} value={count} onChange={(e) => setCount(Number(e.target.value))} />
           </Field>
-          <button className="primary" onClick={find}>
+          <Button variant="primary" onClick={find}>
             Chercher
-          </button>
+          </Button>
         </div>
         <Field label="Texte des tests (facultatif)">
-          <input value={text} placeholder="Par défaut : un extrait d'histoire d'environ 200 caractères" onChange={(e) => setText(e.target.value)} />
+          <TextInput value={text} placeholder="Par défaut : un extrait d'histoire d'environ 200 caractères" onChange={(e) => setText(e.target.value)} />
         </Field>
       </section>
       {error ? <p className="error">{error}</p> : null}
-      {voices?.length === 0 ? <p className="empty">Aucune voix trouvée : essayez sans mot-clé.</p> : null}
+      {voices?.length === 0 ? <EmptyState title={<>Aucune voix trouvée : essayez sans mot-clé.</>} /> : null}
       <div className="voices">
         {voices?.map((v) => {
           const id = added[v.voice_id];
@@ -118,15 +122,15 @@ export function VoicesPage() {
               <div className="actions">
                 {id ? (
                   <>
-                    <button disabled={testing !== null} onClick={() => test(id)}>
+                    <Button disabled={testing !== null} onClick={() => test(id)}>
                       {testing === id ? "Test en cours…" : "Tester avec mes réglages"}
-                    </button>
-                    <button className="primary" disabled={current === id} onClick={() => use(id)}>
+                    </Button>
+                    <Button variant="primary" disabled={current === id} onClick={() => use(id)}>
                       {current === id ? "Voix utilisée" : "Utiliser cette voix"}
-                    </button>
+                    </Button>
                   </>
                 ) : (
-                  <button onClick={() => add(v)}>Ajouter à mon compte</button>
+                  <Button onClick={() => add(v)}>Ajouter à mon compte</Button>
                 )}
               </div>
               {id && samples[id] ? <audio controls autoPlay src={samples[id]} /> : null}

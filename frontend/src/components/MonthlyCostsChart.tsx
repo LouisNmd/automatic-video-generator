@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { api, type MonthlyCosts } from "../api/client";
 import { formatEur } from "../format";
+import { Button } from "../ui/Button";
 
-/** One fixed colour per service (distinguishable, and the month total is also written, never colour alone). */
+/** One token per service (tokens.css, for both modes); the month total is also written, never colour alone. */
 export const SERVICE_COLORS: Record<string, string> = {
-  claude: "#1f77b4",
-  elevenlabs: "#ff7f0e",
-  gemini: "#2ca02c",
-  wavespeed: "#9467bd",
-  sandai: "#8c564b",
+  claude: "var(--chart-claude)",
+  elevenlabs: "var(--chart-elevenlabs)",
+  gemini: "var(--chart-gemini)",
+  wavespeed: "var(--chart-wavespeed)",
+  sandai: "var(--chart-sandai)",
 };
-const OTHER_COLOR = "#7f7f7f";
-const OVER_COLOR = "#c62828";
+const OTHER_COLOR = "var(--chart-other)";
+const OVER_COLOR = "var(--err)";
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 const W = 760;
@@ -65,8 +66,8 @@ export function MonthlyChart({ data, current }: { data: MonthlyCosts; current: s
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} width="100%">
         {tickValues(max).map((value) => (
           <g key={value}>
-            <line x1={LEFT} x2={W - RIGHT} y1={y(value)} y2={y(value)} stroke="#ddd" strokeWidth={1} />
-            <text x={LEFT - 6} y={y(value) + 4} textAnchor="end" fontSize={11} fill="#555">
+            <line x1={LEFT} x2={W - RIGHT} y1={y(value)} y2={y(value)} style={{ stroke: "var(--line)" }} strokeWidth={1} />
+            <text x={LEFT - 6} y={y(value) + 4} textAnchor="end" fontSize={12} style={{ fill: "var(--muted)" }}>
               {Math.round(value)} €
             </text>
           </g>
@@ -93,18 +94,18 @@ export function MonthlyChart({ data, current }: { data: MonthlyCosts; current: s
                     const height = y(stacked) - top;
                     stacked += service.eur;
                     return (
-                      <rect key={service.key} data-service={service.key} x={x} y={top} width={barW} height={height} fill={SERVICE_COLORS[service.key] ?? OTHER_COLOR} />
+                      <rect key={service.key} data-service={service.key} x={x} y={top} width={barW} height={height} style={{ fill: SERVICE_COLORS[service.key] ?? OTHER_COLOR }} />
                     );
                   })}
                   {overTarget ? (
-                    <rect data-over="true" x={x} y={y(month.total_eur)} width={barW} height={y(0) - y(month.total_eur)} fill="none" stroke={OVER_COLOR} strokeWidth={2.5} />
+                    <rect data-over="true" x={x} y={y(month.total_eur)} width={barW} height={y(0) - y(month.total_eur)} fill="none" style={{ stroke: OVER_COLOR }} strokeWidth={2.5} />
                   ) : null}
-                  <text x={x + barW / 2} y={y(month.total_eur) - 5} textAnchor="middle" fontSize={11} fontWeight={overTarget ? 700 : 400} fill={overTarget ? OVER_COLOR : "#333"}>
+                  <text x={x + barW / 2} y={y(month.total_eur) - 5} textAnchor="middle" fontSize={12} fontWeight={overTarget ? 700 : 400} style={{ fill: overTarget ? OVER_COLOR : "var(--text)" }}>
                     {formatEur(month.total_eur)}
                   </text>
                 </>
               ) : null}
-              <text x={x + barW / 2} y={H - 14} textAnchor="middle" fontSize={12} fontWeight={isCurrent ? 700 : 400} fill="#333">
+              <text x={x + barW / 2} y={H - 14} textAnchor="middle" fontSize={12} fontWeight={isCurrent ? 700 : 400} style={{ fill: "var(--text)" }}>
                 {MONTHS[i]}
               </text>
               <title>
@@ -113,8 +114,8 @@ export function MonthlyChart({ data, current }: { data: MonthlyCosts; current: s
             </g>
           );
         })}
-        <line data-testid="target-line" x1={LEFT} x2={W - RIGHT} y1={y(data.target_eur)} y2={y(data.target_eur)} stroke={OVER_COLOR} strokeWidth={1.5} strokeDasharray="6 4" />
-        <text x={W - RIGHT} y={y(data.target_eur) - 5} textAnchor="end" fontSize={11} fill={OVER_COLOR}>
+        <line data-testid="target-line" x1={LEFT} x2={W - RIGHT} y1={y(data.target_eur)} y2={y(data.target_eur)} style={{ stroke: OVER_COLOR }} strokeWidth={1.5} strokeDasharray="6 4" />
+        <text x={W - RIGHT} y={y(data.target_eur) - 5} textAnchor="end" fontSize={12} style={{ fill: OVER_COLOR }}>
           Cible : {formatEur(data.target_eur)}
         </text>
       </svg>
@@ -168,13 +169,13 @@ export function MonthlyCostsChart({ now = new Date() }: { now?: Date }) {
     <section className="card" aria-label="Dépenses par mois">
       <h3>Dépenses par mois</h3>
       <div className="year-nav">
-        <button aria-label="Année précédente" disabled={year <= oldest} onClick={() => setYear(year - 1)}>
+        <Button aria-label="Année précédente" disabled={year <= oldest} onClick={() => setYear(year - 1)}>
           ◀
-        </button>
+        </Button>
         <strong>{year}</strong>
-        <button aria-label="Année suivante" disabled={year >= thisYear} onClick={() => setYear(year + 1)}>
+        <Button aria-label="Année suivante" disabled={year >= thisYear} onClick={() => setYear(year + 1)}>
           ▶
-        </button>
+        </Button>
       </div>
       {error ? <p className="error small">{error}</p> : null}
       {data ? <MonthlyChart data={data} current={current} /> : null}

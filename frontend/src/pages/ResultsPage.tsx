@@ -3,6 +3,7 @@ import { api, json, type ResultsList, type RunResults } from "../api/client";
 import { ResultsDetail } from "../components/ResultsBlock";
 import { VariantComparison } from "../components/VariantComparison";
 import { METRIC_LABELS, metricText } from "../statsLabels";
+import { Button, LinkButton } from "../ui/Button";
 
 /** The few figures of a platform shown on the closed line. */
 const MAIN_FIGURES = 3;
@@ -123,9 +124,9 @@ export function ResultsPage({ open: initialOpen }: { open?: string }) {
       {list ? <VariantComparison list={list} /> : null}
       {runs.length > 0 ? (
         <p>
-          <button disabled={working} onClick={() => void refreshAll()}>
+          <Button disabled={working} onClick={() => void refreshAll()}>
             {all ? "Lecture en cours…" : "Tout actualiser"}
-          </button>{" "}
+          </Button>{" "}
           <span className="muted small">Une vidéo après l'autre, arrêt à la première erreur.</span>
         </p>
       ) : null}
@@ -136,21 +137,19 @@ export function ResultsPage({ open: initialOpen }: { open?: string }) {
         return (
           <section className="card result-row" key={run.run} aria-label={run.title || run.run}>
             <div className="result-head">
-              <button
-                type="button"
-                className="link result-toggle"
+              <LinkButton className="result-toggle"
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? "Fermer" : "Ouvrir"} le détail de ${run.title || run.run}`}
                 onClick={() => toggle(run.run)}
               >
                 {isOpen ? "▾" : "▸"}
-              </button>
+              </LinkButton>
               <h3>
                 <a href={`#/run/${encodeURIComponent(run.run)}`}>{run.title || run.run}</a>
               </h3>
-              <button disabled={working} onClick={() => void refresh(run.run, true)}>
+              <Button disabled={working} onClick={() => void refresh(run.run, true)}>
                 {busy[run.run] ? "Lecture…" : "Actualiser"}
-              </button>
+              </Button>
             </div>
             <ul className="result-line" aria-label="Résumé">
               {run.measured.map((platform) => {

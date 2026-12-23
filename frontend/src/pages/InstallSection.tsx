@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Check } from "../api/client";
+import { Button } from "../ui/Button";
 
 const ICONS: Record<string, string> = { ok: "✓", warning: "!", error: "✗" };
 
@@ -27,7 +28,7 @@ export function InstallSection({ refresh = 0 }: { refresh?: number }) {
           </li>
         ))}
       </ul>
-      <button onClick={load}>Vérifier à nouveau</button>
+      <Button onClick={load}>Vérifier à nouveau</Button>
     </section>
   );
 }

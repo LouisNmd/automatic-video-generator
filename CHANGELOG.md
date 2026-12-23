@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Nouvelle apparence (3/3)** : la liste des vidéos, la nouvelle vidéo, les coûts, les résultats, les voix et les réglages suivent la même charte ; le graphique des coûts est lisible en mode sombre (#413).
 - **Nouvelle apparence (2/3)** : les écrans d'une vidéo passent aux mêmes boutons, champs, badges et panneaux ; dans « Scènes », le texte lu a son panneau et le mouvement, l'image et le montage des panneaux à en-tête (#412).
 - **Nouvelle apparence « Studio pro » (1/3)** : gris neutre autour des images, une seule couleur d'action, menu et fenêtres refaits, texte plus compact (#411).
 - **Étape Script allégée** : la durée et les scènes d'abord ; les relectures et « Ce que le spectateur doit comprendre » sont repliées (#407).

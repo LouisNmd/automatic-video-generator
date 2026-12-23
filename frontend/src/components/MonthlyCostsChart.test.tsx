@@ -39,7 +39,7 @@ test("a month above the target has a red outline and its red total; a month belo
   expect(container.querySelector("[data-month='2026-04'] [data-over]")).toBeTruthy();
   expect(container.querySelector("[data-month='2026-03'] [data-over]")).toBeNull();
   const total = [...container.querySelectorAll("[data-month='2026-04'] text")].find((t) => t.textContent === "62,40 €");
-  expect(total?.getAttribute("fill")).toBe("#c62828");
+  expect((total as SVGElement | undefined)?.style.fill).toBe("var(--err)");
 });
 
 test("the current month is in bold and future months have no bar", () => {

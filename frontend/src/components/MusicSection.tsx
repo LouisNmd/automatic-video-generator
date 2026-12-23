@@ -4,6 +4,11 @@ import { useConfirm, withConfirmation } from "./Confirm";
 import { finished } from "../waitJob";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { NumberInput, Select, TextInput } from "../ui/inputs";
+import { Panel } from "../ui/Panel";
+import { Notice } from "../ui/Notice";
+import { EmptyState } from "../ui/EmptyState";
 
 const FREE = "Libre";
 
@@ -82,8 +87,7 @@ export function MusicSection() {
   };
 
   return (
-    <section className="card music-section" aria-label="Musiques">
-      <h3>Musiques</h3>
+    <Panel title="Musiques" level={3} className="music-section" aria-label="Musiques">
       <p className="small muted">{library.licence}</p>
       <p className="small muted">
         {library.folder
@@ -91,21 +95,20 @@ export function MusicSection() {
           : `Aucun dossier de musiques n'est réglé : au premier « Garder », l'app crée ${library.create_folder} et l'enregistre dans les réglages du Montage.`}{" "}
         Environ 0,15 $ la minute.
       </p>
-      {library.unavailable ? <p className="banner warn">{library.unavailable}</p> : null}
+      {library.unavailable ? <Notice tone="attention">{library.unavailable}</Notice> : null}
       <div className="row">
         <Field label="Ambiance">
-          <select value={mood} onChange={(e) => chooseMood(e.target.value)}>
+          <Select value={mood} onChange={(e) => chooseMood(e.target.value)}>
             {Object.keys(library.prompts).map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
             ))}
             <option value={FREE}>{FREE}</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Durée (s)">
-          <input
-            type="number"
+          <NumberInput
             min={library.min_seconds}
             max={library.max_seconds}
             step={5}
@@ -118,35 +121,35 @@ export function MusicSection() {
         <TextArea value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       </Field>
       <div className="actions">
-        <button className="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => void generate()}>
+        <Button variant="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => void generate()}>
           {busy ? "Génération…" : trial ? "Une autre version" : "Générer"}
-        </button>
+        </Button>
       </div>
       {trial ? (
         <div>
           <audio controls autoPlay src={trial.url} aria-label="Essai de musique" />
           <Field label="Titre">
-            <input value={title} onChange={(e) => setTitle(e.target.value)} />
+            <TextInput value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <button disabled={busy || !title.trim()} onClick={() => void keep()}>
+          <Button disabled={busy || !title.trim()} onClick={() => void keep()}>
             Garder cette musique
-          </button>
+          </Button>
         </div>
       ) : null}
       {error ? <p className="error">{error}</p> : null}
       <h4>Musiques gardées</h4>
-      {library.musics.length === 0 ? <p className="empty small">Aucune musique générée gardée.</p> : null}
+      {library.musics.length === 0 ? <EmptyState title={<>Aucune musique générée gardée.</>} /> : null}
       <ul className="music-kept">
         {library.musics.map((music) => (
           <li key={music.name}>
             <strong>{music.title}</strong> <span className="muted small">({Math.round(music.seconds)} s)</span>{" "}
             <audio controls preload="none" src={music.listen_url} aria-label={`Écouter ${music.title}`} />{" "}
-            <button className="small" onClick={() => void remove(music.name)}>
+            <Button size="small" onClick={() => void remove(music.name)}>
               Retirer
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 }

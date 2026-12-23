@@ -5,6 +5,10 @@ import { EMOTION_LABELS } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { NumberInput, TextInput } from "../ui/inputs";
+import { Badge } from "../ui/Badge";
+import { Panel } from "../ui/Panel";
 
 interface Theme {
   title?: string;
@@ -156,45 +160,43 @@ export function NewVideoPage() {
       <header className="page-header">
         <h2>Nouvelle vidéo</h2>
       </header>
-      <section className="card">
-        <h3>Thèmes suggérés</h3>
+      <Panel title="Thèmes suggérés" level={3}>
         <div className="row">
           <Field label="Nombre">
-            <input type="number" min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+            <NumberInput min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
           </Field>
           <Field className="grow" label="Orientation (facultatif)">
-            <input value={seed} placeholder="ex : rois, inventions, Moyen Âge" onChange={(e) => setSeed(e.target.value)} />
+            <TextInput value={seed} placeholder="ex : rois, inventions, Moyen Âge" onChange={(e) => setSeed(e.target.value)} />
           </Field>
-          <button onClick={suggest} disabled={suggesting}>
+          <Button onClick={suggest} disabled={suggesting}>
             {suggesting ? "Recherche…" : "Suggérer"}
-          </button>
+          </Button>
         </div>
         <p className="small muted">Claude Haiku : moins d'un centime par suggestion.</p>
         <ul className="themes">
           {themes.map((t, i) => (
             <li key={i}>
-              <button className={topic === t.title ? "theme theme-chosen" : "theme"} onClick={() => chooseTheme(t)}>
+              <Button className={topic === t.title ? "theme theme-chosen" : "theme"} onClick={() => chooseTheme(t)}>
                 <strong>{t.title}</strong>
                 <span className="small">{t.hook}</span>
                 <span className="small muted">{t.angle}</span>
                 {t.emotion && EMOTION_LABELS[t.emotion] ? (
-                  <span className="pill">{EMOTION_LABELS[t.emotion]}</span>
+                  <Badge>{EMOTION_LABELS[t.emotion]}</Badge>
                 ) : null}
                 {t.estimated_seconds ? (
                   <span className="small muted">
                     ~{t.estimated_seconds} s
                     {durationBadge(t.estimated_seconds, durationValue() ?? usual) ? (
-                      <span className="pill warn">{durationBadge(t.estimated_seconds, durationValue() ?? usual)}</span>
+                      <Badge className="warn">{durationBadge(t.estimated_seconds, durationValue() ?? usual)}</Badge>
                     ) : null}
                   </span>
                 ) : null}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
-      </section>
-      <section className="card">
-        <h3>Sujet</h3>
+      </Panel>
+      <Panel title="Sujet" level={3}>
         <Field label="Choisissez un thème ci-dessus ou écrivez votre sujet">
           <TextArea value={topic} onChange={(e) => setTopic(e.target.value)} />
         </Field>
@@ -203,8 +205,7 @@ export function NewVideoPage() {
         </Field>
         <div className="row">
           <Field label="Durée visée : minimum (s)">
-            <input
-              type="number"
+            <NumberInput
               min={20}
               max={90}
               value={low}
@@ -216,8 +217,7 @@ export function NewVideoPage() {
             />
           </Field>
           <Field label="maximum (s)">
-            <input
-              type="number"
+            <NumberInput
               min={20}
               max={90}
               value={high}
@@ -235,15 +235,15 @@ export function NewVideoPage() {
         {durationNote ? <p className="small">{durationNote}</p> : null}
         <p className="small muted">Précisez ce qui rend ce fait surprenant ; Claude s'en servira pour écrire le script.</p>
         <div className="actions">
-          <button className="primary" disabled={!topic.trim() || !!job} onClick={create}>
+          <Button variant="primary" disabled={!topic.trim() || !!job} onClick={create}>
             Créer la vidéo
-          </button>
+          </Button>
         </div>
         <p className="small muted">
           Seul le script est écrit. Vous le relisez, puis vous validez chaque étape (vérification des faits, voix,
           personnages, scènes, assemblage) ; chacune ne se lance qu'après votre accord, avec son coût.
         </p>
-      </section>
+      </Panel>
       {error ? <p className="error">{error}</p> : null}
       {job ? <JobPanel jobId={job.id} /> : null}
     </section>

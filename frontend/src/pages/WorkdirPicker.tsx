@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api, json, type AppInfo } from "../api/client";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
 
 /** Choose the working folder: native picker in the window, or a typed path (browser mode). */
 export function WorkdirPicker({ info, onChange }: { info: AppInfo; onChange: (info: AppInfo) => void }) {
@@ -35,15 +37,15 @@ export function WorkdirPicker({ info, onChange }: { info: AppInfo; onChange: (in
     <div className="workdir">
       <label htmlFor="workdir-path">Dossier de travail</label>
       <div className="row">
-        <input id="workdir-path" value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} />
+        <TextInput id="workdir-path" value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} />
         {info.can_pick_folder ? (
-          <button onClick={pick} disabled={busy}>
+          <Button onClick={pick} disabled={busy}>
             Choisir…
-          </button>
+          </Button>
         ) : null}
-        <button className="primary" onClick={() => save(path)} disabled={busy || !path.trim()}>
+        <Button variant="primary" onClick={() => save(path)} disabled={busy || !path.trim()}>
           Utiliser ce dossier
-        </button>
+        </Button>
       </div>
       <p className="muted small">
         Il contiendra vos vidéos (<code>output/</code>), les journaux et la musique importée. Si vous choisissez le dossier

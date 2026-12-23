@@ -1,0 +1,29 @@
+/* Shared components (frontend/src/ui, #411). */
+.choice { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 16px; min-width: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 12px; min-height: 32px; background: var(--side); border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; }
+.panel-head h2, .panel-head h3, .panel-head h4 { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+.panel-aside { display: flex; align-items: center; gap: 8px; }
+.panel-body { padding: 12px; }
+.disclosure > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.5; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); }
+.tag.tone-ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok); }
+.tag.tone-attention { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); }
+.tag.tone-error { color: var(--err); border-color: var(--err); }
+.tag.tag-solid.tone-ok { color: var(--on-ok); background: var(--ok); }
+.callout { display: flex; gap: 8px; padding: 8px 12px; margin: 0 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); }
+.callout.tone-ok { border-color: var(--ok); background: var(--ok-soft); }
+.callout.tone-attention { border-color: var(--warn); background: var(--warn-soft); }
+.callout.tone-error { border-color: var(--err); }
+.callout.tone-ok .callout-mark { color: var(--ok); }
+.callout.tone-attention .callout-mark { color: var(--warn); }
+.callout.tone-error .callout-mark { color: var(--err); }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; width: 104px; border-radius: 6px; }
+.tile img { display: block; max-width: 100%; height: auto; border-radius: 4px; }
+.tile[aria-pressed="true"], .tile[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tile-mark { min-height: 1.3em; color: var(--accent-text); }
+.empty-title { font-weight: 600; margin: 0 0 8px; }
+.components-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.swatch { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.swatch i { width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--field-line); }
+.table { width: 100%; border-collapse: collapse; }

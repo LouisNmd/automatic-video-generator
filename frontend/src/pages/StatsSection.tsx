@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, json, type StatsConnections } from "../api/client";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
+import { Panel } from "../ui/Panel";
 
 /** Réglages › Statistiques: read-only access to YouTube and Instagram. Credentials go to the keychain, never back. */
 export function StatsSection() {
@@ -35,8 +38,7 @@ export function StatsSection() {
   const instagram = connections.instagram;
 
   return (
-    <section className="card" aria-label="Statistiques">
-      <h3>Statistiques</h3>
+    <Panel title="Statistiques" level={3} aria-label="Statistiques">
       <p className="muted small">
         Lecture seule, par les API des plateformes : aucun chiffre n'est saisi à la main. Rien n'est lu en arrière-plan :
         seulement quand vous cliquez sur « Actualiser » ou ouvrez une vidéo publiée. TikTok n'est pas mesuré.
@@ -55,50 +57,50 @@ export function StatsSection() {
             value={client}
             onChange={(e) => setClient(e.target.value)}
           />
-          <button
+          <Button
             disabled={!client.trim()}
             onClick={() => void call("/api/stats/youtube/client", json("PUT", { content: client }), () => setClient(""))}
           >
             Enregistrer le fichier client
-          </button>
+          </Button>
         </>
       ) : null}
       {youtube.state === "ready" ? (
-        <button onClick={() => void call("/api/stats/youtube/connect", { method: "POST" })}>
+        <Button onClick={() => void call("/api/stats/youtube/connect", { method: "POST" })}>
           Connecter YouTube (lecture seule)
-        </button>
+        </Button>
       ) : null}
       {youtube.state === "connecting" ? <p className="small">{youtube.note}</p> : null}
       {youtube.state === "connected" ? (
         <p className="small">
           YouTube est connecté. En mode test, l'autorisation expire au bout de 7 jours : un badge « Reconnecter YouTube »
           s'affiche alors.{" "}
-          <button onClick={() => void call("/api/stats/youtube/connect", { method: "POST" })}>Reconnecter YouTube</button>{" "}
-          <button onClick={() => void call("/api/stats/youtube", { method: "DELETE" })}>Déconnecter</button>
+          <Button onClick={() => void call("/api/stats/youtube/connect", { method: "POST" })}>Reconnecter YouTube</Button>{" "}
+          <Button onClick={() => void call("/api/stats/youtube", { method: "DELETE" })}>Déconnecter</Button>
         </p>
       ) : null}
 
       <h4>Instagram</h4>
       <p className="muted small">Nécessite un compte professionnel (créateur ou entreprise) ; sinon l'app l'indique sans erreur.</p>
       {instagram.state === "connected" ? (
-        <button onClick={() => void call("/api/stats/instagram", { method: "DELETE" })}>Déconnecter Instagram</button>
+        <Button onClick={() => void call("/api/stats/instagram", { method: "DELETE" })}>Déconnecter Instagram</Button>
       ) : (
         <>
-          <input
+          <TextInput
             type="password"
             aria-label="Jeton d'accès Instagram"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             autoComplete="off"
           />
-          <button
+          <Button
             disabled={!token.trim()}
             onClick={() => void call("/api/stats/instagram/token", json("PUT", { value: token }), () => setToken(""))}
           >
             Connecter Instagram
-          </button>
+          </Button>
         </>
       )}
-    </section>
+    </Panel>
   );
 }

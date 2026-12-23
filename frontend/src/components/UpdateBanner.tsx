@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, json, type UpdateView } from "../api/client";
 import { ManualLink, UpdateDialog } from "./UpdateDialog";
+import { Button, LinkButton } from "../ui/Button";
+import { Notice } from "../ui/Notice";
 
 /** What the last update gave, in words. */
 export function outcomeText({ outcome, version, previous }: NonNullable<UpdateView["last"]>): string {
@@ -31,32 +33,31 @@ export function UpdateBanner() {
   return (
     <>
       {last ? (
-        <div className="banner" role="status">
+        <Notice tone="attention">
           {outcomeText(last)}{" "}
           {last.outcome === "refused" ? <ManualLink url={update.url} /> : null}{" "}
-          <button
-            className="link"
+          <LinkButton
             onClick={() => void api<UpdateView>("/api/update/dismiss", json("POST", {})).then(setUpdate)}
           >
             Fermer
-          </button>
-        </div>
+          </LinkButton>
+        </Notice>
       ) : null}
       {update.available ? (
-        <div className="banner" role="status">
+        <Notice tone="attention">
           {failed ? (
             <>
               La version <strong>{update.latest}</strong> n'a pas démarré sur ce Mac.{" "}
-              <button onClick={() => setOpen(true)}>Réessayer</button>
+              <Button onClick={() => setOpen(true)}>Réessayer</Button>
             </>
           ) : (
             <>
               Version <strong>{update.latest}</strong> disponible (vous avez {update.current}).{" "}
-              <button onClick={() => setOpen(true)}>Voir et mettre à jour</button>
+              <Button onClick={() => setOpen(true)}>Voir et mettre à jour</Button>
             </>
           )}{" "}
           <ManualLink url={update.url} />
-        </div>
+        </Notice>
       ) : null}
       {open ? <UpdateDialog update={update} onClose={() => setOpen(false)} /> : null}
     </>

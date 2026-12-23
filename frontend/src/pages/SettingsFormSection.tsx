@@ -4,6 +4,9 @@ import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } f
 import { TextArea } from "../ui/TextArea";
 import { useAskUnsaved } from "../components/Confirm";
 import { useLeaveGuard } from "../components/drafts";
+import { Button, LinkButton } from "../ui/Button";
+import { Checkbox, FileInput, Select, TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 type Values = Record<string, unknown>;
 
@@ -49,12 +52,12 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
   const choices = form.choices[field.path];
   let input: React.ReactNode;
   if (field.kind === "boolean") {
-    input = <input id={id} type="checkbox" checked={!!value} onChange={(e) => set(e.target.checked)} />;
+    input = <Checkbox id={id} checked={!!value} onChange={(e) => set(e.target.checked)} />;
   } else if (field.kind === "select" || choices) {
     const pin = pinnedOf(field.path, values, form);
     const options = field.options ?? Object.keys(choices ?? {});
     input = (
-      <select
+      <Select
         id={id}
         disabled={!!pin}
         value={pin ? pin.value : String(value ?? "")}
@@ -65,7 +68,7 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
             {pin && o === pin.value ? pin.note : (choices?.[o] ?? o)}
           </option>
         ))}
-      </select>
+      </Select>
     );
   } else if (field.path in FOLDER_FIELDS) {
     input = <FolderInput id={id} kind={FOLDER_FIELDS[field.path]} value={String(value ?? "")} onChange={set} />;
@@ -74,7 +77,7 @@ function FieldInput({ field, values, onChange, form }: { field: Field; values: V
   } else if (field.kind === "json") {
     input = <JsonInput id={id} value={value} onChange={set} />;
   } else {
-    input = <TextInput id={id} field={field} value={value} onChange={set} />;
+    input = <TextSetting id={id} field={field} value={value} onChange={set} />;
   }
   return (
     <div className={`setting setting-${field.kind}`}>
@@ -101,16 +104,16 @@ function FolderInput({ id, kind, value, onChange }: { id: string; kind: "music";
   return (
     <>
       <span className="row">
-        <input id={id} value={value} spellCheck={false} placeholder="/Users/vous/Musique/…" onChange={(e) => onChange(e.target.value)} />
+        <TextInput id={id} value={value} spellCheck={false} placeholder="/Users/vous/Musique/…" onChange={(e) => onChange(e.target.value)} />
         {canPick ? (
-          <button type="button" onClick={() => void pick()}>
+          <Button onClick={() => void pick()}>
             Choisir…
-          </button>
+          </Button>
         ) : null}
         {value ? (
-          <button type="button" onClick={() => onChange("")}>
+          <Button onClick={() => onChange("")}>
             Retirer
-          </button>
+          </Button>
         ) : null}
       </span>
       {error ? <span className="error small">{error}</span> : null}
@@ -132,7 +135,7 @@ const show = (value: unknown) =>
   Array.isArray(value) ? value.join(", ") : value === null || value === undefined ? "" : String(value);
 
 /** Text, numbers and lists: what is typed stays on screen ("1," while typing 1,5), the parsed value is stored. */
-function TextInput({ id, field, value, onChange }: { id: string; field: Field; value: unknown; onChange: (v: unknown) => void }) {
+function TextSetting({ id, field, value, onChange }: { id: string; field: Field; value: unknown; onChange: (v: unknown) => void }) {
   const [text, setText] = useState(() => show(value));
   const [seen, setSeen] = useState(value);
   // A value changed elsewhere (reset to defaults, reload) replaces what was typed.
@@ -148,7 +151,7 @@ function TextInput({ id, field, value, onChange }: { id: string; field: Field; v
     return <TextArea id={id} value={text} onChange={(e) => change(e.target.value)} />;
   }
   const numeric = field.kind === "number" || field.kind === "integer";
-  return <input id={id} value={text} inputMode={numeric ? "decimal" : undefined} onChange={(e) => change(e.target.value)} />;
+  return <TextInput id={id} value={text} inputMode={numeric ? "decimal" : undefined} onChange={(e) => change(e.target.value)} />;
 }
 
 /** Dictionaries (price lists…) are edited as JSON; kept as typed until it parses. */
@@ -264,21 +267,20 @@ export function SettingsFormSection() {
   const section = (key: string, children: React.ReactNode) => {
     const [title, help] = form.sections[key] ?? [key, ""];
     return (
-      <details key={key} className="card settings-section" open={key === "general"}>
-        <summary>
+      <Disclosure key={key} className="card settings-section" open={key === "general"} title={<>
           <strong>{title}</strong> <span className="muted small">{help}</span>
-        </summary>
+        </>}>
         {children}
         {key === "assembler" ? (
           <div className="setting">
             <label>Importer une musique de fond (MP3, M4A ou WAV)</label>
-            <input type="file" accept="audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav" onChange={(e) => void importMusic(e.target.files?.[0])} />
+            <FileInput accept="audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav" onChange={(e) => void importMusic(e.target.files?.[0])} />
           </div>
         ) : null}
-        <button className="link small" onClick={() => reset(key)}>
+        <LinkButton className="small" onClick={() => reset(key)}>
           Revenir aux valeurs par défaut
-        </button>
-      </details>
+        </LinkButton>
+      </Disclosure>
     );
   };
 
@@ -311,10 +313,10 @@ export function SettingsFormSection() {
         ) : null}
         {saved ? <p className="ok small">Réglages enregistrés.</p> : null}
         <div className="actions sticky-save">
-          <button className="primary" onClick={() => save(values)}>
+          <Button variant="primary" onClick={() => save(values)}>
             Enregistrer les réglages
-          </button>
-          <button onClick={() => setValues(form.values as Values)}>Annuler les modifications</button>
+          </Button>
+          <Button onClick={() => setValues(form.values as Values)}>Annuler les modifications</Button>
         </div>
       </section>
     </FoldersContext.Provider>

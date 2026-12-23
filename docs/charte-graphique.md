@@ -6,7 +6,8 @@ dans chacun de ses états. `frontend/src/guard.test.ts` et `contrast.test.ts` fi
 
 ## Jetons
 
-Ils sont dans les deux blocs `:root` de `frontend/src/styles.css`, seuls endroits où une couleur s'écrit.
+Ils sont dans les deux blocs `:root` de `frontend/src/tokens.css`, seuls endroits où une couleur s'écrit. Les écrans
+sont mis en page par `styles.css`, les composants partagés par `ui/ui.css`.
 Clair ou sombre suit macOS.
 
 | Jeton | Clair | Sombre | Rôle |
@@ -46,6 +47,7 @@ Clair ou sombre suit macOS.
 | `Notice` | un message dans l'écran ; `error` est annoncé tout de suite |
 | `Dialog` | toute fenêtre : focus gardé dedans, Échap, focus rendu |
 | `Tile` | une vignette à choisir |
+| `Table` | un tableau de chiffres ou de réglages |
 | `EmptyState` | rien à montrer encore, et comment commencer |
 
 ## À faire, à ne pas faire
@@ -64,7 +66,11 @@ Clair ou sombre suit macOS.
 Pas de `color-mix()`, `:has()`, `@container`, `@layer` ni d'imbrication (`compat.test.ts`). Un `input[type=range]`
 se dessine avec `-webkit-slider-runnable-track` et `-webkit-slider-thumb`.
 
-## Migration
+## Graphiques
 
-`NOT_MIGRATED` dans `guard.test.ts` liste les écrans encore écrits à la main (#412, #413). Elle ne fait que
-raccourcir : un fichier propre doit en sortir.
+Le graphique des coûts prend les jetons `--chart-…` (un par service payant) ; un nouveau service en ajoute un.
+
+## Garde
+
+Tous les écrans sont passés aux composants (#412, #413) : `guard.test.ts` refuse tout contrôle, fenêtre ou couleur
+écrits à la main, une taille de texte ou un rayon hors de la charte.

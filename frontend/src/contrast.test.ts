@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import css from "./styles.css?raw";
+import css from "./tokens.css?raw";
 
 /** The custom properties of a block of declarations. */
 function vars(block: string): Record<string, string> {

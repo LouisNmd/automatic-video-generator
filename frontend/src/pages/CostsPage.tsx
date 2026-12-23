@@ -3,6 +3,10 @@ import { BalancesBlock } from "../components/BalancesBlock";
 import { MonthlyCostsChart } from "../components/MonthlyCostsChart";
 import { api, type CostEntry, type CostsReport } from "../api/client";
 import { STEP_LABELS, formatDate, formatEur, formatUsd } from "../format";
+import { LinkButton } from "../ui/Button";
+import { Select } from "../ui/inputs";
+import { Panel } from "../ui/Panel";
+import { Table } from "../ui/Table";
 
 type Period = "month" | "30d" | "all";
 
@@ -82,7 +86,7 @@ export function CostsPage() {
               {formatEur(data.month_eur)} <span className="muted">({formatUsd(data.month_usd)})</span>
             </p>
             <BudgetGauge spent={data.month_eur} budget={data.budget_eur} />
-            <table className="totals">
+            <Table className="totals">
               <tbody>
                 {data.by_service.map((t) => (
                   <tr key={t.key}>
@@ -92,37 +96,35 @@ export function CostsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </section>
 
-          <section className="card">
-            <h3>Par vidéo</h3>
-            <table className="totals">
+          <Panel title="Par vidéo" level={3}>
+            <Table className="totals">
               <tbody>
                 {data.by_run.map((t) => (
                   <tr key={t.key}>
                     <th scope="row">
-                      <button className="link" onClick={() => set({ run: t.key, period: "all" })}>
+                      <LinkButton onClick={() => set({ run: t.key, period: "all" })}>
                         {t.label}
-                      </button>
+                      </LinkButton>
                     </th>
                     <td>{formatUsd(t.usd)}</td>
                     <td className="muted">{t.calls} appel(s)</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </section>
+            </Table>
+          </Panel>
 
-          <section className="card">
-            <h3>Appels</h3>
+          <Panel title="Appels" level={3}>
             <div className="filters">
-              <select aria-label="Période" value={filters.period} onChange={(e) => set({ period: e.target.value as Period })}>
+              <Select aria-label="Période" value={filters.period} onChange={(e) => set({ period: e.target.value as Period })}>
                 <option value="month">Mois en cours</option>
                 <option value="30d">30 derniers jours</option>
                 <option value="all">Tout</option>
-              </select>
-              <select
+              </Select>
+              <Select
                 aria-label="Vidéo"
                 value={filters.run ?? "*"}
                 onChange={(e) => set({ run: e.target.value === "*" ? null : e.target.value })}
@@ -133,23 +135,23 @@ export function CostsPage() {
                     {t.label}
                   </option>
                 ))}
-              </select>
-              <select aria-label="Service" value={filters.service} onChange={(e) => set({ service: e.target.value })}>
+              </Select>
+              <Select aria-label="Service" value={filters.service} onChange={(e) => set({ service: e.target.value })}>
                 <option value="">Tous les services</option>
                 {Object.keys(data.billing_links).map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
-              </select>
-              <select aria-label="Étape" value={filters.step} onChange={(e) => set({ step: e.target.value })}>
+              </Select>
+              <Select aria-label="Étape" value={filters.step} onChange={(e) => set({ step: e.target.value })}>
                 <option value="">Toutes les étapes</option>
                 {Object.entries(STEP_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
               <span className="muted">
                 {data.entries.length} appel(s), {formatUsd(data.entries_usd)}
               </span>
@@ -160,7 +162,7 @@ export function CostsPage() {
                 {data.by_step.map((t) => `${STEP_LABELS[t.key] ?? t.label} ${formatUsd(t.usd)}`).join(" · ")}
               </p>
             ) : null}
-            <table className="calls">
+            <Table className="calls">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -195,8 +197,8 @@ export function CostsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </section>
+            </Table>
+          </Panel>
 
           <p className="small muted">
             Montants calculés d'après la grille tarifaire du {data.pricing_version} (1 $ = {data.usd_to_eur} €) et les
