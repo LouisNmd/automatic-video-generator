@@ -28,12 +28,14 @@ from typing import Any
 from . import ambience
 from . import run_state as rs
 from .assembler import Assembler
+from .camera import plan_camera_2d, scene_move
 from .clips import clip_file
 from .config import Settings
 from .effects import AssemblyOptions
 from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
+from .motion2d.playable import playable
 from .motion_writer import write_json_atomic
 from .scene2d_choices import CHOICES, choice_of
 from .scene_render import (
@@ -136,6 +138,12 @@ class PreviewState:
         if clip is None:  # a clip wins over the 2D engine
             parts.append(choice_of(self.visuals, index).model_dump(mode="json"))
             parts.append(self._drawings(index))
+            if playable(self._layers, index, self.visuals / LAYERS_DIR) is not None:  # its own camera (#409)
+                fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
+                move = scene_move(self.settings, index, fx.camera_move if fx else None)
+                camera = plan_camera_2d(self.settings, inputs.frames[index], move)
+                if camera.moves:
+                    parts.append(["camera2d", camera.move, camera.amplitude])
         return parts
 
     def _drawings(self, index: int) -> list[Any] | None:

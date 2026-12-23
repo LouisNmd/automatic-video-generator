@@ -8,7 +8,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from .camera import CameraPlan, plan_camera, x_expression, y_expression, zoom_expression
+from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
 from .config import Settings, resource_path
 from .effects import Background, Effects, SceneEffects
 from .tools import ffmpeg, ffprobe
@@ -323,10 +323,7 @@ class Assembler:
     def _camera(self, index: int, duration: float, fx: SceneEffects | None, ken_burns: bool) -> CameraPlan:
         """The zoom of one scene (see ``camera.py``): one way only, at a bounded speed."""
         cfg = self.settings.assembler
-        moves = cfg.ken_burns_moves or ["in"]
-        move: str | None = moves[index % len(moves)] if ken_burns else None
-        if ken_burns and fx is not None and fx.camera_move is not None:
-            move = None if fx.camera_move == "none" else fx.camera_move  # the move chosen for this scene (#161)
+        move = scene_move(self.settings, index, fx.camera_move if fx else None) if ken_burns else None
         frames = max(1, round(duration * cfg.fps))
         return plan_camera(self.settings, index, frames, move)
 
