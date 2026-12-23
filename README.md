@@ -7,7 +7,7 @@ Style : histoire vraie racontée en dessin animé 2D façon cel animation (trait
 
 ## Fonctionnalités
 
-- Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés) : récit en 5 temps (hook, contexte, enjeux, bascule, chute), titre terminé par un emoji, distribution des personnages et un plan dessiné par scène
+- Génération de script structuré en scènes via Claude (sortie JSON garantie par schéma, longueur et nombre de scènes contrôlés) : récit en 5 temps (hook, contexte, enjeux, bascule, chute), titre court sans emoji, distribution des personnages et un plan dessiné par scène
 - Script compréhensible à la première écoute : un plan « ce que le spectateur doit comprendre », puis une relecture par un lecteur qui ne connaît pas le sujet (qui est « elle » ? quel lien manque ? quel mot est inconnu ?) avec une réécriture ciblée automatique, une seule fois ; la relecture ne bloque jamais (`review.*`, bouton « Relire » dans l'app)
 - Vérification des faits par Claude avec recherche web, avant de dépenser des crédits de voix
 - Voix-off ElevenLabs Eleven v4, avec une voix française native choisie dans la bibliothèque ElevenLabs (`video-gen voices`). Le script entier est lu d'une seule prise, avec une intonation continue, et le minutage de chaque mot sert aux sous-titres. Repli gratuit sur edge-tts

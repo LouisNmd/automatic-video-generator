@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -44,10 +45,24 @@ def _script(**changes: object) -> Script:
     return Script.model_validate(data)
 
 
-def test_title_must_end_with_an_emoji() -> None:
-    assert "emoji" in " ".join(validate_script(_script(title="Il a perdu sa couronne"), Settings()))
-    assert validate_script(_script(title="Il a tout quitté 😨"), Settings()) == []
-    assert validate_script(_script(title="Coup de foudre ❤️"), Settings()) == []
+@pytest.mark.parametrize("title", ["Il a perdu sa couronne", "Il a tout quitté 😨", "Coup de foudre ❤️"])
+def test_a_title_needs_no_emoji_and_may_keep_one(title: str) -> None:
+    assert validate_script(_script(title=title), Settings()) == []
+
+
+def test_a_script_that_follows_the_prompt_is_written_once(tmp_path: Path) -> None:
+    prompt = (Path(__file__).parents[1] / "prompts/script_system.txt").read_text(encoding="utf-8")
+    assert "sans emoji" in next(line for line in prompt.splitlines() if line.startswith("Titre (`title`)"))
+    assert "sans emoji" in (Script.model_fields["title"].description or "")
+    answered = copy.deepcopy(EXAMPLE)  # its title follows that instruction
+    for scene in answered["scenes"]:
+        scene["shot"]["motion"] = "The king lifts his pen, holds it still, and his eyes close slowly."
+    llm = FakeLLM([Script.model_validate(answered)])
+    settings = Settings()
+    settings.project.style_pass = False
+    data = ScriptGenerator(settings, llm=llm).generate("Edward VIII", tmp_path / "script.json")  # type: ignore[arg-type]
+    assert len(llm.prompts) == 1 and data["title"] == EXAMPLE["title"]
+    assert not any(unicodedata.category(c) == "So" for c in data["title"])
 
 
 def test_hook_opens_on_the_image_not_on_a_date() -> None:
