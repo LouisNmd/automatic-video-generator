@@ -402,14 +402,6 @@ mark.emphasis { background: transparent; color: var(--accent-text); font-weight:
 .scene-strip .thumb img, .scene-strip .thumb-empty { width: 54px; height: 96px; object-fit: cover; border-radius: 4px; background: var(--line); display: block; }
 @media (max-width: 760px) { .assemble-grid { flex-direction: column; } }
 
-/* « Résultats » (#231): one line per video, opening on the detail. */
-.result-head { display: flex; align-items: center; gap: 0.6rem; }
-.result-head h3 { flex: 1; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.result-toggle { font-size: 15px; }
-.result-line { list-style: none; padding: 0; margin: 0.4rem 0 0 1.7rem; }
-.result-line li { margin: 0.1rem 0; }
-.result-detail { margin: 0.6rem 0 0 1.7rem; }
-
 /* « Publication » (#232): the video and the cover on top, then the platforms side by side. */
 .publish-top { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
 .publish-top .small-video { width: 140px; flex: none; }

@@ -134,11 +134,7 @@ class RunState(BaseModel):
     #: Validations scene by scene (#160): ``{"<index>": {"image"|"animation"|"montage": Validation}}``. Additive:
     #: a run without it keeps the validations of its stages, nothing is migrated.
     scene_validations: dict[str, dict[str, Validation]] = Field(default_factory=dict)
-    #: The variants of the video as it was assembled (hook type, emotion, music…), recorded without typing (#105).
-    #: Empty for a video assembled before this log existed.
-    variants: dict[str, str] = Field(default_factory=dict)
-    #: The version of the app that assembled the video (#187). Information only, never a comparison group: Louis does
-    #: not freeze the app during a test, so each video says what it was made with. Empty before this field existed.
+    #: The version of the app that assembled the video (#187), for the bug report. Empty before this field existed.
     app_version: str = ""
     #: Fingerprint of the edit choices (music, flashes, sounds, captions, edit settings) the final video was
     #: assembled with (#230): when it differs from the current one, the video is « to reassemble ». Empty before

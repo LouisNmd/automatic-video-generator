@@ -32,7 +32,6 @@ from keyring.errors import KeyringError, PasswordDeleteError, PasswordSetError
 from loguru import logger
 
 from .. import __version__
-from ..stats.service import SECRET_NAMES
 from . import store
 
 #: Keychain "service" under which every key is stored.
@@ -84,15 +83,13 @@ KEYS: tuple[KeySpec, ...] = (
     KeySpec("SAND_API_KEY", "Sand AI", "Clips animés MAGI-2 (autre fournisseur)", "https://platform.sand.ai/"),
 )
 KEY_NAMES = tuple(spec.name for spec in KEYS)
-#: Credentials of the read-only statistics (#103): kept in the same keychain, never in the key list nor in the
-#: worker's environment (the statistics are read by the app itself).
-STATS_NAMES = SECRET_NAMES
-
-
 #: Account of the single entry, and of its spare copy while it is replaced.
 MAIN = "secrets"
 SPARE = "secrets.next"
-_ALL_NAMES = KEY_NAMES + STATS_NAMES
+_ALL_NAMES = KEY_NAMES
+#: Accesses of the statistics, removed from the app (#426): an unused access must not stay in the keychain. Never read
+#: again, only erased, by a launch that follows a successful start (so that the previous version finds them intact).
+RETIRED = ("YOUTUBE_STATS_CLIENT", "YOUTUBE_STATS_TOKEN", "INSTAGRAM_ACCESS_TOKEN")
 
 WAITING = "Cliquez d'abord sur « Continuer » à l'ouverture de l'application : macOS demandera alors votre mot de passe."
 PARTIAL = (
@@ -238,8 +235,11 @@ def _adopt(vault: _Vault, content: dict[str, Any]) -> None:
     rest = dict(content)
     rest.pop("version", None)
     vault.values = {str(k): str(v) for k, v in rest.pop("values").items()}
-    vault.pending = set(rest.pop("pending", []))
+    pending = set(rest.pop("pending", []))
     vault.legacy = list(rest.pop("legacy", []))
+    # A retired entry whose reading was refused once is not waited for any more: it only leaves with the others.
+    vault.legacy += [name for name in RETIRED if name in pending and name not in vault.legacy]
+    vault.pending = pending.difference(RETIRED)
     vault.grouped_by = str(rest.pop("grouped_by", ""))
     vault.extra = rest
 
@@ -287,8 +287,10 @@ def _group(vault: _Vault) -> None:
         pending.discard(name)
         if value:
             found[name] = value
-    vault.values, vault.pending, vault.legacy, vault.grouped_by = found, pending, list(found), __version__
-    if not found:
+    # Seen without reading their secret (so without any question): they leave with the other old entries.
+    retired = [name for name in RETIRED if _exists(vault.backend, name)]
+    vault.values, vault.pending, vault.legacy, vault.grouped_by = found, pending, [*found, *retired], __version__
+    if not found and not retired:
         return  # nothing to group (a new installation): nothing is written
     try:
         _commit(vault, _content(vault))
@@ -331,6 +333,19 @@ def _remove_old_entries(vault: _Vault) -> None:
         logger.warning(f"Trousseau : entrée non mise à jour ({e})")
 
 
+def _erase_retired(vault: _Vault) -> None:
+    """Take the retired accesses out of the single entry, once this version has already started."""
+    if _started_before != __version__ or not set(RETIRED).intersection(vault.values or {}):
+        return
+    content = _content(vault)
+    for name in RETIRED:
+        content["values"].pop(name, None)
+    try:
+        _commit(vault, content)
+    except KeyringError as e:
+        logger.warning(f"Trousseau : entrée non mise à jour, repris au prochain lancement ({e})")
+
+
 def _read(vault: _Vault) -> None:
     spare_text = vault.backend.get_password(SERVICE, SPARE)
     spare = _parse(spare_text)
@@ -356,6 +371,7 @@ def _read(vault: _Vault) -> None:
     if vault.pending:
         _resume(vault)
     _remove_old_entries(vault)
+    _erase_retired(vault)
 
 
 def _load() -> _Vault:

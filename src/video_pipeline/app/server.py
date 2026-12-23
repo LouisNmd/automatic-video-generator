@@ -105,7 +105,6 @@ from . import (
     hook_api,
     models_api,
     self_update,
-    stats_api,
     store,
     titles_api,
     update_api,
@@ -982,7 +981,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError:
             return Settings()
 
-    stats_api.register(app, lambda run: _run(run), output_dir)
     balance_book = balances_api.BalanceBook(_settings, current_workdir)
     balances_api.register(app, balance_book, _settings)
 

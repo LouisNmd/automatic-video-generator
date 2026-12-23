@@ -169,7 +169,6 @@ test("progress follows the published platforms, and a published one folds with i
   expect(within(instagram).queryByRole("button", { name: "Ouvrir la page d'envoi" })).toBeNull();
   expect(within(instagram).queryByPlaceholderText("https://…")).toBeNull();
   expect(within(instagram).getByText("Voir les textes").closest("details")?.hasAttribute("open")).toBe(false);
-  expect(within(instagram).getByRole("link", { name: "Voir les résultats" }).getAttribute("href")).toBe("#/resultats/r");
   unmount();
   const none: Kit = { ...kit, platforms: (kit.platforms ?? []).map((p) => ({ ...p, published: null })) };
   mockFetch([], none);
@@ -181,7 +180,6 @@ test("progress follows the published platforms, and a published one folds with i
   render(<PublishKit run="r" />);
   expect(await screen.findByText("3 sur 3 faites")).toBeTruthy();
   expect(screen.getAllByText("Publiée le 14/12")).toHaveLength(3);
-  expect(screen.getByText("TikTok n'est pas mesuré.")).toBeTruthy();
 });
 
 test("the ticks of the reminders stay for this video in the browser, never in the run", async () => {

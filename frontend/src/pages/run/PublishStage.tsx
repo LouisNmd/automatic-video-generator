@@ -4,9 +4,8 @@ import { TitlesPanel } from "../../components/TitlesPanel";
 import type { RunCtx } from "./useRun";
 
 /**
- * « Publication » (stage `publish`): the video, the cover and one column per platform (#232). No results here: they
- * live in the « Résultats » page (#231), with a link from each published platform. Does not validate: it follows
- * `state.published`.
+ * « Publication » (stage `publish`): the video, the cover and one column per platform (#232). Does not
+ * validate: it follows `state.published`.
  */
 export function PublishStage({ r }: { r: RunCtx }) {
   const { detail } = r;

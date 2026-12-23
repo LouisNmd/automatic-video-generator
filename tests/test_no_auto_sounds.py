@@ -8,7 +8,6 @@ from pathlib import Path
 from video_pipeline.assembler import Assembler
 from video_pipeline.config import Settings
 from video_pipeline.effects import AssemblyOptions, build_effects
-from video_pipeline.stats import variants
 from video_pipeline.validation import edit_fingerprint
 
 from .test_edit_effects import DURATIONS, _scenes, _settings, _timeline
@@ -65,9 +64,3 @@ def test_a_key_word_gets_no_push_and_the_command_has_no_sound_input() -> None:
     assert cmd.count("-i") == len(DURATIONS) + 1, "the voice and the images, nothing else"
     assert "adelay" not in graph and "[aout]" in graph
     assert "(on-" not in graph, "the camera does not push on the key word"
-
-
-def test_an_old_manifest_with_the_removed_variant_is_still_compared() -> None:
-    runs = [({"transitions": "beats", "music": "no"}, variants.RunStats())]
-    comparisons, _unlogged = variants.compare(runs)
-    assert "transitions" not in {comparison.key for comparison in comparisons}

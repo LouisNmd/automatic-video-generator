@@ -43,11 +43,7 @@ export type MonthlyCosts = Schemas["MonthlyCosts"];
 export type MusicLibrary = Schemas["MusicLibrary"];
 export type GeneratedMusic = Schemas["GeneratedMusicView"];
 export type FoldersState = Schemas["FoldersView"];
-export type RunResults = Schemas["RunResults"];
-export type PlatformResult = Schemas["PlatformResult"];
-export type ResultsList = Schemas["ResultsList"];
 export type BalancesView = Schemas["BalancesView"];
-export type StatsConnections = Schemas["StatsConnections"];
 
 /** Error raised for a non-2xx answer, with the server's French message. */
 export class ApiError extends Error {

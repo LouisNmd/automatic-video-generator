@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Onglet « Résultats » retiré** : l'app ne lit plus les statistiques YouTube et Instagram ; regardez vos chiffres dans YouTube Studio et Instagram. « C'est publié », le lien collé et « Voir la vidéo publiée » ne changent pas, et aucune vidéo n'est à refaire. Les trois accès statistiques sont effacés du trousseau au lancement qui suit un premier démarrage réussi de cette version ; vos clés API restent. Si vous aviez connecté un compte, l'app ne supprime rien chez Google ni chez Meta : vous pouvez retirer l'accès depuis votre compte Google et supprimer le projet Google Cloud et l'app Meta (#426).
 - **Miniatures** : à « Publication », la couverture devient une miniature avec un titre court en gras et le personnage détouré en blanc, en trois styles (scène entière, gros plan titre en haut ou en bas), avec la vue « grille » du profil. Gratuit et fait sur votre Mac ; il faut les outils de parallaxe pour le contour (#424).
 - **Propositions de titres** : à « Publication », un clic (payant, moins de 0,10 $, confirmé) propose jusqu'à 3 paires « titre YouTube + texte de miniature », jugées par un lecteur qui ne connaît pas l'histoire puis par l'auteur ; le titre et le texte se choisissent ensemble ou séparément et restent modifiables. Le titre écrit avec le script est désormais court, sans emoji et sans donner la chute (#425).
 

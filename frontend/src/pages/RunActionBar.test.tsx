@@ -698,7 +698,7 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
     show("assemble");
     await screen.findByRole("heading", { name: "Réglages du montage" });
     expect(screen.getByRole("heading", { name: "Vidéo assemblée" })).toBeTruthy();
-    for (const name of [/Liste de validation/, /Résultats/, /Publier/, /Copier/, /Couverture/, /Animation des/]) {
+    for (const name of [/Liste de validation/, /Publier/, /Copier/, /Couverture/, /Animation des/]) {
       expect(screen.queryByText(name)).toBeNull();
     }
     expect(screen.queryByRole("heading", { name: "Publier à la main" })).toBeNull();

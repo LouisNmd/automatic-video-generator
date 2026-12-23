@@ -5,7 +5,6 @@ import { InstallSection } from "./InstallSection";
 import { KeysSection } from "./KeysSection";
 import { ModelsSection } from "../components/ParallaxModels";
 import { SettingsFormSection } from "./SettingsFormSection";
-import { StatsSection } from "./StatsSection";
 import { UpdateSection } from "./UpdateSection";
 import { WorkdirPicker } from "./WorkdirPicker";
 import { Button } from "../ui/Button";
@@ -30,7 +29,6 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
         <Button onClick={() => api("/api/app/open", json("POST", {}))}>Ouvrir dans le Finder</Button>
       </Panel>
       <KeysSection onChange={bump} />
-      <StatsSection />
       <InstallSection refresh={refresh} />
       <SettingsFormSection />
       <ModelsSection />

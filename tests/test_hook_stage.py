@@ -257,17 +257,6 @@ def test_the_stage_is_passed_when_the_engine_is_switched_off(run: Path) -> None:
     assert {s.stage: s.status for s in stage_states(run, settings)}["hook"] == "skipped"
 
 
-def test_variants_record_the_family_and_whether_it_is_the_old_hook(run: Path) -> None:
-    from video_pipeline.stats.variants import variants_of
-
-    hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
-    found = variants_of(run, Settings())
-    assert found["hook_family"] == "mysterious_object" and found["hook_origin"] == "new"
-    hook_choice.choose(run, Settings(), "current")
-    found = variants_of(run, Settings())
-    assert found["hook_origin"] == "old"
-
-
 # ----------------------------------------------------------------------------- API
 
 
