@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Sous-titres sur 2 lignes** : la seconde ligne apparaît enfin, quel que soit le nombre de mots par ligne, et une virgule ne termine plus que la ligne (#408). Une vidéo déjà assemblée avec 2 lignes ne propose pas d'elle-même d'être refaite : utilisez « Réassembler ».
+
 ## 1.4.0 — décembre 2026
 
 - **Bougies** : les flammes dessinées s'étirent et se penchent, leur halo vacille, sans rien cocher et dans tous les plans (effet « Bougies », #404). Le sol vu entre des jambes ou des meubles n'est plus pris pour une fenêtre allumée.

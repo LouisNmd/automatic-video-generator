@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from video_pipeline.captions import build_ass, format_time, group_words
+import pytest
+
+from video_pipeline.captions import build_ass, format_time, group_lines, group_words
 from video_pipeline.config import CaptionsConfig
 from video_pipeline.timeline import WordTiming, estimate_words, words_from_characters
 
@@ -48,8 +50,6 @@ def test_estimate_words_covers_the_scene() -> None:
 
 import subprocess  # noqa: E402
 from pathlib import Path  # noqa: E402
-
-import pytest  # noqa: E402
 
 from video_pipeline.captions import CaptionsGenerator, _check_event, _word  # noqa: E402
 from video_pipeline.config import Settings  # noqa: E402
@@ -261,3 +261,92 @@ def test_captions_file_is_unchanged_by_the_reading_check() -> None:
     config = CaptionsConfig(words_per_group=2, max_chars_per_group=16)
     words = _words("Le", "roi", "fou")
     assert build_ass(words, config, (1080, 1920)) == build_ass(words, CaptionsConfig(max_cps=1), (1080, 1920))
+
+
+SENTENCES = (
+    "En 1666, la peste ferme l'université de Cambridge. Isaac Newton se réfugie dans sa maison natale. "
+    "Il perce un trou dans ses volets. Un mince rayon traverse alors la pièce ; il y place un prisme : "
+    "la lumière blanche se décompose en couleurs ! Personne ne le croit… Et pourtant, qui avait raison ?"
+)
+
+
+def _lines(max_words: int, max_chars: int, lines: int = 2) -> list[list[str]]:
+    groups = group_lines(_words(*SENTENCES.split()), max_words, max_chars, lines)
+    return [[" ".join(w.text for w in line) for line in group] for group in groups]
+
+
+def test_two_lines_are_filled_with_many_words_per_group() -> None:
+    groups = _lines(8, 16)  # Louis's settings: the characters close a line long before the words (#408)
+    assert groups[0] == ["En 1666,", "la peste ferme"]
+    assert sum(len(g) == 2 for g in groups) > len(groups) / 2
+    assert ["Il perce un trou", "dans ses volets."] in groups
+
+
+@pytest.mark.parametrize("max_words", range(1, 11))
+@pytest.mark.parametrize("max_chars", [10, 16, 22, 30])
+def test_every_word_is_shown_once_within_the_limits_of_its_line(max_words: int, max_chars: int) -> None:
+    groups = _lines(max_words, max_chars)
+    assert [w for g in groups for line in g for w in line.split()] == SENTENCES.split()
+    for group in groups:
+        assert 1 <= len(group) <= 2
+        for line in group:
+            assert len(line.split()) <= max_words and (len(line) <= max_chars or len(line.split()) == 1)
+        assert not any(w.endswith((".", "!", "?", "…")) for w in " ".join(group).split()[:-1])
+    assert any(len(g) == 2 for g in groups)
+
+
+def test_one_line_is_cut_as_before() -> None:
+    assert [g[0] for g in _lines(2, 16, lines=1)][:3] == ["En 1666,", "la peste", "ferme"]
+
+
+def test_the_next_scene_never_opens_a_second_line() -> None:
+    words = _words("un", "deux", "trois", "quatre")
+    starts = frozenset({id(words[2])})
+    assert [len(g) for g in group_lines(words, 2, 30, 2, starts)] == [1, 1]
+    assert [len(g) for g in group_lines(words, 4, 30, 2, starts)] == [1], "it may still finish the line"
+    assert [len(g) for g in group_lines(words, 2, 30, 2)] == [2]
+
+
+def test_a_key_word_on_the_second_line_is_placed_there() -> None:
+    config = CaptionsConfig(lines=2, words_per_group=8, max_chars_per_group=16)
+    ass = build_ass(_words("En", "1666,", "la", "peste", "ferme"), config, (1080, 1920), {3})
+    first, second = ass.splitlines()[-2:]
+    assert "1666" in first and "peste" not in first and "peste" in second
+    assert int(first.split("pos(540,")[1].split(")")[0]) < int(second.split("pos(540,")[1].split(")")[0])
+
+
+@requires_ffmpeg
+def test_two_lines_of_text_are_drawn_with_eight_words_per_group(tmp_path: Path) -> None:
+    config = CaptionsConfig(lines=2, words_per_group=8, max_chars_per_group=16, margin_v=200, font_size=80)
+    ass = tmp_path / "c.ass"
+    ass.write_text(build_ass(_words("En", "1666,", "la", "peste", "ferme"), config, (1080, 1920)), "utf-8")
+    image = make_color_image(tmp_path / "bg.png", "black", "1080x1920")
+    raw = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-loop",
+            "1",
+            "-t",
+            "1",
+            "-i",
+            str(image),
+            "-vf",
+            f"ass=filename={ass}:fontsdir=assets/fonts",
+            "-ss",
+            "0.1",
+            "-frames:v",
+            "1",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "gray",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    lit = [any(v > 100 for v in raw[y * 1080 : (y + 1) * 1080]) for y in range(1920)]
+    blocks = sum(1 for y in range(1, 1920) if lit[y] and not lit[y - 1])
+    assert blocks == 2
