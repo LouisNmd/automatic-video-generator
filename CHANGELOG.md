@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.5.0 — décembre 2026
 
 - **Caméra sur les scènes 2D** : avancer, reculer, gauche, droite, à tour de rôle, par-dessus les effets ; le menu « Caméra » revient, avec « Aucun » pour la couper. Vos vidéos 2D déjà assemblées passent « à réassembler » (gratuit, rien ne se relance seul) (#409).
 - **Nouvelle apparence (3/3)** : la liste des vidéos, la nouvelle vidéo, les coûts, les résultats, les voix et les réglages suivent la même charte ; le graphique des coûts est lisible en mode sombre (#413).
