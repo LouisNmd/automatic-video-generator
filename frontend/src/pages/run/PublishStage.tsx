@@ -14,7 +14,13 @@ export function PublishStage({ r }: { r: RunCtx }) {
   const texts = JSON.stringify([detail.title, detail.description, detail.hashtags]);
   return (
     <section className="card">
-      <PublishKit run={detail.id} onChange={r.load} revision={texts}>
+      <PublishKit
+        run={detail.id}
+        onChange={r.load}
+        onJob={(job) => r.followJob(job)}
+        busy={r.busy}
+        revision={`${texts}|${r.busy}`}
+      >
         <TitlesPanel
           run={detail.id}
           revision={`${texts}|${r.busy}`}

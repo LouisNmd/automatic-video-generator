@@ -20,7 +20,9 @@ STORY = [
 def _script() -> Script:
     raw = json.loads((ROOT / "examples/script_example.json").read_text(encoding="utf-8"))
     base = raw["scenes"][0]
-    raw["scenes"] = [{**base, "text": t, "beat": b, "claims": []} for t, b in zip(STORY, ("hook", "turn", "payoff"))]
+    raw["scenes"] = [
+        {**base, "text": t, "beat": b, "claims": []} for t, b in zip(STORY, ("hook", "turn", "payoff"), strict=True)
+    ]
     return Script.model_validate(raw)
 
 

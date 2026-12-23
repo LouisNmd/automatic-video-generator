@@ -13,8 +13,9 @@ from fastapi.testclient import TestClient
 
 from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
+from video_pipeline.motion2d.thumbnail import create
 from video_pipeline.publishing import PostContent
-from video_pipeline.publishing.cover import COVER, COVER_CHOICE, default_cover, export_cover
+from video_pipeline.publishing.cover import COVER, COVER_CHOICE, Choices, default_cover
 from video_pipeline.publishing.kit import (
     INSTAGRAM_CAPTION_LIMIT,
     TIKTOK_CAPTION_LIMIT,
@@ -249,13 +250,15 @@ def test_cover_export_is_1080x1920(app: App) -> None:  # noqa: F811
         ],
         check=True,
     )
-    kit = http.put(f"/api/runs/{run.name}/cover", json={"scene": 0}).json()
-    assert kit["cover"]["scene"] == 0 and kit["cover"]["exported"]["path"] == COVER
+    script = json.loads((run / "script.json").read_text(encoding="utf-8"))
+    create(run, script, Choices(scene=0))
     assert image_size(run / COVER) == (1080, 1920)
-    assert json.loads((run / COVER_CHOICE).read_text()) == {"scene": 0}
+    # The background is there: the route lays the title at once, without a task.
+    result = http.put(f"/api/runs/{run.name}/cover", json={"scene": 0, "text": "Un mot"}).json()
+    assert result["job"] is None and result["kit"]["cover"]["up_to_date"]
+    assert result["kit"]["cover"]["exported"]["path"] == COVER
+    assert json.loads((run / COVER_CHOICE).read_text())["text"] == "Un mot"
     assert http.put(f"/api/runs/{run.name}/cover", json={"scene": 5}).status_code == 422
-    with pytest.raises(ValueError):
-        export_cover(run, 5)
 
 
 def test_script_and_themes_do_not_target_young_children() -> None:

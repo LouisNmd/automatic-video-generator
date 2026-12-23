@@ -652,6 +652,32 @@ class Pipeline:
             events.step("proofread", "done", detail=f"{found} proposition(s)" if found else "aucune faute trouvée")
             return record.model_dump()
 
+    def thumbnail(
+        self, run_dir: Path, scene: int | None = None, style: str | None = None, title: str | None = None
+    ) -> dict[str, Any]:
+        """Make ``cover.png`` (#424). Free and local; ``None`` keeps the saved choice, ``auto`` the automatic style."""
+        from .motion2d.thumbnail import create
+        from .publishing import cover
+
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "thumbnail"):
+            events.step("thumbnail", "started")
+            try:
+                script = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
+                saved = cover.read_choices(run_dir).model_dump()
+                changes = {"scene": scene, "style": None if style == "auto" else style, "text": title}
+                saved.update({k: v for k, v in changes.items() if v is not None})
+                if style == "auto":
+                    saved["style"] = None
+                choices = cover.Choices.model_validate(saved)
+                cover.save_choices(run_dir, choices)
+                target = create(run_dir, script, choices)
+            except (OSError, ValueError) as e:
+                events.step("thumbnail", "failed", error=str(e))
+                raise
+            events.step("thumbnail", "done", detail=target.name)
+            return {"ok": True, "file": target.name}
+
     def titles(self, run_dir: Path) -> dict[str, Any]:
         """Propose titles and thumbnail texts (#425): writes ``titles.json``, the script is never touched."""
         from .title_engine import TitleError, run_titles

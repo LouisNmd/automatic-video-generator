@@ -99,7 +99,15 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
 }
 
 /** Where a 2D scene wants depth and the models are missing: the window once by session, then a button. */
-export function ModelsOffer({ offer, onReady }: { offer: boolean; onReady: () => void }) {
+export function ModelsOffer({
+  offer,
+  onReady,
+  text = "Sans les outils de parallaxe, la caméra des scènes 2D reste à plat.",
+}: {
+  offer: boolean;
+  onReady: () => void;
+  text?: string;
+}) {
   const [open, setOpen] = useState(() => offer && !postponed());
   const close = () => {
     postpone();
@@ -108,7 +116,7 @@ export function ModelsOffer({ offer, onReady }: { offer: boolean; onReady: () =>
   return (
     <>
       <p className="small muted">
-        Sans les outils de parallaxe, la caméra des scènes 2D reste à plat.{" "}
+        {text}{" "}
         <Button onClick={() => setOpen(true)}>Télécharger les outils de parallaxe</Button>
       </p>
       {open ? <ModelsDialog onClose={close} onReady={onReady} /> : null}

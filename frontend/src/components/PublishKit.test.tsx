@@ -38,6 +38,17 @@ const kit: Kit = {
       { scene: 1, text: "b", image: { path: "visuals/scene_01.png", version: "1" } },
     ],
     exported: null,
+    up_to_date: false,
+    style: null,
+    used_style: null,
+    text: null,
+    proposed_text: "Un rayon de lumière",
+    strong_line: null,
+    lines: ["UN RAYON", "DE LUMIÈRE"],
+    outline: true,
+    note: "",
+    warning: "",
+    models_ready: true,
   },
 };
 
@@ -108,16 +119,21 @@ test("a refused link shows the French message", async () => {
   expect(alert.closest(".platform-kit")).toBe(tiktok);
 });
 
-test("the cover can be picked among the key frames", async () => {
+test("the thumbnail is made from the choices, on one button", async () => {
   const calls: { url: string; init?: RequestInit }[] = [];
-  mockFetch(calls);
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return new Response(JSON.stringify(init?.method === "PUT" ? { kit, job: null } : kit));
+  }) as typeof fetch;
   render(<PublishKit run="r" />);
-  await screen.findByText("Couverture");
-  const pressed = screen.getAllByRole("button", { pressed: true });
-  expect(pressed).toHaveLength(1);
+  await screen.findByRole("heading", { name: "Miniature" });
   await userEvent.click(screen.getByRole("img", { name: "Scène 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Gros plan, titre en bas" }));
+  await userEvent.click(screen.getByRole("button", { name: "UN RAYON" }));
+  expect(calls.filter((c) => c.url === "/api/runs/r/cover")).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Créer la miniature" }));
   const put = calls.find((c) => c.url === "/api/runs/r/cover");
-  expect(JSON.parse(String(put?.init?.body))).toEqual({ scene: 0 });
+  expect(JSON.parse(String(put?.init?.body))).toEqual({ scene: 0, style: "C", text: null, strong_line: 0, outline: true });
 });
 
 test("a run not assembled shows why, with no card", async () => {
@@ -214,11 +230,11 @@ test("a copy that fails says so and the text stays selectable", async () => {
   expect(within(tiktok).getByText("Texte tiktok").tagName).toBe("PRE");
 });
 
-test("the video and the cover can be shown in the Finder from the top", async () => {
+test("the video and the thumbnail can be shown in the Finder from the top", async () => {
   const calls: { url: string; init?: RequestInit }[] = [];
   mockFetch(calls, { ...kit, cover: { ...kit.cover!, exported: { path: "cover.png", version: "1" } } });
   render(<PublishKit run="r" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Afficher la couverture dans le Finder" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Afficher la miniature dans le Finder" }));
   await waitFor(() => expect(calls.some((c) => c.url === "/api/runs/r/reveal")).toBe(true));
   expect(JSON.parse(String(calls.find((c) => c.url === "/api/runs/r/reveal")?.init?.body))).toEqual({ file: "cover" });
 });

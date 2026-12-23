@@ -50,6 +50,16 @@ INSTAGRAM_CAPTION_LIMIT = 2200
 INSTAGRAM_HASHTAG_LIMIT = 30
 
 
+#: How to give ``cover.png`` to each platform. YouTube Help read on 23 December 2026; the two others not verified.
+COVER_REMINDERS = {
+    "youtube": "Miniature : dans YouTube Studio, ouvrir le Short, « Miniature », importer cover.png "
+    "(compte vérifié par téléphone). Image 9:16.",
+    "tiktok": "Couverture : sur le site TikTok, modifier la couverture et importer cover.png. "
+    "Le profil la recadre en 3:4.",
+    "instagram": "Couverture : à l'envoi, modifier la couverture et choisir cover.png. La grille la recadre.",
+}
+
+
 @dataclass
 class KitText:
     """One field to paste: its label, its text and its length against the limit of the platform."""
@@ -120,7 +130,8 @@ def build_kit(content: PostContent, platform: str) -> PlatformKit:
     kit = PlatformKit(platform, PLATFORM_LABELS[platform], UPLOAD_URLS[platform], UPLOAD_HINTS[platform])
     common = [
         _ai_reminder(platform),
-        Reminder("format", "Format vertical 9:16, miniature choisie, visibilité « Public »."),
+        Reminder("format", "Format vertical 9:16, visibilité « Public »."),
+        Reminder("cover", COVER_REMINDERS[platform]),
     ]
     if platform == "youtube":
         title = content.title.strip()

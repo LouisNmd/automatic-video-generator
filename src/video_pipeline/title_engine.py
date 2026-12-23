@@ -21,7 +21,7 @@ import re
 import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypeVar
 
 from loguru import logger
 from pydantic import BaseModel, Field
@@ -60,13 +60,19 @@ ANGLE_LABELS: dict[str, str] = {
 MAX_QUESTIONS = 2
 
 _STOPWORDS = frozenset(
-    "a au aux avec ce ces cet cette comme d dans de des du elle elles en est et eu il ils je l la le les leur lui ma "
-    "mais me mes mon n ne nous on ont ou par pas plus pour qu que qui s sa sans se ses si son sont sous sur ta te "
-    "tes ton tu un une vos votre vous y ça ca cela ceci dont fait été ete être etre avait avaient ete".split()
+    re.findall(
+        r"\w+",
+        "a au aux avec ce ces cet cette comme d dans de des du elle elles en est et eu il ils je l la le les leur lui "
+        "ma mais me mes mon n ne nous on ont ou par pas plus pour qu que qui s sa sans se ses si son sont sous sur ta "
+        "te tes ton tu un une vos votre vous y ça ca cela ceci dont fait été ete être etre avait avaient",
+    )
 )
 #: Words of empty announces, besides those of the hook engine.
 _EMPTY = re.compile(r"incroyable|choquant|vous n['’]allez pas|la suite|partie \d|vous ne devinerez", re.IGNORECASE)
 _THOUSANDS = re.compile(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))")
+
+
+_Answer = TypeVar("_Answer", bound=BaseModel)
 
 
 class TitleError(RuntimeError):
@@ -346,13 +352,15 @@ def pick(kept: list[tuple[Candidate, Verdict]]) -> list[Candidate]:
 def search(script: Script, report: FactCheckReport | None, settings: Settings, llm: LLMClient) -> Search:
     model = settings.titles.model
 
-    def ask[T: BaseModel](system: str, user: str, schema: type[T], what: str) -> T:
+    def ask(system: str, user: str, schema: type[_Answer], what: str) -> _Answer:
         try:
             return llm.parse(system, user, schema, model=model, max_tokens=MAX_ANSWER_TOKENS)
         except Exception as e:
             raise TitleError(f"{what} : {e}. Aucun titre n'est proposé sans avoir été jugé.") from e
 
-    batch = ask(WRITE_SYSTEM, write_prompt(script, report, settings), CandidateBatch, "Les titres n'ont pas pu être écrits")
+    batch = ask(
+        WRITE_SYSTEM, write_prompt(script, report, settings), CandidateBatch, "Les titres n'ont pas pu être écrits"
+    )
     found = Search(at=datetime.now(UTC).isoformat(timespec="seconds"), text_hash=text_hash(script))
 
     def refuse(candidate: Candidate, stage: Literal["filters", "reader", "author"], reason: str) -> None:
@@ -382,7 +390,9 @@ def search(script: Script, report: FactCheckReport | None, settings: Settings, l
     if not understood:
         return found
 
-    user = f"{write_prompt(script, report, settings).rsplit(chr(10) * 2, 1)[0]}\n\nPaires :\n{reader_prompt(understood)}"
+    user = (
+        f"{write_prompt(script, report, settings).rsplit(chr(10) * 2, 1)[0]}\n\nPaires :\n{reader_prompt(understood)}"
+    )
     judged = ask(AUTHOR_SYSTEM, user, VerdictBatch, "L'auteur n'a pas pu juger")
     verdicts = {v.id: v for v in judged.verdicts}
     kept: list[tuple[Candidate, Verdict]] = []

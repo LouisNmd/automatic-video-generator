@@ -220,9 +220,17 @@ def build_parser() -> argparse.ArgumentParser:
     hk.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     hk.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
 
-    tt = sub.add_parser("titles", help="Proposer des titres et textes de miniature (ne modifie pas le script ; ~0,08 $)")
+    tt = sub.add_parser(
+        "titles", help="Proposer des titres et textes de miniature (ne modifie pas le script ; ~0,08 $)"
+    )
     tt.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     tt.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
+
+    th = sub.add_parser("thumbnail", help="Faire la miniature (cover.png), gratuitement")
+    th.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    th.add_argument("--scene", type=int, help="Scène à partir de 0 (défaut : un gros plan, sinon la première)")
+    th.add_argument("--style", choices=["A", "B", "C", "auto"], help="A scène entière, B titre en haut, C en bas")
+    th.add_argument("--title", help="Texte de la miniature (défaut : celui choisi avec les titres)")
 
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
@@ -305,6 +313,8 @@ def main(argv: list[str] | None = None) -> None:
             )
         elif args.command == "hook":
             _print_hook(result)
+        elif args.command == "thumbnail":
+            print(f"Miniature écrite : {args.run_dir / result['file']}")
         elif args.command == "titles" and not args.plan:
             for pair in result["finalists"]:
                 print(f"- {pair['title']}  |  miniature : {pair['thumbnail']}")
@@ -411,6 +421,8 @@ def run_command(
         if args.plan:
             return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
         return pipeline.hook(args.run_dir)
+    if args.command == "thumbnail":
+        return pipeline.thumbnail(args.run_dir, args.scene, args.style, args.title)
     if args.command == "titles":
         estimate = costs.estimate_titles(settings)
         logger.info(f"Titres : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")

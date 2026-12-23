@@ -1,4 +1,4 @@
-"""The « Titre » block of « Publication » (#425): the pairs, the choice, the paid search (409 + plan until confirmed)."""
+"""The « Titre » block of « Publication » (#425): pairs, choice, paid search (409 + plan until confirmed)."""
 
 from __future__ import annotations
 

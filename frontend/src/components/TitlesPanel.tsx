@@ -121,7 +121,7 @@ export function TitlesPanel({
       {view.searched && finalists.length < 3 ? (
         <p className="small muted">
           {finalists.length
-            ? `Seulement ${finalists.length} proposition(s) ont passé les deux juges.`
+            ? `Propositions qui ont passé les deux juges : ${finalists.length} seulement.`
             : "Aucune proposition n'a passé les deux juges."}
         </p>
       ) : null}
