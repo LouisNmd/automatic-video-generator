@@ -321,6 +321,21 @@ def test_the_assembly_route_validates_and_reports_the_camera_choice(
     assert reset["camera_moves"] is None
 
 
+def test_the_depth_of_a_2d_scene_is_saved_checked_and_kept(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    http, _ctx, workdir = app
+    run = full_run(workdir / "output")
+    url = f"/api/runs/{run.name}/assembly"
+    assert http.put(url, json={"depth_choices": {"9": "soft"}}).status_code == 422
+    assert http.put(url, json={"depth_choices": {"1": "huge"}}).status_code == 422
+    body = http.put(url, json={"depth_choices": {"1": "strong"}}).json()
+    assert body["depth_choices"] == {"1": "strong"}
+    assert body["depth_default"] == "soft" and body["depth_available"] is False
+    assert http.put(url, json={"flash_scenes": []}).json()["depth_choices"] == {"1": "strong"}
+    assert http.put(url, json={"depth_choices": None}).json()["depth_choices"] is None
+
+
 def test_a_camera_move_on_an_animated_scene_is_reported_not_ignored_silently(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:

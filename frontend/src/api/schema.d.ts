@@ -414,6 +414,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Models */
+        get: operations["get_models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_models_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_models_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/music": {
         parameters: {
             query?: never;
@@ -2477,6 +2528,10 @@ export interface components {
             camera_moves?: {
                 [key: string]: string;
             } | null;
+            /** Depth Choices */
+            depth_choices?: {
+                [key: string]: string;
+            } | null;
             /**
              * Flash Scenes
              * @default []
@@ -2501,6 +2556,20 @@ export interface components {
             camera_moves?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Depth Available
+             * @default false
+             */
+            depth_available: boolean;
+            /** Depth Choices */
+            depth_choices?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Depth Default
+             * @default soft
+             */
+            depth_default: string;
             /**
              * Flash Scenes
              * @default []
@@ -4024,6 +4093,35 @@ export interface components {
             name: string;
             /** Platform */
             platform: string;
+        };
+        /** ModelsProgress */
+        ModelsProgress: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Phase
+             * @default idle
+             * @enum {string}
+             */
+            phase: "idle" | "downloading" | "checking" | "done" | "error";
+            /**
+             * Received
+             * @default 0
+             */
+            received: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** ModelsView */
+        ModelsView: {
+            /** Missing */
+            missing: number;
+            progress: components["schemas"]["ModelsProgress"];
+            /** Ready */
+            ready: boolean;
         };
         /** MonthService */
         MonthService: {
@@ -6813,6 +6911,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_models_api_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
+                };
+            };
+        };
+    };
+    cancel_api_models_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
+                };
+            };
+        };
+    };
+    download_api_models_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
                 };
             };
         };

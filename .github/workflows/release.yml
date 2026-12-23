@@ -247,6 +247,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[app]" "pyinstaller>=6.22,<7"
 
+      # The two models of the parallax (#422) are not in the app: fetched here only so that the smoke test can
+      # check that the packaged app loads them. Cached like ffmpeg, their SHA-256 checked at every run.
+      - name: Cache des modèles de parallaxe
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/parallaxe/modeles
+          key: parallaxe-2d8c6cb8-f15622d8
+
+      - name: Modèles de parallaxe pour le test de fumée (empreintes vérifiées)
+        env:
+          VIDEO_GEN_APP_SUPPORT: ${{ runner.temp }}/parallaxe
+        run: python scripts/fetch_models.py
+
       - name: Build the app
         run: |
           pyinstaller packaging/video_generator.spec --noconfirm --distpath dist --workpath build/pyinstaller
@@ -255,6 +268,8 @@ jobs:
 
       - name: Smoke test
         if: env.SKIP_SMOKE != 'true'
+        env:
+          SMOKE_MODELS: ${{ runner.temp }}/parallaxe/modeles
         run: python packaging/smoke_test.py "dist/Video Generator.app"
 
       - name: Tests de l'app sautés

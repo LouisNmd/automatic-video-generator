@@ -18,6 +18,15 @@ listées sur la page d'evermeet.cx). Licence : https://www.gnu.org/licenses/gpl-
   images passent par le FFmpeg de l'application (voir plus haut).
 - La roue macOS d'OpenCV 5.1 exige **macOS 15** : c'est ce qui fixe le plancher de l'application.
 
+## Modèles de la parallaxe (téléchargés, non livrés avec l'application)
+
+- **MiDaS v2.1 small** (profondeur), Intel ISL, licence MIT. Source : https://github.com/isl-org/MiDaS/releases/tag/v2_1
+- **IS-Net anime** (`isnetis.onnx`, silhouette des personnages), SkyTNT/anime-segmentation. La fiche du modèle
+  (https://huggingface.co/skytnt/anime-seg) déclare la licence Apache 2.0. Fichier pris dans les releases de
+  https://github.com/danielgatis/rembg.
+
+Ils tournent sur le Mac, avec OpenCV ; rien n'est envoyé.
+
 ## Python et paquets
 
 L'application contient l'interpréteur Python (licence PSF) et les paquets listés dans `pyproject.toml`

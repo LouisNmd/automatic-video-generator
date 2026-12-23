@@ -16,9 +16,12 @@ from typing import Any
 import cv2
 import numpy as np
 
+from ..camera import plan_camera_2d
 from ..config import Settings
 from .layer import Canvas
 from .lit import breathing
+from .model import models_available
+from .parallax import measure, prepare
 from .table import CANVAS
 from .writer import FrameWriter
 
@@ -64,7 +67,13 @@ def render_check(settings: Settings, target: Path | None = None) -> dict[str, An
                     np.asarray(cv2.resize(light(picture, i / fps), (width, height), interpolation=cv2.INTER_AREA))
                 )
         size = out.stat().st_size
+        # The packaged app must be able to load both models and measure a drawing (#422).
+        depth = False
+        if models_available():
+            camera = plan_camera_2d(settings, frames, "in")
+            depth = prepare(measure(picture, Path(tmp) / "depth"), "soft", camera).frames > 0
     return {
+        "depth": depth,
         "numpy": np.__version__,
         "opencv": cv2.__version__,
         "frames": frames,
@@ -90,4 +99,6 @@ def report_lines(settings: Settings) -> list[str]:
         f"Moteur 2D     : NumPy {result['numpy']}, OpenCV {result['opencv']}",
         f"  rendu de {result['frames']} images en {result['size']} : {result['seconds']} s, "
         f"mémoire maximale {result['peak_memory_mb']} Mo",
+        "  profondeur (parallaxe) : "
+        + ("modèles chargés" if result["depth"] else "modèles absents, caméra à plat (scripts/fetch_models.py)"),
     ]

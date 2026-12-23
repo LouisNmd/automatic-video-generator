@@ -441,6 +441,8 @@ class AssemblerConfig(BaseModel):
     ken_burns_zoom: float = 0.18
     #: Zoom of the camera on a 2D scene (#409), softer than on a still image: 0.10 = 10 %, pans included.
     motion2d_zoom: float = Field(default=0.10, ge=0.0, le=0.4)
+    #: Depth of the 2D scenes (#422): the finished picture moves more where it is near. « flat » = the camera of #409.
+    motion2d_depth: Literal["soft", "strong", "flat"] = "soft"
     #: The zoom never changes by more than this between two frames of a scene (0.006 = 0.6 %): no jerk.
     max_zoom_step: float = 0.006
     #: Sequence of camera moves of the still images, repeated (deterministic: the same run gives the same edit).

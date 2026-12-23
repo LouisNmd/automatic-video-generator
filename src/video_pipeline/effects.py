@@ -39,6 +39,8 @@ class AssemblyOptions(BaseModel):
     #: that is absent = the automatic alternation of ``assembler.ken_burns_moves`` (#161). Hidden from the edit
     #: fingerprint while empty.
     camera_moves: dict[int, str] | None = None
+    #: Depth of a 2D scene (index → ``soft``, ``strong`` or ``flat``); absent = ``assembler.motion2d_depth`` (#422).
+    depth_choices: dict[int, str] | None = None
     #: Scenes (0-based) that slide in over the last frame of the one before (#306); None = no transition. Hidden
     #: from the edit fingerprint while empty.
     transition_scenes: list[int] | None = None
@@ -114,6 +116,8 @@ class SceneEffects:
 class Effects:
     scenes: list[SceneEffects] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    #: The depth chosen by scene (#422). Apart from ``SceneEffects``, whose content is in the preview fingerprints.
+    depth: dict[int, str] = field(default_factory=dict)
 
 
 def scene_starts(durations: list[float]) -> list[float]:
@@ -185,6 +189,7 @@ def build_effects(
     count = len(starts)
     effects = Effects(scenes=[SceneEffects() for _ in range(count)])
     effects.warnings = key_words(scenes, timeline)[1]
+    effects.depth = dict(options.depth_choices or {})
     for index, move in (options.camera_moves or {}).items():
         if 0 <= index < count:
             effects.scenes[index].camera_move = move

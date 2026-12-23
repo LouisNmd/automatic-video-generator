@@ -257,6 +257,20 @@
             ],
             "title": "Camera Moves"
           },
+          "depth_choices": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Choices"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -318,6 +332,30 @@
               }
             ],
             "title": "Camera Moves"
+          },
+          "depth_available": {
+            "default": false,
+            "title": "Depth Available",
+            "type": "boolean"
+          },
+          "depth_choices": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Choices"
+          },
+          "depth_default": {
+            "default": "soft",
+            "title": "Depth Default",
+            "type": "string"
           },
           "flash_scenes": {
             "default": [],
@@ -3736,6 +3774,67 @@
           "label"
         ],
         "title": "MetricName",
+        "type": "object"
+      },
+      "ModelsProgress": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "phase": {
+            "default": "idle",
+            "enum": [
+              "idle",
+              "downloading",
+              "checking",
+              "done",
+              "error"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "received": {
+            "default": 0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "ModelsProgress",
+        "type": "object"
+      },
+      "ModelsView": {
+        "properties": {
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ModelsProgress"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "missing",
+          "progress"
+        ],
+        "title": "ModelsView",
         "type": "object"
       },
       "MonthService": {
@@ -9533,6 +9632,60 @@
           }
         },
         "summary": "Set Key"
+      }
+    },
+    "/api/models": {
+      "get": {
+        "operationId": "get_models_api_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Models"
+      }
+    },
+    "/api/models/cancel": {
+      "post": {
+        "operationId": "cancel_api_models_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel"
+      }
+    },
+    "/api/models/download": {
+      "post": {
+        "operationId": "download_api_models_download_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Download"
       }
     },
     "/api/music": {

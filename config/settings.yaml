@@ -139,6 +139,7 @@ captions:
 assembler:
   ken_burns: true
   ken_burns_zoom: 0.18
+  motion2d_depth: soft       # profondeur (parallaxe) des scènes 2D : soft = douce, strong = forte, flat = à plat
   motion2d_zoom: 0.10        # zoom de la caméra des scènes 2D (avancer, reculer, gauche, droite) ; 0.10 = 10 %
   music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
   music_volume: 0.3   # [R10] niveau avant la baisse sous la voix (ducking ci-dessous) : environ 18 dB sous la voix

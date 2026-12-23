@@ -47,7 +47,7 @@ def scene_edit_allowed(run_dir: Path) -> tuple[bool, str]:
         or any(clips.glob("scene_*"))
         or bool(_clip_index(clips / "index.json"))
         or any((run_dir / "segments").glob("*.mp4"))
-        or bool(options.flash_scenes or options.camera_moves or options.transition_scenes)
+        or bool(options.flash_scenes or options.camera_moves or options.depth_choices or options.transition_scenes)
         or bool(AmbienceIndex.load(run_dir).scenes)
         or bool(state.scene_validations)
         or (run_dir / rs.FINAL).exists()

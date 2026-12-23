@@ -120,7 +120,7 @@ def _protection(picture: tuple[int, ...], circles: list[tuple[float, float, floa
     return np.asarray(np.round(out * 255), dtype=np.uint8)
 
 
-def _decor_canvas(decor: Image, zoom: float = BACKGROUND) -> Image:
+def decor_canvas(decor: Image, zoom: float = BACKGROUND) -> Image:
     """The drawing covering the canvas, enlarged by ``zoom``."""
     scale = cover(decor.shape, zoom)
     interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LANCZOS4
@@ -159,7 +159,7 @@ class Decor:
         ``chosen``: the effects ticked by hand (None: the engine's own). ``lit``: a picture lit from one side, which
         is not enlarged. ``survey``: also find what every effect could do, into :attr:`seen`.
         """
-        self.base = image if lit else _decor_canvas(image)
+        self.base = image if lit else decor_canvas(image)
         self.keep = keep
         self.hole: Any = None if keep is None else keep > 0
         self.words = text.lower()
@@ -608,7 +608,7 @@ def living_scene(inputs: SceneInputs) -> Frame:
 
 def _lit(inputs: SceneInputs, drawing: Image, calm: bool) -> Frame:
     """A picture lit from outside: a flame and its dust, or a cloud and a vignette by day (#310)."""
-    picture = _decor_canvas(drawing, 1.0)
+    picture = decor_canvas(drawing, 1.0)
     light = inputs.light or (0.0, 0.25)
     decor = _decor(inputs, picture, drawing.shape, 1.0, light=light, lit=True, calm=calm)
     return lambda i: decor.frame(i / inputs.fps)
