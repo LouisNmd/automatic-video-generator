@@ -871,35 +871,6 @@
         "title": "BugReportView",
         "type": "object"
       },
-      "Candidate": {
-        "description": "A recent video of the channel that might be the one of the run.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "published_at": {
-            "default": "",
-            "title": "Published At",
-            "type": "string"
-          },
-          "title": {
-            "default": "",
-            "title": "Title",
-            "type": "string"
-          },
-          "url": {
-            "default": "",
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "Candidate",
-        "type": "object"
-      },
       "CastPatch": {
         "properties": {
           "id": {
@@ -1151,19 +1122,6 @@
         "title": "Chosen",
         "type": "object"
       },
-      "ChosenVideo": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "ChosenVideo",
-        "type": "object"
-      },
       "ClaimView": {
         "properties": {
           "claim": {
@@ -1234,19 +1192,6 @@
           }
         },
         "title": "Cleared",
-        "type": "object"
-      },
-      "ClientFile": {
-        "properties": {
-          "content": {
-            "title": "Content",
-            "type": "string"
-          }
-        },
-        "required": [
-          "content"
-        ],
-        "title": "ClientFile",
         "type": "object"
       },
       "ClipModelView": {
@@ -1470,54 +1415,6 @@
           "count"
         ],
         "title": "CodeStats",
-        "type": "object"
-      },
-      "ComparisonView": {
-        "properties": {
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/GroupView"
-            },
-            "title": "Groups",
-            "type": "array"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "label"
-        ],
-        "title": "ComparisonView",
-        "type": "object"
-      },
-      "Connection": {
-        "description": "What the Réglages screen shows for one platform.",
-        "properties": {
-          "note": {
-            "default": "",
-            "title": "Note",
-            "type": "string"
-          },
-          "state": {
-            "default": "unset",
-            "enum": [
-              "unset",
-              "ready",
-              "connecting",
-              "connected"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "title": "Connection",
         "type": "object"
       },
       "CostEntry": {
@@ -2793,47 +2690,6 @@
         "title": "GeneratedMusicView",
         "type": "object"
       },
-      "GroupView": {
-        "description": "The videos that share one value of a variant (#105).",
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "means": {
-            "additionalProperties": {
-              "additionalProperties": {
-                "type": "number"
-              },
-              "type": "object"
-            },
-            "title": "Means",
-            "type": "object"
-          },
-          "measured": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Measured",
-            "type": "object"
-          },
-          "value": {
-            "title": "Value",
-            "type": "string"
-          },
-          "videos": {
-            "title": "Videos",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "value",
-          "label",
-          "videos"
-        ],
-        "title": "GroupView",
-        "type": "object"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3946,29 +3802,6 @@
         "title": "Media",
         "type": "object"
       },
-      "MetricName": {
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "platform": {
-            "title": "Platform",
-            "type": "string"
-          }
-        },
-        "required": [
-          "platform",
-          "name",
-          "label"
-        ],
-        "title": "MetricName",
-        "type": "object"
-      },
       "ModelsProgress": {
         "properties": {
           "error": {
@@ -4805,148 +4638,6 @@
         "title": "PlatformKitView",
         "type": "object"
       },
-      "PlatformResult": {
-        "properties": {
-          "candidates": {
-            "items": {
-              "$ref": "#/components/schemas/Candidate"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
-          "chosen": {
-            "default": false,
-            "title": "Chosen",
-            "type": "boolean"
-          },
-          "fetched_at": {
-            "default": "",
-            "title": "Fetched At",
-            "type": "string"
-          },
-          "label": {
-            "default": "",
-            "title": "Label",
-            "type": "string"
-          },
-          "live": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "title": "Live",
-            "type": "object"
-          },
-          "live_fetched_at": {
-            "default": "",
-            "title": "Live Fetched At",
-            "type": "string"
-          },
-          "message": {
-            "default": "",
-            "title": "Message",
-            "type": "string"
-          },
-          "metrics": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "title": "Metrics",
-            "type": "object"
-          },
-          "missing": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "object"
-          },
-          "retention": {
-            "items": {
-              "items": {
-                "type": "number"
-              },
-              "type": "array"
-            },
-            "title": "Retention",
-            "type": "array"
-          },
-          "retention_note": {
-            "default": "",
-            "title": "Retention Note",
-            "type": "string"
-          },
-          "shown": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Shown",
-            "type": "array"
-          },
-          "status": {
-            "default": "not_fetched",
-            "enum": [
-              "not_fetched",
-              "ok",
-              "disconnected",
-              "expired",
-              "pro_required",
-              "ambiguous",
-              "not_found",
-              "error"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "stayed_margin": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stayed Margin"
-          },
-          "stayed_percent": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stayed Percent"
-          },
-          "url": {
-            "default": "",
-            "title": "Url",
-            "type": "string"
-          },
-          "video_id": {
-            "default": "",
-            "title": "Video Id",
-            "type": "string"
-          }
-        },
-        "title": "PlatformResult",
-        "type": "object"
-      },
       "Position": {
         "description": "What may be done with one scene; ``delete`` is None when it may be removed, else the reason.",
         "properties": {
@@ -5305,40 +4996,6 @@
         "title": "QueriesRequest",
         "type": "object"
       },
-      "ReachView": {
-        "description": "The scene during which the average viewer stops (the projection of the average watch time).",
-        "properties": {
-          "beat": {
-            "default": "",
-            "title": "Beat",
-            "type": "string"
-          },
-          "percent": {
-            "title": "Percent",
-            "type": "number"
-          },
-          "scene": {
-            "title": "Scene",
-            "type": "integer"
-          },
-          "seconds": {
-            "title": "Seconds",
-            "type": "number"
-          },
-          "through": {
-            "default": false,
-            "title": "Through",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "scene",
-          "seconds",
-          "percent"
-        ],
-        "title": "ReachView",
-        "type": "object"
-      },
       "RecheckResult": {
         "description": "What happened when the refused drawings were checked again with the current rules (free, no call).",
         "properties": {
@@ -5517,17 +5174,6 @@
         "title": "RedrawRequest",
         "type": "object"
       },
-      "RefreshRequest": {
-        "properties": {
-          "force": {
-            "default": true,
-            "title": "Force",
-            "type": "boolean"
-          }
-        },
-        "title": "RefreshRequest",
-        "type": "object"
-      },
       "RefusalReport": {
         "description": "The refusals of a run by kind of drawing and by code, with the values measured (free: no network).",
         "properties": {
@@ -5633,44 +5279,6 @@
           "stages"
         ],
         "title": "Restructured",
-        "type": "object"
-      },
-      "ResultsList": {
-        "properties": {
-          "compared": {
-            "items": {
-              "$ref": "#/components/schemas/MetricName"
-            },
-            "title": "Compared",
-            "type": "array"
-          },
-          "comparisons": {
-            "items": {
-              "$ref": "#/components/schemas/ComparisonView"
-            },
-            "title": "Comparisons",
-            "type": "array"
-          },
-          "min_videos": {
-            "default": 5,
-            "title": "Min Videos",
-            "type": "integer"
-          },
-          "runs": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/RunResults"
-            },
-            "title": "Runs",
-            "type": "array"
-          },
-          "unrecorded": {
-            "default": 0,
-            "title": "Unrecorded",
-            "type": "integer"
-          }
-        },
-        "title": "ResultsList",
         "type": "object"
       },
       "RevealRequest": {
@@ -6394,59 +6002,6 @@
         "title": "RunDetail",
         "type": "object"
       },
-      "RunResults": {
-        "properties": {
-          "duration": {
-            "default": 0.0,
-            "title": "Duration",
-            "type": "number"
-          },
-          "measured": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Measured",
-            "type": "array"
-          },
-          "platforms": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/PlatformResult"
-            },
-            "default": {},
-            "title": "Platforms",
-            "type": "object"
-          },
-          "reach": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/ReachView"
-            },
-            "title": "Reach",
-            "type": "object"
-          },
-          "run": {
-            "title": "Run",
-            "type": "string"
-          },
-          "scenes": {
-            "items": {
-              "$ref": "#/components/schemas/SceneMark"
-            },
-            "title": "Scenes",
-            "type": "array"
-          },
-          "title": {
-            "default": "",
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "run"
-        ],
-        "title": "RunResults",
-        "type": "object"
-      },
       "RunSummary": {
         "description": "One line of the run list.",
         "properties": {
@@ -6702,35 +6257,6 @@
           "plan"
         ],
         "title": "SceneClipSettings",
-        "type": "object"
-      },
-      "SceneMark": {
-        "description": "One scene on the frieze: where it sits in the voice-over and which beat of the story it is.",
-        "properties": {
-          "beat": {
-            "default": "",
-            "title": "Beat",
-            "type": "string"
-          },
-          "duration": {
-            "title": "Duration",
-            "type": "number"
-          },
-          "index": {
-            "title": "Index",
-            "type": "integer"
-          },
-          "start": {
-            "title": "Start",
-            "type": "number"
-          }
-        },
-        "required": [
-          "index",
-          "start",
-          "duration"
-        ],
-        "title": "SceneMark",
         "type": "object"
       },
       "ScenePartState": {
@@ -8250,26 +7776,6 @@
         "title": "Staging",
         "type": "object"
       },
-      "StatsConnections": {
-        "properties": {
-          "instagram": {
-            "$ref": "#/components/schemas/Connection",
-            "default": {
-              "note": "",
-              "state": "unset"
-            }
-          },
-          "youtube": {
-            "$ref": "#/components/schemas/Connection",
-            "default": {
-              "note": "",
-              "state": "unset"
-            }
-          }
-        },
-        "title": "StatsConnections",
-        "type": "object"
-      },
       "StepSummary": {
         "properties": {
           "detail": {
@@ -8421,19 +7927,6 @@
           "usd_high"
         ],
         "title": "TitlesView",
-        "type": "object"
-      },
-      "TokenValue": {
-        "properties": {
-          "value": {
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value"
-        ],
-        "title": "TokenValue",
         "type": "object"
       },
       "Total": {
@@ -14298,166 +13791,6 @@
         "summary": "Validate Stage Route"
       }
     },
-    "/api/runs/{run}/stats": {
-      "get": {
-        "description": "The last readings of the run, from ``stats.json``. No network.",
-        "operationId": "get_results_api_runs__run__stats_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run",
-            "required": true,
-            "schema": {
-              "title": "Run",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunResults"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Results"
-      }
-    },
-    "/api/runs/{run}/stats/refresh": {
-      "post": {
-        "description": "Read the platforms again (the only call that uses the network).",
-        "operationId": "refresh_results_api_runs__run__stats_refresh_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run",
-            "required": true,
-            "schema": {
-              "title": "Run",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/RefreshRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunResults"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Refresh Results"
-      }
-    },
-    "/api/runs/{run}/stats/{platform}/video": {
-      "put": {
-        "description": "The video of the run, picked in the list (no network); the next reading uses it.",
-        "operationId": "choose_video_api_runs__run__stats__platform__video_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run",
-            "required": true,
-            "schema": {
-              "title": "Run",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "platform",
-            "required": true,
-            "schema": {
-              "enum": [
-                "youtube",
-                "instagram"
-              ],
-              "title": "Platform",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChosenVideo"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunResults"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Choose Video"
-      }
-    },
     "/api/runs/{run}/titles": {
       "get": {
         "operationId": "get_titles_api_runs__run__titles_get",
@@ -14742,175 +14075,6 @@
           }
         },
         "summary": "Use Voice"
-      }
-    },
-    "/api/stats/connections": {
-      "get": {
-        "operationId": "connections_api_stats_connections_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsConnections"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Connections"
-      }
-    },
-    "/api/stats/instagram": {
-      "delete": {
-        "operationId": "disconnect_instagram_api_stats_instagram_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsConnections"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Disconnect Instagram"
-      }
-    },
-    "/api/stats/instagram/token": {
-      "put": {
-        "operationId": "set_instagram_api_stats_instagram_token_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TokenValue"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsConnections"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Instagram"
-      }
-    },
-    "/api/stats/results": {
-      "get": {
-        "description": "Every published video with its last reading (files only, no network).",
-        "operationId": "all_results_api_stats_results_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultsList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "All Results"
-      }
-    },
-    "/api/stats/youtube": {
-      "delete": {
-        "operationId": "disconnect_youtube_api_stats_youtube_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsConnections"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Disconnect Youtube"
-      }
-    },
-    "/api/stats/youtube/client": {
-      "put": {
-        "description": "The client file downloaded from Google Cloud (type « Application de bureau »).",
-        "operationId": "set_client_api_stats_youtube_client_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientFile"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsConnections"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Client"
-      }
-    },
-    "/api/stats/youtube/connect": {
-      "post": {
-        "description": "Open Google's consent page; a short-lived local listener gets the answer and stores the token.",
-        "operationId": "connect_youtube_api_stats_youtube_connect_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsConnections"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Connect Youtube"
       }
     },
     "/api/suggest": {

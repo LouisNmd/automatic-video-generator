@@ -7,16 +7,15 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { NewVideoPage } from "./pages/NewVideoPage";
 import { VoicesPage } from "./pages/VoicesPage";
 import { CostsPage } from "./pages/CostsPage";
-import { ResultsPage } from "./pages/ResultsPage";
 import { RunPage } from "./pages/RunPage";
 import { ComponentsPage } from "./pages/ComponentsPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./pages/WorkdirPicker";
 
-type Page = "runs" | "costs" | "results" | "settings" | "new" | "voices" | "components" | { run: string; stage?: string; scene?: number } | { results: string };
+type Page = "runs" | "costs" | "settings" | "new" | "voices" | "components" | { run: string; stage?: string; scene?: number };
 
-const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/resultats": "results", "#/nouvelle": "new", "#/voix": "voices", "#/composants": "components" };
+const HASHES: Record<string, Page> = { "#/reglages": "settings", "#/couts": "costs", "#/nouvelle": "new", "#/voix": "voices", "#/composants": "components" };
 export const pageFromHash = (hash = window.location.hash): Page => {
   // #/run/<id> or #/run/<id>/<étape> (the stage the run page shows).
   // #/run/<id>/scenes/<n>: the scene board on scene n (1-based in the address, 0-based inside).
@@ -25,9 +24,6 @@ export const pageFromHash = (hash = window.location.hash): Page => {
     const scene = match[3] ? Number(match[3]) - 1 : undefined;
     return { run: decodeURIComponent(match[1]), stage: match[2], ...(scene !== undefined && scene >= 0 ? { scene } : {}) };
   }
-  // #/resultats/<id>: the results page with that video's line open (#231).
-  const results = /^#\/resultats\/([^/]+)$/.exec(hash);
-  if (results) return { results: decodeURIComponent(results[1]) };
   return HASHES[hash] ?? "runs";
 };
 
@@ -79,9 +75,6 @@ export function App() {
         <a href="#/couts" aria-current={page === "costs" ? "page" : undefined}>
           Coûts
         </a>
-        <a href="#/resultats" aria-current={page === "results" || (typeof page === "object" && "results" in page) ? "page" : undefined}>
-          Résultats
-        </a>
         <a href="#/voix" aria-current={page === "voices" ? "page" : undefined}>
           Voix et sons
         </a>
@@ -93,8 +86,6 @@ export function App() {
         <UpdateBanner />
         {page === "runs" ? <RunsPage workdir={info.workdir} /> : null}
         {page === "costs" ? <CostsPage /> : null}
-        {page === "results" ? <ResultsPage /> : null}
-        {typeof page === "object" && "results" in page ? <ResultsPage open={page.results} /> : null}
         {page === "new" ? <NewVideoPage /> : null}
         {page === "components" ? <ComponentsPage /> : null}
         {page === "voices" ? <VoicesPage /> : null}

@@ -21,9 +21,42 @@ from video_pipeline.costs import CostEntry
 from video_pipeline.planning import Plan
 
 from .test_app_api import client, keychain, make_run, support  # noqa: F401
-from .test_stats import FakeReply, FakeSession
 
 Env = tuple[TestClient, AppContext, Path]
+
+
+class FakeReply:
+    def __init__(self, status: int, body: dict[str, Any]) -> None:
+        self.status_code = status
+        self._body = body
+
+    def json(self) -> dict[str, Any]:
+        return self._body
+
+
+class FakeSession(requests.Session):
+    """Answers by the end of the URL; remembers every call (to prove nothing else was asked)."""
+
+    def __init__(self, answers: dict[str, Any]) -> None:
+        super().__init__()
+        self.answers = answers
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def _answer(self, url: str, params: dict[str, Any]) -> FakeReply:
+        self.calls.append((url, params))
+        for suffix, answer in self.answers.items():
+            if url.endswith(suffix):
+                chosen = answer(params) if callable(answer) else answer
+                return chosen if isinstance(chosen, FakeReply) else FakeReply(200, chosen)
+        return FakeReply(404, {})
+
+    def get(self, url: str, **kwargs: Any) -> FakeReply:  # type: ignore[override]
+        return self._answer(url, kwargs.get("params") or {})
+
+    def post(self, url: str, **kwargs: Any) -> FakeReply:  # type: ignore[override]
+        return self._answer(url, kwargs.get("data") or {})
+
+
 ADMIN = "sk-ant-admin01-SECRET-VALUE"
 NOW = datetime(2026, 12, 11, 12, 0).astimezone()
 

@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from video_pipeline import __version__
 from video_pipeline import run_state as rs
 from video_pipeline.app import editing
 from video_pipeline.app.server import AppContext
@@ -207,3 +208,22 @@ def test_the_whole_pipeline_assembles_with_the_new_edit(pipe: tuple[Pipeline, di
     assert (run_dir / rs.FINAL).stat().st_size > 0
     assert "DEUXIÈME" in (run_dir / rs.CAPTIONS).read_text(encoding="utf-8").upper()
     assert pipeline.settings.captions.emphasis_font in (run_dir / rs.CAPTIONS).read_text(encoding="utf-8")
+
+
+@pytest.mark.slow
+@requires_ffmpeg
+def test_an_old_manifest_with_variants_loads_and_the_assembly_keeps_its_two_marks(
+    pipe: tuple[Pipeline, dict[str, list[Any]]],  # noqa: F811
+) -> None:
+    pipeline, _ = pipe
+    run_dir = pipeline.generate_assets("sujet")
+    manifest = run_dir / rs.MANIFEST
+    old = {**json.loads(manifest.read_text(encoding="utf-8")), "variants": {"music": "yes"}}
+    manifest.write_text(json.dumps(old), encoding="utf-8")
+    pipeline.assemble(run_dir)
+    saved = json.loads(manifest.read_text(encoding="utf-8"))
+    assert "variants" not in saved
+    assert saved["app_version"] == __version__ and saved["edit_fingerprint"]
+    for stage in [*ALL, "assemble"]:
+        validate_stage(run_dir, pipeline.settings, stage)
+    assert statuses(run_dir, pipeline.settings)["assemble"] == "validated", "the video is not « to reassemble »"

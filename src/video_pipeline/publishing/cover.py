@@ -5,7 +5,7 @@ Two stages, so that the server never loads OpenCV: the background (decor and out
 libass. ``cover.json`` keeps the choices, ``cover.png`` is the result. The thumbnail is in no stage fingerprint.
 
 On Instagram photos with a face get more likes and comments (Bakhshi et al. 2014, real photos: the transfer to a
-cartoon is to be checked on our own statistics). The default cover is the first key frame whose shot is a close-up
+cartoon is to be checked by hand in YouTube Studio). The default cover is the first key frame whose shot is a close-up
 with at least one character of the cast; without such a frame, the hook (scene 0). Louis can pick another key frame
 in a short list. No absolute path is stored.
 """

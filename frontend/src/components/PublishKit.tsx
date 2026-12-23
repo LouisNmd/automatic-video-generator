@@ -59,7 +59,6 @@ export function CopyButton({ text, label = "Copier" }: { text: string; label?: s
   );
 }
 
-const MEASURED = ["youtube", "instagram"];
 
 /** The ticks of the reminders live in this browser only, for this video: nothing is written in the run. */
 function useReminders(run: string, platform: string) {
@@ -159,13 +158,6 @@ function PlatformCard({
               Annuler
             </Button>
           </p>
-          {MEASURED.includes(platform.platform) ? (
-            <p className="small">
-              <a href={`#/resultats/${encodeURIComponent(run)}`}>Voir les résultats</a>
-            </p>
-          ) : (
-            <p className="muted small">TikTok n'est pas mesuré.</p>
-          )}
           <Disclosure title="Voir les textes" summaryProps={{ "className": "small" }}>
             {texts}
           </Disclosure>

@@ -363,24 +363,22 @@ class Pipeline:
             ),
             lambda _: f"{timeline.duration:.1f}s",
         )
-        self._record_variants(run_dir)
+        self._record_assembly(run_dir)
         logger.success(f"Vidéo finale prête : {output}")
         return output
 
-    def _record_variants(self, run_dir: Path) -> None:
-        """Write the variants of the video just assembled in the manifest (#105); never fails the assembly."""
+    def _record_assembly(self, run_dir: Path) -> None:
+        """Write what the video was assembled with in the manifest; never fails the assembly."""
         from . import __version__
-        from .stats.variants import variants_of
         from .validation import edit_fingerprint
 
         try:
             state = RunState.load(run_dir)
-            state.variants = variants_of(run_dir, self.settings)
             state.app_version = __version__
             state.edit_fingerprint = edit_fingerprint(run_dir, self.settings)
             state.save(run_dir)
-        except Exception as e:  # a log of experiments must not cost a finished video
-            logger.warning(f"Variantes non enregistrées : {e}")
+        except Exception as e:  # must not cost a finished video
+            logger.warning(f"Informations du montage non enregistrées : {e}")
 
     def _write_music_credit(self, run_dir: Path, music: MusicChoice) -> None:
         """Keep the optional « Musique : … » line of ``credits.txt`` in step with the chosen track."""

@@ -17,7 +17,7 @@ from video_pipeline import __version__
 from video_pipeline.app import keys, store
 
 S = keys.SERVICE
-OLD = {name: f"value-of-{name}" for name in (*keys.KEY_NAMES, *keys.STATS_NAMES)}
+OLD = {name: f"value-of-{name}" for name in keys.KEY_NAMES}
 
 
 class Chain(MemoryKeyring):
@@ -238,3 +238,81 @@ def test_a_waiting_keychain_does_not_delay_the_start_marker(chain: Chain) -> Non
         release.set()
         waiting.join(10)
     assert store.load_config().started_version == __version__
+
+
+# ----------------------------------------------------------------------------- the retired statistics accesses (#426)
+
+ACCESSES = {name: f"value-of-{name}" for name in keys.RETIRED}
+
+
+def grouped_before(chain: Chain, **more: object) -> None:
+    """The single entry as the previous version left it: the API keys and the statistics accesses."""
+    content = {"version": 1, "values": {**OLD, **ACCESSES}, "pending": [], "legacy": [], "grouped_by": "0.9.0"}
+    chain.store[(S, keys.MAIN)] = json.dumps({**content, **more})
+
+
+def next_launch() -> None:
+    keys.confirm_started()
+    keys.begin_launch()
+
+
+def test_the_statistics_accesses_leave_at_the_launch_after_a_successful_start(chain: Chain) -> None:
+    grouped_before(chain)
+    before = chain.store[(S, keys.MAIN)]
+    assert keys.worker_environment() == OLD
+    assert chain.store[(S, keys.MAIN)] == before  # the automatic return to the previous version finds them
+    next_launch()
+    chain.reads.clear()
+    assert keys.worker_environment() == OLD
+    assert entry(chain) == OLD and (S, keys.SPARE) not in chain.store
+    # One reading of the entry; the other reads are the checks of what was just written.
+    assert set(chain.reads) <= {keys.MAIN, keys.SPARE}
+    with pytest.raises(KeyError):
+        keys.get_key(keys.RETIRED[0])
+
+
+@pytest.mark.parametrize("step", [(op, account) for account in (keys.SPARE, keys.MAIN) for op in ("delete", "add")])
+def test_an_interrupted_erasing_loses_no_key_and_is_done_later(chain: Chain, step: tuple[str, str]) -> None:
+    grouped_before(chain)
+    keys.key_status()
+    next_launch()
+    chain.fail = step
+    assert keys.worker_environment() == OLD
+    keys.begin_launch()
+    assert keys.worker_environment() == OLD
+    assert entry(chain) == OLD and (S, keys.SPARE) not in chain.store
+
+
+def test_a_refused_access_is_not_waited_for_any_more(chain: Chain) -> None:
+    grouped_before(chain, values=dict(OLD), pending=list(keys.RETIRED), legacy=["GEMINI_API_KEY"])
+    chain.store[(S, "GEMINI_API_KEY")] = "old"
+    for name, value in ACCESSES.items():
+        chain.store[(S, name)] = value
+    assert keys.status().error is None and keys.worker_environment() == OLD
+    assert keys.status().error is None
+    next_launch()
+    keys.key_status()
+    assert set(chain.store) == {(S, keys.MAIN)} and entry(chain) == OLD
+    assert not set(keys.RETIRED).intersection(chain.reads)
+
+
+def test_a_direct_update_never_reads_the_accesses_and_removes_them_with_the_others(
+    chain: Chain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old_entries(chain)
+    for name, value in ACCESSES.items():
+        chain.store[(S, name)] = value
+    chain.asks_password = True
+    assert keys.status().old_entries == len(OLD)  # no question announced for the accesses
+    keys.unlock()
+    assert entry(chain) == OLD and all((S, name) in chain.store for name in ACCESSES)
+    next_launch()
+    keys.unlock()
+    assert all((S, name) in chain.store for name in ACCESSES)  # same version: kept
+    monkeypatch.setattr(keys, "__version__", "99.0.0")
+    keys.begin_launch()
+    keys.unlock()
+    next_launch()
+    keys.unlock()
+    assert set(chain.store) == {(S, keys.MAIN)} and entry(chain) == OLD
+    assert not set(keys.RETIRED).intersection(chain.reads)

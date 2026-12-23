@@ -159,6 +159,9 @@ test("hash routes", () => {
   expect(pageFromHash("#/run/20261208_roi")).toEqual({ run: "20261208_roi" });
   expect(pageFromHash("#/couts")).toBe("costs");
   expect(pageFromHash("")).toBe("runs");
+  // The « Résultats » page is gone (#426): an old address opens the home page.
+  expect(pageFromHash("#/resultats")).toBe("runs");
+  expect(pageFromHash("#/resultats/20261208_roi")).toBe("runs");
 });
 
 const scriptPut = () =>
