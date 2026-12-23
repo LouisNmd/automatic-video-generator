@@ -25,6 +25,7 @@ from loguru import logger
 from ..scene2d_effects import EFFECT_IDS, BeamShape, normalize
 from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, rain_intensity
 from .beam import BEAM_WORDS, Band, Beam, find_beams
+from .candles import Candles, Flame, find_flames
 from .drawn_smoke import DrawnSmoke
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
@@ -246,6 +247,10 @@ class Decor:
 
         return list(self._cached("beams", find))
 
+    def _flames(self) -> list[Flame]:
+        found: list[Flame] = self._cached("candles", lambda: find_flames(self.base))
+        return found
+
     def _lit_places(self) -> Image | None:
         found: Image | None = self._cached("dust", lambda: _lit_zones(self.base))
         return found
@@ -260,6 +265,8 @@ class Decor:
         words, outdoors = self.words, not self.underwater
         day = is_daytime(words)
         window = self._window_life()
+        if outdoors and self._flames():  # a tiny shape moves, by day or night and with no zone placed
+            window.add("candles")
         if self.lit:
             lit = {"cloud_shadow", "vignette"} if day else {"flicker", "dust"}
             if self.placed is not None and not self.underwater:
@@ -315,6 +322,10 @@ class Decor:
             return "Sous l'eau, cet effet n'existe pas."
         if effect in ("water", "foliage", "birds") and self.calm:
             return "Protégez d'abord les personnages."
+        if effect == "candles":
+            if self.underwater:
+                return "Sous l'eau, cet effet n'existe pas."
+            return None if self._flames() else "Aucune flamme trouvée dans le dessin."
         if effect == "smoke":
             return None if self._smoke_mask() is not None else "Aucune fumée trouvée dans le dessin."
         if effect == "beam":
@@ -357,6 +368,9 @@ class Decor:
             self.smoke = DrawnSmoke(self.base, self._sky(), self._smoke_mask(), scale, k)
             behind = self.base.copy()
             self.smoke.clean(behind)  # the clouds pass where the smoke was drawn
+        self.candles: Candles | None = None
+        if "candles" in wanted:  # under « Lumière qui vacille » the halos are held back, so as not to blink
+            self.candles = Candles(self.base, self._flames(), k, 0.6 if "flicker" in wanted else 1.0)
         self.clouds: Clouds | None = None
         if "clouds" in wanted:
             self.clouds = Clouds(behind, self._sky(), self._cloud_mask(), scale)
@@ -370,7 +384,11 @@ class Decor:
         if "flicker" in wanted:
             sky = self._found_sky()
             outside = sky.mask if sky is not None and sky.window else None
-            self.lights.append(_scaled(flame(self.base, self.light or _brightest(self.base), outside), k))
+            still = self.base
+            if self.candles is not None:  # the flicker must not keep the shape of the erased flames
+                still = self.base.copy()
+                self.candles.clean(still)
+            self.lights.append(_scaled(flame(still, self.light or _brightest(self.base), outside), k))
         self.beams = self._beams() if "beam" in wanted else []
         shown = min(1.0, 0.5 + 0.5 * k)  # a light snow or rain is also a little fainter
         self.snow = [
@@ -404,6 +422,7 @@ class Decor:
             or self.smoke
             or self.dust is not None
             or self.beams
+            or self.candles
             or self.water
             or self.foliage
             or self.birds
@@ -423,6 +442,8 @@ class Decor:
             self.smoke.clean(out)
         for ray in self.beams:
             ray.clean(out)
+        if self.candles is not None:
+            self.candles.clean(out)
         if self.clouds is not None:
             self.clouds.apply(out, t)
         if self.smoke is not None:
@@ -437,6 +458,8 @@ class Decor:
             out = light(out, t)
         for ray in self.beams:
             ray.apply(out, t)
+        if self.candles is not None:
+            self.candles.apply(out, t)
         for s in self.snow:
             s.draw(out, t)
         for drops in self.rain:

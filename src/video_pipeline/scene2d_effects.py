@@ -53,6 +53,7 @@ EFFECTS = (
     Effect("snow", "Neige", ADDED),
     Effect("rain", "Pluie", ADDED),
     Effect("beam", "Faisceau de lumière", DRAWN),
+    Effect("candles", "Bougies", DRAWN),
     Effect("water", "Eau", DRAWN),
     Effect("foliage", "Feuillage", DRAWN),
     Effect("clouds", "Nuages", DRAWN),
