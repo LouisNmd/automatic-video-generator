@@ -67,6 +67,10 @@ class AppConfig(BaseModel):
     reading_limit_migrated: bool = False
     #: Same for the old, too quiet, levels of the background music (#327).
     music_level_migrated: bool = False
+    #: The version that has already explained the question of the keychain (#419).
+    keychain_notice_version: str = ""
+    #: The last version whose window loaded.
+    started_version: str = ""
     #: Balances typed from the consoles, by service (``claude``, ``gemini``).
     balances: dict[str, EnteredBalance] = Field(default_factory=dict)
 

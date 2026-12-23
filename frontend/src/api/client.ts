@@ -5,6 +5,7 @@ export type RunSummary = Schemas["RunSummary"];
 export type StepSummary = Schemas["StepSummary"];
 export type AppInfo = Schemas["AppInfo"];
 export type KeyState = Schemas["KeyState"];
+export type KeychainState = Schemas["KeychainState"];
 export type Check = Schemas["Check"];
 export type UpdateView = Schemas["UpdateView"];
 export type UpdateProgress = Schemas["Progress"];

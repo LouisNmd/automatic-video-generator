@@ -20,7 +20,7 @@ class UpdateView(updates.UpdateInfo):
     failed_version: str | None = None
 
 
-def register(app: FastAPI, updater: SelfUpdater) -> None:
+def register(app: FastAPI, updater: SelfUpdater, on_started: Callable[[], None] | None = None) -> None:
     #: The answer of GitHub, asked once when the app opens and once per click (no token: a limited API).
     cache: list[updates.UpdateInfo] = []
 
@@ -82,9 +82,15 @@ def register(app: FastAPI, updater: SelfUpdater) -> None:
     def rollback() -> UpdateView:
         return act(updater.rollback)
 
+    # ``async``: run by the event loop, so that requests waiting for the keychain can never delay this proof (#419).
     @app.post("/api/update/started")
-    def started() -> dict[str, bool]:
+    async def started() -> dict[str, bool]:
         updater.mark_started()
+        if on_started is not None:
+            try:
+                on_started()
+            except OSError as e:
+                updater.log(f"démarrage non noté : {e}")
         return {"ok": True}
 
     @app.post("/api/update/dismiss", response_model=UpdateView)

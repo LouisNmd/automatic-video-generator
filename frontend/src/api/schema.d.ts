@@ -345,6 +345,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/keychain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Keychain State */
+        get: operations["keychain_state_api_keychain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keychain/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keychain Unlock */
+        post: operations["keychain_unlock_api_keychain_unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -3837,6 +3871,21 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** KeychainState */
+        KeychainState: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Notice
+             * @default false
+             */
+            notice: boolean;
+            /**
+             * Old Entries
+             * @default 0
+             */
+            old_entries: number;
+        };
         /** KindStats */
         KindStats: {
             /** Codes */
@@ -6638,6 +6687,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keychain_state_api_keychain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeychainState"];
+                };
+            };
+        };
+    };
+    keychain_unlock_api_keychain_unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeychainState"];
                 };
             };
         };

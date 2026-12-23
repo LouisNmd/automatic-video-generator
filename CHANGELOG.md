@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Trousseau** : toutes les clés sont regroupées en une seule entrée, donc macOS ne demande le mot de passe qu'une fois par nouvelle version, après un message qui l'annonce. À cette première mise à jour, une dernière demande par ancienne clé ; aucune clé à ressaisir (#419).
+
 ## 1.5.0 — décembre 2026
 
 - **Caméra sur les scènes 2D** : avancer, reculer, gauche, droite, à tour de rôle, par-dessus les effets ; le menu « Caméra » revient, avec « Aucun » pour la couper. Vos vidéos 2D déjà assemblées passent « à réassembler » (gratuit, rien ne se relance seul) (#409).

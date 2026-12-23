@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import icon from "../../assets/icon/icon.svg";
-import { api, json, type AppInfo } from "./api/client";
+import { api, json, type AppInfo, type KeychainState } from "./api/client";
 import { ConfirmProvider } from "./components/Confirm";
+import { KeychainNotice } from "./components/KeychainNotice";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { NewVideoPage } from "./pages/NewVideoPage";
 import { VoicesPage } from "./pages/VoicesPage";
@@ -34,18 +35,22 @@ export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<Page>(pageFromHash);
+  // undefined: not known yet. Nothing else is asked to the server before, so that macOS asks nothing unannounced.
+  const [keychain, setKeychain] = useState<KeychainState | null | undefined>(undefined);
 
   useEffect(() => {
     // The page is loaded: the proof an update waits for before dropping the previous version (#366).
     api("/api/update/started", json("POST", {})).catch(() => {});
     api<AppInfo>("/api/app").then(setInfo, (e: Error) => setError(e.message));
+    api<KeychainState>("/api/keychain").then(setKeychain, () => setKeychain(null));
     const onHash = () => setPage(pageFromHash());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
   if (error) return <main className="center error">Impossible de joindre le moteur : {error}</main>;
-  if (!info) return <main className="center muted">Chargement…</main>;
+  if (!info || keychain === undefined) return <main className="center muted">Chargement…</main>;
+  if (keychain?.notice) return <KeychainNotice state={keychain} onDone={() => setKeychain(null)} />;
 
   if (!info.workdir) {
     return (

@@ -25,7 +25,7 @@ import subprocess
 import sys
 import webbrowser
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal
@@ -195,6 +195,14 @@ class PickedFolder(BaseModel):
 class OpenRequest(BaseModel):
     #: A run folder name, or None for the working folder itself.
     run: str | None = None
+
+
+class KeychainState(BaseModel):
+    #: Show the message before macOS asks for the password.
+    notice: bool = False
+    #: Old entries asked one by one, for the last time (0 = one question).
+    old_entries: int = 0
+    error: str | None = None
 
 
 class KeyState(BaseModel):
@@ -839,6 +847,7 @@ def _start_without_clip_if_none(run_dir: Path) -> None:
 def create_app(ctx: AppContext | None = None) -> FastAPI:
     ctx = ctx or AppContext()
     store.migrate_settings()
+    keystore.begin_launch()
     app = FastAPI(title="Video Generator", version=__version__, docs_url=None, redoc_url=None)
     app.state.ctx = ctx
     updater = self_update.SelfUpdater(
@@ -1396,10 +1405,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     # ------------------------------------------------------------- corrections
 
     def _secrets() -> list[str]:
-        values = [os.environ.get(name, "") for name in keystore.KEY_NAMES]
-        with contextlib.suppress(keystore.KeychainUnavailableError):
-            values += [keystore.get_key(name) for name in (*keystore.KEY_NAMES, *keystore.STATS_NAMES)]
-        return values
+        return [os.environ.get(name, "") for name in keystore.KEY_NAMES] + keystore.secret_values()
 
     def _keys_set() -> dict[str, bool]:
         try:
@@ -2159,6 +2165,14 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     # ------------------------------------------------------------- keys and settings
 
+    @app.get("/api/keychain", response_model=KeychainState)
+    def keychain_state() -> KeychainState:
+        return KeychainState(**asdict(keystore.status()))
+
+    @app.post("/api/keychain/unlock", response_model=KeychainState)
+    def keychain_unlock() -> KeychainState:
+        return KeychainState(**asdict(keystore.unlock()))
+
     @app.get("/api/keys", response_model=list[KeyState])
     def keys() -> list[KeyState]:
         return _key_states()
@@ -2522,7 +2536,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             headers={"Content-Disposition": 'attachment; filename="couts-video-generator.csv"'},
         )
 
-    update_api.register(app, updater)
+    update_api.register(app, updater, keystore.confirm_started)
 
     # ------------------------------------------------------------- front
 
