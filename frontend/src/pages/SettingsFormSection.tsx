@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, api, json, type AppInfo, type FoldersState, type SettingsForm } from "../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../settingsSchema";
-import { TextArea } from "../components/TextArea";
+import { TextArea } from "../ui/TextArea";
 import { useAskUnsaved } from "../components/Confirm";
 import { useLeaveGuard } from "../components/drafts";
 

@@ -30,16 +30,25 @@ describe.each([
   ["clair", light],
   ["sombre", night],
 ])("contrastes du mode %s", (_name, theme) => {
-  test.each(["--ok", "--warn", "--err", "--accent", "--muted", "--text"])("%s lisible sur le fond des cartes", (name) => {
+  test.each(["--ok", "--warn", "--err", "--accent-text", "--muted", "--text"])("%s lisible sur le fond et les panneaux", (name) => {
     expect(ratio(theme[name], theme["--panel"])).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(theme[name], theme["--bg"])).toBeGreaterThanOrEqual(4.5);
   });
-  test.each(["--panel", "--field"])("la bordure des champs se voit sur %s", (name) => {
+  test.each([
+    ["--text", "--side"],
+    ["--accent-text", "--accent-soft"],
+    ["--ok", "--ok-soft"],
+    ["--warn", "--warn-soft"],
+    ["--on-accent", "--accent"],
+    ["--on-accent", "--err"],
+    ["--on-ok", "--ok"],
+  ])("%s lisible sur %s", (text, background) => {
+    expect(ratio(theme[text], theme[background])).toBeGreaterThanOrEqual(4.5);
+  });
+  test.each(["--panel", "--field", "--bg"])("la bordure des champs se voit sur %s", (name) => {
     expect(ratio(theme["--field-line"], theme[name])).toBeGreaterThanOrEqual(3);
   });
   test.each(["--text", "--muted"])("%s lisible dans un champ (saisie et texte indicatif)", (name) => {
     expect(ratio(theme[name], theme["--field"])).toBeGreaterThanOrEqual(4.5);
-  });
-  test.each(["--accent", "--err"])("le texte posé sur %s est lisible", (name) => {
-    expect(ratio(theme["--on-color"], theme[name])).toBeGreaterThanOrEqual(4.5);
   });
 });

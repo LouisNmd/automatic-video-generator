@@ -2,8 +2,8 @@ import { useState } from "react";
 import { api, json, type RunDetail, type SceneView, type Schemas } from "../api/client";
 import { sceneNumber } from "../format";
 import { useConfirmText } from "./Confirm";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 /** What Claude proposed for one scene: kept here until the person saves it. */
 export interface PlanProposal {

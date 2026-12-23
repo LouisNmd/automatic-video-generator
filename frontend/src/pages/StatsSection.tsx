@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, json, type StatsConnections } from "../api/client";
-import { TextArea } from "../components/TextArea";
+import { TextArea } from "../ui/TextArea";
 
 /** Réglages › Statistiques: read-only access to YouTube and Instagram. Credentials go to the keychain, never back. */
 export function StatsSection() {

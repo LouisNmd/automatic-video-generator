@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { api, json, type JobView, type MusicLibrary } from "../api/client";
 import { useConfirm, withConfirmation } from "./Confirm";
 import { finished } from "../waitJob";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 const FREE = "Libre";
 

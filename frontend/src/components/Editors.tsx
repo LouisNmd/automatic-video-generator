@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
 import { useUnsaved } from "./drafts";
 import { formatUsd, sceneNumber } from "../format";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
 export function useLiveCheck(run: string, patch: ScriptPatch | null) {

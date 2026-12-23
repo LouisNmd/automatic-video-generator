@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, json, type Plan, type ScriptPatch, type ScriptSaved } from "../../api/client";
 import { useUnsaved } from "../../components/drafts";
 import { PALETTE_LABELS } from "../../components/Editors";
-import { Field } from "../../components/Field";
+import { Field } from "../../ui/Field";
 import { formatUsd } from "../../format";
 import type { RunCtx } from "./useRun";
 

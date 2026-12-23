@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, json, type JobView, type SceneView, type Schemas } from "../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
-import { Field } from "./Field";
+import { Field } from "../ui/Field";
 
 type Picture = Schemas["ArchivePicture"];
 

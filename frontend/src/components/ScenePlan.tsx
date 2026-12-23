@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, json, type CastView, type ScenePrompt, type SceneView } from "../api/client";
 import { CopyButton } from "./PublishKit";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 import { typed, useDraft, useUnsaved } from "./drafts";
 
 /** The framings a shot may have (the labels of the assembly moves are not among them). */

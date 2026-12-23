@@ -3,7 +3,7 @@ import { api, json, type JobView, type SettingsForm, type VoiceInfo } from "../a
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { MusicSection } from "../components/MusicSection";
 import { finished } from "../waitJob";
-import { Field } from "../components/Field";
+import { Field } from "../ui/Field";
 
 const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
 

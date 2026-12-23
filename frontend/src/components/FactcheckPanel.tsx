@@ -5,8 +5,8 @@ import { api, json, type FactcheckFixed, type RunDetail } from "../api/client";
 import { formatUsd } from "../format";
 import { useUnsaved } from "./drafts";
 import { spokenWords } from "./Editors";
-import { Field } from "./Field";
-import { TextArea } from "./TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 interface Props {
   run: string;

@@ -3,8 +3,8 @@ import { api, json, type JobView } from "../api/client";
 import { useConfirm, withConfirmation } from "../components/Confirm";
 import { EMOTION_LABELS } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
-import { Field } from "../components/Field";
-import { TextArea } from "../components/TextArea";
+import { Field } from "../ui/Field";
+import { TextArea } from "../ui/TextArea";
 
 interface Theme {
   title?: string;

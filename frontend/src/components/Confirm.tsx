@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { ApiError, type Plan } from "../api/client";
 import { formatEur, formatUsd } from "../format";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 
 interface Request {
   title: string;
@@ -59,37 +61,32 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
         <UnsavedContext.Provider value={askUnsaved}>{children}</UnsavedContext.Provider>
       </TextContext.Provider>
       {unsaved ? (
-        <div className="modal-backdrop" onKeyDown={(e) => e.key === "Escape" && answer("cancel")}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label="Modifications non enregistrées">
+        <Dialog label="Modifications non enregistrées" onClose={() => answer("cancel")}>
             <h3>Vous avez des modifications non enregistrées</h3>
             <p>Elles ne sont pas dans la version que les étapes utilisent.</p>
             <div className="actions end">
-              <button onClick={() => answer("cancel")}>Annuler</button>
-              <button onClick={() => answer("discard")}>Continuer sans enregistrer</button>
-              <button className="primary" onClick={() => answer("save")} autoFocus>
+              <Button onClick={() => answer("cancel")}>Annuler</Button>
+              <Button onClick={() => answer("discard")}>Continuer sans enregistrer</Button>
+              <Button variant="primary" onClick={() => answer("save")} autoFocus>
                 Enregistrer puis continuer
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       ) : null}
       {request && !plan ? (
-        <div className="modal-backdrop">
-          <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
+        <Dialog label={request.title} onClose={() => close(false)}>
             <h3>{request.title}</h3>
             <p>{request.message}</p>
             <div className="actions end">
-              <button onClick={() => close(false)}>Annuler</button>
-              <button className="primary" onClick={() => close(true)} autoFocus>
+              <Button onClick={() => close(false)}>Annuler</Button>
+              <Button variant="primary" onClick={() => close(true)} autoFocus>
                 {request.confirmLabel ?? "Confirmer"}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       ) : null}
       {request && plan ? (
-        <div className="modal-backdrop">
-          <div className="modal" role="dialog" aria-modal="true" aria-label={request.title}>
+        <Dialog label={request.title} onClose={() => close(false)}>
             <h3>{request.title}</h3>
             {request.warning ? <p className="warn">{request.warning}</p> : null}
             {(plan.warnings ?? []).map((text) => (
@@ -126,13 +123,12 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
             ))}
             <p className="small muted">Estimation d'après la grille tarifaire des réglages ; la facture réelle peut différer.</p>
             <div className="actions end">
-              <button onClick={() => close(false)}>Annuler</button>
-              <button className="primary" onClick={() => close(true)} autoFocus>
+              <Button onClick={() => close(false)}>Annuler</Button>
+              <Button variant="primary" onClick={() => close(true)} autoFocus>
                 Confirmer
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       ) : null}
     </ConfirmContext.Provider>
   );

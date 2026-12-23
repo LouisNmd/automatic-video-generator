@@ -25,7 +25,7 @@ import { PreviewPlayer } from "./PreviewPlayer";
 import { ImagePlan, MotionPlan } from "./ScenePlan";
 import { typed as drafts, useDraft } from "./drafts";
 import { Engine2DPanel } from "./Engine2DPanel";
-import { TextArea } from "./TextArea";
+import { TextArea } from "../ui/TextArea";
 
 export const PARTS = ["image", "animation", "montage"] as const;
 type Part = (typeof PARTS)[number];
