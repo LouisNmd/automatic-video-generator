@@ -3,6 +3,9 @@ import { api, json, type ScriptPatch, type ScriptSaved } from "../api/client";
 import { useUnsaved } from "./drafts";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 /** Title, description and hashtags, corrected at « Publication » (#407): no stage is to validate again. */
 export function PublishTexts({
@@ -52,34 +55,33 @@ export function PublishTexts({
   useUnsaved("publish-texts", dirty, save, reset);
 
   return (
-    <details className="publish-texts" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Modifier les textes</summary>
+    <Disclosure className="publish-texts" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} title="Modifier les textes">
       <div className="editor">
         <Field label="Titre">
-          <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          <TextInput value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
         </Field>
         <Field label="Description">
           <TextArea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
         </Field>
         <Field label="Hashtags" hint="Séparés par des espaces">
-          <input value={draft.hashtags} onChange={(e) => setDraft({ ...draft, hashtags: e.target.value })} />
+          <TextInput value={draft.hashtags} onChange={(e) => setDraft({ ...draft, hashtags: e.target.value })} />
         </Field>
         {published ? <p className="small muted">La publication déjà en ligne ne change pas.</p> : null}
         {error ? <p className="error small">{error}</p> : null}
         <div className="actions">
-          <button className="primary" disabled={disabled || !dirty} onClick={() => void save()}>
+          <Button variant="primary" disabled={disabled || !dirty} onClick={() => void save()}>
             Enregistrer
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => {
               reset();
               setOpen(false);
             }}
           >
             Annuler
-          </button>
+          </Button>
         </div>
       </div>
-    </details>
+    </Disclosure>
   );
 }

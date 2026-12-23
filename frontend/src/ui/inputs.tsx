@@ -82,3 +82,13 @@ export function FileButton({
     </>
   );
 }
+
+/** The native file field, where the screen shows it (else `FileButton`). */
+export function FileInput(props: Omit<ComponentProps<"input">, "type">) {
+  return <input type="file" {...props} />;
+}
+
+/** A bare range; a setting saved on release is a `Slider`. */
+export function RangeInput(props: Omit<ComponentProps<"input">, "type">) {
+  return <input type="range" {...props} />;
+}

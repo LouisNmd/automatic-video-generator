@@ -3,6 +3,8 @@ import { api, json, mediaUrl, type ImageRestored, type ImageVersion, type Media 
 import { formatDate } from "../format";
 import { IMAGE_ORIGIN_LABELS } from "../labels";
 import { HistoryClear } from "./HistoryClear";
+import { Button } from "../ui/Button";
+import { Disclosure } from "../ui/Disclosure";
 
 interface Props {
   run: string;
@@ -75,23 +77,21 @@ export function ImageVersions({
             <figcaption className="small">Nouvelle</figcaption>
           </figure>
           <div className="actions">
-            <button className="small" disabled={busy} onClick={onDismiss}>
+            <Button size="small" disabled={busy} onClick={onDismiss}>
               Garder la nouvelle
-            </button>
-            <button className="small" disabled={busy} onClick={() => void restore(comparing)}>
+            </Button>
+            <Button size="small" disabled={busy} onClick={() => void restore(comparing)}>
               Reprendre l'ancienne
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
       {versions.length > 0 ? (
-        <details>
-          <summary className="small">Versions ({versions.length})</summary>
+        <Disclosure title={<>Versions ({versions.length})</>} summaryProps={{ "className": "small" }}>
           <ul className="version-row">
             {versions.map((v) => (
               <li key={v.id}>
-                <button
-                  className="version-thumb"
+                <Button className="version-thumb"
                   aria-pressed={viewed === v.id}
                   onClick={() => setViewed(viewed === v.id ? null : v.id)}
                   aria-label={`Version du ${formatDate(v.date)}, ${originOf(v.kind)}`}
@@ -99,7 +99,7 @@ export function ImageVersions({
                   <img src={mediaUrl(run, v.image)} alt="" loading="lazy" />
                   <span className="small">{formatDate(v.date)}</span>
                   <span className="small muted">{originOf(v.kind)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -107,12 +107,12 @@ export function ImageVersions({
             <div className="version-large">
               <img src={mediaUrl(run, shown.image)} alt={`Version du ${formatDate(shown.date)}`} />
               <div className="actions">
-                <button className="small" disabled={busy} onClick={() => void restore(shown)}>
+                <Button size="small" disabled={busy} onClick={() => void restore(shown)}>
                   Reprendre cette version
-                </button>
-                <button className="small" onClick={() => setViewed(null)}>
+                </Button>
+                <Button size="small" onClick={() => setViewed(null)}>
                   Fermer
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -124,7 +124,7 @@ export function ImageVersions({
             onDone={onDone}
             onError={onError}
           />
-        </details>
+        </Disclosure>
       ) : null}
       {note ? (
         <p className="small" role="status">

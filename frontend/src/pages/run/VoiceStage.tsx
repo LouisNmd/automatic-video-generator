@@ -2,13 +2,14 @@ import { Elapsed, WaveLoading } from "../../components/Loading";
 import { PreviewPlayer } from "../../components/PreviewPlayer";
 import { VoicePlayer } from "./VoicePlayer";
 import type { RunCtx } from "./useRun";
+import { Disclosure } from "../../ui/Disclosure";
+import { Panel } from "../../ui/Panel";
 
 /** « Voix »: the voice-over read along; the player is shared with the scene cards through `seek`. */
 export function VoiceStage({ r }: { r: RunCtx }) {
   if (!r.shows("voice")) return null;
   return (
-    <section className="card loading-zone" aria-busy={r.working("voice")}>
-      <h3>Voix</h3>
+    <Panel title="Voix" level={3} className="loading-zone" aria-busy={r.working("voice")}>
       {r.working("voice") ? (
         <div className="stage-loading">
           <WaveLoading />
@@ -19,8 +20,7 @@ export function VoiceStage({ r }: { r: RunCtx }) {
       ) : null}
       <VoicePlayer run={r.detail.id} detail={r.detail} seekRef={r.seek} />
       {r.detail.voice ? (
-        <details className="preview-details">
-          <summary className="small">Juger le rythme avant de payer les images</summary>
+        <Disclosure className="preview-details" title="Juger le rythme avant de payer les images" summaryProps={{ "className": "small" }}>
           <PreviewPlayer
             run={r.detail.id}
             detail={r.detail}
@@ -30,8 +30,8 @@ export function VoiceStage({ r }: { r: RunCtx }) {
                 : null
             }
           />
-        </details>
+        </Disclosure>
       ) : null}
-    </section>
+    </Panel>
   );
 }

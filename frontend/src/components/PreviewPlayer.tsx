@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mediaUrl, type RunDetail, type SceneView } from "../api/client";
+import { Button } from "../ui/Button";
 
 /** A word without its case and punctuation, to find the scene's key word in what is said. */
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -169,30 +170,29 @@ export function PreviewPlayer({ run, detail, from, to, autoplay = false, onScene
         )}
       </p>
       <div className="actions">
-        <button type="button" className="small" onClick={toggle}>
+        <Button size="small" onClick={toggle}>
           {playing ? "Pause" : "Lire"}
-        </button>
+        </Button>
         <span className="small muted">
           Scène {scene ? scene.index + 1 : "–"} · {Math.max(0, time - begin).toFixed(1)} s / {total.toFixed(1)} s
         </span>
         {onClose ? (
-          <button type="button" className="small" onClick={onClose}>
+          <Button size="small" onClick={onClose}>
             Fermer l'aperçu
-          </button>
+          </Button>
         ) : null}
       </div>
       <ol className="preview-bar" aria-label="Barre de temps par scène">
         {scenes.map((s) => (
           <li key={s.index} style={{ flexGrow: s.duration ?? 1 }}>
-            <button
-              type="button"
+            <Button
               className={`preview-seg${s.index === scene?.index ? " preview-seg-current" : ""}`}
               aria-label={`Aller à la scène ${s.index + 1}`}
               aria-current={s.index === scene?.index ? "true" : undefined}
               onClick={() => goTo(s.start ?? begin)}
             >
               {s.index + 1}
-            </button>
+            </Button>
           </li>
         ))}
       </ol>

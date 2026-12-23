@@ -3,6 +3,9 @@ import { api, json, type RunDetail, type ScriptSaved } from "../api/client";
 import { useLiveCheck } from "./Editors";
 import { count } from "./ScriptReader";
 import { VoiceImpactNotice } from "./VoiceImpactNotice";
+import { Button } from "../ui/Button";
+import { Checkbox } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 /** « Relecture orthographique » (#303): proposals with boxes, none ticked; saved through the usual texts route. */
 export function ProofreadingPanel({
@@ -57,18 +60,16 @@ export function ProofreadingPanel({
 
   return (
     <section className="proofreading" aria-label="Relecture orthographique">
-      <details open={open ?? false} onToggle={(e) => onToggle?.(e.currentTarget.open)}>
-      <summary>
+      <Disclosure open={open ?? false} onToggle={(e) => onToggle?.(e.currentTarget.open)} title={<>
         Relecture orthographique · {found}
         {reading?.outdated ? " · texte modifié depuis" : ""}
-      </summary>
+      </>}>
       {reading && !fixes.length ? (
         <p className="small">{reading.outdated ? "Plus aucune proposition pour ces textes." : "Aucune faute trouvée."}</p>
       ) : null}
       {fixes.map((fix, i) => (
         <label key={`${fix.scene}-${fix.before}-${fix.after}`} className="check small">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={ticked.includes(i)}
             onChange={(e) => setTicked(e.target.checked ? [...ticked, i] : ticked.filter((j) => j !== i))}
           />
@@ -86,16 +87,16 @@ export function ProofreadingPanel({
       <VoiceImpactNotice impact={impact} agreed={agreed} onChange={setAgreed} />
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <button type="button" disabled={busy} onClick={onRead}>
+        <Button disabled={busy} onClick={onRead}>
           Relire l'orthographe
-        </button>
+        </Button>
         {fixes.length ? (
-          <button type="button" className="primary" disabled={busy || !patch} onClick={() => void apply()}>
+          <Button variant="primary" disabled={busy || !patch} onClick={() => void apply()}>
             Appliquer
-          </button>
+          </Button>
         ) : null}
       </div>
-      </details>
+      </Disclosure>
     </section>
   );
 }

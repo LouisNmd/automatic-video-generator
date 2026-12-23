@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, json, runFileUrl, type JobView } from "../api/client";
 import type { components } from "../api/schema";
 import { useConfirm, withConfirmation } from "./Confirm";
+import { Button } from "../ui/Button";
 
 type Item = components["schemas"]["ReviewItem"];
 
@@ -89,12 +90,12 @@ export function LayersReview({
                     {item.name || item.id} ({scenes.length > 1 ? "scènes" : "scène"} {scenes.join(", ")}) :{" "}
                     {(item.reasons ?? []).join(" ; ") || "refusé"}
                   </span>{" "}
-                  <button className="small" disabled={busy} onClick={() => void keep(item)}>
+                  <Button size="small" disabled={busy} onClick={() => void keep(item)}>
                     Garder ce dessin quand même
-                  </button>{" "}
-                  <button className="small" disabled={busy} onClick={() => void redraw(item)}>
+                  </Button>{" "}
+                  <Button size="small" disabled={busy} onClick={() => void redraw(item)}>
                     Redessiner
-                  </button>
+                  </Button>
                 </li>
               );
             })}

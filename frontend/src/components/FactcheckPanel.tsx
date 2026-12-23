@@ -7,6 +7,9 @@ import { useUnsaved } from "./drafts";
 import { spokenWords } from "./Editors";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
+import { Badge } from "../ui/Badge";
 
 interface Props {
   run: string;
@@ -91,40 +94,39 @@ function SceneFix({
       <p className="small">Affirmations à vérifier (5 au plus) :</p>
       {claims.map((claim, i) => (
         <div key={i} className="fix-claim">
-          <input
+          <TextInput
             aria-label={`Affirmation ${i + 1} de la scène ${index + 1}`}
             value={claim}
             onChange={(e) => setClaims(claims.map((c, j) => (j === i ? e.target.value : c)))}
           />
-          <button type="button" aria-label={`Retirer l'affirmation ${i + 1}`} onClick={() => setClaims(claims.filter((_, j) => j !== i))}>
+          <Button aria-label={`Retirer l'affirmation ${i + 1}`} onClick={() => setClaims(claims.filter((_, j) => j !== i))}>
             Retirer
-          </button>
+          </Button>
         </div>
       ))}
       <div className="row">
-        <button type="button" disabled={claims.length >= 5} onClick={() => setClaims([...claims, ""])}>
+        <Button disabled={claims.length >= 5} onClick={() => setClaims([...claims, ""])}>
           Ajouter une affirmation
-        </button>
+        </Button>
         {proposals.map(({ claim, correction }) => (
-          <button
+          <Button
             key={claim}
-            type="button"
             aria-label={`Reprendre la correction : ${claim}`}
             onClick={() => setClaims([...claims.filter((c) => c.trim()), correction])}
           >
             Reprendre la correction
-          </button>
+          </Button>
         ))}
       </div>
       <VoiceImpactNotice impact={changed ? (check?.voice ?? null) : null} agreed={agreed} onChange={setAgreed} />
       {error ? <p className="error small">{error}</p> : null}
       <div className="row">
-        <button className="primary" disabled={working || !text.trim()} onClick={() => void save()}>
+        <Button variant="primary" disabled={working || !text.trim()} onClick={() => void save()}>
           Enregistrer
-        </button>
-        <button disabled={working} onClick={onClose}>
+        </Button>
+        <Button disabled={working} onClick={onClose}>
           Annuler
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -143,10 +145,10 @@ export function FactcheckPanel({ run, detail, busy, beforeSave, saved, recheck }
     <>
       {changed.size ? (
         <p>
-          <button disabled={busy} onClick={recheck}>
+          <Button disabled={busy} onClick={recheck}>
             Revérifier les scènes modifiées ({changed.size})
             {fc.recheck_usd ? ` · ~${formatUsd(fc.recheck_usd)}` : ""}
-          </button>
+          </Button>
         </p>
       ) : null}
       {scenes.map((scene) => {
@@ -155,14 +157,14 @@ export function FactcheckPanel({ run, detail, busy, beforeSave, saved, recheck }
           <div key={scene} className="claim-scene">
             <h4>
               Scène {scene + 1}{" "}
-              {changed.has(scene) ? <span className="pill pill-busy">modifiée, à revérifier</span> : null}
+              {changed.has(scene) ? <Badge tone="attention">modifiée, à revérifier</Badge> : null}
             </h4>
             {editable.has(scene) && open !== scene ? (
               <p className="small">
                 {(detail.scenes ?? []).find((s) => s.index === scene)?.text}{" "}
-                <button disabled={busy} onClick={() => setOpen(scene)}>
+                <Button disabled={busy} onClick={() => setOpen(scene)}>
                   Corriger cette scène
-                </button>
+                </Button>
               </p>
             ) : null}
             {open === scene ? (
@@ -181,7 +183,7 @@ export function FactcheckPanel({ run, detail, busy, beforeSave, saved, recheck }
             <ul className="claims">
               {checks.map((c, i) => (
                 <li key={i} className={`claim claim-${c.verdict}`}>
-                  <span className="pill">{c.verdict_label}</span> {c.claim}
+                  <Badge>{c.verdict_label}</Badge> {c.claim}
                   <div className="small">{c.explanation}</div>
                   {c.correction ? <div className="small">Correction proposée : {c.correction}</div> : null}
                   {(c.sources ?? []).map((s) => (

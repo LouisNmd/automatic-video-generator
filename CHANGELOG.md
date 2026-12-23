@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Nouvelle apparence (2/3)** : les écrans d'une vidéo passent aux mêmes boutons, champs, badges et panneaux ; dans « Scènes », le texte lu a son panneau et le mouvement, l'image et le montage des panneaux à en-tête (#412).
 - **Nouvelle apparence « Studio pro » (1/3)** : gris neutre autour des images, une seule couleur d'action, menu et fenêtres refaits, texte plus compact (#411).
 - **Étape Script allégée** : la durée et les scènes d'abord ; les relectures et « Ce que le spectateur doit comprendre » sont repliées (#407).
 - **Nouvelle étape « Ambiance »**, avant « Personnages » : époque, lieu et palette, avec ce qui sera à redessiner avant d'enregistrer. Une vidéo dont les personnages existent déjà n'est pas bloquée (#407).

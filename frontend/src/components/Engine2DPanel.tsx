@@ -8,6 +8,10 @@ import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { Effects } from "./Effects";
 import { ImageDrop } from "./Editors";
 import { ImageLoading } from "./Loading";
+import { Button } from "../ui/Button";
+import { Radio, RangeInput, Select } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
+import { Badge } from "../ui/Badge";
 
 type RawView = components["schemas"]["Engine2DView"];
 type RawLayer = components["schemas"]["LayerView"];
@@ -110,7 +114,7 @@ export function MoreActions({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDetailsElement>(null);
   return (
-    <details
+    <Disclosure
       ref={ref}
       className="more-actions"
       open={open}
@@ -120,13 +124,9 @@ export function MoreActions({
           setOpen(false);
           ref.current?.querySelector("summary")?.focus();
         }
-      }}
-    >
-      <summary className="small" aria-expanded={open} aria-label={label}>
-        Plus d'actions
-      </summary>
+      }} title="Plus d'actions" summaryProps={{ "className": "small", "aria-expanded": open, "aria-label": label }}>
       <div className="actions">{children}</div>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -254,8 +254,8 @@ export function MarkBoard({
         const [x, y] = live[m.name] ?? [m.x, m.y];
         return (
           <button
-            key={m.name}
             type="button"
+            key={m.name}
             className={`mark-dot${m.trusted ? "" : " mark-doubt"}${m.source === "click" ? " mark-hand" : ""}`}
             aria-label={`Repère ${m.label}${m.source === "click" ? " (à la main)" : ""}`}
             data-x={x}
@@ -582,7 +582,7 @@ export function Engine2DPanel({
   const planSelect = (
     <label>
       Plan type{" "}
-      <select
+      <Select
         aria-label={`Plan type de la scène ${number}`}
         value={view.recipe ?? ""}
         disabled={busy}
@@ -604,7 +604,7 @@ export function Engine2DPanel({
               : ` · impossible : ${o.why_not ?? ""}`}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 
@@ -616,12 +616,12 @@ export function Engine2DPanel({
       <h4>
         Moteur 2D{" "}
         {pending.length ? (
-          <span className="pill stage-stale">à vérifier</span>
+          <Badge className="stage-stale">à vérifier</Badge>
         ) : null}
       </h4>
       <label className="small">
         Mode{" "}
-        <select
+        <Select
           aria-label={`Mode de la scène ${number}`}
           value={view.mode}
           disabled={busy}
@@ -635,7 +635,7 @@ export function Engine2DPanel({
               {value === view.mode_automatic ? " · choix automatique" : ""}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {view.notice ? (
         <p className="small" role="status">
@@ -702,40 +702,35 @@ export function Engine2DPanel({
             </div>
           ) : null}
           <div className="actions">
-            <button
-              className="small primary"
+            <Button variant="primary" size="small"
               disabled={busy}
               onClick={() => void launch()}
             >
               {busy && taskText ? taskText : launchLabel}
-            </button>
-            <button
-              className="small"
+            </Button>
+            <Button size="small"
               disabled={busy || !pickedLayer}
               onClick={() => pickedLayer && void redraw(pickedLayer)}
             >
               Redessiner l'image
-            </button>
+            </Button>
             <MoreActions label={`Plus d'actions de la scène ${number}`}>
               {mine.some((l) => l.status === "refused") ? (
-                <button
-                  className="small"
+                <Button size="small"
                   disabled={busy}
                   onClick={() => void recheck()}
                 >
                   Revérifier les dessins refusés (gratuit)
-                </button>
+                </Button>
               ) : null}
-              <button
-                className="small"
+              <Button size="small"
                 aria-pressed={checking}
                 onClick={() => setChecking(!checking)}
               >
                 Vérifier les repères
-              </button>
+              </Button>
               {view.recipe_manual ? (
-                <button
-                  className="small"
+                <Button size="small"
                   disabled={busy}
                   onClick={() =>
                     void change("Revenir au choix automatique", {
@@ -744,16 +739,15 @@ export function Engine2DPanel({
                   }
                 >
                   Revenir au choix automatique
-                </button>
+                </Button>
               ) : null}
               {view.still_kept ? (
-                <button
-                  className="small"
+                <Button size="small"
                   disabled={busy}
                   onClick={() => void replaceStill()}
                 >
                   Utiliser l'image composée
-                </button>
+                </Button>
               ) : null}
             </MoreActions>
           </div>
@@ -771,8 +765,7 @@ export function Engine2DPanel({
               {mine.map((l) => (
                 <div key={l.id} className="pick">
                   <label>
-                    <input
-                      type="radio"
+                    <Radio
                       name={`pick-${index}`}
                       checked={pickedLayer?.id === l.id}
                       disabled={busy}
@@ -791,14 +784,12 @@ export function Engine2DPanel({
                     <span className="small">
                       {" "}
                       {l.reasons.join(" ; ") || "refusé"}{" "}
-                      <button
-                        type="button"
-                        className="small"
+                      <Button size="small"
                         disabled={busy}
                         onClick={() => void keep(l)}
                       >
                         Garder ce dessin quand même
-                      </button>
+                      </Button>
                     </span>
                   ) : null}
                 </div>
@@ -835,8 +826,7 @@ export function Engine2DPanel({
                   {l.marks.map((m) => (
                     <label key={m.name}>
                       Taille de la zone : {m.label}{" "}
-                      <input
-                        type="range"
+                      <RangeInput
                         min={0.03}
                         max={0.5}
                         step={0.01}
@@ -864,14 +854,12 @@ export function Engine2DPanel({
                     </label>
                   ))}
                   {l.marks.length ? (
-                    <button
-                      type="button"
-                      className="small"
+                    <Button size="small"
                       disabled={busy}
                       onClick={() => void recalc(l.id)}
                     >
                       Retirer les zones protégées
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               );
@@ -904,13 +892,12 @@ export function Engine2DPanel({
                   <div key={l.id} className="marks-check">
                     <p className="small">
                       {nameOf(l)}{" "}
-                      <button
-                        className="small"
+                      <Button size="small"
                         disabled={busy}
                         onClick={() => void recalc(l.id)}
                       >
                         Recalculer les repères de {nameOf(l)}
-                      </button>
+                      </Button>
                     </p>
                     {inHost(
                       <MarkBoard
@@ -922,10 +909,9 @@ export function Engine2DPanel({
                   </div>
                 ))
             : null}
-          <details>
-            <summary className="small">
+          <Disclosure title={<>
               Pourquoi ce plan et dessins de la scène ({mine.length})
-            </summary>
+            </>} summaryProps={{ "className": "small" }}>
             {view.reason ? (
               <p className="small muted">Pourquoi : {view.reason}</p>
             ) : null}
@@ -960,12 +946,8 @@ export function Engine2DPanel({
                 </li>
               ))}
             </ul>
-            <details
-              onToggle={(e) => e.currentTarget.open && void loadReport()}
-            >
-              <summary className="small">
-                Refus des contrôles dans cette vidéo
-              </summary>
+            <Disclosure
+              onToggle={(e) => e.currentTarget.open && void loadReport()} title="Refus des contrôles dans cette vidéo" summaryProps={{ "className": "small" }}>
               {report && report.lines === 0 ? (
                 <p className="small muted">Aucun refus enregistré.</p>
               ) : null}
@@ -990,8 +972,8 @@ export function Engine2DPanel({
                   </ul>
                 </div>
               ))}
-            </details>
-          </details>
+            </Disclosure>
+          </Disclosure>
         </>
       ) : (
         <p className="small muted">

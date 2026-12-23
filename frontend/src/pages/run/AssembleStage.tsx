@@ -1,7 +1,9 @@
+import { Notice } from "../../ui/Notice";
 import { mediaUrl } from "../../api/client";
 import { AssemblyEffects } from "../../components/AssemblyEffects";
 import { sceneNumber } from "../../format";
 import type { RunCtx } from "./useRun";
+import { Button } from "../../ui/Button";
 
 /**
  * « Assemblage » (stage `assemble`): the video on the left, the music and the sound design on the right (#230).
@@ -26,9 +28,9 @@ export function AssembleStage({ r }: { r: RunCtx }) {
         <div className="assemble-settings">
           <h3>Réglages du montage</h3>
           {made && detail.assembly_outdated ? (
-            <p className="warning small" role="status">
+            <Notice tone="attention" className="small">
               Un réglage a changé depuis l'assemblage : réassemblez la vidéo pour qu'il compte.
-            </p>
+            </Notice>
           ) : null}
           {/* Mounted only here: it reads its data again every time the stage is shown. */}
           <AssemblyEffects
@@ -46,15 +48,13 @@ export function AssembleStage({ r }: { r: RunCtx }) {
           <ul>
             {(detail.scenes ?? []).map((scene) => (
               <li key={scene.index}>
-                <button
-                  type="button"
-                  className="thumb"
+                <Button className="thumb"
                   aria-label={`Ouvrir la scène ${sceneNumber(scene.index)}`}
                   onClick={() => openScene(scene.index)}
                 >
                   {scene.image ? <img src={mediaUrl(detail.id, scene.image)} alt="" loading="lazy" /> : <span className="thumb-empty" />}
                   <span className="small">{sceneNumber(scene.index)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

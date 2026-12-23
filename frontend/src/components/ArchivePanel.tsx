@@ -2,6 +2,9 @@ import { useState } from "react";
 import { api, json, type JobView, type SceneView, type Schemas } from "../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "./Confirm";
 import { Field } from "../ui/Field";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 type Picture = Schemas["ArchivePicture"];
 
@@ -76,36 +79,33 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
 
   const disabled = busy || working;
   return (
-    <details className="archive-panel" open={!!scene.archive}>
-      <summary>Image d'archive</summary>
+    <Disclosure className="archive-panel" open={!!scene.archive} title="Image d'archive">
       {scene.archive ? (
         <>
           <p className="small">{scene.archive.credit_text}</p>
           <div className="actions">
-            <button type="button" className="small" disabled={disabled} onClick={() => void remove()}>
+            <Button size="small" disabled={disabled} onClick={() => void remove()}>
               Retirer l'archive
-            </button>
+            </Button>
           </div>
         </>
       ) : null}
       <Field label="Mots à chercher sur Wikimedia Commons">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} />
+        <TextInput value={query} onChange={(e) => setQuery(e.target.value)} />
       </Field>
       <div className="actions">
-        <button type="button" className="small" disabled={disabled || !query.trim()} onClick={() => void search(query)}>
+        <Button size="small" disabled={disabled || !query.trim()} onClick={() => void search(query)}>
           Chercher une archive
-        </button>
-        <button type="button" className="small" disabled={disabled} onClick={() => void propose()}>
+        </Button>
+        <Button size="small" disabled={disabled} onClick={() => void propose()}>
           Proposer des mots-clés (Claude)
-        </button>
+        </Button>
       </div>
       {proposed.length ? (
         <div className="actions">
           {proposed.map((words) => (
-            <button
-              type="button"
-              key={words}
-              className="small"
+            <Button
+              key={words} size="small"
               disabled={disabled}
               onClick={() => {
                 setQuery(words);
@@ -113,7 +113,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
               }}
             >
               {words}
-            </button>
+            </Button>
           ))}
         </div>
       ) : null}
@@ -139,14 +139,14 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
                     Page sur Commons
                   </a>
                 </p>
-                <button type="button" className="small primary" disabled={disabled} onClick={() => void choose(picture)}>
+                <Button variant="primary" size="small" disabled={disabled} onClick={() => void choose(picture)}>
                   Utiliser cette image
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         </>
       ) : null}
-    </details>
+    </Disclosure>
   );
 }

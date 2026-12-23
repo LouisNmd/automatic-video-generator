@@ -5,6 +5,9 @@ import { PALETTE_LABELS } from "../../components/Editors";
 import { Field } from "../../ui/Field";
 import { formatUsd } from "../../format";
 import type { RunCtx } from "./useRun";
+import { Button } from "../../ui/Button";
+import { Select, TextInput } from "../../ui/inputs";
+import { Panel } from "../../ui/Panel";
 
 /** « Ambiance » (stage `mood`, #407): time, place and palette, settled before any drawing is paid. */
 export function MoodStage({ r }: { r: RunCtx }) {
@@ -13,12 +16,11 @@ export function MoodStage({ r }: { r: RunCtx }) {
   const setting = detail.setting ?? "";
   const palette = detail.palette || "warm";
   return (
-    <section className="card">
-      <h3>Ambiance</h3>
+    <Panel title="Ambiance" level={3}>
       <p className="small muted">Pour toutes les images de la vidéo, des personnages aux scènes.</p>
       {/* Remounted when the saved values change: the fields show what the script now holds. */}
       <MoodEditor key={`${setting}|${palette}`} r={r} setting={setting} palette={palette} />
-    </section>
+    </Panel>
   );
 }
 
@@ -71,16 +73,16 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
   return (
     <div className="editor">
       <Field label="Époque et lieu" hint="En anglais">
-        <input value={place} onChange={(e) => setPlace(e.target.value)} />
+        <TextInput value={place} onChange={(e) => setPlace(e.target.value)} />
       </Field>
       <Field label="Palette">
-        <select value={tone} onChange={(e) => setTone(e.target.value)}>
+        <Select value={tone} onChange={(e) => setTone(e.target.value)}>
           {Object.entries(PALETTE_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       {items.length ? (
         <p className="small warn">
@@ -91,10 +93,10 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
       {error ? <p className="error small">{error}</p> : null}
       {dirty ? (
         <div className="actions">
-          <button className="primary" disabled={r.busy} onClick={() => void save()}>
+          <Button variant="primary" disabled={r.busy} onClick={() => void save()}>
             Enregistrer
-          </button>
-          <button onClick={reset}>Annuler</button>
+          </Button>
+          <Button onClick={reset}>Annuler</Button>
         </div>
       ) : null}
     </div>

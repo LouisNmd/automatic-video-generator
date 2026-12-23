@@ -1,5 +1,7 @@
 import type { components } from "../api/schema";
 import { Slider } from "../ui/Slider";
+import { Button, LinkButton } from "../ui/Button";
+import { Checkbox } from "../ui/inputs";
 
 export type Effect = components["schemas"]["EffectView"];
 
@@ -46,8 +48,7 @@ export function Effects({ number, effects, manual, known, intensity, warning, di
                 const why = `fx-${number}-${e.id}`;
                 return (
                   <label key={e.id} className={`fx-item${off ? " off" : e.checked ? " on" : ""}`}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={!off && (e.checked ?? false)}
                       disabled={disabled || off}
                       aria-label={e.label}
@@ -83,16 +84,16 @@ export function Effects({ number, effects, manual, known, intensity, warning, di
       />
       <div className="fx-foot">
         {manual ? (
-          <button type="button" className="link" disabled={disabled} onClick={() => onChange({ effects: null, intensity: null })}>
+          <LinkButton disabled={disabled} onClick={() => onChange({ effects: null, intensity: null })}>
             Revenir au choix automatique
-          </button>
+          </LinkButton>
         ) : (
           <span />
         )}
         {onPreview ? (
-          <button type="button" className="small" disabled={disabled} onClick={onPreview}>
+          <Button size="small" disabled={disabled} onClick={onPreview}>
             Aperçu de la scène {number} · gratuit
-          </button>
+          </Button>
         ) : null}
       </div>
     </fieldset>

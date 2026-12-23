@@ -1,14 +1,14 @@
 import { HookPanel } from "../../components/HookPanel";
 import { Elapsed } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
+import { Panel } from "../../ui/Panel";
 
 /** « Accroche » (stage `hook`): shown unless the stage does not apply to this video. */
 export function HookStage({ r }: { r: RunCtx }) {
   const { detail } = r;
   if (!r.stages.some((s) => s.stage === "hook" && s.status !== "skipped") || !r.shows("hook")) return null;
   return (
-    <section className="card loading-zone" aria-busy={r.working("hook")}>
-      <h3>Accroche</h3>
+    <Panel title="Accroche" level={3} className="loading-zone" aria-busy={r.working("hook")}>
       {r.working("hook") ? (
         <div className="stage-loading">
           <div className="hook-skeletons" aria-hidden="true">
@@ -36,6 +36,6 @@ export function HookStage({ r }: { r: RunCtx }) {
         search={() => void r.runStage("hook")}
         keep={() => void r.validateCurrent(true)}
       />
-    </section>
+    </Panel>
   );
 }

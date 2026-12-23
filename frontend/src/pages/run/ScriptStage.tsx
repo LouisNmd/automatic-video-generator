@@ -5,14 +5,14 @@ import { ScriptReader } from "../../components/ScriptReader";
 import { SceneStructure } from "../../components/SceneStructure";
 import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
+import { Panel } from "../../ui/Panel";
 
 /** « Script »: the reading, or the « Textes » editor in its place (its open state lives in `useRun`). */
 export function ScriptStage({ r }: { r: RunCtx }) {
   const { detail } = r;
   if (!r.shows("script")) return null;
   return (
-    <section className="card loading-zone" aria-busy={r.working("script")}>
-      <h3>Script</h3>
+    <Panel title="Script" level={3} className="loading-zone" aria-busy={r.working("script")}>
       {r.working("script") ? (
         <div className="stage-loading">
           <PhaseList
@@ -83,6 +83,6 @@ export function ScriptStage({ r }: { r: RunCtx }) {
         />
         </>
       )}
-    </section>
+    </Panel>
   );
 }

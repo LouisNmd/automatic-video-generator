@@ -4,6 +4,9 @@ import { CopyButton } from "./PublishKit";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { typed, useDraft, useUnsaved } from "./drafts";
+import { Button } from "../ui/Button";
+import { Checkbox, Select, TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 /** The framings a shot may have (the labels of the assembly moves are not among them). */
 const SHOT_CAMERAS: Record<string, string> = {
@@ -80,10 +83,9 @@ function ImageTextField({
       <Field label={field.label}>
         <TextArea aria-label={name} value={french} disabled={busy} onChange={(e) => setFrench(e.target.value)} />
       </Field>
-      <details>
-        <summary className="small">Anglais envoyé à Gemini</summary>
+      <Disclosure title="Anglais envoyé à Gemini" summaryProps={{ "className": "small" }}>
         {english}
-      </details>
+      </Disclosure>
     </>
   );
 }
@@ -114,23 +116,22 @@ function ImageProposal({
           </p>
           <p className="small muted prompt-text">Avant : {f.before_fr || f.before}</p>
           <p className="small prompt-text">Après : {f.after_fr || f.after}</p>
-          <details>
-            <summary className="small">En anglais</summary>
+          <Disclosure title="En anglais" summaryProps={{ "className": "small" }}>
             <p className="small muted prompt-text">Avant : {f.before}</p>
             <p className="small prompt-text">Après : {f.after}</p>
-          </details>
+          </Disclosure>
         </div>
       ))}
       {outdated ? <p className="small warn">Les textes ont changé depuis : redemandez la proposition.</p> : null}
       <div className="actions">
         {outdated ? null : (
-          <button type="button" className="small primary" disabled={busy} onClick={onAccept}>
+          <Button variant="primary" size="small" disabled={busy} onClick={onAccept}>
             Accepter
-          </button>
+          </Button>
         )}
-        <button type="button" className="small" disabled={busy} onClick={onReject}>
+        <Button size="small" disabled={busy} onClick={onReject}>
           Refuser
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -256,14 +257,14 @@ export function ImagePlan({
       ))}
       <div className="actions">
         {translated ? null : (
-          <button type="button" className="small" disabled={busy} onClick={() => onAsk("Voir en français", { action: "to_french" })}>
+          <Button size="small" disabled={busy} onClick={() => onAsk("Voir en français", { action: "to_french" })}>
             Voir en français
-          </button>
+          </Button>
         )}
         {Object.keys(french).length ? (
-          <button type="button" className="small primary" disabled={busy} onClick={translate}>
+          <Button variant="primary" size="small" disabled={busy} onClick={translate}>
             Traduire
-          </button>
+          </Button>
         ) : null}
       </div>
       <Field label="Consigne de réécriture" hint="Par exemple : « plus sombre, vu de profil, sans la bougie ».">
@@ -276,14 +277,12 @@ export function ImagePlan({
         />
       </Field>
       <div className="actions">
-        <button
-          type="button"
-          className="small"
+        <Button size="small"
           disabled={busy || !hint.trim()}
           onClick={() => onAsk("Réécrire la description", { action: "rewrite", instructions: hint })}
         >
           Réécrire la description
-        </button>
+        </Button>
       </div>
       {sent?.proposal ? (
         <ImageProposal
@@ -301,7 +300,7 @@ export function ImagePlan({
         {sent?.sends_camera === false ? null : (
           <label>
             Cadrage et caméra{" "}
-            <select
+            <Select
               aria-label={`Cadrage de la scène ${number}`}
               value={camera}
               disabled={busy}
@@ -312,13 +311,13 @@ export function ImagePlan({
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}{" "}
         {sent?.sends_light === false ? null : (
           <label>
             Lumière{" "}
-            <input
+            <TextInput
               aria-label={`Lumière de la scène ${number}`}
               value={lightDraft ?? light}
               disabled={busy}
@@ -337,8 +336,7 @@ export function ImagePlan({
           Personnages présents :{" "}
           {cast.map((member) => (
             <label key={member.id}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={characters.includes(member.id)}
                 disabled={busy}
                 onChange={(e) =>
@@ -420,12 +418,12 @@ export function MotionPlan({
       </Field>
       {draft !== saved ? (
         <p className="small">
-          <button type="button" className="small primary" disabled={busy} onClick={() => void onSave({ shot: { motion: draft } })}>
+          <Button variant="primary" size="small" disabled={busy} onClick={() => void onSave({ shot: { motion: draft } })}>
             Enregistrer l'animation
-          </button>{" "}
-          <button type="button" className="small" onClick={() => setDraft(saved)}>
+          </Button>{" "}
+          <Button size="small" onClick={() => setDraft(saved)}>
             Annuler
-          </button>
+          </Button>
         </p>
       ) : null}
       {draft.trim() ? null : (
@@ -435,11 +433,11 @@ export function MotionPlan({
         <p className="small">
           <label>
             Consigne pour Claude (facultatif){" "}
-            <input type="text" maxLength={300} value={hint} onChange={(e) => setHint(e.target.value)} />
+            <TextInput maxLength={300} value={hint} onChange={(e) => setHint(e.target.value)} />
           </label>{" "}
-          <button type="button" className="small" disabled={busy} onClick={() => onRewrite(scene.index, hint)}>
+          <Button size="small" disabled={busy} onClick={() => onRewrite(scene.index, hint)}>
             {saved.trim() ? "Réécrire l'animation avec Claude" : "Écrire l'animation avec Claude"}
-          </button>
+          </Button>
         </p>
       ) : null}
     </div>

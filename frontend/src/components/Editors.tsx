@@ -5,6 +5,8 @@ import { useUnsaved } from "./drafts";
 import { formatUsd, sceneNumber } from "../format";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button, LinkButton } from "../ui/Button";
+import { FileInput, TextInput } from "../ui/inputs";
 
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
 export function useLiveCheck(run: string, patch: ScriptPatch | null) {
@@ -193,12 +195,12 @@ export function TextsEditor({
               <TextArea value={draft.text} onChange={(e) => change(i, { text: e.target.value })} />
             </Field>
             <Field label="Mot clé (facultatif)" hint="3 mots au plus, tel qu'écrit dans le texte">
-              <input value={draft.emphasis} onChange={(e) => change(i, { emphasis: e.target.value })} />
+              <TextInput value={draft.emphasis} onChange={(e) => change(i, { emphasis: e.target.value })} />
             </Field>
             <p className="small">
-              <button className="small" disabled={disabled} onClick={() => restoreText(i)}>
+              <Button size="small" disabled={disabled} onClick={() => restoreText(i)}>
                 Revenir au texte d'origine
-              </button>
+              </Button>
             </p>
           </fieldset>
         );
@@ -212,10 +214,10 @@ export function TextsEditor({
       {notice ? <p className="small muted">{notice}</p> : null}
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <button className="primary" onClick={() => void save()} disabled={disabled || check?.valid === false}>
+        <Button variant="primary" onClick={() => void save()} disabled={disabled || check?.valid === false}>
           Enregistrer les textes
-        </button>
-        <button onClick={onCancel}>Annuler</button>
+        </Button>
+        <Button onClick={onCancel}>Annuler</Button>
       </div>
     </div>
   );
@@ -247,10 +249,10 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
       <p className="small muted">Changer l'apparence redessine le personnage et tous les plans où il apparaît.</p>
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <button className="primary" onClick={() => void save()} disabled={disabled}>
+        <Button variant="primary" onClick={() => void save()} disabled={disabled}>
           Enregistrer
-        </button>
-        <button onClick={onCancel}>Annuler</button>
+        </Button>
+        <Button onClick={onCancel}>Annuler</Button>
       </div>
     </div>
   );
@@ -304,10 +306,10 @@ export function ImageDrop({
       }}
     >
       {children}
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void send(e.target.files?.[0])} />
-      <button className="link small" disabled={disabled} onClick={() => input.current?.click()}>
+      <FileInput ref={input} accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void send(e.target.files?.[0])} />
+      <LinkButton className="small" disabled={disabled} onClick={() => input.current?.click()}>
         {label}
-      </button>
+      </LinkButton>
       {error ? <p className="error small">{error}</p> : null}
     </div>
   );

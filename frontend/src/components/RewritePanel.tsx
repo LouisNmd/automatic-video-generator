@@ -2,6 +2,8 @@ import { useState } from "react";
 import { api, json, type RunDetail, type ScriptSaved } from "../api/client";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { Checkbox } from "../ui/inputs";
 
 const MAX = 1000;
 
@@ -71,13 +73,13 @@ export function RewritePanel({
       {found ? <p className="small">La relecture a trouvé {found} point{found > 1 ? "s" : ""}.</p> : null}
       {found && written ? (
         <label className="small">
-          <input type="checkbox" checked={withPoints} onChange={(e) => setWithPoints(e.target.checked)} /> Corriger aussi les points
+          <Checkbox checked={withPoints} onChange={(e) => setWithPoints(e.target.checked)} /> Corriger aussi les points
           signalés
         </label>
       ) : null}
-      <button type="button" disabled={busy || (!written && !found)} onClick={() => onRewrite(points)}>
+      <Button disabled={busy || (!written && !found)} onClick={() => onRewrite(points)}>
         Demander la réécriture
-      </button>
+      </Button>
       {!written && !found ? <p className="small muted">Écrivez une consigne, ou relisez le script pour signaler des points.</p> : null}
       {proposal?.refused ? <p className="warn small">Proposition refusée : {proposal.refused}.</p> : null}
       {proposal?.instructions && (groups.size || proposal.refused) ? (
@@ -106,17 +108,16 @@ export function RewritePanel({
             {scenes[0].voice_note ? <p className="small warn">{scenes[0].voice_note}</p> : null}
             {scenes[0].voice_silent ? (
               <label className="small">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={keepVoice.includes(members[0])}
                   onChange={(e) => setKeepVoice(e.target.checked ? [...keepVoice, members[0]] : keepVoice.filter((i) => i !== members[0]))}
                 />{" "}
                 La prononciation ne change pas : garder la voix
               </label>
             ) : null}
-            <button type="button" disabled={busy} onClick={() => void accept(members[0])}>
+            <Button disabled={busy} onClick={() => void accept(members[0])}>
               {members.length > 1 ? `Accepter ensemble les scènes ${numbers}` : `Accepter la scène ${numbers}`}
-            </button>
+            </Button>
           </div>
         );
       })}

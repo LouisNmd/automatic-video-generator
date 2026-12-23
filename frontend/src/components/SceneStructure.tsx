@@ -4,6 +4,9 @@ import { sceneNumber } from "../format";
 import { useConfirmText } from "./Confirm";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
+import { Button } from "../ui/Button";
+import { Select } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 /** What Claude proposed for one scene: kept here until the person saves it. */
 export interface PlanProposal {
@@ -59,8 +62,7 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
   };
 
   return (
-    <details className="scene-structure">
-      <summary>Ajouter, retirer ou déplacer des scènes</summary>
+    <Disclosure className="scene-structure" title="Ajouter, retirer ou déplacer des scènes">
       {!structure.allowed ? (
         <p className="small muted">{structure.reason}</p>
       ) : (
@@ -78,15 +80,15 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
                 <li key={`${scene.index}-${scene.text}`}>
                   <p>{scene.text || <em>Scène sans texte : écrivez-le avec « Modifier les textes ».</em>}</p>
                   <div className="actions">
-                    <button type="button" className="small" disabled={busy || !position?.up} onClick={() => void send(`/${scene.index}/move`, json("POST", { direction: "up" }))} aria-label={`Monter la scène ${number}`}>
+                    <Button size="small" disabled={busy || !position?.up} onClick={() => void send(`/${scene.index}/move`, json("POST", { direction: "up" }))} aria-label={`Monter la scène ${number}`}>
                       Monter
-                    </button>
-                    <button type="button" className="small" disabled={busy || !position?.down} onClick={() => void send(`/${scene.index}/move`, json("POST", { direction: "down" }))} aria-label={`Descendre la scène ${number}`}>
+                    </Button>
+                    <Button size="small" disabled={busy || !position?.down} onClick={() => void send(`/${scene.index}/move`, json("POST", { direction: "down" }))} aria-label={`Descendre la scène ${number}`}>
                       Descendre
-                    </button>
-                    <button type="button" className="small" disabled={busy || !position || !!position.delete} title={position?.delete ?? undefined} onClick={() => void remove(scene)} aria-label={`Supprimer la scène ${number}`}>
+                    </Button>
+                    <Button size="small" disabled={busy || !position || !!position.delete} title={position?.delete ?? undefined} onClick={() => void remove(scene)} aria-label={`Supprimer la scène ${number}`}>
                       Supprimer
-                    </button>
+                    </Button>
                     <AddScene number={number} beats={beats} busy={busy} onAdd={(beat) => void send("", json("POST", { index: i + 1, beat }))} />
                   </div>
                   {position?.delete ? <p className="small muted">{position.delete}</p> : null}
@@ -112,7 +114,7 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
         </p>
       ))}
       {error ? <p className="error small">{error}</p> : null}
-    </details>
+    </Disclosure>
   );
 }
 
@@ -121,16 +123,16 @@ function AddScene({ number, beats, busy, onAdd }: { number: number; beats: strin
   const chosen = beats.includes(beat) ? beat : (beats[0] ?? "");
   return (
     <span className="add-scene">
-      <select aria-label={`Partie du récit de la scène ajoutée après la scène ${number}`} value={chosen} onChange={(e) => setBeat(e.target.value)}>
+      <Select aria-label={`Partie du récit de la scène ajoutée après la scène ${number}`} value={chosen} onChange={(e) => setBeat(e.target.value)}>
         {beats.map((value) => (
           <option key={value} value={value}>
             {BEAT_LABELS[value] ?? value}
           </option>
         ))}
-      </select>
-      <button type="button" className="small" disabled={busy || !chosen} onClick={() => onAdd(chosen)} aria-label={`Ajouter une scène après la scène ${number}`}>
+      </Select>
+      <Button size="small" disabled={busy || !chosen} onClick={() => onAdd(chosen)} aria-label={`Ajouter une scène après la scène ${number}`}>
         Ajouter après
-      </button>
+      </Button>
     </span>
   );
 }
@@ -166,12 +168,12 @@ function PlanForm({
         <TextArea aria-label={`Mouvement de la scène ${number}`} value={motion} onChange={(e) => setMotion(e.target.value)} />
       </Field>
       <div className="actions">
-        <button type="button" className="small" disabled={busy || !scene.text.trim()} onClick={onPlan}>
+        <Button size="small" disabled={busy || !scene.text.trim()} onClick={onPlan}>
           Écrire le plan avec Claude
-        </button>
-        <button type="button" className="small primary" disabled={busy || !frame.trim()} onClick={() => onSave(shot, proposal?.staging ?? null)}>
+        </Button>
+        <Button variant="primary" size="small" disabled={busy || !frame.trim()} onClick={() => onSave(shot, proposal?.staging ?? null)}>
           Enregistrer le plan
-        </button>
+        </Button>
       </div>
     </div>
   );

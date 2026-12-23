@@ -5,6 +5,8 @@ import { withConfirmation } from "../../components/Confirm";
 import { ImageLoading } from "../../components/Loading";
 import { IMAGE_KINDS } from "./shared";
 import type { RunCtx } from "./useRun";
+import { Button } from "../../ui/Button";
+import { Badge } from "../../ui/Badge";
 
 /** « Personnages »: the cast, with the look editor and the redrawing of a reference image. */
 export function CastStage({ r }: { r: RunCtx }) {
@@ -49,8 +51,10 @@ export function CastStage({ r }: { r: RunCtx }) {
             )}
             <figcaption>
               <strong>{c.name}</strong> <code>{c.id}</code>
-              {c.real_person ? <span className="pill">personne réelle</span> : null}
-              <span className={`badge badge-${c.image_kind}`}>{IMAGE_KINDS[c.image_kind ?? "missing"]}</span>
+              {c.real_person ? <Badge>personne réelle</Badge> : null}
+              <Badge tone={c.image_kind === "missing" ? "error" : c.image_kind === "manual" ? "attention" : "neutral"} className={`badge-${c.image_kind}`}>
+                {IMAGE_KINDS[c.image_kind ?? "missing"]}
+              </Badge>
               <div className="small muted">{c.look}</div>
               {r.editingLook === c.id ? (
                 <LookEditor
@@ -66,12 +70,12 @@ export function CastStage({ r }: { r: RunCtx }) {
                 />
               ) : (
                 <div className="actions">
-                  <button className="small" disabled={r.busy} onClick={() => r.setEditingLook(c.id)}>
+                  <Button size="small" disabled={r.busy} onClick={() => r.setEditingLook(c.id)}>
                     Modifier le look
-                  </button>
-                  <button className="small" disabled={r.busy || !c.image} onClick={() => void redraw(c.id)}>
+                  </Button>
+                  <Button size="small" disabled={r.busy || !c.image} onClick={() => void redraw(c.id)}>
                     Redessiner
-                  </button>
+                  </Button>
                 </div>
               )}
               <ImageDrop
