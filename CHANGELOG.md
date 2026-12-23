@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.5.1 — décembre 2026
 
 - **Profondeur des scènes 2D** : la caméra donne du relief à partir d'un seul dessin, ce qui est près bougeant plus que ce qui est loin. Douce par défaut, forte ou à plat au choix, pour toute la vidéo (Réglages) ou scène par scène. Vos vidéos 2D déjà assemblées passent « à réassembler » (gratuit, rien ne se relance seul). L'app grossit d'environ 65 Mo (#422).
 - **Trousseau** : toutes les clés sont regroupées en une seule entrée, donc macOS ne demande le mot de passe qu'une fois par nouvelle version, après un message qui l'annonce. À cette première mise à jour, une dernière demande par ancienne clé ; aucune clé à ressaisir (#419).
