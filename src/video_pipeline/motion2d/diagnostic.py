@@ -16,11 +16,12 @@ from typing import Any
 import cv2
 import numpy as np
 
+from ..camera import plan_camera_2d
 from ..config import Settings
 from .layer import Canvas
 from .lit import breathing
-from .model import model_available
-from .parallax import depth_of
+from .model import models_available
+from .parallax import measure, prepare
 from .table import CANVAS
 from .writer import FrameWriter
 
@@ -66,8 +67,11 @@ def render_check(settings: Settings, target: Path | None = None) -> dict[str, An
                     np.asarray(cv2.resize(light(picture, i / fps), (width, height), interpolation=cv2.INTER_AREA))
                 )
         size = out.stat().st_size
-        # The packaged app must be able to load its depth model and make a map (#422).
-        depth = model_available() and depth_of(picture, Path(tmp) / "depth").shape == (256, 256)
+        # The packaged app must be able to load both models and measure a drawing (#422).
+        depth = False
+        if models_available():
+            camera = plan_camera_2d(settings, frames, "in")
+            depth = prepare(measure(picture, Path(tmp) / "depth"), "soft", camera).frames > 0
     return {
         "depth": depth,
         "numpy": np.__version__,
@@ -96,5 +100,5 @@ def report_lines(settings: Settings) -> list[str]:
         f"  rendu de {result['frames']} images en {result['size']} : {result['seconds']} s, "
         f"mémoire maximale {result['peak_memory_mb']} Mo",
         "  profondeur (parallaxe) : "
-        + ("modèle chargé" if result["depth"] else "modèle absent, caméra à plat (scripts/fetch_depth_model.py)"),
+        + ("modèles chargés" if result["depth"] else "modèles absents, caméra à plat (scripts/fetch_models.py)"),
     ]

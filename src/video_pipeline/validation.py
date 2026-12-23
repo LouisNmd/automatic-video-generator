@@ -30,7 +30,7 @@ from .config import AssemblerConfig, Settings
 from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .layers.models import LAYERS_DIR
-from .motion2d.model import DEPTH_VERSION
+from .motion2d.model import METHOD_VERSION
 from .motion2d.playable import playable
 from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
@@ -423,7 +423,7 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     if flat := [(i, move) for i, move in moves if depths[i] is None and settings.assembler.motion2d_zoom > 0]:
         parts.append(["camera2d", settings.assembler.motion2d_zoom, flat])
     if deep := [(i, move, depths[i]) for i, move in moves if depths[i] is not None]:
-        parts.append(["depth2d", DEPTH_VERSION, deep])
+        parts.append(["depth2d", METHOD_VERSION, deep])
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
     take = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)

@@ -37,8 +37,8 @@ from ..script_models import Scene
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
 from .camera import reframe
-from .model import DEPTH_VERSION
-from .parallax import Parallax, depth_of, prepare
+from .model import METHOD_VERSION
+from .parallax import Parallax, measure, prepare
 from .playable import playable
 from .recipes import RenderRefused, SceneInputs, decor_canvas, renderer
 from .table import BACKGROUND, CANVAS
@@ -179,7 +179,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
     move = scene_move(settings, number, fx.camera_move if fx else None)
     depth = scene_depth(settings, inputs.effects.depth.get(number), move)
     if depth is not None:
-        parts.append(["depth", depth, DEPTH_VERSION, move])
+        parts.append(["depth", depth, METHOD_VERSION, move])
     elif camera.moves:  # without a move, the key (and the pixels) of before the camera
         parts.append(["camera", camera.move, camera.amplitude])
     found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
@@ -256,8 +256,8 @@ def _parallax(setup: SceneSetup) -> Parallax | None:
     # Framed like in the recipe, so that the map lies on the picture it bends.
     picture = decor_canvas(drawing, 1.0 if kind.startswith("lit") else BACKGROUND)
     try:
-        depth = depth_of(picture, setup.seen_at[0] / LAYERS_DIR / DEPTH_DIR)
-        return prepare(depth, setup.depth, setup.camera, (CANVAS.width, CANVAS.height))
+        measured = measure(picture, setup.seen_at[0] / LAYERS_DIR / DEPTH_DIR)
+        return prepare(measured, setup.depth, setup.camera)
     except Exception as e:  # an unreadable model, not enough memory: the render never fails for the depth
         logger.warning(f"Profondeur indisponible, caméra à plat : {e}")
         setup.degraded = True

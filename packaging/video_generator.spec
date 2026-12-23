@@ -22,12 +22,7 @@ ROOT = Path(SPECPATH).parent
 MIN_MACOS = "15.0"
 VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/video_pipeline/__init__.py").read_text()).group(1)
 
-# The depth model of the parallax (#422): downloaded and checked by scripts/fetch_depth_model.py, never in git.
-if not (ROOT / "assets/models/midas-v21-small.onnx").is_file():
-    raise SystemExit("Modèle de profondeur absent : lancez python scripts/fetch_depth_model.py")
-
 datas = [
-    (str(ROOT / "assets/models"), "assets/models"),
     (str(ROOT / "prompts"), "prompts"),
     (str(ROOT / "assets/fonts"), "assets/fonts"),
     (str(ROOT / "assets/music"), "assets/music"),  # CC0 music catalogue (#94), empty until tracks are added

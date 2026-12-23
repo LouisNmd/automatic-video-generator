@@ -27,6 +27,3 @@ costs.jsonl
 
 # Originaux téléchargés à la main pour la musique (scripts/prepare_music.py)
 assets/music/_originaux/
-
-# Modèle de profondeur (64 Mo), téléchargé par scripts/fetch_depth_model.py
-assets/models/*.onnx

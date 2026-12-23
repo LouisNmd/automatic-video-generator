@@ -1,3 +1,4 @@
+import { ModelsOffer } from "./ParallaxModels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
@@ -1333,7 +1334,10 @@ function ScenePanel({
                     </Select>
                   </label>
                   {assembly?.depth_available === false ? (
-                    <p className="small muted">Modèle de profondeur absent : la caméra reste à plat.</p>
+                    <ModelsOffer
+                      offer={(assembly.depth_choices?.[String(i)] ?? assembly.depth_default) !== "flat" && effective !== "none"}
+                      onReady={reload}
+                    />
                   ) : null}
                 </>
               ) : null}

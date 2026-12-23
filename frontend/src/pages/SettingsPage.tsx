@@ -3,6 +3,7 @@ import { api, json, type AppInfo } from "../api/client";
 import { BugReportButton } from "../components/BugReportButton";
 import { InstallSection } from "./InstallSection";
 import { KeysSection } from "./KeysSection";
+import { ModelsSection } from "../components/ParallaxModels";
 import { SettingsFormSection } from "./SettingsFormSection";
 import { StatsSection } from "./StatsSection";
 import { UpdateSection } from "./UpdateSection";
@@ -32,6 +33,7 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
       <StatsSection />
       <InstallSection refresh={refresh} />
       <SettingsFormSection />
+      <ModelsSection />
       <UpdateSection />
       <Panel title="Un problème ?" level={3}>
         <BugReportButton />

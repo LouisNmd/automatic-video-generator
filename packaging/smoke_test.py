@@ -151,6 +151,12 @@ def main(app: Path) -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         env = os.environ | {"VIDEO_GEN_APP_SUPPORT": f"{tmp}/support", "VIDEO_GEN_DATA": f"{tmp}/work"}
+        # The models of the parallax (#422) are not in the app: put where the app would have downloaded them.
+        if source := os.environ.get("SMOKE_MODELS"):
+            modeles = Path(tmp) / "support" / "modeles"
+            modeles.mkdir(parents=True)
+            for model in Path(source).glob("*.onnx"):
+                (modeles / model.name).symlink_to(model.resolve())
         for name in ("PATH",):
             env[name] = "/usr/bin:/bin"  # like an app opened from the Finder: no ffmpeg on the PATH
 
@@ -246,7 +252,7 @@ def main(app: Path) -> None:
         if data["frames"] < 1 or data["bytes"] < 1000:
             fail(f"rendu de diagnostic vide : {data}")
         if not data["depth"]:
-            fail("modèle de profondeur absent de l'app (#422)")
+            fail("l'app ne sait pas charger les modèles de parallaxe (#422)")
         print(
             f"OK : moteur 2D (NumPy {data['numpy']}, OpenCV {data['opencv']}) : {data['frames']} images en "
             f"{data['size']}, {data['seconds']} s, mémoire maximale {data['peak_memory_mb']} Mo"

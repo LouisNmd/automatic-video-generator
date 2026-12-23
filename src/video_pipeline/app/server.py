@@ -50,7 +50,8 @@ from ..bug_report import build_report
 from ..config import Settings, check_duration, resource_path
 from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
-from ..motion2d.model import model_available
+from ..models_download import ModelDownloader
+from ..motion2d.model import models_available
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import (
     MINE,
@@ -101,6 +102,7 @@ from . import (
     editing,
     engine2d_api,
     hook_api,
+    models_api,
     self_update,
     stats_api,
     store,
@@ -371,7 +373,7 @@ class AssemblyView(BaseModel):
     camera_effective: list[str] = []
     #: Depth chosen by 2D scene (``soft``, ``strong``, ``flat``); None = the general setting everywhere (#422).
     depth_choices: dict[int, str] | None = None
-    #: The general setting, and whether the depth model is there (without it every scene is flat).
+    #: The general setting, and whether the two models are there (without it every scene is flat).
     depth_default: str = "soft"
     depth_available: bool = False
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
@@ -1996,7 +1998,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             camera_effective=_camera_effective(run_dir, options, len(scenes)),
             depth_choices=options.depth_choices or None,
             depth_default=_settings().assembler.motion2d_depth,
-            depth_available=model_available(),
+            depth_available=models_available(),
         )
 
     @app.get("/api/runs/{run}/assembly", response_model=AssemblyView)
@@ -2559,6 +2561,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             headers={"Content-Disposition": 'attachment; filename="couts-video-generator.csv"'},
         )
 
+    app.state.models = ModelDownloader()
+    models_api.register(app, app.state.models)
     update_api.register(app, updater, keystore.confirm_started)
 
     # ------------------------------------------------------------- front

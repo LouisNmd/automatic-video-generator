@@ -35,7 +35,7 @@ from .effects import AssemblyOptions
 from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
-from .motion2d.model import DEPTH_VERSION
+from .motion2d.model import METHOD_VERSION
 from .motion2d.playable import playable
 from .motion_writer import write_json_atomic
 from .scene2d_choices import CHOICES, choice_of
@@ -145,7 +145,7 @@ class PreviewState:
                 camera = plan_camera_2d(self.settings, inputs.frames[index], move)
                 depth = scene_depth(self.settings, inputs.effects.depth.get(index), move)
                 if depth is not None:
-                    parts.append(["depth", depth, DEPTH_VERSION, move])
+                    parts.append(["depth", depth, METHOD_VERSION, move])
                 elif camera.moves:
                     parts.append(["camera2d", camera.move, camera.amplitude])
         return parts

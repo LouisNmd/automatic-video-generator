@@ -2,7 +2,7 @@
 
 ## Non publié
 
-- **Profondeur des scènes 2D** : la caméra donne du relief à partir d'un seul dessin, ce qui est près bougeant plus que ce qui est loin. Douce par défaut, forte ou à plat au choix, pour toute la vidéo (Réglages) ou scène par scène. Vos vidéos 2D déjà assemblées passent « à réassembler » (gratuit, rien ne se relance seul). L'app grossit d'environ 65 Mo (#422).
+- **Profondeur des scènes 2D** : la caméra donne du relief à partir d'un seul dessin. Chaque personnage bouge d'un seul bloc, sans se déformer, et le décor s'étage de haut en bas. Douce par défaut, forte ou à plat au choix, pour toute la vidéo (Réglages) ou scène par scène. L'app propose de télécharger les outils de parallaxe une seule fois (environ 245 Mo) ; rien ne part sans votre clic. Vos vidéos 2D déjà assemblées passent alors « à réassembler » (gratuit, rien ne se relance seul) (#422).
 
 ## 1.5.1 — décembre 2026
 
