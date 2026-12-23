@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "../ui/Button";
 
 /** Closer than this to the end (px), the box counts as « at the end » and follows the new lines. */
 const NEAR_END = 24;
@@ -41,9 +42,9 @@ export function LogView({ lines, stderr }: { lines: { level: string; message: st
         {errors}
       </pre>
       {away ? (
-        <button type="button" className="small log-end" onClick={toEnd}>
+        <Button size="small" className="log-end" onClick={toEnd}>
           Aller à la fin du journal
-        </button>
+        </Button>
       ) : null}
     </div>
   );

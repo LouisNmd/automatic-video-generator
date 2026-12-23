@@ -1,5 +1,6 @@
 import { formatUsd } from "../../format";
 import type { RunCtx } from "./useRun";
+import { Button } from "../../ui/Button";
 
 interface BarButton {
   label: string;
@@ -304,26 +305,23 @@ export function ActionBar({ r }: { r: RunCtx }) {
       <div className="action-bar-inner">
         <div className="action-bar-left">
           {plan.secondary.map((b) => (
-            <button
+            <Button
               key={b.label}
-              type="button"
               disabled={b.disabled}
               onClick={b.onClick}
             >
               {b.label}
-            </button>
+            </Button>
           ))}
           {plan.why ? <span className="small muted">{plan.why}</span> : null}
         </div>
         {plan.primary ? (
-          <button
-            type="button"
-            className="primary"
+          <Button variant="primary"
             disabled={plan.primary.disabled}
             onClick={plan.primary.onClick}
           >
             {plan.primary.label}
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>

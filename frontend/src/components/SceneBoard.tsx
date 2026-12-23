@@ -26,6 +26,11 @@ import { ImagePlan, MotionPlan } from "./ScenePlan";
 import { typed as drafts, useDraft } from "./drafts";
 import { Engine2DPanel } from "./Engine2DPanel";
 import { TextArea } from "../ui/TextArea";
+import { Badge } from "../ui/Badge";
+import { Panel } from "../ui/Panel";
+import { Button, LinkButton } from "../ui/Button";
+import { Checkbox, NumberInput, Select, TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
 
 export const PARTS = ["image", "animation", "montage"] as const;
 type Part = (typeof PARTS)[number];
@@ -185,6 +190,8 @@ function usePrice(path: string, version: string | undefined): number | null {
   }, [path, version]);
   return price && price.path === path && price.usd > 0 ? price.usd : null;
 }
+
+const PART_TONES: Record<string, "ok" | "attention" | "error"> = { validated: "ok", stale: "attention", failed: "error" };
 
 /**
  * The scenes, one at a time (#233): a strip of thumbnails with the state of each scene, then the scene chosen with its
@@ -364,8 +371,7 @@ export function SceneBoard({
         ? "en attente de dessin"
         : (PART_STATUS_TEXT[status] ?? status);
     return (
-      <button
-        type="button"
+      <Button
         className={`film film-${status}${large ? " film-large" : ""}${isWaiting ? " film-waiting" : ""}${s.index === shownIndex ? " film-current" : ""}`}
         aria-label={`Scène ${s.index + 1} : ${state}${alerts.length ? ", avec une alerte" : ""}`}
         aria-current={s.index === shownIndex ? "true" : undefined}
@@ -391,7 +397,7 @@ export function SceneBoard({
           </span>
         </span>
         <span className="film-state">{state}</span>
-      </button>
+      </Button>
     );
   };
 
@@ -440,7 +446,7 @@ export function SceneBoard({
             {missingImages.length > 0 ? (
               <span className="small">
                 {missingImages.length} {plural(missingImages.length, "image manquante", "images manquantes")} ·{" "}
-                <button
+                <Button
                   disabled={busy}
                   onClick={() =>
                     void task("Dessiner les images manquantes", (confirmed) =>
@@ -452,12 +458,12 @@ export function SceneBoard({
                   }
                 >
                   Dessiner les images manquantes
-                </button>
+                </Button>
               </span>
             ) : null}
             {missingSounds.length > 0 ? (
               <span className="small">
-                <button
+                <Button
                   disabled={busy}
                   onClick={() =>
                     void task("Générer les bruitages manquants", (confirmed) =>
@@ -466,14 +472,14 @@ export function SceneBoard({
                   }
                 >
                   Générer les bruitages manquants ({missingSounds.length}, ≈ {formatUsd(ambience?.missing_usd ?? 0)})
-                </button>
+                </Button>
               </span>
             ) : null}
             {toDraw.length > 0 ? (
               <span className="small">
                 {toDraw.length} {plural(toDraw.length, "scène sans calques", "scènes sans calques")}
                 {layers && layers.usd_high > 0 ? ` · ≈ ${formatUsd(layers.usd_high)}` : ""} ·{" "}
-                <button
+                <Button
                   disabled={busy}
                   title="Dessine les calques manquants des scènes en moteur 2D, les compose, puis lance leur aperçu (une confirmation avant tout paiement)."
                   onClick={() =>
@@ -486,14 +492,14 @@ export function SceneBoard({
                   }
                 >
                   Lancer l'animation 2D des {toDraw.length} {plural(toDraw.length, "scène", "scènes")}
-                </button>
+                </Button>
               </span>
             ) : null}
             {toAnimate.length > 0 ? (
               <span className="small">
                 {toAnimate.length} {plural(toAnimate.length, "scène à animer", "scènes à animer")}
                 {model && !model.key_set ? " · clé du modèle manquante" : ""} ·{" "}
-                <button
+                <Button
                   disabled={busy || !model?.key_set}
                   onClick={() =>
                     void task("Générer les clips IA des scènes cochées", (confirmed) =>
@@ -502,7 +508,7 @@ export function SceneBoard({
                   }
                 >
                   Générer les clips IA ({toAnimate.length})
-                </button>
+                </Button>
               </span>
             ) : null}
           </div>
@@ -510,7 +516,7 @@ export function SceneBoard({
         <div className="actions">
           <label className="small">
             Modèle d'animation par défaut{" "}
-            <select
+            <Select
               value={model?.id ?? ""}
               disabled={busy || models.length === 0}
               onChange={(e) =>
@@ -523,31 +529,27 @@ export function SceneBoard({
                   {m.key_set ? "" : " · clé manquante"}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <span className="small" id="animate-choice">
             Clips IA :
           </span>
           <span role="group" aria-labelledby="animate-choice" className="actions">
-            <button type="button" className="small" disabled={busy} onClick={() => void selectScenes(null)}>
+            <Button size="small" disabled={busy} onClick={() => void selectScenes(null)}>
               Toutes
-            </button>
-            <button type="button" className="small" disabled={busy} onClick={() => void selectScenes([])}>
+            </Button>
+            <Button size="small" disabled={busy} onClick={() => void selectScenes([])}>
               Aucune
-            </button>
-            <button
-              type="button"
-              className="small"
+            </Button>
+            <Button size="small"
               disabled={busy || scenes.every((s) => s.clip?.status !== "missing")}
               onClick={() => void selectScenes(scenes.filter((s) => s.clip?.status === "missing").map((s) => s.index))}
             >
               Seulement les scènes sans clip
-            </button>
+            </Button>
           </span>
           {pending.length ? (
-            <button
-              type="button"
-              className="small"
+            <Button size="small"
               disabled={busy || !model?.key_set}
               title="Reprend la tâche déjà lancée chez le fournisseur : rien n'est payé deux fois."
               onClick={() =>
@@ -557,7 +559,7 @@ export function SceneBoard({
               }
             >
               Reprendre les clips en attente ({pending.length})
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -583,32 +585,30 @@ export function SceneBoard({
             ))}
           </ol>
         )}
-        <button type="button" className="small" onClick={() => setPlay({})}>
+        <Button size="small" onClick={() => setPlay({})}>
           Lire toute la vidéo
-        </button>
-        <button type="button" className="small" aria-pressed={sheet} onClick={() => onSheet?.(!sheet)}>
+        </Button>
+        <Button size="small" aria-pressed={sheet} onClick={() => onSheet?.(!sheet)}>
           {sheet ? "Revenir à une scène" : "Voir la planche"}
-        </button>
+        </Button>
       </div>
 
       {sheet ? (
         <section className="contact-sheet" aria-label="Planche des scènes">
           <div className="actions sheet-filters" role="group" aria-label="Filtres de la planche">
             {filterChoices.map(([id, label, n]) => (
-              <button
-                key={id}
-                type="button"
-                className="small"
+              <Button
+                key={id} size="small"
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
               >
                 {label} ({n})
-              </button>
+              </Button>
             ))}
             {castChoices.length > 0 ? (
               <label className="small">
                 Personnage{" "}
-                <select
+                <Select
                   aria-label="Filtrer par personnage"
                   value={character}
                   onChange={(e) => setCharacter(e.target.value)}
@@ -619,7 +619,7 @@ export function SceneBoard({
                       {c.name} ({c.n})
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : null}
           </div>
@@ -678,9 +678,9 @@ export function SceneBoard({
       ) : null}
       {nextWaiting && scene && nextWaiting.index !== scene.index ? (
         <p className="small">
-          <button type="button" className="link small" onClick={() => choose(nextWaiting.index)}>
+          <LinkButton className="small" onClick={() => choose(nextWaiting.index)}>
             Aller à la prochaine scène à valider (scène {nextWaiting.index + 1})
-          </button>
+          </LinkButton>
         </p>
       ) : null}
     </section>
@@ -882,10 +882,18 @@ function ScenePanel({
     const state = partState(scene, name);
     const status = state?.status ?? "locked";
     return (
-      <fieldset className="board-part" aria-label={`${PART_LABELS[name]} de la scène ${number}`}>
-        <legend>
-          {label} <span className={`pill stage-${status}`}>{PART_STATUS_TEXT[status] ?? status}</span>
-        </legend>
+      <Panel
+        className="board-part"
+        level={3}
+        role="group"
+        aria-label={`${PART_LABELS[name]} de la scène ${number}`}
+        title={label}
+        aside={
+          <Badge tone={PART_TONES[status]} className={`stage-${status}`}>
+            {PART_STATUS_TEXT[status] ?? status}
+          </Badge>
+        }
+      >
         {status === "stale" && state?.stale_reason ? (
           <p className="warn small">À revalider : {state.stale_reason}</p>
         ) : null}
@@ -893,12 +901,12 @@ function ScenePanel({
         {extra}
         <div className="actions">
           {status === "validated" ? (
-            <button className="small" disabled={busy} onClick={() => void flip(name, "reopen")}>
+            <Button size="small" disabled={busy} onClick={() => void flip(name, "reopen")}>
               Rouvrir {PART_LABELS[name].toLowerCase()} de la scène {number}
-            </button>
+            </Button>
           ) : null}
         </div>
-      </fieldset>
+      </Panel>
     );
   };
 
@@ -957,66 +965,61 @@ function ScenePanel({
         {scene.preview && scene.preview_stale && !drawing && !marksOpen ? (
           <p className="small muted">
             L'aperçu animé date d'avant la dernière modification.{" "}
-            <button type="button" className="small" disabled={busy} onClick={() => void preview()}>
+            <Button size="small" disabled={busy} onClick={() => void preview()}>
               Aperçu de la scène {number}
-            </button>
+            </Button>
           </p>
         ) : null}
       </div>
       <div className="scene-side">
         <header className="scene-head">
           <div className="actions">
-            <button
-              type="button"
-              className="small"
+            <Button size="small"
               disabled={previous === null}
               onClick={() => previous !== null && onChoose(previous)}
             >
               ← Scène précédente
-            </button>
+            </Button>
             <strong>
               Scène {number} / {total}
             </strong>
-            <button
-              type="button"
-              className="small"
+            <Button size="small"
               disabled={next === null}
               onClick={() => next !== null && onChoose(next)}
             >
               Scène suivante →
-            </button>
+            </Button>
           </div>
           <div className="actions">
             {ownStatuses.map((name) => {
               const status = partState(scene, name)?.status ?? "locked";
               return (
-                <span key={name} className={`pill stage-${status}`}>
+                <Badge key={name} tone={PART_TONES[status]} className={`stage-${status}`}>
                   {PART_LABELS[name]} : {PART_STATUS_TEXT[status] ?? status}
-                </span>
+                </Badge>
               );
             })}
             {scene.cost_usd != null ? <span className="small muted">{formatUsd(scene.cost_usd)}</span> : null}
           </div>
           <p className="small">
-            <button
-              type="button"
-              className="small"
+            <Button size="small"
               onClick={() => onPlayNeighbours(previous ?? scene.index, next ?? scene.index)}
             >
               Lire avec les scènes voisines
-            </button>
+            </Button>
           </p>
           <p className="small muted">
             {scene.start != null ? `Au temps ${scene.start.toFixed(1)} s · ` : ""}durée{" "}
             {scene.duration != null ? `${scene.duration.toFixed(1)} s` : "–"}
           </p>
         </header>
+        <Panel title="Texte lu" level={3}>
         {text === null ? (
           <p className="scene-text">
             {scene.text}{" "}
-            <button className="small" disabled={busy} onClick={() => setText(scene.text)}>
+            <Button size="small" disabled={busy} onClick={() => setText(scene.text)}>
               Modifier le texte
-            </button>
+            </Button>
           </p>
         ) : (
           <div>
@@ -1026,12 +1029,12 @@ function ScenePanel({
               onChange={(e) => setText(e.target.value)}
             />
             <div className="actions">
-              <button className="small primary" onClick={() => void saveText()}>
+              <Button variant="primary" size="small" onClick={() => void saveText()}>
                 Enregistrer le texte
-              </button>
-              <button className="small" onClick={() => setText(null)}>
+              </Button>
+              <Button size="small" onClick={() => setText(null)}>
                 Annuler
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -1042,7 +1045,7 @@ function ScenePanel({
         ))}
         <p className="small">
           Mot clé :{" "}
-          <input
+          <TextInput
             aria-label={`Mot clé de la scène ${number}`}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -1054,6 +1057,7 @@ function ScenePanel({
             </span>
           ) : null}
         </p>
+        </Panel>
         {costs.length ? (
           <p className="small muted">
             Coût de la scène :{" "}
@@ -1062,8 +1066,7 @@ function ScenePanel({
         ) : null}
 
         <div className="scene-blocks">
-          <fieldset className="board-block" aria-label={`Mouvement de la scène ${number}`}>
-            <legend>Mouvement</legend>
+          <Panel className="board-block" level={3} role="group" aria-label={`Mouvement de la scène ${number}`} title="Mouvement">
             <Engine2DPanel
               run={run}
               index={i}
@@ -1083,8 +1086,7 @@ function ScenePanel({
                   "Clip IA",
                   <>
                     <label className="small">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={scene.selected}
                         disabled={busy}
                         onChange={(e) => onSelect(e.target.checked)}
@@ -1096,7 +1098,7 @@ function ScenePanel({
                     ) : null}
                     <label className="small">
                       Modèle{" "}
-                      <select
+                      <Select
                         aria-label={`Modèle d'animation de la scène ${number}`}
                         value={scene.clip_model_choice ?? ""}
                         disabled={busy}
@@ -1109,12 +1111,11 @@ function ScenePanel({
                             {m.key_set ? "" : " · clé manquante"}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>{" "}
                     <label className="small">
                       Durée (s){" "}
-                      <input
-                        type="number"
+                      <NumberInput
                         aria-label={`Durée du clip de la scène ${number}`}
                         value={duration}
                         min={model?.min_duration}
@@ -1138,8 +1139,7 @@ function ScenePanel({
                       onRewrite={onRewrite}
                       onSave={patchScript}
                     />
-                    <details>
-                      <summary className="small">Prompt complet de l'animation</summary>
+                    <Disclosure title="Prompt complet de l'animation" summaryProps={{ "className": "small" }}>
                     <label className="small">
                       Prompt complet de l'animation{" "}
                       <TextArea
@@ -1152,19 +1152,16 @@ function ScenePanel({
                       />
                     </label>
                       <div className="actions">
-                        <button
-                          type="button"
-                          className="small"
+                        <Button size="small"
                           disabled={busy || !scene.motion_prompt}
                           onClick={() => void patchScript({ motion_prompt: "" })}
                         >
                           Revenir au prompt d'animation généré
-                        </button>
+                        </Button>
                       </div>
-                    </details>
+                    </Disclosure>
                     <div className="actions">
-                      <button
-                        className="small"
+                      <Button size="small"
                         disabled={busy || (!!model && !model.key_set)}
                         onClick={() =>
                           void task(`${hasClip ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
@@ -1183,7 +1180,7 @@ function ScenePanel({
                       >
                         {hasClip ? "Refaire le clip IA" : "Générer le clip IA"}
                         {clipPrice ? ` · ≈ ${formatUsd(clipPrice)}` : ""}
-                      </button>
+                      </Button>
                     </div>
                     {scene.clip?.media ? (
                       <video className="clip" src={mediaUrl(run, scene.clip.media)} controls muted preload="none" />
@@ -1191,7 +1188,7 @@ function ScenePanel({
                   </>,
                 )
               : null}
-          </fieldset>
+          </Panel>
 
           {part(
             "image",
@@ -1220,8 +1217,7 @@ function ScenePanel({
             >
               {is2d ? null : (
                 <div className="actions">
-                  <button
-                    className="small"
+                  <Button size="small"
                     disabled={busy}
                     onClick={() => {
                       setComparedFrom((scene.versions ?? []).length);
@@ -1237,7 +1233,7 @@ function ScenePanel({
                   >
                     {scene.image ? "Redessiner l'image" : "Dessiner l'image clé"}
                     {redrawPrice ? ` · ≈ ${formatUsd(redrawPrice)}` : ""}
-                  </button>
+                  </Button>
                 </div>
               )}
               <ImageVersions
@@ -1252,8 +1248,7 @@ function ScenePanel({
                 onDismiss={() => setComparedFrom(null)}
                 onError={onError}
               />
-              <details>
-                <summary className="small">Prompt complet de l'image</summary>
+              <Disclosure title="Prompt complet de l'image" summaryProps={{ "className": "small" }}>
                 <label className="small">
                   Prompt complet de l'image{" "}
                   <TextArea
@@ -1265,15 +1260,14 @@ function ScenePanel({
                   />
                 </label>
                 <div className="actions">
-                  <button
-                    className="small"
+                  <Button size="small"
                     disabled={busy || !scene.image_prompt}
                     onClick={() => void patchScript({ image_prompt: "" })}
                   >
                     Revenir au prompt généré
-                  </button>
+                  </Button>
                 </div>
-              </details>
+              </Disclosure>
             </ImageDrop>
             {archiveEnabled || scene.archive ? (
               <ArchivePanel base={base} scene={scene} busy={busy} onChanged={reload} onJob={onJob} />
@@ -1291,7 +1285,7 @@ function ScenePanel({
                 <>
                   <label className="small">
                     Caméra{" "}
-                    <select
+                    <Select
                       aria-label={`Caméra de la scène ${number}`}
                       value={cameraChoice}
                       disabled={busy || !assembly}
@@ -1307,7 +1301,7 @@ function ScenePanel({
                           {label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   {effective ? (
                     <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span>
@@ -1316,8 +1310,7 @@ function ScenePanel({
               )}
               <div className="actions">
                 <label className="small">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={(assembly?.flash_scenes ?? []).includes(i)}
                     disabled={busy || !assembly}
                     onChange={(e) =>
@@ -1328,8 +1321,7 @@ function ScenePanel({
                 </label>
                 {i > 0 ? (
                   <label className="small">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={(assembly?.transition_scenes ?? []).includes(i)}
                       disabled={busy || !assembly}
                       onChange={(e) =>
@@ -1342,14 +1334,12 @@ function ScenePanel({
                   </label>
                 ) : null}
                 {i > 0 && assembly?.transition_suggestions?.includes(i) && !assembly.transition_scenes?.length ? (
-                  <button
-                    type="button"
-                    className="small"
+                  <Button size="small"
                     disabled={busy}
                     onClick={() => void saveAssembly({ transition_scenes: assembly.transition_suggestions })}
                   >
                     Transitions aux changements de partie
-                  </button>
+                  </Button>
                 ) : null}
               </div>
               <AmbienceBlock
@@ -1362,9 +1352,9 @@ function ScenePanel({
                 onError={onError}
               />
               <div className="actions">
-                <button className="small" disabled={busy} onClick={() => void preview()}>
+                <Button size="small" disabled={busy} onClick={() => void preview()}>
                   Aperçu de la scène {number}
-                </button>
+                </Button>
               </div>
             </>,
           )}

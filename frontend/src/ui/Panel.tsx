@@ -12,7 +12,7 @@ export function Panel({
   const id = useId();
   const Heading = `h${level}` as const;
   return (
-    <section className={className ? `panel ${className}` : "panel"} aria-labelledby={id} {...props}>
+    <section className={className ? `panel ${className}` : "panel"} aria-labelledby={props["aria-label"] ? undefined : id} {...props}>
       <header className="panel-head">
         <Heading id={id}>{title}</Heading>
         {aside ? <div className="panel-aside">{aside}</div> : null}

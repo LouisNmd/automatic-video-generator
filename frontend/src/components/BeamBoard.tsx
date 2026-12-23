@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { components } from "../api/schema";
 import { Slider } from "../ui/Slider";
+import { Button, LinkButton } from "../ui/Button";
 
 export type Beam = components["schemas"]["BeamView"];
 export type Placement = components["schemas"]["BeamPlacement"];
@@ -94,18 +95,18 @@ export function BeamBoard({ number, url, beam, disabled, onSave }: Props) {
       ) : null}
       <div className="actions">
         {placing ? (
-          <button type="button" className="small" onClick={stop}>
+          <Button size="small" onClick={stop}>
             Annuler
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="small" disabled={disabled} onClick={() => setPlacing(true)}>
+          <Button size="small" disabled={disabled} onClick={() => setPlacing(true)}>
             {placed ? "Replacer le faisceau" : "Placer le faisceau"}
-          </button>
+          </Button>
         )}
         {placed && !placing ? (
-          <button type="button" className="link" disabled={disabled} onClick={() => onSave(null)}>
+          <LinkButton disabled={disabled} onClick={() => onSave(null)}>
             Revenir à la détection
-          </button>
+          </LinkButton>
         ) : null}
       </div>
     </div>

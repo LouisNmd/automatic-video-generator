@@ -1,7 +1,9 @@
+import { Notice } from "../ui/Notice";
 import { useEffect, useState } from "react";
 import { api, json, type SceneView } from "../api/client";
 import { sceneNumber } from "../format";
 import { MusicPicker } from "./MusicPicker";
+import { LinkButton } from "../ui/Button";
 
 interface Assembly {
   flash_scenes: number[];
@@ -76,9 +78,9 @@ export function AssemblyEffects({
       <span key={index}>
         {n === 0 ? "" : n === list.length - 1 ? " et " : ", "}
         {onOpenScene ? (
-          <button type="button" className="link small" onClick={() => onOpenScene(index)}>
+          <LinkButton className="small" onClick={() => onOpenScene(index)}>
             {sceneNumber(index)}
-          </button>
+          </LinkButton>
         ) : (
           sceneNumber(index)
         )}
@@ -98,9 +100,9 @@ export function AssemblyEffects({
         Le zoom rapide à chaque coupe et le mot clé sont toujours là. Aucun effet ne décale l'image par rapport à la voix.
       </p>
       {state.warnings.map((warning) => (
-        <p key={warning} className="warning small" role="status">
+        <Notice tone="attention" key={warning} className="small">
           {warning}
-        </p>
+        </Notice>
       ))}
       <ul className="effects-summary" aria-label="Flashs">
         <li className="small">
@@ -112,9 +114,9 @@ export function AssemblyEffects({
           ) : (
             <>
               Aucun flash blanc.{" "}
-              <button type="button" className="link small" disabled={disabled} onClick={() => save([turn])}>
+              <LinkButton className="small" disabled={disabled} onClick={() => save([turn])}>
                 Ajouter un flash sur le retournement (scène {sceneNumber(turn)})
-              </button>
+              </LinkButton>
             </>
           )}
         </li>

@@ -1,4 +1,5 @@
 import type { StageState } from "../api/client";
+import { Button } from "../ui/Button";
 
 export const STAGE_STATUS_TEXT: Record<string, string> = {
   validated: "validée",
@@ -50,8 +51,7 @@ export function Stepper({
         const extra = stage.forced ? "validée de force" : TEXT_SHOWN.has(stage.status) ? text : null;
         return (
           <li key={stage.stage} className={`step-li step-li-${stage.status}`}>
-            <button
-              type="button"
+            <Button
               className={`step-item step-${stage.status}`}
               disabled={stage.status === "locked"}
               aria-current={shown ? "step" : undefined}
@@ -64,7 +64,7 @@ export function Stepper({
               </span>
               <span className="step-label">{stage.label}</span>
               {progress ? <span className="step-state small">{progress}</span> : extra ? <span className="step-state small">{extra}</span> : null}
-            </button>
+            </Button>
           </li>
         );
       })}

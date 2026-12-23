@@ -3,6 +3,9 @@ import type { RunDetail } from "../api/client";
 import { sceneNumber } from "../format";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
 import { spokenText, spokenWords } from "./Editors";
+import { Button, LinkButton } from "../ui/Button";
+import { Disclosure } from "../ui/Disclosure";
+import { Badge } from "../ui/Badge";
 
 /** The text of a scene with its key word picked out (case and accents do not matter: the same rule as the edit). */
 function highlighted(text: string, emphasis: string | null | undefined) {
@@ -84,9 +87,9 @@ export function ScriptReader({
           </p>
         </div>
         <div>
-          <button disabled={busy} onClick={onEdit}>
+          <Button disabled={busy} onClick={onEdit}>
             Modifier le script
-          </button>
+          </Button>
           {busy ? <p className="small muted">Une tâche est en cours sur cette vidéo.</p> : null}
         </div>
       </div>
@@ -108,11 +111,11 @@ export function ScriptReader({
               )}
             </p>
             {suggested && onRewriteDuration ? (
-              <button disabled={busy} onClick={() => onRewriteDuration(suggested)}>
+              <Button disabled={busy} onClick={() => onRewriteDuration(suggested)}>
                 Réécrire en {suggested[0]}-{suggested[1]} s
-              </button>
+              </Button>
             ) : null}{" "}
-            <button onClick={() => setKept(true)}>Garder ce script</button>
+            <Button onClick={() => setKept(true)}>Garder ce script</Button>
           </div>
         ) : (
           <p className="small muted">
@@ -133,11 +136,10 @@ export function ScriptReader({
       ) : null}
 
       <section className="script-review" aria-label="Relecture du script">
-        <details open={reviewOpen ?? false} onToggle={(e) => onToggleReview?.(e.currentTarget.open)}>
-        <summary>
+        <Disclosure open={reviewOpen ?? false} onToggle={(e) => onToggleReview?.(e.currentTarget.open)} title={<>
           Relecture · {reviewState}
           {review?.outdated ? " · texte modifié depuis" : ""}
-        </summary>
+        </>}>
         {review ? (
           <>
             <p className="small">{review.summary}</p>
@@ -152,10 +154,10 @@ export function ScriptReader({
               <ul className="warn small" aria-label="Points de la relecture">
                 {(review.issues ?? []).map((issue) => (
                   <li key={`${issue.scene}-${issue.kind}-${issue.explanation}`}>
-                    <button className="link" onClick={() => goTo(issue.scene)}>
+                    <LinkButton onClick={() => goTo(issue.scene)}>
                       Scène {sceneNumber(issue.scene)}
-                    </button>{" "}
-                    <span className="pill">{issue.kind_label}</span> {issue.explanation}
+                    </LinkButton>{" "}
+                    <Badge>{issue.kind_label}</Badge> {issue.explanation}
                     {issue.suggestion ? <span className="muted"> Piste : {issue.suggestion}</span> : null}
                   </li>
                 ))}
@@ -173,30 +175,29 @@ export function ScriptReader({
           <p className="small muted">Pas de relecture pour ce script.</p>
         )}
         {onReview ? (
-          <button disabled={busy} onClick={onReview}>
+          <Button disabled={busy} onClick={onReview}>
             Relire
-          </button>
+          </Button>
         ) : null}
         <p className="small muted">Ces remarques sont des avertissements : elles ne bloquent pas la validation.</p>
-        </details>
+        </Disclosure>
       </section>
 
       {essentials.length ? (
-        <details>
-          <summary>Ce que le spectateur doit comprendre · {count(essentials.length, "point")}</summary>
+        <Disclosure title={<>Ce que le spectateur doit comprendre · {count(essentials.length, "point")}</>}>
           <ul className="script-essentials">
             {essentials.map((item) => (
               <li key={item.fact} className="small">
                 {item.fact}{" "}
                 {(item.scenes ?? []).map((index) => (
-                  <button key={index} className="link" onClick={() => goTo(index)}>
+                  <LinkButton key={index} onClick={() => goTo(index)}>
                     Scène {sceneNumber(index)}
-                  </button>
+                  </LinkButton>
                 ))}
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ) : null}
 
       <h4>Scènes</h4>
@@ -210,16 +211,16 @@ export function ScriptReader({
           >
             <p className="small">
               <strong>Scène {sceneNumber(scene.index)}</strong>
-              {scene.beat ? <span className="pill">{BEAT_LABELS[scene.beat] ?? scene.beat}</span> : null}
+              {scene.beat ? <Badge>{BEAT_LABELS[scene.beat] ?? scene.beat}</Badge> : null}
               <span className={overLimit(i) ? "error" : "muted"}>
                 {" "}
                 {counts[i]} mots{overLimit(i) ? " : trop long" : ""}
               </span>
             </p>
             {issuesOf(i).map((issue) => (
-              <span key={issue.explanation} className="pill warn">
+              <Badge key={issue.explanation} tone="attention">
                 {issue.kind_label}
-              </span>
+              </Badge>
             ))}
             <p className="spoken">{highlighted(spokenText(scene.text), scene.emphasis)}</p>
             {(scene.shot?.characters ?? []).length ? (
@@ -235,25 +236,24 @@ export function ScriptReader({
               </ul>
             ) : null}
             {boardless && scene.shot ? (
-              <details className="shot-plan">
-                <summary className="small">Plan</summary>
+              <Disclosure className="shot-plan" title="Plan" summaryProps={{ "className": "small" }}>
                 <dl className="shot">
                   <dt>Image de départ</dt>
                   <dd>
                     {scene.shot.frame}
-                    {scene.image_prompt ? <span className="pill">prompt modifié à la main</span> : null}
+                    {scene.image_prompt ? <Badge>prompt modifié à la main</Badge> : null}
                   </dd>
                   <dt>Animation</dt>
                   <dd>
                     {scene.shot.motion || "non écrite"}
-                    {scene.motion_prompt ? <span className="pill">prompt modifié à la main</span> : null}
+                    {scene.motion_prompt ? <Badge>prompt modifié à la main</Badge> : null}
                   </dd>
                   <dt>Caméra</dt>
                   <dd>{CAMERA_LABELS[scene.shot.camera ?? ""] ?? scene.shot.camera}</dd>
                   <dt>Lumière</dt>
                   <dd>{scene.shot.light}</dd>
                 </dl>
-              </details>
+              </Disclosure>
             ) : null}
           </li>
         ))}

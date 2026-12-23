@@ -2,6 +2,8 @@ import { LayersReview } from "../../components/LayersReview";
 import { HistoryClear } from "../../components/HistoryClear";
 import { SceneBoard } from "../../components/SceneBoard";
 import type { RunCtx } from "./useRun";
+import { Button } from "../../ui/Button";
+import { Panel } from "../../ui/Panel";
 
 /** « Scènes » (stages `keyframes` and `clips`): the scene board, or why it is not there yet. */
 export function ScenesStage({ r }: { r: RunCtx }) {
@@ -28,9 +30,9 @@ export function ScenesStage({ r }: { r: RunCtx }) {
   if (!r.inBoard) return null;
   const before = r.scenesBlocker;
   const goBefore = before ? (
-    <button className="small" onClick={() => void r.go(before.stage)}>
+    <Button size="small" onClick={() => void r.go(before.stage)}>
       Aller à l'étape « {before.label} »
-    </button>
+    </Button>
   ) : null;
   if (r.showBoard) {
     return (
@@ -74,8 +76,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
   }
   const scenes = r.detail.scenes ?? [];
   return (
-    <section className="card" role="note">
-      <h3>Scènes</h3>
+    <Panel title="Scènes" level={3} role="note">
       {scenes.length > 0 && !r.boardMode ? (
         <p>
           Cette vidéo est trop ancienne pour le tableau de scènes : elle reste lisible, mais ne peut plus être modifiée
@@ -87,6 +88,6 @@ export function ScenesStage({ r }: { r: RunCtx }) {
           {goBefore}
         </p>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -1,6 +1,7 @@
 import { FactcheckPanel } from "../../components/FactcheckPanel";
 import { Elapsed, PhaseList, Skeleton } from "../../components/Loading";
 import type { RunCtx } from "./useRun";
+import { Badge } from "../../ui/Badge";
 
 /** « Vérification » (stage `factcheck`): the verdicts and the small editor of a contested scene. */
 export function FactcheckStage({ r }: { r: RunCtx }) {
@@ -30,8 +31,8 @@ export function FactcheckStage({ r }: { r: RunCtx }) {
         <>
       <h3>
         Vérification des faits{" "}
-        {check.false_count ? <span className="pill pill-error">{check.false_count} {check.false_count === 1 ? "fausse" : "fausses"}</span> : null}
-        {check.doubtful_count ? <span className="pill pill-busy">{check.doubtful_count} douteuse(s)</span> : null}
+        {check.false_count ? <Badge tone="error">{check.false_count} {check.false_count === 1 ? "fausse" : "fausses"}</Badge> : null}
+        {check.doubtful_count ? <Badge tone="attention">{check.doubtful_count} douteuse(s)</Badge> : null}
       </h3>
       {check.accepted_by_user && check.false_count ? (
         <p className="small warn">Affirmations fausses que vous avez choisi de maintenir.</p>

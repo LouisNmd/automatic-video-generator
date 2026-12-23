@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { api, json, mediaUrl, type AmbienceView, type JobView, type SceneAmbience } from "../api/client";
 import { formatUsd } from "../format";
+import { Button } from "../ui/Button";
+import { Checkbox, TextInput } from "../ui/inputs";
 
 export const AMBIENCE_HELP = "Décrivez le son ; il est traduit en anglais puis généré par ElevenLabs.";
 
@@ -87,8 +89,7 @@ function AmbienceFields({
     <div className="ambience">
       <label className="small">
         Bruitage de la scène {number} <span className="muted">({seconds(sound.seconds)})</span>
-        <input
-          type="text"
+        <TextInput
           value={text}
           maxLength={200}
           placeholder="mouettes, vagues contre la coque"
@@ -102,9 +103,9 @@ function AmbienceFields({
       <p className="small muted">{AMBIENCE_HELP}</p>
       {sound.state === "removed" ? <p className="small muted">Bruitage retiré (le fichier est gardé).</p> : null}
       <div className="actions">
-        <button className="small" disabled={busy || why !== null} onClick={generate}>
+        <Button size="small" disabled={busy || why !== null} onClick={generate}>
           {made ? "Régénérer" : "Générer le bruitage"} (≈ {formatUsd(sound.estimate_usd)})
-        </button>
+        </Button>
         {why ? <span className="small muted">{why}</span> : null}
       </div>
       {started !== null ? (
@@ -126,17 +127,16 @@ function AmbienceFields({
           </p>
           <div className="actions">
             <label className="small">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={sound.enabled ?? true}
                 disabled={busy}
                 onChange={(e) => void change(json("PUT", { enabled: e.target.checked }))}
               />{" "}
               Utiliser dans la vidéo
             </label>
-            <button className="small" disabled={busy} onClick={() => void change({ method: "DELETE" })}>
+            <Button size="small" disabled={busy} onClick={() => void change({ method: "DELETE" })}>
               Retirer
-            </button>
+            </Button>
           </div>
         </>
       ) : null}

@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type JobEvent, type JobView } from "../api/client";
 import { STEP_LABELS } from "../format";
 import { Elapsed } from "./Loading";
+import { Button, LinkButton } from "../ui/Button";
+import { Disclosure } from "../ui/Disclosure";
+import { Badge } from "../ui/Badge";
 
 const SCENE_STATUS: Record<string, string> = {
   started: "en cours",
@@ -193,7 +196,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
     <section className={`card job job-${job.status}`} aria-label={`Tâche ${job.label}`} role="status">
       <div className="job-line">
         <strong>{job.label}</strong>{" "}
-        <span className="pill">{{ running: "en cours", done: "terminée", failed: "en échec", stopped: "arrêtée" }[job.status]}</span>
+        <Badge>{{ running: "en cours", done: "terminée", failed: "en échec", stopped: "arrêtée" }[job.status]}</Badge>
         {running && summary.progress ? <span className="small"> {summary.progress}</span> : null}
         {running && summary.count ? (
           <span className="small">
@@ -208,9 +211,9 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
           </>
         ) : null}
         {running ? (
-          <button className="danger" onClick={stop} disabled={stopping}>
+          <Button variant="danger" onClick={stop} disabled={stopping}>
             {clipsRunning ? "Arrêter le suivi" : "Arrêter"}
-          </button>
+          </Button>
         ) : null}
       </div>
       {running && summary.count ? (
@@ -231,8 +234,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
           prochaine animation.
         </p>
       ) : null}
-      <details className="job-details">
-        <summary className="small">Détail de la tâche</summary>
+      <Disclosure className="job-details" title="Détail de la tâche" summaryProps={{ "className": "small" }}>
         <ol className="job-steps">
           {summary.steps.map((s) => (
             <li key={s.step} className={`jstep jstep-${s.status === "started" ? "running" : s.status}`}>
@@ -251,11 +253,11 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
             </li>
           ))}
         </ol>
-        <button className="link small" onClick={() => setShowLog((v) => !v)}>
+        <LinkButton className="small" onClick={() => setShowLog((v) => !v)}>
           {showLog ? "Masquer le journal" : `Journal (${summary.logs.length} lignes)`}
-        </button>
+        </LinkButton>
         {showLog ? <LogView lines={summary.logs} stderr={job.stderr} /> : null}
-      </details>
+      </Disclosure>
       {summary.layers && !running ? (
         <div className="layers-report">
           <p>{layersSentence(summary.layers)}</p>
@@ -267,9 +269,9 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
               <p className="small">
                 À reprendre :{" "}
                 {lost.map((n) => (
-                  <button key={n} type="button" className="link small" onClick={() => onOpenScene(n - 1)}>
+                  <LinkButton key={n} className="small" onClick={() => onOpenScene(n - 1)}>
                     Scène {n}
-                  </button>
+                  </LinkButton>
                 ))}
               </p>
             ) : null;
@@ -291,16 +293,16 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
           <p className="error">{job.error.message}</p>
           {job.error.kind === "FactCheckBlocked" && onResume ? (
             <div className="actions">
-              <button onClick={() => onResume(false)}>
+              <Button onClick={() => onResume(false)}>
                 J'ai corrigé, reprendre
-              </button>
-              <button onClick={() => onResume(true)}>Maintenir le texte</button>
+              </Button>
+              <Button onClick={() => onResume(true)}>Maintenir le texte</Button>
             </div>
           ) : job.error.kind === "RunLockedError" || job.error.kind === "RunBusyError" ? (
             <p className="small muted">Une tâche est déjà en cours sur cette vidéo : attendez sa fin.</p>
           ) : onResume ? (
             <div className="actions">
-              <button onClick={() => onResume(false)}>Réessayer</button>
+              <Button onClick={() => onResume(false)}>Réessayer</Button>
             </div>
           ) : null}
         </div>

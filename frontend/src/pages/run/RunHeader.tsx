@@ -4,6 +4,8 @@ import { AlertsButton, type Alert } from "../../components/AlertsButton";
 import { BugReportButton } from "../../components/BugReportButton";
 import { STEP_LABELS, formatDate, formatUsd } from "../../format";
 import type { RunCtx } from "./useRun";
+import { Button, LinkButton } from "../../ui/Button";
+import { Disclosure } from "../../ui/Disclosure";
 
 /** The header of the « Vidéo » page, on one line: title, duration, money spent, menu (#226). */
 export function RunHeader({ r }: { r: RunCtx }) {
@@ -45,10 +47,9 @@ export function RunHeader({ r }: { r: RunCtx }) {
           {low !== undefined ? <span className="muted"> (cible {low}–{high} s)</span> : null}
           {outOfTarget ? <span className="error"> · hors cible</span> : null}
         </span>
-        <details onToggle={loadSpent}>
-          <summary>
+        <Disclosure onToggle={loadSpent} title={<>
             Dépensé : <strong>{spent !== null && spent !== undefined ? formatUsd(spent) : "aucun appel"}</strong>
-          </summary>
+          </>}>
           <div className="run-pop">
             {failed ? <p className="error small">Détail indisponible.</p> : null}
             {report ? (
@@ -70,20 +71,19 @@ export function RunHeader({ r }: { r: RunCtx }) {
               <a href="#/couts">Voir la page Coûts</a>
             </p>
           </div>
-        </details>
+        </Disclosure>
         <AlertsButton alerts={watch} blocking={blocking.length} stageLabel={r.labelOf} onOpen={open} />
         <BugReportButton run={r.id} scene={r.inBoard ? r.sceneIndex : null} />
-        <details>
-          <summary aria-label="Autres options de la vidéo">⋯</summary>
+        <Disclosure title="⋯" summaryProps={{ "aria-label": "Autres options de la vidéo" }}>
           <div className="run-pop">
-            <button onClick={() => api("/api/app/open", json("POST", { run: detail.id }))}>Ouvrir dans le Finder</button>
+            <Button onClick={() => api("/api/app/open", json("POST", { run: detail.id }))}>Ouvrir dans le Finder</Button>
             <p className="small muted">
               {detail.topic} · {formatDate(detail.created_at)}
               <br />
               <code>{detail.id}</code>
             </p>
           </div>
-        </details>
+        </Disclosure>
       </header>
       {blocking.length || (detail.problems ?? []).length ? (
         <div className="run-notices small">
@@ -91,9 +91,9 @@ export function RunHeader({ r }: { r: RunCtx }) {
             <p key={`${alert.stage}-${alert.message}`} className="error">
               <strong>À corriger · </strong>
               {alert.message}{" "}
-              <button type="button" className="link small" onClick={() => open(alert)}>
+              <LinkButton className="small" onClick={() => open(alert)}>
                 Ouvrir l'étape
-              </button>
+              </LinkButton>
             </p>
           ))}
           {(detail.problems ?? []).map((p) => (

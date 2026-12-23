@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sceneNumber } from "../format";
 import type { RunDetail } from "../api/client";
+import { Button, LinkButton } from "../ui/Button";
 
 export type Alert = NonNullable<RunDetail["quality"]>[number];
 
@@ -57,9 +58,7 @@ export function AlertsButton({
       onMouseEnter={() => later(true, OPEN_DELAY)}
       onMouseLeave={() => later(false, CLOSE_DELAY)}
     >
-      <button
-        type="button"
-        className="alerts-button"
+      <Button className="alerts-button"
         aria-expanded={open}
         aria-controls="alerts-list"
         aria-haspopup="true"
@@ -72,12 +71,10 @@ export function AlertsButton({
         <span aria-hidden="true">⚠ </span>
         {label}
         {blocking ? ` · ${blocking} à corriger` : ""}
-      </button>
+      </Button>
       {open ? (
         <div className="run-pop alerts-pop" id="alerts-list" role="region" aria-label="Points à regarder">
-          <button
-            type="button"
-            className="link small alerts-close"
+          <LinkButton className="small alerts-close"
             aria-label="Fermer la liste"
             onClick={() => {
               window.clearTimeout(timer.current);
@@ -86,7 +83,7 @@ export function AlertsButton({
             }}
           >
             ✕
-          </button>
+          </LinkButton>
           {alerts.length === 0 ? (
             <p className="small muted">Rien à regarder.</p>
           ) : (
@@ -98,9 +95,9 @@ export function AlertsButton({
                     {stageLabel(alert.stage)}
                   </strong>{" "}
                   — {alert.message}{" "}
-                  <button type="button" className="link small" onClick={() => onOpen(alert)}>
+                  <LinkButton className="small" onClick={() => onOpen(alert)}>
                     Voir
-                  </button>
+                  </LinkButton>
                   {alert.rule && alert.url ? (
                     <>
                       {" "}

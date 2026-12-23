@@ -1,5 +1,10 @@
+import { Notice } from "../ui/Notice";
 import { useCallback, useEffect, useState } from "react";
 import { api, json, mediaUrl, type PlatformKit, type PublishKit as Kit } from "../api/client";
+import { Button } from "../ui/Button";
+import { Checkbox, TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
+import { Badge } from "../ui/Badge";
 
 interface Done {
   ok: boolean;
@@ -41,15 +46,14 @@ export async function copyText(text: string): Promise<boolean> {
 export function CopyButton({ text, label = "Copier" }: { text: string; label?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
-    <button
-      type="button"
+    <Button
       onClick={async () => {
         setState((await copyText(text)) ? "copied" : "failed");
         window.setTimeout(() => setState("idle"), 2500);
       }}
     >
       {state === "copied" ? "Copié ✓" : state === "failed" ? "Copie impossible : sélectionnez le texte" : label}
-    </button>
+    </Button>
   );
 }
 
@@ -122,9 +126,9 @@ function PlatformCard({
         </div>
       ))}
       {(platform.warnings ?? []).map((w) => (
-        <p key={w} className="warning small" role="status">
+        <Notice tone="attention" key={w} className="small">
           {w}
-        </p>
+        </Notice>
       ))}
     </>
   );
@@ -135,7 +139,7 @@ function PlatformCard({
         // A published platform folds: the date, the link, « Annuler »; the texts stay one click away.
         <>
           <p className="small">
-            <span className="pill pill-ok">{publishedOn(published.at)}</span>{" "}
+            <Badge tone="ok">{publishedOn(published.at)}</Badge>{" "}
             {published.url ? (
               <a
                 href={published.url}
@@ -147,12 +151,11 @@ function PlatformCard({
                 Voir la vidéo publiée
               </a>
             ) : null}{" "}
-            <button
-              type="button"
+            <Button
               onClick={() => api<Kit>(base, { method: "DELETE" }).then(onKit, (e: Error) => onError(e.message))}
             >
               Annuler
-            </button>
+            </Button>
           </p>
           {MEASURED.includes(platform.platform) ? (
             <p className="small">
@@ -161,10 +164,9 @@ function PlatformCard({
           ) : (
             <p className="muted small">TikTok n'est pas mesuré.</p>
           )}
-          <details>
-            <summary className="small">Voir les textes</summary>
+          <Disclosure title="Voir les textes" summaryProps={{ "className": "small" }}>
             {texts}
-          </details>
+          </Disclosure>
         </>
       ) : (
         <>
@@ -175,23 +177,23 @@ function PlatformCard({
             {(platform.reminders ?? []).map((r) => (
               <li key={r.id}>
                 <label>
-                  <input type="checkbox" checked={!!checked[r.id]} onChange={(e) => toggle(r.id, e.target.checked)} /> {r.text}
+                  <Checkbox checked={!!checked[r.id]} onChange={(e) => toggle(r.id, e.target.checked)} /> {r.text}
                 </label>
               </li>
             ))}
           </ul>
           <h5>3. Envoi</h5>
           <div className="actions">
-            <button type="button" onClick={() => openUrl(platform.upload_url)}>
+            <Button onClick={() => openUrl(platform.upload_url)}>
               Ouvrir la page d'envoi
-            </button>
+            </Button>
           </div>
           <p className="muted small">{platform.upload_hint}</p>
           <h5>4. Une fois publiée</h5>
           <div className="actions">
             <label>
               Lien de la publication (facultatif){" "}
-              <input
+              <TextInput
                 type="url"
                 value={link}
                 placeholder="https://…"
@@ -202,8 +204,7 @@ function PlatformCard({
                 }}
               />
             </label>
-            <button
-              type="button"
+            <Button
               onClick={() =>
                 api<Kit>(base, json("POST", { url: link })).then(
                   (kit) => {
@@ -216,7 +217,7 @@ function PlatformCard({
               }
             >
               C'est publié
-            </button>
+            </Button>
           </div>
           {linkError ? (
             <p className="error small" role="alert">
@@ -299,13 +300,13 @@ export function PublishKit({
             </strong>
           </p>
           <div className="actions">
-            <button type="button" onClick={() => void reveal("final")}>
+            <Button onClick={() => void reveal("final")}>
               Afficher la vidéo dans le Finder
-            </button>
+            </Button>
             {cover.exported ? (
-              <button type="button" onClick={() => void reveal("cover")}>
+              <Button onClick={() => void reveal("cover")}>
                 Afficher la couverture dans le Finder
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -317,8 +318,7 @@ export function PublishKit({
             </span>
             <div className="cover-list">
               {cover.candidates.map((c) => (
-                <button
-                  type="button"
+                <Button
                   key={c.scene}
                   className={c.scene === cover.scene ? "cover-choice selected" : "cover-choice"}
                   aria-pressed={c.scene === cover.scene}
@@ -332,7 +332,7 @@ export function PublishKit({
                 >
                   {c.image ? <img src={mediaUrl(run, c.image)} alt={`Scène ${c.scene + 1}`} height={64} /> : null}
                   <span className="small">{c.scene + 1}</span>
-                </button>
+                </Button>
               ))}
             </div>
             <p className="muted small">

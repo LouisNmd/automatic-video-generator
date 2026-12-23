@@ -13,6 +13,10 @@ import { useConfirm, withConfirmation } from "./Confirm";
 import { useUnsaved } from "./drafts";
 import { HOOK_FAMILY_LABELS } from "../labels";
 import { Field } from "../ui/Field";
+import { Button } from "../ui/Button";
+import { Radio, TextInput } from "../ui/inputs";
+import { Disclosure } from "../ui/Disclosure";
+import { Badge } from "../ui/Badge";
 
 interface Props {
   run: string;
@@ -50,8 +54,8 @@ function Card({
   return (
     <li className={`hook-card${picked ? " picked" : ""}`}>
       <label>
-        <input type="radio" name="hook-pick" checked={picked} onChange={onPick} />{" "}
-        {old ? <span className="pill">Accroche actuelle</span> : <span className="pill">{HOOK_FAMILY_LABELS[entry.family] ?? entry.family}</span>}
+        <Radio name="hook-pick" checked={picked} onChange={onPick} />{" "}
+        {old ? <Badge>Accroche actuelle</Badge> : <Badge>{HOOK_FAMILY_LABELS[entry.family] ?? entry.family}</Badge>}
         <strong className="hook-sentence">{entry.text}</strong>
       </label>
       <dl className="small">
@@ -243,12 +247,12 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             fait lire comme par un spectateur, puis vous en présente trois. Vous pouvez aussi garder l'accroche actuelle.
           </p>
           <div className="actions">
-            <button disabled={busy} onClick={search}>
+            <Button disabled={busy} onClick={search}>
               Chercher des accroches
-            </button>
-            <button disabled={busy || working} onClick={() => void api(`${base}/choice`, json("PUT", { kind: "current" })).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
+            </Button>
+            <Button disabled={busy || working} onClick={() => void api(`${base}/choice`, json("PUT", { kind: "current" })).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
               Garder l'accroche actuelle
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -282,7 +286,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
               ))}
               <li className="hook-card">
                 <label>
-                  <input type="radio" name="hook-pick" checked={pick?.kind === "current"} onChange={() => choose({ kind: "current", id: null })} />{" "}
+                  <Radio name="hook-pick" checked={pick?.kind === "current"} onChange={() => choose({ kind: "current", id: null })} />{" "}
                   <strong>Garder l'accroche actuelle</strong> : « {view.current} »
                 </label>
               </li>
@@ -292,7 +296,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
           {picked ? (
             <section className="hook-edit" aria-label="Retouches et phrase">
               <Field label="Phrase d'accroche">
-                <input value={text} onChange={(e) => setText(e.target.value)} aria-describedby="hook-count" />
+                <TextInput value={text} onChange={(e) => setText(e.target.value)} aria-describedby="hook-count" />
               </Field>
               {preview ? (
                 <p id="hook-count" className={`small ${preview.words > preview.max_words ? "warn" : "muted"}`}>
@@ -307,8 +311,8 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
                   <li key={edit.index} className="hook-diff">
                     <p className="small">
                       <strong>Scène {edit.scene + 1}</strong>
-                      {edit.essential ? <span className="pill pill-busy"> Indispensable</span> : <span className="pill"> Facultative</span>}
-                      {!edit.applicable ? <span className="pill pill-error"> Ne s'applique plus</span> : null}
+                      {edit.essential ? <Badge tone="attention"> Indispensable</Badge> : <Badge> Facultative</Badge>}
+                      {!edit.applicable ? <Badge tone="error"> Ne s'applique plus</Badge> : null}
                     </p>
                     <div className="diff">
                       <div>
@@ -321,12 +325,12 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
                       </div>
                     </div>
                     <div className="row" role="group" aria-label={`Retouche de la scène ${edit.scene + 1}`}>
-                      <button aria-pressed={accepted.includes(edit.index)} onClick={() => toggle(edit.index, true)}>
+                      <Button aria-pressed={accepted.includes(edit.index)} onClick={() => toggle(edit.index, true)}>
                         Accepter
-                      </button>
-                      <button aria-pressed={!accepted.includes(edit.index)} onClick={() => toggle(edit.index, false)}>
+                      </Button>
+                      <Button aria-pressed={!accepted.includes(edit.index)} onClick={() => toggle(edit.index, false)}>
                         Refuser
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}
@@ -347,12 +351,12 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             </ul>
           ) : null}
           <div className="actions">
-            <button disabled={!pick || !!refusal || busy || working} onClick={() => void confirmChoice()}>
+            <Button disabled={!pick || !!refusal || busy || working} onClick={() => void confirmChoice()}>
               {pick?.kind === "current" ? "Garder l'accroche actuelle" : "Choisir cette accroche"}
-            </button>
-            <button disabled={busy} onClick={search}>
+            </Button>
+            <Button disabled={busy} onClick={search}>
               Proposer d'autres accroches
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -374,9 +378,9 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
               <p className="small warn">
                 Les scènes {(check.scenes ?? []).map((i) => i + 1).join(", ")} ont changé : leurs faits sont à revérifier avant de valider.
               </p>
-              <button disabled={busy} onClick={() => void recheck()}>
+              <Button disabled={busy} onClick={() => void recheck()}>
                 Revérifier les scènes modifiées ({(check.scenes ?? []).length})
-              </button>
+              </Button>
             </>
           ) : null}
           {check.status === "ok" ? <p className="small">Faits des scènes modifiées : confirmés.</p> : null}
@@ -389,23 +393,22 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
                 ))}
               </ul>
               <div className="actions">
-                <button disabled={busy} onClick={keep}>
+                <Button disabled={busy} onClick={keep}>
                   Maintenir le texte
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
           {view.can_revert ? (
-            <button disabled={busy} onClick={() => void revert()}>
+            <Button disabled={busy} onClick={() => void revert()}>
               Revenir au texte d'avant
-            </button>
+            </Button>
           ) : null}
         </section>
       ) : null}
 
       {(view.others ?? []).length ? (
-        <details>
-          <summary className="small">Candidates écartées ({(view.others ?? []).length})</summary>
+        <Disclosure title={<>Candidates écartées ({(view.others ?? []).length})</>} summaryProps={{ "className": "small" }}>
           <ul className="plain small">
             {(view.others ?? []).map((o) => (
               <li key={o.id}>
@@ -413,11 +416,10 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ) : null}
       {(view.previous ?? []).length ? (
-        <details>
-          <summary className="small">Finalistes des recherches précédentes ({(view.previous ?? []).length})</summary>
+        <Disclosure title={<>Finalistes des recherches précédentes ({(view.previous ?? []).length})</>} summaryProps={{ "className": "small" }}>
           {(view.previous ?? []).map((group, n) => (
             <ul key={n} className="plain small">
               {group.map((o) => (
@@ -427,7 +429,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
               ))}
             </ul>
           ))}
-        </details>
+        </Disclosure>
       ) : null}
     </div>
   );

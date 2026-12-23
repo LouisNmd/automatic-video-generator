@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Schemas } from "../api/client";
+import { Button, LinkButton } from "../ui/Button";
+import { Radio } from "../ui/inputs";
 
 export type MusicTrack = Schemas["MusicView"];
 
@@ -88,7 +90,7 @@ export function MusicPicker({
         {value === null ? "Musique utilisée si vous ne changez rien" : "Musique utilisée"} : {chosenTitle}.
       </p>
       <label className={chosen === NONE || chosen === "" ? "music-chosen" : undefined}>
-        <input type="radio" name="music" checked={chosen === NONE || chosen === ""} onChange={() => onChoose(NONE)} />{" "}
+        <Radio name="music" checked={chosen === NONE || chosen === ""} onChange={() => onChoose(NONE)} />{" "}
         Aucune musique
       </label>
       {tracks.length === 0 ? <p className="small muted">Aucune musique disponible.</p> : null}
@@ -102,20 +104,18 @@ export function MusicPicker({
             {items.map((track) => (
               <li key={track.id} className={chosen === track.id ? "music-chosen" : undefined}>
                 <label>
-                  <input type="radio" name="music" checked={chosen === track.id} onChange={() => onChoose(track.id)} />{" "}
+                  <Radio name="music" checked={chosen === track.id} onChange={() => onChoose(track.id)} />{" "}
                   {track.title}
                   {track.artist ? ` — ${track.artist}` : ""} <span className="muted small">({minutes(track.duration)})</span>
                 </label>{" "}
-                <button
-                  type="button"
-                  className="small"
+                <Button size="small"
                   aria-label={`${playing === track.id ? "Arrêter" : "Écouter"} ${track.title}`}
                   disabled={!canListen(track)}
                   title={canListen(track) ? undefined : "Ce format ne se lit pas ici : la musique reste utilisable dans la vidéo."}
                   onClick={() => listen(track)}
                 >
                   {playing === track.id ? "■" : "▶"}
-                </button>
+                </Button>
                 {canListen(track) ? null : (
                   <span className="muted small"> Écoute impossible dans l'app (format non lu), mais la vidéo l'utilisera.</span>
                 )}
@@ -125,14 +125,14 @@ export function MusicPicker({
         </div>
       ))}
       {compact && tracks.length > shown.length ? (
-        <button type="button" className="link small" onClick={() => setAll(true)}>
+        <LinkButton className="small" onClick={() => setAll(true)}>
           Voir toutes les musiques ({tracks.length})
-        </button>
+        </LinkButton>
       ) : null}
       {compact && all ? (
-        <button type="button" className="link small" onClick={() => setAll(false)}>
+        <LinkButton className="small" onClick={() => setAll(false)}>
           Réduire la liste
-        </button>
+        </LinkButton>
       ) : null}
       {chosen === "mine" || chosen.startsWith(USER_PREFIX) ? (
         <p className="small muted">
