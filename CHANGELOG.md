@@ -3,6 +3,7 @@
 ## Non publié
 
 - **Miniature d'un personnage en très gros plan** : il est de nouveau détouré, et le titre ne couvre plus son visage. Un personnage seul prend par défaut le gros plan titre en haut (style B). Les miniatures déjà faites sont dites « à refaire » ; rien n'est supprimé (#431).
+- **Titre du script** : le contrôle n'exige plus d'emoji, alors que Claude a pour consigne de ne plus en mettre ; un script n'est plus réécrit (et payé) pour cette seule raison (#433).
 
 ## 1.7.0 — décembre 2026
 

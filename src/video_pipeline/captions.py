@@ -500,7 +500,7 @@ def _opening_events(
 def printable_title(title: str) -> str:
     """The title as the caption font can draw it: no emoji or symbol, no ASS control character, one line.
 
-    A title ends with an emoji (``validate_script``); Montserrat has none, libass would draw an empty box.
+    An older or hand-typed title may hold an emoji; Montserrat has none, libass would draw an empty box.
     """
     drawn = unicodedata.normalize("NFC", title)
     kept = [

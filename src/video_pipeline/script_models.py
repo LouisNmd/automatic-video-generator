@@ -11,7 +11,6 @@ image and animation prompts are built from these fields by
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, Field, model_validator
@@ -274,12 +273,6 @@ def estimated_duration(script: Script, settings: Settings) -> float:
     return word_count(script) / settings.project.words_per_second
 
 
-def ends_with_emoji(text: str) -> bool:
-    """True when the last visible character of ``text`` is an emoji (symbol, other)."""
-    stripped = text.rstrip().rstrip("️‍")
-    return bool(stripped) and unicodedata.category(stripped[-1]) == "So"
-
-
 def first_sentence(text: str) -> str:
     return re.split(r"[.!?…]", text.strip(), maxsplit=1)[0]
 
@@ -352,9 +345,6 @@ def validate_script(
             f"{word_count(script)} mots au total, soit ~{spoken:.0f}s de voix-off ; "
             f"il en faut entre {target_words[0]} et {target_words[1]} pour {low}-{high}s"
         )
-
-    if not ends_with_emoji(script.title):
-        problems.append("le titre doit se terminer par un emoji")
 
     problems += _cast_problems(script)
 
