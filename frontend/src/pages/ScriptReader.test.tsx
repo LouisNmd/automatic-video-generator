@@ -100,8 +100,10 @@ test("the script is readable without a click: spoken text without audio tags, be
   expect(within(first).getByText("Le roi est mort en 1700.")).toBeTruthy();
   expect(within(first).getByText(/Avec : Le roi/)).toBeTruthy();
   expect(within(screen.getByLabelText("Scène 2 du script")).getByText("Retournement")).toBeTruthy();
-  expect(screen.getAllByText("personne réelle").length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/Une couronne dorée/).length).toBeGreaterThan(0);
+  // No title, cast, publication nor mood block any more (#407).
+  for (const gone of ["Personnages", "Publication", "Ambiance"]) expect(screen.queryByRole("heading", { name: gone })).toBeNull();
+  expect(screen.queryByText("personne réelle")).toBeNull();
+  expect(screen.queryByText(/palette/)).toBeNull();
 });
 
 test("the header gives the estimated duration, the words, the target and the engine's warnings", async () => {
@@ -182,7 +184,11 @@ test("the Script stage shows what the viewer must understand and the reading, wi
     review,
   } as Partial<RunDetail>);
   open();
-  expect(await screen.findByText("Ce que le spectateur doit comprendre")).toBeTruthy();
+  const essentials = await screen.findByText("Ce que le spectateur doit comprendre · 1 point");
+  expect((essentials.closest("details") as HTMLDetailsElement).open).toBe(false);
+  const summary = screen.getByText(/^Relecture · \d+ remarques?$/);
+  expect((summary.closest("details") as HTMLDetailsElement).open).toBe(false);
+  expect(screen.getByText("Relecture orthographique · pas encore faite")).toBeTruthy();
   expect(screen.getByText("Le roi abdique.")).toBeTruthy();
   const box = screen.getByLabelText("Relecture du script");
   expect(within(box).getByText("Un roi renonce au trône pour une Américaine.")).toBeTruthy();
@@ -199,7 +205,7 @@ test("an outdated reading says so", async () => {
   expect(await screen.findByText("Le texte a changé depuis la relecture.")).toBeTruthy();
 });
 
-test("« Relire » asks for the cost, then starts the reading only once confirmed", async () => {
+test("« Relire » asks for the cost, then starts the reading only once confirmed and opens its block (#407)", async () => {
   current = detail("to_validate", { review: { ...review, outdated: true } } as Partial<RunDetail>);
   const bodies: unknown[] = [];
   const base = globalThis.fetch;
@@ -222,6 +228,7 @@ test("« Relire » asks for the cost, then starts the reading only once confirme
   await userEvent.click(await screen.findByRole("button", { name: "Relire" }));
   await userEvent.click(await screen.findByRole("button", { name: /Confirmer|Continuer|Lancer|Oui/ }));
   await waitFor(() => expect(bodies).toEqual([{ confirmed: false }, { confirmed: true }]));
+  await waitFor(() => expect((screen.getByText(/^Relecture ·/).closest("details") as HTMLDetailsElement).open).toBe(true));
 });
 
 test("the key word of a scene is picked out in the script", async () => {

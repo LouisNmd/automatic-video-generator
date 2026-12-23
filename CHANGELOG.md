@@ -2,6 +2,9 @@
 
 ## Non publié
 
+- **Étape Script allégée** : la durée et les scènes d'abord ; les relectures et « Ce que le spectateur doit comprendre » sont repliées (#407).
+- **Nouvelle étape « Ambiance »**, avant « Personnages » : époque, lieu et palette, avec ce qui sera à redessiner avant d'enregistrer. Une vidéo dont les personnages existent déjà n'est pas bloquée (#407).
+- **Publication** : titre, description et hashtags s'y modifient, sans rien revalider (#407).
 - **Sous-titres sur 2 lignes** : la seconde ligne apparaît enfin, quel que soit le nombre de mots par ligne, et une virgule ne termine plus que la ligne (#408). Une vidéo déjà assemblée avec 2 lignes ne propose pas d'elle-même d'être refaite : utilisez « Réassembler ».
 
 ## 1.4.0 — décembre 2026

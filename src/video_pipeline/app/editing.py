@@ -192,6 +192,16 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
     return script
 
 
+#: Fields edited from another stage than « Script »: « Ambiance » and « Publication » (#407).
+_OTHER_STAGE_FIELDS = ("title", "description", "hashtags", "setting", "palette")
+
+
+def outside_script(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """True when something changed, and only fields edited from « Ambiance » or « Publication »."""
+    kept = [{k: v for k, v in raw.items() if k not in _OTHER_STAGE_FIELDS} for raw in (before, after)]
+    return before != after and kept[0] == kept[1]
+
+
 def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
     try:
         script = load_script(raw)

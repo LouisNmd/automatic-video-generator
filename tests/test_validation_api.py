@@ -17,7 +17,7 @@ from .test_app_actions import app, wait  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
 from .test_run_page import full_run
 
-ORDER = ["script", "factcheck", "hook", "voice", "cast", "keyframes", "clips", "assemble", "publish"]
+ORDER = ["script", "factcheck", "hook", "voice", "mood", "cast", "keyframes", "clips", "assemble", "publish"]
 
 
 def test_run_detail_lists_the_stages_in_order(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811

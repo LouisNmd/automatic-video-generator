@@ -167,28 +167,15 @@ const scriptPut = () =>
     .map(([, init]) => JSON.parse((init as RequestInit).body as string))
     .at(-1);
 
-test("the word count leaves out audio tags, and the mood (setting, palette) is saved with the texts", async () => {
+test("the word count leaves out audio tags, and the texts editor sends the scenes only (#407)", async () => {
   currentDetail = { ...detail, scenes: [{ ...(detail.scenes ?? [])[0], text: "Le roi [sighs] mange [laughs]." }] };
   render(<RunPage id="20261208_roi" />);
   await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
   expect(await screen.findByText("Scène 1 · 3 mots")).toBeTruthy();
-
-  await userEvent.type(screen.getByLabelText(/Époque et lieu/), "France, 1789");
-  await userEvent.selectOptions(screen.getByLabelText("Palette"), "cold");
-  await userEvent.selectOptions(screen.getByLabelText("Émotion visée"), "awe");
-  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
-  await waitFor(() => expect(scriptPut()?.setting).toBe("France, 1789"));
-  expect(scriptPut().palette).toBe("cold");
-  expect(scriptPut().emotion).toBe("awe");
-});
-
-test("an older script without an emotion is saved without touching it", async () => {
-  render(<RunPage id="20261208_roi" />);
-  await userEvent.click(await screen.findByRole("button", { name: "Modifier le script" }));
-  expect((await screen.findByLabelText("Émotion visée")) as HTMLSelectElement).toHaveProperty("value", "");
+  for (const label of ["Titre", "Description", "Palette", "Émotion visée"]) expect(screen.queryByLabelText(label)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer les textes" }));
   await waitFor(() => expect(scriptPut()).toBeTruthy());
-  expect(scriptPut()).not.toHaveProperty("emotion");
+  expect(Object.keys(scriptPut()).sort()).toEqual(["cast", "scenes"]);
 });
 
 test("the text of one scene can be given back to the original script", async () => {

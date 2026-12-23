@@ -62,7 +62,7 @@ from ..music import (
     user_music,
     user_track,
 )
-from ..planning import Plan, plan_new_video, plan_run, plan_stage
+from ..planning import Plan, plan_new_video, plan_redraw, plan_run, plan_stage
 from ..publishing.cover import COVER, export_cover
 from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
@@ -1160,8 +1160,15 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         check = editing.check_script(raw, settings)
         if not check.valid:
             raise HTTPException(422, check.error or "Script invalide")
+        # The fingerprint of « Script » is the whole file: a change made from « Ambiance » or « Publication » must not
+        # send it back to « to redo » (#407). Read before writing: a script already stale stays so.
+        keeps_script = editing.outside_script(before, raw) and any(
+            view.stage == "script" and view.status == "validated" for view in stage_states(run_dir, settings)
+        )
         editing.keep_original(run_dir)
         editing.save_script(run_dir, raw)
+        if keeps_script:
+            revalidate_after_edit(run_dir, settings, "script")
         if silent_voice.keep_voice(run_dir, settings, before, raw, silent) and silent:
             revalidate_after_edit(run_dir, settings, "script")  # the person has just written this very text
         return ScriptSaved(
@@ -1450,6 +1457,16 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     ambience_api.register(
         app, _run, _editable, _settings, _start, _needs_confirmation, lambda: keystore.get_key("ELEVENLABS_API_KEY")
     )
+
+    @app.post("/api/runs/{run}/script/redraw-plan", response_model=Plan)
+    def redraw_plan_route(run: str, patch: editing.ScriptPatch) -> Plan:
+        """What a change not saved yet would have drawn again (the « Ambiance » stage, #407). Free."""
+        run_dir = _run(run)
+        try:
+            raw = editing.apply_patch(editing.read_script(run_dir), patch)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return plan_redraw(run_dir, rs_settings(run_dir, _settings()), raw)
 
     @app.post("/api/runs/{run}/script/check", response_model=editing.ScriptCheck)
     def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:

@@ -13131,6 +13131,56 @@
         "summary": "Proofread Script"
       }
     },
+    "/api/runs/{run}/script/redraw-plan": {
+      "post": {
+        "description": "What a change not saved yet would have drawn again (the « Ambiance » stage, #407). Free.",
+        "operationId": "redraw_plan_route_api_runs__run__script_redraw_plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redraw Plan Route"
+      }
+    },
     "/api/runs/{run}/script/review": {
       "post": {
         "description": "Read the script as a viewer who knows nothing: ~0,02 $, nothing is rewritten, no stage is invalidated.",
