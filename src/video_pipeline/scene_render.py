@@ -195,7 +195,7 @@ def _is_2d(run_dir: Path, index: int) -> bool:
 def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, force: bool) -> Segment:
     """Draw a 2D scene into its segment: same file, same encoding, same frame count, cached by its drawings.
 
-    The flash of the first frames stays; the scene gets no Ken Burns, punch-in nor camera move.
+    The flash of the first frames stays; the scene has its own camera (#409) and no punch-in.
     """
     from .motion2d.render import render_2d, scene_setup, segment_key_2d
 

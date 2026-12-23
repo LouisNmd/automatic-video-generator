@@ -2,12 +2,13 @@
 
 A scene is *2D* when ``visuals/layers/index.json`` holds its drawings, all accepted, and no clip was chosen for it
 (a clip wins: it is what the user paid for). The segment has the same encoding and the exact frame count of the
-others; captions, voice, music and sounds stay in the final pass. A 2D scene gets **no** Ken Burns, no punch-in and
-no camera move (validated by Louis): the movement is the engine's. The flash of the first frames stays.
+others; captions, voice, music and sounds stay in the final pass. A 2D scene has the camera of the video (#409:
+in, out, left, right, chosen like for a still image, ``assembler.motion2d_zoom``), applied to the finished picture,
+and **no** punch-in. The flash of the first frames stays.
 
-Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the frame
-count, the engine version and the encoding. Never the hash of a render. The version (``ENGINE_VERSION``) is raised
-by any change of the code that alters an image.
+Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the frame count, the camera of
+the scene, the engine version and the encoding. Never the hash of a render. The version (``ENGINE_VERSION``) is
+raised by any change of the code that alters an image.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import events
 from .. import run_state as rs
+from ..camera import CameraPlan, plan_camera_2d, scene_move
 from ..layers.analysis import load_bgr
 from ..layers.beam_place import load_placement
 from ..layers.generator import LayerGenerator, load_marks
@@ -31,7 +33,9 @@ from ..scene2d_effects import normalize, write_seen
 from ..script_models import Scene
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
-from .recipes import RECIPES, RenderRefused, SceneInputs, renderer
+from .camera import reframe
+from .playable import playable
+from .recipes import RenderRefused, SceneInputs, renderer
 from .table import CANVAS
 from .writer import FrameWriter
 
@@ -53,6 +57,8 @@ class SceneSetup:
         self.key_parts = key_parts
         #: The drawings of the scene that the check refused and that are kept all the same (#275).
         self.to_check = to_check or []
+        #: The camera over the finished picture (#409), None when the scene has none.
+        self.camera: CameraPlan | None = None
         #: ``(visuals folder, scene)``: where to keep what the render finds about the effects (#381).
         self.seen_at: tuple[Path, int] | None = None
 
@@ -95,29 +101,12 @@ def _light(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[float,
     return None
 
 
-def _playable(index: LayersIndex, number: int, layers_dir: Path) -> list[str] | None:
-    """The drawing ids of scene ``number`` when it can be drawn by the engine, else None."""
-    scene = index.scenes.get(str(number))
-    if scene is None or not scene.layers:
-        return None
-    recipe, layers = scene.recipe, list(scene.layers)
-    if recipe not in RECIPES:
-        return None  # a removed plan: the scene waits for « Lancer l'animation 2D » (still image meanwhile)
-    if choice_of(layers_dir.parent, number).mode in ("still", "clip"):
-        return None  # the user took this scene away from the engine: the classic path draws it
-    for layer_id in layers:
-        entry = index.layers.get(layer_id)
-        if entry is None or not (layers_dir / entry.file).exists():
-            return None
-    return layers
-
-
 def two_d_scenes(run_dir: Path, count: int, chosen_clips: set[int] | None = None) -> list[int]:
     """The scenes of a run that the 2D engine draws (those with accepted drawings and no clip)."""
     visuals = run_dir / rs.VISUALS_DIR
     index = LayerGenerator.load_index(visuals)
     layers_dir = visuals / "layers"
-    return [i for i in range(count) if i not in (chosen_clips or set()) and _playable(index, i, layers_dir) is not None]
+    return [i for i in range(count) if i not in (chosen_clips or set()) and playable(index, i, layers_dir) is not None]
 
 
 def is_2d(run_dir: Path, number: int, has_clip: bool) -> bool:
@@ -125,14 +114,14 @@ def is_2d(run_dir: Path, number: int, has_clip: bool) -> bool:
     if has_clip:
         return False
     visuals = run_dir / rs.VISUALS_DIR
-    return _playable(LayerGenerator.load_index(visuals), number, visuals / "layers") is not None
+    return playable(LayerGenerator.load_index(visuals), number, visuals / "layers") is not None
 
 
 def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderInputs) -> SceneSetup:
     """Read the drawings, the marks and the timing of a 2D scene, and compute the key of its segment."""
     visuals = run_dir / rs.VISUALS_DIR
     index = LayerGenerator.load_index(visuals)
-    ids = _playable(index, number, visuals / "layers")
+    ids = playable(index, number, visuals / "layers")
     if ids is None:
         raise ValueError(f"La scène {number} n'a pas de calques utilisables : refaites-les (video-gen layers).")
     script = load_script(json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")))
@@ -174,8 +163,13 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append(["intensity", setup.strength])
     if setup.beam is not None:
         parts.append(["beam", setup.beam])
+    fx = inputs.effects.scenes[number] if number < len(inputs.effects.scenes) else None
+    camera = plan_camera_2d(settings, setup.frames, scene_move(settings, number, fx.camera_move if fx else None))
+    if camera.moves:  # without a move, the key (and the pixels) of before the camera
+        parts.append(["camera", camera.move, camera.amplitude])
     found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
     found.seen_at = (visuals, number)
+    found.camera = camera if camera.moves else None
     setup.survey = True
     return found
 
@@ -220,10 +214,11 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
         previous = signal.signal(signal.SIGTERM, stop)
     try:
         # One thread for a pulsing light: with several, x264 did not give the same file twice (#280).
-        threads = 1 if inputs.recipe == "lit_object" else 0
+        threads = 1 if inputs.recipe == "lit_object" or setup.camera is not None else 0
         with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash, threads) as out:
             for i in range(inputs.frames):
-                out.write(frame(i))
+                picture = frame(i)
+                out.write(picture if setup.camera is None else reframe(picture, setup.camera, i))
                 if i % PROGRESS_EVERY == 0:
                     events.progress("segments", f"scène {number + 1} : image {i + 1}/{inputs.frames}")
     finally:

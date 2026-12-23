@@ -174,6 +174,7 @@ LABELS: dict[str, tuple[str, str]] = {
     ),
     "assembler.ken_burns": ("Effet Ken Burns", ""),
     "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
+    "assembler.motion2d_zoom": ("Zoom des scènes 2D", "0,10 = 10 %, pour avancer, reculer, gauche et droite."),
     "assembler.music_path": (
         "Musique de fond",
         "Importez-la ci-dessous (dossier de travail). Prenez une musique instrumentale : des paroles gênent la voix.",

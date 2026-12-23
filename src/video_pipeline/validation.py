@@ -24,10 +24,13 @@ from pydantic import BaseModel
 
 from . import run_state as rs
 from .ambience import used
-from .clips import ClipsIndex
+from .camera import scene_move
+from .clips import ClipGenerator, ClipsIndex, clip_file
 from .config import AssemblerConfig, Settings
 from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
+from .layers.models import LAYERS_DIR
+from .motion2d.playable import playable
 from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
 from .scene2d_choices import load_choices, resolved_mode
@@ -364,7 +367,7 @@ def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
     """The assembly settings that change the edit, with the music levels as older versions hashed them (#327)."""
     # The music folder is left out: only the file it gives (music_file) changes the edit.
     # The background sounds (#276) count only when one is used: their settings alone change nothing.
-    data = cfg.model_dump(exclude={"music_folder", "from_segments", "ambience", "transition_frames"})
+    data = cfg.model_dump(exclude={"music_folder", "from_segments", "ambience", "transition_frames", "motion2d_zoom"})
     data["music_volume"] = _level(cfg.music_volume, 0.15, 0.3)
     data["ducking"]["threshold"] = _level(cfg.ducking.threshold, 0.05, 0.1)
     data["ducking"]["ratio"] = _level(cfg.ducking.ratio, 8.0, 3.0)
@@ -407,6 +410,9 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     ]
     if options.transition_scenes:
         parts.append(["transition", settings.assembler.transition_frames])
+    if moves := _moves_2d(run_dir, settings, options):
+        # Only for a video with a 2D scene that moves (#409): the others stay validated.
+        parts.append(["camera2d", settings.assembler.motion2d_zoom, moves])
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
     take = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
@@ -417,6 +423,29 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         cfg = settings.assembler.ambience
         parts.append(["ambience", cfg.ambience_volume, cfg.ambience_fade, _sound_hashes(sounds)])
     return _digest(*parts)
+
+
+def _moves_2d(run_dir: Path, settings: Settings, options: AssemblyOptions) -> list[tuple[int, str]]:
+    """The camera move of each scene the 2D engine draws (no clip), for those that have one."""
+    from .layers.generator import LayerGenerator  # it loads NumPy and OpenCV: not for every command
+
+    visuals = run_dir / rs.VISUALS_DIR
+    index = LayerGenerator.load_index(visuals)
+    if not index.scenes or settings.assembler.motion2d_zoom <= 0:
+        return []
+    clips = run_dir / rs.CLIPS_DIR
+    numbers = sorted(int(key) for key in index.scenes if key.isdigit())
+    filmed: set[int] = set()
+    if settings.clips.enabled and clips.is_dir() and numbers:
+        chosen = ClipGenerator._chosen(ClipGenerator.load_index(clips), numbers[-1] + 1, clips)
+        filmed = {i for i in chosen if clip_file(clips, i) is not None}
+    return [
+        (i, move)
+        for i in numbers
+        if i not in filmed
+        and playable(index, i, visuals / LAYERS_DIR) is not None
+        and (move := scene_move(settings, i, (options.camera_moves or {}).get(i)))
+    ]
 
 
 def _sound_hashes(sounds: dict[int, tuple[Path, Any]]) -> list[tuple[int, str]]:

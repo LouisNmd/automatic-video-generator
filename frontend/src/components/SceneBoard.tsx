@@ -865,7 +865,6 @@ function ScenePanel({
     (on ? [...new Set([...list, i])] : list.filter((n) => n !== i)).sort((a, b) => a - b);
   const cameraChoice = assembly?.camera_moves?.[String(i)] ?? "auto";
   const effective = assembly?.camera_effective?.[i];
-  // The 2D engine has no zoom and no camera move (#180): a setting without effect is not offered.
   const is2d = mode === "2d";
 
   const preview = async () => {
@@ -1279,35 +1278,29 @@ function ScenePanel({
             "montage",
             "Montage",
             <>
-              {is2d ? (
-                <p className="small muted">Une scène en moteur 2D n'a ni zoom ni mouvement de caméra.</p>
-              ) : (
-                <>
-                  <label className="small">
-                    Caméra{" "}
-                    <Select
-                      aria-label={`Caméra de la scène ${number}`}
-                      value={cameraChoice}
-                      disabled={busy || !assembly}
-                      onChange={(e) => {
-                        const next = { ...(assembly?.camera_moves ?? {}) };
-                        if (e.target.value === "auto") delete next[String(i)];
-                        else next[String(i)] = e.target.value;
-                        void saveAssembly({ camera_moves: next });
-                      }}
-                    >
-                      {MOVES.map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  {effective ? (
-                    <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span>
-                  ) : null}
-                </>
-              )}
+              <label className="small">
+                Caméra{" "}
+                <Select
+                  aria-label={`Caméra de la scène ${number}`}
+                  value={cameraChoice}
+                  disabled={busy || !assembly}
+                  onChange={(e) => {
+                    const next = { ...(assembly?.camera_moves ?? {}) };
+                    if (e.target.value === "auto") delete next[String(i)];
+                    else next[String(i)] = e.target.value;
+                    void saveAssembly({ camera_moves: next });
+                  }}
+                >
+                  {MOVES.map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {effective ? (
+                <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span>
+              ) : null}
               <div className="actions">
                 <label className="small">
                   <Checkbox

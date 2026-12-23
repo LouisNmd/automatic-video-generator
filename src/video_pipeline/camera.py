@@ -102,13 +102,41 @@ def _max_step(curve: list[float]) -> float:
     return max((abs(b - a) for a, b in pairwise(curve)), default=0.0)
 
 
+def scene_move(settings: Settings, index: int, chosen: str | None) -> str | None:
+    """The move of scene ``index``: the one chosen for it (#161), else the automatic rotation; None = no move."""
+    cfg = settings.assembler
+    if not cfg.ken_burns:
+        return None
+    if chosen is not None:
+        return None if chosen == "none" else chosen
+    moves = cfg.ken_burns_moves or ["in"]
+    return moves[index % len(moves)]
+
+
 def plan_camera(settings: Settings, index: int, frames: int, move: str | None) -> CameraPlan:
     """The camera of scene ``index`` (``frames`` long), shrunk when needed so no frame moves faster than the bound."""
     cfg = settings.assembler
-    frames = max(1, frames)
-    limit = max(cfg.max_zoom_step, 1e-6)
     punch = cfg.punch_in.zoom if cfg.punch_in.enabled and index > 0 else 0.0
     amplitude = cfg.ken_burns_zoom * (PAN_ZOOM_SHARE if move in ("left", "right") else 1.0) if move else 0.0
+    return _fitted(settings, frames, move, punch, amplitude)
+
+
+def plan_camera_2d(settings: Settings, frames: int, move: str | None) -> CameraPlan:
+    """The camera of a 2D scene (#409): ``motion2d_zoom`` is all of it, without punch-in, for the pans too."""
+    return _fitted(settings, frames, move, 0.0, settings.assembler.motion2d_zoom if move else 0.0)
+
+
+def framing(plan: CameraPlan, on: int) -> tuple[float, float]:
+    """Zoom of frame ``on`` and where the crop sits across the margin it leaves (0 = left, 1 = right)."""
+    if not plan.is_pan:
+        return zoom_at(plan, on), 0.5
+    progress = _smooth(on / plan.frames)
+    return zoom_at(plan, on), progress if plan.move == "right" else 1 - progress
+
+
+def _fitted(settings: Settings, frames: int, move: str | None, punch: float, amplitude: float) -> CameraPlan:
+    frames = max(1, frames)
+    limit = max(settings.assembler.max_zoom_step, 1e-6)
     plan = CameraPlan(frames, move, punch, amplitude, limit)
     # The scene's own move, at most BASE_SHARE of the bound (a pan has a fixed zoom: nothing to bound).
     if move in ("in", "out"):

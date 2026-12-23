@@ -27,6 +27,8 @@ let current: RunDetail;
 /** The answer of GET /layers/summary and whether the draw route wants a confirmation. */
 let layersSummary: Record<string, unknown> = { scenes_2d: [], scenes_to_draw: [], drawings: 0, usd_low: 0, usd_high: 0, notes: [] };
 let calls: { path: string; method: string; body: unknown }[];
+/** The answer of GET /scenes/{i}/engine2d, when a test needs a 2D scene. */
+let engine2d: Record<string, unknown> | null = null;
 
 const makeDetail = (scenes: SceneView[], st = stages()): RunDetail =>
   ({ id: "r1", topic: "t", title: "T", steps: {}, stages: st, published: [], locked: false, cost_usd: 0.5, version: "v1", cast: [], scenes, missing: [], problems: [] }) as unknown as RunDetail;
@@ -40,6 +42,7 @@ function fake(paid = false) {
     const body = init?.body && typeof init.body === "string" ? JSON.parse(init.body) : undefined;
     if (method !== "GET") calls.push({ path, method, body });
     if (path.startsWith("/api/jobs")) return new Response("[]");
+    if (engine2d && path.endsWith("/engine2d")) return new Response(JSON.stringify(engine2d));
     if (path === "/api/clips/models") return new Response("[]");
     if (path === "/api/costs") return new Response(JSON.stringify({ month_usd: 3.2 }));
     if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], camera_moves: null, camera_effective: [], warnings: [], music_default: "none", scenes: 2 }));
@@ -70,7 +73,10 @@ const show = () =>
     </ConfirmProvider>,
   );
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  engine2d = null;
+});
 
 const twoScenes = () =>
   makeDetail([
@@ -599,5 +605,21 @@ describe("Aperçu animé d'une scène (#288)", () => {
     expect(await screen.findByText(/date d'avant la dernière modification/)).toBeTruthy();
     expect(screen.queryByLabelText("Aperçu animé de la scène 1")).toBeNull();
     expect(screen.getByRole("img", { name: "Image clé de la scène 1" })).toBeTruthy();
+  });
+});
+
+describe("Caméra d'une scène en moteur 2D (#409)", () => {
+  it("offers the menu of the still images and sends « Aucun »", async () => {
+    engine2d = { available: true, mode: "2d" };
+    current = twoScenes();
+    fake();
+    show();
+    const select = await screen.findByRole("combobox", { name: "Caméra de la scène 2" });
+    await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+    expect(screen.queryByText(/n'a ni zoom ni mouvement/)).toBeNull();
+    await userEvent.selectOptions(select, "none");
+    await waitFor(() =>
+      expect(calls.some((c) => c.path.endsWith("/assembly") && (c.body as { camera_moves?: Record<string, string> }).camera_moves?.["1"] === "none")).toBe(true),
+    );
   });
 });
