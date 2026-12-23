@@ -52,7 +52,8 @@ def test_a_close_up_never_shows_the_bottom_of_a_cut_body() -> None:
     ("characters", "mask", "ready"),
     [
         (0, _box(100, 100, 100, 100), True),
-        (1, _box(0, 0, 1080, 1200), True),
+        (1, _box(0, 0, 1080, 1824), True),  # 95 %
+        (0, _box(0, 300, 1080, 1620), True),
         (1, _box(0, 0, 1, 1) * 0, True),
         (1, _box(100, 100, 100, 100), False),
     ],
@@ -65,6 +66,68 @@ def test_no_outline_without_a_character_to_trust(
     picture = _blank()
     image, info = th.make_background(picture, characters, cover.Choices(), tmp_path)
     assert not info.figure and info.style == "A" and info.note and np.array_equal(image, picture)
+
+
+def _made(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mask: np.ndarray, characters: int = 1, **choices: Any
+) -> tuple[np.ndarray, cover.Background]:
+    picture = _blank(100)
+    monkeypatch.setattr(th, "models_available", lambda: True)
+    monkeypatch.setattr(th, "measure", lambda picture, cache: Measured(mask, np.zeros((480, 270)), _blank(0)))
+    return th.make_background(picture, characters, cover.Choices(**choices), tmp_path)
+
+
+def test_a_bust_in_close_up_is_cut_out_and_its_face_stays_under_the_title(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    mask = _box(0, 576, 1080, 1344)  # 70 % of the drawing, both sides cut
+    image, info = _made(monkeypatch, tmp_path, mask)
+    assert (info.figure, info.style, info.zone, info.note) == (True, "B", "top", "")
+    head = int(np.argmax(image[:, 540, 0] > 240))  # the white outline, above the head
+    assert cover.TOP_Y + cover.BLOCK <= head <= th.HEAD_Y["B"]
+    assert _made(monkeypatch, tmp_path, mask, characters=2)[1].style == "A"
+
+
+@pytest.mark.parametrize("style", ["B", "C"])
+@pytest.mark.parametrize("left", [True, False])
+def test_a_side_cut_by_the_drawing_shows_no_straight_edge(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, style: str, left: bool
+) -> None:
+    mask = _box(0 if left else 680, 700, 400, 1220)
+    image, info = _made(monkeypatch, tmp_path, mask, style=style)
+    assert info.style == style
+    column = image[:, 0 if left else 1079].astype(int)
+    body = column[1000]
+    assert body.max() < 240 and abs(int(body[0]) - int(image[1000, 200 if left else 879, 0])) <= 2  # the character
+    assert not (image[800:1100, 0 if left else 1079] > 240).all(axis=1).any()  # and no outline along the edge
+
+
+@pytest.mark.parametrize(
+    ("mask", "zone"),
+    [
+        (_box(190, 300, 700, 1620), "bottom"),  # a big head at the top
+        (_box(0, 1100, 1080, 820), "top"),  # a group sitting at the bottom
+        (_box(500, 640, 40, 900) | _box(240, 900, 600, 1020), "top"),  # a lock of hair under the title
+    ],
+)
+def test_the_title_of_style_a_avoids_the_face(mask: np.ndarray, zone: str) -> None:
+    assert th.quiet_zone(mask) == zone
+
+
+@requires_ffmpeg
+def test_a_background_of_the_previous_version_is_made_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(th, "models_available", lambda: False)
+    (tmp_path / "visuals").mkdir()
+    cv2.imwrite(str(tmp_path / "visuals/scene_00.png"), _blank())
+    monkeypatch.setattr(cover, "VERSION", "1")
+    th.create(tmp_path, SCRIPT, cover.Choices(text="Titre"))
+    old = cover.read_choices(tmp_path)
+    before = list((tmp_path / cover.BASE_DIR).glob("*.png"))
+    monkeypatch.undo()
+    monkeypatch.setattr(th, "models_available", lambda: False)
+    assert not cover.up_to_date(tmp_path, SCRIPT, old) and (tmp_path / cover.COVER).is_file()
+    th.create(tmp_path, SCRIPT, old)
+    assert list((tmp_path / cover.BASE_DIR).glob("*.png")) != before
 
 
 def test_title_lines() -> None:

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Miniature d'un personnage en très gros plan** : il est de nouveau détouré, et le titre ne couvre plus son visage. Un personnage seul prend par défaut le gros plan titre en haut (style B). Les miniatures déjà faites sont dites « à refaire » ; rien n'est supprimé (#431).
+
 ## 1.7.0 — décembre 2026
 
 - **Onglet « Résultats » retiré** : l'app ne lit plus les statistiques YouTube et Instagram ; regardez vos chiffres dans YouTube Studio et Instagram. « C'est publié », le lien collé et « Voir la vidéo publiée » ne changent pas, et aucune vidéo n'est à refaire. Les trois accès statistiques sont effacés du trousseau au lancement qui suit un premier démarrage réussi de cette version ; vos clés API restent. Si vous aviez connecté un compte, l'app ne supprime rien chez Google ni chez Meta : vous pouvez retirer l'accès depuis votre compte Google et supprimer le projet Google Cloud et l'app Meta (#426).

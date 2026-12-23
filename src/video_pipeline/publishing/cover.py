@@ -38,7 +38,7 @@ COVER_CHOICE = "cover.json"
 BASE_DIR = "cover"
 WIDTH, HEIGHT = 1080, 1920
 #: Bumped when the look changes: the thumbnails made before are then said to be out of date.
-VERSION = "1"
+VERSION = "2"
 #: The title: each line fills this width, up to this ASS size; a block never taller than ``BLOCK``.
 FILL, MAX_SIZE, BLOCK, SPACING = 880, 250, 395, 0.86
 #: Where the title block starts (at the top) or ends (at the bottom): inside the central 3:4 (240 to 1680).
