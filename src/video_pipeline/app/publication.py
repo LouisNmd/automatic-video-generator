@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from .. import run_state as rs
-from ..publishing import PostContent
+from ..motion2d.model import models_available
+from ..publishing import PostContent, cover
 from ..publishing.cover import COVER, candidates, chosen_cover, default_cover
 from ..publishing.kit import build_kits
+from ..title_engine import read_titles
 from .run_detail import Media, RunDetail, media
 from .runs import PublicationSummary
 
@@ -47,14 +49,32 @@ class CoverCandidate(BaseModel):
 
 
 class CoverView(BaseModel):
-    """The cover proposed with the video (ticket #118): a key frame, exported at 1080x1920 on request."""
+    """The thumbnail of the video (#118, #424): its scene, its choices and whether ``cover.png`` follows them."""
 
     #: The scene that is the cover now (Louis's pick, else the default one); None without any key frame.
     scene: int | None = None
     default_scene: int | None = None
     candidates: list[CoverCandidate] = Field(default_factory=list)
-    #: ``cover.png`` once exported (``PUT /api/runs/{run}/cover``).
+    #: ``cover.png`` once made (``PUT /api/runs/{run}/cover``).
     exported: Media | None = None
+    #: ``cover.png`` follows the drawing and the choices below.
+    up_to_date: bool = False
+    #: Chosen style (None = automatic) and the one of the made background.
+    style: Literal["A", "B", "C"] | None = None
+    used_style: Literal["A", "B", "C"] | None = None
+    #: Typed text (None = the one of the titles) and the one proposed by « Titre ».
+    text: str | None = None
+    proposed_text: str = ""
+    #: Index of the yellow line; None = the last one, -1 = none.
+    strong_line: int | None = None
+    #: The lines of the title as they are laid out, for the choice of the yellow one.
+    lines: list[str] = Field(default_factory=list)
+    outline: bool = True
+    #: Why there is no outline or no close-up.
+    note: str = ""
+    warning: str = ""
+    #: The parallax tools are downloaded (needed for the white outline).
+    models_ready: bool = False
 
 
 class PublishKit(BaseModel):
@@ -73,6 +93,16 @@ def _cover(run_dir: Path, detail: RunDetail, script: dict[str, Any]) -> CoverVie
 
     available = candidates(run_dir, script)
     texts = {s.index: s.text for s in detail.scenes or []}
+    choices = cover.read_choices(run_dir)
+    text = cover.text_of(run_dir, choices)
+    used, note = None, ""
+    try:
+        background = cover.read_background(run_dir, cover.background_key(run_dir, script, choices))
+    except ValueError:
+        background = None
+    if background is not None:
+        used, note = background.style, background.note
+    words = len(cover.clean_title(text).split())
     return CoverView(
         scene=chosen_cover(run_dir, script),
         default_scene=default_cover(run_dir, script),
@@ -81,6 +111,17 @@ def _cover(run_dir: Path, detail: RunDetail, script: dict[str, Any]) -> CoverVie
             for i in available
         ],
         exported=media(run_dir, run_dir / COVER),
+        up_to_date=cover.up_to_date(run_dir, script, choices),
+        style=choices.style,
+        used_style=used,
+        text=choices.text,
+        proposed_text=read_titles(run_dir).chosen.thumbnail or "",
+        strong_line=choices.strong_line,
+        lines=cover.title_lines(text),
+        outline=choices.outline,
+        note=note,
+        warning=f"{words} mots : {cover.ADVISED_WORDS} au plus sont conseillés." if words > cover.ADVISED_WORDS else "",
+        models_ready=models_available(),
     )
 
 

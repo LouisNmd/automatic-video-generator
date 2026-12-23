@@ -556,7 +556,33 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; }
 
 .title-pair {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 0.75rem;
   margin-bottom: 0.5rem;
+}
+
+.thumbnail-block {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.thumbnail-preview {
+  width: 216px;
+  height: 384px;
+  object-fit: contain;
+  background: var(--video-bg);
+}
+.thumbnail-grid {
+  width: 130px;
+  height: 173px;
+  overflow: hidden;
+}
+.thumbnail-grid img {
+  width: 130px;
+  height: 231px;
+  margin-top: -29px;
+}
+.thumbnail-settings {
+  flex: 1;
+  min-width: 260px;
 }

@@ -1,3 +1,5 @@
+import { ThumbnailBlock } from "./ThumbnailBlock";
+import type { JobView } from "../api/client";
 import { Notice } from "../ui/Notice";
 import { useCallback, useEffect, useState } from "react";
 import { api, json, mediaUrl, type PlatformKit, type PublishKit as Kit } from "../api/client";
@@ -240,11 +242,16 @@ export function PublishKit({
   onChange,
   revision,
   children,
+  onJob,
+  busy,
 }: {
   run: string;
   onChange?: () => void;
   /** Changes when the texts were saved: the columns are read again. */
   revision?: string;
+  onJob?: (job: JobView) => void;
+  /** A task is running on this video. */
+  busy?: boolean;
   /** Shown above the columns: the editor of the texts (#407). */
   children?: React.ReactNode;
 }) {
@@ -268,15 +275,9 @@ export function PublishKit({
   if (error && !kit) return <p className="error small">{error}</p>;
   if (!kit) return <p className="muted small">Chargement…</p>;
   if (!kit.ready) return <p className="muted small">{kit.blocker}</p>;
-  const cover = {
-    scene: kit.cover?.scene ?? null,
-    default_scene: kit.cover?.default_scene ?? null,
-    candidates: kit.cover?.candidates ?? [],
-    exported: kit.cover?.exported ?? null,
-  };
+  const cover = kit.cover;
   const platforms = kit.platforms ?? [];
   const done = platforms.filter((p) => p.published).length;
-  const chosen = cover.candidates.find((c) => c.scene === cover.scene);
   const reveal = (file: "final" | "cover") =>
     api<Done>(`/api/runs/${encodeURIComponent(run)}/reveal`, json("POST", { file })).then(
       (a) => {
@@ -303,48 +304,24 @@ export function PublishKit({
             <Button onClick={() => void reveal("final")}>
               Afficher la vidéo dans le Finder
             </Button>
-            {cover.exported ? (
+            {cover?.exported ? (
               <Button onClick={() => void reveal("cover")}>
-                Afficher la couverture dans le Finder
+                Afficher la miniature dans le Finder
               </Button>
             ) : null}
           </div>
         </div>
-        {cover.candidates.length ? (
-          <div className="cover-picker">
-            <strong>Couverture</strong>{" "}
-            <span className="muted small">
-              {chosen ? `Scène ${chosen.scene + 1}` : `Proposée : la scène ${cover.default_scene === null ? "—" : (cover.default_scene ?? 0) + 1}`}
-            </span>
-            <div className="cover-list">
-              {cover.candidates.map((c) => (
-                <Button
-                  key={c.scene}
-                  className={c.scene === cover.scene ? "cover-choice selected" : "cover-choice"}
-                  aria-pressed={c.scene === cover.scene}
-                  title={c.text}
-                  onClick={() =>
-                    api<Kit>(`/api/runs/${encodeURIComponent(run)}/cover`, json("PUT", { scene: c.scene })).then(
-                      update,
-                      (e: Error) => setError(e.message),
-                    )
-                  }
-                >
-                  {c.image ? <img src={mediaUrl(run, c.image)} alt={`Scène ${c.scene + 1}`} height={64} /> : null}
-                  <span className="small">{c.scene + 1}</span>
-                </Button>
-              ))}
-            </div>
-            <p className="muted small">
-              {cover.exported ? "Couverture 1080×1920 prête." : "Cliquez sur une image pour l'exporter en 1080×1920."}
-            </p>
-          </div>
-        ) : null}
       </div>
       {error ? (
         <p className="error small" role="alert">
           {error}
         </p>
+      ) : null}
+      {cover?.candidates?.length ? (
+        <ThumbnailBlock
+          // Remounted when the saved choices change: the draft starts again from them.
+          key={JSON.stringify([cover.scene, cover.style, cover.text, cover.strong_line, cover.outline])}
+          run={run} cover={cover} busy={busy} onKit={update} onJob={onJob} />
       ) : null}
       {children}
       <div className="platform-kits">

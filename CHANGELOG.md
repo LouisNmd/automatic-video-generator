@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Miniatures** : à « Publication », la couverture devient une miniature avec un titre court en gras et le personnage détouré en blanc, en trois styles (scène entière, gros plan titre en haut ou en bas), avec la vue « grille » du profil. Gratuit et fait sur votre Mac ; il faut les outils de parallaxe pour le contour (#424).
 - **Propositions de titres** : à « Publication », un clic (payant, moins de 0,10 $, confirmé) propose jusqu'à 3 paires « titre YouTube + texte de miniature », jugées par un lecteur qui ne connaît pas l'histoire puis par l'auteur ; le titre et le texte se choisissent ensemble ou séparément et restent modifiables. Le titre écrit avec le script est désormais court, sans emoji et sans donner la chute (#425).
 
 ## 1.6.0 — décembre 2026

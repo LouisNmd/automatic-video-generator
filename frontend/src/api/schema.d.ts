@@ -791,10 +791,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Choose Cover
-         * @description Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local.
+         * Make Cover
+         * @description Save the choices and make ``cover.png``. Free. The background, when it is to be made again, is a task.
          */
-        put: operations["choose_cover_api_runs__run__cover_put"];
+        put: operations["make_cover_api_runs__run__cover_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3229,14 +3229,33 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** CoverChoice */
+        /**
+         * CoverChoice
+         * @description The choices of the thumbnail, all of them (``None`` = automatic, or the text of the titles).
+         */
         CoverChoice: {
+            /**
+             * Outline
+             * @default true
+             */
+            outline: boolean;
             /** Scene */
-            scene: number;
+            scene?: number | null;
+            /** Strong Line */
+            strong_line?: number | null;
+            /** Style */
+            style?: ("A" | "B" | "C") | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** CoverResult */
+        CoverResult: {
+            job?: components["schemas"]["JobView"] | null;
+            kit: components["schemas"]["PublishKit"];
         };
         /**
          * CoverView
-         * @description The cover proposed with the video (ticket #118): a key frame, exported at 1080x1920 on request.
+         * @description The thumbnail of the video (#118, #424): its scene, its choices and whether ``cover.png`` follows them.
          */
         CoverView: {
             /** Candidates */
@@ -3244,8 +3263,48 @@ export interface components {
             /** Default Scene */
             default_scene?: number | null;
             exported?: components["schemas"]["Media"] | null;
+            /** Lines */
+            lines?: string[];
+            /**
+             * Models Ready
+             * @default false
+             */
+            models_ready: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Outline
+             * @default true
+             */
+            outline: boolean;
+            /**
+             * Proposed Text
+             * @default
+             */
+            proposed_text: string;
             /** Scene */
             scene?: number | null;
+            /** Strong Line */
+            strong_line?: number | null;
+            /** Style */
+            style?: ("A" | "B" | "C") | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Up To Date
+             * @default false
+             */
+            up_to_date: boolean;
+            /** Used Style */
+            used_style?: ("A" | "B" | "C") | null;
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
         };
         /** DefaultClipModel */
         DefaultClipModel: {
@@ -7700,7 +7759,7 @@ export interface operations {
             };
         };
     };
-    choose_cover_api_runs__run__cover_put: {
+    make_cover_api_runs__run__cover_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -7721,7 +7780,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublishKit"];
+                    "application/json": components["schemas"]["CoverResult"];
                 };
             };
             /** @description Validation Error */

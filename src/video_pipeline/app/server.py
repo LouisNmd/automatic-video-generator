@@ -65,7 +65,8 @@ from ..music import (
     user_track,
 )
 from ..planning import Plan, plan_new_video, plan_redraw, plan_run, plan_stage
-from ..publishing.cover import COVER, export_cover
+from ..publishing import cover
+from ..publishing.cover import COVER
 from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
 from ..redact import redact
@@ -518,7 +519,19 @@ class PublishedMark(BaseModel):
 
 
 class CoverChoice(BaseModel):
-    scene: int
+    """The choices of the thumbnail, all of them (``None`` = automatic, or the text of the titles)."""
+
+    scene: int | None = None
+    style: Literal["A", "B", "C"] | None = None
+    text: str | None = Field(default=None, max_length=80)
+    strong_line: int | None = Field(default=None, ge=-1, le=2)
+    outline: bool = True
+
+
+class CoverResult(BaseModel):
+    kit: PublishKit
+    #: The task preparing the background, when it was not already made.
+    job: JobView | None = None
 
 
 class ClipboardText(BaseModel):
@@ -2460,19 +2473,27 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(409, str(e)) from e
         return preview(run_dir, build_detail(run_dir, _settings()))
 
-    @app.put("/api/runs/{run}/cover", response_model=PublishKit)
-    def choose_cover(run: str, body: CoverChoice) -> PublishKit:
-        """Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local."""
-        run_dir = _run(run)
+    @app.put("/api/runs/{run}/cover", response_model=CoverResult)
+    def make_cover(run: str, body: CoverChoice) -> CoverResult:
+        """Save the choices and make ``cover.png``. Free. The background, when it is to be made again, is a task."""
+        run_dir = _editable(run)
+        job = None
         try:
-            export_cover(run_dir, body.scene)
+            script = editing.read_script(run_dir)
+            with run_lock(run_dir, "cover"):
+                choices = cover.Choices(**body.model_dump(), made=cover.read_choices(run_dir).made)
+                cover.scene_of(run_dir, script, choices)
+                cover.save_choices(run_dir, choices)
+                ready = cover.read_background(run_dir, cover.background_key(run_dir, script, choices)) is not None
+                if ready:
+                    cover.compose(run_dir, script, choices)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         except RunLockedError as e:
             raise HTTPException(409, str(e)) from e
-        except subprocess.CalledProcessError as e:
-            raise HTTPException(500, f"FFmpeg n'a pas pu préparer la couverture : {(e.stderr or '')[-300:]}") from e
-        return preview(run_dir, build_detail(run_dir, _settings()))
+        if not ready:
+            job = _start(["thumbnail", str(run_dir)], "Préparer la miniature", run, run_dir)
+        return CoverResult(kit=preview(run_dir, build_detail(run_dir, _settings())), job=job)
 
     @app.post("/api/clipboard", response_model=Done)
     def clipboard(body: ClipboardText) -> Done:

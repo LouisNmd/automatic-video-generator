@@ -1737,20 +1737,93 @@
         "type": "object"
       },
       "CoverChoice": {
+        "description": "The choices of the thumbnail, all of them (``None`` = automatic, or the text of the titles).",
         "properties": {
+          "outline": {
+            "default": true,
+            "title": "Outline",
+            "type": "boolean"
+          },
           "scene": {
-            "title": "Scene",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "strong_line": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": -1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strong Line"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
-        "required": [
-          "scene"
-        ],
         "title": "CoverChoice",
         "type": "object"
       },
+      "CoverResult": {
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kit": {
+            "$ref": "#/components/schemas/PublishKit"
+          }
+        },
+        "required": [
+          "kit"
+        ],
+        "title": "CoverResult",
+        "type": "object"
+      },
       "CoverView": {
-        "description": "The cover proposed with the video (ticket #118): a key frame, exported at 1080x1920 on request.",
+        "description": "The thumbnail of the video (#118, #424): its scene, its choices and whether ``cover.png`` follows them.",
         "properties": {
           "candidates": {
             "items": {
@@ -1780,6 +1853,33 @@
               }
             ]
           },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "models_ready": {
+            "default": false,
+            "title": "Models Ready",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "outline": {
+            "default": true,
+            "title": "Outline",
+            "type": "boolean"
+          },
+          "proposed_text": {
+            "default": "",
+            "title": "Proposed Text",
+            "type": "string"
+          },
           "scene": {
             "anyOf": [
               {
@@ -1790,6 +1890,70 @@
               }
             ],
             "title": "Scene"
+          },
+          "strong_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strong Line"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "up_to_date": {
+            "default": false,
+            "title": "Up To Date",
+            "type": "boolean"
+          },
+          "used_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Style"
+          },
+          "warning": {
+            "default": "",
+            "title": "Warning",
+            "type": "string"
           }
         },
         "title": "CoverView",
@@ -10596,8 +10760,8 @@
     },
     "/api/runs/{run}/cover": {
       "put": {
-        "description": "Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local.",
-        "operationId": "choose_cover_api_runs__run__cover_put",
+        "description": "Save the choices and make ``cover.png``. Free. The background, when it is to be made again, is a task.",
+        "operationId": "make_cover_api_runs__run__cover_put",
         "parameters": [
           {
             "in": "path",
@@ -10624,7 +10788,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublishKit"
+                  "$ref": "#/components/schemas/CoverResult"
                 }
               }
             },
@@ -10641,7 +10805,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Choose Cover"
+        "summary": "Make Cover"
       }
     },
     "/api/runs/{run}/files/{path}": {
