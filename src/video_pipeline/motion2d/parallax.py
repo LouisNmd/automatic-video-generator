@@ -151,7 +151,8 @@ def measure(picture: Image, cache: Path) -> Measured:
         mask = figures * 255
         depth = np.rint(np.clip(near, 0, 1) * 65535).astype(np.uint16)
         fill = cv2.resize(painted, (width, height), interpolation=cv2.INTER_CUBIC)
-        for path, part in zip(paths, (mask, depth, fill), strict=True):
+        parts: tuple[NDArray[Any], ...] = (mask, depth, fill)
+        for path, part in zip(paths, parts, strict=True):
             _keep(path, part)
     return Measured(
         np.asarray(np.asarray(mask) > 127, np.uint8),
@@ -249,7 +250,8 @@ class Parallax(NamedTuple):
             sign = 1 if self.move == "right" else -1
             return SIDE_ZOOM, (2 * progress - 1) * sign * self.amount / 2 * (depth - self.pivot)
         t = progress if self.move == "in" else 1 - progress
-        return BASE_ZOOM + self.amount * t * (FAR + NEAR * depth), 0.0
+        # A cast, not a conversion: the pixels stay the same, whatever numpy's stubs say of this product.
+        return cast("Floats | float", BASE_ZOOM + self.amount * t * (FAR + NEAR * depth)), 0.0
 
     @property
     def aim(self) -> tuple[float, float]:
