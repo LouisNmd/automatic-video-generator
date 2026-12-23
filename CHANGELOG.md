@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Propositions de titres** : à « Publication », un clic (payant, moins de 0,10 $, confirmé) propose jusqu'à 3 paires « titre YouTube + texte de miniature », jugées par un lecteur qui ne connaît pas l'histoire puis par l'auteur ; le titre et le texte se choisissent ensemble ou séparément et restent modifiables. Le titre écrit avec le script est désormais court, sans emoji et sans donner la chute (#425).
+
 ## 1.6.0 — décembre 2026
 
 - **Profondeur des scènes 2D** : la caméra donne du relief à partir d'un seul dessin. Chaque personnage bouge d'un seul bloc, sans se déformer, et le décor s'étage de haut en bas. Douce par défaut, forte ou à plat au choix, pour toute la vidéo (Réglages) ou scène par scène. L'app propose de télécharger les outils de parallaxe une seule fois (environ 245 Mo) ; rien ne part sans votre clic. Vos vidéos 2D déjà assemblées passent alors « à réassembler » (gratuit, rien ne se relance seul) (#422).

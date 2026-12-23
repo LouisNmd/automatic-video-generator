@@ -254,6 +254,15 @@ class HookConfig(BaseModel):
     candidates: int = 12
 
 
+class TitleConfig(BaseModel):
+    """The title engine (#425): pairs written, judged by a cold reader then by the author."""
+
+    #: Judging a French phrase asks for more than the small model.
+    model: str = "claude-sonnet-5-5"
+    #: How many pairs are written by a search.
+    candidates: int = Field(default=12, ge=3, le=20)
+
+
 class MusicConfig(BaseModel):
     """Music generated with Eleven Music on the « Voix et sons » page (#153)."""
 
@@ -603,6 +612,7 @@ class Settings(BaseModel):
     review: ReviewConfig = Field(default_factory=ReviewConfig)
     proofreading: ProofreadingConfig = Field(default_factory=ProofreadingConfig)
     hook: HookConfig = Field(default_factory=HookConfig)
+    titles: TitleConfig = Field(default_factory=TitleConfig)
     archive: ArchiveConfig = Field(default_factory=ArchiveConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     music: MusicConfig = Field(default_factory=MusicConfig)

@@ -565,6 +565,18 @@ def estimate_hook(settings: Settings) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
 
 
+def estimate_titles(settings: Settings) -> Estimate:
+    """The title engine (#425): three grouped calls (write, cold reader, author)."""
+    model = settings.titles.model
+
+    def one(prompt: int, answer: int) -> float:
+        return claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": answer})
+
+    low = one(2_000, 1_500) + one(800, 1_000) + one(2_000, 500)
+    high = one(4_000, 4_000) + one(2_000, 3_000) + one(4_000, 2_000)
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
+
+
 def estimate_claude(settings: Settings, kind: Literal["script", "factcheck", "suggest"]) -> Estimate:
     """A range: the prompt is roughly known, the answer length is not (up to ``llm.max_tokens``)."""
     if kind == "suggest":

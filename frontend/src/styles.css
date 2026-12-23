@@ -553,3 +553,10 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; }
 .beam-picture g { filter: drop-shadow(0 0 1px var(--mark-paper)) drop-shadow(0 0 1px var(--mark-paper)); }
 .beam-picture circle { fill: var(--mark-ink); stroke: var(--mark-paper); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .step-done { color: var(--ok); border-color: var(--ok-strong); }
+
+.title-pair {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-bottom: 0.5rem;
+}

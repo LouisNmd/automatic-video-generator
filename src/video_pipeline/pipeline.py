@@ -652,6 +652,21 @@ class Pipeline:
             events.step("proofread", "done", detail=f"{found} proposition(s)" if found else "aucune faute trouvée")
             return record.model_dump()
 
+    def titles(self, run_dir: Path) -> dict[str, Any]:
+        """Propose titles and thumbnail texts (#425): writes ``titles.json``, the script is never touched."""
+        from .title_engine import TitleError, run_titles
+
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "titles"):
+            events.step("titles", "started")
+            try:
+                result = run_titles(run_dir, self.settings)
+            except TitleError as e:
+                events.step("titles", "failed", error=str(e))
+                raise
+            events.step("titles", "done", detail=f"{len(result.finalists)} proposition(s)")
+            return {"ok": True, **result.model_dump()}
+
     def hook(self, run_dir: Path) -> dict[str, Any]:
         """Find the hooks of a run (candidates, filters, judges, ranking) and write ``hook.json`` (#188).
 

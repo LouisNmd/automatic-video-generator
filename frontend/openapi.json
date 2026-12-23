@@ -1122,6 +1122,35 @@
         "title": "ChooseArchive",
         "type": "object"
       },
+      "Chosen": {
+        "description": "What the person picked. The title is in ``script.json``; the thumbnail text is read from here (#424).",
+        "properties": {
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "Chosen",
+        "type": "object"
+      },
       "ChosenVideo": {
         "properties": {
           "id": {
@@ -4298,6 +4327,34 @@
         "title": "Outcome",
         "type": "object"
       },
+      "Pair": {
+        "properties": {
+          "angle": {
+            "default": "",
+            "title": "Angle",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "thumbnail": {
+            "title": "Thumbnail",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "thumbnail"
+        ],
+        "title": "Pair",
+        "type": "object"
+      },
       "PickFolderRequest": {
         "properties": {
           "start": {
@@ -5324,6 +5381,39 @@
           }
         },
         "title": "RefusalReport",
+        "type": "object"
+      },
+      "Refused": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "filters",
+              "reader",
+              "author"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "thumbnail": {
+            "title": "Thumbnail",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "thumbnail",
+          "stage",
+          "reason"
+        ],
+        "title": "Refused",
         "type": "object"
       },
       "ReminderView": {
@@ -7373,6 +7463,17 @@
         "title": "ScriptSaved",
         "type": "object"
       },
+      "SearchRequest": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "SearchRequest",
+        "type": "object"
+      },
       "SettingsForm": {
         "description": "What the settings page needs: the schema, French labels, current and default values.",
         "properties": {
@@ -8069,6 +8170,93 @@
           }
         },
         "title": "SuggestRequest",
+        "type": "object"
+      },
+      "TitleChoice": {
+        "description": "What is taken: a title, a thumbnail text, or both (a proposal or typed by the person). None = unchanged.",
+        "properties": {
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "TitleChoice",
+        "type": "object"
+      },
+      "TitlesView": {
+        "properties": {
+          "aimed_chars": {
+            "default": 40,
+            "title": "Aimed Chars",
+            "type": "integer"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/Chosen",
+            "default": {}
+          },
+          "finalists": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Pair"
+            },
+            "title": "Finalists",
+            "type": "array"
+          },
+          "outdated": {
+            "default": false,
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "refused": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Refused"
+            },
+            "title": "Refused",
+            "type": "array"
+          },
+          "searched": {
+            "default": false,
+            "title": "Searched",
+            "type": "boolean"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "usd_high": {
+            "title": "Usd High",
+            "type": "number"
+          },
+          "usd_low": {
+            "title": "Usd Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "usd_low",
+          "usd_high"
+        ],
+        "title": "TitlesView",
         "type": "object"
       },
       "TokenValue": {
@@ -14104,6 +14292,144 @@
           }
         },
         "summary": "Choose Video"
+      }
+    },
+    "/api/runs/{run}/titles": {
+      "get": {
+        "operationId": "get_titles_api_runs__run__titles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitlesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Titles"
+      }
+    },
+    "/api/runs/{run}/titles/choice": {
+      "put": {
+        "description": "Free. The title goes into the script (the same way as « Modifier les textes »), the text into titles.json.",
+        "operationId": "choose_api_runs__run__titles_choice_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitlesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose"
+      }
+    },
+    "/api/runs/{run}/titles/search": {
+      "post": {
+        "operationId": "search_titles_api_runs__run__titles_search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Titles"
       }
     },
     "/api/settings": {

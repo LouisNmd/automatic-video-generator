@@ -220,6 +220,10 @@ def build_parser() -> argparse.ArgumentParser:
     hk.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     hk.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
 
+    tt = sub.add_parser("titles", help="Proposer des titres et textes de miniature (ne modifie pas le script ; ~0,08 $)")
+    tt.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    tt.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
+
     st = sub.add_parser("status", help="Afficher l'état d'un run")
     st.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     st.add_argument("--json", action="store_true", help="État complet en JSON (manifest, publications, validation)")
@@ -301,6 +305,10 @@ def main(argv: list[str] | None = None) -> None:
             )
         elif args.command == "hook":
             _print_hook(result)
+        elif args.command == "titles" and not args.plan:
+            for pair in result["finalists"]:
+                print(f"- {pair['title']}  |  miniature : {pair['thumbnail']}")
+            print(f"{len(result['refused'])} paire(s) écartée(s) (raisons dans titles.json).")
         elif args.command == "validate":
             for view in result["stages"]:
                 note = f" — {view['stale_reason']}" if view.get("stale_reason") else ""
@@ -403,6 +411,12 @@ def run_command(
         if args.plan:
             return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
         return pipeline.hook(args.run_dir)
+    if args.command == "titles":
+        estimate = costs.estimate_titles(settings)
+        logger.info(f"Titres : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
+        if args.plan:
+            return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
+        return pipeline.titles(args.run_dir)
     if args.command == "regenerate":
         if args.step == "motion":
             if args.model:
