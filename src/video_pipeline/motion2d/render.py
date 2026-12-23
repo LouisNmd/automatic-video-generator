@@ -3,12 +3,13 @@
 A scene is *2D* when ``visuals/layers/index.json`` holds its drawings, all accepted, and no clip was chosen for it
 (a clip wins: it is what the user paid for). The segment has the same encoding and the exact frame count of the
 others; captions, voice, music and sounds stay in the final pass. A 2D scene has the camera of the video (#409:
-in, out, left, right, chosen like for a still image, ``assembler.motion2d_zoom``), applied to the finished picture,
-and **no** punch-in. The flash of the first frames stays.
+in, out, left, right, chosen like for a still image), applied to the finished picture, and **no** punch-in. By
+default that camera has depth (#422, ``parallax.py``: the picture moves more where it is near); « flat », or without
+the depth model, it is the reframing of #409 (``assembler.motion2d_zoom``). The flash of the first frames stays.
 
 Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the frame count, the camera of
-the scene, the engine version and the encoding. Never the hash of a render. The version (``ENGINE_VERSION``) is
-raised by any change of the code that alters an image.
+the scene (with the depth and its version), the engine version and the encoding. Never the hash of a render. The
+version (``ENGINE_VERSION``) is raised by any change of the code that alters an image.
 """
 
 from __future__ import annotations
@@ -21,22 +22,26 @@ from pathlib import Path
 from types import FrameType
 from typing import TYPE_CHECKING, Any
 
+from loguru import logger
+
 from .. import events
 from .. import run_state as rs
-from ..camera import CameraPlan, plan_camera_2d, scene_move
+from ..camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
 from ..layers.analysis import load_bgr
 from ..layers.beam_place import load_placement
 from ..layers.generator import LayerGenerator, load_marks
-from ..layers.models import MARKED_KINDS, LayersIndex
+from ..layers.models import LAYERS_DIR, MARKED_KINDS, LayersIndex
 from ..scene2d_choices import choice_of
 from ..scene2d_effects import normalize, write_seen
 from ..script_models import Scene
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
 from .camera import reframe
+from .model import DEPTH_VERSION
+from .parallax import Parallax, depth_of, prepare
 from .playable import playable
-from .recipes import RenderRefused, SceneInputs, renderer
-from .table import CANVAS
+from .recipes import RenderRefused, SceneInputs, decor_canvas, renderer
+from .table import BACKGROUND, CANVAS
 from .writer import FrameWriter
 
 if TYPE_CHECKING:
@@ -47,6 +52,8 @@ __all__ = ["SceneSetup", "is_2d", "render_2d", "scene_setup", "two_d_scenes"]
 
 #: A progress message every this many frames.
 PROGRESS_EVERY = 15
+#: Depth maps, one per drawing, beside the drawings.
+DEPTH_DIR = "depth"
 
 
 class SceneSetup:
@@ -59,6 +66,10 @@ class SceneSetup:
         self.to_check = to_check or []
         #: The camera over the finished picture (#409), None when the scene has none.
         self.camera: CameraPlan | None = None
+        #: Parallax of the scene (#422): ``soft`` or ``strong``, None for the flat camera.
+        self.depth: str | None = None
+        #: True when the parallax asked for could not be made: the segment is flat and will be tried again.
+        self.degraded = False
         #: ``(visuals folder, scene)``: where to keep what the render finds about the effects (#381).
         self.seen_at: tuple[Path, int] | None = None
 
@@ -165,11 +176,16 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append(["beam", setup.beam])
     fx = inputs.effects.scenes[number] if number < len(inputs.effects.scenes) else None
     camera = plan_camera_2d(settings, setup.frames, scene_move(settings, number, fx.camera_move if fx else None))
-    if camera.moves:  # without a move, the key (and the pixels) of before the camera
+    move = scene_move(settings, number, fx.camera_move if fx else None)
+    depth = scene_depth(settings, inputs.effects.depth.get(number), move)
+    if depth is not None:
+        parts.append(["depth", depth, DEPTH_VERSION, move])
+    elif camera.moves:  # without a move, the key (and the pixels) of before the camera
         parts.append(["camera", camera.move, camera.amplitude])
     found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
     found.seen_at = (visuals, number)
-    found.camera = camera if camera.moves else None
+    found.camera = camera if camera.moves or depth is not None else None
+    found.depth = depth
     setup.survey = True
     return found
 
@@ -205,6 +221,7 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
     if setup.seen_at is not None and setup.inputs.seen is not None:
         write_seen(*setup.seen_at, *setup.inputs.seen, beams=setup.inputs.beam_shapes)
     inputs = setup.inputs
+    parallax = _parallax(setup)
     previous: Any = None
 
     def stop(_signal: int, _frame: FrameType | None) -> None:
@@ -218,9 +235,33 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
         with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash, threads) as out:
             for i in range(inputs.frames):
                 picture = frame(i)
-                out.write(picture if setup.camera is None else reframe(picture, setup.camera, i))
+                if parallax is not None:
+                    picture = parallax.bend(picture, i)
+                elif setup.camera is not None and setup.camera.moves:
+                    picture = reframe(picture, setup.camera, i)
+                out.write(picture)
                 if i % PROGRESS_EVERY == 0:
                     events.progress("segments", f"scène {number + 1} : image {i + 1}/{inputs.frames}")
     finally:
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)
+
+
+def _parallax(setup: SceneSetup) -> Parallax | None:
+    """The bending of the scene, its map computed here (in the worker) once per drawing; None = flat camera."""
+    if setup.depth is None or setup.camera is None or setup.seen_at is None:
+        return None
+    images = setup.inputs.images
+    kind, drawing = next((k, images[k]) for k in ("scene", "decor", "lit_character", "lit_object") if k in images)
+    # Framed like in the recipe, so that the map lies on the picture it bends.
+    picture = decor_canvas(drawing, 1.0 if kind.startswith("lit") else BACKGROUND)
+    try:
+        depth = depth_of(picture, setup.seen_at[0] / LAYERS_DIR / DEPTH_DIR)
+        return prepare(depth, setup.depth, setup.camera, (CANVAS.width, CANVAS.height))
+    except Exception as e:  # an unreadable model, not enough memory: the render never fails for the depth
+        logger.warning(f"Profondeur indisponible, caméra à plat : {e}")
+        setup.degraded = True
+        setup.inputs.notes.append(
+            "Profondeur impossible à calculer : cette scène a la caméra à plat. Elle sera retentée au prochain rendu."
+        )
+        return None

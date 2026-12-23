@@ -76,6 +76,12 @@ def pixel_at(video: Path, seconds: float, x: int = 540, y: int = 300) -> tuple[i
 
 
 @pytest.fixture(autouse=True)
+def _no_depth_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The depth model may or may not be on the machine (#422): the tests that want one ask for a fake."""
+    monkeypatch.setenv("VIDEO_GEN_DEPTH_MODEL", "/nonexistent/depth-model.onnx")
+
+
+@pytest.fixture(autouse=True)
 def _no_balance_network(monkeypatch: pytest.MonkeyPatch) -> None:
     """The low-balance alert of paid confirmations (#125) reads provider balances: no test may reach the network."""
     import requests

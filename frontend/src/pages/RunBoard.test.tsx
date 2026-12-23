@@ -623,3 +623,18 @@ describe("Caméra d'une scène en moteur 2D (#409)", () => {
     );
   });
 });
+
+describe("Profondeur d'une scène en moteur 2D (#422)", () => {
+  it("offers the depth beside the camera and sends the choice", async () => {
+    engine2d = { available: true, mode: "2d" };
+    current = twoScenes();
+    fake();
+    show();
+    const select = await screen.findByRole("combobox", { name: "Profondeur de la scène 2" });
+    await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+    await userEvent.selectOptions(select, "strong");
+    await waitFor(() =>
+      expect(calls.some((c) => c.path.endsWith("/assembly") && (c.body as { depth_choices?: Record<string, string> }).depth_choices?.["1"] === "strong")).toBe(true),
+    );
+  });
+});

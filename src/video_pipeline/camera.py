@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from itertools import pairwise
 
 from .config import Settings
+from .motion2d.model import model_available
 
 #: The framing never goes past this zoom: the 2x canvas then still holds more pixels than the output.
 MAX_ZOOM = 1.5
@@ -124,6 +125,17 @@ def plan_camera(settings: Settings, index: int, frames: int, move: str | None) -
 def plan_camera_2d(settings: Settings, frames: int, move: str | None) -> CameraPlan:
     """The camera of a 2D scene (#409): ``motion2d_zoom`` is all of it, without punch-in, for the pans too."""
     return _fitted(settings, frames, move, 0.0, settings.assembler.motion2d_zoom if move else 0.0)
+
+
+def scene_depth(settings: Settings, chosen: str | None, move: str | None) -> str | None:
+    """Parallax of a 2D scene (#422): ``soft`` or ``strong``, or None for the flat camera.
+
+    None without a move (« Caméra : Aucun »), when flat is chosen, or without the depth model.
+    """
+    value = chosen or settings.assembler.motion2d_depth
+    if move is None or value == "flat" or not model_available():
+        return None
+    return value
 
 
 def framing(plan: CameraPlan, on: int) -> tuple[float, float]:

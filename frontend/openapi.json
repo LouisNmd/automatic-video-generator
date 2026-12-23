@@ -257,6 +257,20 @@
             ],
             "title": "Camera Moves"
           },
+          "depth_choices": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Choices"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -318,6 +332,30 @@
               }
             ],
             "title": "Camera Moves"
+          },
+          "depth_available": {
+            "default": false,
+            "title": "Depth Available",
+            "type": "boolean"
+          },
+          "depth_choices": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Choices"
+          },
+          "depth_default": {
+            "default": "soft",
+            "title": "Depth Default",
+            "type": "string"
           },
           "flash_scenes": {
             "default": [],

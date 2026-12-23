@@ -19,6 +19,8 @@ import numpy as np
 from ..config import Settings
 from .layer import Canvas
 from .lit import breathing
+from .model import model_available
+from .parallax import depth_of
 from .table import CANVAS
 from .writer import FrameWriter
 
@@ -64,7 +66,10 @@ def render_check(settings: Settings, target: Path | None = None) -> dict[str, An
                     np.asarray(cv2.resize(light(picture, i / fps), (width, height), interpolation=cv2.INTER_AREA))
                 )
         size = out.stat().st_size
+        # The packaged app must be able to load its depth model and make a map (#422).
+        depth = model_available() and depth_of(picture, Path(tmp) / "depth").shape == (256, 256)
     return {
+        "depth": depth,
         "numpy": np.__version__,
         "opencv": cv2.__version__,
         "frames": frames,
@@ -90,4 +95,6 @@ def report_lines(settings: Settings) -> list[str]:
         f"Moteur 2D     : NumPy {result['numpy']}, OpenCV {result['opencv']}",
         f"  rendu de {result['frames']} images en {result['size']} : {result['seconds']} s, "
         f"mémoire maximale {result['peak_memory_mb']} Mo",
+        "  profondeur (parallaxe) : "
+        + ("modèle chargé" if result["depth"] else "modèle absent, caméra à plat (scripts/fetch_depth_model.py)"),
     ]

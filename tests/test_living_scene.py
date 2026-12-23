@@ -63,7 +63,7 @@ def _disc(zone: tuple[float, float, float]) -> np.ndarray[Any, Any]:
 
 def test_nothing_changes_inside_a_protected_zone_while_the_rest_moves() -> None:
     frame = R.renderer(scene_inputs([ZONE]))
-    base = R._decor_canvas(picture())
+    base = R.decor_canvas(picture())
     inside = _disc(ZONE)
     assert inside.sum() > 100_000
     for i in (0, 7, 31, 59):

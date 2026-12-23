@@ -220,6 +220,8 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
     resize = f"scale={width}:{height}:flags=lanczos," if (width, height) != (1080, 1920) else ""
     render_2d(setup, target, index, f"{resize}setsar=1{flash},format=yuv420p")
     notes = list(setup.inputs.notes)
+    if setup.degraded:
+        key = f"{key}-flat"  # not the segment that was asked for: made again at the next render
     seen = _scene_state(settings, run_dir, index) if notes else None
     cache.scenes[str(index)] = SegmentEntry(
         key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target), notes=notes, seen=seen

@@ -2477,6 +2477,10 @@ export interface components {
             camera_moves?: {
                 [key: string]: string;
             } | null;
+            /** Depth Choices */
+            depth_choices?: {
+                [key: string]: string;
+            } | null;
             /**
              * Flash Scenes
              * @default []
@@ -2501,6 +2505,20 @@ export interface components {
             camera_moves?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Depth Available
+             * @default false
+             */
+            depth_available: boolean;
+            /** Depth Choices */
+            depth_choices?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Depth Default
+             * @default soft
+             */
+            depth_default: string;
             /**
              * Flash Scenes
              * @default []

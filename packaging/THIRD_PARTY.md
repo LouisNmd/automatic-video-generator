@@ -18,6 +18,11 @@ listées sur la page d'evermeet.cx). Licence : https://www.gnu.org/licenses/gpl-
   images passent par le FFmpeg de l'application (voir plus haut).
 - La roue macOS d'OpenCV 5.1 exige **macOS 15** : c'est ce qui fixe le plancher de l'application.
 
+## MiDaS v2.1 small (profondeur de la parallaxe)
+
+Modèle de profondeur d'Intel ISL, licence MIT (texte : `assets/models/LICENSE-MiDaS.txt`, livré avec le modèle).
+Source : https://github.com/isl-org/MiDaS/releases/tag/v2_1. Il tourne sur le Mac, avec OpenCV ; rien n'est envoyé.
+
 ## Python et paquets
 
 L'application contient l'interpréteur Python (licence PSF) et les paquets listés dans `pyproject.toml`

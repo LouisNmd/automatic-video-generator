@@ -345,8 +345,9 @@ def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_whil
     from video_pipeline.effects import AssemblyOptions
     from video_pipeline.validation import _automatic_choices
 
-    assert _automatic_choices(AssemblyOptions()) == {"camera_moves", "transition_scenes"}
-    assert _automatic_choices(AssemblyOptions(camera_moves={0: "in"}, transition_scenes=[1])) is None
+    assert _automatic_choices(AssemblyOptions()) == {"camera_moves", "transition_scenes", "depth_choices"}
+    chosen = AssemblyOptions(camera_moves={0: "in"}, depth_choices={0: "flat"}, transition_scenes=[1])
+    assert _automatic_choices(chosen) is None
 
 
 def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_path: Path) -> None:

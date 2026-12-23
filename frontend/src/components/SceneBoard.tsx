@@ -58,12 +58,17 @@ const MOVES: [string, string][] = [
   ["none", "Aucun mouvement"],
 ];
 
+const DEPTHS: Record<string, string> = { soft: "Douce", strong: "Forte", flat: "À plat" };
+
 interface Assembly {
   flash_scenes: number[];
   transition_scenes?: number[];
   transition_suggestions?: number[];
   camera_moves: Record<string, string> | null;
   camera_effective: string[];
+  depth_choices?: Record<string, string> | null;
+  depth_default?: string;
+  depth_available?: boolean;
   warnings: string[];
 }
 
@@ -1300,6 +1305,37 @@ function ScenePanel({
               </label>
               {effective ? (
                 <span className="small muted"> Mouvement : {CAMERA_LABELS[effective] ?? effective}</span>
+              ) : null}
+              {is2d ? (
+                <>
+                  {" "}
+                  <label className="small">
+                    Profondeur{" "}
+                    <Select
+                      aria-label={`Profondeur de la scène ${number}`}
+                      value={assembly?.depth_choices?.[String(i)] ?? "auto"}
+                      disabled={busy || !assembly || effective === "none"}
+                      onChange={(e) => {
+                        const next = { ...(assembly?.depth_choices ?? {}) };
+                        if (e.target.value === "auto") delete next[String(i)];
+                        else next[String(i)] = e.target.value;
+                        void saveAssembly({ depth_choices: next });
+                      }}
+                    >
+                      <option value="auto">
+                        Automatique ({(DEPTHS[assembly?.depth_default ?? "soft"] ?? "douce").toLowerCase()})
+                      </option>
+                      {Object.entries(DEPTHS).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  {assembly?.depth_available === false ? (
+                    <p className="small muted">Modèle de profondeur absent : la caméra reste à plat.</p>
+                  ) : null}
+                </>
               ) : null}
               <div className="actions">
                 <label className="small">

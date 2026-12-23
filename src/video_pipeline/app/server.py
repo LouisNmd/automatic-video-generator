@@ -50,6 +50,7 @@ from ..bug_report import build_report
 from ..config import Settings, check_duration, resource_path
 from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
+from ..motion2d.model import model_available
 from ..motion_writer import MAX_HINT_CHARS
 from ..music import (
     MINE,
@@ -368,6 +369,11 @@ class AssemblyView(BaseModel):
     camera_moves: dict[int, str] | None = None
     #: The move each scene really gets (chosen or automatic); ``none`` for a scene that has a clip (no Ken Burns).
     camera_effective: list[str] = []
+    #: Depth chosen by 2D scene (``soft``, ``strong``, ``flat``); None = the general setting everywhere (#422).
+    depth_choices: dict[int, str] | None = None
+    #: The general setting, and whether the depth model is there (without it every scene is flat).
+    depth_default: str = "soft"
+    depth_available: bool = False
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
     warnings: list[str] = []
 
@@ -380,6 +386,8 @@ class AssemblyChoice(BaseModel):
     music: str | None = None
     #: Absent = left as it is; ``null`` or ``{}`` = back to automatic; else the move of each scene named (#161).
     camera_moves: dict[int, str] | None = None
+    #: Absent = left as it is; ``null`` or ``{}`` = the general setting; else the depth of each scene named (#422).
+    depth_choices: dict[int, str] | None = None
 
 
 class MusicView(BaseModel):
@@ -1986,6 +1994,9 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             scenes=len(scenes),
             camera_moves=options.camera_moves or None,
             camera_effective=_camera_effective(run_dir, options, len(scenes)),
+            depth_choices=options.depth_choices or None,
+            depth_default=_settings().assembler.motion2d_depth,
+            depth_available=model_available(),
         )
 
     @app.get("/api/runs/{run}/assembly", response_model=AssemblyView)
@@ -2029,6 +2040,17 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     422,
                     f"Mouvement de caméra inconnu : {', '.join(bad_move)} (choix : {', '.join(CAMERA_MOVES)}).",
                 )
+        if body.depth_choices:
+            if wrong_scene := sorted({n for n in body.depth_choices if not 0 <= n < count}):
+                raise HTTPException(
+                    422,
+                    f"Scène(s) inconnue(s) pour la profondeur : {', '.join(str(n + 1) for n in wrong_scene)} "
+                    f"(la vidéo en a {count}).",
+                )
+            if wrong_value := sorted({v for v in body.depth_choices.values() if v not in ("soft", "strong", "flat")}):
+                raise HTTPException(
+                    422, f"Profondeur inconnue : {', '.join(wrong_value)} (choix : soft, strong, flat)."
+                )
         try:
             with run_lock(run_dir, "assembly"):
                 # Read under the lock: a field the request does not mention keeps its value.
@@ -2039,6 +2061,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                     music=music,
                     camera_moves=_kept(body, previous, "camera_moves") or None,
                     transition_scenes=sorted(set(_kept(body, previous, "transition_scenes") or [])) or None,
+                    depth_choices=_kept(body, previous, "depth_choices") or None,
                 )
                 options.save(run_dir)
         except RunLockedError as e:

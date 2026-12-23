@@ -247,6 +247,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[app]" "pyinstaller>=6.22,<7"
 
+      # The depth model of the parallax (#422), 64 MB: cached like ffmpeg, its SHA-256 checked at every build.
+      - name: Cache du modèle de profondeur
+        uses: actions/cache@v4
+        with:
+          path: assets/models/midas-v21-small.onnx
+          key: midas-v21-small-2d8c6cb8
+
+      - name: Modèle de profondeur (MiDaS, empreinte vérifiée)
+        run: python scripts/fetch_depth_model.py
+
       - name: Build the app
         run: |
           pyinstaller packaging/video_generator.spec --noconfirm --distpath dist --workpath build/pyinstaller

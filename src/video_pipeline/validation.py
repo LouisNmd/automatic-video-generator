@@ -24,12 +24,13 @@ from pydantic import BaseModel
 
 from . import run_state as rs
 from .ambience import used
-from .camera import scene_move
+from .camera import scene_depth, scene_move
 from .clips import ClipGenerator, ClipsIndex, clip_file
 from .config import AssemblerConfig, Settings
 from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .layers.models import LAYERS_DIR
+from .motion2d.model import DEPTH_VERSION
 from .motion2d.playable import playable
 from .music import USER_PREFIX, resolve_music
 from .run_state import STAGES, RunState, Validation
@@ -367,7 +368,9 @@ def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
     """The assembly settings that change the edit, with the music levels as older versions hashed them (#327)."""
     # The music folder is left out: only the file it gives (music_file) changes the edit.
     # The background sounds (#276) count only when one is used: their settings alone change nothing.
-    data = cfg.model_dump(exclude={"music_folder", "from_segments", "ambience", "transition_frames", "motion2d_zoom"})
+    data = cfg.model_dump(
+        exclude={"music_folder", "from_segments", "ambience", "transition_frames", "motion2d_zoom", "motion2d_depth"}
+    )
     data["music_volume"] = _level(cfg.music_volume, 0.15, 0.3)
     data["ducking"]["threshold"] = _level(cfg.ducking.threshold, 0.05, 0.1)
     data["ducking"]["ratio"] = _level(cfg.ducking.ratio, 8.0, 3.0)
@@ -376,7 +379,11 @@ def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
 
 def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
     """Choices left out of the fingerprint while they are automatic: a validated Montage must stay validated."""
-    empty = {"camera_moves": options.camera_moves, "transition_scenes": options.transition_scenes}
+    empty = {
+        "camera_moves": options.camera_moves,
+        "depth_choices": options.depth_choices,
+        "transition_scenes": options.transition_scenes,
+    }
     return {name for name, value in empty.items() if not value} or None
 
 
@@ -410,9 +417,13 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
     ]
     if options.transition_scenes:
         parts.append(["transition", settings.assembler.transition_frames])
-    if moves := _moves_2d(run_dir, settings, options):
-        # Only for a video with a 2D scene that moves (#409): the others stay validated.
-        parts.append(["camera2d", settings.assembler.motion2d_zoom, moves])
+    moves = _moves_2d(run_dir, settings, options)
+    depths = {i: scene_depth(settings, (options.depth_choices or {}).get(i), move) for i, move in moves}
+    # Only for a video with a 2D scene that moves (#409, #422): the others stay validated.
+    if flat := [(i, move) for i, move in moves if depths[i] is None and settings.assembler.motion2d_zoom > 0]:
+        parts.append(["camera2d", settings.assembler.motion2d_zoom, flat])
+    if deep := [(i, move, depths[i]) for i, move in moves if depths[i] is not None]:
+        parts.append(["depth2d", DEPTH_VERSION, deep])
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
     take = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
@@ -431,7 +442,7 @@ def _moves_2d(run_dir: Path, settings: Settings, options: AssemblyOptions) -> li
 
     visuals = run_dir / rs.VISUALS_DIR
     index = LayerGenerator.load_index(visuals)
-    if not index.scenes or settings.assembler.motion2d_zoom <= 0:
+    if not index.scenes:
         return []
     clips = run_dir / rs.CLIPS_DIR
     numbers = sorted(int(key) for key in index.scenes if key.isdigit())

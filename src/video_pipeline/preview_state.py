@@ -28,13 +28,14 @@ from typing import Any
 from . import ambience
 from . import run_state as rs
 from .assembler import Assembler
-from .camera import plan_camera_2d, scene_move
+from .camera import plan_camera_2d, scene_depth, scene_move
 from .clips import clip_file
 from .config import Settings
 from .effects import AssemblyOptions
 from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
+from .motion2d.model import DEPTH_VERSION
 from .motion2d.playable import playable
 from .motion_writer import write_json_atomic
 from .scene2d_choices import CHOICES, choice_of
@@ -142,7 +143,10 @@ class PreviewState:
                 fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
                 move = scene_move(self.settings, index, fx.camera_move if fx else None)
                 camera = plan_camera_2d(self.settings, inputs.frames[index], move)
-                if camera.moves:
+                depth = scene_depth(self.settings, inputs.effects.depth.get(index), move)
+                if depth is not None:
+                    parts.append(["depth", depth, DEPTH_VERSION, move])
+                elif camera.moves:
                     parts.append(["camera2d", camera.move, camera.amplitude])
         return parts
 

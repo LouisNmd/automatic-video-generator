@@ -245,6 +245,8 @@ def main(app: Path) -> None:
         data = lines[-1]["data"]
         if data["frames"] < 1 or data["bytes"] < 1000:
             fail(f"rendu de diagnostic vide : {data}")
+        if not data["depth"]:
+            fail("modèle de profondeur absent de l'app (#422)")
         print(
             f"OK : moteur 2D (NumPy {data['numpy']}, OpenCV {data['opencv']}) : {data['frames']} images en "
             f"{data['size']}, {data['seconds']} s, mémoire maximale {data['peak_memory_mb']} Mo"
