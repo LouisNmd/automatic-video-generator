@@ -1,4 +1,6 @@
 import type { ResultsList } from "../api/client";
+import { Panel } from "../ui/Panel";
+import { Table } from "../ui/Table";
 
 /**
  * Videos grouped by variant (#105). Numbers, not a verdict: with 2-3 videos a week a difference is not a proof, so a
@@ -10,8 +12,7 @@ export function VariantComparison({ list }: { list: ResultsList }) {
   const min = list.min_videos ?? 5;
   if (comparisons.length === 0) return null;
   return (
-    <section className="card variants" aria-label="Comparaison des variantes">
-      <h3>Comparer les variantes</h3>
+    <Panel title="Comparer les variantes" level={3} className="variants" aria-label="Comparaison des variantes">
       <p className="warning small" role="note">
         Avec 2 ou 3 vidéos par semaine, une différence n'est pas une preuve : les moyennes ne s'affichent qu'à partir de{" "}
         {min} vidéos relevées dans un groupe, et rien n'est conclu ici. Un chiffre plus haut peut n'être que de la chance.
@@ -29,7 +30,7 @@ export function VariantComparison({ list }: { list: ResultsList }) {
       {comparisons.map((comparison) => (
         <div key={comparison.key} className="variant">
           <h4>{comparison.label}</h4>
-          <table className="metrics">
+          <Table className="metrics">
             <tbody>
               {(comparison.groups ?? []).map((group) => {
                 const measured = group.measured ?? {};
@@ -60,9 +61,9 @@ export function VariantComparison({ list }: { list: ResultsList }) {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       ))}
-    </section>
+    </Panel>
   );
 }

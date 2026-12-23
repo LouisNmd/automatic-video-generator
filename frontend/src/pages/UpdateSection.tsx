@@ -3,6 +3,8 @@ import { api, json, type UpdateView } from "../api/client";
 import { useConfirmText } from "../components/Confirm";
 import { confirmLeaveAll } from "../components/drafts";
 import { ManualLink, megabytes, UpdateDialog } from "../components/UpdateDialog";
+import { Button } from "../ui/Button";
+import { Panel } from "../ui/Panel";
 
 /** Settings: look for a new version on demand, or go back to the one kept (#366). */
 export function UpdateSection() {
@@ -45,20 +47,19 @@ export function UpdateSection() {
   };
 
   return (
-    <section className="card">
-      <h3>Mise à jour de l'app</h3>
+    <Panel title="Mise à jour de l'app" level={3}>
       {update ? <p className="small muted">Version actuelle : {update.current}</p> : null}
       <div className="actions">
-        <button onClick={() => void check()}>Rechercher une mise à jour</button>
+        <Button onClick={() => void check()}>Rechercher une mise à jour</Button>
         {update?.available ? (
-          <button className="primary" onClick={() => setOpen(true)}>
+          <Button variant="primary" onClick={() => setOpen(true)}>
             Voir la version {update.latest}
-          </button>
+          </Button>
         ) : null}
         {update?.previous_version ? (
-          <button onClick={() => void rollback(update.previous_version!)}>
+          <Button onClick={() => void rollback(update.previous_version!)}>
             Revenir à la version précédente ({update.previous_version}, {megabytes(update.previous_size ?? 0)})
-          </button>
+          </Button>
         ) : null}
       </div>
       {checked && update && !update.available ? (
@@ -76,6 +77,6 @@ export function UpdateSection() {
         <ManualLink url={update?.url} />
       </p>
       {open && update ? <UpdateDialog update={update} onClose={() => setOpen(false)} /> : null}
-    </section>
+    </Panel>
   );
 }

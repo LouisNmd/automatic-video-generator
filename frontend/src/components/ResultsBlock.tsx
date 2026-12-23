@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { api, json, type PlatformResult, type RunResults } from "../api/client";
 import { BEAT_LABELS } from "../labels";
 import { METRIC_LABELS, metricText } from "../statsLabels";
+import { Button } from "../ui/Button";
+import { Panel } from "../ui/Panel";
+import { Table } from "../ui/Table";
 
 const STATUS_HINT: Record<string, string> = {
   not_fetched: "Pas encore relevé : cliquez sur « Actualiser ».",
@@ -48,14 +51,13 @@ export function ResultsBlock({ run }: { run: string }) {
     );
 
   return (
-    <section className="card results" aria-label="Résultats">
-      <h3>Résultats</h3>
+    <Panel title="Résultats" level={3} className="results" aria-label="Résultats">
       <ResultsDetail results={results} onChoose={choose} />
-      <button disabled={busy} onClick={() => void read(true)}>
+      <Button disabled={busy} onClick={() => void read(true)}>
         {busy ? "Lecture…" : "Actualiser"}
-      </button>
+      </Button>
       {error ? <p className="error small">{error}</p> : null}
-    </section>
+    </Panel>
   );
 }
 
@@ -106,7 +108,7 @@ function PlatformBlock({ entry, onChoose, reconnect }: { entry: PlatformResult; 
         <ul className="candidates" aria-label="Vidéos possibles">
           {(entry.candidates ?? []).map((candidate) => (
             <li key={candidate.id}>
-              <button onClick={() => onChoose(candidate.id)}>{candidate.title || candidate.id}</button>{" "}
+              <Button onClick={() => onChoose(candidate.id)}>{candidate.title || candidate.id}</Button>{" "}
               <span className="muted small">{candidate.published_at.slice(0, 10)}</span>
             </li>
           ))}
@@ -114,7 +116,7 @@ function PlatformBlock({ entry, onChoose, reconnect }: { entry: PlatformResult; 
       ) : null}
       {entry.status === "ok" ? (
         <>
-          <table className="metrics">
+          <Table className="metrics">
             <tbody>
               {(entry.shown ?? []).map((name) => (
                 <tr key={name}>
@@ -137,7 +139,7 @@ function PlatformBlock({ entry, onChoose, reconnect }: { entry: PlatformResult; 
                 </tr>
               ) : null}
             </tbody>
-          </table>
+          </Table>
           {entry.stayed_percent != null ? (
             <p className="muted small">
               Vues engagées ÷ vues. Les relectures en boucle comptent dans les vues et font baisser ce chiffre. À peu de
@@ -163,7 +165,7 @@ function LiveNumbers({ entry }: { entry: PlatformResult }) {
   const gap = entry.metrics?.views != null && live.views != null && entry.metrics.views !== live.views;
   return (
     <>
-      <table className="metrics live" aria-label="Chiffres en direct">
+      <Table className="metrics live" aria-label="Chiffres en direct">
         <caption className="muted small">
           En direct{entry.live_fetched_at ? ` (relevé à ${entry.live_fetched_at.slice(11, 16)})` : ""}
         </caption>
@@ -180,7 +182,7 @@ function LiveNumbers({ entry }: { entry: PlatformResult }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
       {gap ? (
         <p className="muted small">
           Le chiffre en direct est cumulé jusqu’à maintenant ; le chiffre détaillé s’arrête au dernier jour traité par

@@ -1,0 +1,82 @@
+/* « Studio pro » (#411): docs/charte-graphique.md. Colours only in the two :root blocks (guard.test.ts).
+   The app must render in Safari 15's WebKit (macOS 12 Monterey): no colour-mixing function, parent
+   selector, container query, layer or nesting (see compat.test.ts). */
+:root {
+  color-scheme: light dark;
+  --bg: #d9d9dc;
+  --panel: #ececee;
+  --side: #c9c9cd;
+  --text: #1c1c20;
+  --muted: #4f4f57;
+  --line: #bcbcc2;
+  --line-strong: #a5a5ac;
+  --field: #fafafa;
+  --field-line: #74747c;
+  --accent: #c2410c;
+  --on-accent: #ffffff;
+  --accent-text: #a03508;
+  --accent-soft: #f6d9c8;
+  --ok: #11652f;
+  --ok-soft: #e3f3e6;
+  --on-ok: #ffffff;
+  --warn: #8f4205;
+  --warn-soft: #ffedd0;
+  --err: #b01b1b;
+  /* One colour per paid service in the costs chart. */
+  --chart-claude: #1f5f99;
+  --chart-elevenlabs: #b4530a;
+  --chart-gemini: #1e7a34;
+  --chart-wavespeed: #6d4aa8;
+  --chart-sandai: #7a4a3e;
+  --chart-other: #66666e;
+  /* Over pictures and videos, the same in both modes. */
+  --mark-ink: #111111;
+  --mark-paper: #ffffff;
+  --video-bg: #000000;
+  --backdrop: rgba(0, 0, 0, 0.35);
+  --shadow: rgba(0, 0, 0, 0.3);
+  /* Tints behind text, from the --ok, --warn and --err colours. */
+  --ok-tint: rgba(17, 101, 47, 0.14);
+  --ok-strong: rgba(17, 101, 47, 0.45);
+  --warn-tint: rgba(143, 66, 5, 0.14);
+  --warn-strong: rgba(143, 66, 5, 0.45);
+  --err-tint: rgba(176, 27, 27, 0.1);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131316;
+    --panel: #1f1f24;
+    --side: #19191d;
+    --text: #e9e9ee;
+    --muted: #a0a0aa;
+    --line: #303038;
+    --line-strong: #44444e;
+    --field: #121215;
+    --field-line: #7f7f8a;
+    --accent: #fb923c;
+    --on-accent: #1b1a2b;
+    --accent-text: #ffb77c;
+    --accent-soft: #3d2c1f;
+    --ok: #62d88a;
+    --ok-soft: #20392b;
+    --on-ok: #12261a;
+    --warn: #ffc35a;
+    --warn-soft: #42351f;
+    --err: #ff9a9a;
+    --ok-tint: rgba(98, 216, 138, 0.18);
+    --ok-strong: rgba(98, 216, 138, 0.45);
+    --warn-tint: rgba(255, 195, 90, 0.18);
+    --warn-strong: rgba(255, 195, 90, 0.45);
+    --err-tint: rgba(255, 154, 154, 0.12);
+    --chart-claude: #7db7f0;
+    --chart-elevenlabs: #ffab66;
+    --chart-gemini: #6fd08a;
+    --chart-wavespeed: #c3a6f5;
+    --chart-sandai: #d2a294;
+    --chart-other: #a0a0aa;
+  }
+}

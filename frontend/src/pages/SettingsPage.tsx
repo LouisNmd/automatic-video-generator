@@ -7,6 +7,8 @@ import { SettingsFormSection } from "./SettingsFormSection";
 import { StatsSection } from "./StatsSection";
 import { UpdateSection } from "./UpdateSection";
 import { WorkdirPicker } from "./WorkdirPicker";
+import { Button } from "../ui/Button";
+import { Panel } from "../ui/Panel";
 
 export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: AppInfo) => void }) {
   const [refresh, setRefresh] = useState(0);
@@ -16,8 +18,7 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
       <header className="page-header">
         <h2>Réglages</h2>
       </header>
-      <section className="card">
-        <h3>Dossier de travail</h3>
+      <Panel title="Dossier de travail" level={3}>
         <WorkdirPicker
           info={info}
           onChange={(next) => {
@@ -25,17 +26,16 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
             bump();
           }}
         />
-        <button onClick={() => api("/api/app/open", json("POST", {}))}>Ouvrir dans le Finder</button>
-      </section>
+        <Button onClick={() => api("/api/app/open", json("POST", {}))}>Ouvrir dans le Finder</Button>
+      </Panel>
       <KeysSection onChange={bump} />
       <StatsSection />
       <InstallSection refresh={refresh} />
       <SettingsFormSection />
       <UpdateSection />
-      <section className="card">
-        <h3>Un problème ?</h3>
+      <Panel title="Un problème ?" level={3}>
         <BugReportButton />
-      </section>
+      </Panel>
       <p className="muted small">
         Réglages enregistrés dans <code>{info.settings_file}</code> · version {info.version}
       </p>

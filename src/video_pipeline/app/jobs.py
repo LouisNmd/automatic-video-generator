@@ -190,10 +190,11 @@ class JobRegistry:
             )
             job = Job(id=uuid.uuid4().hex[:12], label=label, command=args, run=run, process=process)
             self._jobs[job.id] = job
-        job.reader = threading.Thread(target=self._read_stdout, args=(job,), daemon=True)
-        job.reader.start()
+        # stderr first: the other thread waits for it, and a worker can crash before the next line.
         job.stderr_reader = threading.Thread(target=self._read_stderr, args=(job,), daemon=True)
         job.stderr_reader.start()
+        job.reader = threading.Thread(target=self._read_stdout, args=(job,), daemon=True)
+        job.reader.start()
         return job
 
     def stop(self, job_id: str, grace: float = 5.0) -> Job:

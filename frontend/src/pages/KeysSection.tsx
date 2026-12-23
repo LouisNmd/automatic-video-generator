@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, json, type KeyState } from "../api/client";
+import { Button } from "../ui/Button";
+import { TextInput } from "../ui/inputs";
+import { Panel } from "../ui/Panel";
+import { Table } from "../ui/Table";
 
 /** API keys stored in the macOS keychain. The server only says whether each key is set, never its value. */
 export function KeysSection({ onChange }: { onChange?: () => void }) {
@@ -35,14 +39,13 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
   };
 
   return (
-    <section className="card">
-      <h3>Clés API</h3>
+    <Panel title="Clés API" level={3}>
       <p className="muted small">
         Rangées dans le trousseau macOS. Elles ne sont jamais réaffichées ni écrites dans un fichier ; seules les tâches
         lancées par l'application les reçoivent.
       </p>
       {error ? <p className="error">{error}</p> : null}
-      <table className="keys">
+      <Table className="keys">
         <tbody>
           {keys.map((key) => (
             <tr key={key.name}>
@@ -61,7 +64,7 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
                       save(key.name);
                     }}
                   >
-                    <input
+                    <TextInput
                       type="password"
                       autoComplete="off"
                       aria-label={`Nouvelle valeur pour ${key.label}`}
@@ -69,9 +72,9 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
                       value={drafts[key.name] ?? ""}
                       onChange={(e) => setDrafts((d) => ({ ...d, [key.name]: e.target.value }))}
                     />
-                    <button type="submit" disabled={!(drafts[key.name] ?? "").trim()}>
+                    <Button type="submit" disabled={!(drafts[key.name] ?? "").trim()}>
                       Enregistrer
-                    </button>
+                    </Button>
                     {key.url ? (
                       <a href={key.url} target="_blank" rel="noreferrer" className="small">
                         obtenir
@@ -80,17 +83,17 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
                   </form>
                 ) : (
                   <>
-                    <button onClick={() => setEditing((e) => ({ ...e, [key.name]: true }))}>Remplacer</button>
-                    <button className="danger" onClick={() => remove(key)}>
+                    <Button onClick={() => setEditing((e) => ({ ...e, [key.name]: true }))}>Remplacer</Button>
+                    <Button variant="danger" onClick={() => remove(key)}>
                       Supprimer
-                    </button>
+                    </Button>
                   </>
                 )}
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </section>
+      </Table>
+    </Panel>
   );
 }

@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 // The charter holds (#411, docs/charte-graphique.md): controls and dialogs come from src/ui, colours from tokens.
-import css from "./styles.css?raw";
+import styles from "./styles.css?raw";
+import tokens from "./tokens.css?raw";
+import ui from "./ui/ui.css?raw";
 
 const sources = import.meta.glob("./**/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
@@ -22,28 +24,6 @@ const EXCEPTIONS: { file: string; match: RegExp; why: string }[] = [
   },
 ];
 
-/** Not migrated yet (#412, #413). This list only shrinks: a file that is clean must leave it. */
-const NOT_MIGRATED: string[] = [
-  "./components/BalancesBlock.tsx",
-  "./components/HistoryClear.tsx",
-  "./components/MonthlyCostsChart.tsx",
-  "./components/MusicSection.tsx",
-  "./components/ResultsBlock.tsx",
-  "./components/UpdateBanner.tsx",
-  "./pages/CostsPage.tsx",
-  "./pages/InstallSection.tsx",
-  "./pages/KeysSection.tsx",
-  "./pages/NewVideoPage.tsx",
-  "./pages/ResultsPage.tsx",
-  "./pages/RunsPage.tsx",
-  "./pages/SettingsFormSection.tsx",
-  "./pages/SettingsPage.tsx",
-  "./pages/StatsSection.tsx",
-  "./pages/UpdateSection.tsx",
-  "./pages/VoicesPage.tsx",
-  "./pages/WorkdirPicker.tsx",
-];
-
 /** Comments quote tickets (« #363 ») and tags: they are not what the screen shows. */
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
 
@@ -57,12 +37,7 @@ const screens = Object.keys(sources).filter((f) => !f.startsWith("./ui/") && !f.
 
 describe("charte graphique", () => {
   it("les écrans n'écrivent ni contrôle, ni fenêtre, ni couleur à la main", () => {
-    const found = screens.filter((f) => !NOT_MIGRATED.includes(f) && broken(f).length).map((f) => `${f} : ${broken(f).join(", ")}`);
-    expect(found).toEqual([]);
-  });
-
-  it("la liste des fichiers à migrer ne garde aucun fichier déjà propre", () => {
-    expect(NOT_MIGRATED.filter((f) => !(f in sources) || !broken(f).length)).toEqual([]);
+    expect(screens.filter((f) => broken(f).length).map((f) => `${f} : ${broken(f).join(", ")}`)).toEqual([]);
   });
 
   it("chaque exception sert encore et dit pourquoi", () => {
@@ -72,8 +47,17 @@ describe("charte graphique", () => {
     }
   });
 
-  it("styles.css ne met de couleur que dans les jetons", () => {
-    const rules = code(css).replace(/:root\s*{[^}]*}/g, "");
-    expect(rules.match(/#(?:[0-9a-fA-F]{3}){1,2}\b|\brgba?\(|:\s*(?:white|black)\b/g)).toBeNull();
+  const sheets = code(styles + ui);
+
+  it("les couleurs ne s'écrivent que dans tokens.css", () => {
+    expect(sheets.match(/#(?:[0-9a-fA-F]{3}){1,2}\b|\brgba?\(|:\s*(?:white|black)\b/g)).toBeNull();
+    expect(code(tokens).replace(/:root\s*{[^}]*}/g, "")).not.toMatch(/#[0-9a-fA-F]{3}|rgba?\(/);
+  });
+
+  it("les tailles de texte et les rayons sont ceux de la charte", () => {
+    const sizes = [...(sheets + code(tokens)).matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim());
+    expect(sizes.filter((v) => !["12px", "13px", "15px", "20px"].includes(v))).toEqual([]);
+    const radii = [...sheets.matchAll(/border-radius:\s*([^;}]+)/g)].flatMap((m) => m[1].trim().split(/\s+/));
+    expect(radii.filter((v) => !["0", "4px", "6px", "999px"].includes(v))).toEqual([]);
   });
 });

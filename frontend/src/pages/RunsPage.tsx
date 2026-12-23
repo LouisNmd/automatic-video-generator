@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { api, json, runFileUrl, type RunSummary } from "../api/client";
 import { StepBadges } from "../components/StepBadges";
 import { PLATFORM_LABELS, formatDate, formatUsd } from "../format";
+import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
+import { EmptyState } from "../ui/EmptyState";
 
 export function RunCard({ run }: { run: RunSummary }) {
   return (
@@ -23,13 +26,13 @@ export function RunCard({ run }: { run: RunSummary }) {
         <p className="muted small">
           {formatDate(run.created_at)} · <code>{run.id}</code>
           {run.cost_usd != null ? <> · coût {formatUsd(run.cost_usd)}</> : null}
-          {run.locked ? <span className="pill pill-busy"> tâche en cours</span> : null}
+          {run.locked ? <Badge tone="attention"> tâche en cours</Badge> : null}
         </p>
         {run.error ? <p className="error">{run.error}</p> : <StepBadges steps={run.steps ?? {}} />}
         <p className="small">
-          {run.has_final ? <span className="pill pill-ok">Vidéo finale prête</span> : <span className="pill">Pas encore montée</span>}
+          {run.has_final ? <Badge tone="ok">Vidéo finale prête</Badge> : <Badge>Pas encore montée</Badge>}
           {(run.published ?? []).map((p) => (
-            <span key={p.platform} className="pill pill-ok">
+            <Badge key={p.platform} tone="ok">
               {p.url ? (
                 <a href={p.url} target="_blank" rel="noreferrer">
                   {PLATFORM_LABELS[p.platform] ?? p.platform}
@@ -37,7 +40,7 @@ export function RunCard({ run }: { run: RunSummary }) {
               ) : (
                 `${PLATFORM_LABELS[p.platform] ?? p.platform} (${p.status || "envoyé"})`
               )}
-            </span>
+            </Badge>
           ))}
         </p>
       </div>
@@ -70,10 +73,10 @@ export function RunsPage({ workdir }: { workdir: string }) {
       <header className="page-header">
         <h2>Vidéos</h2>
         <div className="actions">
-          <button onClick={load}>Actualiser</button>
-          <button onClick={() => api("/api/app/open", json("POST", {})).catch((e: Error) => setError(e.message))}>
+          <Button onClick={load}>Actualiser</Button>
+          <Button onClick={() => api("/api/app/open", json("POST", {})).catch((e: Error) => setError(e.message))}>
             Ouvrir dans le Finder
-          </button>
+          </Button>
         </div>
       </header>
       <p className="muted small">
@@ -82,7 +85,7 @@ export function RunsPage({ workdir }: { workdir: string }) {
       {error ? <p className="error">{error}</p> : null}
       {runs === null ? <p className="muted">Chargement…</p> : null}
       {runs?.length === 0 ? (
-        <p className="empty">Aucune vidéo dans ce dossier pour l'instant (dossier « output » vide).</p>
+        <EmptyState title={<>Aucune vidéo dans ce dossier pour l'instant (dossier « output » vide).</>} />
       ) : null}
       <div className="run-list">{runs?.map((run) => <RunCard key={run.id} run={run} />)}</div>
     </section>
