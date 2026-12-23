@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.4.0 — décembre 2026
 
 - **Bougies** : les flammes dessinées s'étirent et se penchent, leur halo vacille, sans rien cocher et dans tous les plans (effet « Bougies », #404). Le sol vu entre des jambes ou des meubles n'est plus pris pour une fenêtre allumée.
 - **Fenêtre** : la lumière qui vacille n'éclaire plus le ciel vu par la fenêtre, la vignette qui respire ne laisse plus la trace des nuages déplacés, et un nuage coupé par le bord du ciel n'entre plus sous forme de barre plate (#402).
