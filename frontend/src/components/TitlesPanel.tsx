@@ -108,7 +108,11 @@ export function TitlesPanel({
             </Button>
           ) : null}
           <Button disabled={disabled} onClick={() => void search()}>
-            Proposer des titres ({dollars(view.usd_low)} à {dollars(view.usd_high)})
+            Proposer des titres
+            {/* No price rather than a crash when the answer has none. */}
+            {view.usd_low != null && view.usd_high != null
+              ? ` (${dollars(view.usd_low)} à ${dollars(view.usd_high)})`
+              : ""}
           </Button>
         </div>
       </div>
