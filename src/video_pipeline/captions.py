@@ -27,7 +27,9 @@ from .numbers_fr import merge_numbers
 from .timeline import Timeline, WordTiming
 
 # Punctuation that ends a caption group (the next word starts a new group).
-_GROUP_BREAKERS = (".", "!", "?", ",", ";", ":", "…")
+_GROUP_BREAKERS = (".", "!", "?", "…")
+# Punctuation that ends a line: with a single line it therefore ends the group.
+_LINE_BREAKERS = (",", ";", ":")
 # Punctuation removed from the displayed words (meme style keeps ! and ?).
 _STRIPPED = ",;:."
 
@@ -54,6 +56,7 @@ class CaptionsGenerator:
             self.settings.assembler.size,
             {n for n, replaced in enumerate(sources) if key.intersection(replaced)},
             opening_of(shown),
+            scene_starts(shown),
         )
         output_path.write_text(content, encoding="utf-8")
         logger.info(f"Captions saved to {output_path}")
@@ -186,33 +189,56 @@ def opening_problems(timeline: Timeline, config: CaptionsConfig, size: tuple[int
     return [layout.warning] if layout.warning else []
 
 
-def split_lines(group: list[WordTiming], words_per_line: int) -> list[list[WordTiming]]:
-    """The words of a group, line by line (4 → 2 + 2, 3 → 2 + 1); a word is never cut."""
-    return [group[i : i + words_per_line] for i in range(0, len(group), words_per_line)]
+def group_lines(
+    words: list[WordTiming], max_words: int, max_chars: int, lines: int = 1, starts: frozenset[int] = frozenset()
+) -> list[list[list[WordTiming]]]:
+    """Cut the word list into groups shown together, and each group into its lines: the only place that decides.
 
+    ``max_words`` and ``max_chars`` are per line. A word that does not fit goes to the next line, and only opens a
+    new group when the ``lines`` of this one are taken (#408). A sentence end always closes the group; a comma, a
+    semicolon or a colon ends the line. A word is never cut: one longer than ``max_chars`` has a line of its own.
 
-def group_words(words: list[WordTiming], max_words: int, max_chars: int, lines: int = 1) -> list[list[WordTiming]]:
-    """Cut the word list into short groups, breaking after punctuation.
-
-    ``max_words`` and ``max_chars`` are per line: with ``lines=2`` a group holds up to twice as much (#315).
+    ``starts``: ``id`` of the words that open a scene. Such a word may finish the current line, never open a second
+    one: a group does not spread over two scenes further than a single line would.
     """
-    groups: list[list[WordTiming]] = []
-    current: list[WordTiming] = []
+    groups: list[list[list[WordTiming]]] = []
+    current: list[list[WordTiming]] = []
+    ended = False  # the line was closed by a comma: the next word starts another one
     for word in words:
-        full = len(current) >= max_words * lines
-        too_long = any(
-            len(" ".join(w.text for w in line)) > max_chars for line in split_lines([*current, word], max_words)
-        )
-        if current and (full or too_long):
-            groups.append(current)
-            current = []
-        current.append(word)
+        if current:
+            line = [*current[-1], word]
+            if ended or len(line) > max_words or len(" ".join(w.text for w in line)) > max_chars:
+                if len(current) < lines and id(word) not in starts:
+                    current.append([])
+                else:
+                    groups.append(current)
+                    current = []
+        current = current or [[]]
+        current[-1].append(word)
+        ended = word.text.endswith(_LINE_BREAKERS)
         if word.text.endswith(_GROUP_BREAKERS):
             groups.append(current)
-            current = []
+            current, ended = [], False
     if current:
         groups.append(current)
     return groups
+
+
+def group_words(
+    words: list[WordTiming], max_words: int, max_chars: int, lines: int = 1, starts: frozenset[int] = frozenset()
+) -> list[list[WordTiming]]:
+    """The groups of :func:`group_lines`, each as a flat list of words."""
+    return [[w for line in group for w in line] for group in group_lines(words, max_words, max_chars, lines, starts)]
+
+
+def scene_starts(timeline: Timeline) -> frozenset[int]:
+    """``id`` of the first shown word of each scene of ``timeline``."""
+    found = set()
+    for scene in timeline.scenes:
+        first = next((w for w in scene.words if not _AUDIO_TAG.match(w.text.strip())), None)
+        if first is not None:
+            found.add(id(first))
+    return frozenset(found)
 
 
 _AUDIO_TAG = re.compile(r"^\[[^\]]*\]$")
@@ -287,7 +313,8 @@ def group_speeds(timeline: Timeline, config: CaptionsConfig) -> list[GroupSpeed]
                 continue
             scene_of[id(word)] = scene.index
             words.append(word)
-    groups = group_words(words, config.words_per_group, config.max_chars_per_group, config.lines)
+    starts = scene_starts(timeline)
+    groups = group_words(words, config.words_per_group, config.max_chars_per_group, config.lines, starts)
     for g, group in enumerate(groups):
         end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
         shown = " ".join(_clean(w.text) for w in group if _clean(w.text))
@@ -321,12 +348,14 @@ def build_ass(
     size: tuple[int, int],
     emphasized: set[int] | None = None,
     opening: Opening | None = None,
+    starts: frozenset[int] = frozenset(),
 ) -> str:
     """Return the full ASS document for ``words``.
 
     ``emphasized``: indexes in ``words`` of the key words of the scenes: they are written in their own font.
     ``opening``: the first scene. Its whole sentence is shown from the first instant to the end of the scene (one
     event at a time, the spoken word highlighted); the groups of words start at the second scene.
+    ``starts``: see :func:`scene_starts`.
     """
     emphasized = emphasized or set()
     position = {id(word): n for n, word in enumerate(words)}
@@ -340,7 +369,8 @@ def build_ass(
         rest = [w for w in words if id(w) not in in_opening]
         events += _opening_events(opening, config, size, emphasized, position)
     sizes: set[int] = set()
-    groups = group_words(rest, config.words_per_group, config.max_chars_per_group, config.lines)
+    cut = group_lines(rest, config.words_per_group, config.max_chars_per_group, config.lines, starts)
+    groups = [[w for line in group for w in line] for group in cut]
     for g, group in enumerate(groups):
         # A group stays on screen until the next group starts (no flicker in between).
         group_end = groups[g + 1][0].start if g + 1 < len(groups) else group[-1].end
@@ -350,10 +380,10 @@ def build_ass(
             if end <= start:
                 continue
             keys = {j for j, w in enumerate(group) if position[id(w)] in emphasized}
-            per_line = config.words_per_group if config.lines > 1 else len(group)
-            lines = [list(range(k, min(k + per_line, len(group)))) for k in range(0, len(group), per_line)]
+            order = iter(range(len(group)))
+            lines = [[next(order) for _ in line] for line in cut[g]]
             # A style of its own for a group too wide for the screen: ``{\r}`` comes back to the style of the event.
-            font = _group_font(group, config, size, keys)
+            font = _group_font(cut[g], config, size, keys)
             if font != config.font_size:
                 sizes.add(font)
             style = "Default" if font == config.font_size else f"Size{font}"
@@ -407,15 +437,14 @@ def _events(
     return events
 
 
-def _group_font(group: list[WordTiming], config: CaptionsConfig, size: tuple[int, int], keys: set[int]) -> int:
+def _group_font(lines: list[list[WordTiming]], config: CaptionsConfig, size: tuple[int, int], keys: set[int]) -> int:
     """The font size of one group: smaller only when a line of two would not fit the width (#315)."""
     own = keys if config.emphasis_font else set()
     if config.lines == 1 and not own:
         return config.font_size  # as before: the captions of the existing videos do not change
     widest = 0.0
-    per_line = config.words_per_group if config.lines > 1 else len(group)
-    for start, line in enumerate(split_lines(group, per_line)):
-        first = start * per_line
+    first = 0  # position in the group of the first word of the line
+    for line in lines:
         base = [
             key_width(_as_written(w.text), config.emphasis_font, _key_ass_size(config, config.font_size))
             if first + j in own
@@ -428,6 +457,7 @@ def _group_font(group: list[WordTiming], config: CaptionsConfig, size: tuple[int
             default=0.0,
         )
         widest = max(widest, sum(base) + growth + text_width(" ", config.font_size, config.font) * (len(line) - 1))
+        first += len(line)
     available = size[0] - SIDE_MARGINS
     return config.font_size if widest <= available else int(config.font_size * available / widest)
 

@@ -124,9 +124,9 @@ captions:
   highlight_scale: 115          # taille du mot prononcé (%)
   outline: 6
   margin_v: 650                 # au-dessus des boutons TikTok/Reels
-  lines: 1                    # 2 : deux lignes de 2 mots affichées ensemble (4 mots)
-  words_per_group: 2
-  max_chars_per_group: 16
+  lines: 1                    # 2 : deux lignes affichées ensemble
+  words_per_group: 2          # mots maximum par ligne
+  max_chars_per_group: 16     # caractères maximum par ligne
   # Au-dessus de ce nombre de caractères par seconde, un groupe de mots est signalé (avertissement, jamais bloquant).
   # Mesuré sur deux vraies vidéos (#298) : à 20, l'alerte tombait sur presque toutes les scènes ; à 30, elle ne
   # désigne que les éclairs les plus courts. Avec l'image, Szarkowska et al. 2024 n'observent pas de baisse de
