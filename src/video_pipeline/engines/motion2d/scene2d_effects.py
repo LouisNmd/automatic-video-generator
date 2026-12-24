@@ -15,9 +15,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
+from ...core.beam_place import beam_path
+from ...core.drawings import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from ...core.files import write_text_atomic
-from ..images.layers.beam_place import beam_path
-from ..images.layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from . import ENGINE_VERSION
 
 __all__ = [

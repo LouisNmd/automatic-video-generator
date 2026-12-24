@@ -11,10 +11,10 @@ import pytest
 
 from video_pipeline.connectors import elevenlabs
 from video_pipeline.core.config import Settings
+from video_pipeline.core.segments import Background
 from video_pipeline.core.timeline import SceneTiming, Timeline
 from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.montage.captions import build_ass
-from video_pipeline.engines.montage.effects import Background
 from video_pipeline.engines.publishing.base import PostContent
 from video_pipeline.engines.sound import ambience
 from video_pipeline.workflow import validation

@@ -14,7 +14,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 from ..connectors.downloads import DownloadError, NetworkError, fetch
-from ..engines.motion2d import model as models
+from ..core import local_models as models
 
 __all__ = ["ModelDownloader", "ModelsProgress"]
 

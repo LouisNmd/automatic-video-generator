@@ -26,73 +26,28 @@ import threading
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from loguru import logger
-from pydantic import BaseModel, Field
 
 from ...connectors.clip_providers import ClipClient, ClipStillRunning, make_client
 from ...connectors.ffmpeg import probe_duration
-from ...core import costs, events
+from ...core import clip_index, costs, events
+from ...core.clip_index import SAND_AI, VIDEO_SUFFIXES, ClipEntry, ClipsIndex, clip_file
 from ...core.clip_models import ClipModel, get_model
 from ...core.config import Settings
 from ...core.hashing import sha256_file, sha256_text
+from ...core.run_files import CREDITS, load_script
 from ..images.archive import records
-from ..images.visuals import CREDITS, load_script
 from ..images.visuals.prompts import motion_prompt
 
-INDEX = "index.json"
-_VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
 PROVIDERS = ("wavespeed",)
-#: A provider removed by #452: old runs still name it (``ClipEntry.provider``).
-SAND_AI = "sandai"
-
-
-class ClipEntry(BaseModel):
-    """The clip of one scene (``clips/index.json``)."""
-
-    #: Model, prompt and key frame the clip was made from.
-    key: str
-    status: Literal["pending", "done", "manual"] = "pending"
-    task_id: str = ""
-    #: Provider of the task. An entry without it is older than WaveSpeed: Sand AI's.
-    provider: str = SAND_AI
-    #: Duration asked to the model (whole seconds) and real duration of the file.
-    requested: int = 0
-    duration: float = 0.0
-    file: str = ""
-    sha256: str | None = None
-    prompt: str = ""
-    #: Model that made the clip (``clip_models``); "" for clips made before the catalogue (the default model).
-    model: str = ""
-    #: Hash of the motion prompt and the key frame only: the same clip whatever the model, so a clip made
-    #: with another model is kept (""  for clips made before this field).
-    base: str = ""
-
-
-class ClipsIndex(BaseModel):
-    scenes: dict[str, ClipEntry] = Field(default_factory=dict)
-    #: Scenes animated by ``animate`` / ``assemble``; None = every scene. The other scenes stay stills in the
-    #: video, and their clips (paid or made by hand) are kept on disk, never deleted.
-    selected: list[int] | None = None
-    #: Model of a scene (scene index → catalogue id) and seconds asked for it (#161). Absent = the model of the
-    #: launch (``clips.model`` or ``--model``) and ``clip_length()``; never written to ``clips.model``.
-    scene_models: dict[str, str] = Field(default_factory=dict)
-    scene_durations: dict[str, int] = Field(default_factory=dict)
 
 
 def clip_length(scene_seconds: float, settings: Settings, model: ClipModel | None = None) -> int:
     """Whole seconds to ask for so the clip covers the scene, within the model's limits."""
     model = model or get_model(settings)
     return max(model.min_duration, min(model.max_duration, math.ceil(scene_seconds + settings.clips.margin)))
-
-
-def clip_file(output_dir: Path, index: int) -> Path | None:
-    for suffix in _VIDEO_SUFFIXES:
-        path = output_dir / f"scene_{index:02d}{suffix}"
-        if path.exists():
-            return path
-    return None
 
 
 def _same_clip(entry: ClipEntry, key: str, base: str) -> bool:
@@ -113,6 +68,11 @@ def _left_at_sand(entry: ClipEntry | None) -> bool:
 
 class ClipGenerator:
     """Animate every key frame into a clip at least as long as its scene."""
+
+    load_index = staticmethod(clip_index.load_index)
+    save_index = staticmethod(clip_index.save_index)
+    selection = staticmethod(clip_index.selection)
+    set_selection = staticmethod(clip_index.set_selection)
 
     def __init__(self, settings: Settings, client: ClipClient | None = None) -> None:
         self.settings = settings
@@ -432,7 +392,7 @@ class ClipGenerator:
             url = client.wait(task_id)
             target = output_dir / f"scene_{i:02d}.mp4"
             new = client.download(url, target.with_name(target.stem + ".new.mp4"))
-            for suffix in _VIDEO_SUFFIXES:
+            for suffix in VIDEO_SUFFIXES:
                 target.with_suffix(suffix).unlink(missing_ok=True)
             new.replace(target)
             done = ClipEntry(
@@ -490,40 +450,8 @@ class ClipGenerator:
         return chosen - set(records.active(output_dir.parent))  # an archive picture is never animated (#305)
 
     @staticmethod
-    def selection(output_dir: Path) -> list[int] | None:
-        """Scenes selected for animation (None = all of them)."""
-        return ClipGenerator.load_index(output_dir).selected
-
-    @staticmethod
-    def set_selection(output_dir: Path, scenes: Iterable[int] | None, count: int) -> None:
-        """Store which scenes are animated. Clips of the other scenes are kept, never deleted.
-
-        Raises:
-            ValueError: for a scene index outside the script.
-        """
-        if scenes is not None:
-            scenes = sorted(set(scenes))
-            outside = [i for i in scenes if not 0 <= i < count]
-            if outside:
-                raise ValueError(f"Scène(s) inconnue(s) : {', '.join(map(str, outside))} (le script en a {count})")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        index = ClipGenerator.load_index(output_dir)
-        index.selected = None if scenes is None else list(scenes)
-        ClipGenerator.save_index(output_dir, index)
-
-    @staticmethod
     def add_to_selection(output_dir: Path, scenes: Iterable[int], count: int) -> None:
         """Add scenes to the selection, when there is one (``regenerate clips --scene``)."""
         current = ClipGenerator.selection(output_dir)
         if current is not None:
             ClipGenerator.set_selection(output_dir, [*current, *scenes], count)
-
-    @staticmethod
-    def load_index(output_dir: Path) -> ClipsIndex:
-        path = output_dir / INDEX
-        return ClipsIndex.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else ClipsIndex()
-
-    @staticmethod
-    def save_index(output_dir: Path, index: ClipsIndex) -> None:
-        index.scenes = dict(sorted(index.scenes.items(), key=lambda kv: int(kv[0])))
-        (output_dir / INDEX).write_text(index.model_dump_json(indent=2), encoding="utf-8")

@@ -6,10 +6,10 @@ from pathlib import Path
 
 from ...connectors import ffmpeg as ffmpeg_runner
 from ...connectors.ffmpeg import escape_filter_path
+from ...core.camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
 from ...core.config import Settings, resource_path
+from ...core.segments import Background, SceneEffects
 from ...core.tools import ffmpeg
-from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
-from .effects import Background, SceneEffects
 
 
 class Assembler:

@@ -30,11 +30,7 @@ PLACES: dict[str, str] = {
 }
 
 #: Imports of a higher layer that exist today (``importer -> imported``).
-UPWARD_TODAY: frozenset[str] = frozenset(
-    {
-        "engines.montage.scene_render -> workflow.pipeline",
-    }
-)
+UPWARD_TODAY: frozenset[str] = frozenset({})
 
 #: Files longer than MAX_FILE_LINES and functions longer than MAX_FUNCTION_LINES today.
 LONG_TODAY: frozenset[str] = frozenset(
@@ -48,8 +44,8 @@ LONG_TODAY: frozenset[str] = frozenset(
         "app/shots_api.py::register",
         "core/config.py",
         "engines/hook/hook_engine.py",
-        "main.py::build_parser",
-        "main.py::run_command",
+        "app/cli.py::build_parser",
+        "app/cli.py::run_command",
         "workflow/pipeline.py",
         "workflow/planning.py::plan_run",
         "workflow/validation.py",

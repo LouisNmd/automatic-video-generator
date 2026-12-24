@@ -11,12 +11,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
+from ....core.drawings import LayerKind
 from ....core.scene2d_choices import load_choices
 from ....core.script_models import Script
 from ....core.staging import RECIPE_LABELS, Recipe, plan_recipes
 from ..visuals.prompts import scene_cast
 from . import prompts
-from .models import LayerKind
 
 __all__ = ["LayerError", "LayerSpec", "light_side", "scene_specs"]
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ...core.numbers_fr import _Atom, _Parser, _split
+from ...core.numbers_fr import Atom, Parser, split_words
 from ...core.script_models import hook_sentence
 from .script_rewrite import Rewrite, SceneRewrite
 
@@ -20,8 +20,8 @@ _WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 def numbers_in(text: str) -> set[int]:
     """The numbers said by ``text``, written in words or in digits (« un » alone is an article)."""
     found = {int(n) for n in re.findall(r"\d+", text)}
-    words = [part.lower() for word in text.split() for part in _split(word)[1].split("-") if part]
-    parser = _Parser([_Atom(word, 0) for word in words])
+    words = [part.lower() for word in text.split() for part in split_words(word)[1].split("-") if part]
+    parser = Parser([Atom(word, 0) for word in words])
     i = 0
     while i < len(words):
         number = parser.number(i)

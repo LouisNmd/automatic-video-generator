@@ -22,18 +22,19 @@ from typing import Any
 import pytest
 
 from video_pipeline.app import run_detail, store
+from video_pipeline.core import ambience_index, beam_place, scene2d_choices, segments, task_log, timeline
 from video_pipeline.core import run_state as rs
-from video_pipeline.core import scene2d_choices, task_log, timeline
 from video_pipeline.core.config import Settings
 from video_pipeline.core.files import write_json_atomic
+from video_pipeline.core.run_files import load_script
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.factcheck import fact_checker
 from video_pipeline.engines.hook import hook_engine
 from video_pipeline.engines.images import image_texts, shot_review
-from video_pipeline.engines.images.layers import beam_place
 from video_pipeline.engines.images.layers.generator import LayerGenerator
-from video_pipeline.engines.images.visuals import KeyframeGenerator, history, load_script
+from video_pipeline.engines.images.visuals import KeyframeGenerator, history
 from video_pipeline.engines.montage import effects, preview_state, scene_render
+from video_pipeline.engines.montage import inputs as montage_inputs
 from video_pipeline.engines.motion2d import render as render2d
 from video_pipeline.engines.motion2d import scene2d_effects
 from video_pipeline.engines.publishing import cover
@@ -121,7 +122,7 @@ def _keys(settings: Settings, run_dir: Path) -> dict[str, Any]:
     clips = ClipGenerator(settings)
     model = clips.model_for(ClipGenerator.load_index(run_dir / rs.CLIPS_DIR), 6, _default_model(settings))
     frame = visuals / "scene_06.png"
-    inputs = scene_render.load_inputs(settings, run_dir)
+    inputs = montage_inputs.load_inputs(settings, run_dir)
     previews = preview_state.PreviewState(settings, run_dir)
     choices = cover.read_choices(run_dir)
     layers = LayerGenerator(settings)
@@ -197,7 +198,7 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     rs.RunState.load(folder).save(folder)
     timeline.Timeline.load(folder / rs.TIMELINE).save(folder / rs.TIMELINE)
     fact_checker.FactCheckReport.load(folder / rs.FACTCHECK).save(folder / rs.FACTCHECK)
-    ambience.Index.load(folder).save(folder)
+    ambience_index.Index.load(folder).save(folder)
     effects.AssemblyOptions.load(folder).save(folder)
     scene2d_choices.save_choices(visuals, scene2d_choices.load_choices(visuals))
     ClipGenerator.save_index(folder / rs.CLIPS_DIR, ClipGenerator.load_index(folder / rs.CLIPS_DIR))
@@ -222,9 +223,9 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     write_json_atomic(folder / "store.json", {"é": [1]}, newline=True, make_parents=True)
     hook = hook_engine.HookResult.model_validate_json((folder / rs.HOOK).read_text(encoding="utf-8"))
     hook.save(folder)
-    segment = scene_render.SegmentEntry(key="k", frames=16, fps=10, file="scene_00.mp4", sha256="s", notes=["été"])
+    segment = segments.SegmentEntry(key="k", frames=16, fps=10, file="scene_00.mp4", sha256="s", notes=["été"])
     (folder / "segments").mkdir()
-    scene_render.SegmentsIndex(scenes={"0": segment}).save(folder / "segments")
+    segments.SegmentsIndex(scenes={"0": segment}).save(folder / "segments")
     preview_state.PreviewState(temoin_settings(folder.parent), folder).record(0)
     record = proofreader.ProofreadingRecord(texts_hash="h")
     write_json_atomic(folder / proofreader.PROOFREADING, record.model_dump())

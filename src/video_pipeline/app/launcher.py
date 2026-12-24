@@ -131,10 +131,11 @@ def frozen_main() -> None:
     The app starts its engine tasks by running its own executable again with
     ``worker …`` (see :mod:`.jobs`).
     """
-    from ..main import main
+    from ..worker import run_worker
+    from .cli import dispatch
 
     args = [arg for arg in sys.argv[1:] if not arg.startswith("-psn_")]  # macOS process serial number
-    main(args or ["app"])
+    dispatch(args or ["app"], lambda browser, headless, port: run_app(browser, headless, port), run_worker)
 
 
 if __name__ == "__main__":  # pragma: no cover

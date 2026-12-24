@@ -18,21 +18,11 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ..core import run_files
 from ..core import run_state as rs
+from ..core.beam_place import BeamPlacement, load_placement, save_placement
 from ..core.config import Settings
-from ..core.files import write_text_atomic
-from ..core.hashing import sha256_file
-from ..core.run_lock import RunLockedError, run_lock
-from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
-from ..core.script_models import Script
-from ..core.staging import RECIPE_LABELS, plan_recipes, reason
-from ..engines.clips.generator import ClipGenerator
-from ..engines.images.archive import records
-from ..engines.images.layers.analysis import save_png
-from ..engines.images.layers.beam_place import BeamPlacement, load_placement, save_placement
-from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, load_marks
-from ..engines.images.layers.marks import light_marks
-from ..engines.images.layers.models import (
+from ..core.drawings import (
     CONFIDENCE_THRESHOLD,
     MARKED_KINDS,
     LayerEntry,
@@ -40,11 +30,23 @@ from ..engines.images.layers.models import (
     Mark,
     Marks,
     layer_name,
+    load_marks,
     marks_path,
 )
+from ..core.files import write_text_atomic
+from ..core.hashing import sha256_file
+from ..core.run_files import load_script
+from ..core.run_lock import RunLockedError, run_lock
+from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
+from ..core.script_models import Script
+from ..core.staging import RECIPE_LABELS, plan_recipes, reason
+from ..engines.clips.generator import ClipGenerator
+from ..engines.images.archive import records
+from ..engines.images.layers.analysis import save_png
+from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, find_cast
+from ..engines.images.layers.marks import light_marks
 from ..engines.images.layers.refusals import RecheckResult, RefusalReport
 from ..engines.images.layers.refusals import report as refusal_report
-from ..engines.images.visuals import load_script
 from ..engines.montage.preview_state import PreviewState
 from ..engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
 from ..workflow import editing
@@ -265,7 +267,7 @@ class LayersSummary(BaseModel):
 
 
 def _script(run_dir: Path) -> tuple[dict[str, Any], Script]:
-    raw = editing.read_script(run_dir)
+    raw = run_files.read_script(run_dir)
     try:
         return raw, load_script(raw)
     except ValueError as e:
@@ -620,7 +622,7 @@ def register(
         generator = LayerGenerator(cfg)
         specs, _, unplayable = generator.specs(raw, set(chosen), visuals)
         found = generator.plan(raw, visuals, set(chosen))
-        missing = {c for sp in specs for c in sp.cast if _find_cast(visuals, c) is None}
+        missing = {c for sp in specs for c in sp.cast if find_cast(visuals, c) is None}
         by_id = {sp.id: sp for sp in specs}
 
         def numbers(ids: list[str]) -> list[int]:

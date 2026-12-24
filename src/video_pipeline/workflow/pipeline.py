@@ -18,12 +18,13 @@ from typing import Any, TypeVar
 from loguru import logger
 
 from ..connectors.claude import LLMClient
-from ..core import costs, events
+from ..core import costs, cover_data, events
 from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
 from ..core.clip_models import ClipModel, get_model
 from ..core.config import Settings, check_duration, data_root
 from ..core.files import write_json_atomic
+from ..core.run_files import load_script, raw_scenes
 from ..core.run_lock import run_lock
 from ..core.run_state import RunState, create_run_directory, run_settings
 from ..core.script_models import Script
@@ -34,7 +35,7 @@ from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactChecker, FactCh
 from ..engines.images import image_texts
 from ..engines.images.archive import queries as archive_queries
 from ..engines.images.image_rewriter import ImageRewriter
-from ..engines.images.visuals import KeyframeGenerator, load_script
+from ..engines.images.visuals import KeyframeGenerator
 from ..engines.montage.assembler import Assembler
 from ..engines.montage.captions import CaptionsGenerator
 from ..engines.montage.effects import build_effects
@@ -335,7 +336,7 @@ class Pipeline:
             music_gain, gain_warning = music_gain_for(music.path)
             if gain_warning:
                 logger.warning(f"Musique : {gain_warning}")
-        edit = build_effects(self.settings, timeline, self._raw_scenes(run_dir), options)
+        edit = build_effects(self.settings, timeline, raw_scenes(run_dir), options)
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
         from ..engines.montage.scene_render import undrawn_2d_warning
@@ -573,7 +574,7 @@ class Pipeline:
         Raises:
             ValueError: with nothing to ask for, or instructions too long (French message).
         """
-        from .hook_choice import read_choice
+        from ..engines.hook.choice import read_choice
 
         run_dir = run_dir.resolve()
         instructions = instructions.strip()
@@ -630,8 +631,8 @@ class Pipeline:
         self, run_dir: Path, scene: int | None = None, style: str | None = None, title: str | None = None
     ) -> dict[str, Any]:
         """Make ``cover.png`` (#424). Free and local; ``None`` keeps the saved choice, ``auto`` the automatic style."""
-        from ..engines.motion2d.thumbnail import create
         from ..engines.publishing import cover
+        from .thumbnail import create
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "thumbnail"):
@@ -643,7 +644,7 @@ class Pipeline:
                 saved.update({k: v for k, v in changes.items() if v is not None})
                 if style == "auto":
                     saved["style"] = None
-                choices = cover.Choices.model_validate(saved)
+                choices = cover_data.Choices.model_validate(saved)
                 cover.save_choices(run_dir, choices)
                 target = create(run_dir, script, choices)
             except (OSError, ValueError) as e:
@@ -924,22 +925,13 @@ class Pipeline:
             lambda paths: f"{sum(p is not None for p in paths)}/{len(paths)} clips",
         )
 
-    @staticmethod
-    def _raw_scenes(run_dir: Path) -> list[dict[str, Any]]:
-        """The scenes of ``script.json`` as written (tolerant: none when the file is missing or broken)."""
-        try:
-            scenes = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("scenes", [])
-        except (OSError, ValueError, AttributeError):
-            return []
-        return [scene for scene in scenes if isinstance(scene, dict)]
-
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
         return self._run_step(
             run_dir,
             state,
             "captions",
-            lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS, self._raw_scenes(run_dir)),
+            lambda: self.captions.generate(timeline, run_dir / rs.CAPTIONS, raw_scenes(run_dir)),
             lambda _: f"{len(timeline.words)} mots",
         )
 

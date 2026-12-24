@@ -14,7 +14,7 @@ import requests
 
 from video_pipeline.app.models_download import DownloadError, fetch
 from video_pipeline.core.hashing import sha256_stream
-from video_pipeline.engines.motion2d.model import MODELS, model_path
+from video_pipeline.core.local_models import MODELS, model_path
 
 
 def main() -> int:

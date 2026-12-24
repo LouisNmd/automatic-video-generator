@@ -17,7 +17,6 @@ of the scene (``visuals/scene_NN.png``), unless the user dropped their own.
 
 from __future__ import annotations
 
-import json
 import os
 import threading
 from collections.abc import Iterable
@@ -29,25 +28,35 @@ from typing import Any
 
 from loguru import logger
 
-from ....core import costs, events
+from ....core import costs, drawings, events
 from ....core.config import Settings, resource_path
+from ....core.drawings import (
+    LAYERS_DIR,
+    MARKED_KINDS,
+    LayerEntry,
+    LayersIndex,
+    SceneLayers,
+    load_marks,
+    marks_path,
+)
 from ....core.files import write_text_atomic
 from ....core.hashing import sha256_file, sha256_text
+from ....core.run_files import load_script
 from ....core.script_models import Script
 from ....core.staging import Recipe
-from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
+from ...motion2d.layer import load_bgr
+from ..visuals import CAST_DIR, KeyframeGenerator, history
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label
 from ..visuals.models import COMPOSED, MANUAL, ImageEntry
 from . import marks as marks_mod
-from .analysis import load_bgr, save_png
+from .analysis import save_png
 from .checks import Inspection, inspect_layer
 from .compose import compose_still
-from .models import INDEX, LAYERS_DIR, MARKED_KINDS, LayerEntry, LayersIndex, Marks, SceneLayers, marks_path
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
 from .specs import LayerError, LayerSpec, planned_recipes, scene_specs
 
-__all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_marks"]
+__all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport"]
 
 #: Circuit breaker (#216): once this many drawings of one run could not be made at all (the call failed: refusal of
 #: the service, network, missing reference), no new call is started. A drawing refused by our own checks is kept and
@@ -55,19 +64,11 @@ __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport", "load_m
 MAX_FINAL_FAILURES = 4
 #: Where first tries of drawings went before #275 (one try only now): old files stay there, never deleted.
 REFUSED_DIR = "_refusés"
-_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 
 def _key(*parts: str) -> str:
     return sha256_text("\n".join(parts))[:16]
-
-
-def load_marks(layers_dir: Path, entry: LayerEntry) -> Marks | None:
-    """The marks written next to a drawing, or None when there are none (yet)."""
-    path = marks_path(layers_dir, entry)
-    if not path.exists():
-        return None
-    return Marks.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 @dataclass
@@ -165,8 +166,8 @@ def flagged_lines(flagged: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def _find_cast(visuals_dir: Path, character_id: str) -> Path | None:
-    for suffix in _IMAGE_SUFFIXES:
+def find_cast(visuals_dir: Path, character_id: str) -> Path | None:
+    for suffix in IMAGE_SUFFIXES:
         candidate = visuals_dir / CAST_DIR / f"{character_id}{suffix}"
         if candidate.exists():
             return candidate
@@ -175,6 +176,9 @@ def _find_cast(visuals_dir: Path, character_id: str) -> Path | None:
 
 class LayerGenerator:
     """Make the drawings of a run, one per scene, and never ask twice for the same one."""
+
+    load_index = staticmethod(drawings.load_index)
+    save_index = staticmethod(drawings.save_index)
 
     def __init__(self, settings: Settings, ai: GeminiImageGenerator | None = None) -> None:
         self.settings = settings
@@ -231,7 +235,7 @@ class LayerGenerator:
         """The key of a drawing, or None when a reference does not exist yet."""
         shas: list[str] = []
         for character_id in spec.cast:
-            ref = _find_cast(visuals_dir, character_id)
+            ref = find_cast(visuals_dir, character_id)
             if ref is None:
                 return None
             shas.append(sha256_file(ref))
@@ -279,7 +283,7 @@ class LayerGenerator:
         plan = LayersPlan(unplayable=unplayable, scenes=used)
         casts = {c for s in specs for c in s.cast}
         # A character whose reference image is missing blocks its drawings; the plan counts them as to draw.
-        missing = {c for c in casts if _find_cast(visuals_dir, c) is None}
+        missing = {c for c in casts if find_cast(visuals_dir, c) is None}
         for spec in specs:
             decision = (
                 "draw"
@@ -458,7 +462,7 @@ class LayerGenerator:
         """One drawing: one call, one check. A refused drawing is kept in place with its reasons (#275)."""
         references: list[Path] = []
         for character_id in spec.cast:
-            ref = _find_cast(visuals_dir, character_id)
+            ref = find_cast(visuals_dir, character_id)
             if ref is None:
                 raise ValueError(f"image de référence manquante : {character_id} (dessinez d'abord les personnages)")
             references.append(ref)
@@ -634,7 +638,7 @@ class LayerGenerator:
             existing = next(
                 (
                     visuals_dir / f"scene_{i:02d}{s}"
-                    for s in _IMAGE_SUFFIXES
+                    for s in IMAGE_SUFFIXES
                     if (visuals_dir / f"scene_{i:02d}{s}").exists()
                 ),
                 None,
@@ -662,7 +666,7 @@ class LayerGenerator:
             target = visuals_dir / f"scene_{i:02d}.png"
             if previous is not None and previous.kind != COMPOSED:
                 history.archive(visuals_dir, target.with_suffix(""), previous)  # a paid or dropped still is kept (#238)
-            for suffix in _IMAGE_SUFFIXES:
+            for suffix in IMAGE_SUFFIXES:
                 target.with_suffix(suffix).unlink(missing_ok=True)
             save_png(target, frame)
             if label:
@@ -698,7 +702,7 @@ class LayerGenerator:
             )
         moved: list[str] = []
         spare = visuals_dir / self.REPLACED_DIR
-        for suffix in _IMAGE_SUFFIXES:
+        for suffix in IMAGE_SUFFIXES:
             old = visuals_dir / f"scene_{scene:02d}{suffix}"
             if not old.exists():
                 continue
@@ -728,7 +732,7 @@ class LayerGenerator:
         existing = next(
             (
                 visuals_dir / f"scene_{scene:02d}{s}"
-                for s in _IMAGE_SUFFIXES
+                for s in IMAGE_SUFFIXES
                 if (visuals_dir / f"scene_{scene:02d}{s}").exists()
             ),
             None,
@@ -759,14 +763,3 @@ class LayerGenerator:
         return None
 
     # ------------------------------------------------------------------ files
-
-    @staticmethod
-    def load_index(visuals_dir: Path) -> LayersIndex:
-        path = visuals_dir / LAYERS_DIR / INDEX
-        if not path.exists():
-            return LayersIndex()
-        return LayersIndex.model_validate(json.loads(path.read_text(encoding="utf-8")))
-
-    @staticmethod
-    def save_index(visuals_dir: Path, index: LayersIndex) -> None:
-        write_text_atomic(visuals_dir / LAYERS_DIR / INDEX, index.model_dump_json(indent=2), make_parents=True)

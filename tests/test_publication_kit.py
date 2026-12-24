@@ -13,10 +13,10 @@ from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.cover_data import Choices
 from video_pipeline.core.run_lock import run_lock
-from video_pipeline.engines.motion2d.thumbnail import create
 from video_pipeline.engines.publishing import PostContent
-from video_pipeline.engines.publishing.cover import COVER, COVER_CHOICE, Choices, default_cover
+from video_pipeline.engines.publishing.cover import COVER, COVER_CHOICE, default_cover
 from video_pipeline.engines.publishing.kit import (
     INSTAGRAM_CAPTION_LIMIT,
     TIKTOK_CAPTION_LIMIT,
@@ -26,6 +26,7 @@ from video_pipeline.engines.publishing.kit import (
     utf16_length,
 )
 from video_pipeline.engines.publishing.marks import mark_published, unmark_published
+from video_pipeline.workflow.thumbnail import create
 
 from .conftest import make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
@@ -203,8 +204,8 @@ def test_clipboard_uses_stdin_and_never_logs(app: App, monkeypatch: pytest.Monke
 
 
 def test_no_upload_api_left() -> None:
+    from video_pipeline.app.cli import build_parser
     from video_pipeline.app.server import create_app  # noqa: F401
-    from video_pipeline.main import build_parser
 
     parser = build_parser()
     for command in ("publish", "auth"):

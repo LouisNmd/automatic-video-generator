@@ -7,43 +7,14 @@ of truth). The positions are computed from the real timings, without any API cal
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from ...core.assembly_options import AssemblyOptions
 from ...core.config import Settings
 from ...core.emphasis import find_emphasis
+from ...core.segments import Effects, SceneEffects
 from ...core.timeline import Timeline
 from .transitions import limit_transitions
-
-
-@dataclass(frozen=True)
-class Background:
-    """The background sound of one scene (#276): where it starts in the video and how long it is heard."""
-
-    path: Path
-    start: float
-    length: float
-
-
-@dataclass
-class SceneEffects:
-    """What one scene gets: whether it opens with a flash, and its camera move."""
-
-    flash: bool = False
-    #: The scene slides in over the last frame of the one before (#306).
-    transition: bool = False
-    #: The move chosen for this scene (``in``, ``out``, ``left``, ``right``, ``none``); None = automatic.
-    camera_move: str | None = None
-
-
-@dataclass
-class Effects:
-    scenes: list[SceneEffects] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
-    #: The depth chosen by scene (#422). Apart from ``SceneEffects``, whose content is in the preview fingerprints.
-    depth: dict[int, str] = field(default_factory=dict)
 
 
 def scene_starts(durations: list[float]) -> list[float]:

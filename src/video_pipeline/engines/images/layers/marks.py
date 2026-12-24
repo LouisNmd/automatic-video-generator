@@ -5,7 +5,7 @@ Conventions: x over the width, y over the height of the drawing (0 to 1).
 
 from __future__ import annotations
 
-from .models import Mark, Marks
+from ....core.drawings import Mark, Marks
 
 __all__ = ["light_marks", "merge"]
 

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from video_pipeline.app.cli import build_parser
 from video_pipeline.app.run_detail import build_detail
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
@@ -25,7 +26,6 @@ from video_pipeline.core.script_models import DurationFit, Script
 from video_pipeline.core.script_rules import validate_script
 from video_pipeline.engines.script.script_generator import ScriptGenerator
 from video_pipeline.engines.themes.theme_suggester import ThemeSuggester
-from video_pipeline.main import build_parser
 from video_pipeline.workflow import editing
 from video_pipeline.workflow.pipeline import Pipeline
 from video_pipeline.workflow.planning import plan_run

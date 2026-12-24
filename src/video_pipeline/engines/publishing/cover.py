@@ -19,31 +19,28 @@ import tempfile
 import unicodedata
 from itertools import combinations, pairwise
 from pathlib import Path
-from typing import Any, Literal
-
-from pydantic import BaseModel
+from typing import Any
 
 from ...connectors import ffmpeg as ffmpeg_runner
 from ...connectors.ffmpeg import escape_filter_path
 from ...core.config import resource_path
+from ...core.cover_data import BLOCK, BOTTOM_Y, HEIGHT, TOP_Y, WIDTH, Choices, background_files, read_background
 from ...core.files import read_model, write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
+from ...core.local_models import METHOD_VERSION, models_available
+from ...core.run_files import scene_image
 from ...core.tools import ffmpeg
-from ..images.visuals import scene_image
 from ..montage import caption_widths
-from ..motion2d.model import METHOD_VERSION, models_available
 from ..titles.title_engine import read_titles
 
 COVER = "cover.png"
 COVER_CHOICE = "cover.json"
-BASE_DIR = "cover"
-WIDTH, HEIGHT = 1080, 1920
 #: Bumped when the look changes: the thumbnails made before are then said to be out of date.
 VERSION = "2"
 #: The title: each line fills this width, up to this ASS size; a block never taller than ``BLOCK``.
-FILL, MAX_SIZE, BLOCK, SPACING = 880, 250, 395, 0.86
-#: Where the title block starts (at the top) or ends (at the bottom): inside the central 3:4 (240 to 1680).
-TOP_Y, BOTTOM_Y = 265, 1570
+FILL = 880
+MAX_SIZE = 250
+SPACING = 0.86
 #: More words than this get a warning, never a block.
 ADVISED_WORDS = 5
 _FONT = "Titan One"
@@ -55,30 +52,6 @@ _WEAK_ENDS = frozenset(
         "SES LEUR LEURS QUI QUE QU NE SE",
     )
 )
-
-Style = Literal["A", "B", "C"]
-
-
-class Choices(BaseModel):
-    """``cover.json``. ``None`` means automatic (``style``, ``scene``) or the text of the titles (``text``)."""
-
-    scene: int | None = None
-    style: Style | None = None
-    text: str | None = None
-    #: Index of the yellow line; None = the last one, -1 = none.
-    strong_line: int | None = None
-    outline: bool = True
-    #: Fingerprint of what ``cover.png`` was made from.
-    made: str | None = None
-
-
-class Background(BaseModel):
-    """What the worker says about a background, beside it."""
-
-    style: Style = "A"
-    zone: Literal["top", "bottom"] = "top"
-    figure: bool = False
-    note: str = ""
 
 
 def _scenes(script: dict[str, Any]) -> list[dict[str, Any]]:
@@ -171,21 +144,6 @@ def background_key(run_dir: Path, script: dict[str, Any], choices: Choices) -> s
         METHOD_VERSION,
     ]
     return sha256_json(parts, ensure_ascii=True, sort_keys=False, default=None)[:16]
-
-
-def background_files(run_dir: Path, key: str) -> tuple[Path, Path]:
-    folder = run_dir / BASE_DIR
-    return folder / f"base-{key}.png", folder / f"base-{key}.json"
-
-
-def read_background(run_dir: Path, key: str) -> Background | None:
-    picture, info = background_files(run_dir, key)
-    if not picture.is_file():
-        return None
-    try:
-        return Background.model_validate_json(info.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
 
 
 def fingerprint(run_dir: Path, script: dict[str, Any], choices: Choices) -> str:

@@ -17,10 +17,10 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
+from video_pipeline.core.drawings import LayerEntry
 from video_pipeline.core.run_lock import run_lock
 from video_pipeline.engines.images.layers import checks, refusals
 from video_pipeline.engines.images.layers.generator import LAYERS_DIR, LayerGenerator
-from video_pipeline.engines.images.layers.models import LayerEntry
 from video_pipeline.engines.images.visuals import history
 
 from . import test_layers_drawings as d
@@ -234,7 +234,7 @@ def test_a_new_origin_is_an_addition_old_indexes_load(tmp_path: Path) -> None:
 
 def test_the_index_of_an_old_run_with_a_gesture_still_loads(tmp_path: Path) -> None:
     """#279: the drawings of the removed « gesture » plan stay readable (and on disk), nothing plans them any more."""
-    from video_pipeline.engines.images.layers.models import LEGACY_KINDS, LayersIndex
+    from video_pipeline.core.drawings import LEGACY_KINDS, LayersIndex
 
     raw = {
         "layers": {

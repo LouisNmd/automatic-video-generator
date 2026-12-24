@@ -20,148 +20,30 @@ blurred background): video only, always encoded the same way so the segments can
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
-from pydantic import BaseModel, Field
 
 from ...connectors import ffmpeg as ffmpeg_runner
-from ...connectors.ffmpeg import probe_duration
 from ...core import events
 from ...core import run_state as rs
-from ...core.assembly_options import AssemblyOptions
 from ...core.config import Settings
-from ...core.files import read_model, write_json_atomic
 from ...core.hashing import sha256_file, sha256_json, sha256_text
-from ...core.timeline import Timeline
+from ...core.segments import (
+    SEGMENT_CRF,
+    SEGMENT_PRESET,
+    SEGMENTS_DIR,
+    RenderInputs,
+    Segment,
+    SegmentEntry,
+    SegmentsIndex,
+)
 from ...core.tools import ffmpeg
-from ..clips.generator import ClipGenerator, clip_file
-from ..images.visuals import scene_image
 from ..sound import ambience
 from .assembler import Assembler
-from .effects import Effects, build_effects
+from .inputs import load_inputs, video_chain
 from .transitions import write_slide
-
-SEGMENTS_DIR = "segments"
-INDEX = "index.json"
-#: Intermediate quality: high, as the segments are encoded once more by the final pass; ``veryfast`` keeps the
-#: wait short for little gain on an intermediate file.
-SEGMENT_CRF = 14
-SEGMENT_PRESET = "veryfast"
-
-
-class SegmentEntry(BaseModel):
-    """A segment as it was drawn (``segments/index.json``); ``file`` is relative to the ``segments`` folder."""
-
-    key: str
-    frames: int
-    fps: int
-    file: str
-    sha256: str
-    #: What the 2D render had to say (« rien à animer »), and the state of the scene it was said about (#380).
-    notes: list[str] = Field(default_factory=list)
-    seen: str | None = None
-
-
-class SegmentsIndex(BaseModel):
-    scenes: dict[str, SegmentEntry] = Field(default_factory=dict)
-    #: The joined segments with the captions burnt in (``segments/captioned.mp4``): redone only when a segment, the
-    #: captions or the encoding changes, so a new music or sound only mixes the audio again (#163).
-    captioned: SegmentEntry | None = None
-    #: The slides between two scenes (#306), by arriving scene.
-    transitions: dict[str, SegmentEntry] = Field(default_factory=dict)
-
-    @classmethod
-    def load(cls, folder: Path) -> SegmentsIndex:
-        """Tolerant: a missing or broken file means « nothing rendered yet »."""
-        return read_model(folder / INDEX, cls) or cls()
-
-    def save(self, folder: Path) -> None:
-        folder.mkdir(parents=True, exist_ok=True)
-        write_json_atomic(folder / INDEX, self.model_dump())
-
-
-@dataclass(frozen=True)
-class Segment:
-    index: int
-    path: Path
-    frames: int
-    fps: int
-    #: True when the cached file was kept (no FFmpeg call).
-    reused: bool
-
-
-def frame_counts(durations: list[float], fps: int) -> list[int]:
-    """Frames of each scene from the cumulative bounds: the error never builds up (at most half a frame)."""
-    bounds = [0]
-    total = 0.0
-    for duration in durations:
-        total += duration
-        bounds.append(round(total * fps))
-    return [bounds[i + 1] - bounds[i] for i in range(len(durations))]
-
-
-@dataclass
-class RenderInputs:
-    """What the video is made of, read from the run (no API, no network)."""
-
-    timeline: Timeline
-    visuals: list[Path | None]
-    clips: list[Path | None]
-    effects: Effects
-    frames: list[int]
-    fps: int
-
-    @property
-    def count(self) -> int:
-        return len(self.timeline.scenes)
-
-
-def load_inputs(settings: Settings, run_dir: Path) -> RenderInputs:
-    """Read the timeline, the images, the clips and the edit choices of a run, as the final assembly does.
-
-    Raises:
-        ValueError: with a French message when the run has no voice timeline yet.
-    """
-    from ...workflow.pipeline import Pipeline  # lazy: the pipeline imports this module's neighbours
-
-    try:
-        timeline = Timeline.load(run_dir / rs.TIMELINE)
-    except (OSError, ValueError) as e:
-        raise ValueError("Pas encore de voix (timeline.json) : faites d'abord la voix.") from e
-    count = len(timeline.scenes)
-    visuals = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(count)]
-    clips: list[Path | None] = [None] * count
-    if settings.clips.enabled and (run_dir / rs.CLIPS_DIR).is_dir():
-        chosen = ClipGenerator._chosen(ClipGenerator.load_index(run_dir / rs.CLIPS_DIR), count, run_dir / rs.CLIPS_DIR)
-        clips = [clip_file(run_dir / rs.CLIPS_DIR, i) if i in chosen else None for i in range(count)]
-    options = AssemblyOptions.load(run_dir)
-    effects = build_effects(
-        settings,
-        timeline,
-        Pipeline._raw_scenes(run_dir),
-        options,
-    )
-    fps = settings.assembler.fps
-    return RenderInputs(
-        timeline, visuals, clips, effects, frame_counts([s.duration for s in timeline.scenes], fps), fps
-    )
-
-
-def _chain(
-    assembler: Assembler, inputs: RenderInputs, index: int, probe: Callable[[Path], float] | None = None
-) -> tuple[str, float | None]:
-    """The video filter chain of scene ``index`` (the very one of the final pass) and its clip length, if any."""
-    duration = inputs.frames[index] / inputs.fps
-    fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
-    clip = inputs.clips[index]
-    if clip is not None:
-        clip_duration = (probe or probe_duration)(clip)
-        return assembler._clip_filter(duration, clip_duration, index, fx), clip_duration
-    return assembler._scene_filter(index, duration, fx), None
 
 
 def segment_key(settings: Settings, source: Path, chain: str, frames: int, still: bool) -> str:
@@ -257,7 +139,7 @@ def render_scene(
             "(bouton « Dessiner l'image clé »)."
         )
     assembler = Assembler(settings)
-    chain, _clip_duration = _chain(assembler, inputs, index)
+    chain, _clip_duration = video_chain(assembler, inputs, index)
     frames, fps = inputs.frames[index], inputs.fps
     folder = run_dir / SEGMENTS_DIR
     key = segment_key(settings, source, chain, frames, clip is None)

@@ -15,11 +15,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from ...core import run_state as rs
+from ...core.ambience_index import Index as AmbienceIndex
 from ...core.assembly_options import AssemblyOptions
 from ...core.run_state import RunState
 from ...core.script_rules import BEATS
 from ..factcheck.fact_checker import FactCheckReport
-from ..sound.ambience import Index as AmbienceIndex
 
 REFUSED = "Des images existent déjà : l'ajout ou la suppression de scènes n'est plus possible."
 

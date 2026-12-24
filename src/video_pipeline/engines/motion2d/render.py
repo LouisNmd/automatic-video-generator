@@ -23,20 +23,19 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
-from ...core import events
+from ...core import drawings, events
 from ...core import run_state as rs
+from ...core.beam_place import load_placement
+from ...core.camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
+from ...core.drawings import LAYERS_DIR, MARKED_KINDS, LayersIndex, load_marks
 from ...core.hashing import sha256_file, sha256_json
+from ...core.local_models import METHOD_VERSION
+from ...core.run_files import load_script
 from ...core.scene2d_choices import choice_of
 from ...core.script_models import Scene
-from ..images.layers.analysis import load_bgr
-from ..images.layers.beam_place import load_placement
-from ..images.layers.generator import LayerGenerator, load_marks
-from ..images.layers.models import LAYERS_DIR, MARKED_KINDS, LayersIndex
-from ..images.visuals import load_script
-from ..montage.camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
 from . import ENGINE_VERSION, require
 from .camera import reframe
-from .model import METHOD_VERSION
+from .layer import load_bgr
 from .parallax import Parallax, measure, prepare
 from .playable import playable
 from .recipes import RenderRefused, SceneInputs, decor_canvas, renderer
@@ -46,7 +45,7 @@ from .writer import FrameWriter
 
 if TYPE_CHECKING:
     from ...core.config import Settings
-    from ..montage.scene_render import RenderInputs
+    from ...core.segments import RenderInputs
 
 __all__ = ["SceneSetup", "is_2d", "render_2d", "scene_setup", "two_d_scenes"]
 
@@ -115,7 +114,7 @@ def _light(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[float,
 def two_d_scenes(run_dir: Path, count: int, chosen_clips: set[int] | None = None) -> list[int]:
     """The scenes of a run that the 2D engine draws (those with accepted drawings and no clip)."""
     visuals = run_dir / rs.VISUALS_DIR
-    index = LayerGenerator.load_index(visuals)
+    index = drawings.load_index(visuals)
     layers_dir = visuals / "layers"
     return [i for i in range(count) if i not in (chosen_clips or set()) and playable(index, i, layers_dir) is not None]
 
@@ -125,13 +124,13 @@ def is_2d(run_dir: Path, number: int, has_clip: bool) -> bool:
     if has_clip:
         return False
     visuals = run_dir / rs.VISUALS_DIR
-    return playable(LayerGenerator.load_index(visuals), number, visuals / "layers") is not None
+    return playable(drawings.load_index(visuals), number, visuals / "layers") is not None
 
 
 def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderInputs) -> SceneSetup:
     """Read the drawings, the marks and the timing of a 2D scene, and compute the key of its segment."""
     visuals = run_dir / rs.VISUALS_DIR
-    index = LayerGenerator.load_index(visuals)
+    index = drawings.load_index(visuals)
     ids = playable(index, number, visuals / "layers")
     if ids is None:
         raise ValueError(f"La scène {number} n'a pas de calques utilisables : refaites-les (video-gen layers).")
@@ -192,7 +191,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
 
 def segment_key_2d(setup: SceneSetup, flash: str) -> str:
     """Hash of everything that changes a pixel of a 2D segment (the encoding is added by the caller)."""
-    from ..montage.scene_render import SEGMENT_CRF, SEGMENT_PRESET
+    from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET
 
     parts = [*setup.key_parts, flash, SEGMENT_CRF, SEGMENT_PRESET]
     return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]

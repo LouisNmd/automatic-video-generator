@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import get_args
 
+from ...core.drawings import LayersIndex
 from ...core.scene2d_choices import choice_of
 from ...core.staging import Recipe
-from ..images.layers.models import LayersIndex
 
 __all__ = ["playable"]
 

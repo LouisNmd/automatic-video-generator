@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 
 from video_pipeline.connectors.ffmpeg import probe_duration
-from video_pipeline.core.config import Settings
-from video_pipeline.engines.montage.camera import (
+from video_pipeline.core.camera import (
     MAX_ZOOM,
     CameraPlan,
     evaluate,
@@ -20,6 +19,7 @@ from video_pipeline.engines.montage.camera import (
     zoom_curve,
     zoom_expression,
 )
+from video_pipeline.core.config import Settings
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .render_video import render_video

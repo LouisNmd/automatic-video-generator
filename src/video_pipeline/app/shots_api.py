@@ -9,15 +9,15 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ..core import costs
+from ..core import costs, run_files
 from ..core import run_state as rs
 from ..core.config import Settings
+from ..core.run_files import load_script
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.script_models import Script
 from ..engines.images.image_texts import keep_french
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
 from ..engines.images.shot_review import SceneReview, ShotReview, exclusions, plan_fingerprint
-from ..engines.images.visuals import load_script
 from ..workflow import editing
 from ..workflow.planning import Plan, plan_redraw
 from .jobs import JobView
@@ -91,7 +91,7 @@ def register(
 ) -> None:
     def read(run_dir: Path) -> tuple[dict[str, Any], Script]:
         try:
-            raw = editing.read_script(run_dir)
+            raw = run_files.read_script(run_dir)
             return raw, load_script(raw)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e

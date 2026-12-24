@@ -120,7 +120,7 @@ def test_worker_ignores_env_and_yaml_in_app_mode(
     (data / ".env").write_text("ANTHROPIC_API_KEY=sk-from-env-file\n", encoding="utf-8")
     (data / "config").mkdir()
     (data / "config" / "settings.yaml").write_text("output_dir: elsewhere\n", encoding="utf-8")
-    monkeypatch.setattr("video_pipeline.main._suggest", lambda settings, args: {"key": settings.anthropic_api_key})
+    monkeypatch.setattr("video_pipeline.app.cli._suggest", lambda settings, args: {"key": settings.anthropic_api_key})
     assert run_worker(["suggest"], settings_json) == 0
     assert _lines(capsys)[-1]["data"] == {"key": ""}
 

@@ -12,9 +12,10 @@ from fastapi.testclient import TestClient
 from video_pipeline.app.server import AppContext
 from video_pipeline.connectors import wikimedia as commons
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.clip_index import ClipsIndex
 from video_pipeline.core.config import Settings
 from video_pipeline.core.scene2d_choices import choice_of
-from video_pipeline.engines.clips.generator import ClipGenerator, ClipsIndex
+from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.images.archive import actions, records
 from video_pipeline.engines.images.visuals import KeyframeGenerator
 from video_pipeline.engines.publishing.base import PostContent

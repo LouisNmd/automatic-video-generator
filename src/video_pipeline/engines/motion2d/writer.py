@@ -11,8 +11,8 @@ import subprocess
 from pathlib import Path
 from types import TracebackType
 
+from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET
 from ...core.tools import ffmpeg
-from ..montage.scene_render import SEGMENT_CRF, SEGMENT_PRESET
 from .layer import Canvas, Image
 
 __all__ = ["FrameWriter"]

@@ -24,11 +24,11 @@ from pathlib import Path
 from typing import Any
 
 from loguru import logger
-from pydantic import ValidationError
 
 from ....core import costs, events
 from ....core.config import Settings, resource_path
 from ....core.hashing import sha256_file, sha256_text
+from ....core.run_files import CREDITS, IMAGE_SUFFIXES, find_image, load_script, scene_image
 from ....core.scene2d_choices import load_choices, resolved_mode
 from ....core.script_models import Script
 from . import history
@@ -37,41 +37,10 @@ from .images import add_label
 from .models import COMPOSED, MANUAL, ImageEntry, VisualsIndex
 from .prompts import character_prompt, keyframe_prompt, scene_cast
 
-__all__ = ["CAST_DIR", "CREDITS", "INDEX", "KeyframeGenerator", "load_script", "scene_image"]
+__all__ = ["CAST_DIR", "INDEX", "KeyframeGenerator"]
 
 INDEX = "index.json"
-CREDITS = "credits.txt"
 CAST_DIR = "cast"
-_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
-
-
-def _find(output_dir: Path, stem: str) -> Path | None:
-    for suffix in _IMAGE_SUFFIXES:
-        candidate = output_dir / f"{stem}{suffix}"
-        if candidate.exists():
-            return candidate
-    return None
-
-
-def scene_image(output_dir: Path, index: int) -> Path | None:
-    """Return the key frame of scene ``index`` whatever its extension."""
-    return _find(output_dir, f"scene_{index:02d}")
-
-
-def load_script(script: dict[str, Any]) -> Script:
-    """Validate ``script.json`` for the cartoon visuals.
-
-    Raises:
-        ValueError: with a French message when the script predates the cartoon format or was mis-edited.
-    """
-    try:
-        return Script.model_validate(script)
-    except ValidationError as e:
-        fields = ", ".join(".".join(str(p) for p in err["loc"]) for err in e.errors()[:5])
-        raise ValueError(
-            f"script.json n'est pas au format dessin animé (champs en cause : {fields}). S'il date d'avant ce "
-            "format, faites-en écrire un nouveau : video-gen regenerate RUN script"
-        ) from e
 
 
 def _key(*parts: str) -> str:
@@ -142,7 +111,7 @@ class KeyframeGenerator:
             if i in skipped:
                 events.scene("visuals", i, "skipped")
                 continue
-            refs = [_find(output_dir, f"{CAST_DIR}/{c.id}") for c in scene_cast(script, scene)]
+            refs = [find_image(output_dir, f"{CAST_DIR}/{c.id}") for c in scene_cast(script, scene)]
             if any(ref is None for ref in refs):
                 missing = [c.id for c, ref in zip(scene_cast(script, scene), refs, strict=True) if ref is None]
                 errors.append(f"scène {i + 1} (image de référence manquante : {', '.join(missing)})")
@@ -215,7 +184,7 @@ class KeyframeGenerator:
             if i in skipped:
                 continue
             members = scene_cast(script, scene)
-            refs = [_find(output_dir, f"{CAST_DIR}/{c.id}") for c in members]
+            refs = [find_image(output_dir, f"{CAST_DIR}/{c.id}") for c in members]
             if any(c.id in cast for c in members) or any(ref is None for ref in refs):
                 scenes.append(i)
                 continue
@@ -241,7 +210,7 @@ class KeyframeGenerator:
         quiet: bool = False,
     ) -> bool:
         """True when the existing image is still valid: same key, or dropped by hand (unless forced)."""
-        existing = _find(output_dir, stem)
+        existing = find_image(output_dir, stem)
         if existing is None or forced:
             return False
         entry = entries.get(name)
@@ -314,7 +283,7 @@ class KeyframeGenerator:
             new = labelled
         if visuals_dir is not None:
             history.archive(visuals_dir, target.with_suffix(""), previous)
-        for suffix in _IMAGE_SUFFIXES:
+        for suffix in IMAGE_SUFFIXES:
             target.with_suffix(suffix).unlink(missing_ok=True)
         new.replace(target)
         return target

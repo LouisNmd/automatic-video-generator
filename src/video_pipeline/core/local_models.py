@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...core.config import app_support_dir
-from ...core.hashing import sha256_stream
+from .config import app_support_dir
+from .hashing import sha256_stream
 
 __all__ = ["DEPTH", "FIGURES", "METHOD_VERSION", "MODELS", "Model", "model_path", "models_available", "models_dir"]
 

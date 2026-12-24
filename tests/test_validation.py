@@ -12,14 +12,15 @@ from typing import Any
 
 import pytest
 
+from video_pipeline.app.cli import build_parser, run_command
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import RunLockedError, run_lock
 from video_pipeline.core.timeline import WordTiming
 from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, script_hash
+from video_pipeline.engines.hook import choice
 from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.engines.voice.voice_generator import VoiceGenerator
-from video_pipeline.main import build_parser, run_command
 from video_pipeline.workflow.pipeline import Pipeline
 from video_pipeline.workflow.validation import fingerprint, for_screen, screen_label, stage_states, validate_stage
 
@@ -388,13 +389,11 @@ def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> 
 
 
 def _hook_state(monkeypatch: pytest.MonkeyPatch, status: str, scenes: list[int], problems: list[str]) -> None:
-    from video_pipeline.workflow import hook_choice
-
-    monkeypatch.setattr(hook_choice, "read_choice", lambda run_dir: None)
+    monkeypatch.setattr(choice, "read_choice", lambda run_dir: None)
     monkeypatch.setattr(
-        hook_choice,
+        choice,
         "reverification",
-        lambda run_dir, choice: hook_choice.Reverification(status=status, scenes=scenes, problems=problems),  # type: ignore[arg-type]
+        lambda run_dir, chosen: choice.Reverification(status=status, scenes=scenes, problems=problems),  # type: ignore[arg-type]
     )
 
 

@@ -145,8 +145,8 @@ def test_the_hint_reaches_claude_and_the_proposal_is_not_saved(tmp_path: Path) -
 
 
 def test_a_hint_is_length_limited_on_the_command_line(tmp_path: Path) -> None:
+    from video_pipeline.app.cli import build_parser, run_command
     from video_pipeline.core.config import Settings as _Settings
-    from video_pipeline.main import build_parser, run_command
 
     run = _run(tmp_path, copy.deepcopy(EXAMPLE))
     args = build_parser().parse_args(

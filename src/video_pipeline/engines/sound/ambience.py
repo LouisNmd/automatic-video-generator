@@ -10,7 +10,6 @@ or replaced sound is found again), and nothing is deleted: old files go to ``_re
 from __future__ import annotations
 
 import contextlib
-import json
 import re
 import shutil
 from dataclasses import dataclass
@@ -18,22 +17,21 @@ from datetime import datetime
 from pathlib import Path
 
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from ...connectors import balances, elevenlabs
 from ...connectors.claude import LLMClient
 from ...connectors.ffmpeg import probe_duration
 from ...core import costs, events
 from ...core import run_state as rs
+from ...core.ambience_index import FOLDER, Entry, Index
 from ...core.config import Settings, missing_setting
-from ...core.files import write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
 from ...core.run_lock import run_lock
+from ...core.segments import Background
 from ...core.timeline import Timeline
-from ..montage.effects import Background
 from . import sfx_generator
 
-FOLDER = "ambiance"
 REPLACED, RETIRED = "_remplacés", "_retirés"
 MAX_TEXT_CHARS = 200
 #: Added by the code to every English description: the model must not add it, nor music, nor speech.
@@ -52,44 +50,6 @@ _SYSTEM = (
 
 class _Translation(BaseModel):
     english: str
-
-
-class Entry(BaseModel):
-    """The background sound of one scene."""
-
-    #: What the person typed last.
-    texte: str = ""
-    #: The text the current file was made from (empty without a file).
-    texte_genere: str = ""
-    anglais: str = ""
-    #: False when the translation failed and the typed text was sent as it was.
-    traduit: bool = True
-    modele: str = ""
-    secondes: float = 0.0
-    cle: str = ""
-    #: Relative to the run; never an absolute path.
-    fichier: str = ""
-    sha256: str = ""
-    date: str = ""
-    actif: bool = True
-    #: Subscription of the ElevenLabs account when the sound was made (``free``: not usable commercially).
-    compte: str = ""
-
-
-class Index(BaseModel):
-    scenes: dict[str, Entry] = Field(default_factory=dict)
-
-    @classmethod
-    def load(cls, run_dir: Path) -> Index:
-        """Tolerant: a missing or hand-broken file means « no background sound »."""
-        try:
-            return cls.model_validate(json.loads((run_dir / rs.AMBIENCE).read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            return cls()
-
-    def save(self, run_dir: Path) -> None:
-        (run_dir / FOLDER).mkdir(parents=True, exist_ok=True)
-        write_json_atomic(run_dir / rs.AMBIENCE, self.model_dump())
 
 
 @dataclass(frozen=True)

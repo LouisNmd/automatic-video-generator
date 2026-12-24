@@ -9,8 +9,9 @@ import pytest
 import requests
 
 from video_pipeline.core.config import Settings
+from video_pipeline.core.run_files import CREDITS, load_script
 from video_pipeline.core.script_models import Script
-from video_pipeline.engines.images.visuals import CREDITS, KeyframeGenerator, load_script
+from video_pipeline.engines.images.visuals import KeyframeGenerator
 from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.engines.images.visuals.models import MANUAL
 from video_pipeline.engines.images.visuals.prompts import character_prompt, keyframe_prompt, scene_cast

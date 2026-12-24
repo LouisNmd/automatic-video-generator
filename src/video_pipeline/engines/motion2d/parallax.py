@@ -22,8 +22,8 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from ..montage.camera import CameraPlan, _smooth
-from . import model as models
+from ...core import local_models as models
+from ...core.camera import CameraPlan, smooth
 from .layer import Image
 
 __all__ = ["STRENGTHS", "Block", "Measured", "Parallax", "measure", "prepare"]
@@ -245,7 +245,7 @@ class Parallax(NamedTuple):
 
     def placement(self, on: int, depth: Floats | float) -> tuple[Floats | float, Floats | float]:
         """Zoom and sideways shift, in frame ``on``, of what is at ``depth`` (a number or one per row)."""
-        progress = _smooth(on / max(1, self.frames - 1))
+        progress = smooth(on / max(1, self.frames - 1))
         if self.move in ("left", "right"):
             sign = 1 if self.move == "right" else -1
             return SIDE_ZOOM, (2 * progress - 1) * sign * self.amount / 2 * (depth - self.pivot)

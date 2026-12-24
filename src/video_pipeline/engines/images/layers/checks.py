@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ....core.drawings import LayerKind
 from ...motion2d.ambience import warm
 from ...motion2d.foliage import foliage_mask
 from ...motion2d.nature import water_mask
 from ...motion2d.sky import cloud_mask, sky_mask
 from .analysis import Image
-from .models import LayerKind
 
 __all__ = [
     "Inspection",

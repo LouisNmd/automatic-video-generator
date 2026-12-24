@@ -15,8 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
-from ...core.config import Settings
-from ..motion2d.model import models_available
+from .config import Settings
+from .local_models import models_available
 
 #: The framing never goes past this zoom: the 2x canvas then still holds more pixels than the output.
 MAX_ZOOM = 1.5
@@ -57,13 +57,13 @@ class CameraPlan:
 # ------------------------------------------------------------------ reference curve (plain Python)
 
 
-def _smooth(t: float) -> float:
+def smooth(t: float) -> float:
     t = min(1.0, max(0.0, t))
     return t * t * (3 - 2 * t)
 
 
 def _base(plan: CameraPlan, on: int) -> float:
-    progress = _smooth(on / plan.frames)
+    progress = smooth(on / plan.frames)
     if plan.move == "in":
         return 1 + plan.amplitude * progress
     if plan.move == "out":
@@ -92,7 +92,7 @@ def x_curve(plan: CameraPlan) -> list[float] | None:
     if not plan.is_pan:
         return None
     span = 1 - 1 / pan_start(plan)
-    progress = [_smooth(on / plan.frames) for on in range(plan.frames)]
+    progress = [smooth(on / plan.frames) for on in range(plan.frames)]
     return [span * p if plan.move == "right" else span * (1 - p) for p in progress]
 
 
@@ -142,7 +142,7 @@ def framing(plan: CameraPlan, on: int) -> tuple[float, float]:
     """Zoom of frame ``on`` and where the crop sits across the margin it leaves (0 = left, 1 = right)."""
     if not plan.is_pan:
         return zoom_at(plan, on), 0.5
-    progress = _smooth(on / plan.frames)
+    progress = smooth(on / plan.frames)
     return zoom_at(plan, on), progress if plan.move == "right" else 1 - progress
 
 

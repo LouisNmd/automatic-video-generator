@@ -16,11 +16,11 @@ from typing import Any
 import cv2
 import numpy as np
 
+from ...core.camera import plan_camera_2d
 from ...core.config import Settings
-from ..montage.camera import plan_camera_2d
+from ...core.local_models import models_available
 from .layer import Canvas
 from .lit import breathing
-from .model import models_available
 from .parallax import measure, prepare
 from .table import CANVAS
 from .writer import FrameWriter

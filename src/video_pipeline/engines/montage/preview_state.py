@@ -25,23 +25,25 @@ from pathlib import Path
 from typing import Any
 
 from ...connectors.ffmpeg import probe_duration
+from ...core import ambience_index
 from ...core import run_state as rs
 from ...core.assembly_options import AssemblyOptions
+from ...core.beam_place import beam_path
+from ...core.camera import plan_camera_2d, scene_depth, scene_move
+from ...core.clip_index import clip_file
 from ...core.config import Settings
+from ...core.drawings import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from ...core.files import write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
+from ...core.local_models import METHOD_VERSION
+from ...core.run_files import scene_image
 from ...core.scene2d_choices import CHOICES, choice_of
-from ..clips.generator import clip_file
-from ..images.layers.beam_place import beam_path
-from ..images.layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
-from ..images.visuals import scene_image
+from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET, SEGMENTS_DIR, RenderInputs, SegmentsIndex
 from ..motion2d import ENGINE_VERSION
-from ..motion2d.model import METHOD_VERSION
 from ..motion2d.playable import playable
 from ..sound import ambience
 from .assembler import Assembler
-from .camera import plan_camera_2d, scene_depth, scene_move
-from .scene_render import SEGMENT_CRF, SEGMENT_PRESET, SEGMENTS_DIR, RenderInputs, SegmentsIndex, _chain, load_inputs
+from .inputs import load_inputs, video_chain
 
 __all__ = ["PREVIEWS", "PreviewState"]
 
@@ -98,7 +100,7 @@ class PreviewState:
             return LayersIndex()
 
     @cached_property
-    def _sounds(self) -> dict[int, tuple[Path, ambience.Entry]]:
+    def _sounds(self) -> dict[int, tuple[Path, ambience_index.Entry]]:
         return ambience.used(self.run_dir)
 
     @cached_property
@@ -114,7 +116,7 @@ class PreviewState:
         inputs = self._inputs
         clip = inputs.clips[index]
         source = clip if clip is not None else inputs.visuals[index]
-        chain, _ = _chain(Assembler(self.settings), inputs, index, _clip_duration)
+        chain, _ = video_chain(Assembler(self.settings), inputs, index, _clip_duration)
         scenes = self._script.get("scenes") or []
         scene = scenes[index] if index < len(scenes) else {}
         shown = (scene.get("shot") or {}).get("characters") or []

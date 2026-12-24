@@ -6,10 +6,10 @@ import os
 from pathlib import Path
 
 from ....connectors import wikimedia as commons
+from ....core import clip_index
 from ....core import run_state as rs
 from ....core.config import Settings
 from ....core.scene2d_choices import SceneChoice, load_choices, save_choices
-from ...clips.generator import ClipGenerator
 from ..visuals import KeyframeGenerator, history
 from ..visuals.models import MANUAL, ImageEntry
 from . import records
@@ -57,9 +57,9 @@ def use(run_dir: Path, settings: Settings, scene: int, title: str) -> records.Re
     choices.scenes[str(scene)] = choice
     save_choices(visuals, choices)
     clips = run_dir / rs.CLIPS_DIR
-    selected = ClipGenerator.selection(clips)
+    selected = clip_index.selection(clips)
     if selected is not None and scene in selected:
-        ClipGenerator.set_selection(clips, [i for i in selected if i != scene], max(selected) + 1)
+        clip_index.set_selection(clips, [i for i in selected if i != scene], max(selected) + 1)
     records.sync_credits(run_dir)
     return record
 

@@ -11,18 +11,6 @@ from numpy.typing import NDArray
 Image = NDArray[np.uint8]
 
 
-def load_bgr(path: Path) -> Image:
-    """Read an image file as BGR 8 bits (any extension, any path).
-
-    Raises:
-        ValueError: if the file is not an image.
-    """
-    data = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
-    if data is None:
-        raise ValueError(f"{path.name} n'est pas une image lisible")
-    return np.asarray(data, dtype=np.uint8)
-
-
 def save_png(path: Path, img: Image) -> None:
     """Write ``img`` (BGR or BGRA) as PNG, whatever the characters of the path."""
     ok, encoded = cv2.imencode(".png", img, [cv2.IMWRITE_PNG_COMPRESSION, 3])

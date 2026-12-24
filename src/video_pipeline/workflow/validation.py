@@ -22,17 +22,19 @@ from pydantic import BaseModel
 
 from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
+from ..core.camera import scene_depth, scene_move
+from ..core.clip_index import ClipsIndex, clip_file
 from ..core.config import AssemblerConfig, Settings
+from ..core.drawings import LAYERS_DIR
 from ..core.files import read_json
 from ..core.hashing import sha256_file, sha256_json
+from ..core.local_models import METHOD_VERSION
+from ..core.run_files import scene_image
 from ..core.run_state import STAGES, RunState, Validation
 from ..core.scene2d_choices import load_choices, resolved_mode
-from ..engines.clips.generator import ClipGenerator, ClipsIndex, clip_file
+from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import FactCheckReport, changed_scenes, script_hash
-from ..engines.images.layers.models import LAYERS_DIR
-from ..engines.images.visuals import CAST_DIR, KeyframeGenerator, scene_image
-from ..engines.montage.camera import scene_depth, scene_move
-from ..engines.motion2d.model import METHOD_VERSION
+from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.motion2d.playable import playable
 from ..engines.sound.ambience import used
 from ..engines.sound.music import USER_PREFIX, resolve_music
@@ -253,7 +255,7 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     if stage == "hook":
         if _hook_skipped(run_dir, settings):
             return _digest("sans accroche")
-        from .hook_choice import read_choice
+        from ..engines.hook.choice import read_choice
 
         choice = read_choice(run_dir)
         if choice is None:
@@ -764,7 +766,7 @@ def force_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck:
     if "factcheck" in targets and blocking and report is not None and report.false_claims:
         contested.append(f"« {LABELS['factcheck']} » : des affirmations sont jugées fausses.")
     if "hook" in targets:
-        from .hook_choice import read_choice, reverification
+        from ..engines.hook.choice import read_choice, reverification
 
         found = reverification(run_dir, read_choice(run_dir))
         if found.status in ("pending", "contested"):
@@ -806,7 +808,7 @@ def _settle_hook(run_dir: Path, settings: Settings, accept: bool) -> None:
     Raises:
         ValueError: with a French message.
     """
-    from .hook_choice import read_choice, reverification
+    from ..engines.hook.choice import read_choice, reverification
 
     choice = read_choice(run_dir)
     found = reverification(run_dir, choice)

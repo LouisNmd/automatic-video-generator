@@ -12,7 +12,7 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.workflow.planning import plan_run
-from video_pipeline.workflow.scene_validation import validate_part
+from video_pipeline.workflow.scene_actions import validate_part
 from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401

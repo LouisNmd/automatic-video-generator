@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from ..core import run_state as rs
 from ..core.config import Settings, round_duration
 from ..core.hashing import sha256_file
+from ..core.run_files import CREDITS, load_script, scene_image
 from ..core.run_lock import is_locked
 from ..core.script_models import Script
 from ..core.timeline import Timeline
@@ -28,7 +29,7 @@ from ..engines.factcheck.fact_checker import VERDICT_LABELS
 from ..engines.images.archive import records
 from ..engines.images.archive.records import Record as ArchiveRecord
 from ..engines.images.image_texts import PROPOSALS, TRANSLATIONS
-from ..engines.images.visuals import CAST_DIR, CREDITS, history, load_script, scene_image
+from ..engines.images.visuals import CAST_DIR, history
 from ..engines.images.visuals import INDEX as VISUALS_INDEX
 from ..engines.images.visuals.models import MANUAL
 from ..engines.images.visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
@@ -43,13 +44,14 @@ from ..engines.voice.silent_edits import silent_equivalent
 from ..engines.voice.silent_voice import voice_impact
 from ..workflow.editing import ScriptCheck, check_script
 from ..workflow.quality import SOURCES_URL, QualityWarning, collect
-from ..workflow.scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
+from ..workflow.scene_actions import next_scene_to_validate
+from ..workflow.scene_validation import ScenePartState, costs_by_scene, scene_states
 from ..workflow.validation import StageState, for_screen, screen_label, stage_states
 from .costs_report import run_total
 from .layers_review import ReviewItem, layers_review
 from .runs import PublicationSummary, StepSummary
 
-_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 _CLIP_SUFFIXES = (".mp4", ".mov", ".webm")
 
 
@@ -599,7 +601,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         if not isinstance(member, dict) or not member.get("id"):
             continue
         entry = (index.get("cast") or {}).get(member["id"]) or {}
-        image = _find(visuals_dir / CAST_DIR, str(member["id"]), _IMAGE_SUFFIXES)
+        image = _find(visuals_dir / CAST_DIR, str(member["id"]), IMAGE_SUFFIXES)
         detail.cast.append(
             CastView(
                 id=str(member["id"]),

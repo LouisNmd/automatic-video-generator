@@ -11,10 +11,10 @@ from tests.conftest import requires_ffmpeg
 from tests.test_motion2d_render import _decode, _frame_count, drawn, run  # noqa: F401
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.camera import framing, plan_camera_2d, scene_move
 from video_pipeline.core.config import Settings
-from video_pipeline.engines.montage.camera import framing, plan_camera_2d, scene_move
+from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.preview_state import PreviewState
-from video_pipeline.engines.montage.scene_render import load_inputs
 from video_pipeline.engines.motion2d.camera import reframe
 from video_pipeline.engines.motion2d.render import scene_setup, segment_key_2d
 from video_pipeline.workflow.validation import edit_fingerprint

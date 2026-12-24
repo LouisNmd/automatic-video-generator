@@ -344,7 +344,7 @@ def test_the_library_without_a_key_has_no_error(app: App) -> None:  # noqa: F811
 
 
 def test_the_cli_asks_for_confirmation(eleven: Settings, capsys: pytest.CaptureFixture[str]) -> None:
-    from video_pipeline.main import build_parser, run_command
+    from video_pipeline.app.cli import build_parser, run_command
 
     args = build_parser().parse_args(["music", "--generate", "soft strings"])
     with pytest.raises(ValueError, match="--yes"):

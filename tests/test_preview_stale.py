@@ -14,10 +14,12 @@ import pytest
 
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.engines.images.layers.models import LayerEntry, LayersIndex, SceneLayers
+from video_pipeline.core.drawings import LayerEntry, LayersIndex, SceneLayers
+from video_pipeline.core.segments import SegmentEntry, SegmentsIndex
 from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.engines.montage.inputs import load_inputs, video_chain
 from video_pipeline.engines.montage.preview_state import PREVIEWS, PreviewState
-from video_pipeline.engines.montage.scene_render import SegmentEntry, SegmentsIndex, _chain, load_inputs, segment_key
+from video_pipeline.engines.montage.scene_render import segment_key
 
 
 def _file(path: Path, age: int, content: str = "x") -> Path:
@@ -172,7 +174,7 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
 
     def keys(run: Path, settings: Settings) -> tuple[str, str]:
         inputs = load_inputs(settings, run)
-        chain, _ = _chain(Assembler(settings), inputs, 1)
+        chain, _ = video_chain(Assembler(settings), inputs, 1)
         source = inputs.visuals[1]
         assert source is not None
         flash = Assembler(settings)._flash(inputs.effects.scenes[1])

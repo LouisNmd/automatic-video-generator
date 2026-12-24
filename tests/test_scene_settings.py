@@ -13,14 +13,16 @@ from fastapi.testclient import TestClient
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.camera import plan_camera, zoom_curve, zoom_expression
+from video_pipeline.core.clip_index import ClipEntry, ClipsIndex
 from video_pipeline.core.clip_models import get_model
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
-from video_pipeline.engines.clips.generator import ClipEntry, ClipGenerator, ClipsIndex
+from video_pipeline.core.segments import SceneEffects
+from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.images.visuals.prompts import motion_prompt
 from video_pipeline.engines.montage.assembler import Assembler
-from video_pipeline.engines.montage.camera import plan_camera, zoom_curve, zoom_expression
-from video_pipeline.engines.montage.effects import SceneEffects, build_effects
+from video_pipeline.engines.montage.effects import build_effects
 from video_pipeline.workflow.validation import _edit_choices
 
 from .conftest import make_clip, make_color_image, requires_ffmpeg

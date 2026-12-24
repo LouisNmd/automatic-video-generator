@@ -15,13 +15,13 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from ...core.config import Settings
+from ...core.drawings import LayersIndex
 from ...core.files import read_model, write_json_atomic
 from ...core.hashing import sha256_file, sha256_text
 from ...core.run_state import VISUALS_DIR
 from ...core.scene2d_choices import choice_of, resolved_mode
 from ...core.script_models import Scene, Script
 from ...core.staging import RECIPE_LABELS, Recipe
-from .layers.models import LayersIndex
 from .layers.specs import LayerError, planned_recipes, scene_specs
 from .visuals.prompts import keyframe_prompt
 

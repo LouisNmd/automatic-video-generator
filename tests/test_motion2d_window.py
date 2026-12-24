@@ -12,7 +12,7 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline.engines.images.layers.models import LayersIndex, SceneLayers
+from video_pipeline.core.drawings import LayersIndex, SceneLayers
 from video_pipeline.engines.motion2d import scene2d_effects
 from video_pipeline.engines.motion2d.recipes import Decor
 from video_pipeline.engines.motion2d.skyfind import find_sky

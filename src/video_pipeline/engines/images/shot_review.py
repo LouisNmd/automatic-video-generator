@@ -22,13 +22,14 @@ from ...core.files import read_model, write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
 from ...core.prompt_files import load_system_prompt
 from ...core.rhythm import PEAK_BEATS
+from ...core.run_files import scene_image
 from ...core.scene2d_choices import load_choices
 from ...core.script_models import Script, Shot, Staging
 from ...core.script_rules import motion_problems, staging_problems
 from ...core.staging import RECIPE_LABELS, candidates
 from .archive import records
 from .image_texts import dropped, recipe_of
-from .visuals import KeyframeGenerator, scene_image
+from .visuals import KeyframeGenerator
 
 __all__ = ["REVIEW_FILE", "SceneReview", "ShotReview", "ShotReviewer", "exclusions", "plan_fingerprint"]
 

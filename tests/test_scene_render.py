@@ -16,17 +16,12 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import run_lock
+from video_pipeline.core.segments import SEGMENTS_DIR, SegmentsIndex, frame_counts
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.core.tools import ffprobe
 from video_pipeline.engines.montage.captions import build_ass
-from video_pipeline.engines.montage.scene_render import (
-    SEGMENTS_DIR,
-    SegmentsIndex,
-    frame_counts,
-    load_inputs,
-    render_preview,
-    render_scene,
-)
+from video_pipeline.engines.montage.inputs import load_inputs
+from video_pipeline.engines.montage.scene_render import render_preview, render_scene
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
@@ -309,7 +304,7 @@ def test_the_preview_is_reported_on_the_run_page_once_it_exists(
 
 
 def test_the_preview_command_is_parsed() -> None:
-    from video_pipeline.main import RUN_COMMANDS, build_parser
+    from video_pipeline.app.cli import RUN_COMMANDS, build_parser
 
     args = build_parser().parse_args(["preview", "output/run", "3"])
     assert args.command == "preview" and args.scene == 3 and "preview" in RUN_COMMANDS

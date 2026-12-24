@@ -9,10 +9,13 @@ Lengths are relative to the height of the drawing.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from .files import write_text_atomic
 
 #: A mark below this confidence is not trusted: the app asks the user for a click (#181).
 CONFIDENCE_THRESHOLD = 0.40
@@ -145,3 +148,22 @@ def layer_name(layer_id: str, kind: str, scenes: list[int], cast: dict[str, str]
         return _NAMES[prefix].format(n=numbers)
     label = _KINDS.get(kind, "Dessin")
     return f"{label}, scène {numbers}" if numbers else label
+
+
+def load_marks(layers_dir: Path, entry: LayerEntry) -> Marks | None:
+    """The marks written next to a drawing, or None when there are none (yet)."""
+    path = marks_path(layers_dir, entry)
+    if not path.exists():
+        return None
+    return Marks.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def load_index(visuals_dir: Path) -> LayersIndex:
+    path = visuals_dir / LAYERS_DIR / INDEX
+    if not path.exists():
+        return LayersIndex()
+    return LayersIndex.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+
+def save_index(visuals_dir: Path, index: LayersIndex) -> None:
+    write_text_atomic(visuals_dir / LAYERS_DIR / INDEX, index.model_dump_json(indent=2), make_parents=True)

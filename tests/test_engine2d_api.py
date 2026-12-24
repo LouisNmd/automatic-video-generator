@@ -17,11 +17,12 @@ from fastapi.testclient import TestClient
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
+from video_pipeline.core.drawings import load_marks
 from video_pipeline.core.scene2d_choices import load_choices
 from video_pipeline.core.staging import RECIPE_LABELS
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.images.layers import analysis
-from video_pipeline.engines.images.layers.generator import LayerGenerator, load_marks
+from video_pipeline.engines.images.layers.generator import LayerGenerator
 from video_pipeline.engines.motion2d.render import is_2d
 from video_pipeline.engines.motion2d.scene2d_effects import drawing_signature
 
@@ -530,7 +531,7 @@ def test_a_flagged_drawing_is_not_asked_again_by_the_button_and_is_named(
 def test_a_validated_image_is_announced_as_to_revalidate(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
-    from video_pipeline.workflow.scene_validation import validate_part
+    from video_pipeline.workflow.scene_actions import validate_part
 
     http, _ctx, workdir = app
     run = _drawn_run(workdir)

@@ -14,20 +14,15 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from ...core.files import write_json_atomic
-from ..images.layers.analysis import load_bgr
-from ..images.layers.models import LAYERS_DIR
-from ..images.visuals import scene_image
-from ..publishing import cover
+from ...core import cover_data
+from ...core.local_models import models_available
 from .layer import Image
-from .model import models_available
 from .parallax import measure
-from .recipes import decor_canvas
 
 Mask = NDArray[np.uint8]
 Floats = NDArray[np.float32]
 
-WIDTH, HEIGHT = cover.WIDTH, cover.HEIGHT
+WIDTH, HEIGHT = cover_data.WIDTH, cover_data.HEIGHT
 #: White outline, in pixels of the final picture whatever the enlargement.
 OUTLINE = 13
 #: A silhouette over this part of the picture has no visible contour left. Not a test of « is this a character »: a
@@ -124,7 +119,7 @@ def glow(fill: Image) -> Image:
 
 def veil(picture: Image) -> Image:
     """Style C: the bottom gets darker over 300 px, from above the tallest title block, character included."""
-    start = cover.BOTTOM_Y - cover.BLOCK - 260
+    start = cover_data.BOTTOM_Y - cover_data.BLOCK - 260
     ramp = np.clip((np.arange(HEIGHT, dtype=np.float32) - start) / 300, 0, 1) * 0.6
     return cast("Image", (picture * (1 - ramp)[:, None, None]).astype(np.uint8))
 
@@ -149,8 +144,8 @@ def quiet_zone(mask: Mask) -> str:
     fuller than its top. An estimate, not a face detection.
     """
     heads = head_zone(mask)
-    top = float(heads[cover.TOP_Y : cover.TOP_Y + cover.BLOCK].mean())
-    bottom = float(heads[cover.BOTTOM_Y - cover.BLOCK : cover.BOTTOM_Y].mean())
+    top = float(heads[cover_data.TOP_Y : cover_data.TOP_Y + cover_data.BLOCK].mean())
+    bottom = float(heads[cover_data.BOTTOM_Y - cover_data.BLOCK : cover_data.BOTTOM_Y].mean())
     return "bottom" if top > HIDDEN and top > bottom else "top"
 
 
@@ -173,12 +168,12 @@ def silhouette(picture: Image, characters: int, cache: Path) -> tuple[Any, str]:
 
 
 def make_background(
-    picture: Image, characters: int, choices: cover.Choices, cache: Path
-) -> tuple[Image, cover.Background]:
+    picture: Image, characters: int, choices: cover_data.Choices, cache: Path
+) -> tuple[Image, cover_data.Background]:
     """``picture`` is the drawing at 1080x1920."""
     measured, note = silhouette(picture, characters, cache)
     if measured is None:
-        return picture, cover.Background(note=note)
+        return picture, cover_data.Background(note=note)
     mask = measured.mask
     box = cast("tuple[int, int, int, int]", tuple(cv2.boundingRect(mask)))
     # B for one character, however wide: the face stays readable.
@@ -194,28 +189,5 @@ def make_background(
         zone = "top"
         if style == "C":
             image, zone = veil(image), "bottom"
-    info = cover.Background.model_validate({"style": style, "zone": zone, "figure": True, "note": note})
+    info = cover_data.Background.model_validate({"style": style, "zone": zone, "figure": True, "note": note})
     return image, info
-
-
-def create(run_dir: Path, script: dict[str, Any], choices: cover.Choices) -> Path:
-    """Make the background if its inputs changed, then lay the title: ``cover.png``. The caller holds the run lock."""
-    scene = cover.scene_of(run_dir, script, choices)
-    key = cover.background_key(run_dir, script, choices)
-    if cover.read_background(run_dir, key) is None:
-        drawing = scene_image(run_dir / "visuals", scene)
-        assert drawing is not None  # checked by scene_of
-        picture = decor_canvas(load_bgr(drawing), 1.0)
-        image, info = make_background(
-            picture, cover.characters_in(script, scene), choices, run_dir / "visuals" / LAYERS_DIR / "depth"
-        )
-        target, side = cover.background_files(run_dir, key)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        for old in target.parent.glob("base-*"):
-            old.unlink()
-        partial = target.with_name("base-new.png")
-        if not cv2.imwrite(str(partial), image):
-            raise ValueError("Le fond de la miniature n'a pas pu être écrit (disque plein ?).")
-        partial.replace(target)
-        write_json_atomic(side, info.model_dump(mode="json"))
-    return cover.compose(run_dir, script, choices)

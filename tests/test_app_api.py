@@ -16,9 +16,9 @@ from keyring.errors import PasswordDeleteError
 from video_pipeline.app import jobs, keys, store, updates
 from video_pipeline.app.server import TOKEN_HEADER, AppContext, create_app
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.run_files import load_script
 from video_pipeline.engines.images import image_texts
 from video_pipeline.engines.images.image_texts import Proposal, ProposedText
-from video_pipeline.engines.images.visuals import load_script
 from video_pipeline.engines.images.visuals.prompts import common_prompt, keyframe_prompt
 
 

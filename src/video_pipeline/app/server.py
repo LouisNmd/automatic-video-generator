@@ -48,11 +48,13 @@ from .. import __version__
 from ..connectors import elevenlabs
 from ..connectors.ffmpeg import probe_duration
 from ..core import costs as costing
-from ..core import task_log
+from ..core import cover_data, run_files, task_log
 from ..core.assembly_options import AssemblyOptions
 from ..core.config import Settings, check_duration, resource_path
 from ..core.files import expand
+from ..core.local_models import models_available
 from ..core.redact import redact
+from ..core.run_files import load_script
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_angle, check_brief
 from ..core.run_state import settings_of_run as rs_settings
@@ -61,11 +63,9 @@ from ..core.timeline import Timeline
 from ..engines.images import image_texts
 from ..engines.images.image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
 from ..engines.images.visuals import history as image_history
-from ..engines.images.visuals import load_script
 from ..engines.images.visuals.prompts import common_prompt
 from ..engines.montage.effects import limit_flashes, scene_starts
 from ..engines.montage.transitions import limit_transitions, suggestions
-from ..engines.motion2d.model import models_available
 from ..engines.publishing import cover
 from ..engines.publishing.cover import COVER
 from ..engines.publishing.kit import allowed_to_open
@@ -89,7 +89,8 @@ from ..engines.themes.theme_suggester import SuggestedThemes, load_themes
 from ..engines.voice import silent_voice
 from ..workflow import editing
 from ..workflow.planning import Plan, plan_new_video, plan_redraw, plan_run, plan_stage
-from ..workflow.scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
+from ..workflow.scene_actions import reopen_part, validate_part, validate_scene
+from ..workflow.scene_validation import PARTS, ScenePartState, scene_states
 from ..workflow.validation import (
     LABELS,
     MANUAL_START,
@@ -864,7 +865,7 @@ def _start_with_no_scene_chosen(run_dir: Path) -> None:
 
     clips = run_dir / CLIPS_DIR
     if ClipGenerator.selection(clips) is None:
-        count = len(editing.read_script(run_dir).get("scenes") or [])
+        count = len(run_files.read_script(run_dir).get("scenes") or [])
         ClipGenerator.set_selection(clips, [], count)
 
 
@@ -1157,7 +1158,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if not settings.review.enabled:
             raise HTTPException(422, "La relecture est désactivée dans les réglages (Relecture du script).")
         try:
-            editing.read_script(run_dir)
+            run_files.read_script(run_dir)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         plan = Plan(action="review")
@@ -1177,7 +1178,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, f"La consigne fait plus de {MAX_INSTRUCTIONS} caractères : raccourcissez-la.")
         record = ReviewRecord.load(run_dir / REVIEW)
         try:
-            current = record is not None and record.texts_hash == texts_hash(editing.read_script(run_dir))
+            current = record is not None and record.texts_hash == texts_hash(run_files.read_script(run_dir))
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         points = body.include_points and current and record is not None and record.has_findings
@@ -1202,7 +1203,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if proposal is None or not group:
             raise HTTPException(422, "Aucune proposition pour cette scène.")
         try:
-            before = editing.read_script(run_dir)
+            before = run_files.read_script(run_dir)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if proposal.outdated(before, group):
@@ -1248,7 +1249,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         _busy(run, run_dir)
         settings = _settings()
         try:
-            editing.read_script(run_dir)
+            run_files.read_script(run_dir)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         plan = Plan(action="proofread")
@@ -1262,7 +1263,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _run(run)
         _busy(run, run_dir)
         settings = _settings()
-        if not 0 <= index < len(editing.read_script(run_dir).get("scenes") or []):
+        if not 0 <= index < len(run_files.read_script(run_dir).get("scenes") or []):
             raise HTTPException(422, f"Scène {index + 1} inconnue")
         plan = Plan(action="motion")
         plan.add("motion", f"Mouvement de la scène {index + 1} (Claude)", costing.estimate_motion(settings, 1), count=1)
@@ -1526,7 +1527,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         """What a change not saved yet would have drawn again (the « Ambiance » stage, #407). Free."""
         run_dir = _run(run)
         try:
-            raw = editing.apply_patch(editing.read_script(run_dir), patch)
+            raw = editing.apply_patch(run_files.read_script(run_dir), patch)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return plan_redraw(run_dir, rs_settings(run_dir, _settings()), raw)
@@ -1535,7 +1536,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def check_script(run: str, patch: editing.ScriptPatch) -> editing.ScriptCheck:
         run_dir = _run(run)
         try:
-            before = editing.read_script(run_dir)
+            before = run_files.read_script(run_dir)
             raw = editing.apply_patch(before, patch)
         except ValueError as e:
             return editing.ScriptCheck(valid=False, error=str(e))
@@ -1548,7 +1549,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def _drawing(run_dir: Path, index: int) -> tuple[Settings, Script, image_texts.Drawing]:
         settings = rs_settings(run_dir, _settings())
         try:
-            script = load_script(editing.read_script(run_dir))
+            script = load_script(run_files.read_script(run_dir))
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if not 0 <= index < len(script.scenes):
@@ -1628,7 +1629,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             else:
                 change[proposed.id] = proposed.after
         try:
-            before = editing.read_script(run_dir)
+            before = run_files.read_script(run_dir)
             raw = editing.apply_patch(before, editing.ScriptPatch(scenes=[editing.ScenePatch(**change)]))
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
@@ -1646,7 +1647,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _editable(run)
         settings = rs_settings(run_dir, _settings())
         try:
-            before = editing.read_script(run_dir)
+            before = run_files.read_script(run_dir)
             raw = editing.apply_patch(before, patch)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
@@ -1670,7 +1671,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, "Pas de vérification des faits à corriger pour cette vidéo.") from e
         if not any(c.scene == index and c.verdict != "confirmed" for c in report.checks):
             raise HTTPException(422, f"La scène {index + 1} n'a aucune affirmation fausse, douteuse ou non vérifiée.")
-        raw_before = editing.read_script(run_dir)
+        raw_before = run_files.read_script(run_dir)
         before = (raw_before.get("scenes") or [{}] * (index + 1))[index] if index >= 0 else {}
         try:
             raw = editing.apply_patch(
@@ -1712,7 +1713,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 allowed, reason = scene_structure.scene_edit_allowed(run_dir)
                 if not allowed:
                     raise HTTPException(409, reason)
-                before = editing.read_script(run_dir)
+                before = run_files.read_script(run_dir)
                 raw, mapping, warnings = change(before)
                 editing.keep_original(run_dir)
                 editing.save_script(run_dir, raw)
@@ -1747,7 +1748,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         _busy(run, run_dir)
         settings = _settings()
         try:
-            scenes = editing.read_script(run_dir).get("scenes") or []
+            scenes = run_files.read_script(run_dir).get("scenes") or []
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if not 0 <= index < len(scenes):
@@ -1819,7 +1820,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         """Same for one image (a scene or a character): the other images keep their versions."""
         run_dir = _run(run)
         try:
-            stem = editing.image_stem(run_dir, editing.read_script(run_dir), kind, name)
+            stem = editing.image_stem(run_dir, run_files.read_script(run_dir), kind, name)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return _clear_history(run, [image_history.place_of(run_dir / VISUALS_DIR, stem)], confirmed)
@@ -1828,7 +1829,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     async def drop_image(run: str, kind: str, name: str, request: Request) -> Plan:
         run_dir = _editable(run)
         try:
-            stem = editing.image_stem(run_dir, editing.read_script(run_dir), kind, name)
+            stem = editing.image_stem(run_dir, run_files.read_script(run_dir), kind, name)
             editing.drop_image(stem, await request.body(), run_dir / VISUALS_DIR)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
@@ -1845,7 +1846,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         from ..engines.images.visuals import KeyframeGenerator
 
         run_dir = _editable(run)
-        raw = editing.read_script(run_dir)
+        raw = run_files.read_script(run_dir)
         try:
             stem = editing.image_stem(run_dir, raw, kind, name)
             visuals = run_dir / VISUALS_DIR
@@ -1873,7 +1874,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
         run_dir = _editable(run)
         try:
-            count = len(editing.read_script(run_dir).get("scenes") or [])
+            count = len(run_files.read_script(run_dir).get("scenes") or [])
             ClipGenerator.set_selection(run_dir / CLIPS_DIR, body.scenes, count)
             return plan_run(run_dir, _settings(), "animate")
         except ValueError as e:
@@ -1887,7 +1888,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         """
         run_dir = _editable(run)
         try:
-            count = len(editing.read_script(run_dir).get("scenes") or [])
+            count = len(run_files.read_script(run_dir).get("scenes") or [])
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if not 0 <= index < count:
@@ -1908,7 +1909,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _editable(run)
         settings = _settings()
         try:
-            count = len(editing.read_script(run_dir).get("scenes") or [])
+            count = len(run_files.read_script(run_dir).get("scenes") or [])
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if not 0 <= index < count:
@@ -1992,7 +1993,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     def _animated_scenes(run_dir: Path) -> set[int]:
         """Scenes the video shows as a clip (selected for animation and with a clip on disk): no Ken Burns."""
-        from ..engines.clips.generator import ClipGenerator, clip_file
+        from ..core.clip_index import clip_file
+        from ..engines.clips.generator import ClipGenerator
 
         if not _settings().clips.enabled:
             return set()
@@ -2005,7 +2007,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             return set()
         return {
             i
-            for i in range(len(editing.read_script(run_dir).get("scenes") or []))
+            for i in range(len(run_files.read_script(run_dir).get("scenes") or []))
             if (index.selected is None or i in index.selected) and clip_file(clips_dir, i) is not None
         }
 
@@ -2028,7 +2030,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def _assembly_view(run_dir: Path) -> AssemblyView:
         options = AssemblyOptions.load(run_dir)
         try:
-            scenes = editing.read_script(run_dir).get("scenes") or []
+            scenes = run_files.read_script(run_dir).get("scenes") or []
         except ValueError:
             scenes = []
         turn = next((i for i, s in enumerate(scenes) if isinstance(s, dict) and s.get("beat") == "turn"), None)
@@ -2058,7 +2060,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         applies them, and the stage Montage becomes « to redo »."""
         run_dir = _editable(run)
         try:
-            count = len(editing.read_script(run_dir).get("scenes") or [])
+            count = len(run_files.read_script(run_dir).get("scenes") or [])
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         unknown = sorted({n for n in body.flash_scenes if not 0 <= n < count})
@@ -2201,7 +2203,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         """
         run_dir = _editable(run)
         try:
-            stem = editing.image_stem(run_dir, editing.read_script(run_dir), "cast", name)
+            stem = editing.image_stem(run_dir, run_files.read_script(run_dir), "cast", name)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         _busy(run, run_dir)
@@ -2218,7 +2220,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def _redraw_plan(run_dir: Path, name: str) -> Plan:
         from ..core.costs import estimate_images
 
-        raw = editing.read_script(run_dir)
+        raw = run_files.read_script(run_dir)
         shots = [
             i + 1
             for i, scene in enumerate(raw.get("scenes") or [])
@@ -2510,12 +2512,12 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         run_dir = _editable(run)
         job = None
         try:
-            script = editing.read_script(run_dir)
+            script = run_files.read_script(run_dir)
             with run_lock(run_dir, "cover"):
-                choices = cover.Choices(**body.model_dump(), made=cover.read_choices(run_dir).made)
+                choices = cover_data.Choices(**body.model_dump(), made=cover.read_choices(run_dir).made)
                 cover.scene_of(run_dir, script, choices)
                 cover.save_choices(run_dir, choices)
-                ready = cover.read_background(run_dir, cover.background_key(run_dir, script, choices)) is not None
+                ready = cover_data.read_background(run_dir, cover.background_key(run_dir, script, choices)) is not None
                 if ready:
                     cover.compose(run_dir, script, choices)
         except ValueError as e:

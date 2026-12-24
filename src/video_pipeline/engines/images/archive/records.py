@@ -17,7 +17,7 @@ from ....connectors.wikimedia import ArchivePicture
 from ....core import run_state as rs
 from ....core.files import write_json_atomic
 from ....core.hashing import sha256_file
-from ..visuals import CREDITS, scene_image
+from ....core.run_files import CREDITS, scene_image
 
 RECORDS = "archive.json"
 CREDIT_PREFIX = "Image d'archive : "

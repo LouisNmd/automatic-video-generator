@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 
+from video_pipeline.app.cli import build_parser, run_command
 from video_pipeline.core.config import Settings
 from video_pipeline.core.scene2d_choices import SceneChoice
 from video_pipeline.core.script_models import Character, Scene, Script, Shot, Staging
 from video_pipeline.engines.images import image_texts
 from video_pipeline.engines.images.image_rewriter import ImageRewriter, _Answer, _Rewritten, _Text, _Texts
-from video_pipeline.main import build_parser, run_command
 from video_pipeline.workflow.editing import ScenePatch, ScriptPatch, apply_patch
 
 FRAME, WRITTEN, DECOR, OBJECT = "FRAMEMARK a desk", "WRITTENMARK a boat", "DECORMARK a room", "OBJECTMARK a key"

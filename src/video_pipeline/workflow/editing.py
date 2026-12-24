@@ -18,9 +18,10 @@ from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.emphasis import emphasis_problem
 from ..core.files import write_json_atomic
+from ..core.run_files import load_script
 from ..core.script_models import EMOTIONS, Camera, Staging, estimated_duration, first_sentence
 from ..core.script_rules import duration_offset, validate_script
-from ..engines.images.visuals import CAST_DIR, history, load_script
+from ..engines.images.visuals import CAST_DIR, history
 from ..engines.images.visuals.models import ImageEntry
 from ..engines.publishing.base import normalize_hashtags
 from ..engines.voice.silent_voice import VoiceImpact
@@ -118,16 +119,6 @@ class ScriptCheck(BaseModel):
     #: ``too_long`` / ``too_short`` when the script is more than 15 % outside the duration aimed at: a strong
     #: warning, not a blocking error.
     duration_off: Literal["too_long", "too_short"] | None = None
-
-
-def read_script(run_dir: Path) -> dict[str, Any]:
-    try:
-        data = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise ValueError(f"script.json illisible : {e}") from e
-    if not isinstance(data, dict):
-        raise ValueError("script.json illisible")
-    return data
 
 
 def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:

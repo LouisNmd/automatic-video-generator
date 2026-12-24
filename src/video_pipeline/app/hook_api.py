@@ -15,14 +15,17 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from ..core import run_files
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.script_models import hook_sentence
 from ..core.staging import RECIPE_LABELS, candidates
+from ..engines.hook import choice as hook_store
+from ..engines.hook.choice import HookChoice, Reverification
 from ..engines.hook.hook_engine import HookEntry, HookResult, read_history
 from ..workflow import editing, hook_choice
-from ..workflow.hook_choice import EditView, HookChoice, Reverification
+from ..workflow.hook_choice import EditView
 from ..workflow.planning import Plan, plan_stage
 from ..workflow.validation import StageState, stage_states
 from .jobs import JobView
@@ -106,9 +109,9 @@ def _finalist(entry: HookEntry, raw: dict[str, Any]) -> Finalist:
 
 def _view(run_dir: Path, settings: Settings) -> HookView:
     result = HookResult.load(run_dir)
-    choice = hook_choice.read_choice(run_dir)
+    choice = hook_store.read_choice(run_dir)
     try:
-        raw = editing.read_script(run_dir)
+        raw = run_files.read_script(run_dir)
         scenes = raw.get("scenes") or [{}]
         parts = hook_sentence(str(scenes[0].get("text", "")))
         current, rest = parts.sentence, parts.rest
@@ -120,7 +123,7 @@ def _view(run_dir: Path, settings: Settings) -> HookView:
         current=current,
         rest=rest,
         choice=choice,
-        reverification=hook_choice.reverification(run_dir, choice),
+        reverification=hook_store.reverification(run_dir, choice),
         can_revert=(run_dir / hook_choice.HOOK_BEFORE).exists(),
         stage=next((s for s in stage_states(run_dir, settings) if s.stage == "hook"), None),
     )
@@ -180,7 +183,7 @@ def register(
         return ChoiceResult(
             choice=choice,
             check=check,
-            reverification=hook_choice.reverification(run_dir, choice),
+            reverification=hook_store.reverification(run_dir, choice),
             stages=states,
             plan=plan_stage(run_dir, cfg, "factcheck"),
             voice_warning=_voice_warning(run_dir) if before and choice.changed_scenes else None,
@@ -202,7 +205,7 @@ def register(
         """Check again the scenes the choice changed (and only them). Paid: 409 + plan until ``confirmed``."""
         run_dir = editable(run)
         cfg = _settings_of(run_dir)
-        choice = hook_choice.read_choice(run_dir)
+        choice = hook_store.read_choice(run_dir)
         if choice is None or not choice.changed_scenes:
             raise HTTPException(422, "Aucune scène n'a changé avec l'accroche : il n'y a rien à revérifier.")
         plan = plan_stage(run_dir, cfg, "factcheck")

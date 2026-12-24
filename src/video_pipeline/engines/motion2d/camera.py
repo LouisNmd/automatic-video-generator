@@ -12,7 +12,7 @@ from typing import cast
 import cv2
 import numpy as np
 
-from ..montage.camera import CameraPlan, framing
+from ...core.camera import CameraPlan, framing
 from .layer import Image
 
 __all__ = ["reframe"]
