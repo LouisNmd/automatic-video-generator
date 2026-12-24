@@ -99,11 +99,11 @@ def test_a_failed_write_loses_no_key(chain: Chain, step: tuple[str, str]) -> Non
         del chain.store[(S, name)]
     chain.fail = step
     with pytest.raises(keys.KeychainUnavailableError):
-        keys.set_key("SAND_API_KEY", "new-value")
+        keys.set_key("WAVESPEED_API_KEY", "new-value")
     keys.begin_launch()
     found = {name: keys.get_key(name) for name in OLD}
-    assert found.pop("SAND_API_KEY") in ("new-value", OLD["SAND_API_KEY"])
-    assert found == {name: value for name, value in OLD.items() if name != "SAND_API_KEY"}
+    assert found.pop("WAVESPEED_API_KEY") in ("new-value", OLD["WAVESPEED_API_KEY"])
+    assert found == {name: value for name, value in OLD.items() if name != "WAVESPEED_API_KEY"}
     assert (S, keys.SPARE) not in chain.store and set(entry(chain)) == set(OLD)
 
 
@@ -113,27 +113,27 @@ def test_two_failures_in_the_same_launch_lose_no_key(chain: Chain, op: str) -> N
     for account in (keys.MAIN, keys.SPARE):
         chain.fail = (op, account)
         with pytest.raises(keys.KeychainUnavailableError):
-            keys.set_key("SAND_API_KEY", "new-value")
+            keys.set_key("WAVESPEED_API_KEY", "new-value")
     assert keys.get_key("GEMINI_API_KEY") == "first-value"
 
 
 def test_a_refused_reading_writes_nothing_and_is_not_asked_again(chain: Chain) -> None:
-    chain.store[(S, keys.MAIN)] = json.dumps({"version": 1, "values": {"SAND_API_KEY": "kept", "LATER": "unknown"}})
+    chain.store[(S, keys.MAIN)] = json.dumps({"version": 1, "values": {"WAVESPEED_API_KEY": "kept", "LATER": "unknown"}})
     chain.refused = {keys.MAIN}
-    for call in (lambda: keys.get_key("SAND_API_KEY"), lambda: keys.set_key("SAND_API_KEY", "x"), keys.key_status):
+    for call in (lambda: keys.get_key("WAVESPEED_API_KEY"), lambda: keys.set_key("WAVESPEED_API_KEY", "x"), keys.key_status):
         with pytest.raises(keys.KeychainUnavailableError):
             call()
-    assert chain.reads == [keys.MAIN] and entry(chain)["SAND_API_KEY"] == "kept"
+    assert chain.reads == [keys.MAIN] and entry(chain)["WAVESPEED_API_KEY"] == "kept"
     chain.refused = set()
     assert keys.unlock().error is None
     keys.set_key("GEMINI_API_KEY", "g")
-    assert entry(chain) == {"SAND_API_KEY": "kept", "LATER": "unknown", "GEMINI_API_KEY": "g"}
+    assert entry(chain) == {"WAVESPEED_API_KEY": "kept", "LATER": "unknown", "GEMINI_API_KEY": "g"}
 
 
 def test_an_unreadable_entry_is_never_taken_for_no_key(chain: Chain) -> None:
     chain.store[(S, keys.MAIN)] = "not json"
     with pytest.raises(keys.KeychainUnavailableError, match="illisible"):
-        keys.set_key("SAND_API_KEY", "x")
+        keys.set_key("WAVESPEED_API_KEY", "x")
     assert chain.store[(S, keys.MAIN)] == "not json"
 
 
@@ -162,10 +162,10 @@ def test_a_first_refusal_groups_nothing(chain: Chain) -> None:
 
 def test_a_deleted_or_changed_key_does_not_come_back(chain: Chain) -> None:
     old_entries(chain)
-    keys.delete_key("SAND_API_KEY")
+    keys.delete_key("WAVESPEED_API_KEY")
     keys.set_key("GEMINI_API_KEY", "changed")
     keys.begin_launch()
-    assert keys.get_key("SAND_API_KEY") == "" and keys.get_key("GEMINI_API_KEY") == "changed"
+    assert keys.get_key("WAVESPEED_API_KEY") == "" and keys.get_key("GEMINI_API_KEY") == "changed"
 
 
 def test_the_old_entries_leave_only_with_a_later_version_already_started(

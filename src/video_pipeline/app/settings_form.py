@@ -132,13 +132,8 @@ LABELS: dict[str, tuple[str, str]] = {
     "visuals.fit": ("Cadrage", "auto, cover ou blur."),
     "visuals.blur_above_ratio": ("Seuil du fond flouté", ""),
     "clips.enabled": ("Animer les images clés", "Sinon, images fixes avec effet Ken Burns (gratuit)."),
-    "clips.provider": ("Fournisseur", "wavespeed (WaveSpeedAI) ou sandai (Sand AI)."),
     "clips.model": ("Modèle", ""),
-    "clips.sandai": ("Sand AI", ""),
     "clips.wavespeed": ("WaveSpeedAI", ""),
-    "clips.sandai.base_url": ("Sand AI : adresse de l'API", ""),
-    "clips.sandai.enhance_prompt": ("Sand AI : réécrire le prompt", ""),
-    "clips.sandai.requests_per_minute": ("Sand AI : requêtes par minute", ""),
     "clips.wavespeed.base_url": ("WaveSpeedAI : adresse de l'API", ""),
     "clips.wavespeed.requests_per_minute": ("WaveSpeedAI : créations par minute", "5 sur un compte neuf."),
     "clips.min_duration": ("Durée minimale d'un clip (s)", ""),
@@ -259,7 +254,6 @@ LABELS: dict[str, tuple[str, str]] = {
 }
 
 
-PROVIDER_LABELS = {"wavespeed": "WaveSpeedAI", "sandai": "Sand AI"}
 
 
 class ShowCondition(BaseModel):
@@ -272,17 +266,7 @@ class ShowCondition(BaseModel):
 
 #: A block of the page is shown when one of its alternatives holds; an alternative holds when all its conditions do.
 #: Hidden values are kept in the settings: hiding a block never clears it.
-SHOW_WHEN: dict[str, list[list[ShowCondition]]] = {
-    # Sand AI only serves MAGI-2 when it is the provider.
-    "clips.sandai": [
-        [ShowCondition(field="clips.provider", equals="sandai"), ShowCondition(field="clips.model", equals=MAGI_ID)]
-    ],
-    # WaveSpeedAI serves every model, and is the provider of every model but MAGI-2.
-    "clips.wavespeed": [
-        [ShowCondition(field="clips.provider", equals="wavespeed")],
-        [ShowCondition(field="clips.model", differs=MAGI_ID)],
-    ],
-}
+SHOW_WHEN: dict[str, list[list[ShowCondition]]] = {}
 
 
 class PinRule(BaseModel):
@@ -297,12 +281,8 @@ class PinRule(BaseModel):
     note: str
 
 
-#: Other models are only served by WaveSpeedAI, so the provider field is pinned to it for them.
-PINNED: dict[str, PinRule] = {
-    "clips.provider": PinRule(
-        field="clips.model", allowed=[MAGI_ID], value="wavespeed", note="WaveSpeedAI (imposé par ce modèle)"
-    ),
-}
+#: The fields a model imposes a value on (none today).
+PINNED: dict[str, PinRule] = {}
 
 
 class SettingsForm(BaseModel):
@@ -356,7 +336,6 @@ def build_form(current: Settings) -> SettingsForm:
         values=form_values(current),
         defaults=form_values(Settings()),
         choices={
-            "clips.provider": PROVIDER_LABELS,
             "clips.model": _model_choices(current),
         },
         show_when=SHOW_WHEN,

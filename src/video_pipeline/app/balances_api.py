@@ -28,7 +28,7 @@ from .costs_report import BILLING_LINKS, all_entries
 CACHE_SECONDS = 300.0
 #: Timeout of the short read made for a confirmation that finds nothing in the cache.
 PLAN_TIMEOUT = 3.0
-#: Plan step → the provider that bills it (clips depend on ``clips.provider``).
+#: Plan step → the provider that bills it (clips are WaveSpeed's).
 STEP_SERVICE = {
     "script": "claude",
     "factcheck": "claude",
@@ -206,7 +206,7 @@ def plan_services(plan: Plan, settings: Settings) -> dict[str, float]:
     spend: dict[str, float] = {}
     for item in plan.items:
         if item.step == "clips":
-            service = "sandai" if settings.clips.provider == "sandai" else "wavespeed"
+            service = "wavespeed"
         elif item.step in STEP_SERVICE:
             service = STEP_SERVICE[item.step]
         else:

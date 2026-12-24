@@ -472,7 +472,7 @@ class ClipModelView(BaseModel):
     price_per_second: float
     pricing_source: str
     pricing_date: str
-    #: Name of the key the model needs (WAVESPEED_API_KEY, or SAND_API_KEY for Sand AI).
+    #: Name of the key the model needs.
     key: str
     key_set: bool
     #: True for the model used when no model is chosen (``clips.model``).
@@ -483,8 +483,7 @@ class DefaultClipModel(BaseModel):
     model: str
 
 
-def _model_key(provider: str) -> str:
-    return "SAND_API_KEY" if provider == "sandai" else "WAVESPEED_API_KEY"
+CLIP_KEY = "WAVESPEED_API_KEY"
 
 
 def _check_clip_key(settings: Settings, model_id: str | None) -> None:
@@ -492,9 +491,8 @@ def _check_clip_key(settings: Settings, model_id: str | None) -> None:
     from ..clip_models import get_model
 
     model = get_model(settings, model_id)
-    key = _model_key(model.provider)
-    if not keystore.get_key(key):
-        raise HTTPException(422, f"Clé {key} manquante pour {model.label} : ajoutez-la dans Réglages > Clés.")
+    if not keystore.get_key(CLIP_KEY):
+        raise HTTPException(422, f"Clé {CLIP_KEY} manquante pour {model.label} : ajoutez-la dans Réglages > Clés.")
 
 
 def _clip_model_views(settings: Settings) -> list[ClipModelView]:
@@ -511,8 +509,8 @@ def _clip_model_views(settings: Settings) -> list[ClipModelView]:
             price_per_second=model.price_per_second,
             pricing_source=model.pricing_source,
             pricing_date=model.pricing_date,
-            key=_model_key(model.provider),
-            key_set=status.get(_model_key(model.provider), False),
+            key=CLIP_KEY,
+            key_set=status.get(CLIP_KEY, False),
             default=model.id == settings.clips.model,
         )
         for model in catalog(settings).values()

@@ -29,7 +29,7 @@ Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et pla
                 ↓
          [PAUSE VALIDATION HUMAINE]
                 ↓
-         ClipGenerator → MAGI-2 (WaveSpeedAI ou Sand AI) : chaque image clé devient la première
+         ClipGenerator → MAGI-2 (WaveSpeedAI) : chaque image clé devient la première
                          image d'un clip muet (payant, seulement après validation)
                 ↓
          Assembler (FFmpeg) → MP4 final
@@ -63,7 +63,7 @@ Modules principaux :
 - `timeline` : minutage réel des scènes et des mots
 - `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `contact_sheet` (planche HTML), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles ; une scène dont `scene2d_choices.resolved_mode` vaut « 2d » n'a pas d'image clé, sauf `force`, et `generate` rend `None` à sa place, #271)
 - `clip_models` : catalogue des modèles d'animation (MAGI-2 depuis `settings.clips`, plus les modèles WaveSpeedAI de `EXTRA_MODELS`, chacun avec son chemin, ses durées, ses options fixes et son prix relevé à une date). `get_model()` refuse un identifiant inconnu.
-- `clips` : clients des fournisseurs choisis par le modèle (`clips.provider` pour MAGI-2 ; les autres modèles passent par WaveSpeedAI) (`WaveSpeedClient` : image clé envoyée sur `media/uploads` puis URL en `image` ; `SandClient` : API compatible Ark, `first_frame` en data URL), création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json` chez le fournisseur qui les a lancées, et `ClipGenerator`
+- `clips` : client WaveSpeedAI (`WaveSpeedClient` : image clé envoyée sur `media/uploads` puis URL en `image`), création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json` chez le fournisseur qui les a lancées (une tâche laissée chez Sand AI, retiré par #452, reste bloquée), et `ClipGenerator`
 - `clip_motion` (#110) : mouvement du clip du hook dans sa première seconde (ffmpeg, gratuit), avertissement `clips.hook_min_motion` ; pas de flash ni de fondu en scène 0.
 - `captions` : timeline → ASS style meme
 - `assembler` : FFmpeg (clips calés sur les scènes ou images fixes en Ken Burns, burn-in, musique)

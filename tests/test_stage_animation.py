@@ -218,13 +218,13 @@ def test_the_video_is_assembled_with_no_clip_at_all(tmp_path: Path) -> None:
 
 
 def test_a_generation_with_no_chosen_scene_pays_nothing(tmp_path: Path) -> None:
-    from .test_clips import FakeSand, _example, _keyframes, _settings
+    from .test_clips import FakeClips, _example, _keyframes, _settings
 
     settings = _settings()
-    sand = FakeSand(settings)
+    maker = FakeClips(settings)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
     ClipGenerator.set_selection(tmp_path / "clips", [], count)
-    clips = ClipGenerator(settings, client=sand).generate(script, frames, [3.0] * count, tmp_path / "clips")
-    assert clips == [None] * count and sand.created == []
+    clips = ClipGenerator(settings, client=maker).generate(script, frames, [3.0] * count, tmp_path / "clips")
+    assert clips == [None] * count and maker.created == []

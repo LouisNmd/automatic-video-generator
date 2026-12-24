@@ -25,7 +25,7 @@ from video_pipeline.visuals.prompts import motion_prompt
 from .conftest import make_clip, make_color_image, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support
-from .test_clips import FakeSand, _example, _keyframes, _settings
+from .test_clips import FakeClips, _example, _keyframes, _settings
 from .test_edit_effects import DURATIONS, _scenes, _timeline
 from .test_edit_effects import _settings as _edit_settings
 from .test_run_page import full_run
@@ -52,7 +52,7 @@ def test_an_old_clips_index_loads_without_the_new_fields(tmp_path: Path) -> None
 
 def test_the_plan_follows_the_model_and_the_duration_of_each_scene(tmp_path: Path) -> None:
     settings = _settings()
-    gen = ClipGenerator(settings, client=FakeSand(settings))
+    gen = ClipGenerator(settings, client=FakeClips(settings))
     script = _example()
     count = len(script["scenes"])
     frames = _plain_frames(tmp_path, count)
@@ -84,8 +84,8 @@ def test_a_duration_outside_the_model_limits_is_brought_back_inside(tmp_path: Pa
 def test_the_chosen_model_and_duration_are_used_and_the_default_model_never_changes(tmp_path: Path) -> None:
     settings = _settings()
     before = settings.clips.model
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -96,7 +96,7 @@ def test_the_chosen_model_and_duration_are_used_and_the_default_model_never_chan
     )
     gen.generate(script, frames, [3.4] * count, clips)
     index = ClipGenerator.load_index(clips)
-    assert dict(sand.created)["scene_01-1"] == 8
+    assert dict(maker.created)["scene_01-1"] == 8
     assert index.scenes["1"].model == "kling-v4.0" and index.scenes["0"].model != "kling-v4.0"
     assert settings.clips.model == before
 
@@ -105,8 +105,8 @@ def test_the_chosen_model_and_duration_are_used_and_the_default_model_never_chan
 @requires_ffmpeg
 def test_an_existing_clip_is_not_redone_by_a_new_choice_unless_asked(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -114,23 +114,23 @@ def test_an_existing_clip_is_not_redone_by_a_new_choice_unless_asked(tmp_path: P
     clips.mkdir()
     ClipGenerator.save_index(clips, ClipsIndex(selected=[0]))
     gen.generate(script, frames, [3.4] * count, clips)
-    start = len(sand.created)
+    start = len(maker.created)
     index = ClipGenerator.load_index(clips)
     index.scene_durations["0"] = 9
     index.scene_models["0"] = "kling-v4.0"
     ClipGenerator.save_index(clips, index)
     gen.generate(script, frames, [3.4] * count, clips)
-    assert len(sand.created) == start  # nothing paid again
+    assert len(maker.created) == start  # nothing paid again
     gen.generate(script, frames, [3.4] * count, clips, force={0})
-    assert [d for _, d in sand.created[start:]] == [9]
+    assert [d for _, d in maker.created[start:]] == [9]
 
 
 @pytest.mark.slow
 @requires_ffmpeg
 def test_a_pending_task_with_another_model_is_not_created_again(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -148,7 +148,7 @@ def test_a_pending_task_with_another_model_is_not_created_again(tmp_path: Path) 
     )
     with pytest.raises(RuntimeError, match="encore en cours"):
         gen.generate(script, frames, [3.4] * count, clips)
-    assert sand.created == []
+    assert maker.created == []
 
 
 def _clip_run(workdir: Path) -> Path:

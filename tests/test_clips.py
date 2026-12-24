@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -14,8 +13,6 @@ from video_pipeline.clips import (
     ClipAPIError,
     ClipGenerator,
     ClipStillRunning,
-    SandAPIError,
-    SandClient,
     WaveSpeedClient,
     clip_length,
     make_client,
@@ -37,7 +34,7 @@ def _example() -> dict[str, Any]:
 
 def _settings() -> Settings:
     settings = Settings()
-    settings.sand_api_key = "sk"
+    settings.wavespeed_api_key = "sk"
     settings.clips.poll_interval = 0
     return settings
 
@@ -81,95 +78,10 @@ class FakeResponse:
             raise requests.HTTPError(str(self.status_code))
 
 
-@pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> SandClient:
-    for method in (SandClient.create, SandClient.get, SandClient.download):
-        monkeypatch.setattr(method.retry, "sleep", lambda _: None)  # type: ignore[attr-defined]
-    sand = SandClient(_settings(), sleep=lambda _: None)
-    sand.min_gap = 0
-    return sand
-
-
-def test_create_sends_the_key_frame_as_first_frame(
-    tmp_path: Path, client: SandClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sent: list[dict[str, Any]] = []
-    answers = [FakeResponse(429, {"error": {"code": "RateLimitExceeded"}}), FakeResponse(200, {"id": "task-1"})]
-
-    def fake_post(url: str, headers: dict[str, str], json: dict[str, Any], timeout: int) -> FakeResponse:
-        sent.append({"url": url, "headers": headers, "json": json})
-        return answers.pop(0)
-
-    monkeypatch.setattr(requests, "post", fake_post)
-    frame = tmp_path / "scene_00.png"
-    frame.write_bytes(b"frame")
-    assert client.create("a prompt", frame, 5) == "task-1"
-    assert len(sent) == 2, "a 429 means no task was created: it is retried"
-    body = sent[1]["json"]
-    assert sent[1]["url"] == "https://api.sand.ai/compatible/ark/api/v3/contents/generations/tasks"
-    assert sent[1]["headers"]["Authorization"] == "Bearer sk"
-    assert body["model"] == "magi-2" and body["duration"] == 5 and body["ratio"] == "9:16"
-    assert body["resolution"] == "1080p" and body["generate_audio"] is False and body["enhance_prompt"] is False
-    assert body["content"][0] == {"type": "text", "text": "a prompt"}
-    image = body["content"][1]
-    assert image["role"] == "first_frame"
-    assert image["image_url"]["url"] == "data:image/png;base64," + base64.b64encode(b"frame").decode()
-
-
-def test_create_is_never_resent_after_a_server_error(
-    tmp_path: Path, client: SandClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls = []
-
-    def fake_post(*_: Any, **__: Any) -> FakeResponse:
-        calls.append(1)
-        return FakeResponse(503, {"error": {"code": "ServiceUnavailable", "message": "busy"}})
-
-    monkeypatch.setattr(requests, "post", fake_post)
-    frame = tmp_path / "f.png"
-    frame.write_bytes(b"x")
-    with pytest.raises(SandAPIError, match="ServiceUnavailable"):
-        client.create("p", frame, 4)
-    assert len(calls) == 1, "creation is billed and not idempotent"
-
-
-def test_wait_polls_until_the_video_is_ready(client: SandClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    statuses = [
-        FakeResponse(200, {"status": "queued"}),
-        FakeResponse(500, {"error": {"code": "InternalServiceError"}}),  # a failed read is retried
-        FakeResponse(200, {"status": "running"}),
-        FakeResponse(200, {"status": "succeeded", "content": {"video_url": "https://cdn/v.mp4"}}),
-    ]
-    urls: list[str] = []
-
-    def fake_get(url: str, headers: dict[str, str], timeout: int) -> FakeResponse:
-        urls.append(url)
-        return statuses.pop(0)
-
-    monkeypatch.setattr(requests, "get", fake_get)
-    assert client.wait("t1") == "https://cdn/v.mp4"
-    assert urls[-1].endswith("/contents/generations/tasks/t1") and len(urls) == 4
-
-    monkeypatch.setattr(
-        requests,
-        "get",
-        lambda *_, **__: FakeResponse(
-            200, {"status": "failed", "error": {"code": "InputSensitiveContentDetected", "message": "refused"}}
-        ),
-    )
-    with pytest.raises(SandAPIError, match="InputSensitiveContentDetected"):
-        client.wait("t2")
-
-    monkeypatch.setattr(requests, "get", lambda *_, **__: FakeResponse(200, {"status": "running"}))
-    client.settings.clips.timeout_minutes = 0
-    with pytest.raises(ClipStillRunning):
-        client.wait("t3")
-
-
 # ------------------------------------------------------------- generator
 
 
-class FakeSand(SandClient):
+class FakeClips(WaveSpeedClient):
     """Records the tasks, and writes a clip of the requested length when downloaded."""
 
     def __init__(self, settings: Settings) -> None:
@@ -209,8 +121,8 @@ def _keyframes(tmp_path: Path, count: int) -> list[Path]:
 @requires_ffmpeg
 def test_every_scene_gets_a_long_enough_clip_once(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -218,60 +130,60 @@ def test_every_scene_gets_a_long_enough_clip_once(tmp_path: Path) -> None:
     durations[4] = 6.2
     clips = gen.generate(script, frames, durations, tmp_path / "clips")
     assert [c.name for c in clips] == [f"scene_{i:02d}.mp4" for i in range(count)]
-    lengths = dict(sand.created)
-    assert lengths["scene_00-0"] == 4 and lengths[next(t for t, _ in sand.created if t.startswith("scene_04"))] == 7
+    lengths = dict(maker.created)
+    assert lengths["scene_00-0"] == 4 and lengths[next(t for t, _ in maker.created if t.startswith("scene_04"))] == 7
     assert probe_duration(clips[4]) == pytest.approx(7, abs=0.1)
     assert "Animations générées par IA (magi-2)" in (tmp_path / "credits.txt").read_text(encoding="utf-8")
 
     # Nothing changed, or a scene slightly longer (the clip can be slowed down): nothing is paid again.
-    start = len(sand.created)
+    start = len(maker.created)
     durations[1] = 4.6  # 4 s clip at 0.8 x covers 5 s
     gen.generate(script, frames, durations, tmp_path / "clips")
-    assert sand.scenes(start) == []
+    assert maker.scenes(start) == []
 
     # A new key frame, a new shot, or a scene too long for its clip: only those scenes.
     make_color_image(frames[2], "blue", "360x640")
     script["scenes"][3]["shot"]["camera"] = "slow_pan"
     durations[5] = 6.0  # 4 s clip at 0.8 x only covers 5 s
     gen.generate(script, frames, durations, tmp_path / "clips")
-    assert sand.scenes(start) == ["scene_02", "scene_03", "scene_05"]
+    assert maker.scenes(start) == ["scene_02", "scene_03", "scene_05"]
 
-    start = len(sand.created)
+    start = len(maker.created)
     gen.generate(script, frames, durations, tmp_path / "clips", force={0})
-    assert sand.scenes(start) == ["scene_00"]
+    assert maker.scenes(start) == ["scene_00"]
 
 
 @pytest.mark.slow
 @requires_ffmpeg
 def test_a_task_still_running_is_resumed_not_paid_twice(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
-    sand.still_running = {"scene_01-1"}
+    maker.still_running = {"scene_01-1"}
     with pytest.raises(RuntimeError, match="scène 2 \\(toujours en cours"):
         gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
     index = gen.load_index(tmp_path / "clips")
     assert index.scenes["1"].status == "pending" and index.scenes["1"].task_id == "scene_01-1"
 
-    sand.still_running = set()
-    start = len(sand.created)
+    maker.still_running = set()
+    start = len(maker.created)
     gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
-    assert sand.scenes(start) == []
-    assert sand.waited[-1] == "scene_01-1"
+    assert maker.scenes(start) == []
+    assert maker.waited[-1] == "scene_01-1"
     assert gen.load_index(tmp_path / "clips").scenes["1"].status == "done"
 
     # Redone on purpose but not ready in time: the old clip stays on disk, yet the new task is resumed.
-    task = f"scene_02-{len(sand.created)}"
-    sand.still_running = {task}
+    task = f"scene_02-{len(maker.created)}"
+    maker.still_running = {task}
     with pytest.raises(RuntimeError, match="scène 3"):
         gen.generate(script, frames, [3.0] * count, tmp_path / "clips", force={2})
-    sand.still_running = set()
-    start = len(sand.created)
+    maker.still_running = set()
+    start = len(maker.created)
     gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
-    assert sand.scenes(start) == [] and sand.waited[-1] == task
+    assert maker.scenes(start) == [] and maker.waited[-1] == task
     assert gen.load_index(tmp_path / "clips").scenes["2"].task_id == task
 
 
@@ -279,8 +191,8 @@ def test_a_task_still_running_is_resumed_not_paid_twice(tmp_path: Path) -> None:
 @requires_ffmpeg
 def test_clip_dropped_by_hand_is_kept_and_key_is_required(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -288,11 +200,11 @@ def test_clip_dropped_by_hand_is_kept_and_key_is_required(tmp_path: Path) -> Non
     out.mkdir()
     make_clip(out / "scene_03.mov", "blue", 2.0)
     gen.generate(script, frames, [3.0] * count, out)
-    assert "scene_03" not in sand.scenes()
+    assert "scene_03" not in maker.scenes()
     assert gen.load_index(out).scenes["3"].status == "manual"
 
-    settings.sand_api_key = ""
-    with pytest.raises(ValueError, match="SAND_API_KEY"):
+    settings.wavespeed_api_key = ""
+    with pytest.raises(ValueError, match="WAVESPEED_API_KEY"):
         gen.generate(script, frames, [3.0] * count, out, force={0})
 
 
@@ -368,14 +280,9 @@ def wavespeed(monkeypatch: pytest.MonkeyPatch) -> WaveSpeedClient:
     return ws
 
 
-def test_provider_setting_picks_the_client() -> None:
+def test_wavespeed_makes_the_clips() -> None:
     settings = Settings()
     assert isinstance(make_client(settings), WaveSpeedClient), "WaveSpeed is the default"
-    settings.clips.provider = "sandai"
-    assert isinstance(make_client(settings), SandClient)
-    settings.clips.provider = "fal"
-    with pytest.raises(ValueError, match=r"clips\.provider inconnu"):
-        make_client(settings)
 
 
 def test_wavespeed_uploads_the_key_frame_then_sends_its_url(
@@ -495,43 +402,36 @@ def test_wavespeed_wait_polls_the_result_until_completed(
         wavespeed.wait("p4")
 
 
-class FakeWaveSpeed(FakeSand):
-    name = "wavespeed"
-    label = "WaveSpeedAI"
-    key_env = "WAVESPEED_API_KEY"
-
-    @property
-    def api_key(self) -> str:
-        return self.settings.wavespeed_api_key
-
-    def key_parts(self) -> list[str]:
-        return [str(False)]
-
-
 @pytest.mark.slow
 @requires_ffmpeg
-def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path: Path) -> None:
+def test_clips_and_tasks_left_by_sand_ai_are_never_paid_again(tmp_path: Path) -> None:
+    """#452: finished clips are kept; a task still pending there is not asked elsewhere by itself."""
     settings = _settings()
-    settings.wavespeed_api_key = "ws"
-    sand = FakeSand(settings)
+    maker = FakeClips(settings)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
-    sand.still_running = {"scene_01-1"}
+    maker.still_running = {"scene_01-1"}
     with pytest.raises(RuntimeError, match="scène 2"):
-        ClipGenerator(settings, client=sand).generate(script, frames, [3.0] * count, tmp_path / "clips")
+        ClipGenerator(settings, client=maker).generate(script, frames, [3.0] * count, tmp_path / "clips")
+    # The same run as an older version left it: every entry named Sand AI (or no provider at all).
     index = ClipGenerator.load_index(tmp_path / "clips")
-    assert index.scenes["0"].provider == "sandai" and index.scenes["1"].status == "pending"
+    for entry in index.scenes.values():
+        entry.provider = "sandai"
+    ClipGenerator.save_index(tmp_path / "clips", index)
 
-    ws = FakeWaveSpeed(settings)
-    gen = ClipGenerator(settings, client=ws)
-    gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
-    assert ws.scenes() == ["scene_01"], "finished clips are not paid again; Sand's task cannot be resumed here"
+    again = FakeClips(settings)
+    gen = ClipGenerator(settings, client=again)
+    assert gen.plan(script, frames, [3.0] * count, tmp_path / "clips") == {}, "nothing to pay"
+    with pytest.raises(RuntimeError, match="Sand AI"):
+        gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
+    assert again.created == [] and again.waited == []
+    assert gen.load_index(tmp_path / "clips").scenes["1"].status == "pending", "the task id is kept"
+
+    # Asking for it explicitly makes a new clip.
+    gen.generate(script, frames, [3.0] * count, tmp_path / "clips", force={1})
+    assert again.scenes() == ["scene_01"]
     assert gen.load_index(tmp_path / "clips").scenes["1"].provider == "wavespeed"
-
-    settings.wavespeed_api_key = ""
-    with pytest.raises(ValueError, match="WAVESPEED_API_KEY manquant"):
-        gen.generate(script, frames, [3.0] * count, tmp_path / "clips", force={0})
 
 
 # ------------------------------------------------------- selection of scenes
@@ -541,8 +441,8 @@ def test_switching_provider_keeps_finished_clips_but_not_pending_tasks(tmp_path:
 @requires_ffmpeg
 def test_only_the_selected_scenes_are_animated_and_paid(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -552,20 +452,20 @@ def test_only_the_selected_scenes_are_animated_and_paid(tmp_path: Path) -> None:
     ClipGenerator.set_selection(out, [0, 2], count)
     clips = gen.generate(script, frames, durations, out)
     assert [c is not None for c in clips] == [i in (0, 2) for i in range(count)]
-    assert sand.scenes() == ["scene_00", "scene_02"]
+    assert maker.scenes() == ["scene_00", "scene_02"]
 
     # Nothing changed: the selected clips are reused, nothing is paid again.
-    start = len(sand.created)
+    start = len(maker.created)
     assert gen.generate(script, frames, durations, out) == clips
-    assert sand.scenes(start) == []
+    assert maker.scenes(start) == []
 
 
 @pytest.mark.slow
 @requires_ffmpeg
 def test_a_deselected_clip_is_kept_and_reselecting_it_costs_nothing(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
@@ -580,15 +480,15 @@ def test_a_deselected_clip_is_kept_and_reselecting_it_costs_nothing(tmp_path: Pa
     assert (out / "scene_02.mp4").exists()
 
     ClipGenerator.set_selection(out, None, count)
-    start = len(sand.created)
+    start = len(maker.created)
     back = gen.generate(script, frames, durations, out)
     assert back[2] == out / "scene_02.mp4"
-    assert "scene_02" not in sand.scenes(start)
+    assert "scene_02" not in maker.scenes(start)
 
 
 def test_plan_only_counts_the_selected_scenes(tmp_path: Path) -> None:
     settings = _settings()
-    gen = ClipGenerator(settings, client=FakeSand(settings))
+    gen = ClipGenerator(settings, client=FakeClips(settings))
     script = _example()
     count = len(script["scenes"])
     out = tmp_path / "clips"
@@ -615,7 +515,7 @@ def test_add_to_selection_only_when_there_is_one(tmp_path: Path) -> None:
 @requires_ffmpeg
 def test_credits_only_mention_animations_the_video_uses(tmp_path: Path) -> None:
     settings = _settings()
-    gen = ClipGenerator(settings, client=FakeSand(settings))
+    gen = ClipGenerator(settings, client=FakeClips(settings))
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)

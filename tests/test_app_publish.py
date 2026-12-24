@@ -100,17 +100,9 @@ def test_settings_form_and_music(app: App) -> None:  # noqa: F811
 
 
 def test_clip_settings_show_one_provider_and_one_model_field(app: App) -> None:  # noqa: F811
-    """WaveSpeedAI and Sand AI blocks follow the provider; the model is a list with prices; no model_path."""
+    """One provider since #452 (no field for it); the model is a list with prices; no model_path."""
     http, _, _ = app
     form = http.get("/api/settings/form").json()
     assert "model_path" not in str(form["json_schema"]) and "model_path" not in form["values"]["clips"]["wavespeed"]
-    assert form["choices"]["clips.provider"] == {"wavespeed": "WaveSpeedAI", "sandai": "Sand AI"}
+    assert "provider" not in form["values"]["clips"] and "sandai" not in form["values"]["clips"]
     assert form["choices"]["clips.model"]["magi-2"] == "MAGI-2 : 0,0800 $/s"
-    assert form["show_when"]["clips.sandai"][0][0] == {"field": "clips.provider", "equals": "sandai", "differs": None}
-
-    values = form["values"] | {"clips": form["values"]["clips"] | {"provider": "sandai"}}
-    saved = http.put("/api/settings", json={"values": values})
-    assert saved.status_code == 200
-    assert http.get("/api/settings/form").json()["values"]["clips"]["provider"] == "sandai"
-    unknown = http.put("/api/settings", json={"values": values | {"clips": values["clips"] | {"provider": "other"}}})
-    assert unknown.status_code == 422, "an unknown provider is refused, not stored"

@@ -327,19 +327,8 @@ class VisualsConfig(BaseModel):
     blur_above_ratio: float = 0.8
 
 
-class SandAIConfig(BaseModel):
-    """Sand AI, the maker of MAGI-2 (``SAND_API_KEY``). Top-ups were not open yet in December 2026."""
-
-    #: Sand AI's Ark-compatible API: the only one of its APIs that takes an image as the first frame.
-    base_url: str = "https://api.sand.ai/compatible/ark/api/v3"
-    #: None: the model's default. False keeps the shot closer to what the script describes.
-    enhance_prompt: bool | None = False
-    #: The API allows 20 creations and 20 reads a minute.
-    requests_per_minute: float = 18
-
-
 class WaveSpeedConfig(BaseModel):
-    """WaveSpeedAI, a reseller serving the same MAGI-2 at the same price (``WAVESPEED_API_KEY``)."""
+    """WaveSpeedAI, which makes the clips (``WAVESPEED_API_KEY``)."""
 
     base_url: str = "https://api.wavespeed.ai/api/v3"
     #: Clip creations a minute. A new account ("Bronze") is allowed 5 a minute and 2 running at once;
@@ -352,11 +341,8 @@ class ClipsConfig(BaseModel):
 
     #: False: the key frames are shown as stills with a Ken Burns effect (no cost).
     enabled: bool = True
-    #: "wavespeed" (WaveSpeedAI) or "sandai" (Sand AI directly). Same model, same price.
-    provider: Literal["wavespeed", "sandai"] = "wavespeed"
     #: Name of the model, used in the credits and in the cache key of the clips.
     model: str = "magi-2"
-    sandai: SandAIConfig = Field(default_factory=SandAIConfig)
     wavespeed: WaveSpeedConfig = Field(default_factory=WaveSpeedConfig)
     #: scene : the clip animates the scene's motion from its first frame; legacy : the previous small-movement prompt.
     motion_style: Literal["scene", "legacy"] = "scene"
@@ -367,14 +353,14 @@ class ClipsConfig(BaseModel):
     margin: float = 0.3
     #: A clip shorter than its scene is slowed down to this speed at most (0.8 = 80 %), then its last frame is held.
     min_speed: float = 0.8
-    #: Clips generated at the same time (Sand AI allows 5 per organisation by default).
+    #: Clips generated at the same time (5 at most).
     max_workers: int = 4
     #: Seconds between two status checks of one clip.
     poll_interval: float = 10.0
     #: Minutes to wait for one clip before giving up (the task keeps running; resume picks it up).
     timeout_minutes: float = 20.0
     #: Price per generated second (USD): cost shown before generating and recorded per clip
-    #: (MAGI-2, same price at WaveSpeedAI and Sand AI, 4 to 30 s; checked on 8 December 2026).
+    #: (MAGI-2, 4 to 30 s; checked on 8 December 2026).
     price_per_second: float = 0.08
     #: Mean frame-to-frame difference (grey, 0-255) of the hook clip's first second under which the Animation stage
     #: warns that it hardly moves (#110). 0 switches the warning off. A first guess: adjust it on real clips.
@@ -634,7 +620,6 @@ class Settings(BaseModel):
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
     gemini_api_key: str = _env("GEMINI_API_KEY")
-    sand_api_key: str = _env("SAND_API_KEY")
     wavespeed_api_key: str = _env("WAVESPEED_API_KEY")
     output_dir: Path = _env_path("OUTPUT_DIR", "output")
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
@@ -672,7 +657,6 @@ SECRET_FIELDS = (
     "anthropic_admin_key",
     "elevenlabs_api_key",
     "gemini_api_key",
-    "sand_api_key",
     "wavespeed_api_key",
 )
 

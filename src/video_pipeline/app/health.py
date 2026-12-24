@@ -40,7 +40,7 @@ def required_keys(settings: Settings) -> set[str]:
     if settings.use_elevenlabs:
         required.add("ELEVENLABS_API_KEY")
     if settings.clips.enabled:
-        required.add("WAVESPEED_API_KEY" if settings.clips.provider == "wavespeed" else "SAND_API_KEY")
+        required.add("WAVESPEED_API_KEY")
     return required
 
 
