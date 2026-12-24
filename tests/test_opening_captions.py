@@ -22,7 +22,7 @@ from video_pipeline.engines.montage.captions import (
     reading_speed,
 )
 from video_pipeline.engines.voice.voice_generator import probe_duration
-from video_pipeline.workflow.validation import _edit_choices
+from video_pipeline.workflow.fingerprints import _edit_choices
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .render_video import render_video

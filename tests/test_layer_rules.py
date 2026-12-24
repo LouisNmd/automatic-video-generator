@@ -46,7 +46,6 @@ LONG_TODAY: frozenset[str] = frozenset(
         "app/cli.py::build_parser",
         "app/cli.py::run_command",
         "workflow/planning.py::plan_run",
-        "workflow/validation.py",
     }
 )
 

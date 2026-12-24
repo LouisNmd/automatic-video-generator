@@ -9,7 +9,7 @@ from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.montage.effects import build_effects
-from video_pipeline.workflow.validation import edit_fingerprint
+from video_pipeline.workflow.fingerprints import edit_fingerprint
 
 from .test_edit_effects import DURATIONS, _scenes, _settings, _timeline
 

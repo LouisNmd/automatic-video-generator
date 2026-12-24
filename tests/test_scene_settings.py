@@ -23,7 +23,7 @@ from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.images.visuals.prompts import motion_prompt
 from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.montage.effects import build_effects
-from video_pipeline.workflow.validation import _edit_choices
+from video_pipeline.workflow.fingerprints import _edit_choices
 
 from .conftest import make_clip, make_color_image, requires_ffmpeg
 from .render_video import render_video

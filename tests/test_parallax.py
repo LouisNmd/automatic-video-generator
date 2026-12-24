@@ -20,7 +20,7 @@ from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.preview_state import PreviewState
 from video_pipeline.engines.motion2d import parallax
 from video_pipeline.engines.motion2d.render import render_2d, scene_setup, segment_key_2d
-from video_pipeline.workflow.validation import edit_fingerprint
+from video_pipeline.workflow.fingerprints import edit_fingerprint
 
 W, H = 540, 960
 MOVES = ("in", "out", "left", "right")

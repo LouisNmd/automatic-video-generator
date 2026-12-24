@@ -44,7 +44,7 @@ from ..engines.sound.loudness import music_gain as music_gain_for
 from ..engines.sound.music import MusicChoice, credit_line, resolve_music
 from ..engines.voice.voice_generator import VoiceGenerator, scene_beats
 from . import pictures, report, validation, writing
-from .validation import edit_fingerprint
+from .fingerprints import edit_fingerprint
 from .writing import own_duration, own_idea
 
 T = TypeVar("T")

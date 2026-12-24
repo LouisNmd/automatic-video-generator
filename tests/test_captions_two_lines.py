@@ -44,7 +44,7 @@ def test_too_high_is_only_reported_with_two_lines():
 
 
 def test_the_edit_fingerprint_only_moves_with_two_lines(tmp_path):
-    from video_pipeline.workflow.validation import edit_fingerprint
+    from video_pipeline.workflow.fingerprints import edit_fingerprint
 
     settings = Settings()
     before = edit_fingerprint(tmp_path, settings)

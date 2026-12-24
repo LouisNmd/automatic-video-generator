@@ -17,7 +17,7 @@ from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.sound import loudness, user_folders
 from video_pipeline.engines.sound import music as music_module
 from video_pipeline.engines.sound.music import credit_line, list_user_music, resolve_music, user_track
-from video_pipeline.workflow import validation
+from video_pipeline.workflow import fingerprints
 
 from .conftest import make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
@@ -138,14 +138,14 @@ def test_the_edit_fingerprint_follows_the_music_file_not_the_folder_setting(
     folder = tmp_path / "musiques"
     file = _mp3(folder / "a.mp3")
     settings = _music_settings(folder)
-    plain = validation._edit_choices(run, Settings())
+    plain = fingerprints._edit_choices(run, Settings())
     other_folder = Settings()
     other_folder.assembler.music_folder = str(tmp_path / "ailleurs")
-    assert validation._edit_choices(run, other_folder) == plain, "a folder setting alone changes no video"
+    assert fingerprints._edit_choices(run, other_folder) == plain, "a folder setting alone changes no video"
     AssemblyOptions(music="user:a.mp3").save(run)
-    first = validation._edit_choices(run, settings)
+    first = fingerprints._edit_choices(run, settings)
     file.write_bytes(b"xyz")
-    assert validation._edit_choices(run, settings) != first
+    assert fingerprints._edit_choices(run, settings) != first
 
 
 # ------------------------------------------------------------------ the level

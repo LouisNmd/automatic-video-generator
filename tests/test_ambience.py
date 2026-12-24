@@ -17,7 +17,7 @@ from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.montage.captions import build_ass
 from video_pipeline.engines.publishing.base import PostContent
 from video_pipeline.engines.sound import ambience
-from video_pipeline.workflow import validation
+from video_pipeline.workflow import fingerprints
 from video_pipeline.workflow.quality import collect
 
 from .conftest import make_tone, requires_ffmpeg
@@ -123,11 +123,11 @@ def test_only_a_used_sound_changes_fingerprints_credits_and_caption(
     tmp_path: Path, calls: dict[str, list[Any]]
 ) -> None:
     run = _run(tmp_path)
-    before = validation.edit_fingerprint(run, _settings())
+    before = fingerprints.edit_fingerprint(run, _settings())
     louder = Settings.model_validate({"assembler": {"ambience": {"ambience_volume": 1.0}}})
-    assert validation.edit_fingerprint(run, louder) == before, "without any sound, its settings change nothing"
+    assert fingerprints.edit_fingerprint(run, louder) == before, "without any sound, its settings change nothing"
     ambience.generate(_settings(), run, 0, "des mouettes")
-    used = validation.edit_fingerprint(run, _settings())
+    used = fingerprints.edit_fingerprint(run, _settings())
     assert used != before
     ambience.write_credit(run)
     assert ambience.CREDIT in (run / "credits.txt").read_text("utf-8")
@@ -137,7 +137,7 @@ def test_only_a_used_sound_changes_fingerprints_credits_and_caption(
         patch.setattr("video_pipeline.engines.publishing.base.probe_duration", lambda path: 5.0)
         assert "Bruitages générés par IA." in PostContent.from_run(run).caption
     ambience.update(run, 0, enabled=False)
-    assert validation.edit_fingerprint(run, _settings()) == before
+    assert fingerprints.edit_fingerprint(run, _settings()) == before
     ambience.write_credit(run)
     assert ambience.CREDIT not in (run / "credits.txt").read_text("utf-8")
 

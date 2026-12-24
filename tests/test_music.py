@@ -220,7 +220,7 @@ def test_music_never_changes_the_duration(tmp_path: Path) -> None:
 
 @pytest.mark.slow
 def test_the_choice_is_part_of_the_montage_stage(pipe: tuple[Pipeline, dict[str, list]], shipped: Path) -> None:  # noqa: F811
-    from video_pipeline.workflow.validation import _edit_choices
+    from video_pipeline.workflow.fingerprints import _edit_choices
 
     pipeline, _ = pipe
     run_dir = pipeline.generate_assets("sujet")

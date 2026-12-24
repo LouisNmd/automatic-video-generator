@@ -172,7 +172,7 @@ def test_outdated_factcheck_is_flagged(tmp_path: Path) -> None:
 def test_assembly_outdated_follows_the_edit_choices(tmp_path: Path) -> None:
     """#230: a choice changed after the assembly says « Réassembler » from the server; before it, nothing is claimed."""
     from video_pipeline.core.assembly_options import AssemblyOptions
-    from video_pipeline.workflow.validation import edit_fingerprint
+    from video_pipeline.workflow.fingerprints import edit_fingerprint
 
     run = full_run(tmp_path / "output")
     settings = Settings()

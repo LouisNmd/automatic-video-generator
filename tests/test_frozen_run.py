@@ -43,7 +43,7 @@ from video_pipeline.engines.sound import ambience
 from video_pipeline.engines.themes import theme_suggester
 from video_pipeline.engines.titles import title_engine
 from video_pipeline.engines.voice.voice_generator import VoiceGenerator
-from video_pipeline.workflow import planning, scene_validation, validation
+from video_pipeline.workflow import fingerprints, planning, scene_validation, validation
 
 from .conftest import requires_ffmpeg
 
@@ -104,8 +104,8 @@ def _plain(value: Any) -> Any:
 
 def _stages(settings: Settings, run_dir: Path) -> dict[str, Any]:
     return {
-        "fingerprints": {stage: validation.fingerprint(run_dir, settings, stage) for stage in rs.STAGES},
-        "edit_fingerprint": validation.edit_fingerprint(run_dir, settings),
+        "fingerprints": {stage: fingerprints.fingerprint(run_dir, settings, stage) for stage in rs.STAGES},
+        "edit_fingerprint": fingerprints.edit_fingerprint(run_dir, settings),
         "stage_states": _plain(validation.stage_states(run_dir, settings)),
         "scene_states": _plain(scene_validation.scene_states(run_dir, settings)),
         "plan_resume": _plain(planning.plan_run(run_dir, settings, "resume")),

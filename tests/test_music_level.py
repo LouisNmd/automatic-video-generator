@@ -13,7 +13,7 @@ from video_pipeline.app import store
 from video_pipeline.core.config import Settings
 from video_pipeline.core.tools import ffmpeg
 from video_pipeline.engines.montage.assembler import Assembler
-from video_pipeline.workflow import validation
+from video_pipeline.workflow import fingerprints
 
 from .conftest import requires_ffmpeg
 
@@ -44,10 +44,10 @@ def test_the_stored_old_levels_follow_once_and_a_chosen_one_is_kept(
 
 
 def test_the_new_defaults_hash_like_the_old_ones_and_a_change_still_counts() -> None:
-    hashed = validation._assembler_choices(Settings().assembler)
+    hashed = fingerprints._assembler_choices(Settings().assembler)
     assert hashed["music_volume"] == OLD["music_volume"]
     assert hashed["ducking"]["threshold"] == OLD["threshold"] and hashed["ducking"]["ratio"] == OLD["ratio"]
-    changed = validation._assembler_choices(_with_old_levels().assembler)
+    changed = fingerprints._assembler_choices(_with_old_levels().assembler)
     assert changed["music_volume"] != hashed["music_volume"]
     assert changed["ducking"] != hashed["ducking"]
 

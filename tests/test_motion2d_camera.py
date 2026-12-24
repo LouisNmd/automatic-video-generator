@@ -17,7 +17,7 @@ from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.preview_state import PreviewState
 from video_pipeline.engines.motion2d.camera import reframe
 from video_pipeline.engines.motion2d.render import scene_setup, segment_key_2d
-from video_pipeline.workflow.validation import edit_fingerprint
+from video_pipeline.workflow.fingerprints import edit_fingerprint
 
 pytestmark = requires_ffmpeg
 

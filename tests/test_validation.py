@@ -21,8 +21,9 @@ from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckR
 from video_pipeline.engines.hook import choice
 from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.engines.voice.voice_generator import VoiceGenerator
+from video_pipeline.workflow.fingerprints import fingerprint
 from video_pipeline.workflow.pipeline import Pipeline
-from video_pipeline.workflow.validation import fingerprint, for_screen, screen_label, stage_states, validate_stage
+from video_pipeline.workflow.validation import for_screen, screen_label, stage_states, validate_stage
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .test_pipeline import SCRIPT, FakeScriptGen
@@ -344,7 +345,7 @@ def test_the_scenes_changed_by_a_fix_are_named_one_based_in_french() -> None:
 
 def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_while_automatic() -> None:
     from video_pipeline.core.assembly_options import AssemblyOptions
-    from video_pipeline.workflow.validation import _automatic_choices
+    from video_pipeline.workflow.fingerprints import _automatic_choices
 
     assert _automatic_choices(AssemblyOptions()) == {"camera_moves", "transition_scenes", "depth_choices"}
     chosen = AssemblyOptions(camera_moves={0: "in"}, depth_choices={0: "flat"}, transition_scenes=[1])
@@ -352,22 +353,22 @@ def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_whil
 
 
 def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_path: Path) -> None:
-    from video_pipeline.workflow.validation import _selection_made
+    from video_pipeline.workflow.fingerprints import selection_made
 
     clips = tmp_path / rs.CLIPS_DIR
     clips.mkdir()
     (clips / "index.json").write_text("not json", encoding="utf-8")
-    assert _selection_made(tmp_path) is True, "an unreadable index never hides the stage"
+    assert selection_made(tmp_path) is True, "an unreadable index never hides the stage"
     (clips / "index.json").write_text(json.dumps({"selected": [], "scenes": {}}), encoding="utf-8")
-    assert _selection_made(tmp_path) is True, "an empty selection has nothing to make"
+    assert selection_made(tmp_path) is True, "an empty selection has nothing to make"
     pending = {"selected": [1], "scenes": {"1": {"key": "k", "status": "pending"}}}
     (clips / "index.json").write_text(json.dumps(pending), encoding="utf-8")
-    assert _selection_made(tmp_path) is False
+    assert selection_made(tmp_path) is False
     (clips / "index.json").write_text(json.dumps({"selected": [1], "scenes": {}}), encoding="utf-8")
-    assert _selection_made(tmp_path) is False, "a chosen scene with no entry has no clip"
+    assert selection_made(tmp_path) is False, "a chosen scene with no entry has no clip"
     done = {"selected": [1], "scenes": {"1": {"key": "k", "status": "done"}}}
     (clips / "index.json").write_text(json.dumps(done), encoding="utf-8")
-    assert _selection_made(tmp_path) is True
+    assert selection_made(tmp_path) is True
 
 
 def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> None:
@@ -428,33 +429,33 @@ def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_w
     tmp_path: Path,
 ) -> None:
     from video_pipeline.core.run_state import RunState, Validation
-    from video_pipeline.workflow.validation import _hook_skipped
+    from video_pipeline.workflow.fingerprints import is_hook_skipped
 
     settings = Settings()
     settings.hook.enabled = False
-    assert _hook_skipped(tmp_path, settings) is True
+    assert is_hook_skipped(tmp_path, settings) is True
     settings.hook.enabled = True
-    assert _hook_skipped(tmp_path, settings) is False, "no manifest: nothing says the run went further"
+    assert is_hook_skipped(tmp_path, settings) is False, "no manifest: nothing says the run went further"
     run = RunState(topic="t")
     run.save(tmp_path)
-    assert _hook_skipped(tmp_path, settings) is False, "a new run does the hook stage"
+    assert is_hook_skipped(tmp_path, settings) is False, "a new run does the hook stage"
     run.validations["voice"] = Validation(fingerprint="x")
     run.save(tmp_path)
-    assert _hook_skipped(tmp_path, settings) is True, "a later stage was validated before the hook stage existed"
+    assert is_hook_skipped(tmp_path, settings) is True, "a later stage was validated before the hook stage existed"
     del run.validations["voice"]
     run.save(tmp_path)
     (tmp_path / rs.VOICE).write_bytes(b"x")
-    assert _hook_skipped(tmp_path, settings) is True, "a run whose voice exists keeps its path"
+    assert is_hook_skipped(tmp_path, settings) is True, "a run whose voice exists keeps its path"
     (tmp_path / rs.HOOK).write_text("{}", encoding="utf-8")
-    assert _hook_skipped(tmp_path, settings) is False, "a hook.json brings the stage back"
+    assert is_hook_skipped(tmp_path, settings) is False, "a hook.json brings the stage back"
     (tmp_path / rs.HOOK).unlink()
     (tmp_path / "hook_choice.json").write_text("{}", encoding="utf-8")
-    assert _hook_skipped(tmp_path, settings) is False, "so does a hook choice"
+    assert is_hook_skipped(tmp_path, settings) is False, "so does a hook choice"
 
 
 def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_made_yet(tmp_path: Path) -> None:
     from video_pipeline.core.run_state import RunState
-    from video_pipeline.workflow.validation import fingerprint
+    from video_pipeline.workflow.fingerprints import fingerprint
 
     run = RunState(topic="t")
     run.save(tmp_path)
@@ -470,7 +471,7 @@ def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_m
 
 
 def test_the_legacy_title_values_of_the_montage_fingerprint_never_change() -> None:
-    from video_pipeline.workflow.validation import _LEGACY_TITLE_SETTINGS
+    from video_pipeline.workflow.fingerprints import _LEGACY_TITLE_SETTINGS
 
     # A Montage validated before the title option was removed (#191) must stay validated: these are the values it
     # was fingerprinted with.
