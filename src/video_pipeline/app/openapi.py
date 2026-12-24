@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 import sys
 
-from .server import AppContext, create_app
+from .context import AppContext
+from .server import create_app
 
 
 def schema() -> dict[str, object]:

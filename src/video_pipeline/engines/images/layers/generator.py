@@ -302,6 +302,11 @@ class LayerGenerator:
         done = len(report.drawn) + len(report.failed)
         events.progress("visuals", f"dessin {done} / {total}", phase="drawing")
 
+    def adopt_dropped(self, spec: LayerSpec, layers_dir: Path, index: LayersIndex, specs: dict[str, LayerSpec]) -> None:
+        """Take the drawing the user just dropped, then compute the marks that changed."""
+        self._adopt(spec, layers_dir, index)
+        self._marks_pass(specs, layers_dir, index)
+
     def _adopt(self, spec: LayerSpec, layers_dir: Path, index: LayersIndex) -> None:
         """A drawing the user dropped: kept as it is, marked as theirs (its marks are recomputed)."""
         path = layers_dir / spec.file

@@ -9,22 +9,29 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ..core import run_files
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.emphasis import emphasis_problem
 from ..core.files import write_json_atomic
 from ..core.run_files import load_script
+from ..core.run_lock import run_lock
 from ..core.script_models import EMOTIONS, Camera, Staging, estimated_duration, first_sentence
 from ..core.script_rules import duration_offset, validate_script
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator, history
 from ..engines.images.visuals.models import ImageEntry
 from ..engines.publishing.base import normalize_hashtags
+from ..engines.script import scene_structure
+from . import silent_voice
+from .refused import Refused
 from .silent_voice import VoiceImpact
+from .validation import StageState, revalidate_after_edit, stage_states
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
@@ -260,6 +267,84 @@ def read_original(run_dir: Path) -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def save_edited(
+    run_dir: Path,
+    settings: Settings,
+    before: dict[str, Any],
+    raw: dict[str, Any],
+    silent: bool = False,
+    plans_only: bool = False,
+) -> ScriptCheck:
+    """The one way an edited script is written.
+
+    Raises:
+        ValueError: with a French message, when the script breaks a rule; nothing is written.
+    """
+    check = check_script(raw, settings)
+    if not check.valid:
+        raise ValueError(check.error or "Script invalide")
+    # The fingerprint of « Script » is the whole file: a change made from « Ambiance » or « Publication » must not
+    # send it back to « to redo » (#407). Read before writing: a script already stale stays so.
+    # ``plans_only``: images accepted from « Ambiance » or « Scènes » (#434), no spoken text changes.
+    keeps_script = (plans_only or outside_script(before, raw)) and any(
+        view.stage == "script" and view.status == "validated" for view in stage_states(run_dir, settings)
+    )
+    keep_original(run_dir)
+    save_script(run_dir, raw)
+    if keeps_script:
+        revalidate_after_edit(run_dir, settings, "script")
+    if silent_voice.keep_voice(run_dir, settings, before, raw, silent) and silent:
+        revalidate_after_edit(run_dir, settings, "script")  # the person has just written this very text
+    return check
+
+
+def restructure(
+    run_dir: Path,
+    settings: Settings,
+    change: Callable[[dict[str, Any]], tuple[dict[str, Any], dict[int, int], list[str]]],
+) -> list[str]:
+    """Add, remove or move a scene (#300): the script, then the verdicts that follow their scene. The warnings.
+
+    Raises:
+        Refused: when the scenes of this run cannot change any more.
+    """
+    with run_lock(run_dir, "scenes"):
+        allowed, reason = scene_structure.scene_edit_allowed(run_dir)
+        if not allowed:
+            raise Refused(reason)
+        before = run_files.read_script(run_dir)
+        raw, mapping, warnings = change(before)
+        keep_original(run_dir)
+        save_script(run_dir, raw)
+        scene_structure.move_factcheck(run_dir, mapping)
+        if check_script(raw, settings).valid:
+            revalidate_after_edit(run_dir, settings, "script")
+    return warnings
+
+
+def save_fixed_scene(
+    run_dir: Path, settings: Settings, before: dict[str, Any], raw: dict[str, Any], silent: bool
+) -> list[StageState]:
+    """The correction of a scene the fact-check contested: « Script » stays validated, the check is to redo."""
+    with run_lock(run_dir, "factcheck-fix"):
+        keep_original(run_dir)
+        save_script(run_dir, raw)
+        silent_voice.keep_voice(run_dir, settings, before, raw, silent)
+        return revalidate_after_edit(run_dir, settings, "script")
+
+
+def restore_image(run_dir: Path, raw: dict[str, Any], kind: str, name: str, version: str) -> None:
+    """Put an older version of an image back (#238); the current one joins the history."""
+    stem = image_stem(run_dir, raw, kind, name)
+    visuals = run_dir / rs.VISUALS_DIR
+    with run_lock(run_dir, "restore-image"):
+        index = KeyframeGenerator.load_index(visuals)
+        entries = index.cast if kind == "cast" else index.scenes
+        key = name if kind == "cast" else str(int(name))
+        entries[key] = history.restore(visuals, stem, version, entries.get(key))
+        KeyframeGenerator.save_index(visuals, index)
 
 
 def image_suffix(data: bytes) -> str:

@@ -24,8 +24,9 @@ from loguru import logger
 from ..core.logs import setup_logging
 from ..worker import run_worker
 from .cli import dispatch
+from .context import AppContext
 from .self_update import SelfUpdater
-from .server import AppContext, create_app
+from .server import create_app
 
 
 class LocalServer:
