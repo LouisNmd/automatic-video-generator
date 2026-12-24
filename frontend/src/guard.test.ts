@@ -66,4 +66,14 @@ describe("charte graphique", () => {
     const dropped = /(?:onClick(?:=\{|: )|search=\{|keep=\{|recheck=\{|onResume=\{|onAsk=\{)[^\n]*?=>\s*void [a-zA-Z(]/;
     expect(screens.filter((f) => dropped.test(code(sources[f])))).toEqual([]);
   });
+
+  it("les niveaux sont nommés, et les fenêtres couvrent les menus, la barre et le contenu (#439)", () => {
+    const written = [...code(styles + ui).matchAll(/z-index:\s*([^;}]+)/g)].map((m) => m[1].trim());
+    expect(written.filter((v) => !/^var\(--z-(content|bar|menu|modal)\)$/.test(v))).toEqual([]);
+    expect(screens.filter((f) => /zIndex/.test(code(sources[f])))).toEqual([]);
+    const level = (name: string) => Number(new RegExp(`--z-${name}:\\s*(\\d+)`).exec(tokens)?.[1]);
+    const levels = ["content", "bar", "menu", "modal"].map(level);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(new Set(levels).size).toBe(4);
+  });
 });

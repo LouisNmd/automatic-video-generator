@@ -35,6 +35,11 @@
   --video-bg: #000000;
   --backdrop: rgba(0, 0, 0, 0.35);
   --shadow: rgba(0, 0, 0, 0.3);
+  /* What covers what (#439), from the bottom up. No other z-index in the app. */
+  --z-content: 1;
+  --z-bar: 10;
+  --z-menu: 20;
+  --z-modal: 30;
   /* Tints behind text, from the --ok, --warn and --err colours. */
   --ok-tint: rgba(17, 101, 47, 0.14);
   --ok-strong: rgba(17, 101, 47, 0.45);

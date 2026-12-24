@@ -153,7 +153,7 @@ button.link, button.link:hover:not(:disabled), button.link:active:not(:disabled)
 .clip { width: 180px; border-radius: 6px; margin-top: 0.3rem; }
 .final { width: 320px; border-radius: 6px; background: var(--video-bg); }
 .notes { white-space: pre-wrap; max-height: 40vh; overflow: auto; font: inherit; }
-.modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: grid; place-items: center; z-index: 10; }
+.modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: grid; place-items: center; z-index: var(--z-modal); }
 .modal { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 16px 24px; width: min(640px, 92vw); max-height: 85vh; overflow: auto; box-shadow: 0 20px 60px var(--shadow); }
 .actions.end { justify-content: flex-end; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
@@ -225,7 +225,7 @@ button.small { font-size: 12px; min-height: 26px; padding: 2px 9px; }
 .step-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .step-num {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-content);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -336,13 +336,13 @@ mark.emphasis { background: transparent; color: var(--accent-text); font-weight:
 .run-head details { position: relative; }
 .run-head summary { cursor: pointer; list-style: none; }
 .run-head summary::-webkit-details-marker { display: none; }
-.run-pop { position: absolute; right: 0; z-index: 5; min-width: 16rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; box-shadow: 0 4px 14px var(--shadow); }
+.run-pop { position: absolute; right: 0; z-index: var(--z-menu); min-width: 16rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; box-shadow: 0 4px 14px var(--shadow); }
 .run-notices p { margin: 0.2rem 0; }
 .run-notices { margin-bottom: 0.4rem; }
 
 /* Fixed action bar of the « Vidéo » page (#227): one main action, always at the same place. */
 .run-page { padding-bottom: 5rem; }
-.action-bar { position: -webkit-sticky; position: sticky; bottom: 0; z-index: 20; margin-top: 1rem; padding: 0.6rem 0.8rem; background: var(--panel); border-top: 1px solid var(--line); }
+.action-bar { position: -webkit-sticky; position: sticky; bottom: 0; z-index: var(--z-bar); margin-top: 1rem; padding: 0.6rem 0.8rem; background: var(--panel); border-top: 1px solid var(--line); }
 .action-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
 .action-bar-left { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 

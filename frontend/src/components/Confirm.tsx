@@ -33,17 +33,34 @@ const TextContext = createContext<AskText>(async () => false);
 /** Shows what an action will redo and its estimated cost, and waits for an explicit yes. */
 export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: ReactNode; usdToEur?: number }) {
   const [request, setRequest] = useState<Request | null>(null);
+  // One question at a time: the one a new question replaces is answered « no », so nothing paid starts without its
+  // own « Confirmer » (#439).
+  const open = useCallback((next: Request) => {
+    setRequest((previous) => {
+      previous?.resolve(false);
+      return next;
+    });
+  }, []);
   const ask = useCallback<Ask>(
-    (title, plan, warning) => new Promise<boolean>((resolve) => setRequest({ title, plan, warning, resolve })),
-    [],
+    (title, plan, warning) => new Promise<boolean>((resolve) => open({ title, plan, warning, resolve })),
+    [open],
   );
   const askText = useCallback<AskText>(
     (title, message, confirmLabel) =>
-      new Promise<boolean>((resolve) => setRequest({ title, plan: null, message, confirmLabel, resolve })),
-    [],
+      new Promise<boolean>((resolve) => open({ title, plan: null, message, confirmLabel, resolve })),
+    [open],
   );
   const [unsaved, setUnsaved] = useState<{ resolve: (answer: UnsavedAnswer) => void } | null>(null);
-  const askUnsaved = useCallback(() => new Promise<UnsavedAnswer>((resolve) => setUnsaved({ resolve })), []);
+  const askUnsaved = useCallback(
+    () =>
+      new Promise<UnsavedAnswer>((resolve) =>
+        setUnsaved((previous) => {
+          previous?.resolve("cancel");
+          return { resolve };
+        }),
+      ),
+    [],
+  );
   const answer = (value: UnsavedAnswer) => {
     unsaved?.resolve(value);
     setUnsaved(null);
