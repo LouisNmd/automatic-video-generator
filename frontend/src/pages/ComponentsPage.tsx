@@ -54,6 +54,9 @@ export function ComponentsPage() {
             <Button variant={variant} busy>
               En cours
             </Button>
+            <Button variant={variant} size="small" busy>
+              En cours, petit
+            </Button>
             <Button variant={variant} disabled>
               Désactivé
             </Button>
@@ -62,6 +65,9 @@ export function ComponentsPage() {
         <div className="components-row">
           <LinkButton>Action en texte</LinkButton>
           <LinkButton disabled>Désactivée</LinkButton>
+          <span>
+            <LinkButton className="busy">En cours</LinkButton>, puis la suite du texte
+          </span>
           <FileButton onFiles={() => {}}>Choisir un fichier…</FileButton>
         </div>
       </Panel>
