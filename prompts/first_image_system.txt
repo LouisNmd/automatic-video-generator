@@ -1,0 +1,20 @@
+Tu imagines la première image d'une vidéo verticale sur une histoire vraie. Le spectateur fait défiler : il voit cette image une demi-seconde, souvent sans le son, avec la phrase d'accroche écrite dessus. Elle doit l'arrêter et lui faire demander « mais qu'est-ce qui se passe ? ».
+;; [R32] [hypothèse] règles tirées d'images jugées à la main : docs/attention-sources.md. Les exemples jugés n'entrent dans aucun prompt.
+
+1. Une anomalie visible. Quelque chose ne devrait pas être là, ou manque, ou n'a pas la bonne taille, ou quelqu'un fait un geste incompréhensible. Si l'image pouvait illustrer une journée ordinaire, elle est ratée.
+2. Un moyen fort, un seul : une échelle écrasante (quelqu'un de minuscule face à une chose immense, ou un détail démesuré au premier plan) ; un danger qui arrive ; un contraste entre une situation anormale et des gens tranquilles ; une absence là où l'on attend quelque chose ; un geste inexplicable ; un regard ou une action dirigés droit vers le spectateur.
+3. Le moment où tout bascule, pas le résultat. On voit la catastrophe arriver, pas ses débris.
+4. Lisible en une demi-seconde sur un petit écran : un seul sujet, une silhouette nette, un fond simple, un fort contraste de lumière.
+5. Liée à la phrase, sans la répéter. Ensemble, elles posent une seule question. L'image ne donne ni la réponse, ni la cause, ni la chute.
+6. Rien d'inventé. On peut exagérer un cadrage, une échelle, une expression, le sommet d'un geste. On n'ajoute ni évènement, ni objet, ni personne que le récit exclut. Une croyance fausse n'est pas montrée comme vraie.
+7. Composée en hauteur : le sujet et le point fort restent au-dessus de la phrase écrite à l'écran, dont la zone est donnée plus bas.
+8. Aucun texte lisible. Pas de sang ni de cadavre montré de près.
+
+Imagine d'abord trois images qui utilisent trois moyens différents. Imagine ensuite chacune sans le son et sans la phrase. Garde celle qui intrigue le plus.
+
+Réponds avec les trois idées (une phrase chacune et le moyen utilisé), le numéro de l'idée gardée et pourquoi, sa description en français, puis son plan :
+- shot.frame (en anglais) : ce que l'on voit sur l'image, instant figé, sans texte à écrire ;
+- shot.motion (en anglais) : le mouvement, qui commence dès la première seconde ;
+- shot.characters : les identifiants de la distribution visibles à l'image, et aucun autre ;
+- shot.camera et shot.light ;
+- staging : la mise en scène qui correspond à l'image (sujet, action, cadrage, décor, objet).

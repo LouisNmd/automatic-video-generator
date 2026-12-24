@@ -118,6 +118,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "visuals.model": ("Modèle d'image", ""),
     "visuals.image_size": ("Taille des images", "0.5K, 1K, 2K ou 4K (le prix change)."),
     "visuals.style": ("Style de dessin", "En anglais ; le même pour toutes les vidéos."),
+    "visuals.first_image": (
+        "Plan dédié à la première image",
+        "Un appel Claude imagine l'image de la scène 1 juste avant de la dessiner (quelques centimes).",
+    ),
     "visuals.label": ("Mention incrustée", "Vide : aucune mention sur l'image."),
     "visuals.max_workers": ("Images générées en parallèle", ""),
     "visuals.fit": ("Cadrage", "auto, cover ou blur."),

@@ -28,6 +28,7 @@ STEP_SERVICE = {
     "motion": "claude",
     "shots": "claude",
     "suggest": "claude",
+    "first_image": "claude",
     "voice": "elevenlabs",
     "visuals": "gemini",
 }

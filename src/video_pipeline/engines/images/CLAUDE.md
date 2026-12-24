@@ -5,6 +5,9 @@
 ## Style and consistency
 One hand-drawn 2D cartoon style (`visuals.style`). The cast is drawn first; a key frame is drawn with the references of its characters; a missing reference blocks that scene with a French message, never a silent fallback. Places are consistent only through words. No stock photos.
 
+## First image (#467)
+`first_image.py` writes the plan of scene 1 with its own prompt; `workflow/first_image.py` decides when (first drawing, or a redraw asked for), never over what the person owns (in doubt, do not replace), never at the price of redrawing another scene, and a failure draws the current plan. `first_image.json` is in no fingerprint. Judged images stay in `tests/fixtures/first_image_judgements.json`, never in a prompt.
+
 ## Never lose an image
 A dropped image always wins and is never overwritten. Any code that replaces an image file calls `visuals/history.archive()` first (`visuals/_remplacées/`): **never `unlink` a generated or dropped image**. `restore()` is free and marks it « manuel ». No automatic cleanup or size limit (ask Louis first); the only deletion is `history.clear()`, confirmed, limited to listed files.
 
@@ -20,4 +23,4 @@ A mark placed by hand is never recalculated over. A scene resolved as 2D gets no
 ## Archives (`archive/`, #305)
 Wikimedia Commons, chosen by hand, licence filtered by code, never animated nor drawn over, records tied to the file content.
 
-**Run files**: `visuals/cast/<id>.png`, `visuals/scene_NN.png`, `visuals/index.json`, `visuals/layers/` (`index.json`, `refusals.jsonl`), `visuals/history.json`, `visuals/_remplacées/`, `visuals/archive.json`, `shot_review.json`, `image_rewrite.json`.
+**Run files**: `visuals/cast/<id>.png`, `visuals/scene_NN.png`, `visuals/index.json`, `visuals/layers/` (`index.json`, `refusals.jsonl`), `visuals/history.json`, `visuals/_remplacées/`, `visuals/archive.json`, `shot_review.json`, `image_rewrite.json`, `first_image.json`.

@@ -186,6 +186,13 @@ def estimate_suggest(settings: Settings, count: int) -> Estimate:
     return Estimate(usd_low=round(two(350, 120), 3), usd_high=round(two(800, 450), 3), detail=f"Claude {model}")
 
 
+def estimate_first_image(settings: Settings) -> Estimate:
+    """The dedicated plan of the first image (#467): one short call, a second one when the plan breaks a rule."""
+    low = claude_usd(settings, settings.llm.model, {"input_tokens": 2_500, "output_tokens": 1_500})
+    high = 2 * claude_usd(settings, settings.llm.model, {"input_tokens": 3_000, "output_tokens": 2_500})
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {settings.llm.model}")
+
+
 def estimate_claude(settings: Settings, kind: Literal["script", "factcheck"]) -> Estimate:
     """A range: the prompt is roughly known, the answer length is not (up to ``llm.max_tokens``)."""
     if kind == "factcheck":
