@@ -29,7 +29,7 @@ from video_pipeline.core.files import write_json_atomic
 from video_pipeline.core.run_files import load_script
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.factcheck import fact_checker
-from video_pipeline.engines.hook import hook_engine
+from video_pipeline.engines.hook import filters, models
 from video_pipeline.engines.images import image_texts, shot_review
 from video_pipeline.engines.images.layers.generator import LayerGenerator
 from video_pipeline.engines.images.visuals import KeyframeGenerator, history
@@ -162,7 +162,7 @@ def _hashes(run_dir: Path) -> dict[str, Any]:
     return {
         "script_review": script_review.texts_hash(raw),
         "proofreader": proofreader.texts_hash(raw),
-        "hook_engine": hook_engine._digest({"é": raw["title"], "a": [1, 2]}),
+        "hook_engine": filters.text_digest({"é": raw["title"], "a": [1, 2]}),
         "title_engine": title_engine.text_hash(script),
         "shot_review": [shot_review.plan_fingerprint(script, i) for i in range(len(script.scenes))],
         "image_texts": image_texts.text_hash("Un été à l'hôtel"),
@@ -221,7 +221,7 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     task_log.append(folder, {"kind": "tâche", "n": 1})
     write_json_atomic(folder / "writer.json", {"é": [1, {"b": None}]})
     write_json_atomic(folder / "store.json", {"é": [1]}, newline=True, make_parents=True)
-    hook = hook_engine.HookResult.model_validate_json((folder / rs.HOOK).read_text(encoding="utf-8"))
+    hook = models.HookResult.model_validate_json((folder / rs.HOOK).read_text(encoding="utf-8"))
     hook.save(folder)
     segment = segments.SegmentEntry(key="k", frames=16, fps=10, file="scene_00.mp4", sha256="s", notes=["été"])
     (folder / "segments").mkdir()

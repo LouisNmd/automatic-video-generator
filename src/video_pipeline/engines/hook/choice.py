@@ -12,7 +12,7 @@ from ...core import run_state as rs
 from ...core.files import read_model
 from ...core.text import plain
 from ..factcheck.fact_checker import FactCheckReport, changed_scenes
-from .hook_engine import LEGEND
+from .filters import LEGEND
 
 HOOK_CHOICE = "hook_choice.json"
 

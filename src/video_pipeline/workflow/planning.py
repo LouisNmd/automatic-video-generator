@@ -29,7 +29,7 @@ from ..core.run_files import load_script, scene_image
 from ..core.script_models import MAX_CAST
 from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import FactCheckReport, changed_scenes, script_hash
-from ..engines.hook.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
+from ..engines.hook.filters import MAX_AUTHOR_CHECKS, MAX_RANKED
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.sound.ambience import Task
 from ..engines.voice.silent_edits import heard_texts

@@ -43,10 +43,8 @@ LONG_TODAY: frozenset[str] = frozenset(
         "app/server.py::create_app",
         "app/shots_api.py::register",
         "core/config.py",
-        "engines/hook/hook_engine.py",
         "app/cli.py::build_parser",
         "app/cli.py::run_command",
-        "workflow/pipeline.py",
         "workflow/planning.py::plan_run",
         "workflow/validation.py",
     }

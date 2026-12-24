@@ -33,7 +33,7 @@ from ...core.hashing import sha256_json
 from ...core.script_models import Script, spoken_words
 from ...core.text import plain
 from ..factcheck.fact_checker import FactCheckReport
-from ..hook.hook_engine import EMPTY_ANNOUNCES, LEGEND, NEAR_DUPLICATE, unsaid_details
+from ..hook.filters import EMPTY_ANNOUNCES, LEGEND, NEAR_DUPLICATE, unsaid_details
 
 __all__ = ["TitleError", "TitlesFile", "filter_problems", "read_titles", "run_titles"]
 

@@ -18,7 +18,7 @@ from ..core.config import SECRET_FIELDS, Settings, load_settings, parse_duration
 from ..core.logs import setup_logging
 from ..core.run_lock import run_lock
 from ..core.tools import FFMPEG_HELP, missing_tools
-from ..engines.hook.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
+from ..engines.hook.filters import MAX_AUTHOR_CHECKS, MAX_RANKED
 from ..engines.images.layers import refusals
 from ..engines.motion2d import require
 from ..engines.script.motion_writer import MAX_HINT_CHARS

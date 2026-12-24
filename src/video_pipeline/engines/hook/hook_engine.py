@@ -15,497 +15,60 @@ this judge sorts, it does not predict.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
 from loguru import logger
-from pydantic import BaseModel, Field
 
 from ...connectors.claude import LLMClient
 from ...core import costs
 from ...core import run_state as rs
 from ...core.config import Settings
 from ...core.files import write_json_atomic
-from ...core.hashing import sha256_json
 from ...core.prompt_files import include_shared, strip_prompt_comments
-from ...core.script_models import Scene, Script, Shot, Staging, hook_sentence, hook_word_count, spoken_words
-from ...core.script_rules import staging_problems
-from ...core.text import plain
-from ..factcheck.fact_checker import ClaimCheck, FactCheckReport
-from ..script.script_style import capitalised, numbers_in
-
-Family = Literal[
-    "defies_sense",
-    "strange_gesture",
-    "impossible_figure",
-    "contradiction",
-    "effect_before_cause",
-    "imminent_danger",
-    "mysterious_object",
-    "hidden_intent",
-]
-FAMILIES: tuple[str, ...] = (
-    "defies_sense",
-    "strange_gesture",
-    "impossible_figure",
-    "contradiction",
-    "effect_before_cause",
-    "imminent_danger",
-    "mysterious_object",
-    "hidden_intent",
+from ...core.script_models import Script, spoken_words
+from ..factcheck.fact_checker import FactCheckReport
+from .filters import (
+    FINALISTS,
+    MAX_AUTHOR_CHECKS,
+    author_problems,
+    describe,
+    fallback_staging,
+    fidelity_problems,
+    filter_problems,
+    hook_text,
+    material_of,
+    pick_finalists,
+    ranking_pool,
+    spoken_story,
+    text_digest,
+    unsaid_details,
+    viewer_problems,
 )
-FAMILY_LABELS: dict[str, str] = {
-    "defies_sense": "geste qui défie le bon sens",
-    "strange_gesture": "geste étrange",
-    "impossible_figure": "chiffre impossible",
-    "contradiction": "contradiction",
-    "effect_before_cause": "effet avant la cause",
-    "imminent_danger": "danger imminent",
-    "mysterious_object": "objet mystérieux",
-    "hidden_intent": "intention cachée",
-    "current": "accroche actuelle du script",
-}
-Form = Literal["question", "statement"]
-#: Where a candidate stopped.
-Stage = Literal["filters", "editor", "viewer", "author", "ranking"]
-
-#: Cost guards: at most this many survivors go through the (long) author check, and into the pairwise ranking.
-MAX_AUTHOR_CHECKS = 8
-MAX_RANKED = 6
-FINALISTS = 3
-#: A candidate that shares this part of its words with a better placed one is the same sentence.
-NEAR_DUPLICATE = 0.7
-
-#: Verdicts of the fact-check that an accroche may rest on (``doubtful``: only said as a legend).
-LEGEND = (
-    "selon la legende",
-    "d'apres la legende",
-    "dit-on",
-    "selon la tradition",
-    "a ce qu'on raconte",
-    "parait-il",
-    "selon certains",
-    "on raconte que",
-    "d'apres la tradition",
+from .models import (
+    AuthorCheck,
+    Candidate,
+    CandidateBatch,
+    EditorReview,
+    HookEntry,
+    HookError,
+    HookResult,
+    MaterialItem,
+    PairChoice,
+    ViewerReading,
 )
-_MONTHS = "janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre"
-#: A full date, or a year that opens the sentence; a year elsewhere may be the surprise itself (#442). On ``_plain``.
-FULL_DATE = re.compile(rf"\b(?:1er|\d{{1,2}}) (?:{_MONTHS}) (?:1\d{{3}}|20\d{{2}})\b")
-LEADING_YEAR = re.compile(r"^\W*(?:(?:en|l'an|l'annee) (?:1\d{3}|20\d{2})\b|(?:1\d{3}|20\d{2}) ?[,:])")
-GREETINGS = re.compile(r"\b(bonjour|salut|bonsoir|coucou|hello|bienvenue)\b", re.IGNORECASE)
-EMPTY_ANNOUNCES = re.compile(
-    r"va vous surprendre|vous allez (?:être |etre )?(?:surpris|choqué|choque|stupéfait)|"
-    r"vous n['’]allez pas (?:le |y )?croire|vous ne devinerez (?:jamais|pas)|"
-    r"incroyable mais vrai|ce qui s['’]est passé ensuite|aujourd['’]hui,? (?:on|nous|je)|"
-    r"je vais vous (?:raconter|expliquer|parler)|on va (?:voir|parler|découvrir)",
-    re.IGNORECASE,
-)
-
-
-class HookError(RuntimeError):
-    """The engine cannot run (no fact-check yet, no usable answer): French message, the script is untouched."""
-
 
 # ------------------------------------------------------------------ what the model writes and answers
-
-
-class Edit(BaseModel):
-    """A change asked of the script so that the story answers the hook."""
-
-    scene: int = Field(description="Numéro de la scène (à partir de 0) à retoucher.")
-    before: str = Field(description="Le passage actuel (recopié), ou vide pour un ajout.")
-    after: str = Field(description="Le passage retouché, en français oral.")
-    essential: bool = Field(description="true si l'accroche ne tient pas sans cette retouche.")
-
-
-class Evidence(BaseModel):
-    """Where the script says what the hook shows (#370)."""
-
-    scene: int = Field(description="Numéro de la scène (à partir de 0) où la voix le dit.")
-    passage: str = Field(description="Le passage de cette scène, recopié mot pour mot.")
-
-
-class Candidate(BaseModel):
-    text: str = Field(description="L'accroche : une seule phrase en français oral, lue par la voix.")
-    family: Family = Field(
-        description=(
-            "defies_sense : un personnage fait quelque chose qui défie le bon sens, sans que l'on sache pourquoi ni "
-            "comment ; strange_gesture ; impossible_figure ; contradiction ; effect_before_cause ; imminent_danger ; "
-            "mysterious_object ; hidden_intent : l'intention cachée d'un geste."
-        )
-    )
-    form: Form = Field(description="question : une question directe ; statement : une affirmation.")
-    claim_scene: int = Field(description="Scène (à partir de 0) de l'affirmation de la liste dont l'accroche part.")
-    claim: str = Field(description="L'affirmation d'origine, recopiée de la liste fournie.")
-    script_evidence: Evidence = Field(description="Le passage du récit qui dit ce que l'accroche montre.")
-    shot: Shot = Field(description="Le plan de la scène 0 : l'image que cette accroche montre.")
-    staging: Staging = Field(description="La mise en scène de la scène 0 pour le moteur 2D.")
-    sound: str = Field(description="En anglais : le bruit lié à l'action, ou vide.")
-    image_fr: str = Field(
-        default="",
-        description="En français : ce que le spectateur voit sur la première image, en une phrase, sans jargon.",
-    )
-    sound_fr: str = Field(default="", description="En français : le bruit prévu, en quelques mots, ou vide.")
-    open_question: str = Field(description="La question que le spectateur se pose après l'accroche, en une phrase.")
-    answered_in_scene: int = Field(description="Numéro de la scène (à partir de 0) qui répond à cette question.")
-    edits: list[Edit] = Field(default_factory=list, description="Retouches demandées au script. Liste vide si aucune.")
-
-
-class CandidateBatch(BaseModel):
-    # Written before the candidates (#442): the model looks for the strongest fact first.
-    strongest_fact: str = Field(description="LE fait du récit qu'une personne d'aujourd'hui croirait impossible.")
-    broken_belief: str = Field(description="L'évidence du spectateur que ce fait contredit.")
-    candidates: list[Candidate]
-
-
-class EditedHook(BaseModel):
-    id: int = Field(description="Le numéro de l'accroche relue.")
-    dropped: bool = Field(description="true si l'accroche est écartée.")
-    reason: str = Field(default="", description="Si dropped : pourquoi, en une phrase. Sinon vide.")
-    rewrite: str = Field(default="", description="Si gardée : la phrase réécrite, ou l'originale. Sinon vide.")
-
-
-class EditorReview(BaseModel):
-    """The separate reader (#442): it gets the story and the sentences, never the author's instructions."""
-
-    hooks: list[EditedHook]
-
-
-class ViewerReading(BaseModel):
-    """What a viewer who has only the sentence and the image understands and wonders."""
-
-    who: str = Field(description="Qui est dans la phrase ? Une courte description.")
-    unidentified_people: int = Field(
-        description="Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »)."
-    )
-    question: str = Field(description="La question que tu te poses. Vide si aucune.")
-    imagined_ending: str = Field(description="La fin que tu imagines, en une phrase.")
-    guess_from_image_alone: str = Field(description="Ce que tu devines avec l'image SEULE, sans la phrase.")
-    humor: bool = Field(
-        description=(
-            "true seulement si la phrase fait une blague, un jeu de mots ou un trait d'esprit. Un fait cocasse ou "
-            "absurde raconté sérieusement n'en est pas."
-        )
-    )
-    anachronistic_country: bool = Field(
-        description="true si un nom de pays actuel désigne un territoire ancien (anachronisme)."
-    )
-    school_question: bool = Field(
-        default=False,
-        description=(
-            "true si c'est une question de cours : une définition, une origine ou une connaissance générale "
-            "(« qu'est-ce que… ? », « d'où vient… ? », « à quoi sert… ? »)."
-        ),
-    )
-    clumsy: bool = Field(
-        default=False, description="true si la phrase est lourde ou peu naturelle quand on la dit à voix haute."
-    )
-    clumsy_word: str = Field(default="", description="Si clumsy : le mot ou le passage qui gêne. Sinon vide.")
-    ordinary_event: bool = Field(
-        default=False,
-        description=(
-            "true si un évènement banal peut donner exactement cette phrase : rien d'extraordinaire n'y est nommé."
-        ),
-    )
-    ordinary_event_which: str = Field(default="", description="Si ordinary_event : lequel. Sinon vide.")
-    sounds_like_lesson: bool = Field(
-        default=False,
-        description="true si on croit à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie.",
-    )
-    misleading_word: bool = Field(
-        default=False,
-        description=(
-            "true seulement si un mot fait comprendre une autre histoire que celle de la phrase. Un mot surprenant, "
-            "fort ou imagé n'est pas trompeur."
-        ),
-    )
-    misleading_word_which: str = Field(default="", description="Si misleading_word : ce mot. Sinon vide.")
-    unclear_link: bool = Field(
-        default=False, description="true si les deux parties de la phrase semblent sans rapport."
-    )
-    unknown_reference: bool = Field(
-        default=False,
-        description=(
-            "true seulement si la phrase est incompréhensible sans connaître déjà quelqu'un ou quelque chose (« le "
-            "roi » sans dire lequel ni rien montrer). « Ce médecin » ou « cette femme », montrés par l'image, ne "
-            "comptent pas."
-        ),
-    )
-    unknown_reference_which: str = Field(default="", description="Si unknown_reference : laquelle. Sinon vide.")
-    ordinary_answer: bool = Field(
-        default=False, description="true si c'est une question à laquelle une réponse banale vient aussitôt."
-    )
-    ordinary_answer_which: str = Field(default="", description="Si ordinary_answer : cette réponse. Sinon vide.")
-    flat: bool = Field(default=False, description="true si la phrase explique tout sans rien faire ressentir.")
-
-
-class AuthorCheck(BaseModel):
-    """The author, who knows the story, checks the candidate against it."""
-
-    ending_matches_payoff: bool = Field(description="true si la fin imaginée par le spectateur est la vraie chute.")
-    image_gives_payoff: bool = Field(description="true si ce que l'image seule fait deviner est la vraie chute.")
-    shows_cause: bool = Field(
-        description="true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte."
-    )
-    false_alone: bool = Field(
-        description="true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux."
-    )
-    answered_in_story: bool = Field(description="true si le récit actuel contient la réponse à la question ouverte.")
-    answered_with_edits: bool = Field(
-        description="true si le récit contient la réponse une fois les retouches proposées appliquées."
-    )
-    explanation_given: bool = Field(
-        default=False,
-        description=(
-            "true si la phrase donne le COMMENT, le POURQUOI ou la ruse : il n'y a plus rien à découvrir. Dire "
-            "l'issue, ou un acte et son but, ne suffit pas."
-        ),
-    )
-    weaker_fact: bool = Field(
-        default=False, description="true si le récit contient un fait nettement plus surprenant que celui de la phrase."
-    )
-    weaker_fact_which: str = Field(default="", description="Si weaker_fact : ce fait. Sinon vide.")
-    side_subject: bool = Field(
-        default=False, description="true si la phrase porte sur un point secondaire de la vidéo."
-    )
-    unkept_promise: bool = Field(
-        default=False,
-        description="true si une question en « comment » ou « pourquoi » annonce une explication absente du récit.",
-    )
-    misleading_time: bool = Field(
-        default=False, description="true si la phrase trompe sur la durée ou l'enchaînement des évènements."
-    )
-    adds_detail: bool = Field(
-        default=False,
-        description="true si l'accroche cite un nom, un nombre, un lieu, un geste ou un objet qu'aucune scène ne dit.",
-    )
-    edits_add_fact: bool = Field(
-        default=False, description="true si une retouche proposée ajoute un fait que le récit ne dit pas."
-    )
-    note: str = Field(default="", description="Une phrase qui explique le refus, s'il y en a un.")
-
-
-class PairChoice(BaseModel):
-    stays: Literal["A", "B"] = Field(description="Laquelle te surprend le plus ?")
-    reason: str = Field(default="", description="En une phrase.")
 
 
 # ------------------------------------------------------------------ what hook.json holds
 
 
-class MaterialItem(BaseModel):
-    scene: int
-    claim: str
-    verdict: str
-    explanation: str = ""
-
-
-class HookEntry(BaseModel):
-    """One candidate, with why it was kept or refused (``hook.json`` explains every decision)."""
-
-    id: int
-    source: Literal["current", "new"] = "new"
-    text: str
-    #: What the author wrote and what the separate reader proposed (#442); ``text`` is the one that is used.
-    original: str = ""
-    rewrite: str = ""
-    family: str
-    form: str
-    claim_scene: int = 0
-    claim: str = ""
-    claim_verdict: str = ""
-    script_evidence: Evidence | None = None
-    shot: Shot
-    staging: Staging
-    sound: str = ""
-    #: The first image and the noise in French, for the person who chooses (the English ones feed the drawing).
-    image_fr: str = ""
-    sound_fr: str = ""
-    open_question: str = ""
-    answered_in_scene: int = 0
-    edits: list[Edit] = Field(default_factory=list)
-    #: ``refused`` (with ``stage`` and ``reasons``), ``kept`` (survived but is not a finalist) or ``finalist``.
-    status: Literal["refused", "kept", "finalist"] = "kept"
-    stage: Stage = "filters"
-    reasons: list[str] = Field(default_factory=list)
-    viewer: ViewerReading | None = None
-    author: AuthorCheck | None = None
-    #: Pairwise points (2 for a win in both orders, 1 per win otherwise); None when not ranked.
-    points: int | None = None
-    rank: int | None = None
-
-
-class HookResult(BaseModel):
-    """``hook.json``: the finalists, every refusal with its reason, and the fingerprints of what was read."""
-
-    script_hash: str
-    factcheck_hash: str
-    max_hook_words: int
-    material: list[MaterialItem] = Field(default_factory=list)
-    entries: list[HookEntry] = Field(default_factory=list)
-    finalists: list[int] = Field(default_factory=list)
-    weak_subject: bool = False
-    #: What the candidates were written from (#442); empty in older files.
-    strongest_fact: str = ""
-    broken_belief: str = ""
-    #: How many candidates each reason refused: to watch the new rules, never to block.
-    refusal_counts: dict[str, int] = Field(default_factory=dict)
-    reason: str = ""
-    warnings: list[str] = Field(default_factory=list)
-
-    def save(self, run_dir: Path) -> None:
-        write_json_atomic(run_dir / rs.HOOK, self.model_dump())
-
-    @classmethod
-    def load(cls, run_dir: Path) -> HookResult | None:
-        try:
-            return cls.model_validate_json((run_dir / rs.HOOK).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-
-
 # ------------------------------------------------------------------ helpers
 
 
-def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", plain(text)))
-
-
-def _digest(data: object) -> str:
-    return sha256_json(data, ensure_ascii=False, sort_keys=True, default=None)
-
-
-def hook_text(script: Script) -> str:
-    """The current hook: the first sentence of scene 0, with its closing mark."""
-    return hook_sentence(" ".join(spoken_words(script.scenes[0].text))).sentence
-
-
-def describe(entry_shot: Shot, sound: str) -> str:
-    """What the viewer sees and hears: the image, never the script (the judge does not get anything else)."""
-    lines = [f"Image de départ : {entry_shot.frame}", f"Ce qui se passe : {entry_shot.motion}"]
-    if sound.strip():
-        lines.append(f"Bruit : {sound}")
-    return "\n".join(lines)
-
-
-def material_of(report: FactCheckReport) -> list[MaterialItem]:
-    """The claims an accroche may start from: confirmed ones, and doubtful ones (only said as a legend)."""
-    return [
-        MaterialItem(scene=c.scene, claim=c.claim, verdict=c.verdict, explanation=c.explanation)
-        for c in report.checks
-        if c.verdict in ("confirmed", "doubtful")
-    ]
-
-
-def _find_claim(report: FactCheckReport, scene: int, claim: str) -> ClaimCheck | None:
-    wanted = plain(claim).strip()
-    if not wanted:
-        return None
-    for check in report.checks:
-        have = plain(check.claim).strip()
-        if check.scene == scene and (have == wanted or have in wanted or wanted in have):
-            return check
-    return None
-
-
 # ------------------------------------------------------------------ filters (code, free)
-
-
-def text_problems(text: str, settings: Settings) -> list[str]:
-    """What the sentence alone is refused for, whatever the story: French reasons, empty when it passes."""
-    problems: list[str] = []
-    words = hook_word_count(text)
-    limit = settings.project.max_hook_words
-    if words > limit:
-        problems.append(f"{words} mots, maximum {limit}")
-    if not text.strip():
-        problems.append("phrase vide")
-    bare = plain(text)
-    if FULL_DATE.search(bare) or LEADING_YEAR.search(bare):
-        problems.append("contient une date complète ou commence par une année")
-    if GREETINGS.search(text):
-        problems.append("salutation")
-    if EMPTY_ANNOUNCES.search(text):
-        problems.append("annonce vide (« va vous surprendre »…)")
-    return problems
-
-
-def near_duplicate(a: str, b: str) -> bool:
-    """The two sentences share so many words that they are the same one."""
-    first, second = _words(a), _words(b)
-    return len(first & second) / max(1, min(len(first), len(second))) >= NEAR_DUPLICATE
-
-
-def filter_problems(
-    entry: HookEntry, report: FactCheckReport, settings: Settings, earlier: list[HookEntry]
-) -> list[str]:
-    """Why a candidate is refused before any judge is paid: French reasons, empty when it passes."""
-    problems = text_problems(entry.text, settings)
-    problems += _claim_problems(entry, report)
-    scene = Scene(text=entry.text, beat="hook", shot=entry.shot, claims=[entry.claim], staging=entry.staging)
-    problems += [p.replace("scène 1 : ", "") for p in staging_problems(0, scene)]
-    for other in earlier:
-        # Only the same words here: two close wordings are both judged, ``pick_finalists`` keeps one of them.
-        if other.status != "refused" and _words(entry.text) == _words(other.text):
-            problems.append(f"presque identique à la candidate {other.id + 1}")
-            break
-    return problems
-
-
-def _claim_problems(entry: HookEntry, report: FactCheckReport) -> list[str]:
-    if entry.source == "current":
-        checks = [c for c in report.checks if c.scene == 0]
-    else:
-        found = _find_claim(report, entry.claim_scene, entry.claim)
-        if found is None:
-            return ["l'affirmation d'origine n'existe pas dans la vérification des faits"]
-        entry.claim_verdict = found.verdict
-        checks = [found]
-    problems: list[str] = []
-    for check in checks:
-        if entry.source == "current":
-            entry.claim_verdict = entry.claim_verdict or check.verdict
-        if check.verdict == "confirmed":
-            continue
-        if check.verdict == "doubtful":
-            said = plain(entry.text)
-            if not any(phrase in said for phrase in LEGEND):
-                problems.append("affirmation douteuse : la phrase doit dire « selon la légende » ou équivalent")
-        else:
-            problems.append(f"affirmation « {check.verdict} » : interdite dans une accroche")
-    return problems
-
-
-def fidelity_problems(entry: HookEntry, story: list[str]) -> list[str]:
-    """The hook only shows what the voice says (#370): the cited passage, the numbers and the names. Free."""
-    if entry.source == "current":
-        return []
-    problems: list[str] = []
-    evidence = entry.script_evidence
-    wanted = " ".join(re.findall(r"[a-z0-9]+", plain(evidence.passage))) if evidence else ""
-    if evidence is None or not wanted or not 0 <= evidence.scene < len(story):
-        problems.append("aucun passage du script à l'appui")
-    elif f" {wanted} " not in f" {' '.join(re.findall(r'[a-z0-9]+', plain(story[evidence.scene])))} ":
-        problems.append("le passage cité n'est pas dans la scène indiquée")
-    unsaid = unsaid_details(entry.text, story)
-    if unsaid:
-        problems.append(f"absent du script : {', '.join(unsaid)}")
-    return problems
-
-
-def unsaid_details(text: str, story: list[str]) -> list[str]:
-    """The numbers and proper nouns (capital inside a sentence) of ``text`` that no scene says."""
-    said = " ".join(story)
-    numbers = sorted(numbers_in(text) - numbers_in(said))
-    words = _words(said)
-    names = sorted({word for word, opening in capitalised(text) if not opening and not _words(word) <= words})
-    return [*map(str, numbers), *names]
-
-
-def spoken_story(script: Script) -> list[str]:
-    return [" ".join(spoken_words(scene.text)) for scene in script.scenes]
 
 
 # ------------------------------------------------------------------ prompts
@@ -678,8 +241,8 @@ class HookEngine:
         if not script.scenes:
             raise HookError("Le script n'a aucune scène.")
         result = HookResult(
-            script_hash=_digest(script_raw),
-            factcheck_hash=_digest(report.model_dump(mode="json")),
+            script_hash=text_digest(script_raw),
+            factcheck_hash=text_digest(report.model_dump(mode="json")),
             max_hook_words=self.settings.project.max_hook_words,
             material=material_of(report),
         )
@@ -709,7 +272,7 @@ class HookEngine:
 
     def _entries(self, script: Script, written: list[Candidate]) -> list[HookEntry]:
         first = script.scenes[0]
-        current_staging = first.staging or _fallback_staging(first.text)
+        current_staging = first.staging or fallback_staging(first.text)
         entries = [
             HookEntry(
                 id=0,
@@ -861,96 +424,6 @@ class HookEngine:
         top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
         causes = " ; ".join(f"{reason} ({n})" for reason, n in top)
         return f"Aucune accroche ne passe les filtres et les juges. Principaux refus : {causes}."
-
-
-def _fallback_staging(text: str) -> Staging:
-    """A script written before the 2D engine has no description: the current hook then fails the staging filter."""
-    return Staging(subject="character", action="none", framing="medium", decor="", object="", target="")
-
-
-def viewer_problems(reading: ViewerReading) -> list[str]:
-    """What the code decides from the viewer's answers."""
-    problems: list[str] = []
-    if reading.unidentified_people > 1:
-        problems.append("plus d'une personne impossible à identifier (« il » et « ils »)")
-    if not reading.question.strip():
-        problems.append("aucune question ne se pose")
-    if reading.ordinary_event:
-        which = reading.ordinary_event_which.strip()
-        problems.append("un évènement banal donne la même phrase" + (f" : {which}" if which else ""))
-    if reading.sounds_like_lesson:
-        problems.append("on croit à une vidéo de sciences ou de conseils, pas à une histoire vraie")
-    if reading.misleading_word:
-        word = reading.misleading_word_which.strip()
-        problems.append("un mot évoque autre chose" + (f" : « {word} »" if word else ""))
-    if reading.unclear_link:
-        problems.append("les deux parties de la phrase semblent sans rapport")
-    if reading.unknown_reference:
-        which = reading.unknown_reference_which.strip()
-        problems.append("suppose connu ce qui ne l'est pas" + (f" : « {which} »" if which else ""))
-    if reading.ordinary_answer:
-        which = reading.ordinary_answer_which.strip()
-        problems.append("la question appelle une réponse banale" + (f" : {which}" if which else ""))
-    if reading.flat:
-        problems.append("la phrase explique tout sans rien faire ressentir")
-    if reading.humor:
-        problems.append("de l'humour (décision : pas d'humour)")
-    if reading.anachronistic_country:
-        problems.append("un nom de pays actuel désigne un territoire ancien")
-    if reading.school_question:
-        problems.append("question de cours (définition, origine, culture générale)")
-    if reading.clumsy:
-        word = reading.clumsy_word.strip()
-        problems.append("phrase peu naturelle" + (f" : « {word} »" if word else ""))
-    return problems
-
-
-def author_problems(check: AuthorCheck, question: bool = True) -> list[str]:
-    """What the code decides from the author's answers (the story is the reference).
-
-    Two rules were replayed on real answers to Louis's sentences (#442). ``image_gives_payoff`` no longer refuses: the
-    outcome may be told or seen, only the explanation may not. A missing answer or an unkept promise only
-    refuses a ``question``: a statement promises none.
-    """
-    problems: list[str] = []
-    if check.explanation_given:
-        problems.append("la phrase donne le comment, le pourquoi ou la ruse : rien à découvrir")
-    if check.shows_cause:
-        problems.append("la phrase ou l'image montre la cause : c'est la question ouverte")
-    if check.weaker_fact:
-        which = check.weaker_fact_which.strip()
-        problems.append("un fait bien plus surprenant existe" + (f" : {which}" if which else ""))
-    if check.side_subject:
-        problems.append("porte sur un point secondaire de la vidéo")
-    if question and check.unkept_promise:
-        problems.append("annonce une explication que le récit ne donne pas")
-    if check.misleading_time:
-        problems.append("trompe sur la durée ou l'enchaînement des évènements")
-    if check.adds_detail:
-        problems.append("cite un détail qu'aucune scène ne dit")
-    if check.edits_add_fact:
-        problems.append("une retouche ajoute un fait que le script ne dit pas")
-    if check.false_alone:
-        problems.append("vue seule, l'accroche fait croire quelque chose de faux")
-    if question and not check.answered_in_story and not check.answered_with_edits:
-        problems.append("le récit ne répond pas à la question, et aucune retouche ne l'ajoute")
-    if problems and check.note.strip():
-        problems.append(check.note.strip())
-    return problems
-
-
-def ranking_pool(alive: list[HookEntry]) -> list[HookEntry]:
-    """At most ``MAX_RANKED`` survivors, in the order they were written."""
-    return alive[:MAX_RANKED]
-
-
-def pick_finalists(ordered: list[HookEntry]) -> list[HookEntry]:
-    """The best ``FINALISTS``, without two nearly identical sentences: no quota of family or form (#442)."""
-    chosen: list[HookEntry] = []
-    for entry in ordered:
-        if len(chosen) < FINALISTS and not any(near_duplicate(entry.text, c.text) for c in chosen):
-            chosen.append(entry)
-    return chosen
 
 
 # ------------------------------------------------------------------ files

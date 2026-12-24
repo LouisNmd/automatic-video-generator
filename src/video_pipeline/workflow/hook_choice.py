@@ -24,7 +24,8 @@ from ..core.files import write_json_atomic
 from ..core.script_models import first_sentence, hook_sentence, hook_word_count
 from ..engines.factcheck.fact_checker import FactCheckReport
 from ..engines.hook.choice import HOOK_CHOICE, HookChoice, Kind
-from ..engines.hook.hook_engine import Edit, HookEntry, HookResult, filter_problems
+from ..engines.hook.filters import filter_problems
+from ..engines.hook.models import Edit, HookEntry, HookResult
 from . import editing
 from .validation import revalidate_after_edit
 

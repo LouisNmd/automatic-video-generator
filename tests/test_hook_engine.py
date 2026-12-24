@@ -15,29 +15,30 @@ from video_pipeline.core.config import Settings
 from video_pipeline.core.prompt_files import load_system_prompt
 from video_pipeline.core.script_models import Script, Shot, Staging
 from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport
-from video_pipeline.engines.hook.hook_engine import (
+from video_pipeline.engines.hook.filters import (
     FINALISTS,
     MAX_AUTHOR_CHECKS,
     MAX_RANKED,
+    author_problems,
+    filter_problems,
+    material_of,
+    pick_finalists,
+    text_problems,
+    viewer_problems,
+)
+from video_pipeline.engines.hook.hook_engine import HookEngine, run_hook
+from video_pipeline.engines.hook.models import (
     AuthorCheck,
     Candidate,
     CandidateBatch,
     EditedHook,
     EditorReview,
     Evidence,
-    HookEngine,
     HookEntry,
     HookError,
     HookResult,
     PairChoice,
     ViewerReading,
-    author_problems,
-    filter_problems,
-    material_of,
-    pick_finalists,
-    run_hook,
-    text_problems,
-    viewer_problems,
 )
 from video_pipeline.engines.script.script_generator import ScriptGenerator
 from video_pipeline.workflow import estimates
@@ -527,7 +528,7 @@ def test_the_judged_sentences_are_in_no_prompt() -> None:
         "Il ne croit pas qu'ils vont tirer", "Cette guerre a duré moins d'une heure", "Le matin, un sultan",
         "Ils s'attachent des oreillers", "foncé vers un volcan", "mesurer la terre entière",
     ]  # fmt: skip
-    texts = [Path("src/video_pipeline/engines/hook/hook_engine.py").read_text(encoding="utf-8")]
+    texts = [p.read_text(encoding="utf-8") for p in Path("src/video_pipeline/engines/hook").glob("*.py")]
     texts += [p.read_text(encoding="utf-8") for p in Path("prompts").glob("*.txt")]
     for text in texts:
         for sentence in forbidden:

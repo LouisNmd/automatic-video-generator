@@ -63,3 +63,18 @@ def read_script(run_dir: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError("script.json illisible")
     return data
+
+
+def checked_script(run_dir: Path) -> dict[str, Any]:
+    """``script.json``, refused with a French message when a step could not use it."""
+    path = run_dir / rs.SCRIPT
+    try:
+        script = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{path} n'est pas un JSON valide : {e}") from e
+    if not isinstance(script, dict) or not script.get("scenes"):
+        raise ValueError(f"{path} ne contient aucune scène")
+    for i, scene in enumerate(script["scenes"]):
+        if not isinstance(scene, dict) or not str(scene.get("text", "")).strip():
+            raise ValueError(f"{path} : la scène {i} n'a pas de texte")
+    return script

@@ -18,47 +18,34 @@ from typing import Any, TypeVar
 from loguru import logger
 
 from .. import __version__
-from ..connectors.claude import LLMClient
 from ..core import costs, cover_data, events
 from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
 from ..core.clip_models import ClipModel, get_model
-from ..core.config import Settings, check_duration, data_root
-from ..core.files import write_json_atomic
-from ..core.run_files import load_script, raw_scenes
-from ..core.run_lock import is_locked, run_lock
-from ..core.run_state import RunState, create_run_directory, run_settings
-from ..core.script_models import Script
-from ..core.script_rules import validate_script
+from ..core.config import Settings, check_duration
+from ..core.run_files import checked_script, raw_scenes
+from ..core.run_lock import run_lock
+from ..core.run_state import RunState, create_run_directory
 from ..core.timeline import Timeline
 from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
-from ..engines.hook.choice import read_choice
-from ..engines.hook.hook_engine import HookError, run_hook
-from ..engines.images import image_texts
-from ..engines.images.archive import queries as archive_queries
-from ..engines.images.image_rewriter import ImageRewriter
-from ..engines.images.shot_review import ShotReviewer
 from ..engines.images.visuals import KeyframeGenerator
 from ..engines.montage.assembler import Assembler
 from ..engines.montage.captions import CaptionsGenerator
 from ..engines.montage.effects import build_effects
 from ..engines.montage.scene_render import assemble_from_segments, render_preview, undrawn_2d_warning
 from ..engines.publishing import cover
-from ..engines.script.motion_writer import MotionWriter, apply_motions
-from ..engines.script.plan_writer import PlanWriter
-from ..engines.script.proofreader import Proofreader
-from ..engines.script.script_generator import Idea, ScriptGenerator
-from ..engines.script.script_review import ReviewRecord, ScriptReviewer, texts_hash
-from ..engines.script.script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite, build_proposal
+from ..engines.script.motion_writer import MotionWriter
+from ..engines.script.script_generator import ScriptGenerator
+from ..engines.script.script_review import ScriptReviewer
+from ..engines.script.script_rewrite import MAX_INSTRUCTIONS
 from ..engines.sound import ambience
 from ..engines.sound.loudness import music_gain as music_gain_for
 from ..engines.sound.music import MusicChoice, credit_line, resolve_music
-from ..engines.titles.title_engine import TitleError, run_titles
 from ..engines.voice.voice_generator import VoiceGenerator, scene_beats
-from . import validation
-from .review import clips_estimate, validation_checklist
+from . import pictures, report, validation, writing
 from .validation import edit_fingerprint
+from .writing import own_duration, own_idea
 
 T = TypeVar("T")
 
@@ -68,18 +55,6 @@ REGENERABLE = ("script", "factcheck", "voice", "visuals", "captions", "clips")
 
 class FactCheckBlocked(RuntimeError):
     """Raised when the fact-check found false claims and the user has not accepted them."""
-
-
-_STATE_NAMES = {
-    "validated": "validée",
-    "to_validate": "à valider",
-    "stale": "à revalider",
-    "running": "en cours",
-    "failed": "en échec",
-    "ready": "prête",
-    "locked": "verrouillée",
-    "skipped": "sans objet",
-}
 
 
 class Pipeline:
@@ -445,65 +420,15 @@ class Pipeline:
         """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "motion"):
-            return self._write_motion(run_dir, scenes, force or propose, hint, propose)
-
-    def _write_motion(
-        self, run_dir: Path, scenes: set[int] | None, force: bool, hint: str | None, propose: bool
-    ) -> Path | dict[str, Any]:
-        raw = self._load_script(run_dir)
-        script: Script = load_script(raw)
-        count = len(script.scenes)
-        asked = set(range(count)) if scenes is None else set(scenes)
-        outside = sorted(i for i in asked if not 0 <= i < count)
-        if outside:
-            raise ValueError(f"Scènes inconnues : {', '.join(map(str, outside))} (le script en a {count})")
-        targets = sorted(i for i in asked if force or not script.scenes[i].shot.motion.strip())
-        events.step("motion", "started")
-        if not targets:
-            logger.info("Toutes les scènes demandées ont déjà un mouvement : rien à écrire (--force pour les refaire).")
-            events.step("motion", "done", detail="rien à écrire")
-            return {"motions": {}} if propose else run_dir
-        try:
-            logger.info(f"Mouvement à écrire (Claude) pour les scènes {', '.join(map(str, targets))}")
-            with costs.context(run_dir, "motion"):
-                motions = self.motion_writer.write(script, targets, hint)
-            if propose:
-                events.step("motion", "done", detail=f"{len(motions)} proposition(s)")
-                return {"motions": {str(i): text for i, text in motions.items()}}
-            original = run_dir / rs.SCRIPT_ORIGINAL
-            if not original.exists():
-                # Kept once, like the first edit of the app: the script as it was generated.
-                original.write_text((run_dir / rs.SCRIPT).read_text(encoding="utf-8"), encoding="utf-8")
-            write_json_atomic(run_dir / rs.SCRIPT, apply_motions(raw, motions))
-        except Exception as e:
-            events.step("motion", "failed", error=str(e))
-            raise
-        events.step("motion", "done", detail=f"{len(motions)} scène(s)")
-        logger.success(f"Mouvement écrit pour {len(motions)} scène(s) dans {run_dir / rs.SCRIPT}")
-        logger.info(
-            "Rien n'a été payé pour les images ni les clips. Les clips de ces scènes seront refaits "
-            "à la prochaine animation, sur demande explicite."
-        )
-        return run_dir
+            return writing.write_motion(
+                self.settings, lambda: self.motion_writer, run_dir, scenes, force or propose, hint, propose
+            )
 
     def propose_plan(self, run_dir: Path, index: int) -> dict[str, Any]:
         """Propose the shot and staging of one scene (#300). Nothing is saved: the person accepts it."""
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "plan"):
-            script = load_script(self._load_script(run_dir))
-            if not 0 <= index < len(script.scenes):
-                raise ValueError(f"Scène {index + 1} inconnue")
-            if not script.scenes[index].text.strip():
-                raise ValueError(f"Écrivez d'abord le texte de la scène {index + 1}, puis enregistrez.")
-            events.step("motion", "started")
-            try:
-                with costs.context(run_dir, "script"):
-                    plan = PlanWriter(self.settings).write(script, index)
-            except Exception as e:
-                events.step("motion", "failed", error=str(e))
-                raise
-            events.step("motion", "done", detail="1 proposition")
-            return {"scene": index, **plan.model_dump(mode="json", exclude_none=True)}
+            return writing.propose_plan(self.settings, run_dir, index)
 
     def image_text(
         self, run_dir: Path, index: int, hint: str | None = None, french: dict[str, str] | None = None
@@ -513,41 +438,14 @@ class Pipeline:
         A rewrite or an edited French text is stored as a proposal; nothing is applied to the script.
         """
         run_dir = run_dir.resolve()
-        settings = rs.settings_of_run(run_dir, self.settings)
         with events.listening(self.on_event), run_lock(run_dir, "image-text"):
-            script = load_script(self._load_script(run_dir))
-            if not 0 <= index < len(script.scenes):
-                raise ValueError(f"Scène {index + 1} inconnue")
-            plan = image_texts.drawing(settings, run_dir / rs.VISUALS_DIR, script, index)
-            writer = ImageRewriter(settings)
-            events.step("motion", "started")
-            try:
-                with costs.context(run_dir, "script"):
-                    proposal = None
-                    if hint is not None:
-                        proposal = writer.rewrite(run_dir, script, index, plan, hint)
-                    elif french:
-                        proposal = writer.from_french(run_dir, plan, french)
-                    else:
-                        writer.to_french(run_dir, plan)
-            except Exception as e:
-                events.step("motion", "failed", error=str(e))
-                raise
-            if proposal is not None:
-                image_texts.save_proposal(run_dir, index, proposal)
-            events.step("motion", "done", detail="1 proposition" if proposal else "traduction")
-            return {"scene": index, "proposal": proposal.model_dump() if proposal else None}
+            return pictures.image_text(self.settings, run_dir, index, hint, french)
 
     def archive_queries(self, run_dir: Path, scene: int) -> dict[str, Any]:
         """Search words for an archive picture of ``scene`` (#305). Nothing is searched nor saved."""
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "archive"):
-            script = load_script(self._load_script(run_dir))
-            if not 0 <= scene < len(script.scenes):
-                raise ValueError(f"Scène {scene + 1} inconnue")
-            with costs.context(run_dir, "visuals"), costs.scene(scene):
-                queries = archive_queries.propose(self.settings, script, scene)
-            return {"scene": scene, "queries": queries}
+            return pictures.queries_for_archive(self.settings, run_dir, scene)
 
     def review(self, run_dir: Path) -> dict[str, Any]:
         """Read the script as a viewer who knows nothing (one Claude call) and save ``review.json``.
@@ -557,17 +455,7 @@ class Pipeline:
         """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "review"):
-            raw = self._load_script(run_dir)
-            events.step("review", "started")
-            try:
-                with costs.context(run_dir, "script"):
-                    record = self.reviewer.record(raw, run_dir)
-            except Exception as e:
-                events.step("review", "failed", error=str(e))
-                raise
-            detail = f"{len(record.review.issues)} point(s) flou(s)" if record.has_findings else "rien à signaler"
-            events.step("review", "done", detail=detail)
-            return record.model_dump()
+            return writing.review(lambda: self.reviewer, run_dir)
 
     def rewrite_points(self, run_dir: Path, instructions: str = "", include_points: bool = True) -> dict[str, Any]:
         """Propose a rewrite (one call, ``rewrite.json``): the points of the last reading, the person's own
@@ -582,51 +470,13 @@ class Pipeline:
         if len(instructions) > MAX_INSTRUCTIONS:
             raise ValueError(f"La consigne fait plus de {MAX_INSTRUCTIONS} caractères : raccourcissez-la.")
         with events.listening(self.on_event), run_lock(run_dir, "review"):
-            raw = self._load_script(run_dir)
-            record = ReviewRecord.load(run_dir / rs.REVIEW)
-            current = record is not None and record.texts_hash == texts_hash(raw)
-            review = record.review if include_points and current and record and record.has_findings else None
-            if review is None and not instructions:
-                if not current:
-                    raise ValueError("Pas de relecture à jour : lancez « Relire » d'abord, ou écrivez une consigne.")
-                raise ValueError("La relecture n'a rien signalé : il n'y a rien à réécrire sans consigne.")
-            state = RunState.load(run_dir)
-            settings = run_settings(state, self.settings)
-            script = load_script(raw)
-            events.step("rewrite", "started")
-            with costs.context(run_dir, "script"):
-                answer = ScriptGenerator(settings).rewrite_points(
-                    script, review, state.topic, state.brief, instructions, **self._own_idea(state)
-                )
-            if answer is None:
-                events.step("rewrite", "failed", error="la réécriture a échoué")
-                raise ValueError("La réécriture a échoué : réessayez.")
-            flagged = review is not None and any(issue.scene == 0 for issue in review.issues)
-            proposal = build_proposal(raw, answer, instructions, read_choice(run_dir) is not None, flagged)
-            old_problems = validate_script(script, settings, require_motion=True)
-            new = load_script(apply_rewrite(raw, proposal.scenes))
-            added = [p for p in validate_script(new, settings, require_motion=True) if p not in old_problems]
-            if added:
-                proposal = Rewrite(refused="règles non respectées : " + " ; ".join(added), instructions=instructions)
-            write_json_atomic(run_dir / REWRITE, proposal.model_dump())
-            events.step("rewrite", "done", detail=proposal.refused or f"{len(proposal.scenes)} scène(s) proposée(s)")
-            return proposal.model_dump()
+            return writing.rewrite_points(self.settings, run_dir, instructions, include_points)
 
     def proofread(self, run_dir: Path) -> dict[str, Any]:
         """Propose spelling and grammar corrections (one call, ``proofreading.json``). Nothing is changed (#303)."""
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "proofread"):
-            raw = self._load_script(run_dir)
-            events.step("proofread", "started")
-            try:
-                with costs.context(run_dir, "script"):
-                    record = Proofreader(LLMClient(self.settings), self.settings).check(raw, run_dir)
-            except Exception as e:
-                events.step("proofread", "failed", error=str(e))
-                raise
-            found = len(record.fixes)
-            events.step("proofread", "done", detail=f"{found} proposition(s)" if found else "aucune faute trouvée")
-            return record.model_dump()
+            return writing.proofread(self.settings, run_dir)
 
     def thumbnail(
         self, run_dir: Path, scene: int | None = None, style: str | None = None, title: str | None = None
@@ -658,33 +508,15 @@ class Pipeline:
         """Read the images again (#434): writes ``shot_review.json``. Nothing is applied nor drawn."""
 
         run_dir = run_dir.resolve()
-        settings = rs.settings_of_run(run_dir, self.settings)
         with events.listening(self.on_event), run_lock(run_dir, "shots"):
-            script = load_script(self._load_script(run_dir))
-            events.step("shots", "started")
-            try:
-                with costs.context(run_dir, "script"):
-                    result = ShotReviewer(settings).review(run_dir, script)
-            except Exception as e:
-                events.step("shots", "failed", error=str(e))
-                raise
-            weak = sum(not s.strong for s in result.scenes)
-            events.step("shots", "done", detail=f"{weak} image(s) à renforcer")
-            return {"weak": weak, **result.model_dump(mode="json")}
+            return pictures.shot_review(self.settings, run_dir)
 
     def titles(self, run_dir: Path) -> dict[str, Any]:
         """Propose titles and thumbnail texts (#425): writes ``titles.json``, the script is never touched."""
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "titles"):
-            events.step("titles", "started")
-            try:
-                result = run_titles(run_dir, self.settings)
-            except TitleError as e:
-                events.step("titles", "failed", error=str(e))
-                raise
-            events.step("titles", "done", detail=f"{len(result.finalists)} proposition(s)")
-            return {"ok": True, **result.model_dump()}
+            return writing.titles(self.settings, run_dir)
 
     def hook(self, run_dir: Path) -> dict[str, Any]:
         """Find the hooks of a run (candidates, filters, judges, ranking) and write ``hook.json`` (#188).
@@ -695,16 +527,7 @@ class Pipeline:
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "hook"):
-            events.step("hook", "started")
-            try:
-                result = run_hook(run_dir, self.settings)
-            except HookError as e:
-                logger.warning(f"Accroche : {e} Le script n'a pas été modifié.")
-                events.step("hook", "failed", error=str(e))
-                return {"ok": False, "warning": str(e)}
-            detail = "sujet faible" if result.weak_subject else f"{len(result.finalists)} finaliste(s)"
-            events.step("hook", "done", detail=detail)
-            return {"ok": True, **result.model_dump()}
+            return writing.hook(self.settings, run_dir)
 
     def validate(self, run_dir: Path, stage: str, accept_factcheck: bool = False) -> list[validation.StageState]:
         """Mark ``stage`` as validated by the person (see :mod:`.validation`), under the run lock."""
@@ -728,76 +551,17 @@ class Pipeline:
 
         Paths are relative to the run folder, except ``path`` (where the run is now).
         """
-        run_dir = run_dir.resolve()
-        state = RunState.load(run_dir)
-
-        estimate = clips_estimate(run_dir, self.settings) if self.settings.clips.enabled else None
-        return {
-            "run": run_dir.name,
-            "path": str(run_dir),
-            "locked": is_locked(run_dir),
-            **state.model_dump(mode="json"),
-            "files": {name: (run_dir / name).exists() for name in (rs.SCRIPT, rs.VOICE, rs.CAPTIONS, rs.FINAL)},
-            "checklist": [item.model_dump() for item in validation_checklist(run_dir, self.settings)],
-            "clips_estimate": estimate.model_dump() if estimate else None,
-            "stages": [view.model_dump() for view in validation.stage_states(run_dir, self.settings)],
-            "data_dir": str(data_root()),
-            "settings_source": self.settings.source,
-            "settings_from_app": list(self.settings.from_app),
-        }
+        return report.status_data(self.settings, run_dir)
 
     def status(self, run_dir: Path) -> str:
         """Return a human-readable summary of a run."""
-        run_dir = run_dir.resolve()
-        state = RunState.load(run_dir)
-        lines = [f"Run    : {run_dir}", f"Sujet  : {state.topic}"]
-        if state.brief:
-            lines.append(f"Angle  : {state.brief}")
-        if state.angle:
-            lines.append(f"Angle  : {state.angle}")
-        if state.context:
-            lines.append(f"Contexte : {state.context}")
-        lines.append("")
-        for name in rs.STEPS:
-            record = state.steps.get(name)
-            if record is None:
-                continue
-            line = f"  {name:<9} {record.status:<8}"
-            if record.detail:
-                line += f" {record.detail}"
-            if record.error:
-                line += f" — erreur : {record.error}"
-            lines.append(line)
-        for platform, publication in state.published.items():
-            lines.append(f"  publié    {platform:<9} {publication.at} {publication.url or publication.status}")
-        lines += ["", "Étapes (comme dans l'application) :"]
-        for view in validation.stage_states(run_dir, self.settings):
-            line = f"  {view.label:<13} {_STATE_NAMES.get(view.status, view.status):<12}"
-            if view.validated_at and view.status in ("validated", "stale"):
-                line += f" validée le {view.validated_at[:10]}"
-            if view.forced:
-                line += " (validée de force)"
-            note = view.stale_reason or view.error
-            lines.append((line + (f" — {note}" if note else "")).rstrip())
-        lines += ["", f"Dossier de données : {data_root()}"]
-        if self.settings.source:
-            lines.append(f"Réglages : {self.settings.source}")
-        if self.settings.from_app:
-            lines.append(f"Réglage pris dans settings.json : {', '.join(self.settings.from_app)}")
-        return "\n".join(lines)
+        return report.status_text(self.settings, run_dir)
 
     # --------------------------------------------------------------------- steps
 
-    @staticmethod
-    def _own_duration(state: RunState) -> dict[str, Any]:
-        """``duration=`` for the generator, only when the video has its own (the settings' one otherwise)."""
-        return {} if state.target_duration is None else {"duration": state.target_duration}
+    _own_duration = staticmethod(own_duration)
 
-    @staticmethod
-    def _own_idea(state: RunState) -> dict[str, Any]:
-        """``idea=`` for the generator, only when the video has one."""
-        idea = Idea(state.angle, state.context, state.emotion)
-        return {} if idea == Idea() else {"idea": idea}
+    _own_idea = staticmethod(own_idea)
 
     def _step_script(self, run_dir: Path, state: RunState, force: bool) -> dict[str, Any]:
         path = run_dir / rs.SCRIPT
@@ -971,43 +735,7 @@ class Pipeline:
         scenes = force[step]
         return set(range(count)) if scenes is None else scenes
 
-    @staticmethod
-    def _load_script(run_dir: Path) -> dict[str, Any]:
-        path = run_dir / rs.SCRIPT
-        try:
-            script = json.loads(path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as e:
-            raise ValueError(f"{path} n'est pas un JSON valide : {e}") from e
-        if not isinstance(script, dict) or not script.get("scenes"):
-            raise ValueError(f"{path} ne contient aucune scène")
-        for i, scene in enumerate(script["scenes"]):
-            if not isinstance(scene, dict) or not str(scene.get("text", "")).strip():
-                raise ValueError(f"{path} : la scène {i} n'a pas de texte")
-        return script
+    _load_script = staticmethod(checked_script)
 
     def _print_validation_checklist(self, run_dir: Path, timeline: Timeline) -> None:
-        print("\n" + "=" * 60)
-        print("VALIDATION HUMAINE REQUISE")
-        print("=" * 60)
-        print(f"Dossier : {run_dir}")
-        print(f"Durée   : {timeline.duration:.1f}s ({len(timeline.scenes)} scènes, voix {timeline.voice_engine})")
-        print("Vérifiez :")
-        for n, item in enumerate(validation_checklist(run_dir, self.settings), 1):
-            print(f"  {n}. {item.label}")
-            if item.detail:
-                print(f"     {item.detail}")
-        print("\nPour corriger :")
-        print("  - modifiez script.json (texte, shot ou look) : seules les scènes modifiées seront refaites")
-        print("  - remplacez une image à la main : visuals/scene_03.png, ou un personnage : visuals/cast/ID.png")
-        print("  - supprimez visuals/cast/ID.png pour redessiner un personnage et tous ses plans")
-        print(f"  - video-gen regenerate {run_dir} voice --scene 3   (ou visuals, captions, script)")
-        print("\nUne fois validé, lancez :")
-        print(f"  video-gen assemble {run_dir}")
-        estimate = clips_estimate(run_dir, self.settings, timeline=timeline) if self.settings.clips.enabled else None
-        if estimate is not None:
-            print(
-                f"  (anime d'abord les {estimate.scenes} images clés avec {estimate.model} "
-                f"via {estimate.provider} : "
-                f"{estimate.seconds} s, ~{estimate.dollars:.2f} $ ; video-gen animate pour les clips seuls)"
-            )
-        print("=" * 60 + "\n")
+        report.print_validation_checklist(self.settings, run_dir, timeline)

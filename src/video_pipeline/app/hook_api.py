@@ -23,7 +23,8 @@ from ..core.script_models import hook_sentence
 from ..core.staging import RECIPE_LABELS, candidates
 from ..engines.hook import choice as hook_store
 from ..engines.hook.choice import HookChoice, Reverification
-from ..engines.hook.hook_engine import HookEntry, HookResult, read_history
+from ..engines.hook.hook_engine import read_history
+from ..engines.hook.models import HookEntry, HookResult
 from ..workflow import editing, hook_choice
 from ..workflow.hook_choice import EditView
 from ..workflow.planning import Plan, plan_stage

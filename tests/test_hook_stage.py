@@ -15,7 +15,7 @@ from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Shot, Staging
 from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, scene_hashes, script_hash
 from video_pipeline.engines.hook import choice as hook_store
-from video_pipeline.engines.hook.hook_engine import Edit, HookEntry, HookResult
+from video_pipeline.engines.hook.models import Edit, HookEntry, HookResult
 from video_pipeline.workflow import hook_choice
 from video_pipeline.workflow.validation import stage_states, validate_stage
 

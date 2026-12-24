@@ -346,7 +346,7 @@ def test_the_claude_estimates_follow_their_documented_token_counts() -> None:
 
 
 def test_the_hook_estimate_follows_the_engine_guards() -> None:
-    from video_pipeline.engines.hook.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
+    from video_pipeline.engines.hook.filters import MAX_AUTHOR_CHECKS, MAX_RANKED
 
     settings = Settings()
 
