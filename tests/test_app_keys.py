@@ -118,9 +118,15 @@ def test_two_failures_in_the_same_launch_lose_no_key(chain: Chain, op: str) -> N
 
 
 def test_a_refused_reading_writes_nothing_and_is_not_asked_again(chain: Chain) -> None:
-    chain.store[(S, keys.MAIN)] = json.dumps({"version": 1, "values": {"WAVESPEED_API_KEY": "kept", "LATER": "unknown"}})
+    chain.store[(S, keys.MAIN)] = json.dumps(
+        {"version": 1, "values": {"WAVESPEED_API_KEY": "kept", "LATER": "unknown"}}
+    )
     chain.refused = {keys.MAIN}
-    for call in (lambda: keys.get_key("WAVESPEED_API_KEY"), lambda: keys.set_key("WAVESPEED_API_KEY", "x"), keys.key_status):
+    for call in (
+        lambda: keys.get_key("WAVESPEED_API_KEY"),
+        lambda: keys.set_key("WAVESPEED_API_KEY", "x"),
+        keys.key_status,
+    ):
         with pytest.raises(keys.KeychainUnavailableError):
             call()
     assert chain.reads == [keys.MAIN] and entry(chain)["WAVESPEED_API_KEY"] == "kept"

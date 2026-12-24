@@ -9,25 +9,7 @@ from video_pipeline.config import Settings
 from video_pipeline.utils import probe_duration
 
 from .conftest import make_color_image, make_tone, pixel_at, requires_ffmpeg
-
-
-def test_command_bounds_every_image_and_does_not_halve_the_voice(tmp_path: Path) -> None:
-    music = tmp_path / "music.mp3"
-    music.write_bytes(b"")
-    cmd = Assembler(Settings()).build_command(
-        [tmp_path / "a.png", tmp_path / "b.png"],
-        [2.0, 3.0],
-        tmp_path / "voice.mp3",
-        tmp_path / "captions.ass",
-        tmp_path / "out.mp4",
-        music,
-    )
-    assert cmd.count("-loop") == 2
-    assert "2.000" in cmd and "3.000" in cmd
-    assert cmd[cmd.index("-stream_loop") + 1] == "-1"
-    graph = cmd[cmd.index("-filter_complex") + 1]
-    assert "normalize=0" in graph
-    assert "setsar=1" in graph
+from .render_video import render_video
 
 
 @pytest.mark.slow
@@ -41,7 +23,7 @@ def test_render_shows_each_scene_image(tmp_path: Path) -> None:
 
     settings = Settings()
     settings.assembler.ken_burns = False
-    out = Assembler(settings).assemble([red, blue], [2.0, 2.0], voice, captions, tmp_path / "out.mp4")
+    out = render_video(settings, [red, blue], [2.0, 2.0], voice, captions, tmp_path / "out.mp4")
 
     assert probe_duration(out) == pytest.approx(4.0, abs=0.15)
     r, _g, b = pixel_at(out, 0.5, y=960)

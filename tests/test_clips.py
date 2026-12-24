@@ -8,7 +8,6 @@ import pytest
 import requests
 
 from video_pipeline import run_state as rs
-from video_pipeline.assembler import Assembler
 from video_pipeline.clips import (
     ClipAPIError,
     ClipGenerator,
@@ -24,6 +23,7 @@ from video_pipeline.utils import probe_duration
 from video_pipeline.visuals.prompts import motion_prompt
 
 from .conftest import make_clip, make_color_image, make_tone, pixel_at, requires_ffmpeg
+from .render_video import render_video
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -211,24 +211,6 @@ def test_clip_dropped_by_hand_is_kept_and_key_is_required(tmp_path: Path) -> Non
 # -------------------------------------------------------------- assembly
 
 
-def test_command_uses_the_clips_and_fits_them_to_the_scenes(tmp_path: Path) -> None:
-    settings = Settings()
-    cmd = Assembler(settings).build_command(
-        [tmp_path / "clip.mp4", tmp_path / "still.jpg"],
-        [3.0, 2.0],
-        tmp_path / "voice.mp3",
-        tmp_path / "captions.ass",
-        tmp_path / "out.mp4",
-        clip_durations=[2.0, None],
-    )
-    assert cmd.count("-loop") == 1, "only the still is looped"
-    graph = cmd[cmd.index("-filter_complex") + 1]
-    clip_chain = graph.split(";")[0]
-    assert clip_chain.startswith("[1:v]setpts=1.2500*(PTS-STARTPTS)"), "2 s for 3 s: slowed to 0.8 x at most"
-    assert "tpad=stop_mode=clone:stop_duration=3.000" in clip_chain and "trim=duration=3.000" in clip_chain
-    assert "zoompan" in graph.split(";")[1]
-
-
 @pytest.mark.slow
 @requires_ffmpeg
 def test_render_mixes_clips_and_stills(tmp_path: Path) -> None:
@@ -239,9 +221,7 @@ def test_render_mixes_clips_and_stills(tmp_path: Path) -> None:
     captions.write_text(Path("examples/captions_example.ass").read_text(encoding="utf-8"), encoding="utf-8")
     settings = Settings()
     settings.assembler.ken_burns = False
-    out = Assembler(settings).assemble(
-        [tmp_path / "unused.png", blue], [2.5, 1.5], voice, captions, tmp_path / "out.mp4", clips=[clip, None]
-    )
+    out = render_video(settings, [None, blue], [2.5, 1.5], voice, captions, tmp_path / "out.mp4", clips=[clip, None])
     assert probe_duration(out) == pytest.approx(4.0, abs=0.15)
     r, g, b = pixel_at(out, 2.2, y=960)  # past the end of the 1.5 s clip: slowed, then held
     assert g > 100 and r < 60 and b < 60

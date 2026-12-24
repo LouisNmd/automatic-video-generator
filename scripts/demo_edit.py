@@ -11,16 +11,19 @@ CI runs it and publishes ``demo.mp4`` as an artifact of the pull request; the re
 
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-from video_pipeline.assembler import Assembler
+from video_pipeline import run_state as rs
 from video_pipeline.captions import CaptionsGenerator
 from video_pipeline.config import Settings
 from video_pipeline.effects import AssemblyOptions, build_effects
+from video_pipeline.scene_render import assemble_from_segments
 from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.tools import ffmpeg
 
@@ -88,15 +91,22 @@ def main(output: Path) -> None:
         for index, text in enumerate(TEXTS)
     ]
     options = AssemblyOptions(flash_scenes=[4])
-    effects = build_effects(settings, timeline, raw, options)
-    for warning in effects.warnings:
+    for warning in build_effects(settings, timeline, raw, options).warnings:
         print(f"Montage : {warning}")
 
-    captions = CaptionsGenerator(settings).generate(timeline, work / "captions.ass", raw)
+    # A run of its own, assembled from its segments as the app does it.
+    run = work / "run"
+    (run / rs.VISUALS_DIR).mkdir(parents=True)
+    for index, image in enumerate(images):
+        shutil.copyfile(image, run / rs.VISUALS_DIR / f"scene_{index:02d}.png")
+    shutil.copyfile(voice, run / rs.VOICE)
+    timeline.save(run / rs.TIMELINE)
+    (run / rs.SCRIPT).write_text(json.dumps({"title": "démo", "scenes": raw}), encoding="utf-8")
+    options.save(run)
+    CaptionsGenerator(settings).generate(timeline, run / rs.CAPTIONS, raw)
+    settings.clips.enabled = False
     started = time.monotonic()
-    Assembler(settings).assemble(
-        images, [s.duration for s in scenes], voice, captions, output, music_path=music, effects=effects
-    )
+    assemble_from_segments(settings, run, output.resolve(), music)
     print(f"Rendu : {time.monotonic() - started:.1f} s pour {total:.1f} s de vidéo -> {output}")
 
 

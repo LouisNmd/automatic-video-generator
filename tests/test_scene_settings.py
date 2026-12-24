@@ -23,6 +23,7 @@ from video_pipeline.validation import _edit_choices
 from video_pipeline.visuals.prompts import motion_prompt
 
 from .conftest import make_clip, make_color_image, requires_ffmpeg
+from .render_video import render_video
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support
 from .test_clips import FakeClips, _example, _keyframes, _settings
@@ -289,15 +290,14 @@ def test_a_chosen_move_does_not_shift_the_cuts(tmp_path: Path) -> None:
     voice = make_tone(tmp_path / "v.mp3", 2.0)
     ass = tmp_path / "c.ass"
     ass.write_text("[Script Info]\nScriptType: v4.00+\n", encoding="utf-8")
-    from video_pipeline.effects import Effects
     from video_pipeline.utils import probe_duration
 
     durations = [1.0, 1.0]
     totals = []
     for move in (None, "out"):
-        effects = Effects(scenes=[SceneEffects(), SceneEffects(camera_move=move)])
+        options = AssemblyOptions(camera_moves={1: move} if move else None)
         out = tmp_path / f"o_{move}.mp4"
-        Assembler(settings).assemble(images, durations, voice, ass, out, effects=effects)
+        render_video(settings, images, durations, voice, ass, out, options=options)
         totals.append(probe_duration(out))
     assert totals[0] == pytest.approx(totals[1], abs=1 / 10)
 

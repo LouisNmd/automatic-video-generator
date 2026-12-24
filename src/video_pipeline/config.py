@@ -469,9 +469,6 @@ class AssemblerConfig(BaseModel):
     voice_volume: float = 1.0
     fps: int = 30
     resolution: str = "1080x1920"
-    #: Assemble the final video from the cached scene segments (#162, #163) instead of one FFmpeg pass.
-    #: False = the one-pass assembly, unchanged. Never in the edit fingerprint: switching it revalidates nothing.
-    from_segments: bool = True
 
     @field_validator("music_folder")
     @classmethod

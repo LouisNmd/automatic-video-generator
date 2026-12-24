@@ -31,6 +31,7 @@ from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.utils import probe_duration
 
 from .conftest import make_color_image, requires_ffmpeg
+from .render_video import render_video
 
 FPS = 30
 COLORS = ["red", "blue", "green", "yellow", "magenta"]
@@ -146,25 +147,29 @@ def test_assembly_options_are_tolerant(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ the command
 
 
+def _chains(settings: Settings, effects: Effects | None = None) -> list[str]:
+    """The video filter of each scene, as its segment is drawn."""
+    assembler = Assembler(settings)
+    return [
+        assembler._scene_filter(i, duration, effects.scenes[i] if effects else None)
+        for i, duration in enumerate(DURATIONS)
+    ]
+
+
 def _graph(settings: Settings, effects: Effects | None = None, music: bool = False, tmp: Path = Path("/tmp")) -> str:
+    """Every scene filter, then the audio graph of the final mix."""
     music_path = None
     if music:
         music_path = tmp / "music.mp3"
         music_path.write_bytes(b"")
-    cmd = Assembler(settings).build_command(
-        [tmp / f"{i}.png" for i in range(len(DURATIONS))],
-        DURATIONS,
-        tmp / "voice.mp3",
-        tmp / "c.ass",
-        tmp / "out.mp4",
-        music_path,
-        effects=effects,
+    cmd = Assembler(settings).build_mux_command(
+        tmp / "video.mp4", tmp / "voice.mp3", tmp / "out.mp4", sum(DURATIONS), music_path
     )
-    return cmd[cmd.index("-filter_complex") + 1]
+    return ";".join([*_chains(settings, effects), cmd[cmd.index("-filter_complex") + 1]])
 
 
 def test_no_punch_in_on_the_first_scene_but_on_every_other_one() -> None:
-    chains = _graph(_settings()).split(";")
+    chains = _chains(_settings())
     assert "crop=w=iw/" not in chains[0], "the hook starts on a sharp, normal framing"
     assert all("crop=w=iw/1.08000" in chain for chain in chains[1:5]), "a tighter framing from the cut on"
 
@@ -322,15 +327,23 @@ def _empty_captions(path: Path) -> Path:
     return path
 
 
-def _render(tmp_path: Path, name: str, settings: Settings, effects: Effects | None) -> Path:
+def _render(
+    tmp_path: Path,
+    name: str,
+    settings: Settings,
+    flashes: list[int] | None = None,
+    key_words: dict[int, str] | None = None,
+) -> Path:
     out = tmp_path / f"{name}.mp4"
-    Assembler(settings).assemble(
+    render_video(
+        settings,
         _images(tmp_path),
         DURATIONS,
         _silent_voice(tmp_path / "voice.wav", sum(DURATIONS)),
         _empty_captions(tmp_path / "c.ass"),
         out,
-        effects=effects,
+        options=AssemblyOptions(flash_scenes=flashes or []),
+        scenes=_scenes(key_words or {}),
     )
     return out
 
@@ -368,20 +381,12 @@ def _cuts(video: Path) -> list[int]:
     return [i for i in range(1, len(labels)) if labels[i] != labels[i - 1] and labels[i - 1] in NAMED]
 
 
-def _all_effects(tmp_path: Path) -> tuple[Settings, Effects]:
-    settings = _settings()
-    return settings, build_effects(
-        settings, _timeline(), _scenes({1: "soudain", 3: "trois"}), AssemblyOptions(flash_scenes=[2])
-    )
-
-
 @pytest.mark.slow
 @requires_ffmpeg
 def test_effects_change_neither_the_duration_nor_the_cuts(tmp_path: Path) -> None:
     plain_settings = _settings(punch=False, ducking=False)
-    plain = _render(tmp_path, "plain", plain_settings, None)
-    settings, effects = _all_effects(tmp_path)
-    fancy = _render(tmp_path, "fancy", settings, effects)
+    plain = _render(tmp_path, "plain", plain_settings)
+    fancy = _render(tmp_path, "fancy", _settings(), [2], {1: "soudain", 3: "trois"})
     assert probe_duration(fancy) == pytest.approx(probe_duration(plain), abs=1 / FPS)
     assert probe_duration(fancy) == pytest.approx(sum(DURATIONS), abs=0.1)
     expected = [round(sum(DURATIONS[:i]) * FPS) for i in range(1, len(DURATIONS))]
@@ -393,8 +398,8 @@ def test_effects_change_neither_the_duration_nor_the_cuts(tmp_path: Path) -> Non
 @pytest.mark.slow
 @requires_ffmpeg
 def test_the_flash_is_white_at_the_start_of_the_chosen_scene_and_only_there(tmp_path: Path) -> None:
-    settings, effects = _all_effects(tmp_path)
-    labels = [_label(p) for p in _frames(_render(tmp_path, "fancy", settings, effects))]
+    settings = _settings()
+    labels = [_label(p) for p in _frames(_render(tmp_path, "fancy", settings, [2]))]
     start = round(sum(DURATIONS[:2]) * FPS)
     assert labels[start] == "white", "the flash starts on the first frame of the scene"
     assert "white" not in labels[start + settings.assembler.flash.frames + 1 :]

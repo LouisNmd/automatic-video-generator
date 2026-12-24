@@ -16,6 +16,7 @@ from video_pipeline.effects import AssemblyOptions
 from video_pipeline.validation import MANUAL_START, stage_states
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
+from .render_video import render_video
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
 from .test_run_page import full_run
@@ -204,16 +205,12 @@ def test_the_clips_stage_state_follows_the_selection(tmp_path: Path) -> None:
 @pytest.mark.slow
 @requires_ffmpeg
 def test_the_video_is_assembled_with_no_clip_at_all(tmp_path: Path) -> None:
-    from video_pipeline.assembler import Assembler
-
     red = make_color_image(tmp_path / "red.png", "red")
     blue = make_color_image(tmp_path / "blue.png", "blue")
     voice = make_tone(tmp_path / "voice.mp3", 4)
     captions = tmp_path / "captions.ass"
     captions.write_text(Path("examples/captions_example.ass").read_text(encoding="utf-8"), encoding="utf-8")
-    out = Assembler(Settings()).assemble(
-        [red, blue], [2.0, 2.0], voice, captions, tmp_path / "out.mp4", None, [None, None]
-    )
+    out = render_video(Settings(), [red, blue], [2.0, 2.0], voice, captions, tmp_path / "out.mp4")
     assert out.exists() and out.stat().st_size > 0
 
 

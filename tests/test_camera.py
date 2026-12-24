@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.assembler import Assembler
 from video_pipeline.camera import (
     MAX_ZOOM,
     CameraPlan,
@@ -20,11 +19,10 @@ from video_pipeline.camera import (
     zoom_expression,
 )
 from video_pipeline.config import Settings
-from video_pipeline.effects import AssemblyOptions, build_effects
 from video_pipeline.utils import probe_duration
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
-from .test_edit_effects import _scenes, _timeline
+from .render_video import render_video
 
 MOVES = ["in", "out", "left", "right", None]
 SCENES = [(0, 30), (0, 180), (2, 30), (2, 96), (3, 180)]
@@ -120,13 +118,8 @@ def test_the_cuts_and_the_duration_do_not_move_with_the_new_camera(tmp_path: Pat
         settings.assembler.fps = 30
         settings.assembler.resolution = "270x480"  # same 9:16 ratio (#214)
         settings.assembler.punch_in.enabled = effects_on
-        effects = (
-            build_effects(settings, _timeline(), _scenes({1: "soudain", 3: "soudain"}), AssemblyOptions())
-            if effects_on
-            else None
-        )
         out = tmp_path / f"out{effects_on}.mp4"
-        Assembler(settings).assemble(images, durations, voice, ass, out, effects=effects)
+        render_video(settings, images, durations, voice, ass, out)
         lengths.append(probe_duration(out))
     assert lengths[0] == pytest.approx(lengths[1], abs=0.04)
     assert lengths[0] == pytest.approx(sum(durations), abs=0.1)

@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from ..clip_models import MAGI_ID, catalog
+from ..clip_models import catalog
 from ..config import SECRET_FIELDS, Settings, settings_to_json
 
 #: Never shown nor saved through the form.
@@ -205,11 +205,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.voice_volume": ("Volume de la voix", ""),
     "assembler.fps": ("Images par seconde", ""),
     "assembler.resolution": ("Résolution", "1080x1920."),
-    "assembler.from_segments": (
-        "Assembler à partir des scènes rendues",
-        "Chaque scène est rendue une fois et gardée : changer une scène ou la musique ne refait que ce qui change. "
-        "Décochez pour revenir à l'assemblage d'origine, en une seule passe.",
-    ),
     "captions.emphasis_font": ("Police du mot clé", "Playball (calligraphie). Vide : la police des autres mots."),
     "assembler.transition_frames": ("Durée d'une transition (images)", "Glissé choisi au Montage."),
     "assembler.ken_burns_moves": ("Mouvements des images fixes", "Suite répétée : in, out, left, right."),
@@ -252,8 +247,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "pricing.usd_to_eur": ("Euros pour 1 dollar", "Saisi à la main."),
     "pricing.monthly_budget_eur": ("Budget mensuel (€)", "Tous services confondus."),
 }
-
-
 
 
 class ShowCondition(BaseModel):
