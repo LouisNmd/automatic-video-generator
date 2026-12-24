@@ -587,11 +587,22 @@ def estimate_shot_review(settings: Settings, scenes: int) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}, {scenes} scène(s)")
 
 
-def estimate_claude(settings: Settings, kind: Literal["script", "factcheck", "suggest"]) -> Estimate:
+def estimate_suggest(settings: Settings, count: int) -> Estimate:
+    """Themes (#438): one call that writes a few more than asked, one cold reading of them."""
+    model = settings.llm.suggest_model
+    wanted = count + max(1, math.ceil(count * 0.375))
+
+    def two(written: int, read: int) -> float:
+        writer = {"input_tokens": 3_000, "output_tokens": written * wanted}
+        reader = {"input_tokens": 700 + 350 * wanted, "output_tokens": read * wanted}
+        return claude_usd(settings, model, writer) + claude_usd(settings, model, reader)
+
+    return Estimate(usd_low=round(two(350, 120), 3), usd_high=round(two(800, 450), 3), detail=f"Claude {model}")
+
+
+def estimate_claude(settings: Settings, kind: Literal["script", "factcheck"]) -> Estimate:
     """A range: the prompt is roughly known, the answer length is not (up to ``llm.max_tokens``)."""
-    if kind == "suggest":
-        model, prompt, typical, attempts = settings.llm.suggest_model, 2_000, 2_000, 1
-    elif kind == "factcheck":
+    if kind == "factcheck":
         model, prompt, typical, attempts = settings.factcheck.model, 4_000, 3_000, 2
     else:
         model, prompt, typical, attempts = settings.llm.model, 6_000, 4_000, 3

@@ -190,7 +190,7 @@ def test_the_suggester_asks_for_an_estimate_and_knows_the_duration() -> None:
 
     assert "estimated_seconds" in Theme.model_json_schema()["properties"]
     prompt = ThemeSuggester(Settings(), llm=Recorder(_script()))._user_prompt(5, None)  # type: ignore[arg-type]
-    assert "estimated_seconds" in prompt and "35 à 50" in prompt
+    assert "35 à 50" in prompt
 
 
 # ------------------------------------------------------------------ CLI and pipeline

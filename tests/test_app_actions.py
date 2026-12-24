@@ -68,7 +68,9 @@ def test_new_video_needs_confirmation_then_runs_in_a_worker(app: tuple[TestClien
 
 def test_suggestions_are_a_task_with_a_result(app: tuple[TestClient, AppContext, Path]) -> None:
     http, ctx, _ = app
-    job = http.post("/api/suggest", json={"count": 3, "seed": "rois"}).json()
+    asked = {"count": 3, "seed": "rois"}
+    assert http.post("/api/suggest", json=asked).status_code == 409
+    job = http.post("/api/suggest", json={**asked, "confirmed": True}).json()
     assert job["command"] == ["suggest", "--count", "3", "--json", "--seed", "rois"]
     assert wait(ctx, job["id"]).result == {"themes": [{"title": "Le roi", "hook": "h", "angle": "a"}]}
 

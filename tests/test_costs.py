@@ -331,8 +331,9 @@ def test_the_claude_estimates_follow_their_documented_token_counts() -> None:
     assert costs.estimate_review(settings).usd_high == round(one, 3)
     assert costs.estimate_rewrite(settings).usd_high > one
 
-    suggest = costs.estimate_claude(settings, "suggest")
-    assert suggest.usd_low == round(usd(settings.llm.suggest_model, 2_000, 2_000), 3)
+    suggest = costs.estimate_suggest(settings, 8)
+    assert 0.03 < suggest.usd_low < suggest.usd_high < 0.3
+    assert costs.estimate_suggest(settings, 20).usd_high > suggest.usd_high
     script = costs.estimate_claude(settings, "script")
     assert script.usd_low == round(usd(model, 6_000, 4_000), 3)
     assert script.usd_high == round(3 * usd(model, 12_000, settings.llm.max_tokens), 3)

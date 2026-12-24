@@ -74,17 +74,21 @@ class _LLM:
 
     def parse(self, system: str, user: str, schema: type, **kwargs: Any) -> ThemeList:
         self.prompts += [system, user]
-        return ThemeList(themes=[Theme(title="T", hook="H", angle="A", emotion="awe")])
+        if schema is not ThemeList:
+            raise ValueError("pas de relecture")
+        return ThemeList(themes=[Theme(title="Le roi", subject="S", angle="A", context="C", emotion="awe")])
 
 
-def test_each_suggestion_tells_the_emotion_it_can_cause() -> None:
+def test_each_suggestion_tells_the_emotion_it_can_cause(tmp_path: Path) -> None:
     llm = _LLM()
-    themes = ThemeSuggester(Settings(), llm).suggest(1)  # type: ignore[arg-type]
-    assert themes[0]["emotion"] == "awe"
-    system = llm.prompts[0]
+    settings = Settings()
+    settings.output_dir = tmp_path
+    themes = ThemeSuggester(settings, llm).suggest(1).themes  # type: ignore[arg-type]
+    assert themes[0].emotion == "awe"
+    system = llm.prompts[0].lower()
     assert "émerveillement, surprise ou tension" in system and "pas de colère fabriquée" in system
     assert "emotion" in Theme.model_json_schema()["properties"]
-    assert Theme(title="T", hook="H", angle="A").emotion == "surprise", "an answer without emotion still loads"
+    assert Theme(title="T", subject="S", angle="A", context="C").emotion == "surprise", "an answer without emotion still loads"
 
 
 def test_the_run_detail_exposes_the_emotion(tmp_path: Path) -> None:

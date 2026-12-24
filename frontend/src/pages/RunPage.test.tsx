@@ -10,6 +10,8 @@ const detail: RunDetail = {
   max_scene_words: 18,
   max_hook_words: 12,
   brief: "",
+  angle: "",
+  context: "",
   assembly_outdated: false,
   archive_enabled: false,
   created_at: "2026-12-08T10:00:00",

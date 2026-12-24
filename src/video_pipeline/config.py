@@ -193,7 +193,7 @@ class ProjectConfig(BaseModel):
 
 class LLMConfig(BaseModel):
     model: str = "claude-sonnet-5-5"
-    suggest_model: str = "claude-haiku-5-5"
+    suggest_model: str = "claude-sonnet-5-5"
     max_tokens: int = 16000
     # The script is the longest answer (cast, 8-15 scenes with shots and staging) and the model's adaptive thinking
     # counts in the same budget, so it has its own, much larger one. The call is streamed, so it may go up to the

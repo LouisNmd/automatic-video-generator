@@ -38,7 +38,7 @@ from .review import clips_estimate, validation_checklist
 from .run_lock import run_lock
 from .run_state import RunState, run_settings
 from .scene_render import assemble_from_segments
-from .script_generator import ScriptGenerator
+from .script_generator import Idea, ScriptGenerator
 from .script_models import Script, validate_script
 from .script_review import ReviewRecord, ScriptReviewer, texts_hash
 from .script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite, build_proposal
@@ -123,6 +123,10 @@ class Pipeline:
         until: str | None = None,
         brief: str = "",
         duration: tuple[int, int] | None = None,
+        title: str = "",
+        angle: str = "",
+        context: str = "",
+        emotion: str = "",
     ) -> Path:
         """Create a run for ``topic``, generate its assets, then pause for validation.
 
@@ -137,12 +141,22 @@ class Pipeline:
             ValueError: if ``brief`` is too long or ``duration`` is outside the allowed bounds.
         """
         brief = rs.check_brief(brief)
+        angle, context = rs.check_angle(angle, context)
+        title = title.strip()[:100]
         if duration is not None:
             duration = check_duration(*duration)
         with events.listening(self.on_event):
-            run_dir = create_run_directory(self.settings.output_dir, topic)
+            run_dir = create_run_directory(self.settings.output_dir, title or topic)
             with run_lock(run_dir, "generate"):
-                RunState(topic=topic, brief=brief, target_duration=duration).save(run_dir)
+                RunState(
+                    topic=topic,
+                    brief=brief,
+                    target_duration=duration,
+                    title=title,
+                    angle=angle,
+                    context=context,
+                    emotion=emotion,
+                ).save(run_dir)
                 events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
                 self.resume(run_dir, until=until)
@@ -618,7 +632,7 @@ class Pipeline:
             events.step("rewrite", "started")
             with costs.context(run_dir, "script"):
                 answer = ScriptGenerator(settings).rewrite_points(
-                    script, review, state.topic, state.brief, instructions
+                    script, review, state.topic, state.brief, instructions, **self._own_idea(state)
                 )
             if answer is None:
                 events.step("rewrite", "failed", error="la réécriture a échoué")
@@ -779,6 +793,10 @@ class Pipeline:
         lines = [f"Run    : {run_dir}", f"Sujet  : {state.topic}"]
         if state.brief:
             lines.append(f"Angle  : {state.brief}")
+        if state.angle:
+            lines.append(f"Angle  : {state.angle}")
+        if state.context:
+            lines.append(f"Contexte : {state.context}")
         lines.append("")
         for name in rs.STEPS:
             record = state.steps.get(name)
@@ -815,6 +833,12 @@ class Pipeline:
         """``duration=`` for the generator, only when the video has its own (the settings' one otherwise)."""
         return {} if state.target_duration is None else {"duration": state.target_duration}
 
+    @staticmethod
+    def _own_idea(state: RunState) -> dict[str, Any]:
+        """``idea=`` for the generator, only when the video has one."""
+        idea = Idea(state.angle, state.context, state.emotion)
+        return {} if idea == Idea() else {"idea": idea}
+
     def _step_script(self, run_dir: Path, state: RunState, force: bool) -> dict[str, Any]:
         path = run_dir / rs.SCRIPT
         if path.exists() and not force:
@@ -826,7 +850,9 @@ class Pipeline:
             run_dir,
             state,
             "script",
-            lambda: self.script_gen.generate(state.topic, path, brief=state.brief, **self._own_duration(state)),
+            lambda: self.script_gen.generate(
+                state.topic, path, brief=state.brief, **self._own_duration(state), **self._own_idea(state)
+            ),
             lambda script: f"{len(script['scenes'])} scènes",
         )
 

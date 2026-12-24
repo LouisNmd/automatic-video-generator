@@ -24,7 +24,7 @@ llm:
   # Modèle utilisé pour écrire les scripts
   model: "claude-sonnet-5-5"
   # Modèle (moins cher) utilisé pour suggérer des thèmes
-  suggest_model: "claude-haiku-5-5"
+  suggest_model: "claude-sonnet-5-5"
   # Note : les modèles Claude 5.x refusent temperature/top_p (erreur 400).
   # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
   max_tokens: 16000

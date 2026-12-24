@@ -34,6 +34,8 @@ STEP_SERVICE = {
     "factcheck": "claude",
     "review": "claude",
     "motion": "claude",
+    "shots": "claude",
+    "suggest": "claude",
     "voice": "elevenlabs",
     "visuals": "gemini",
 }

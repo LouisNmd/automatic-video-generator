@@ -52,6 +52,10 @@ def build_parser() -> argparse.ArgumentParser:
     gen = sub.add_parser("generate", help="Créer un run et générer les assets (script, voix, images clés, sous-titres)")
     gen.add_argument("topic", help="Sujet du fait historique insolite")
     gen.add_argument("--brief", default="", help="Angle ou contexte à suivre pour le script (facultatif)")
+    gen.add_argument("--title", default="", help="Nom de travail de la vidéo (facultatif)")
+    gen.add_argument("--angle", default="", help="Comment raconter l'histoire (facultatif)")
+    gen.add_argument("--context", default="", help="Ce qu'il faut savoir sur le sujet (facultatif)")
+    gen.add_argument("--emotion", default="", choices=["", "awe", "surprise", "tension"], help="Émotion visée")
     gen.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
     gen.add_argument("--duration", default=None, type=_duration, help=DURATION_HELP)
 
@@ -406,7 +410,16 @@ def run_command(
         raise RuntimeError(FFMPEG_HELP)
     pipeline = Pipeline(settings, on_event=on_event)
     if args.command == "generate":
-        return pipeline.generate_assets(args.topic, until=args.until, brief=args.brief, duration=args.duration)
+        return pipeline.generate_assets(
+            args.topic,
+            until=args.until,
+            brief=args.brief,
+            duration=args.duration,
+            title=args.title,
+            angle=args.angle,
+            context=args.context,
+            emotion=args.emotion,
+        )
     if args.command == "resume":
         return pipeline.resume(args.run_dir, accept_factcheck=args.accept_factcheck, until=args.until)
     if args.command == "validate":
@@ -627,16 +640,18 @@ def _music(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
 def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
     from .theme_suggester import ThemeSuggester
 
-    themes = ThemeSuggester(settings).suggest(count=args.count, seed=args.seed)
+    result = ThemeSuggester(settings).suggest(count=args.count, seed=args.seed).model_dump(mode="json")
     if args.json:
-        print(json.dumps({"themes": themes}, ensure_ascii=False, indent=2))
-        return {"themes": themes}
-    print(f"\n{len(themes)} thèmes suggérés :\n")
-    for i, t in enumerate(themes, 1):
-        print(f"{i}. {t.get('title', 'Sans titre')}")
-        print(f"   Hook  : {t.get('hook', '')}")
-        print(f"   Angle : {t.get('angle', '')}\n")
-    return {"themes": themes}
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return result
+    note = "" if result["reviewed"] else " (non relus)"
+    print(f"\n{len(result['themes'])} thèmes sur {result['requested']} demandés{note}, non vérifiés :\n")
+    for i, t in enumerate(result["themes"], 1):
+        print(f"{i}. {t['title']}")
+        for label, key in (("Sujet", "subject"), ("Angle", "angle"), ("Contexte", "context")):
+            print(f"   {label} : {t[key]}")
+        print()
+    return result
 
 
 if __name__ == "__main__":
