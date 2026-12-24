@@ -19,7 +19,8 @@ from ...engines.sound.sfx_generator import FREE_WARNING
 from ...workflow.estimates import estimate_sfx
 from ...workflow.planning import Plan, plan_ambience
 from ..jobs import JobView
-from ..run_detail import Media, media
+from ..run_detail import media
+from ..run_views import Media
 
 
 class SceneAmbience(BaseModel):

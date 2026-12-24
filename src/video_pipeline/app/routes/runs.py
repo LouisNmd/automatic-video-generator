@@ -24,7 +24,8 @@ from ..context import (
     require_workdir,
 )
 from ..jobs import JobView
-from ..run_detail import RunDetail, build_detail, watch_run
+from ..run_detail import build_detail, watch_run
+from ..run_views import RunDetail
 from ..runs import RunSummary, list_runs
 from .jobs import checked_duration
 

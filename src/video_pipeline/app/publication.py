@@ -16,7 +16,8 @@ from ..engines.publishing import PostContent, cover
 from ..engines.publishing.cover import COVER, candidates, chosen_cover, default_cover
 from ..engines.publishing.kit import build_kits
 from ..engines.titles.title_engine import read_titles
-from .run_detail import Media, RunDetail, media
+from .run_detail import media
+from .run_views import Media, RunDetail
 from .runs import PublicationSummary
 
 
