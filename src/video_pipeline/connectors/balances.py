@@ -21,7 +21,7 @@ import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 
-from .core.costs import CostEntry
+from ..core.costs import CostEntry
 
 #: Short timeout: reading a balance must never make a page or a confirmation wait.
 TIMEOUT = 8.0
@@ -72,6 +72,15 @@ class Balance:
     warnings: list[str] = field(default_factory=list)
     #: Rough number of videos left at the average cost of the videos already paid; None without history.
     videos_left: int | None = None
+
+
+#: What a reading needs from the HTTP library, for the callers outside the connectors.
+Session = requests.Session
+NetworkError = requests.RequestException
+
+
+def new_session() -> requests.Session:
+    return requests.Session()
 
 
 def _now() -> datetime:

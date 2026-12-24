@@ -12,9 +12,9 @@ import pytest
 import requests
 
 from video_pipeline.clips import ClipGenerator
+from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
-from video_pipeline.llm import LLMClient
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 

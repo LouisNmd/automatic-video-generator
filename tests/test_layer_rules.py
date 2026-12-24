@@ -25,8 +25,6 @@ def _words(text: str) -> list[str]:
 
 #: Where each module outside the layer folders belongs. A folder name covers what it holds.
 PLACES: dict[str, str] = {
-    "utils": "core",
-    **dict.fromkeys(_words("llm visuals.ai_image models_download balances archive.commons"), "connectors"),
     **dict.fromkeys(
         _words(
             "theme_suggester script_generator script_review script_rewrite script_style scene_structure plan_writer "
@@ -38,14 +36,13 @@ PLACES: dict[str, str] = {
         "engines",
     ),
     **dict.fromkeys(_words("pipeline validation scene_validation planning quality review check"), "workflow"),
-    **dict.fromkeys(_words("app cli main worker bug_report"), "app"),
+    **dict.fromkeys(_words("app cli main worker bug_report models_download"), "app"),
     **{layer: layer for layer in LAYERS},
 }
 
 #: Imports of a higher layer that exist today (``importer -> imported``).
 UPWARD_TODAY: frozenset[str] = frozenset(
     {
-        "models_download -> motion2d.model",
         "pipeline -> app.hook_choice",
         "scene_render -> pipeline",
         "validation -> app.hook_choice",
@@ -71,6 +68,13 @@ LONG_TODAY: frozenset[str] = frozenset(
         "validation.py",
     }
 )
+
+
+#: The libraries that reach a service, and who besides ``connectors`` may import them: the app's update of itself.
+NETWORK_LIBRARIES = ("requests", "httpx", "anthropic", "elevenlabs", "edge_tts", "urllib.request", "http.client")
+NETWORK_ALLOWED = frozenset({"app.self_update", "app.updates"})
+#: Who may start a process for ffmpeg: its connector, and the frame pipe of the 2D renderer.
+FFMPEG_STARTERS = frozenset({"connectors.ffmpeg", "motion2d.writer"})
 
 
 def _modules() -> dict[str, Path]:
@@ -173,3 +177,57 @@ def test_no_new_long_file_or_function() -> None:
     found = long_things()
     assert sorted(found - LONG_TODAY) == [], f"fichier > {MAX_FILE_LINES} ou fonction > {MAX_FUNCTION_LINES} lignes"
     assert sorted(LONG_TODAY - found) == [], "à retirer de LONG_TODAY : la liste ne fait que diminuer"
+
+
+def _external(path: Path) -> set[str]:
+    """The absolute modules a file imports, wherever the import is written."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            found.update([node.module, *(f"{node.module}.{a.name}" for a in node.names)])
+    return found
+
+
+def test_only_the_connectors_reach_a_service() -> None:
+    found = [
+        f"{module} -> {name}"
+        for module, path in _modules().items()
+        if module.split(".")[0] != "connectors" and module not in NETWORK_ALLOWED
+        for name in _external(path)
+        if name in NETWORK_LIBRARIES or name.split(".")[0] in NETWORK_LIBRARIES
+    ]
+    assert sorted(found) == [], "un service s'appelle depuis connectors/"
+
+
+def test_the_connectors_import_core_only() -> None:
+    modules = _modules()
+    found = [
+        f"{module} -> {imported}"
+        for module, path in modules.items()
+        if module.split(".")[0] == "connectors"
+        for imported in _imports(module, path, modules)
+        if imported.split(".")[0] not in ("core", "connectors")
+    ]
+    assert sorted(found) == []
+
+
+def test_elevenlabs_is_built_in_one_place() -> None:
+    built = [m for m, p in _modules().items() for _ in range(p.read_text(encoding="utf-8").count("ElevenLabs("))]
+    assert built == ["connectors.elevenlabs"]
+
+
+def test_ffmpeg_is_started_in_one_place() -> None:
+    """A module that looks ffmpeg up does not start processes itself."""
+    found = []
+    for module, path in _modules().items():
+        if module in FFMPEG_STARTERS or module == "core.tools":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        calls = {ast.unparse(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        looks_up = calls & {"ffmpeg", "ffprobe", "tools.ffmpeg", "tools.ffprobe", "find_tool"}
+        starts = {c for c in calls if c.startswith("subprocess.")}
+        if looks_up and starts:
+            found.append(f"{module} : {', '.join(sorted(starts))}")
+    assert found == []

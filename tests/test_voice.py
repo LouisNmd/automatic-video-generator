@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import WordTiming
-from video_pipeline.utils import probe_duration
 from video_pipeline.voice_generator import Alignment, VoiceGenerator, compose_take, split_take
 
 from .conftest import make_tone, requires_ffmpeg

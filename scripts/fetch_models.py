@@ -12,14 +12,15 @@ import sys
 
 import requests
 
+from video_pipeline.core.hashing import sha256_stream
 from video_pipeline.models_download import DownloadError, fetch
-from video_pipeline.motion2d.model import MODELS, file_hash, model_path
+from video_pipeline.motion2d.model import MODELS, model_path
 
 
 def main() -> int:
     for model in MODELS:
         target = model_path(model)
-        if target.is_file() and file_hash(target) == model.sha256:
+        if target.is_file() and sha256_stream(target) == model.sha256:
             print(f"Déjà là : {target}")
             continue
         try:

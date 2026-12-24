@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..check import has_libass
+from ..connectors import ffmpeg as ffmpeg_runner
 from ..core.config import Settings
 from ..core.tools import find_tool
 from .keys import KEYS
@@ -62,9 +63,7 @@ def installation_report(settings: Settings, keys_set: dict[str, bool], workdir: 
         checks.append(Check(id=name, label=name, level="ok" if path else "error", detail=detail))
     if ffmpeg is not None:
         try:
-            filters = subprocess.run(
-                [str(ffmpeg), "-hide_banner", "-filters"], capture_output=True, text=True, timeout=20
-            ).stdout
+            filters = ffmpeg_runner.run([str(ffmpeg), "-hide_banner", "-filters"], timeout=20).stdout
             ok = has_libass(filters)
         except (OSError, subprocess.SubprocessError):
             ok = False

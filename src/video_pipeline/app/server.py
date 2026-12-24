@@ -46,6 +46,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__, image_texts, scene_structure, silent_voice
 from ..bug_report import build_report
+from ..connectors import elevenlabs
+from ..connectors.ffmpeg import probe_duration
 from ..core import costs as costing
 from ..core import task_log
 from ..core.assembly_options import AssemblyOptions
@@ -83,7 +85,6 @@ from ..script_review import ReviewRecord, texts_hash
 from ..script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
 from ..theme_suggester import SuggestedThemes, load_themes
 from ..transitions import limit_transitions, suggestions
-from ..utils import probe_duration
 from ..validation import (
     LABELS,
     MANUAL_START,
@@ -2329,11 +2330,10 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     def search_voices(
         gender: Literal["male", "female"] = "male", search: str | None = None, count: int = 15
     ) -> list[VoiceInfo]:
-        from .. import voices
 
         settings = _voice_settings()
         try:
-            found = voices.search_voices(settings, gender, search or None, max(1, min(50, count)))
+            found = elevenlabs.search_voices(settings, gender, search or None, max(1, min(50, count)))
         except Exception as e:
             raise HTTPException(502, f"Bibliothèque ElevenLabs injoignable : {e}") from e
         keep = set(VoiceInfo.model_fields)
@@ -2341,11 +2341,10 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/voices/add", response_model=VoiceChoice)
     def add_voice(body: AddVoice) -> VoiceChoice:
-        from .. import voices
 
         settings = _voice_settings()
         try:
-            return VoiceChoice(voice_id=voices.add_voice(settings, body.public_owner_id, body.voice_id))
+            return VoiceChoice(voice_id=elevenlabs.add_voice(settings, body.public_owner_id, body.voice_id))
         except Exception as e:
             raise HTTPException(502, f"Ajout impossible : {e}") from e
 
@@ -2370,7 +2369,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.get("/api/music/generated", response_model=MusicLibrary)
     def music_library() -> MusicLibrary:
-        from .. import balances, music_generator
+        from .. import music_generator
+        from ..connectors import balances
 
         settings = _settings()
         key = keystore.get_key("ELEVENLABS_API_KEY")
@@ -2391,7 +2391,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 for m in music_generator.list_kept(settings)
             ],
             tier=tier,
-            unavailable=music_generator.NO_FREE_TIER if tier == music_generator.FREE_TIER else "",
+            unavailable=elevenlabs.NO_FREE_TIER if tier == elevenlabs.FREE_TIER else "",
             licence=music_generator.LICENCE_NOTE,
             prompts=music_generator.PROMPTS,
             default_seconds=settings.music.default_seconds,

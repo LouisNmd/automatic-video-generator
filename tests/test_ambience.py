@@ -9,9 +9,10 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import ambience, sfx_generator, validation
+from video_pipeline import ambience, validation
 from video_pipeline.assembler import Assembler
 from video_pipeline.captions import build_ass
+from video_pipeline.connectors import elevenlabs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline
 from video_pipeline.effects import Background
@@ -47,10 +48,10 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
         made["sound"].append((prompt, seconds))
         return b"mp3-%d" % len(made["sound"]), {}
 
-    monkeypatch.setattr("video_pipeline.llm.LLMClient.__init__", lambda self, settings: None)
-    monkeypatch.setattr("video_pipeline.llm.LLMClient.parse", parse)
-    monkeypatch.setattr(sfx_generator, "_call", sound)
-    monkeypatch.setattr("video_pipeline.balances.elevenlabs_tier", lambda *a, **k: "starter")
+    monkeypatch.setattr("video_pipeline.connectors.claude.LLMClient.__init__", lambda self, settings: None)
+    monkeypatch.setattr("video_pipeline.connectors.claude.LLMClient.parse", parse)
+    monkeypatch.setattr(elevenlabs, "sound", sound)
+    monkeypatch.setattr("video_pipeline.connectors.balances.elevenlabs_tier", lambda *a, **k: "starter")
     return made
 
 
@@ -92,7 +93,7 @@ def test_a_failed_translation_sends_the_typed_text(
     def broken(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("quota")
 
-    monkeypatch.setattr("video_pipeline.llm.LLMClient.parse", broken)
+    monkeypatch.setattr("video_pipeline.connectors.claude.LLMClient.parse", broken)
     entry = ambience.generate(_settings(), _run(tmp_path), 1, "des mouettes")
     assert not entry.traduit and calls["sound"] == [("des mouettes" + SUFFIX, 2.5)]
 
@@ -106,12 +107,12 @@ def test_errors_are_said_in_french(
     for scene, text, message in ((0, "  ", "Décrivez le son"), (7, "vent", "inconnue")):
         with pytest.raises(ValueError, match=message):
             ambience.generate(_settings(), run, scene, text)
-    monkeypatch.setattr(sfx_generator, "explain", lambda error: "Solde ElevenLabs épuisé.")
+    monkeypatch.setattr(elevenlabs, "explain_sound", lambda error: "Solde ElevenLabs épuisé.")
 
     def refused(*args: Any) -> Any:
         raise RuntimeError("402")
 
-    monkeypatch.setattr(sfx_generator, "_call", refused)
+    monkeypatch.setattr(elevenlabs, "sound", refused)
     with pytest.raises(RuntimeError, match="Solde ElevenLabs épuisé"):
         ambience.generate(_settings(), run, 0, "vent")
     assert not ambience.used(run)
@@ -227,7 +228,7 @@ def test_the_preview_and_the_video_from_segments_carry_the_sound(
     def sound(settings: Settings, prompt: str, seconds: float, model: str) -> tuple[bytes, dict[str, str]]:
         return make_tone(tmp_path / "made.mp3", seconds).read_bytes(), {}
 
-    monkeypatch.setattr(sfx_generator, "_call", sound)
+    monkeypatch.setattr(elevenlabs, "sound", sound)
     settings = segment_settings()
     settings.elevenlabs_api_key = "k"
     run = segment_run(tmp_path)

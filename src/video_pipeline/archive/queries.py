@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from ..connectors.claude import LLMClient
 from ..core.config import Settings
 from ..core.script_models import Script
-from ..llm import LLMClient
 
 SYSTEM = (
     "Tu proposes des recherches sur Wikimedia Commons pour trouver une photo ou une gravure d'époque qui montre ce "

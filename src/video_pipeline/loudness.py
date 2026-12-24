@@ -16,6 +16,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from .connectors import ffmpeg as ffmpeg_runner
 from .core.config import data_path
 from .core.files import write_json_atomic
 from .core.tools import ffmpeg
@@ -67,7 +68,7 @@ def measure(path: Path) -> tuple[float, float] | None:
     if cached and "lufs" in cached and "peak" in cached:
         return float(cached["lufs"]), float(cached["peak"])
     try:
-        run = subprocess.run(
+        run = ffmpeg_runner.run(
             [
                 ffmpeg(),
                 "-hide_banner",
@@ -80,8 +81,6 @@ def measure(path: Path) -> tuple[float, float] | None:
                 "null",
                 "-",
             ],
-            capture_output=True,
-            text=True,
             timeout=300,
             check=False,
         )

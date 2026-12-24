@@ -12,10 +12,10 @@ from typing import Any
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from .connectors.claude import LLMClient
 from .core.config import Settings, resource_path
 from .core.script_models import Script
 from .core.script_rules import motion_problems
-from .llm import LLMClient
 
 #: Longest free instruction the person may give for a rewrite (the app and the CLI refuse more).
 MAX_HINT_CHARS = 300

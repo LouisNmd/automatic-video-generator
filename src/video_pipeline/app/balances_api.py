@@ -12,11 +12,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-import requests
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import balances as bal
+from ..connectors import balances as bal
+from ..connectors.balances import new_session as new_session
 from ..core.config import Settings
 from ..core.costs import CostEntry, elevenlabs_usd
 from ..planning import Plan
@@ -78,11 +78,6 @@ class BalanceInput(BaseModel):
     at: str | None = None
 
 
-def new_session() -> requests.Session:
-    """The HTTP session of the readings; the tests replace it so that no test touches the network."""
-    return requests.Session()
-
-
 class Keys:
     """Where the keys come from: the keychain (replaced in the tests)."""
 
@@ -101,7 +96,7 @@ class BalanceBook:
         settings: Callable[[], Settings],
         workdir: Callable[[], Path | None],
         keys: Keys | None = None,
-        session: Callable[[], requests.Session] | None = None,
+        session: Callable[[], bal.Session] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._settings = settings
@@ -161,14 +156,14 @@ class BalanceBook:
         usd, at = self._typed(service)
         return bal.estimate(service, usd, at, entries)
 
-    def _claude(self, session: requests.Session, entries: list[CostEntry], timeout: float) -> bal.Balance:
+    def _claude(self, session: bal.Session, entries: list[CostEntry], timeout: float) -> bal.Balance:
         usd, at = self._typed("claude")
         admin = self._keys.get("ANTHROPIC_ADMIN_KEY")
         if not admin or usd is None or not at:
             return bal.estimate("claude", usd, at, entries)
         try:
             spend = bal.claude_admin_spend(session, admin, datetime.fromisoformat(at), timeout)
-        except (requests.RequestException, ValueError, KeyError, TypeError):
+        except (bal.NetworkError, ValueError, KeyError, TypeError):
             return bal.estimate(
                 "claude",
                 usd,

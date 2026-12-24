@@ -10,8 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.archive import actions, commons, records
+from video_pipeline.archive import actions, records
 from video_pipeline.clips import ClipGenerator, ClipsIndex
+from video_pipeline.connectors import wikimedia as commons
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.scene2d_choices import choice_of

@@ -22,6 +22,7 @@ from .archive import queries as archive_queries
 from .assembler import Assembler
 from .captions import CaptionsGenerator
 from .clips import ClipGenerator
+from .connectors.claude import LLMClient
 from .core import costs, events
 from .core import run_state as rs
 from .core.assembly_options import AssemblyOptions
@@ -36,7 +37,6 @@ from .core.timeline import Timeline
 from .effects import build_effects
 from .fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
 from .image_rewriter import ImageRewriter
-from .llm import LLMClient
 from .loudness import music_gain as music_gain_for
 from .motion_writer import MotionWriter, apply_motions
 from .music import MusicChoice, credit_line, resolve_music

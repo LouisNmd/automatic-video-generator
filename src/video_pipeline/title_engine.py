@@ -24,6 +24,7 @@ from typing import Literal, TypeVar
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from .connectors.claude import LLMClient
 from .core import costs
 from .core import run_state as rs
 from .core.config import Settings
@@ -33,7 +34,6 @@ from .core.script_models import Script, spoken_words
 from .core.text import plain
 from .fact_checker import FactCheckReport
 from .hook_engine import EMPTY_ANNOUNCES, LEGEND, NEAR_DUPLICATE, unsaid_details
-from .llm import LLMClient
 
 __all__ = ["TitleError", "TitlesFile", "filter_problems", "read_titles", "run_titles"]
 

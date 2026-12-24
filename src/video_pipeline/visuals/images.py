@@ -2,38 +2,19 @@
 
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 
-from ..core.tools import ffmpeg, ffprobe
-from ..utils import escape_filter_path
+from ..connectors import ffmpeg as ffmpeg_runner
+from ..connectors.ffmpeg import escape_filter_path
+from ..core.tools import ffmpeg
 
 
 def _ffmpeg(*args: str) -> None:
-    subprocess.run([ffmpeg(), "-v", "error", "-y", *args], check=True, capture_output=True, text=True)
+    ffmpeg_runner.run([ffmpeg(), "-v", "error", "-y", *args], check=True)
 
 
 def image_size(path: Path) -> tuple[int, int]:
-    probe = subprocess.run(
-        [
-            ffprobe(),
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height",
-            "-of",
-            "json",
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    stream = json.loads(probe.stdout)["streams"][0]
-    return int(stream["width"]), int(stream["height"])
+    return ffmpeg_runner.stream_size(path)
 
 
 def _drawtext_escape(text: str) -> str:

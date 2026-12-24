@@ -7,11 +7,11 @@ keep the flat camera (#409). The worker never downloads anything.
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.config import app_support_dir
+from ..core.hashing import sha256_stream
 
 __all__ = ["DEPTH", "FIGURES", "METHOD_VERSION", "MODELS", "Model", "model_path", "models_available", "models_dir"]
 
@@ -56,14 +56,6 @@ def models_available() -> bool:
     return all(model_path(m).is_file() and model_path(m).stat().st_size == m.size for m in MODELS)
 
 
-def file_hash(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def checked_path(model: Model) -> Path:
     """The file of ``model``, only if its SHA-256 is the expected one.
 
@@ -71,6 +63,6 @@ def checked_path(model: Model) -> Path:
         ValueError: (French) a damaged or replaced file is never loaded.
     """
     path = model_path(model)
-    if file_hash(path) != model.sha256:
+    if sha256_stream(path) != model.sha256:
         raise ValueError(f"le fichier {model.file} est abîmé : supprimez-le puis retéléchargez les outils de parallaxe")
     return path

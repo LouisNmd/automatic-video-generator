@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .connectors import ffmpeg as ffmpeg_runner
 from .core import costs, task_log
 from .core import run_state as rs
 from .core.config import Settings, data_root
@@ -167,7 +168,7 @@ def _errors(state: rs.RunState | None, records: list[dict[str, Any]]) -> list[tu
 
 def _first_line(command: list[str]) -> str:
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout.splitlines()[0]
+        return str(ffmpeg_runner.run(command, timeout=10).stdout).splitlines()[0]
     except (OSError, subprocess.SubprocessError, IndexError):
         return "non disponible"
 

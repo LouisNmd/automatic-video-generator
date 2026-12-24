@@ -9,7 +9,8 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from ..archive import actions, commons
+from ..archive import actions
+from ..connectors import wikimedia as commons
 from ..core import costs as costing
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock

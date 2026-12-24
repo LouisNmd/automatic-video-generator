@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core import costs
 from video_pipeline.core.config import LLMConfig, Settings
-from video_pipeline.llm import LLMClient
 
 
 class Box(BaseModel):

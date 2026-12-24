@@ -16,12 +16,12 @@ from fastapi.testclient import TestClient
 
 from video_pipeline.app import run_detail
 from video_pipeline.app.server import AppContext
+from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
 from video_pipeline.core.script_rules import ESSENTIALS_COUNT, validate_script
-from video_pipeline.llm import LLMClient
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.planning import plan_new_video
 from video_pipeline.script_generator import ScriptGenerator

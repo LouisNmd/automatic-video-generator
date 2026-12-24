@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline.clips import ClipGenerator, clip_length, make_client
+from video_pipeline.clips import ClipGenerator, clip_length
+from video_pipeline.connectors.clip_providers import make_client
 from video_pipeline.core import costs
 from video_pipeline.core.clip_models import EXTRA_MODELS, catalog, get_model
 from video_pipeline.core.config import Settings

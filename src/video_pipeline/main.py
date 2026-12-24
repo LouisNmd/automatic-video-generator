@@ -12,6 +12,7 @@ from loguru import logger
 
 from . import ambience
 from .bug_report import build_report
+from .connectors import elevenlabs
 from .core import costs, events
 from .core import run_state as rs
 from .core.config import SECRET_FIELDS, Settings, load_settings, parse_duration
@@ -603,7 +604,7 @@ def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
     from . import voices
 
     if args.add:
-        voice_id = voices.add_voice(settings, *args.add)
+        voice_id = elevenlabs.add_voice(settings, *args.add)
         print(f"Voix ajoutée. Dans .env : ELEVENLABS_VOICE_ID={voice_id}")
         print(f"Pour l'écouter avec vos réglages : video-gen voices --test {voice_id}")
         return {"voice_id": voice_id}
@@ -611,7 +612,7 @@ def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
         sample = voices.voice_sample(settings, args.test, voices.samples_dir(settings), args.text or voices.SAMPLE)
         print(f"Extrait ({settings.voice.elevenlabs_model}) : {sample}")
         return {"sample": sample.name, "model": settings.voice.elevenlabs_model}
-    found = voices.search_voices(settings, "female" if args.female else "male", args.search, args.count)
+    found = elevenlabs.search_voices(settings, "female" if args.female else "male", args.search, args.count)
     if not found:
         print("Aucune voix trouvée : essayez sans --search")
         return {"voices": []}

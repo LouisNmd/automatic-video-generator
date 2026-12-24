@@ -30,7 +30,7 @@ def assembled(workdir: Path) -> Path:
 
 
 def test_voices(app: App, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    from video_pipeline import voices
+    from video_pipeline.connectors import elevenlabs
 
     http, _ctx, workdir = app
     assert http.get("/api/voices").status_code == 409, "the ElevenLabs key is needed"
@@ -50,8 +50,8 @@ def test_voices(app: App, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F81
             }
         ]
 
-    monkeypatch.setattr(voices, "search_voices", fake_search)
-    monkeypatch.setattr(voices, "add_voice", lambda settings, owner, voice: f"added-{voice}")
+    monkeypatch.setattr(elevenlabs, "search_voices", fake_search)
+    monkeypatch.setattr(elevenlabs, "add_voice", lambda settings, owner, voice: f"added-{voice}")
     found = http.get("/api/voices", params={"gender": "female", "search": "conteur", "count": 5}).json()
     assert found[0]["name"] == "Henri" and "unknown_field" not in found[0]
     assert seen == {"key": "sk_eleven", "gender": "female", "search": "conteur", "count": 5}
