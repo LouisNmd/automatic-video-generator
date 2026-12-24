@@ -1,0 +1,23 @@
+# engines/images/: characters, key frames, 2D drawings, archive pictures
+
+**Imports**: `connectors/`, `core/`, `engines/motion2d`; never `montage` nor `publishing`.
+
+## Style and consistency
+One hand-drawn 2D cartoon style (`visuals.style`). The cast is drawn first; a key frame is drawn with the references of its characters; a missing reference blocks that scene with a French message, never a silent fallback. Places are consistent only through words. No stock photos.
+
+## Never lose an image
+A dropped image always wins and is never overwritten. Any code that replaces an image file calls `visuals/history.archive()` first (`visuals/_remplacées/`): **never `unlink` a generated or dropped image**. `restore()` is free and marks it « manuel ». No automatic cleanup or size limit (ask Louis first); the only deletion is `history.clear()`, confirmed, limited to listed files.
+
+## Prompts (`visuals/prompts.py`, `layers/prompts.py`)
+- A scene's `image_prompt` replaces only the scene part, never the common part (#293). `image_texts.drawing` is the one list of texts sent for a drawing: add any new prompt text there.
+- Portrait and anatomy rules (#268, #274) are appended by `ai_image` when sending to Gemini, for every drawing: never in a stored prompt nor a cache key.
+- `image_rewriter.py` and `shot_review.py` only propose; nothing is drawn or applied without a click. Rules of strong images: `prompts/image_rules.txt`. Judged images stay in `scripts/eval_images.py`.
+
+## Layer drawings (`layers/`, 2D engine)
+One whole 9:16 picture per scene, never shared nor cut out. Key = prompt + model + references; **one call per drawing** (#275). A refused check is an opinion, not a lock (#257): the drawing stays, is listed « à vérifier », journaled, blocks nothing. `keep` and `recheck` are free and **never call Gemini**; `kept` and dropped drawings are never redrawn. Circuit breaker: `MAX_FINAL_FAILURES` technical failures.
+A mark placed by hand is never recalculated over. A scene resolved as 2D gets no key frame unless forced (#271). A dropped still wins over the composed drawing; replacing it is confirmed and moves it to `_remplacées/`. « Dessins à vérifier » lists only what the current plan needs (#297).
+
+## Archives (`archive/`, #305)
+Wikimedia Commons, chosen by hand, licence filtered by code, never animated nor drawn over, records tied to the file content.
+
+**Run files**: `visuals/cast/<id>.png`, `visuals/scene_NN.png`, `visuals/index.json`, `visuals/layers/` (`index.json`, `refusals.jsonl`), `visuals/history.json`, `visuals/_remplacées/`, `visuals/archive.json`, `shot_review.json`, `image_rewrite.json`.

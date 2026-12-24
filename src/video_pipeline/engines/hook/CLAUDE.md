@@ -1,0 +1,11 @@
+# engines/hook/: find and rank hooks
+
+**Imports**: `connectors/`, `core/`, `engines/script`, `engines/factcheck`; no picture or sound engine. `video-gen hook RUN [--plan]`, paid (target ≤ 0.30 $, step `hook`, settings `hook.*`).
+
+- Rules of a good hook: `prompts/hook_rules.txt`, shared with the script prompt: 12 words at most, the strongest fact, the outcome may be said but not the explanation, statement or question with no quota.
+- Hooks are built **from the story only**; the fact-check excludes, it supplies no material. Offline fidelity check (cited passage, numbers, names).
+- Order: candidates → free filters → a separate editor who drops and rewrites (a rewrite passes the filters again) → viewer judge (sees only sentence and image) → author check → pairwise ranking in both orders → 3 finalists.
+- **Never modifies `script.json`**; `weak_subject` or an error is a warning, never a block.
+- **Louis's judged sentences never enter a prompt** (they live in `tests/fixtures/hook_judgements.json`; the calibration command was removed once the prompt was settled).
+
+**Run files**: `hook.json` (every keep and refusal explained), `hook_history.json`.

@@ -46,11 +46,10 @@ Mesurée une fois avec `pytest-cov` installé **localement seulement** (rien dan
 
 | Module | Couverture | Lignes non couvertes qui comptent | Qui ne comptent pas |
 |---|---|---|---|
-| `llm.py` (62 %) | `research()` maintenant couvert (appel payant en plusieurs tours) | message d'erreur de réponse tronquée (`_truncated`, lignes 43, 62) | `extract_json` d'erreur (168-169), déjà protégé par un ValueError explicite |
+| `connectors/claude.py` (62 %) | `research()` maintenant couvert (appel payant en plusieurs tours) | message d'erreur de réponse tronquée (`_truncated`, lignes 43, 62) | `extract_json` d'erreur (168-169), déjà protégé par un ValueError explicite |
 | `voices.py` (60 %) | — | aucune (recherche de voix de la bibliothèque : lecture seule, pas de coût) | tout le module (appel réseau, sortie CLI) |
 | `main.py` (62 %) | — | aucune ligne de coût : les commandes passent par `run_command`, testé via le worker | affichage CLI |
 | `motion2d/ambience.py` (77 %) | critère de contraste couvert | — | `Snow`, `chimneys`, `dust_motes` (lignes 227-266) : effets visuels non fixés par un invariant |
-| `motion2d/walker.py` (78 %) | — | marche : bornes d'image (invariant visuel) vérifiées par les tests de rendu | animation de détail (720-798) |
 | `app/keys.py` (81 %) | — | — | trousseau macOS (non testable ici) |
 | `app/launcher.py` (48 %) | — | — | fenêtre pywebview |
 
