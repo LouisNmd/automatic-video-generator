@@ -27,6 +27,7 @@ from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
+from loguru import logger
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from . import user_folders
@@ -702,6 +703,31 @@ def _resolve_dirs(settings: Settings) -> Settings:
     return settings
 
 
+#: Options removed in #452: section, key, the value that asked for the removed behaviour, what happens now.
+_REMOVED_OPTIONS: tuple[tuple[str, str, object, str], ...] = (
+    ("clips", "provider", "sandai", "le fournisseur Sand AI a été retiré : les clips passent par WaveSpeedAI"),
+    ("assembler", "from_segments", False, "le montage en une passe a été retiré : montage à partir des scènes"),
+    ("project", "pacing", "varied", "le rythme « varied » a été retiré : rythme régulier"),
+    ("voice", "beat_pauses", True, "les pauses de voix entre temps du récit ont été retirées"),
+)
+_warned: set[tuple[str, str, str]] = set()
+
+
+def _warn_removed_options(data: object, source: object) -> None:
+    """Say, once per file and option, that an old settings file asks for something that no longer exists.
+
+    The file still loads (unknown keys are ignored). Only a value that asked for the removed behaviour is reported:
+    the app's ``settings.json`` holds every default, which changes nothing for anyone.
+    """
+    if not isinstance(data, dict):
+        return
+    for section, key, asked, outcome in _REMOVED_OPTIONS:
+        holder = data.get(section)
+        if isinstance(holder, dict) and holder.get(key) == asked and (str(source), section, key) not in _warned:
+            _warned.add((str(source), section, key))
+            logger.warning(f"Réglage {section}.{key} ignoré ({source}) : {outcome}.")
+
+
 def load_settings(config_path: str | Path | None = None, settings_json: str | Path | None = None) -> Settings:
     """Load the settings, again on every call (nothing is cached between two calls).
 
@@ -729,6 +755,7 @@ def load_settings(config_path: str | Path | None = None, settings_json: str | Pa
     if path.exists():
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
+    _warn_removed_options(data, path)
     settings = Settings(**data)
     settings._source = str(path)
     return _resolve_dirs(_with_app_settings(settings))
@@ -754,6 +781,7 @@ def load_app_settings(path: str | Path | None = None) -> Settings:
             raise ValueError(f"Réglages illisibles ({path}) : {e}") from e
     for name in SECRET_FIELDS:
         data.pop(name, None)
+    _warn_removed_options(data, path)
     return _resolve_dirs(Settings.model_validate(data))
 
 
