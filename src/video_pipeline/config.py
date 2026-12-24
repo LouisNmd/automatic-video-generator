@@ -192,12 +192,14 @@ class ProjectConfig(BaseModel):
 
 
 class LLMConfig(BaseModel):
-    model: str = "claude-sonnet-5-5"
-    suggest_model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-6"
+    suggest_model: str = "claude-sonnet-5-6"
+    #: How long Claude thinks (never sent to Haiku). ``high`` is what Sonnet 5.5 did by default (#453).
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     max_tokens: int = 16000
     # The script is the longest answer (cast, 8-15 scenes with shots and staging) and the model's adaptive thinking
     # counts in the same budget, so it has its own, much larger one. The call is streamed, so it may go up to the
-    # model's own output limit (128,000 for Sonnet 5.5); a budget only caps the cost, unused tokens are not billed.
+    # model's own output limit (128,000 for Sonnet 5.6); a budget only caps the cost, unused tokens are not billed.
     # (It replaces ``script_max_tokens``, capped at 21,000 without streaming: an old key in settings.json is ignored.)
     script_max_output_tokens: int = 64000
 
@@ -211,7 +213,7 @@ class LLMConfig(BaseModel):
 
 class FactCheckConfig(BaseModel):
     enabled: bool = True
-    model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-6"
     #: Maximum number of web searches per script ($10 per 1,000 searches).
     max_searches: int = 8
     #: Stop before voicing the script when a claim is judged false.
@@ -223,7 +225,7 @@ class ReviewConfig(BaseModel):
 
     enabled: bool = True
     #: Not a weaker model than the author's: a weaker reader misses what the author got wrong.
-    model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-6"
 
 
 class ProofreadingConfig(BaseModel):
@@ -249,7 +251,7 @@ class HookConfig(BaseModel):
 
     enabled: bool = True
     #: The reading model by default: a weaker judge lets a bland hook through.
-    model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-6"
     #: How many candidates are written (at least 4 of the family « defies_sense » and 3 direct questions among them).
     candidates: int = 12
 
@@ -258,7 +260,7 @@ class TitleConfig(BaseModel):
     """The title engine (#425): pairs written, judged by a cold reader then by the author."""
 
     #: Judging a French phrase asks for more than the small model.
-    model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-6"
     #: How many pairs are written by a search.
     candidates: int = Field(default=12, ge=3, le=20)
 
@@ -513,6 +515,8 @@ class ClaudePrice(BaseModel):
 
 def _claude_prices() -> dict[str, ClaudePrice]:
     return {
+        "claude-sonnet-5-6": ClaudePrice(input=2.0, output=10.0, cache_read=0.10, cache_write=2.50),
+        # Kept for what was spent before #453.
         "claude-sonnet-5-5": ClaudePrice(input=2.0, output=10.0, cache_read=0.10, cache_write=2.50),
         "claude-haiku-5-5": ClaudePrice(
             input=0.10,
@@ -537,7 +541,7 @@ class PricingConfig(BaseModel):
     """
 
     #: Date of the price list, recorded with every cost entry.
-    version: str = "2026-12-08"
+    version: str = "2026-12-24"
     #: https://platform.claude.com/docs/en/about-claude/pricing (USD per million tokens; thinking = output).
     claude: dict[str, ClaudePrice] = Field(default_factory=_claude_prices)
     #: Claude web search, USD per 1,000 searches (a search that fails is not billed).

@@ -77,6 +77,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "project.aspect_ratio": ("Format", "9:16 pour la vidéo verticale."),
     "llm.model": ("Modèle des scripts", ""),
     "llm.suggest_model": ("Modèle des suggestions", ""),
+    "llm.effort": (
+        "Effort de réflexion de Claude",
+        "low, medium, high, xhigh ou max. Plus haut réfléchit plus longtemps et coûte plus cher. Sans effet sur Haiku.",
+    ),
     "llm.max_tokens": ("Longueur maximale d'une réponse (tokens)", ""),
     "llm.script_max_output_tokens": (
         "Longueur maximale de l'écriture du script (tokens)",

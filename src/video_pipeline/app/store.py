@@ -71,6 +71,8 @@ class AppConfig(BaseModel):
     suggest_model_migrated: bool = False
     #: The hook went from 9 to 12 words once (#442).
     hook_words_migrated: bool = False
+    #: The stored Sonnet 5.5 models moved to 5.6 once (#453).
+    sonnet_model_migrated: bool = False
     #: The version that has already explained the question of the keychain (#419).
     keychain_notice_version: str = ""
     #: The last version whose window loaded.
@@ -102,15 +104,27 @@ def load_settings_for_app() -> Settings:
     return load_app_settings(settings_path())
 
 
+#: Every setting that named Sonnet 5.5 by default (section, key).
+_SONNET_SETTINGS = (
+    ("llm", "model"),
+    ("llm", "suggest_model"),
+    ("review", "model"),
+    ("hook", "model"),
+    ("titles", "model"),
+    ("factcheck", "model"),
+)
+
+
 def migrate_settings() -> None:
     """Follow defaults Louis chose to change: ``settings.json`` holds every value, the old defaults too.
 
-    Caption font (#322), reading speed threshold (#298), music level (#327), themes model (#438) and
-    hook length (#442). Each is moved once, so that choosing the old value again afterwards is kept.
+    Caption font (#322), reading speed threshold (#298), music level (#327), themes model (#438),
+    hook length (#442) and Sonnet 5.6 (#453).
+    Each is moved once, so that choosing the old value again afterwards is kept.
     """
     config = load_config()
     done = (config.caption_font_migrated, config.reading_limit_migrated, config.music_level_migrated)
-    if all(done) and config.suggest_model_migrated and config.hook_words_migrated:
+    if all(done) and (config.suggest_model_migrated and config.hook_words_migrated and config.sonnet_model_migrated):
         return
     try:
         data = stored_settings_data()
@@ -138,7 +152,7 @@ def migrate_settings() -> None:
                 changed = True
     llm = data.get("llm")
     if not config.suggest_model_migrated and isinstance(llm, dict) and llm.get("suggest_model") == "claude-haiku-5-5":
-        llm["suggest_model"] = "claude-sonnet-5-5"
+        llm["suggest_model"] = "claude-sonnet-5-6"
         changed = True
     config.suggest_model_migrated = True
     project = data.get("project")
@@ -146,6 +160,13 @@ def migrate_settings() -> None:
         project["max_hook_words"] = 12
         changed = True
     config.hook_words_migrated = True
+    if not config.sonnet_model_migrated:
+        for section, name in _SONNET_SETTINGS:
+            holder = data.get(section)
+            if isinstance(holder, dict) and holder.get(name) == "claude-sonnet-5-5":
+                holder[name] = "claude-sonnet-5-6"
+                changed = True
+    config.sonnet_model_migrated = True
     if changed:
         write_json_atomic(settings_path(), data)
     config.caption_font_migrated = config.reading_limit_migrated = config.music_level_migrated = True
