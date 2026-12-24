@@ -544,7 +544,8 @@ def estimate_archive_queries(settings: Settings) -> Estimate:
 
 
 def estimate_hook(settings: Settings) -> Estimate:
-    """The hook engine (#188): candidates (one call), a viewer reading and an author check per survivor, then the
+    """The hook engine (#188): candidates (one call), a separate reader (one call, #442),
+    a viewer reading and an author check per survivor, then the
     pairwise ranking in both orders. Low: few survivors. High: the guards of the engine (8 checks, 6 ranked)."""
     from .hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
 
@@ -554,14 +555,16 @@ def estimate_hook(settings: Settings) -> Estimate:
         return claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": answer})
 
     candidates = one(6_000, 4_000)
+    editor = one(2_500, 2_000)
     pairs = MAX_RANKED * (MAX_RANKED - 1)  # every pair, in both orders
     high = (
         candidates
+        + editor
         + (settings.hook.candidates + 1) * one(800, 300)
         + MAX_AUTHOR_CHECKS * one(4_000, 500)
         + pairs * one(500, 60)
     )
-    low = candidates + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)
+    low = candidates + editor + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
 
 

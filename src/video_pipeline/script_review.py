@@ -188,7 +188,7 @@ SYSTEM = (
     "1) affirmation ou question, l'accroche laisse-t-elle ouvert le comment ou le pourquoi ? (dire l'issue est "
     "permis ; donner l'explication ou la ruse : non) ; 2) lue seule, comme un sous-titre, se comprend-elle : ce "
     "qu'elle a d'extraordinaire est nommé, rien n'est supposé connu ? ; 3) le récit qui suit la confirme-t-il "
-    "telle qu'elle est dite, sans exagération ni contradiction ? "
+    "telle qu'elle est dite, sans exagération, durée trompeuse, « comment » laissé sans explication ni contradiction ? "
     "Tu ne vérifies pas les faits eux-mêmes : seulement l'accord entre l'accroche et le récit.\n\n"
     "Honnêteté : si le titre de la vidéo t'est donné après les scènes, il affirme peut-être plus que ce que la voix "
     "dit. Signale en « misleading » (scène 0) un titre qui affirme un fait que la voix ne dit pas ou dit autrement, "

@@ -3,7 +3,7 @@
 Today one hook is written in the same call as the whole script. The reading of #109 finds a hook that is *wrong*
 (no question, unclear without sound, inexact); nothing finds one that is *correct but bland*. This module writes many
 candidates from the facts that the fact-check confirmed (rules shared with the script, ``prompts/hook_rules.txt``),
-filters them with code (free), asks a judge who sees only
+filters them with code (free), has a separate reader drop and rewrite them, asks a judge who sees only
 the sentence and the image what he understands and wonders, checks them against the real story, and ranks the
 survivors two by two, in both orders.
 
@@ -67,6 +67,8 @@ FAMILY_LABELS: dict[str, str] = {
     "current": "accroche actuelle du script",
 }
 Form = Literal["question", "statement"]
+#: Where a candidate stopped.
+Stage = Literal["filters", "editor", "viewer", "author", "ranking"]
 
 #: Cost guards: at most this many survivors go through the (long) author check, and into the pairwise ranking.
 MAX_AUTHOR_CHECKS = 8
@@ -157,6 +159,19 @@ class CandidateBatch(BaseModel):
     candidates: list[Candidate]
 
 
+class EditedHook(BaseModel):
+    id: int = Field(description="Le numéro de l'accroche relue.")
+    dropped: bool = Field(description="true si l'accroche est écartée.")
+    reason: str = Field(default="", description="Si dropped : pourquoi, en une phrase. Sinon vide.")
+    rewrite: str = Field(default="", description="Si gardée : la phrase réécrite, ou l'originale. Sinon vide.")
+
+
+class EditorReview(BaseModel):
+    """The separate reader (#442): it gets the story and the sentences, never the author's instructions."""
+
+    hooks: list[EditedHook]
+
+
 class ViewerReading(BaseModel):
     """What a viewer who has only the sentence and the image understands and wonders."""
 
@@ -207,6 +222,11 @@ class ViewerReading(BaseModel):
         ),
     )
     unknown_reference_which: str = Field(default="", description="Si unknown_reference : laquelle. Sinon vide.")
+    ordinary_answer: bool = Field(
+        default=False, description="true si c'est une question à laquelle une réponse banale vient aussitôt."
+    )
+    ordinary_answer_which: str = Field(default="", description="Si ordinary_answer : cette réponse. Sinon vide.")
+    flat: bool = Field(default=False, description="true si la phrase explique tout sans rien faire ressentir.")
 
 
 class AuthorCheck(BaseModel):
@@ -237,6 +257,13 @@ class AuthorCheck(BaseModel):
     weaker_fact_which: str = Field(default="", description="Si weaker_fact : ce fait. Sinon vide.")
     side_subject: bool = Field(
         default=False, description="true si la phrase porte sur un point secondaire de la vidéo."
+    )
+    unkept_promise: bool = Field(
+        default=False,
+        description="true si une question en « comment » ou « pourquoi » annonce une explication absente du récit.",
+    )
+    misleading_time: bool = Field(
+        default=False, description="true si la phrase trompe sur la durée ou l'enchaînement des évènements."
     )
     adds_detail: bool = Field(
         default=False,
@@ -269,6 +296,9 @@ class HookEntry(BaseModel):
     id: int
     source: Literal["current", "new"] = "new"
     text: str
+    #: What the author wrote and what the separate reader proposed (#442); ``text`` is the one that is used.
+    original: str = ""
+    rewrite: str = ""
     family: str
     form: str
     claim_scene: int = 0
@@ -286,7 +316,7 @@ class HookEntry(BaseModel):
     edits: list[Edit] = Field(default_factory=list)
     #: ``refused`` (with ``stage`` and ``reasons``), ``kept`` (survived but is not a finalist) or ``finalist``.
     status: Literal["refused", "kept", "finalist"] = "kept"
-    stage: Literal["filters", "viewer", "author", "ranking"] = "filters"
+    stage: Stage = "filters"
     reasons: list[str] = Field(default_factory=list)
     viewer: ViewerReading | None = None
     author: AuthorCheck | None = None
@@ -479,7 +509,7 @@ sur la première image, souvent sans le son.
 
 Avant d'écrire, trouve LE fait de ce récit qu'une personne d'aujourd'hui croirait impossible. Écris-le dans \
 `strongest_fact`, avec l'évidence qu'il contredit dans `broken_belief`. Toutes les candidates partent de ce fait, ou \
-d'un autre aussi fort ; jamais d'un détail.
+d'un autre aussi fort ; jamais d'un détail, d'une exception ou d'une réaction secondaire.
 
 {hook_rules}
 
@@ -503,6 +533,20 @@ Le plan :
 
 Écris exactement {count} candidates, dont au moins une question (`form: question`) et une affirmation."""
 
+EDITOR_SYSTEM = (
+    "Tu es relecteur de langue française pour des vidéos verticales sur des histoires vraies. Tu ne fais pas plaisir "
+    "à l'auteur : beaucoup de ces accroches sont moyennes.\n"
+    "A. ÉCARTE une accroche si elle porte sur un détail, une exception ou une réaction secondaire ; si un évènement "
+    "banal donnerait la même phrase ; si elle dévoile l'explication ; si elle est trompeuse lue seule ; si elle "
+    "suppose quelqu'un connu ; si ses deux parties n'ont pas de rapport évident ; si elle résume tout sans rien faire "
+    "ressentir ; si c'est une question de cours, ou une question à réponse ordinaire.\n"
+    "B. RÉÉCRIS celles qui restent comme un bon conteur les dirait à un ami. Refais la phrase entière si un mot sonne "
+    "écrit, traduit, familier ou administratif. Garde le même fait. Retire la moitié de phrase dont on peut se "
+    "passer. N'ajoute aucun fait, nombre, nom ni geste absent du récit. Une seule phrase, {max_words} mots au plus. "
+    "Si l'originale est déjà bonne, garde-la.\n"
+    "Réponds pour chaque accroche, avec son numéro."
+)
+
 VIEWER_SYSTEM = (
     "Tu fais défiler des vidéos sur ton téléphone. Tu vois une image et tu lis une phrase, rien d'autre : tu ne "
     "connais ni le sujet, ni le titre, ni la suite. Réponds honnêtement, comme un spectateur curieux et pressé. "
@@ -512,7 +556,8 @@ VIEWER_SYSTEM = (
     "voix haute, et sur quel mot ? Un évènement banal pourrait-il donner exactement cette phrase, et lequel ? "
     "Croirais-tu à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie ? Un mot évoque-t-il autre "
     "chose que son sens ici ? Les deux parties de la phrase semblent-elles sans rapport ? La phrase suppose-t-elle "
-    "connue une personne ou une chose ?"
+    "connue une personne ou une chose ? Si c'est une question, une réponse banale vient-elle aussitôt ? La phrase "
+    "explique-t-elle tout sans rien faire ressentir ?"
 )
 
 AUTHOR_SYSTEM = (
@@ -523,7 +568,9 @@ AUTHOR_SYSTEM = (
     "donne-t-elle le comment, le pourquoi ou la ruse ? Dire l'issue est permis, et un acte avec son but aussi : "
     "seule l'explication referme la question. Quelqu'un qui ne verrait que l'accroche croirait-il quelque chose de "
     "faux ? Le récit contient-il un fait nettement plus surprenant que celui de la phrase, et lequel ? La phrase "
-    "porte-t-elle sur un point secondaire de la vidéo ? Le récit contient-il la réponse à la question ouverte, avec "
+    "porte-t-elle sur un point secondaire de la vidéo ? Une question en « comment » ou « pourquoi » annonce-t-elle une "
+    "explication que le récit ne donne pas ? La phrase trompe-t-elle sur la durée ou l'enchaînement des évènements ? "
+    "Le récit contient-il la réponse à la question ouverte, avec "
     "et sans les retouches proposées ? Une question qui suppose quelque chose de faux fait croire du faux. "
     "L'accroche cite-t-elle un détail qu'aucune scène ne dit ? Une retouche ajoute-t-elle un fait ? Tu juges "
     "l'accroche, pas le récit."
@@ -574,6 +621,14 @@ class HookEngine:
             raise HookError(f"Les accroches n'ont pas pu être écrites : {e}") from e
         return batch
 
+    def edit(self, script: Script, entries: list[HookEntry]) -> EditorReview:
+        """One call for every candidate that passed the filters: the story and the sentences, nothing else."""
+        story = "\n".join(f"Scène {i} : {line}" for i, line in enumerate(spoken_story(script)))
+        sentences = "\n".join(f"{e.id}. « {e.text} »" for e in entries)
+        system = EDITOR_SYSTEM.format(max_words=self.settings.project.max_hook_words)
+        user = f"Récit (voix) :\n{story}\n\nAccroches :\n{sentences}"
+        return self.llm.parse(system, user, EditorReview, model=self.model)
+
     def read_as_viewer(self, entry: HookEntry) -> ViewerReading:
         """The judge gets the sentence and the image, **never** the script, the title, the subject or the family."""
         user = f"Phrase : « {entry.text} »\n\n{describe(entry.shot, entry.sound)}"
@@ -622,6 +677,7 @@ class HookEngine:
         entries = self._entries(script, batch.candidates)
         result.entries = entries
         self._filter(entries, report, spoken_story(script))
+        self._edit(entries, script, report, result)
         self._judge_as_viewer(entries, result)
         self._check_as_author(entries, script, report, result)
         self._rank(entries, result)
@@ -674,7 +730,9 @@ class HookEngine:
         return entries
 
     @staticmethod
-    def _refuse(entry: HookEntry, stage: Literal["filters", "viewer", "author", "ranking"], reasons: list[str]) -> None:
+    def _refuse(
+        entry: HookEntry, stage: Literal["filters", "editor", "viewer", "author", "ranking"], reasons: list[str]
+    ) -> None:
         entry.status = "refused"
         entry.stage = stage
         entry.reasons = reasons
@@ -689,6 +747,40 @@ class HookEngine:
             entry.edits = [edit for edit in entry.edits if edit not in added]
             if problems:
                 self._refuse(entry, "filters", problems)
+
+    def _edit(self, entries: list[HookEntry], script: Script, report: FactCheckReport, result: HookResult) -> None:
+        """The separate reader drops and rewrites (#442). A rewrite the free filters refuse leaves the original.
+
+        The current hook of the script may be dropped but is never rewritten: choosing it keeps the script as it is.
+        """
+        alive = self._alive(entries)
+        if not alive:
+            return
+        try:
+            review = self.edit(script, alive)
+        except Exception as e:
+            result.warnings.append(f"relecteur indisponible : les accroches gardent leur première version ({e})")
+            return
+        answers = {a.id: a for a in review.hooks}
+        story = spoken_story(script)
+        for entry in alive:
+            answer = answers.get(entry.id)
+            if answer is None:
+                continue
+            if answer.dropped:
+                why = answer.reason.strip()
+                self._refuse(entry, "editor", ["écartée par le relecteur" + (f" : {why}" if why else "")])
+                continue
+            rewrite = answer.rewrite.strip().strip("«»").strip()
+            if entry.source == "current" or not rewrite or rewrite == entry.text:
+                continue
+            entry.original, entry.rewrite = entry.text, rewrite
+            changed = entry.model_copy(update={"text": rewrite})
+            others = [e for e in self._alive(entries) if e.id != entry.id]
+            if filter_problems(changed, report, self.settings, others) or fidelity_problems(changed, story):
+                continue
+            entry.text = rewrite
+            entry.form = "question" if rewrite.endswith("?") else "statement"
 
     def _alive(self, entries: list[HookEntry]) -> list[HookEntry]:
         return [e for e in entries if e.status != "refused"]
@@ -781,6 +873,11 @@ def viewer_problems(reading: ViewerReading) -> list[str]:
     if reading.unknown_reference:
         which = reading.unknown_reference_which.strip()
         problems.append("suppose connu ce qui ne l'est pas" + (f" : « {which} »" if which else ""))
+    if reading.ordinary_answer:
+        which = reading.ordinary_answer_which.strip()
+        problems.append("la question appelle une réponse banale" + (f" : {which}" if which else ""))
+    if reading.flat:
+        problems.append("la phrase explique tout sans rien faire ressentir")
     if reading.humor:
         problems.append("de l'humour (décision : pas d'humour)")
     if reading.anachronistic_country:
@@ -807,6 +904,10 @@ def author_problems(check: AuthorCheck) -> list[str]:
         problems.append("un fait bien plus surprenant existe" + (f" : {which}" if which else ""))
     if check.side_subject:
         problems.append("porte sur un point secondaire de la vidéo")
+    if check.unkept_promise:
+        problems.append("annonce une explication que le récit ne donne pas")
+    if check.misleading_time:
+        problems.append("trompe sur la durée ou l'enchaînement des évènements")
     if check.adds_detail:
         problems.append("cite un détail qu'aucune scène ne dit")
     if check.edits_add_fact:

@@ -354,15 +354,17 @@ def test_the_hook_estimate_follows_the_engine_guards() -> None:
 
     estimate = costs.estimate_hook(settings)
     candidates = one(6_000, 4_000)
-    low = candidates + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)
+    editor = one(2_500, 2_000)  # the separate reader (#442)
+    low = candidates + editor + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)
     high = (
         candidates
+        + editor
         + (settings.hook.candidates + 1) * one(800, 300)
         + MAX_AUTHOR_CHECKS * one(4_000, 500)
         + MAX_RANKED * (MAX_RANKED - 1) * one(500, 60)
     )
     assert (estimate.usd_low, estimate.usd_high) == (round(low, 3), round(high, 3))
-    assert estimate.usd_low < estimate.usd_high
+    assert estimate.usd_low < estimate.usd_high <= 0.30
 
 
 def test_a_claude_answer_given_as_a_mapping_or_as_an_object_is_recorded_the_same_way(data: Path) -> None:

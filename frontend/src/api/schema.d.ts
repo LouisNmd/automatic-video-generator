@@ -2633,6 +2633,12 @@ export interface components {
              */
             image_gives_payoff: boolean;
             /**
+             * Misleading Time
+             * @description true si la phrase trompe sur la durée ou l'enchaînement des évènements.
+             * @default false
+             */
+            misleading_time: boolean;
+            /**
              * Note
              * @description Une phrase qui explique le refus, s'il y en a un.
              * @default
@@ -2649,6 +2655,12 @@ export interface components {
              * @default false
              */
             side_subject: boolean;
+            /**
+             * Unkept Promise
+             * @description true si une question en « comment » ou « pourquoi » annonce une explication absente du récit.
+             * @default false
+             */
+            unkept_promise: boolean;
             /**
              * Weaker Fact
              * @description true si le récit contient un fait nettement plus surprenant que celui de la phrase.
@@ -3705,12 +3717,22 @@ export interface components {
              * @default
              */
             open_question: string;
+            /**
+             * Original
+             * @default
+             */
+            original: string;
             /** Points */
             points?: number | null;
             /** Rank */
             rank?: number | null;
             /** Reasons */
             reasons?: string[];
+            /**
+             * Rewrite
+             * @default
+             */
+            rewrite: string;
             script_evidence?: components["schemas"]["Evidence"] | null;
             shot: components["schemas"]["Shot"];
             /**
@@ -3734,7 +3756,7 @@ export interface components {
              * @default filters
              * @enum {string}
              */
-            stage: "filters" | "viewer" | "author" | "ranking";
+            stage: "filters" | "editor" | "viewer" | "author" | "ranking";
             staging: components["schemas"]["Staging"];
             /**
              * Status
@@ -6111,6 +6133,12 @@ export interface components {
              */
             clumsy_word: string;
             /**
+             * Flat
+             * @description true si la phrase explique tout sans rien faire ressentir.
+             * @default false
+             */
+            flat: boolean;
+            /**
              * Guess From Image Alone
              * @description Ce que tu devines avec l'image SEULE, sans la phrase.
              */
@@ -6137,6 +6165,18 @@ export interface components {
              * @default
              */
             misleading_word_which: string;
+            /**
+             * Ordinary Answer
+             * @description true si c'est une question à laquelle une réponse banale vient aussitôt.
+             * @default false
+             */
+            ordinary_answer: boolean;
+            /**
+             * Ordinary Answer Which
+             * @description Si ordinary_answer : cette réponse. Sinon vide.
+             * @default
+             */
+            ordinary_answer_which: string;
             /**
              * Ordinary Event
              * @description true si un évènement banal peut donner exactement cette phrase : rien d'extraordinaire n'y est nommé.

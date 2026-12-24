@@ -491,6 +491,12 @@
             "title": "Image Gives Payoff",
             "type": "boolean"
           },
+          "misleading_time": {
+            "default": false,
+            "description": "true si la phrase trompe sur la durée ou l'enchaînement des évènements.",
+            "title": "Misleading Time",
+            "type": "boolean"
+          },
           "note": {
             "default": "",
             "description": "Une phrase qui explique le refus, s'il y en a un.",
@@ -506,6 +512,12 @@
             "default": false,
             "description": "true si la phrase porte sur un point secondaire de la vidéo.",
             "title": "Side Subject",
+            "type": "boolean"
+          },
+          "unkept_promise": {
+            "default": false,
+            "description": "true si une question en « comment » ou « pourquoi » annonce une explication absente du récit.",
+            "title": "Unkept Promise",
             "type": "boolean"
           },
           "weaker_fact": {
@@ -2910,6 +2922,11 @@
             "title": "Open Question",
             "type": "string"
           },
+          "original": {
+            "default": "",
+            "title": "Original",
+            "type": "string"
+          },
           "points": {
             "anyOf": [
               {
@@ -2938,6 +2955,11 @@
             },
             "title": "Reasons",
             "type": "array"
+          },
+          "rewrite": {
+            "default": "",
+            "title": "Rewrite",
+            "type": "string"
           },
           "script_evidence": {
             "anyOf": [
@@ -2975,6 +2997,7 @@
             "default": "filters",
             "enum": [
               "filters",
+              "editor",
               "viewer",
               "author",
               "ranking"
@@ -8504,6 +8527,12 @@
             "title": "Clumsy Word",
             "type": "string"
           },
+          "flat": {
+            "default": false,
+            "description": "true si la phrase explique tout sans rien faire ressentir.",
+            "title": "Flat",
+            "type": "boolean"
+          },
           "guess_from_image_alone": {
             "description": "Ce que tu devines avec l'image SEULE, sans la phrase.",
             "title": "Guess From Image Alone",
@@ -8529,6 +8558,18 @@
             "default": "",
             "description": "Si misleading_word : ce mot. Sinon vide.",
             "title": "Misleading Word Which",
+            "type": "string"
+          },
+          "ordinary_answer": {
+            "default": false,
+            "description": "true si c'est une question à laquelle une réponse banale vient aussitôt.",
+            "title": "Ordinary Answer",
+            "type": "boolean"
+          },
+          "ordinary_answer_which": {
+            "default": "",
+            "description": "Si ordinary_answer : cette réponse. Sinon vide.",
+            "title": "Ordinary Answer Which",
             "type": "string"
           },
           "ordinary_event": {

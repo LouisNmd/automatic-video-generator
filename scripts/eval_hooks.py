@@ -2,7 +2,7 @@
 
 Run it by hand, with a real ``ANTHROPIC_API_KEY``. Without ``--yes`` it only says what it would cost::
 
-    python scripts/eval_hooks.py judges --yes        # the judges against the 54 judged sentences -> eval_hooks.md
+    python scripts/eval_hooks.py judges --yes        # the judges against the 90 judged sentences -> eval_hooks.md
     python scripts/eval_hooks.py generate --yes      # real hooks for 6 new stories -> eval_hooks_new.md
 
 ``judges``: each sentence goes through the free filters, then the « viewer » reading and the « author » check. The
@@ -128,6 +128,63 @@ STORIES: dict[str, tuple[str, ...]] = {
         "On leur dit qu'elle est sans danger, et elles affinent leur pinceau avec les lèvres.",
         "Le poison ronge leurs os, et beaucoup en meurent.",
     ),
+    "blackjack": (
+        "En 1921, Ada Blackjack part comme couturière avec une expédition sur une île de l'Arctique.",
+        "Elle ne sait ni chasser ni tirer.",
+        "Trois hommes partent chercher de l'aide et disparaissent, le quatrième meurt de maladie.",
+        "Elle apprend à survivre seule, et un bateau la retrouve en 1923.",
+    ),
+    "hans": (
+        "Vers 1900, à Berlin, un cheval nommé Hans répond à des calculs en frappant du sabot.",
+        "Une commission d'experts ne trouve aucune tricherie.",
+        "Un psychologue découvre que le cheval lit les gestes involontaires de ceux qui l'interrogent.",
+    ),
+    "mclean": (
+        "En 1861, la première grande bataille de la guerre de Sécession passe sur les terres de l'épicier McLean.",
+        "Il déménage loin de là pour fuir la guerre.",
+        "En 1865, le général Lee signe sa reddition dans le salon de sa nouvelle maison.",
+    ),
+    "yamaguchi": (
+        "En 1945, l'ingénieur japonais Tsutomu Yamaguchi est à Hiroshima quand la bombe atomique explose.",
+        "Blessé, il rentre chez lui à Nagasaki.",
+        "Il raconte la bombe à son chef quand la seconde explose.",
+        "Il survit et meurt en 2010, à quatre-vingt-treize ans.",
+    ),
+    "chaplin": (
+        "En 1978, en Suisse, deux mécaniciens déterrent le cercueil de Charlie Chaplin, mort depuis deux mois.",
+        "Ils réclament une rançon à sa veuve, qui refuse de payer.",
+        "La police les arrête, et le corps est retrouvé dans un champ.",
+    ),
+    "chat": (
+        "Dans les années soixante, la CIA veut espionner les Soviétiques avec un chat.",
+        "Des vétérinaires lui implantent un micro, une antenne et une pile.",
+        "Le projet coûte des millions de dollars, puis il est abandonné.",
+    ),
+    "foudre": (
+        "Le garde forestier américain Roy Sullivan est frappé par la foudre en 1942.",
+        "Au cours de sa vie, il est foudroyé sept fois.",
+        "Il survit à chaque fois.",
+    ),
+    "poonlim": (
+        "En 1942, le marin chinois Poon Lim voit son bateau torpillé dans l'Atlantique.",
+        "Seul sur un radeau, il pêche et boit l'eau de pluie.",
+        "Il tient cent trente-trois jours en mer, puis marche sans aide à son arrivée.",
+    ),
+    "rogozov": (
+        "En 1961, en Antarctique, Leonid Rogozov est le seul médecin de la base soviétique.",
+        "Son appendice s'infecte, et personne ne peut venir le chercher.",
+        "Il s'ouvre le ventre et le retire lui-même.",
+    ),
+    "cochon": (
+        "En 1859, sur l'île de San Juan, un Américain tue le cochon d'un Britannique.",
+        "Les deux pays envoient des soldats et des navires de guerre.",
+        "Des centaines d'hommes se font face pendant des semaines, sans un seul mort.",
+    ),
+    "poulet": (
+        "En 1945, aux États-Unis, un fermier coupe la tête d'un poulet, qui se relève et marche.",
+        "Son maître le nourrit avec une pipette.",
+        "Le poulet vit dix-huit mois sans tête.",
+    ),
 }
 
 #: (number, story, sentence, Louis's opinion). His opinions, not the model's (24 December 2026).
@@ -186,6 +243,47 @@ JUDGED: tuple[tuple[int, str, str, str], ...] = (
     (52, "lacks", "Pourquoi les cellules de cette femme refusent-elles de mourir ?", "oui"),
     (53, "radium", "On leur jure que cette peinture est sans danger, mais elle les tue.", "non"),
     (54, "radium", "Pour peindre des montres, ces ouvrières avalent du poison sans le savoir.", "oui"),
+    (55, "blackjack", "Cette couturière ne sait pas chasser, mais survit seule en Arctique.", "oui"),
+    (
+        56,
+        "blackjack",
+        "Les explorateurs disparaissent ou meurent, mais leur couturière survit en Arctique.",
+        "à corriger",
+    ),
+    (57, "blackjack", "Pourquoi seule la couturière est-elle revenue vivante de cette expédition arctique ?", "non"),
+    (58, "hans", "Ce cheval répond à des calculs, et les experts ne trouvent aucune tricherie.", "non"),
+    (59, "hans", "Pourquoi ce cheval calculateur se trompait-il face à certaines personnes ?", "non"),
+    (60, "hans", "Même son maître ignorait comment ce cheval répondait aux calculs.", "non"),
+    (61, "mclean", "Cet épicier fuit la guerre, mais elle s'achève dans son salon.", "oui"),
+    (62, "mclean", "La guerre de Sécession a commencé et fini chez le même épicier.", "réserve"),
+    (63, "mclean", "La guerre commence dans son jardin et s'achève dans son salon.", "réserve"),
+    (64, "yamaguchi", "Cet ingénieur japonais a survécu aux deux bombes atomiques.", "oui"),
+    (65, "yamaguchi", "Il raconte la bombe d'Hiroshima quand celle de Nagasaki explose.", "non"),
+    (66, "yamaguchi", "Deux bombes atomiques l'ont frappé, pourtant il meurt à 93 ans.", "à corriger"),
+    (67, "chaplin", "Deux mécaniciens déterrent Charlie Chaplin pour réclamer une rançon à sa veuve.", "à corriger"),
+    (68, "chaplin", "Mort depuis deux mois, Charlie Chaplin est pris en otage.", "oui"),
+    (69, "chaplin", "Pourquoi la veuve de Charlie Chaplin refuse-t-elle de payer la rançon ?", "non"),
+    (70, "chat", "Pour espionner les Soviétiques, la CIA glisse un micro dans un chat.", "à corriger"),
+    (71, "chat", "La CIA dépense des millions de dollars pour un chat espion.", "oui"),
+    (72, "chat", "Ce chat porte un micro, une antenne et une pile pour la CIA.", "non"),
+    (73, "hans", "Ce cheval réussit des calculs, et les experts ne voient aucune triche.", "non"),
+    (74, "hans", "Posez un calcul à ce cheval, il répond avec son sabot.", "à corriger"),
+    (75, "hans", "Comment un cheval peut-il trouver le résultat d'un calcul ?", "oui"),
+    (76, "foudre", "La foudre a frappé cet homme sept fois sans le tuer.", "à corriger"),
+    (77, "foudre", "Comment la foudre a-t-elle pu frapper sept fois le même homme ?", "non"),
+    (78, "foudre", "Comment peut-on survivre sept fois à la foudre ?", "non"),
+    (79, "poonlim", "Ce marin a tenu plus de quatre mois seul sur un radeau.", "à corriger"),
+    (80, "poonlim", "Après quatre mois sur un radeau, cet homme marche sans aide.", "non"),
+    (81, "poonlim", "Comment survivre cent trente-trois jours, seul sur un radeau en pleine mer ?", "oui"),
+    (82, "rogozov", "Ce médecin s'ouvre le ventre pour retirer son propre appendice.", "oui"),
+    (83, "rogozov", "Ce médecin a les mains plongées dans son propre ventre.", "faible"),
+    (84, "rogozov", "Que fait un médecin quand c'est lui qu'il faut opérer ?", "non"),
+    (85, "cochon", "Un cochon tué a failli déclencher une guerre entre deux grands pays.", "à corriger"),
+    (86, "cochon", "Pendant des semaines, des centaines d'hommes se font face pour un cochon.", "faible"),
+    (87, "cochon", "Comment un cochon a-t-il pu faire venir des navires de guerre ?", "à corriger"),
+    (88, "poulet", "Ce poulet a vécu dix-huit mois sans tête.", "oui"),
+    (89, "poulet", "Ce poulet se relève et marche alors qu'il n'a plus de tête.", "non"),
+    (90, "poulet", "Comment fait-on pour nourrir un poulet qui n'a plus de tête ?", "non"),
 )
 
 #: Stories Louis has not judged, for a real generation.

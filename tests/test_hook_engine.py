@@ -21,6 +21,8 @@ from video_pipeline.hook_engine import (
     AuthorCheck,
     Candidate,
     CandidateBatch,
+    EditedHook,
+    EditorReview,
     Evidence,
     HookEngine,
     HookEntry,
@@ -85,6 +87,7 @@ class FakeLLM:
         self.texts = texts
         self.calls: list[tuple[str, str, str]] = []
         self.viewer = viewer or good_viewer()
+        self.edits: list[EditedHook] = []
         self.author = AuthorCheck(
             ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False,
             false_alone=False, answered_in_story=True, answered_with_edits=True,
@@ -102,6 +105,8 @@ class FakeLLM:
             return CandidateBatch(
                 strongest_fact="un roi renonce", broken_belief="un roi garde son trône", candidates=self.texts
             )
+        if schema is EditorReview:
+            return EditorReview(hooks=self.edits)
         if schema is ViewerReading:
             return self.viewer
         if schema is AuthorCheck:
@@ -226,6 +231,8 @@ def test_the_viewer_refuses_each_listed_case() -> None:
         ("misleading_word", True, "évoque autre chose"),
         ("unclear_link", True, "sans rapport"),
         ("unknown_reference", True, "suppose connu"),
+        ("ordinary_answer", True, "réponse banale"),
+        ("flat", True, "rien faire ressentir"),
         ("humor", True, "humour"),
         ("anachronistic_country", True, "pays"),
     ):
@@ -244,6 +251,8 @@ def test_the_author_refuses_each_listed_case() -> None:
         ("explanation_given", "comment"),
         ("weaker_fact", "plus surprenant"),
         ("side_subject", "secondaire"),
+        ("unkept_promise", "explication que le récit"),
+        ("misleading_time", "durée"),
         ("image_gives_payoff", "image seule"),
         ("shows_cause", "cause"),
         ("false_alone", "faux"),
@@ -376,6 +385,33 @@ def test_the_candidates_prompt_carries_the_shared_rules_without_quota(settings: 
     assert "[confirmed] Il garde la clé." in user and "Il a vingt ans." in user
 
 
+def test_the_separate_reader_drops_and_rewrites_before_the_judges(settings: Settings) -> None:
+    fake = FakeLLM([cand("Il garde la clé."), cand("Il refuse de partir."), cand("Il porte une clé de fer.")])
+    fake.edits = [
+        EditedHook(id=1, dropped=False, rewrite="Il garde la clé de fer."),
+        EditedHook(id=2, dropped=True, reason="plate"),
+        EditedHook(id=3, dropped=False, rewrite="En 1896, il garde la clé."),
+    ]
+    result, _ = run_engine(settings, [], llm=fake)
+    first, second, third = result.entries[1:4]
+    assert (first.text, first.original) == ("Il garde la clé de fer.", "Il garde la clé.")
+    assert (second.status, second.stage) == ("refused", "editor") and "plate" in second.reasons[0]
+    assert third.text == "Il porte une clé de fer." and third.rewrite == "En 1896, il garde la clé."
+    names = [name for name, _, _ in fake.calls]
+    assert names.count("EditorReview") == 1 and names.index("EditorReview") < names.index("ViewerReading")
+    system, user = next((s, u) for name, s, u in fake.calls if name == "EditorReview")
+    assert "12 mots au plus" in system and "Une bonne accroche" not in system
+    assert "Il refuse de partir." in user
+    assert not any("Il refuse de partir." in u for name, _, u in fake.calls if name == "ViewerReading")
+
+
+def test_a_failing_reader_leaves_the_first_versions(settings: Settings) -> None:
+    fake = FakeLLM([cand("Il garde la clé.")])
+    fake.fail = {"EditorReview"}
+    result, _ = run_engine(settings, [], llm=fake)
+    assert result.finalists and any("relecteur" in w for w in result.warnings)
+
+
 def test_the_finalists_are_the_three_best_without_twins_whatever_their_family_or_form() -> None:
     def e(i: int, text: str) -> HookEntry:
         c = cand("Il garde la clé.")
@@ -466,7 +502,7 @@ def _evaluation() -> Any:
 
 def test_no_accepted_sentence_is_refused_by_a_free_filter(settings: Settings) -> None:
     judged = _evaluation().JUDGED
-    assert len(judged) == 54
+    assert len(judged) == 90
     refused = [n for n, _, text, opinion in judged if opinion == "oui" and text_problems(text, settings)]
     assert refused == [6], "two sentences, too long: the only exception"
 
