@@ -18,7 +18,15 @@ from .. import run_state as rs
 from ..config import Settings
 from ..effects import emphasis_problem
 from ..publishing.base import normalize_hashtags
-from ..script_models import EMOTIONS, Camera, duration_offset, estimated_duration, first_sentence, validate_script
+from ..script_models import (
+    EMOTIONS,
+    Camera,
+    Staging,
+    duration_offset,
+    estimated_duration,
+    first_sentence,
+    validate_script,
+)
 from ..silent_voice import VoiceImpact
 from ..visuals import CAST_DIR, history, load_script
 from ..visuals.models import ImageEntry
@@ -55,6 +63,8 @@ class ScenePatch(BaseModel):
     #: Place and object of the 2D plan (``staging``), in English: texts only, the closed lists are not edited here.
     decor: str | None = None
     object: str | None = None
+    #: The whole 2D description of the scene, when a new plan is accepted (#434).
+    staging: Staging | None = None
 
 
 #: At most this many claims per scene, each at most this long (characters).
@@ -163,6 +173,8 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             if "frame" in update:
                 shot.pop("action", None)  # ancien champ d'un script de l'ancien format, remplacé par frame
             shot.update(update)
+        if change.staging is not None:
+            scene["staging"] = change.staging.model_dump(mode="json", exclude_defaults=True)
         if change.claims is not None:
             scene["claims"] = check_claims(change.claims)
         if change.emphasis is not None:

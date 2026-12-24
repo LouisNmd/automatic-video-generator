@@ -1867,6 +1867,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Shots */
+        get: operations["get_shots_api_runs__run__shots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Free. Nothing is drawn: the drawings of the changed scenes are then out of date.
+         */
+        post: operations["accept_api_runs__run__shots_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Shots */
+        post: operations["review_shots_api_runs__run__shots_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/{index}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_runs__run__shots__index__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/{index}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revert
+         * @description The plan of before the acceptance, scene by scene.
+         */
+        post: operations["revert_api_runs__run__shots__index__revert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/stages/{stage}/run": {
         parameters: {
             query?: never;
@@ -2298,6 +2389,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptRequest */
+        AcceptRequest: {
+            /** Scenes */
+            scenes?: number[] | null;
+        };
         /** AddVoice */
         AddVoice: {
             /** Public Owner Id */
@@ -5078,6 +5174,7 @@ export interface components {
             /** Object */
             object?: string | null;
             shot?: components["schemas"]["ShotPatch"] | null;
+            staging?: components["schemas"]["Staging"] | null;
             /** Text */
             text?: string | null;
         };
@@ -5417,7 +5514,7 @@ export interface components {
             characters: string[];
             /**
              * Frame
-             * @description En anglais : l'image de départ, comme une photo. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.
+             * @description En anglais : l'image de départ, un instant saisi en pleine action. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.
              */
             frame: string;
             /**
@@ -5430,6 +5527,33 @@ export interface components {
              * @description En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action principale. Aucune parole.
              */
             motion: string;
+        };
+        /** ShotCard */
+        ShotCard: {
+            /** After Fr */
+            after_fr: string;
+            /** Before Fr */
+            before_fr: string;
+            /** Idea */
+            idea: string;
+            /** Index */
+            index: number;
+            /** Outdated */
+            outdated: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Reason */
+            reason: string;
+            /** Refused */
+            refused: string;
+            /** Revertible */
+            revertible: boolean;
+            /** Status */
+            status: string;
+            /** Strong */
+            strong: boolean;
+            /** Text */
+            text: string;
         };
         /** ShotPatch */
         ShotPatch: {
@@ -5468,6 +5592,40 @@ export interface components {
              * @default
              */
             motion: string;
+        };
+        /** ShotsView */
+        ShotsView: {
+            /**
+             * Excluded
+             * @default {}
+             */
+            excluded: {
+                [key: string]: string;
+            };
+            /**
+             * Redraw Count
+             * @default 0
+             */
+            redraw_count: number;
+            /**
+             * Redraw Usd
+             * @default 0
+             */
+            redraw_usd: number;
+            /**
+             * Scenes
+             * @default []
+             */
+            scenes: components["schemas"]["ShotCard"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Usd High */
+            usd_high: number;
+            /** Usd Low */
+            usd_low: number;
         };
         /**
          * ShowCondition
@@ -5584,7 +5742,7 @@ export interface components {
         Staging: {
             /**
              * Action
-             * @description Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence).
+             * @description Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence). L'image est fixe : la pose montre le sommet du geste.
              * @enum {string}
              */
             action: "moves" | "arrives" | "reacts" | "manipulates" | "cheers" | "none";
@@ -9493,6 +9651,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shots_api_runs__run__shots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_runs__run__shots_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_shots_api_runs__run__shots_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_api_runs__run__shots__index__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revert_api_runs__run__shots__index__revert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
                 };
             };
             /** @description Validation Error */

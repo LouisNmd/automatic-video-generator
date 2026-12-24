@@ -5,8 +5,9 @@ from __future__ import annotations
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .config import Settings, resource_path
+from .config import Settings
 from .llm import LLMClient
+from .script_generator import load_system_prompt
 from .script_models import Script, Shot, Staging, motion_problems
 
 
@@ -27,7 +28,7 @@ class PlanWriter:
         Raises:
             RuntimeError: with a French message when no answer passes the rules.
         """
-        system = resource_path("prompts/plan_system.txt").read_text(encoding="utf-8")
+        system = load_system_prompt("plan_system.txt")
         user = _user_prompt(script, index)
         problems: list[str] = []
         for attempt in range(1, self.attempts + 1):

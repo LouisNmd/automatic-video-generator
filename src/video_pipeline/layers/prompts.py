@@ -6,6 +6,8 @@ of the characters, or the text written by hand in the app), then says what its p
 
 from __future__ import annotations
 
+import re
+
 from ..script_models import Scene, Script, Staging
 from ..visuals.prompts import keyframe_prompt
 
@@ -16,10 +18,22 @@ NO_CHARACTER = (
 
 #: What a whole picture must hold for the engine to have something to move (#290).
 MOVABLE_RULE = (
+    "The characters are fully visible, whole in the frame and clearly apart from the moving elements. "
+    "Around them, clearly apart from them, the place holds large "
+    "elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, "
+    "dust in a ray of light or lit windows."
+)
+
+#: The rule of the drawings made before #434, which contradicted any action. Kept only so that those drawings stay
+#: up to date: it is never sent.
+FORMER_MOVABLE_RULE = (
     "The characters stand calm and still, fully visible. Around them, clearly apart from them, the place holds large "
     "elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, "
     "dust in a ray of light or lit windows."
 )
+
+#: A frame that describes light of its own: the one-sided lighting must not move it.
+_BEAM = re.compile(r"\b(rays?|beams?|shafts?)\b", re.I)
 
 FRAMING = {
     "close_up": "Close-up: the subject fills most of the picture.",
@@ -44,13 +58,15 @@ def _lighting(side: str) -> str:
     )
 
 
-def lit_character(style: str, script: Script, scene: Scene, staging: Staging, side: str) -> str:
-    """The characters in their place, lit from one side (#382)."""
+def lit_character(style: str, script: Script, scene: Scene, staging: Staging, side: str, former: bool = False) -> str:
+    """The characters in their place, lit from one side (#382). ``former``: as sent before #434."""
+    beam = "" if former or not _BEAM.search(scene.shot.frame) else "A beam of light described above keeps its path."
     return _join(
         keyframe_prompt(style, script, scene),
         f"The place: {staging.decor}.",
         FRAMING[staging.framing],
         _lighting(side),
+        beam,
         "The light falls on the faces, which stay clearly readable: never a black silhouette.",
     )
 
@@ -66,9 +82,13 @@ def lit_object(style: str, script: Script, scene: Scene, staging: Staging, side:
     )
 
 
-def living_scene(style: str, script: Script, scene: Scene, staging: Staging) -> str:
-    """The place and its characters in one picture: the key frame prompt, plus what must be able to move."""
-    return _join(keyframe_prompt(style, script, scene), f"The place: {staging.decor}.", MOVABLE_RULE)
+def living_scene(style: str, script: Script, scene: Scene, staging: Staging, former: bool = False) -> str:
+    """The place and its characters in one picture: the key frame prompt, plus what must be able to move.
+
+    ``former``: as sent before #434.
+    """
+    rule = FORMER_MOVABLE_RULE if former else MOVABLE_RULE
+    return _join(keyframe_prompt(style, script, scene), f"The place: {staging.decor}.", rule)
 
 
 def decor(style: str, script: Script, scene: Scene, staging: Staging) -> str:

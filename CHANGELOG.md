@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Images plus fortes** : les consignes des nouveaux scripts demandent une image qui montre l'idée de la phrase, avec de l'action. À « Ambiance » (et à « Scènes » pour une vidéo déjà dessinée), « Relire les images » (payant, environ 0,10 $, confirmé) propose un nouveau plan pour les images faibles, à accepter ou non ; rien n'est redessiné sans vous, et vos dessins existants restent à jour (#434).
 - **Miniature d'un personnage en très gros plan** : il est de nouveau détouré, et le titre ne couvre plus son visage. Un personnage seul prend par défaut le gros plan titre en haut (style B). Les miniatures déjà faites sont dites « à refaire » ; rien n'est supprimé (#431).
 - **Titre du script** : le contrôle n'exige plus d'emoji, alors que Claude a pour consigne de ne plus en mettre ; un script n'est plus réécrit (et payé) pour cette seule raison (#433).
 

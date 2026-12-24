@@ -577,6 +577,16 @@ def estimate_titles(settings: Settings) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}")
 
 
+def estimate_shot_review(settings: Settings, scenes: int) -> Estimate:
+    """The images read again (#434): one call for the video, a second one for the plans that break a rule."""
+    model = settings.llm.model
+    prompt = 3_000 + 300 * scenes
+    low = claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": 250 * scenes})
+    high = claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": 600 * scenes})
+    high += claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": 150 * scenes})
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}, {scenes} scène(s)")
+
+
 def estimate_claude(settings: Settings, kind: Literal["script", "factcheck", "suggest"]) -> Estimate:
     """A range: the prompt is roughly known, the answer length is not (up to ``llm.max_tokens``)."""
     if kind == "suggest":

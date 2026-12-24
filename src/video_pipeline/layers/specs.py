@@ -40,6 +40,8 @@ class LayerSpec:
     cast: list[str] = field(default_factory=list)
     #: The scene of the drawing (a set of one, as stored in the index).
     scenes: set[int] = field(default_factory=set)
+    #: The request as written before #434: a drawing made with it is still up to date. Never sent.
+    former: str = ""
     #: ``left`` or ``right``: where the light of a lit picture comes from, and where its mark starts.
     side: str = "left"
 
@@ -106,9 +108,11 @@ def scene_specs(style: str, script: Script, index: int, recipe: Recipe) -> list[
         spec = LayerSpec(f"decor:{index}", "decor", prompts.decor(style, script, scene, staging))
     elif recipe == "living_scene":
         spec = LayerSpec(f"scene:{index}", "scene", prompts.living_scene(style, script, scene, staging), cast)
+        spec.former = prompts.living_scene(style, script, scene, staging, former=True)
     elif recipe == "lit_character":
         prompt = prompts.lit_character(style, script, scene, staging, side)
         spec = LayerSpec(f"lit:{index}", "lit_character", prompt, cast)
+        spec.former = prompts.lit_character(style, script, scene, staging, side, former=True)
     elif recipe == "lit_object":
         if not staging.object.strip():
             raise LayerError(f"scène {index + 1} : le plan « Objet éclairé » demande un objet (staging.object)")

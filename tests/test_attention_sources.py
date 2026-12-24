@@ -10,6 +10,7 @@ from video_pipeline.script_generator import ScriptGenerator, strip_prompt_commen
 
 REGISTRY = Path("docs/attention-sources.md").read_text(encoding="utf-8")
 PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")
+IMAGE_RULES = Path("prompts/image_rules.txt").read_text(encoding="utf-8")
 SETTINGS = Path("config/settings.yaml").read_text(encoding="utf-8")
 ROWS = set(re.findall(r"^\| (R\d+) \|", REGISTRY, flags=re.M))
 
@@ -18,7 +19,8 @@ def test_the_prompt_sent_to_claude_has_no_source_comment() -> None:
     settings = Settings()
     sent = ScriptGenerator(settings, llm=object())._load_system_prompt()  # type: ignore[arg-type]
     assert ";;" not in sent and "[R" not in sent
-    kept = "\n".join(line for line in PROMPT.split("\n") if not line.startswith(";;"))
+    whole = PROMPT.replace("{image_rules}", IMAGE_RULES)
+    kept = "\n".join(line for line in whole.split("\n") if not line.startswith(";;"))
     assert sent == kept.replace("{max_key_words}", str(settings.project.max_key_words))
 
 
@@ -28,7 +30,7 @@ def test_the_comments_only_remove_whole_lines() -> None:
 
 
 def test_every_reference_of_the_prompt_and_settings_exists_in_the_registry() -> None:
-    cited = set(re.findall(r"\[R(\d+)", PROMPT + SETTINGS))
+    cited = set(re.findall(r"\[R(\d+)", PROMPT + IMAGE_RULES + SETTINGS))
     assert cited, "the rules must cite the registry"
     for number in cited:
         assert f"R{number}" in ROWS, f"R{number} n'est pas dans docs/attention-sources.md"

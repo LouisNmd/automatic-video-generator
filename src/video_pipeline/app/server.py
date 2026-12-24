@@ -105,6 +105,7 @@ from . import (
     hook_api,
     models_api,
     self_update,
+    shots_api,
     store,
     titles_api,
     update_api,
@@ -1185,7 +1186,12 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return _save_edited(run_dir, settings, before, apply_rewrite(before, group), body.silent_voice)
 
     def _save_edited(
-        run_dir: Path, settings: Settings, before: dict[str, Any], raw: dict[str, Any], silent: bool = False
+        run_dir: Path,
+        settings: Settings,
+        before: dict[str, Any],
+        raw: dict[str, Any],
+        silent: bool = False,
+        plans_only: bool = False,
     ) -> ScriptSaved:
         """The one way an edited script is written."""
         check = editing.check_script(raw, settings)
@@ -1193,7 +1199,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, check.error or "Script invalide")
         # The fingerprint of « Script » is the whole file: a change made from « Ambiance » or « Publication » must not
         # send it back to « to redo » (#407). Read before writing: a script already stale stays so.
-        keeps_script = editing.outside_script(before, raw) and any(
+        # ``plans_only``: images accepted from « Ambiance » or « Scènes » (#434), no spoken text changes.
+        keeps_script = (plans_only or editing.outside_script(before, raw)) and any(
             view.stage == "script" and view.status == "validated" for view in stage_states(run_dir, settings)
         )
         editing.keep_original(run_dir)
@@ -1482,6 +1489,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     engine2d_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
     hook_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
     titles_api.register(app, _run, _editable, _settings, _start, _needs_confirmation, _save_edited)
+    shots_api.register(app, _run, _editable, _settings, _start, _needs_confirmation, _save_edited)
     archive_api.register(app, _run, _editable, _settings, _start, _needs_confirmation)
     ambience_api.register(
         app, _run, _editable, _settings, _start, _needs_confirmation, lambda: keystore.get_key("ELEVENLABS_API_KEY")

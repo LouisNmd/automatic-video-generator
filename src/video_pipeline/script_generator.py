@@ -22,6 +22,14 @@ from .visuals import load_script
 PROMPT_COMMENT = ";;"
 
 
+def load_system_prompt(name: str) -> str:
+    """A prompt of ``prompts/`` as it is sent: without its comments, with the image rules it shares (#434)."""
+    text = resource_path(f"prompts/{name}").read_text(encoding="utf-8")
+    if "{image_rules}" in text:
+        text = text.replace("{image_rules}", resource_path("prompts/image_rules.txt").read_text(encoding="utf-8"))
+    return strip_prompt_comments(text)
+
+
 def strip_prompt_comments(text: str) -> str:
     """Remove the lines that start with ``;;``: the sources of the rules (``docs/attention-sources.md``) are written
     next to each rule in the prompt file, and never sent to the model."""
@@ -263,5 +271,5 @@ class ScriptGenerator:
         )
 
     def _load_system_prompt(self) -> str:
-        prompt = strip_prompt_comments(resource_path("prompts/script_system.txt").read_text(encoding="utf-8"))
+        prompt = load_system_prompt("script_system.txt")
         return prompt.replace("{max_key_words}", str(self.settings.project.max_key_words))
