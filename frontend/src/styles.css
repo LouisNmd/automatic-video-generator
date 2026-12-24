@@ -172,7 +172,7 @@ button.link, button.link:hover:not(:disabled), button.link:active:not(:disabled)
 button.small { font-size: 12px; min-height: 26px; padding: 2px 9px; }
 .new-video { font-weight: 600; color: var(--accent-text) !important; margin-bottom: 8px; }
 .themes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.6rem; }
-.theme { display: flex; flex-direction: column; gap: 0.2rem; text-align: left; width: 100%; height: 100%; }
+.theme { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; }
 .theme-chosen { border-color: var(--accent); outline: 2px solid var(--accent); }
 .grow { flex: 1; }
 .modal.wide { width: min(900px, 94vw); }

@@ -67,6 +67,8 @@ class AppConfig(BaseModel):
     reading_limit_migrated: bool = False
     #: Same for the old, too quiet, levels of the background music (#327).
     music_level_migrated: bool = False
+    #: Themes moved from Haiku to Sonnet once (#438).
+    suggest_model_migrated: bool = False
     #: The version that has already explained the question of the keychain (#419).
     keychain_notice_version: str = ""
     #: The last version whose window loaded.
@@ -101,11 +103,12 @@ def load_settings_for_app() -> Settings:
 def migrate_settings() -> None:
     """Follow defaults Louis chose to change: ``settings.json`` holds every value, the old defaults too.
 
-    Caption font (#322), reading speed threshold (#298) and music level (#327). Each is moved once, so that
+    Caption font (#322), reading speed threshold (#298), music level (#327) and themes model (#438). Each is moved once, so that
     choosing the old value again afterwards is kept.
     """
     config = load_config()
-    if config.caption_font_migrated and config.reading_limit_migrated and config.music_level_migrated:
+    done = (config.caption_font_migrated, config.reading_limit_migrated, config.music_level_migrated)
+    if all(done) and config.suggest_model_migrated:
         return
     try:
         data = stored_settings_data()
@@ -131,6 +134,11 @@ def migrate_settings() -> None:
             if isinstance(holder, dict) and holder.get(name) == old:
                 holder[name] = new
                 changed = True
+    llm = data.get("llm")
+    if not config.suggest_model_migrated and isinstance(llm, dict) and llm.get("suggest_model") == "claude-haiku-5-5":
+        llm["suggest_model"] = "claude-sonnet-5-5"
+        changed = True
+    config.suggest_model_migrated = True
     if changed:
         write_json_atomic(settings_path(), data)
     config.caption_font_migrated = config.reading_limit_migrated = config.music_level_migrated = True

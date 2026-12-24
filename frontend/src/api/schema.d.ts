@@ -2164,6 +2164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last Themes */
+        get: operations["last_themes_api_themes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/update": {
         parameters: {
             query?: never;
@@ -4228,6 +4245,11 @@ export interface components {
         /** NewVideo */
         NewVideo: {
             /**
+             * Angle
+             * @default
+             */
+            angle: string;
+            /**
              * Brief
              * @default
              */
@@ -4237,8 +4259,24 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /**
+             * Context
+             * @default
+             */
+            context: string;
             /** Duration */
             duration?: number[] | null;
+            /**
+             * Emotion
+             * @default
+             * @enum {string}
+             */
+            emotion: "" | "awe" | "surprise" | "tension";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
             /** Topic */
             topic: string;
         };
@@ -4924,6 +4962,11 @@ export interface components {
         /** RunDetail */
         RunDetail: {
             /**
+             * Angle
+             * @default
+             */
+            angle: string;
+            /**
              * Archive Enabled
              * @default false
              */
@@ -4942,6 +4985,11 @@ export interface components {
             caption?: string | null;
             /** Cast */
             cast?: components["schemas"]["CastView"][];
+            /**
+             * Context
+             * @default
+             */
+            context: string;
             /** Cost Usd */
             cost_usd?: number | null;
             /** Created At */
@@ -5794,12 +5842,70 @@ export interface components {
         /** SuggestRequest */
         SuggestRequest: {
             /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
              * Count
              * @default 8
              */
             count: number;
             /** Seed */
             seed?: string | null;
+        };
+        /** SuggestedThemes */
+        SuggestedThemes: {
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /** Requested */
+            requested: number;
+            /**
+             * Reviewed
+             * @default true
+             */
+            reviewed: boolean;
+            /** Themes */
+            themes: components["schemas"]["Theme"][];
+        };
+        /** Theme */
+        Theme: {
+            /**
+             * Angle
+             * @description Comment le raconter : 1 ou 2 phrases.
+             */
+            angle: string;
+            /**
+             * Context
+             * @description Ce qu'il faut savoir : 3 à 5 phrases.
+             */
+            context: string;
+            /**
+             * Emotion
+             * @description awe (émerveillement), surprise ou tension.
+             * @default surprise
+             * @enum {string}
+             */
+            emotion: "awe" | "surprise" | "tension";
+            /**
+             * Estimated Seconds
+             * @description Durée qu'il faudrait pour raconter clairement l'histoire.
+             * @default 0
+             */
+            estimated_seconds: number;
+            /**
+             * Subject
+             * @description Ce qui s'est passé : 1 ou 2 phrases complètes.
+             */
+            subject: string;
+            /**
+             * Title
+             * @description Nom de travail, 3 à 8 mots.
+             */
+            title: string;
         };
         /**
          * TitleChoice
@@ -10177,6 +10283,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_themes_api_themes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedThemes"] | null;
                 };
             };
         };

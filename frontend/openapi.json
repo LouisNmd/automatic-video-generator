@@ -4236,6 +4236,11 @@
       },
       "NewVideo": {
         "properties": {
+          "angle": {
+            "default": "",
+            "title": "Angle",
+            "type": "string"
+          },
           "brief": {
             "default": "",
             "title": "Brief",
@@ -4245,6 +4250,11 @@
             "default": false,
             "title": "Confirmed",
             "type": "boolean"
+          },
+          "context": {
+            "default": "",
+            "title": "Context",
+            "type": "string"
           },
           "duration": {
             "anyOf": [
@@ -4259,6 +4269,22 @@
               }
             ],
             "title": "Duration"
+          },
+          "emotion": {
+            "default": "",
+            "enum": [
+              "",
+              "awe",
+              "surprise",
+              "tension"
+            ],
+            "title": "Emotion",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
           },
           "topic": {
             "title": "Topic",
@@ -5675,6 +5701,11 @@
       },
       "RunDetail": {
         "properties": {
+          "angle": {
+            "default": "",
+            "title": "Angle",
+            "type": "string"
+          },
           "archive_enabled": {
             "default": false,
             "title": "Archive Enabled",
@@ -5707,6 +5738,11 @@
             },
             "title": "Cast",
             "type": "array"
+          },
+          "context": {
+            "default": "",
+            "title": "Context",
+            "type": "string"
           },
           "cost_usd": {
             "anyOf": [
@@ -7969,6 +8005,11 @@
       },
       "SuggestRequest": {
         "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
           "count": {
             "default": 8,
             "title": "Count",
@@ -7987,6 +8028,86 @@
           }
         },
         "title": "SuggestRequest",
+        "type": "object"
+      },
+      "SuggestedThemes": {
+        "properties": {
+          "date": {
+            "default": "",
+            "title": "Date",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "reviewed": {
+            "default": true,
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            },
+            "title": "Themes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "themes",
+          "requested"
+        ],
+        "title": "SuggestedThemes",
+        "type": "object"
+      },
+      "Theme": {
+        "properties": {
+          "angle": {
+            "description": "Comment le raconter : 1 ou 2 phrases.",
+            "title": "Angle",
+            "type": "string"
+          },
+          "context": {
+            "description": "Ce qu'il faut savoir : 3 à 5 phrases.",
+            "title": "Context",
+            "type": "string"
+          },
+          "emotion": {
+            "default": "surprise",
+            "description": "awe (émerveillement), surprise ou tension.",
+            "enum": [
+              "awe",
+              "surprise",
+              "tension"
+            ],
+            "title": "Emotion",
+            "type": "string"
+          },
+          "estimated_seconds": {
+            "default": 0,
+            "description": "Durée qu'il faudrait pour raconter clairement l'histoire.",
+            "title": "Estimated Seconds",
+            "type": "integer"
+          },
+          "subject": {
+            "description": "Ce qui s'est passé : 1 ou 2 phrases complètes.",
+            "title": "Subject",
+            "type": "string"
+          },
+          "title": {
+            "description": "Nom de travail, 3 à 8 mots.",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "subject",
+          "angle",
+          "context"
+        ],
+        "title": "Theme",
         "type": "object"
       },
       "TitleChoice": {
@@ -14495,6 +14616,32 @@
           }
         },
         "summary": "Suggest"
+      }
+    },
+    "/api/themes": {
+      "get": {
+        "operationId": "last_themes_api_themes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SuggestedThemes"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Last Themes Api Themes Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Last Themes"
       }
     },
     "/api/update": {

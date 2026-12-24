@@ -85,6 +85,22 @@ class Publication(BaseModel):
 BRIEF_MAX_LENGTH = 1000
 
 
+#: Longest angle and context of a video (#438), shown on the page before they are reached.
+ANGLE_MAX_LENGTH = 500
+CONTEXT_MAX_LENGTH = 1500
+
+
+def check_angle(angle: str, context: str) -> tuple[str, str]:
+    """Strip both and refuse one that is too long (French message)."""
+    angle, context = angle.strip(), context.strip()
+    for label, text, limit in (("L'angle", angle, ANGLE_MAX_LENGTH), ("Le contexte", context, CONTEXT_MAX_LENGTH)):
+        if len(text) > limit:
+            raise ValueError(
+                f"{label} est trop long ({len(text)} caractères) : {limit} caractères au maximum. Raccourcissez-le."
+            )
+    return angle, context
+
+
 def check_brief(brief: str) -> str:
     """Strip ``brief`` and refuse one that is too long (French message)."""
     brief = brief.strip()
@@ -123,6 +139,12 @@ class RunState(BaseModel):
     target_duration: tuple[int, int] | None = None
     #: Free context given with the topic (angle to follow); reused at every script (re)generation.
     brief: str = ""
+    #: Working name of the video, how to tell the story, what to know about it and the emotion aimed at (#438).
+    #: All optional; ``brief`` is kept for the videos made before.
+    title: str = ""
+    angle: str = ""
+    context: str = ""
+    emotion: str = ""
     created_at: str = Field(default_factory=_now)
     steps: dict[str, StepRecord] = Field(default_factory=lambda: {name: StepRecord() for name in STEPS})
     published: dict[str, Publication] = Field(default_factory=dict)

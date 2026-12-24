@@ -259,6 +259,16 @@ export function ScriptReader({
         ))}
       </ol>
 
+      {detail.angle ? (
+        <p className="small muted brief">
+          Angle : <span className="brief-text">{detail.angle}</span>
+        </p>
+      ) : null}
+      {detail.context ? (
+        <p className="small muted brief">
+          Contexte (non vérifié) : <span className="brief-text">{detail.context}</span>
+        </p>
+      ) : null}
       {detail.brief ? (
         <p className="small muted brief">
           Angle demandé : <span className="brief-text">{detail.brief}</span>

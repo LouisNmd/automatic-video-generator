@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- **Thèmes mieux écrits** : ils sont écrits puis relus par Claude Sonnet (environ 0,05 à 0,15 $ pour 8, confirmé), avec un sujet complet, un angle et un contexte, sans reprendre une histoire déjà faite ; la dernière liste est gardée. « Nouvelle vidéo » a des champs séparés Sujet, Angle, Contexte et Émotion visée, et plus de champ de durée (celle des réglages) (#438).
+
 ## 1.8.0 — décembre 2026
 
 - **Images plus fortes** : les consignes des nouveaux scripts demandent une image qui montre l'idée de la phrase, avec de l'action. À « Ambiance » (et à « Scènes » pour une vidéo déjà dessinée), « Relire les images » (payant, environ 0,10 $, confirmé) propose un nouveau plan pour les images faibles, à accepter ou non ; rien n'est redessiné sans vous, et vos dessins existants restent à jour (#434).

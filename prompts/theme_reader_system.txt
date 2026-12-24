@@ -1,0 +1,7 @@
+Tu lis des propositions de sujets de vidéos sans rien savoir de la consigne qui les a produites. Tu vérifies qu'on les comprend d'une seule façon.
+
+Pour chaque proposition (`id`) :
+- `understood` : ce que tu as compris, en une phrase.
+- `problems` : les passages vagues ou à double sens, et les faits indispensables qui manquent (liste vide si tout est clair).
+- `verdict` : `clair` si rien ne gêne ; `corrige` si une reformulation suffit, sans ajouter aucun fait ; `ecarte` si on ne peut pas comprendre l'histoire ou s'il manque un fait indispensable.
+- Seulement pour `corrige` : `title`, `subject`, `angle` et `context` réécrits en entier. N'ajoute aucun nom, aucun nombre, aucune date ni aucun fait que la proposition ne contient pas. Sinon, laisse ces quatre champs vides.

@@ -71,12 +71,13 @@ from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
 from ..redact import redact
 from ..run_lock import RunLockedError, run_lock
-from ..run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_brief
+from ..run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_angle, check_brief
 from ..run_state import settings_of_run as rs_settings
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
 from ..script_models import Script, Shot, Staging
 from ..script_review import ReviewRecord, texts_hash
 from ..script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
+from ..theme_suggester import SuggestedThemes, load_themes
 from ..timeline import Timeline
 from ..transitions import limit_transitions, suggestions
 from ..utils import probe_duration
@@ -242,12 +243,18 @@ class NewVideo(BaseModel):
     duration: list[int] | None = None
     #: Angle or context for the script (optional).
     brief: str = ""
+    #: Working name, angle, context and emotion of the video (#438), all optional.
+    title: str = ""
+    angle: str = ""
+    context: str = ""
+    emotion: Literal["", "awe", "surprise", "tension"] = ""
     confirmed: bool = False
 
 
 class SuggestRequest(BaseModel):
     count: int = 8
     seed: str | None = None
+    confirmed: bool = False
 
 
 class RunAction(BaseModel):
@@ -1062,6 +1069,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             raise HTTPException(422, "Indiquez un sujet")
         try:
             brief = check_brief(body.brief)
+            angle, context = check_angle(body.angle, body.context)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         duration = _checked_duration(body.duration)
@@ -1075,12 +1083,25 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             args += ["--duration", f"{duration[0]}-{duration[1]}"]
         if brief:
             args += ["--brief", brief]
-        return _start(args, f"Nouvelle vidéo : {topic}")
+        extras = (("title", body.title.strip()), ("angle", angle), ("context", context), ("emotion", body.emotion))
+        for name, value in extras:
+            if value:
+                args.append(f"--{name}={value}")
+        return _start(args, f"Nouvelle vidéo : {body.title.strip() or topic}")
+
+    @app.get("/api/themes", response_model=SuggestedThemes | None)
+    def last_themes() -> SuggestedThemes | None:
+        return load_themes(_settings().output_dir)
 
     @app.post("/api/suggest", response_model=JobView)
-    def suggest(body: SuggestRequest) -> JobView:
+    def suggest(body: SuggestRequest) -> Response | JobView:
         require_workdir()
-        args = ["suggest", "--count", str(max(1, min(20, body.count))), "--json"]
+        count = max(1, min(20, body.count))
+        if not body.confirmed:
+            plan = Plan(action="suggest")
+            plan.add("suggest", "Suggestions de thèmes (Claude)", costing.estimate_suggest(_settings(), count), count)
+            return _needs_confirmation(plan)
+        args = ["suggest", "--count", str(count), "--json"]
         if body.seed and body.seed.strip():
             args += ["--seed", body.seed.strip()]
         return _start(args, "Suggestions de thèmes")

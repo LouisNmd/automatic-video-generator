@@ -284,6 +284,8 @@ class RunDetail(BaseModel):
     topic: str = ""
     #: Angle asked with the topic, if any.
     brief: str = ""
+    angle: str = ""
+    context: str = ""
     created_at: str | None = None
     title: str | None = None
     description: str | None = None
@@ -533,6 +535,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         state = rs.RunState.load(run_dir)
         detail.topic, detail.created_at = state.topic, state.created_at
         detail.brief = state.brief
+        detail.angle, detail.context = state.angle, state.context
         detail.own_duration = state.target_duration is not None
         detail.steps = {name: StepSummary(**record.model_dump()) for name, record in state.steps.items()}
         detail.published = [PublicationSummary(**p.model_dump()) for p in state.published.values()]

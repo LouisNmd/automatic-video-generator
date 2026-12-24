@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from loguru import logger
 
@@ -13,7 +14,7 @@ from . import run_state as rs
 from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
 from .rhythm import limit_key_words
-from .script_models import MAX_CAST, Script, estimated_duration, first_sentence, validate_script
+from .script_models import Emotion, MAX_CAST, Script, estimated_duration, first_sentence, validate_script
 from .script_review import Review, ScriptReviewer
 from .script_rewrite import RewriteAnswer, apply_rewrite, build_proposal
 from .script_style import guard_facts
@@ -36,6 +37,19 @@ def strip_prompt_comments(text: str) -> str:
     return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(PROMPT_COMMENT))
 
 
+@dataclass(frozen=True)
+class Idea:
+    """What goes with the subject of a video (#438), as chosen on « Nouvelle vidéo »."""
+
+    angle: str = ""
+    context: str = ""
+    #: ``awe``, ``surprise``, ``tension`` or empty (Claude chooses).
+    emotion: str = ""
+
+
+_EMOTIONS = {"awe": "émerveillement", "surprise": "surprise", "tension": "tension"}
+
+
 class ScriptGenerator:
     """Generate structured scripts for faceless videos."""
 
@@ -46,7 +60,12 @@ class ScriptGenerator:
         self.reviewer = ScriptReviewer(settings, self.llm)
 
     def generate(
-        self, topic: str, output_path: Path, brief: str = "", duration: tuple[int, int] | None = None
+        self,
+        topic: str,
+        output_path: Path,
+        brief: str = "",
+        duration: tuple[int, int] | None = None,
+        idea: Idea | None = None,
     ) -> dict[str, Any]:
         """Generate a script that passes :func:`validate_script` and save it as JSON.
 
@@ -57,7 +76,7 @@ class ScriptGenerator:
         settings = with_duration(self.settings, duration)
         logger.info(f"Generating script for topic: {topic}")
         system = self._load_system_prompt()
-        user = self._user_prompt(topic, brief, settings)
+        user = self._user_prompt(topic, brief, settings, idea)
         problems: list[str] = []
         script: Script | None = None
 
@@ -85,7 +104,9 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
-        script = self._restyle(script, topic, brief, settings, output_path.parent)
+        script = self._restyle(script, topic, brief, settings, output_path.parent, idea)
+        if idea and idea.emotion in _EMOTIONS:
+            script.emotion = cast(Emotion, idea.emotion)
         self._read_as_viewer(script, output_path.parent)
 
         # The editor's prompt fields are never written by generation: they stay out of script.json until edited.
@@ -98,7 +119,9 @@ class ScriptGenerator:
         )
         return data
 
-    def _restyle(self, script: Script, topic: str, brief: str, settings: Settings, run_dir: Path) -> Script:
+    def _restyle(
+        self, script: Script, topic: str, brief: str, settings: Settings, run_dir: Path, idea: Idea | None = None
+    ) -> Script:
         """The style pass (#369): one call, once, never blocking. The draft is kept in ``script.draft.json``.
 
         A scene whose numbers or names moved keeps its first text (and those linked to it); a rule newly broken
@@ -113,7 +136,7 @@ class ScriptGenerator:
         draft_path.write_text(json.dumps(draft, ensure_ascii=False, indent=2), encoding="utf-8")
         style = settings.project.writing_style.strip()
         prompt = (
-            f"{self._user_prompt(topic, brief, settings)}\n\nVoici le script que tu viens d'écrire (les index "
+            f"{self._user_prompt(topic, brief, settings, idea)}\n\nVoici le script que tu viens d'écrire (les index "
             f"partent de 0) :\n{json.dumps(draft, ensure_ascii=False, indent=2)}\n\n"
             "Reprends seulement le style des textes dits par la voix, sur le script entier.\n"
             + (f"Style voulu :\n«\n{style}\n»\n" if style else "")
@@ -167,7 +190,13 @@ class ScriptGenerator:
             logger.warning(f"Relecture impossible, script enregistré sans relecture : {e}")
 
     def rewrite_points(
-        self, script: Script, review: Review | None, topic: str, brief: str = "", instructions: str = ""
+        self,
+        script: Script,
+        review: Review | None,
+        topic: str,
+        brief: str = "",
+        instructions: str = "",
+        idea: Idea | None = None,
     ) -> RewriteAnswer | None:
         """The rewrite asked by the person (#299, #360), one call. ``None`` when it fails.
 
@@ -203,7 +232,7 @@ class ScriptGenerator:
                 "Ne modifie que ce que la consigne demande, plus les raccords nécessaires."
             )
         prompt = (
-            f"{self._user_prompt(topic, brief)}\n\nVoici le script que tu as écrit (les index partent de 0) :\n"
+            f"{self._user_prompt(topic, brief, idea=idea)}\n\nVoici le script que tu as écrit (les index partent de 0) :\n"
             f"{json.dumps(self._dump(script), ensure_ascii=False, indent=2)}\n\n"
             + "\n\n".join(asked)
             + "\n\nCohérence : relis tout le script avec tes nouvelles phrases et vérifie le raccord de chacune avec "
@@ -227,7 +256,9 @@ class ScriptGenerator:
     def _dump(script: Script) -> dict[str, Any]:
         return script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
 
-    def _user_prompt(self, topic: str, brief: str = "", settings: Settings | None = None) -> str:
+    def _user_prompt(
+        self, topic: str, brief: str = "", settings: Settings | None = None, idea: Idea | None = None
+    ) -> str:
         settings = settings or self.settings
         low, high = settings.project.target_duration_seconds
         min_scenes, max_scenes = settings.project.scene_count
@@ -241,6 +272,21 @@ class ScriptGenerator:
             if brief.strip()
             else ""
         )
+        idea = idea or Idea()
+        blocks = ""
+        if idea.angle.strip():
+            blocks += f"Angle à suivre :\n{idea.angle.strip()}\n\n"
+        if idea.context.strip():
+            blocks += (
+                f"Contexte (non vérifié) :\n{idea.context.strip()}\n"
+                "Il aide à comprendre l'histoire, sans obliger à tout raconter.\n\n"
+            )
+        if blocks:
+            blocks += (
+                "Ce sont des pistes à confirmer, jamais des faits établis : la vérification des faits passe après.\n\n"
+            )
+        if idea.emotion in _EMOTIONS:
+            blocks += f"Émotion visée : {_EMOTIONS[idea.emotion]} (champ `emotion` = {idea.emotion}).\n\n"
         # [R14] [hypothèse] ``varied`` is a test, never the default.
         pacing = (
             "Rythme varié : des scènes courtes (6 à 10 mots) pendant la montée de stakes, puis une scène nettement "
@@ -261,6 +307,7 @@ class ScriptGenerator:
             f"Sujet : {topic}\n\n"
             f"{writing}"
             f"{angle}"
+            f"{blocks}"
             f"Contraintes : {min_scenes} à {max_scenes} scènes ; "
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
             f"(voix-off de {low} à {high} secondes) ; "

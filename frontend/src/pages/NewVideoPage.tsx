@@ -1,39 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { api, json, type JobView } from "../api/client";
-import { useConfirm, withConfirmation } from "../components/Confirm";
+import type { components } from "../api/schema";
+import { useConfirm, useConfirmText, withConfirmation } from "../components/Confirm";
 import { EMOTION_LABELS } from "../components/Editors";
 import { JobPanel } from "../components/JobPanel";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { Button } from "../ui/Button";
-import { NumberInput, TextInput } from "../ui/inputs";
+import { NumberInput, Select, TextInput } from "../ui/inputs";
 import { Badge } from "../ui/Badge";
+import { Disclosure } from "../ui/Disclosure";
 import { Panel } from "../ui/Panel";
 
-interface Theme {
-  title?: string;
-  hook?: string;
-  angle?: string;
-  emotion?: string;
-  estimated_seconds?: number;
-}
+type Themes = components["schemas"]["SuggestedThemes"];
+type Theme = components["schemas"]["Theme"];
 
-const DEFAULT_DURATION: [number, number] = [35, 50];
-
-/** The duration that suits a story of ``seconds``: a window around it, in multiples of 5 s, inside 20-90 s. */
-export function suggestedDuration(seconds: number): [number, number] {
-  const low = Math.max(20, 5 * Math.round((seconds - 8) / 5));
-  const high = Math.min(90, Math.max(low + 5, 5 * Math.round((seconds + 8) / 5)));
-  return [low, Math.min(high, low + 40)];
-}
-
-/** « plus long » / « plus court » when an estimate is more than 20 % outside the duration aimed at. */
-export function durationBadge(seconds: number | undefined, [low, high]: [number, number]): string | null {
-  if (!seconds) return null;
-  if (seconds > high * 1.2) return "plus long que votre durée";
-  if (seconds < low * 0.8) return "plus court que votre durée";
-  return null;
-}
+const ANGLE_MAX = 500;
+const CONTEXT_MAX = 1500;
+const EMPTY = { topic: "", angle: "", context: "", emotion: "" };
 
 /** Waits for a task to end (themes are a short task) and returns it. */
 async function finished(id: string): Promise<JobView> {
@@ -44,34 +28,37 @@ async function finished(id: string): Promise<JobView> {
   }
 }
 
+const words = (text: string) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3));
+
+/** The working name of a theme only follows its subject while most of the theme's words are still there. */
+function stillAbout(subject: string, from: string): boolean {
+  const now = words(subject);
+  const before = [...words(from)];
+  return before.filter((w) => now.has(w)).length >= before.length / 2;
+}
+
+const counter = (text: string, max: number) => (text.length >= max * 0.8 ? `${text.length} / ${max} caractères` : undefined);
+
 export function NewVideoPage() {
   const [count, setCount] = useState(8);
   const [seed, setSeed] = useState("");
-  const [themes, setThemes] = useState<Theme[]>([]);
+  const [list, setList] = useState<Themes | null>(null);
   const [suggesting, setSuggesting] = useState(false);
-  const [topic, setTopic] = useState("");
-  const [brief, setBrief] = useState("");
+  const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<JobView | null>(null);
+  const [duration, setDuration] = useState<number[] | null>(null);
   const ask = useConfirm();
-  // The duration aimed at: the usual one from the settings, until the user types or a suggestion adjusts it.
-  const [usual, setUsual] = useState<[number, number]>(DEFAULT_DURATION);
-  const [low, setLow] = useState(String(DEFAULT_DURATION[0]));
-  const [high, setHigh] = useState(String(DEFAULT_DURATION[1]));
-  const [durationNote, setDurationNote] = useState<string | null>(null);
-  // A duration typed by hand is never overwritten by a later click on a suggestion.
-  const typed = useRef(false);
+  const askText = useConfirmText();
+  /** The theme the fields were filled from, if any. */
+  const chosen = useRef<Theme | null>(null);
 
   useEffect(() => {
     api<{ values?: { project?: { target_duration_seconds?: number[] } } }>("/api/settings/form")
-      .then((form) => {
-        const range = form.values?.project?.target_duration_seconds;
-        if (range && range.length === 2 && !typed.current) {
-          setUsual([range[0], range[1]]);
-          setLow(String(range[0]));
-          setHigh(String(range[1]));
-        }
-      })
+      .then((f) => setDuration(f.values?.project?.target_duration_seconds ?? null))
+      .catch(() => undefined);
+    api<Themes | null>("/api/themes")
+      .then((last) => setList((current) => current ?? (last?.themes ? last : null)))
       .catch(() => undefined);
   }, []);
 
@@ -96,46 +83,30 @@ export function NewVideoPage() {
     };
   }, [job]);
 
-  /** A suggestion fills the topic and the angle; both stay editable. */
-  const chooseTheme = (t: Theme) => {
-    setTopic(t.title ?? "");
-    setBrief(
-      [
-        t.hook ? `Accroche proposée : ${t.hook}` : "",
-        t.angle ? `Angle : ${t.angle}` : "",
-        t.emotion && EMOTION_LABELS[t.emotion] ? `Émotion visée : ${EMOTION_LABELS[t.emotion].toLowerCase()}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
-    setDurationNote(null);
-    if (!typed.current) {
-      if (t.estimated_seconds && durationBadge(t.estimated_seconds, usual)) {
-        const [a, b] = suggestedDuration(t.estimated_seconds);
-        setLow(String(a));
-        setHigh(String(b));
-        setDurationNote(`Durée ajustée à ce sujet (~${t.estimated_seconds} s), modifiable.`);
-      } else {
-        setLow(String(usual[0]));
-        setHigh(String(usual[1]));
-      }
-    }
-  };
+  const filledBy = (t: Theme) => ({ topic: t.subject, angle: t.angle, context: t.context, emotion: t.emotion ?? "" });
 
-  const durationValue = (): [number, number] | null => {
-    const a = Number(low);
-    const b = Number(high);
-    return Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0 ? [a, b] : null;
+  /** A theme fills the four fields, which stay editable; what was typed by hand is only replaced on a yes. */
+  const chooseTheme = async (t: Theme) => {
+    const before = chosen.current ? filledBy(chosen.current) : EMPTY;
+    const typed = (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).some((k) => form[k].trim() && form[k] !== before[k]);
+    if (typed && !(await askText("Remplacer votre texte ?", "Les champs que vous avez écrits seront remplacés par ce thème.", "Remplacer"))) {
+      return;
+    }
+    chosen.current = t;
+    setForm(filledBy(t));
   };
 
   const suggest = async () => {
-    setSuggesting(true);
     setError(null);
     try {
-      const started = await api<JobView>("/api/suggest", json("POST", { count, seed: seed || null }));
+      const started = await withConfirmation(ask, "Suggérer des thèmes", (confirmed) =>
+        api<JobView>("/api/suggest", json("POST", { count, seed: seed || null, confirmed })),
+      );
+      if (!started) return;
+      setSuggesting(true);
       const done = await finished(started.id);
       if (done.status !== "done") throw new Error(done.error?.message ?? "Suggestions impossibles");
-      setThemes(((done.result as { themes?: Theme[] } | null)?.themes ?? []) as Theme[]);
+      setList(done.result as unknown as Themes);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -145,9 +116,11 @@ export function NewVideoPage() {
 
   const create = async () => {
     setError(null);
+    const from = chosen.current;
+    const title = from && stillAbout(form.topic, from.subject) ? from.title : "";
     try {
       const started = await withConfirmation(ask, "Créer la vidéo", (confirmed) =>
-        api<JobView>("/api/runs", json("POST", { topic, brief, duration: durationValue(), confirmed })),
+        api<JobView>("/api/runs", json("POST", { ...form, title, confirmed })),
       );
       if (started) setJob(started);
     } catch (e) {
@@ -155,6 +128,7 @@ export function NewVideoPage() {
     }
   };
 
+  const themes = list?.themes ?? [];
   return (
     <section>
       <header className="page-header">
@@ -172,70 +146,60 @@ export function NewVideoPage() {
             {suggesting ? "Recherche…" : "Suggérer"}
           </Button>
         </div>
-        <p className="small muted">Claude Haiku : moins d'un centime par suggestion.</p>
+        {list?.date ? <p className="small muted">Liste du {new Date(list.date).toLocaleDateString("fr-FR")}.</p> : null}
+        {list && themes.length < list.requested ? (
+          <p className="small muted">
+            Thèmes gardés : {themes.length} sur {list.requested} demandés, les autres étaient ambigus ou déjà faits.
+          </p>
+        ) : null}
+        {list && list.reviewed === false ? <p className="small warn">Thèmes non relus : la relecture a échoué.</p> : null}
         <ul className="themes">
           {themes.map((t, i) => (
-            <li key={i}>
-              <Button className={topic === t.title ? "theme theme-chosen" : "theme"} onClick={() => chooseTheme(t)}>
-                <strong>{t.title}</strong>
-                <span className="small">{t.hook}</span>
-                <span className="small muted">{t.angle}</span>
-                {t.emotion && EMOTION_LABELS[t.emotion] ? (
-                  <Badge>{EMOTION_LABELS[t.emotion]}</Badge>
-                ) : null}
-                {t.estimated_seconds ? (
-                  <span className="small muted">
-                    ~{t.estimated_seconds} s
-                    {durationBadge(t.estimated_seconds, durationValue() ?? usual) ? (
-                      <Badge className="warn">{durationBadge(t.estimated_seconds, durationValue() ?? usual)}</Badge>
-                    ) : null}
-                  </span>
-                ) : null}
+            <li key={i} className={form.topic === t.subject ? "theme theme-chosen" : "theme"}>
+              <strong>{t.title}</strong>
+              <span className="small">{t.subject}</span>
+              <span className="small muted">{t.angle}</span>
+              <Disclosure title="Lire le contexte">
+                <p className="small">{t.context}</p>
+              </Disclosure>
+              <span>
+                {t.emotion && EMOTION_LABELS[t.emotion] ? <Badge>{EMOTION_LABELS[t.emotion]}</Badge> : null}{" "}
+                <Badge>Non vérifié</Badge>
+              </span>
+              <Button size="small" onClick={() => void chooseTheme(t)}>
+                Choisir ce thème
               </Button>
             </li>
           ))}
         </ul>
       </Panel>
       <Panel title="Sujet" level={3}>
-        <Field label="Choisissez un thème ci-dessus ou écrivez votre sujet">
-          <TextArea value={topic} onChange={(e) => setTopic(e.target.value)} />
+        <Field label="Sujet" hint="Choisissez un thème ci-dessus ou écrivez le vôtre">
+          <TextArea value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} />
         </Field>
-        <Field label="Angle / contexte" hint="Facultatif">
-          <TextArea value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={1000} />
+        <Field label="Angle" hint="Facultatif : comment raconter l'histoire" counter={counter(form.angle, ANGLE_MAX)}>
+          <TextArea value={form.angle} maxLength={ANGLE_MAX} onChange={(e) => setForm({ ...form, angle: e.target.value })} />
         </Field>
-        <div className="row">
-          <Field label="Durée visée : minimum (s)">
-            <NumberInput
-              min={20}
-              max={90}
-              value={low}
-              onChange={(e) => {
-                typed.current = true;
-                setDurationNote(null);
-                setLow(e.target.value);
-              }}
-            />
-          </Field>
-          <Field label="maximum (s)">
-            <NumberInput
-              min={20}
-              max={90}
-              value={high}
-              onChange={(e) => {
-                typed.current = true;
-                setDurationNote(null);
-                setHigh(e.target.value);
-              }}
-            />
-          </Field>
-        </div>
-        <p className="small muted">
-          Laissez tel quel pour la durée habituelle ({usual[0]}-{usual[1]} s). De 20 à 90 s, 40 s d'écart au plus.
-        </p>
-        {durationNote ? <p className="small">{durationNote}</p> : null}
-        <p className="small muted">Précisez ce qui rend ce fait surprenant ; Claude s'en servira pour écrire le script.</p>
+        <Field label="Contexte" hint="Facultatif : ce qu'il faut savoir" counter={counter(form.context, CONTEXT_MAX)}>
+          <TextArea value={form.context} maxLength={CONTEXT_MAX} onChange={(e) => setForm({ ...form, context: e.target.value })} />
+        </Field>
+        <Field label="Émotion visée">
+          <Select value={form.emotion} onChange={(e) => setForm({ ...form, emotion: e.target.value })}>
+            <option value="">Automatique</option>
+            {Object.entries(EMOTION_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {duration ? (
+          <p className="small muted">
+            Durée : {duration[0]}-{duration[1]} s (<a href="#/reglages">réglages</a>).
+          </p>
+        ) : null}
         <div className="actions">
-          <Button variant="primary" disabled={!topic.trim() || !!job} onClick={create}>
+          <Button variant="primary" disabled={!form.topic.trim() || !!job} onClick={create}>
             Créer la vidéo
           </Button>
         </div>
