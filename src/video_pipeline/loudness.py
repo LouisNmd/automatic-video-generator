@@ -17,8 +17,8 @@ from pathlib import Path
 from loguru import logger
 
 from .core.config import data_path
+from .core.files import write_json_atomic
 from .core.tools import ffmpeg
-from .motion_writer import write_json_atomic
 
 TARGET_LUFS = -20.0
 MIN_GAIN_DB = -15.0

@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 
 from video_pipeline.assembler import Assembler
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
-from video_pipeline.effects import AssemblyOptions, build_effects
+from video_pipeline.effects import build_effects
 from video_pipeline.validation import edit_fingerprint
 
 from .test_edit_effects import DURATIONS, _scenes, _settings, _timeline

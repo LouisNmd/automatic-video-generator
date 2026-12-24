@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 from video_pipeline import music as music_module
 from video_pipeline.app.server import AppContext
 from video_pipeline.assembler import Assembler
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings, resource_path
-from video_pipeline.effects import AssemblyOptions
 from video_pipeline.music import MINE, NONE, credit_line, load_catalog, resolve_music
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.publishing.base import PostContent

@@ -14,11 +14,11 @@ from fastapi.testclient import TestClient
 from video_pipeline.app.server import AppContext
 from video_pipeline.captions import build_ass
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import run_lock
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.core.tools import ffprobe
-from video_pipeline.effects import AssemblyOptions
 from video_pipeline.scene_render import (
     SEGMENTS_DIR,
     SegmentsIndex,

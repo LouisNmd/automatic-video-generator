@@ -19,7 +19,8 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.core.script_models import ESSENTIALS_COUNT, Script, validate_script
+from video_pipeline.core.script_models import Script
+from video_pipeline.core.script_rules import ESSENTIALS_COUNT, validate_script
 from video_pipeline.llm import LLMClient
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.planning import plan_new_video

@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 
 from video_pipeline.clip_motion import hook_motion_warning, motion_score
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.effects import AssemblyOptions, build_effects
+from video_pipeline.effects import build_effects
 
 from .conftest import requires_ffmpeg
 

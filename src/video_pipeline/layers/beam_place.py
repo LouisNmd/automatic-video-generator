@@ -7,11 +7,12 @@ cache keys changes. Pure data: no NumPy, no OpenCV.
 
 from __future__ import annotations
 
-import hashlib
-import os
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
+
+from ..core.files import write_text_atomic
+from ..core.hashing import sha256_file
 
 __all__ = ["BeamPlacement", "beam_path", "load_placement", "save_placement"]
 
@@ -45,7 +46,7 @@ def _load(path: Path) -> _File:
 
 
 def _digest(drawing: Path) -> str:
-    return hashlib.sha256(drawing.read_bytes()).hexdigest()[:16]
+    return sha256_file(drawing)[:16]
 
 
 def load_placement(layers_dir: Path, file: str) -> BeamPlacement | None:
@@ -69,6 +70,4 @@ def save_placement(layers_dir: Path, file: str, placement: BeamPlacement | None)
     if not data.drawings:
         path.unlink(missing_ok=True)
         return
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(data.model_dump_json(indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, data.model_dump_json(indent=2))

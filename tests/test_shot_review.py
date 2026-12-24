@@ -11,13 +11,13 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings, resource_path
+from video_pipeline.core.hashing import sha256_file
 from video_pipeline.core.prompt_files import load_system_prompt
 from video_pipeline.core.script_models import Script
 from video_pipeline.layers import prompts
 from video_pipeline.layers.generator import LayerEntry, LayerGenerator, LayersIndex
 from video_pipeline.shot_review import ShotReview, ShotReviewer, exclusions
 from video_pipeline.validation import stage_states, validate_stage
-from video_pipeline.visuals.images import sha256
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -116,7 +116,9 @@ def test_a_drawing_made_with_the_former_prompt_stays_up_to_date(tmp_path: Path) 
         key = generator._key(spec, visuals, layers, index, spec.former or None)
         assert key is not None
         changed += key != generator._key(spec, visuals, layers, index)
-        index.layers[spec.id] = LayerEntry(key=key, kind=spec.kind, file=spec.file, sha256=sha256(layers / spec.file))
+        index.layers[spec.id] = LayerEntry(
+            key=key, kind=spec.kind, file=spec.file, sha256=sha256_file(layers / spec.file)
+        )
     assert changed  # the request did change, and yet nothing is to be drawn again
     (layers / "index.json").write_text(index.model_dump_json(), encoding="utf-8")
     assert generator.plan(data, visuals).new == []

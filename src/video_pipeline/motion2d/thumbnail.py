@@ -14,9 +14,9 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from ..core.files import write_json_atomic
 from ..layers.analysis import load_bgr
 from ..layers.models import LAYERS_DIR
-from ..motion_writer import write_json_atomic
 from ..publishing import cover
 from ..visuals import scene_image
 from .layer import Image

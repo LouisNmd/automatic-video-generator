@@ -12,8 +12,8 @@ from .captions import CaptionsGenerator
 from .core import costs
 from .core import run_state as rs
 from .core.config import Settings
+from .core.files import write_json_atomic
 from .core.timeline import Timeline
-from .motion_writer import write_json_atomic
 from .silent_edits import heard_texts, retext, why_not
 from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 

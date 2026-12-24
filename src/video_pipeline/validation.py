@@ -14,8 +14,6 @@ fingerprints are the same.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from pathlib import Path
 from typing import Any, Literal
@@ -26,10 +24,12 @@ from .ambience import used
 from .camera import scene_depth, scene_move
 from .clips import ClipGenerator, ClipsIndex, clip_file
 from .core import run_state as rs
+from .core.assembly_options import AssemblyOptions
 from .core.config import AssemblerConfig, Settings
+from .core.files import read_json
+from .core.hashing import sha256_file, sha256_json
 from .core.run_state import STAGES, RunState, Validation
 from .core.scene2d_choices import load_choices, resolved_mode
-from .effects import AssemblyOptions
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .layers.models import LAYERS_DIR
 from .motion2d.model import METHOD_VERSION
@@ -148,15 +148,8 @@ def job_args(stage: str, run_dir: Path) -> list[str] | None:
 # ----------------------------------------------------------------------- files
 
 
-def _json(path: Path) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-    except (OSError, ValueError):
-        return None
-
-
 def _raw_script(run_dir: Path) -> dict[str, Any] | None:
-    raw = _json(run_dir / rs.SCRIPT)
+    raw = read_json(run_dir / rs.SCRIPT)
     return raw if isinstance(raw, dict) else None
 
 
@@ -226,11 +219,11 @@ def _selection_made(run_dir: Path) -> bool:
 
 
 def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return sha256_file(path)
 
 
 def _digest(*parts: object) -> str:
-    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+    return sha256_json(parts, ensure_ascii=False, sort_keys=True, default=str)
 
 
 def _cast_ids(raw: dict[str, Any]) -> list[str]:
@@ -269,7 +262,7 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     if stage == "voice":
         if not (run_dir / rs.VOICE).exists():
             return None
-        cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+        cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA)
         key = cached.get("key") if isinstance(cached, dict) else None
         return _digest("take", key) if key else _digest("file", _sha(run_dir / rs.VOICE))
     if stage == "mood":
@@ -424,7 +417,7 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         parts.append(["depth2d", METHOD_VERSION, deep])
     if legacy_title:
         parts += [_screen_title(run_dir), _LEGACY_TITLE_SETTINGS]
-    take = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+    take = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA)
     if isinstance(take, dict) and take.get("accepted"):
         parts.append(["silent", sorted(take["accepted"].items())])  # the captions changed, not the voice (#302)
     sounds = used(run_dir)
@@ -463,12 +456,12 @@ def _sound_hashes(sounds: dict[int, tuple[Path, Any]]) -> list[tuple[int, str]]:
 
 def _legacy_title(run_dir: Path) -> bool:
     """``title`` of an old ``assembly.json``: ignored by the edit, still read for the fingerprint."""
-    raw = _json(run_dir / rs.ASSEMBLY)
+    raw = read_json(run_dir / rs.ASSEMBLY)
     return isinstance(raw, dict) and raw.get("title") is True
 
 
 def _screen_title(run_dir: Path) -> str:
-    raw = _json(run_dir / rs.SCRIPT)
+    raw = read_json(run_dir / rs.SCRIPT)
     title = raw.get("title") if isinstance(raw, dict) else None
     return title if isinstance(title, str) else ""
 
@@ -495,7 +488,7 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
                 reasons["factcheck"] = "le texte ou une affirmation a changé : à vérifier de nouveau"
     texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
     # Decided from the run, never from a key or a switch of the moment: only an ElevenLabs take records a key.
-    cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+    cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA)
     if isinstance(cached, dict) and cached.get("key") and texts:
         generator = VoiceGenerator(settings)
         beats = scene_beats(raw.get("scenes", []))

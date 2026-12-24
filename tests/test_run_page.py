@@ -13,8 +13,8 @@ from video_pipeline.app.run_detail import build_detail, watch_run
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
+from video_pipeline.core.hashing import sha256_file
 from video_pipeline.fact_checker import script_hash
-from video_pipeline.visuals.images import sha256
 
 from .test_app_api import client, keychain, make_run, support  # noqa: F401
 from .test_pipeline import SCRIPT
@@ -34,12 +34,12 @@ def full_run(output: Path, name: str = "20261208_100000_roi") -> Path:
             "roi": {
                 "key": "k",
                 "file": "cast/roi.png",
-                "sha256": sha256(visuals / "cast" / "roi.png"),
+                "sha256": sha256_file(visuals / "cast" / "roi.png"),
                 "prompt": "a king",
             }
         },
         "scenes": {
-            "0": {"key": "k0", "file": "scene_00.png", "sha256": sha256(visuals / "scene_00.png"), "prompt": "p0"},
+            "0": {"key": "k0", "file": "scene_00.png", "sha256": sha256_file(visuals / "scene_00.png"), "prompt": "p0"},
             "1": {"key": "k1", "file": "scene_01.png", "sha256": "an older generated image", "prompt": "p1"},
         },
     }
@@ -171,7 +171,7 @@ def test_outdated_factcheck_is_flagged(tmp_path: Path) -> None:
 
 def test_assembly_outdated_follows_the_edit_choices(tmp_path: Path) -> None:
     """#230: a choice changed after the assembly says « Réassembler » from the server; before it, nothing is claimed."""
-    from video_pipeline.effects import AssemblyOptions
+    from video_pipeline.core.assembly_options import AssemblyOptions
     from video_pipeline.validation import edit_fingerprint
 
     run = full_run(tmp_path / "output")

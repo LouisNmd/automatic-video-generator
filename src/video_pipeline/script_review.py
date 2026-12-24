@@ -9,8 +9,6 @@ after it has said what it understood, to learn which planned information did not
 
 from __future__ import annotations
 
-import hashlib
-import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -19,9 +17,10 @@ from pydantic import BaseModel, Field
 
 from .core import run_state as rs
 from .core.config import Settings
+from .core.files import read_model, write_json_atomic
+from .core.hashing import sha256_json
 from .core.script_models import spoken_words
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
 
 IssueKind = Literal[
     "who",
@@ -145,10 +144,7 @@ class ReviewRecord(BaseModel):
 
     @classmethod
     def load(cls, path: Path) -> ReviewRecord | None:
-        try:
-            return cls.model_validate_json(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        return read_model(path, cls)
 
     def save(self, path: Path) -> None:
         write_json_atomic(path, self.model_dump())
@@ -167,7 +163,7 @@ def texts_hash(script: dict[str, Any]) -> str:
     """Fingerprint of what the reviewer read: a change of a spoken text or of the title makes the reading outdated."""
     title = str(script.get("title", "")).strip()
     read: list[str] = [*spoken_texts(script), *([f"titre : {title}"] if title else [])]
-    return hashlib.sha256(json.dumps(read, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return sha256_json(read, ensure_ascii=False, sort_keys=False, default=None)
 
 
 SYSTEM = (

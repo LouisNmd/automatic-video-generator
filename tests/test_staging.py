@@ -11,7 +11,8 @@ import pytest
 
 from video_pipeline import quality
 from video_pipeline.core.config import Settings
-from video_pipeline.core.script_models import Scene, Script, Staging, staging_problems, validate_script
+from video_pipeline.core.script_models import Scene, Script, Staging
+from video_pipeline.core.script_rules import staging_problems, validate_script
 from video_pipeline.core.staging import candidates, plan_recipes, reason
 from video_pipeline.script_generator import ScriptGenerator
 

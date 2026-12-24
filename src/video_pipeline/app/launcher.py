@@ -91,7 +91,7 @@ def _window(server: LocalServer, updater: SelfUpdater) -> None:
 
 
 def run_app(browser: bool = False, headless: bool = False, port: int = 0) -> None:
-    from ..utils import setup_logging
+    from ..core.logs import setup_logging
 
     setup_logging("INFO")
     ctx = AppContext()

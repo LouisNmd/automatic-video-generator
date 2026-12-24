@@ -15,10 +15,10 @@ from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
 from ..core.config import Settings
+from ..core.hashing import sha256_file
 from ..core.scene2d_choices import load_choices, resolved_mode
 from ..layers.generator import LAYERS_DIR, LayerGenerator
 from ..layers.models import LEGACY_KINDS, layer_name
-from ..visuals.images import sha256
 
 __all__ = ["ReviewItem", "layers_review"]
 
@@ -73,7 +73,7 @@ def layers_review(run_dir: Path, settings: Settings) -> list[ReviewItem]:
                 scenes=[i + 1 for i in used[layer_id]],
                 reasons=list(entry.refusals),
                 file=f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}",
-                version=sha256(path)[:12],
+                version=sha256_file(path)[:12],
             )
         )
     return sorted(found, key=lambda item: (item.scenes[:1] or [10**6], item.id))

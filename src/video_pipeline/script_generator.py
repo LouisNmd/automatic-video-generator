@@ -14,7 +14,8 @@ from .core import run_state as rs
 from .core.config import Settings, with_duration
 from .core.prompt_files import load_system_prompt
 from .core.rhythm import limit_key_words
-from .core.script_models import MAX_CAST, Emotion, Script, estimated_duration, first_sentence, validate_script
+from .core.script_models import MAX_CAST, Emotion, Script, estimated_duration, first_sentence
+from .core.script_rules import validate_script
 from .llm import LLMClient
 from .script_review import Review, ScriptReviewer
 from .script_rewrite import RewriteAnswer, apply_rewrite, build_proposal

@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline
-from video_pipeline.effects import AssemblyOptions
 from video_pipeline.scene_render import assemble_from_segments
 
 

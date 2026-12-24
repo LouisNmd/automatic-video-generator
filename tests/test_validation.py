@@ -342,7 +342,7 @@ def test_the_scenes_changed_by_a_fix_are_named_one_based_in_french() -> None:
 
 
 def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_while_automatic() -> None:
-    from video_pipeline.effects import AssemblyOptions
+    from video_pipeline.core.assembly_options import AssemblyOptions
     from video_pipeline.validation import _automatic_choices
 
     assert _automatic_choices(AssemblyOptions()) == {"camera_moves", "transition_scenes", "depth_choices"}

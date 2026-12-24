@@ -14,9 +14,9 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError
 
 from ..core import run_state as rs
-from ..motion_writer import write_json_atomic
+from ..core.files import write_json_atomic
+from ..core.hashing import sha256_file
 from ..visuals import CREDITS, scene_image
-from ..visuals.images import sha256
 from .commons import ArchivePicture
 
 RECORDS = "archive.json"
@@ -64,7 +64,7 @@ def active(run_dir: Path) -> dict[int, Record]:
     visuals = run_dir / rs.VISUALS_DIR
     for index in range(_scene_count(run_dir)):
         image = scene_image(visuals, index)
-        if image is not None and (record := records.get(sha256(image))) is not None:
+        if image is not None and (record := records.get(sha256_file(image))) is not None:
             shown[index] = record
     return shown
 
@@ -79,7 +79,7 @@ def _scene_count(run_dir: Path) -> int:
 def add(run_dir: Path, scene: int, image: Path, found: ArchivePicture, previous_mode: str | None) -> Record:
     record = Record(
         scene=scene,
-        sha256=sha256(image),
+        sha256=sha256_file(image),
         title=found.title,
         author=found.author,
         license=found.license,

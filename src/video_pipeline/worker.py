@@ -30,7 +30,7 @@ from loguru import logger
 
 from .core import events
 from .core.config import SECRET_FIELDS, Settings, load_settings
-from .utils import setup_logging
+from .core.logs import setup_logging
 
 
 class _JSONLines:

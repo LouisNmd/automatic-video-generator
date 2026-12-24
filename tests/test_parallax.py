@@ -13,8 +13,8 @@ import pytest
 from tests.conftest import requires_ffmpeg
 from tests.test_motion2d_render import _frame_count, drawn, run  # noqa: F401
 from video_pipeline.camera import plan_camera_2d, scene_depth
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
-from video_pipeline.effects import AssemblyOptions
 from video_pipeline.motion2d import model, parallax
 from video_pipeline.motion2d.render import render_2d, scene_setup, segment_key_2d
 from video_pipeline.preview_state import PreviewState

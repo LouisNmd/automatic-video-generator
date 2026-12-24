@@ -16,18 +16,12 @@ import pytest
 from video_pipeline.assembler import Assembler
 from video_pipeline.caption_widths import ass_size, descent, key_size
 from video_pipeline.captions import build_ass
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import CaptionsConfig, Settings
+from video_pipeline.core.emphasis import emphasis_problem, find_emphasis
+from video_pipeline.core.text import normalize
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.effects import (
-    AssemblyOptions,
-    Effects,
-    SceneEffects,
-    build_effects,
-    emphasis_problem,
-    find_emphasis,
-    key_words,
-    normalize,
-)
+from video_pipeline.effects import Effects, SceneEffects, build_effects, key_words
 from video_pipeline.utils import probe_duration
 
 from .conftest import make_color_image, requires_ffmpeg

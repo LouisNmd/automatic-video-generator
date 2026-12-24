@@ -13,8 +13,8 @@ from video_pipeline import loudness, user_folders, validation
 from video_pipeline import music as music_module
 from video_pipeline.app.server import AppContext
 from video_pipeline.assembler import Assembler
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
-from video_pipeline.effects import AssemblyOptions
 from video_pipeline.music import credit_line, list_user_music, resolve_music, user_track
 
 from .conftest import make_tone, requires_ffmpeg

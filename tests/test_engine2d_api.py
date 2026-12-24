@@ -709,8 +709,8 @@ def test_an_object_scene_is_a_lit_object_unless_another_plan_is_picked(
 def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
+    from video_pipeline.core.hashing import sha256_file
     from video_pipeline.visuals import KeyframeGenerator
-    from video_pipeline.visuals.images import sha256
     from video_pipeline.visuals.models import GENERATED, ImageEntry
 
     http, _ctx, workdir = app
@@ -720,7 +720,7 @@ def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     frame = visuals / "scene_01.png"
     analysis.save_png(frame, d.decor(5))
     shown = KeyframeGenerator.load_index(visuals)
-    shown.scenes["1"] = ImageEntry(key="k", file=frame.name, kind=GENERATED, sha256=sha256(frame), prompt="p")
+    shown.scenes["1"] = ImageEntry(key="k", file=frame.name, kind=GENERATED, sha256=sha256_file(frame), prompt="p")
     KeyframeGenerator.save_index(visuals, shown)
     before = frame.read_bytes()
     assert http.put(_url(run, 1), json={"recipe": "living_set"}).status_code == 200

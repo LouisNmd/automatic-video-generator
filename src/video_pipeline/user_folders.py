@@ -18,20 +18,6 @@ MUSIC_EXTENSIONS = (".mp3", ".m4a", ".wav", ".flac", ".ogg")
 MUSIC_LIMIT = 200
 
 
-def expand(value: str) -> Path | None:
-    """The folder written in a setting (``~`` accepted), or None when the setting is empty."""
-    text = value.strip()
-    return Path(text).expanduser() if text else None
-
-
-def check_absolute(value: str) -> str:
-    """The setting itself, or a ValueError (French) when it is not an absolute path. Empty = no folder."""
-    path = expand(value)
-    if path is not None and not path.is_absolute():
-        raise ValueError("chemin absolu attendu (par exemple /Users/vous/Musique/Bruitages ou ~/Musique)")
-    return value.strip()
-
-
 def listing(folder: Path, extensions: tuple[str, ...]) -> tuple[list[Path], str]:
     """The usable files of ``folder`` (not recursive, visible, readable), sorted by name, and a French problem.
 

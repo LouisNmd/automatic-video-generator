@@ -14,10 +14,8 @@ this judge sorts, it does not predict.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -28,20 +26,14 @@ from pydantic import BaseModel, Field
 from .core import costs
 from .core import run_state as rs
 from .core.config import Settings
+from .core.files import write_json_atomic
+from .core.hashing import sha256_json
 from .core.prompt_files import include_shared, strip_prompt_comments
-from .core.script_models import (
-    Scene,
-    Script,
-    Shot,
-    Staging,
-    hook_sentence,
-    hook_word_count,
-    spoken_words,
-    staging_problems,
-)
+from .core.script_models import Scene, Script, Shot, Staging, hook_sentence, hook_word_count, spoken_words
+from .core.script_rules import staging_problems
+from .core.text import plain
 from .fact_checker import ClaimCheck, FactCheckReport
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
 from .script_style import capitalised, numbers_in
 
 Family = Literal[
@@ -377,18 +369,12 @@ class HookResult(BaseModel):
 # ------------------------------------------------------------------ helpers
 
 
-def _plain(text: str) -> str:
-    """Lower case, no accent, no curly apostrophe: for comparing sentences and finding set phrases."""
-    text = text.replace("’", "'").lower()
-    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
-
-
 def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", _plain(text)))
+    return set(re.findall(r"[a-z0-9]+", plain(text)))
 
 
 def _digest(data: object) -> str:
-    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+    return sha256_json(data, ensure_ascii=False, sort_keys=True, default=None)
 
 
 def hook_text(script: Script) -> str:
@@ -414,11 +400,11 @@ def material_of(report: FactCheckReport) -> list[MaterialItem]:
 
 
 def _find_claim(report: FactCheckReport, scene: int, claim: str) -> ClaimCheck | None:
-    wanted = _plain(claim).strip()
+    wanted = plain(claim).strip()
     if not wanted:
         return None
     for check in report.checks:
-        have = _plain(check.claim).strip()
+        have = plain(check.claim).strip()
         if check.scene == scene and (have == wanted or have in wanted or wanted in have):
             return check
     return None
@@ -436,8 +422,8 @@ def text_problems(text: str, settings: Settings) -> list[str]:
         problems.append(f"{words} mots, maximum {limit}")
     if not text.strip():
         problems.append("phrase vide")
-    plain = _plain(text)
-    if FULL_DATE.search(plain) or LEADING_YEAR.search(plain):
+    bare = plain(text)
+    if FULL_DATE.search(bare) or LEADING_YEAR.search(bare):
         problems.append("contient une date complète ou commence par une année")
     if GREETINGS.search(text):
         problems.append("salutation")
@@ -484,7 +470,7 @@ def _claim_problems(entry: HookEntry, report: FactCheckReport) -> list[str]:
         if check.verdict == "confirmed":
             continue
         if check.verdict == "doubtful":
-            said = _plain(entry.text)
+            said = plain(entry.text)
             if not any(phrase in said for phrase in LEGEND):
                 problems.append("affirmation douteuse : la phrase doit dire « selon la légende » ou équivalent")
         else:
@@ -498,10 +484,10 @@ def fidelity_problems(entry: HookEntry, story: list[str]) -> list[str]:
         return []
     problems: list[str] = []
     evidence = entry.script_evidence
-    wanted = " ".join(re.findall(r"[a-z0-9]+", _plain(evidence.passage))) if evidence else ""
+    wanted = " ".join(re.findall(r"[a-z0-9]+", plain(evidence.passage))) if evidence else ""
     if evidence is None or not wanted or not 0 <= evidence.scene < len(story):
         problems.append("aucun passage du script à l'appui")
-    elif f" {wanted} " not in f" {' '.join(re.findall(r'[a-z0-9]+', _plain(story[evidence.scene])))} ":
+    elif f" {wanted} " not in f" {' '.join(re.findall(r'[a-z0-9]+', plain(story[evidence.scene])))} ":
         problems.append("le passage cité n'est pas dans la scène indiquée")
     unsaid = unsaid_details(entry.text, story)
     if unsaid:

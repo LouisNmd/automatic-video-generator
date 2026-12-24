@@ -17,7 +17,6 @@ of the scene (``visuals/scene_NN.png``), unless the user dropped their own.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import threading
@@ -32,11 +31,13 @@ from loguru import logger
 
 from ..core import costs, events
 from ..core.config import Settings, resource_path
+from ..core.files import write_text_atomic
+from ..core.hashing import sha256_file, sha256_text
 from ..core.script_models import Script
 from ..core.staging import Recipe
 from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
 from ..visuals.ai_image import GeminiImageGenerator
-from ..visuals.images import add_label, sha256
+from ..visuals.images import add_label
 from ..visuals.models import COMPOSED, MANUAL, ImageEntry
 from . import marks as marks_mod
 from .analysis import load_bgr, save_png
@@ -67,14 +68,7 @@ _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 
 def _key(*parts: str) -> str:
-    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
-
-
-def _write_atomic(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".new")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    return sha256_text("\n".join(parts))[:16]
 
 
 def load_marks(layers_dir: Path, entry: LayerEntry) -> Marks | None:
@@ -249,7 +243,7 @@ class LayerGenerator:
             ref = _find_cast(visuals_dir, character_id)
             if ref is None:
                 return None
-            shas.append(sha256(ref))
+            shas.append(sha256_file(ref))
         return _key(self._model_key(), spec.prompt if prompt is None else prompt, *shas)
 
     def _decide(
@@ -265,9 +259,9 @@ class LayerGenerator:
         entry = index.layers.get(spec.id)
         if spec.id in forced:
             return "draw"
-        if entry is not None and entry.origin == "kept" and path.exists() and entry.sha256 == sha256(path):
+        if entry is not None and entry.origin == "kept" and path.exists() and entry.sha256 == sha256_file(path):
             return "keep"  # the person kept it (#257): never drawn again by itself, only « Redessiner » replaces it
-        if path.exists() and (entry is None or entry.sha256 != sha256(path) or entry.origin == "manual"):
+        if path.exists() and (entry is None or entry.sha256 != sha256_file(path) or entry.origin == "manual"):
             return "manual"
         if not path.exists() or entry is None:
             return "draw"
@@ -421,10 +415,10 @@ class LayerGenerator:
             kind=spec.kind,
             file=spec.file,
             origin="manual",
-            sha256=sha256(path),
+            sha256=sha256_file(path),
             prompt=spec.prompt,
             scenes=sorted(spec.scenes),
-            marks_key=previous.marks_key if previous and previous.sha256 == sha256(path) else None,
+            marks_key=previous.marks_key if previous and previous.sha256 == sha256_file(path) else None,
         )
 
     def _run_jobs(
@@ -497,7 +491,7 @@ class LayerGenerator:
             key=key,
             kind=spec.kind,
             file=spec.file,
-            sha256=sha256(target),
+            sha256=sha256_file(target),
             prompt=spec.prompt,
             refusals=[r.french for r in hard],
             scenes=sorted(spec.scenes),
@@ -546,7 +540,7 @@ class LayerGenerator:
             if not entry.refused:
                 raise ValueError("Ce dessin n'est pas refusé par le contrôle : il n'y a rien à garder.")
             entry.origin = "kept"
-            entry.sha256 = sha256(path)
+            entry.sha256 = sha256_file(path)
             self.save_index(visuals_dir, index)
         warnings: list[str] = []
         self._marks_pass(by_id, layers_dir, index)
@@ -608,7 +602,7 @@ class LayerGenerator:
             own = layers_dir / spec.file
             if spec.kind not in MARKED_KINDS or entry is None or not (layers_dir / entry.file).exists():
                 continue
-            key = _key(sha256(own))
+            key = _key(sha256_file(own))
             if entry.marks_key == key and marks_path(layers_dir, entry).exists():
                 continue
             try:
@@ -617,7 +611,7 @@ class LayerGenerator:
                 logger.warning(f"{spec.id} : repères non calculés ({e})")
                 continue
             fresh = marks_mod.merge(fresh, load_marks(layers_dir, entry))
-            _write_atomic(marks_path(layers_dir, entry), fresh.model_dump_json(indent=2))
+            write_text_atomic(marks_path(layers_dir, entry), fresh.model_dump_json(indent=2), make_parents=True)
             entry.marks_key = key
 
     # ------------------------------------------------------------------ still image of the scene
@@ -645,7 +639,7 @@ class LayerGenerator:
             recipe, scene = recipes[i], script.scenes[i]
             assert recipe is not None and scene.staging is not None
             files = [layers_dir / e.file for e in entries if e is not None]
-            key = _key(recipe, scene.staging.framing, label, *(sha256(f) for f in files))
+            key = _key(recipe, scene.staging.framing, label, *(sha256_file(f) for f in files))
             existing = next(
                 (
                     visuals_dir / f"scene_{i:02d}{s}"
@@ -685,7 +679,7 @@ class LayerGenerator:
                 add_label(target, labelled, label, resource_path(self.settings.captions.fonts_dir))
                 os.replace(labelled, target)
             visuals.scenes[str(i)] = ImageEntry(
-                key=key, file=target.name, kind=COMPOSED, sha256=sha256(target), prompt=""
+                key=key, file=target.name, kind=COMPOSED, sha256=sha256_file(target), prompt=""
             )
             index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids, composed_key=key)
             report.composed.append(i)
@@ -765,7 +759,7 @@ class LayerGenerator:
             return None
         if previous is None:
             return "image déposée à la main : aucune entrée dans l'index des images"
-        if sha256(existing) != previous.sha256:
+        if sha256_file(existing) != previous.sha256:
             return "image déposée à la main : le fichier a changé depuis son enregistrement"
         if previous.kind == MANUAL:
             return "image déposée à la main : marquée comme telle dans l'index des images"
@@ -784,4 +778,4 @@ class LayerGenerator:
 
     @staticmethod
     def save_index(visuals_dir: Path, index: LayersIndex) -> None:
-        _write_atomic(visuals_dir / LAYERS_DIR / INDEX, index.model_dump_json(indent=2))
+        write_text_atomic(visuals_dir / LAYERS_DIR / INDEX, index.model_dump_json(indent=2), make_parents=True)

@@ -45,11 +45,8 @@ PLACES: dict[str, str] = {
 #: Imports of a higher layer that exist today (``importer -> imported``).
 UPWARD_TODAY: frozenset[str] = frozenset(
     {
-        "core.config -> user_folders",
-        "core.costs -> hook_engine",
         "models_download -> motion2d.model",
         "pipeline -> app.hook_choice",
-        "core.rhythm -> effects",
         "scene_render -> pipeline",
         "validation -> app.hook_choice",
     }

@@ -7,89 +7,15 @@ of truth). The positions are computed from the real timings, without any API cal
 
 from __future__ import annotations
 
-import json
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
-
-from .core import run_state as rs
+from .core.assembly_options import AssemblyOptions
 from .core.config import Settings
-from .core.timeline import Timeline, WordTiming
-from .motion_writer import write_json_atomic
+from .core.emphasis import find_emphasis
+from .core.timeline import Timeline
 from .transitions import limit_transitions
-
-#: A key word is a word or a short group.
-EMPHASIS_MAX_WORDS = 3
-
-
-CAMERA_MOVES = ("in", "out", "left", "right", "none")
-
-
-class AssemblyOptions(BaseModel):
-    """The choices made for one video in the Montage stage (``assembly.json``); absent = the defaults."""
-
-    #: Scenes (0-based) that start with a white flash. Empty = no flash.
-    flash_scenes: list[int] = Field(default_factory=list)
-    #: Background music: None = the default one, ``"none"`` / ``""`` = none, else a catalogue id or ``"mine"``.
-    music: str | None = None
-    #: Camera move of a still scene (index → ``in``, ``out``, ``left``, ``right`` or ``none``); None or a scene
-    #: that is absent = the automatic alternation of ``assembler.ken_burns_moves`` (#161). Hidden from the edit
-    #: fingerprint while empty.
-    camera_moves: dict[int, str] | None = None
-    #: Depth of a 2D scene (index → ``soft``, ``strong`` or ``flat``); absent = ``assembler.motion2d_depth`` (#422).
-    depth_choices: dict[int, str] | None = None
-    #: Scenes (0-based) that slide in over the last frame of the one before (#306); None = no transition. Hidden
-    #: from the edit fingerprint while empty.
-    transition_scenes: list[int] | None = None
-
-    @classmethod
-    def load(cls, run_dir: Path) -> AssemblyOptions:
-        """Tolerant: a missing or hand-broken file means « defaults »."""
-        try:
-            return cls.model_validate(json.loads((run_dir / rs.ASSEMBLY).read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            return cls()
-
-    def save(self, run_dir: Path) -> None:
-        write_json_atomic(run_dir / rs.ASSEMBLY, self.model_dump())
-
-
-def normalize(word: str) -> str:
-    """Lower-case letters and digits only, without accents: « Soudain, » and « soudain » are the same word."""
-    decomposed = unicodedata.normalize("NFKD", word.casefold())
-    return "".join(c for c in decomposed if c.isalnum() and not unicodedata.combining(c))
-
-
-def emphasis_words(emphasis: str) -> list[str]:
-    return [token for token in (normalize(part) for part in emphasis.split()) if token]
-
-
-def find_emphasis(words: list[WordTiming], emphasis: str) -> int | None:
-    """Index (in ``words``) of the first word where the key word, or group of words, is spoken."""
-    wanted = emphasis_words(emphasis)
-    if not wanted:
-        return None
-    heard = [normalize(word.text) for word in words]
-    for start in range(len(heard) - len(wanted) + 1):
-        if heard[start : start + len(wanted)] == wanted:
-            return start
-    return None
-
-
-def emphasis_problem(text: str, emphasis: str) -> str | None:
-    """Why ``emphasis`` cannot be the key word of a scene reading ``text`` (French), or None when it can."""
-    wanted = emphasis_words(emphasis)
-    if not wanted:
-        return None
-    if len(wanted) > EMPHASIS_MAX_WORDS:
-        return f"le mot clé fait {len(wanted)} mots, {EMPHASIS_MAX_WORDS} au plus"
-    spoken = [normalize(word) for word in text.split()]
-    if not any(spoken[i : i + len(wanted)] == wanted for i in range(len(spoken))):
-        return f"le mot clé « {emphasis.strip()} » n'est pas dans le texte de la scène"
-    return None
 
 
 @dataclass(frozen=True)

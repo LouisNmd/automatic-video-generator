@@ -15,7 +15,6 @@ advance: the plan then counts everything, as an upper bound, and says so.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -25,8 +24,10 @@ from .ambience import Task
 from .core import costs
 from .core import run_state as rs
 from .core.config import Settings, with_duration
+from .core.files import read_json
 from .core.script_models import MAX_CAST
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
+from .hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
 from .review import load_timeline
 from .silent_edits import heard_texts
 from .visuals import CAST_DIR, KeyframeGenerator, load_script, scene_image
@@ -94,13 +95,6 @@ def _no_keyframe_note(raw: dict[str, Any], visuals_dir: Path, force: set[int] | 
     numbers = _scenes_text([i + 1 for i in sorted(skipped)])
     noun = "Scène" if len(skipped) == 1 else "Scènes"
     return f"{noun} {numbers} en moteur 2D : pas d'image clé (leurs calques se dessinent à part)."
-
-
-def _load(path: Path) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-    except (OSError, ValueError):
-        return None
 
 
 def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: Any, full: bool) -> None:
@@ -215,7 +209,7 @@ def plan_run(
             raise ValueError(f"Étape inconnue : {step}")
         force[step] = set(scenes) if scenes else None
 
-    raw = _load(run_dir / rs.SCRIPT)
+    raw = read_json(run_dir / rs.SCRIPT)
     rewrite = "script" in force or not isinstance(raw, dict)
     if rewrite:
         plan.add("script", "Nouveau script complet (Claude)", costs.estimate_claude(settings, "script"))
@@ -236,7 +230,7 @@ def plan_run(
 
     # Fact-check
     if settings.factcheck.enabled:
-        report = _load(run_dir / rs.FACTCHECK)
+        report = read_json(run_dir / rs.FACTCHECK)
         stale = not isinstance(report, dict) or report.get("script_hash") != script_hash(raw)
         if "factcheck" in force or stale:
             _add_factcheck(plan, settings, raw, report, full="factcheck" in force)
@@ -245,7 +239,7 @@ def plan_run(
     voice_changes = "voice" in force
     if settings.use_elevenlabs and settings.elevenlabs_api_key:
         generator = VoiceGenerator(settings)
-        cached = _load(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
+        cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
         heard = heard_texts(cached, texts)
         take = generator.take_text(heard)
         if (
@@ -385,7 +379,7 @@ def plan_layers(
     from .layers.generator import LayerGenerator
 
     settings = rs.settings_of_run(run_dir, settings)
-    raw = _load(run_dir / rs.SCRIPT)
+    raw = read_json(run_dir / rs.SCRIPT)
     plan = Plan(action="layers")
     if not isinstance(raw, dict):
         raise ValueError("Pas de script dans cette vidéo : écrivez-le d'abord.")
@@ -440,7 +434,11 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
         return plan
     if stage == "hook":
         if settings.hook.enabled:
-            plan.add("hook", "Recherche d'accroche (Claude)", costs.estimate_hook(settings))
+            plan.add(
+                "hook",
+                "Recherche d'accroche (Claude)",
+                costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED),
+            )
         return plan
     if stage in ("factcheck", "voice"):
         resume = plan_run(run_dir, settings, "resume")
@@ -452,7 +450,7 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
         plan.notes.extend(note for note in resume.notes if "voix" in note.lower() or "prise" in note.lower())
         return plan
     if stage in ("cast", "keyframes"):
-        raw = _load(run_dir / rs.SCRIPT)
+        raw = read_json(run_dir / rs.SCRIPT)
         if not isinstance(raw, dict):
             return plan
         cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR)

@@ -21,7 +21,6 @@ A clip dropped in ``clips/`` by hand is kept.
 from __future__ import annotations
 
 import copy
-import hashlib
 import math
 import mimetypes
 import threading
@@ -40,9 +39,9 @@ from .archive import records
 from .core import costs, events
 from .core.clip_models import ClipModel, get_model
 from .core.config import Settings
+from .core.hashing import sha256_file, sha256_text
 from .utils import probe_duration
 from .visuals import CREDITS, load_script
-from .visuals.images import sha256
 from .visuals.prompts import motion_prompt
 
 INDEX = "index.json"
@@ -456,7 +455,7 @@ class ClipGenerator:
             entry = index.scenes.get(str(i))
             existing = clip_file(output_dir, i)
             if existing is not None and i not in force:
-                digest = sha256(existing)
+                digest = sha256_file(existing)
                 # A pending entry still has the previous clip on disk: it is not a manual one.
                 dropped = entry is None or (entry.status != "pending" and entry.sha256 != digest)
                 if dropped or (entry is not None and entry.status == "manual"):
@@ -563,7 +562,7 @@ class ClipGenerator:
             base = self._base(prompt, frame)
             existing = clip_file(output_dir, i)
             if existing is not None:
-                digest = sha256(existing)
+                digest = sha256_file(existing)
                 dropped = entry is None or (entry.status != "pending" and entry.sha256 != digest)
                 if dropped or (entry is not None and entry.status == "manual"):
                     continue
@@ -606,13 +605,13 @@ class ClipGenerator:
         return max(model.min_duration, min(model.max_duration, chosen))
 
     def _key(self, prompt: str, frame: Path, model: ClipModel, client: ClipClient) -> str:
-        parts = [model.id, *client.key_parts(), prompt, sha256(frame)]
-        return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+        parts = [model.id, *client.key_parts(), prompt, sha256_file(frame)]
+        return sha256_text("\n".join(parts))[:16]
 
     @staticmethod
     def _base(prompt: str, frame: Path) -> str:
         """What a clip is made from, whatever the model: the motion prompt and the key frame."""
-        return hashlib.sha256("\n".join([prompt, sha256(frame)]).encode("utf-8")).hexdigest()[:16]
+        return sha256_text("\n".join([prompt, sha256_file(frame)]))[:16]
 
     def _used_models(self, index: ClipsIndex, clips: list[Path | None]) -> list[str]:
         """Model of each clip the video uses, once each (clips without a model entry are the default model)."""
@@ -700,7 +699,7 @@ class ClipGenerator:
                 requested=length,
                 duration=probe_duration(target),
                 file=target.name,
-                sha256=sha256(target),
+                sha256=sha256_file(target),
                 prompt=prompt,
                 model=model.id,
                 base=base,

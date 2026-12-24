@@ -13,9 +13,9 @@ from video_pipeline import __version__
 from video_pipeline.app import editing
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Scene, Script
-from video_pipeline.effects import AssemblyOptions
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.review import validation_checklist
 from video_pipeline.validation import stage_states, validate_stage

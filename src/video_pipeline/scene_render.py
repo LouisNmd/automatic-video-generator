@@ -19,7 +19,6 @@ blurred background): video only, always encoded the same way so the segments can
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from collections.abc import Callable
@@ -35,15 +34,16 @@ from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
 from .core import events
 from .core import run_state as rs
+from .core.assembly_options import AssemblyOptions
 from .core.config import Settings
+from .core.files import read_model, write_json_atomic
+from .core.hashing import sha256_file, sha256_json, sha256_text
 from .core.timeline import Timeline
 from .core.tools import ffmpeg
-from .effects import AssemblyOptions, Effects, build_effects
-from .motion_writer import write_json_atomic
+from .effects import Effects, build_effects
 from .transitions import write_slide
 from .utils import probe_duration
 from .visuals import scene_image
-from .visuals.images import sha256
 
 SEGMENTS_DIR = "segments"
 INDEX = "index.json"
@@ -77,10 +77,7 @@ class SegmentsIndex(BaseModel):
     @classmethod
     def load(cls, folder: Path) -> SegmentsIndex:
         """Tolerant: a missing or broken file means « nothing rendered yet »."""
-        try:
-            return cls.model_validate_json((folder / INDEX).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return cls()
+        return read_model(folder / INDEX, cls) or cls()
 
     def save(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
@@ -172,7 +169,7 @@ def segment_key(settings: Settings, source: Path, chain: str, frames: int, still
     cfg = settings.assembler
     parts: list[Any] = [
         chain,
-        sha256(source),
+        sha256_file(source),
         frames,
         cfg.fps,
         cfg.size,
@@ -183,7 +180,7 @@ def segment_key(settings: Settings, source: Path, chain: str, frames: int, still
     if still:
         # How the still is prepared (blurred background for a landscape image) is outside the chain.
         parts += [settings.visuals.fit, settings.visuals.blur_above_ratio, cfg.ken_burns]
-    return hashlib.sha256(json.dumps(parts, default=str).encode("utf-8")).hexdigest()[:16]
+    return sha256_json(parts, ensure_ascii=True, sort_keys=False, default=str)[:16]
 
 
 def _is_2d(run_dir: Path, index: int) -> bool:
@@ -209,7 +206,7 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
     target = folder / f"scene_{index:02d}.mp4"
     cache = SegmentsIndex.load(folder)
     entry = cache.scenes.get(str(index))
-    if not force and entry and entry.key == key and target.exists() and sha256(target) == entry.sha256:
+    if not force and entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256:
         if entry.notes:  # still true of the scene as it is now
             entry.seen = _scene_state(settings, run_dir, index)
             cache.save(folder)
@@ -225,7 +222,7 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
         key = f"{key}-flat"  # not the segment that was asked for: made again at the next render
     seen = _scene_state(settings, run_dir, index) if notes else None
     cache.scenes[str(index)] = SegmentEntry(
-        key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target), notes=notes, seen=seen
+        key=key, frames=frames, fps=fps, file=target.name, sha256=sha256_file(target), notes=notes, seen=seen
     )
     cache.save(folder)
     events.scene("segments", index, "done", detail=f"{frames} images")
@@ -267,7 +264,7 @@ def render_scene(
     target = folder / f"scene_{index:02d}.mp4"
     cache = SegmentsIndex.load(folder)
     entry = cache.scenes.get(str(index))
-    if not force and entry and entry.key == key and target.exists() and sha256(target) == entry.sha256:
+    if not force and entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256:
         events.scene("segments", index, "reused")
         return Segment(index, target, frames, fps, True)
 
@@ -306,7 +303,9 @@ def render_scene(
         logger.error(f"FFmpeg (segment {index}) : {result.stderr[-2000:]}")
         raise RuntimeError(f"Le rendu de la scène {index + 1} a échoué : voir le journal.")
     new.replace(target)
-    cache.scenes[str(index)] = SegmentEntry(key=key, frames=frames, fps=fps, file=target.name, sha256=sha256(target))
+    cache.scenes[str(index)] = SegmentEntry(
+        key=key, frames=frames, fps=fps, file=target.name, sha256=sha256_file(target)
+    )
     cache.save(folder)
     events.scene("segments", index, "done", detail=f"{frames} images")
     return Segment(index, target, frames, fps, False)
@@ -326,16 +325,16 @@ def transitioned(settings: Settings, run_dir: Path, segment: Segment, inputs: Re
     folder = run_dir / SEGMENTS_DIR
     target = folder / f"trans_{index:02d}.mp4"
     n = settings.assembler.transition_frames
-    key = hashlib.sha256(f"{sha256(previous.path)}:{sha256(segment.path)}:{n}".encode()).hexdigest()[:16]
+    key = sha256_text(f"{sha256_file(previous.path)}:{sha256_file(segment.path)}:{n}")[:16]
     cache = SegmentsIndex.load(folder)
     kept = cache.transitions.get(str(index))
-    if kept and kept.key == key and target.exists() and sha256(target) == kept.sha256:
+    if kept and kept.key == key and target.exists() and sha256_file(target) == kept.sha256:
         return target
     if not write_slide(previous.path, previous.frames, segment.path, target, segment.frames, segment.fps, n):
         logger.warning(f"Scène {index + 1} : la transition n'a pas pu être faite, coupure franche.")
         return segment.path
     cache.transitions[str(index)] = SegmentEntry(
-        key=key, frames=segment.frames, fps=segment.fps, file=target.name, sha256=sha256(target)
+        key=key, frames=segment.frames, fps=segment.fps, file=target.name, sha256=sha256_file(target)
     )
     cache.save(folder)
     return target
@@ -370,25 +369,21 @@ def assemble_from_segments(
     if not captions.exists():
         raise ValueError("captions.ass absent : faites d'abord les sous-titres.")
     cfg = settings.assembler
-    key = hashlib.sha256(
-        json.dumps(
-            [
-                # A slide is a different file: its own key, so that videos without one keep theirs.
-                [
-                    cache.transitions[str(i)].key if names[i].startswith("trans_") else cache.scenes[str(i)].key
-                    for i in range(inputs.count)
-                ],
-                sha256(captions),
-                cfg.fps,
-                cfg.size,
-            ],
-            default=str,
-        ).encode("utf-8")
-    ).hexdigest()[:16]
+    parts: list[object] = [
+        # A slide is a different file: its own key, so that videos without one keep theirs.
+        [
+            cache.transitions[str(i)].key if names[i].startswith("trans_") else cache.scenes[str(i)].key
+            for i in range(inputs.count)
+        ],
+        sha256_file(captions),
+        cfg.fps,
+        cfg.size,
+    ]
+    key = sha256_json(parts, ensure_ascii=True, sort_keys=False, default=str)[:16]
     assembler = Assembler(settings)
     captioned = folder / "captioned.mp4"
     kept = cache.captioned
-    if not (kept and kept.key == key and captioned.exists() and sha256(captioned) == kept.sha256):
+    if not (kept and kept.key == key and captioned.exists() and sha256_file(captioned) == kept.sha256):
         new = captioned.with_name("captioned.new.mp4")
         result = subprocess.run(
             assembler.build_captioned_command(folder / "concat.txt", captions, new), capture_output=True, text=True
@@ -399,7 +394,7 @@ def assemble_from_segments(
             raise RuntimeError("FFmpeg assembly failed")
         new.replace(captioned)
         cache.captioned = SegmentEntry(
-            key=key, frames=sum(inputs.frames), fps=cfg.fps, file=captioned.name, sha256=sha256(captioned)
+            key=key, frames=sum(inputs.frames), fps=cfg.fps, file=captioned.name, sha256=sha256_file(captioned)
         )
         cache.save(folder)
     total = sum(scene.duration for scene in inputs.timeline.scenes)

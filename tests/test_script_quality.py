@@ -10,7 +10,8 @@ import pytest
 
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.core.script_models import Script, validate_script
+from video_pipeline.core.script_models import Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.pipeline import FactCheckBlocked, Pipeline
 from video_pipeline.script_generator import ScriptGenerator

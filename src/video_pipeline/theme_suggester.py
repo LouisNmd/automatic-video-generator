@@ -20,11 +20,11 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from .core.config import Settings
+from .core.files import read_model, write_json_atomic
 from .core.prompt_files import load_system_prompt
 from .core.run_state import ANGLE_MAX_LENGTH, CONTEXT_MAX_LENGTH, MANIFEST
 from .core.script_models import Emotion
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
 from .script_style import capitalised, numbers_in
 
 #: The last list of themes, in the working folder.
@@ -155,10 +155,7 @@ def existing_subjects(output_dir: Path) -> list[str]:
 
 
 def load_themes(output_dir: Path) -> SuggestedThemes | None:
-    try:
-        return SuggestedThemes.model_validate_json((output_dir / THEMES_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_model(output_dir / THEMES_FILE, SuggestedThemes)
 
 
 class ThemeSuggester:

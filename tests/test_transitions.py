@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.tools import ffmpeg
-from video_pipeline.effects import AssemblyOptions, build_effects
+from video_pipeline.effects import build_effects
 from video_pipeline.scene_render import assemble_from_segments, load_inputs, render_scene, transitioned
 from video_pipeline.transitions import limit_transitions, suggestions
 from video_pipeline.validation import edit_fingerprint

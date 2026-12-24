@@ -44,18 +44,20 @@ from fastapi.responses import (
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import __version__, image_texts, scene_structure, silent_voice, user_folders
+from .. import __version__, image_texts, scene_structure, silent_voice
 from ..bug_report import build_report
 from ..core import costs as costing
 from ..core import task_log
+from ..core.assembly_options import AssemblyOptions
 from ..core.config import Settings, check_duration, resource_path
+from ..core.files import expand
 from ..core.redact import redact
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_angle, check_brief
 from ..core.run_state import settings_of_run as rs_settings
 from ..core.script_models import Script, Shot, Staging
 from ..core.timeline import Timeline
-from ..effects import AssemblyOptions, limit_flashes, scene_starts
+from ..effects import limit_flashes, scene_starts
 from ..image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
 from ..models_download import ModelDownloader
 from ..motion2d.model import models_available
@@ -958,7 +960,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if ctx.pick_folder is None:
             raise HTTPException(501, "Sélecteur de dossier indisponible : saisissez le chemin.")
         typed = (body.start if body else None) or ""
-        folder = user_folders.expand(typed)
+        folder = expand(typed)
         start = str(folder) if folder is not None and folder.is_absolute() and folder.is_dir() else None
         return PickedFolder(path=ctx.pick_folder(start))
 
@@ -2068,7 +2070,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 f"choisissez une scène de 2 à {count}.",
             )
         if body.camera_moves:
-            from ..effects import CAMERA_MOVES
+            from ..core.assembly_options import CAMERA_MOVES
 
             bad_scene = sorted({n for n in body.camera_moves if not 0 <= n < count})
             if bad_scene:

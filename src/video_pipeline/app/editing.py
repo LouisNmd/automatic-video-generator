@@ -16,21 +16,14 @@ from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
 from ..core.config import Settings
-from ..core.script_models import (
-    EMOTIONS,
-    Camera,
-    Staging,
-    duration_offset,
-    estimated_duration,
-    first_sentence,
-    validate_script,
-)
-from ..effects import emphasis_problem
+from ..core.emphasis import emphasis_problem
+from ..core.files import write_json_atomic
+from ..core.script_models import EMOTIONS, Camera, Staging, estimated_duration, first_sentence
+from ..core.script_rules import duration_offset, validate_script
 from ..publishing.base import normalize_hashtags
 from ..silent_voice import VoiceImpact
 from ..visuals import CAST_DIR, history, load_script
 from ..visuals.models import ImageEntry
-from .store import write_json_atomic
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
@@ -259,7 +252,7 @@ def _follow_hook(path: Path, raw: dict[str, Any]) -> None:
 def save_script(run_dir: Path, raw: dict[str, Any]) -> None:
     """Atomic write: a temporary file, then a rename (a crash never leaves half a script)."""
     _follow_hook(run_dir / rs.SCRIPT, raw)
-    write_json_atomic(run_dir / rs.SCRIPT, raw)
+    write_json_atomic(run_dir / rs.SCRIPT, raw, newline=True, make_parents=True)
 
 
 def keep_original(run_dir: Path) -> None:

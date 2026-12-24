@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import hashlib
 import json
 from pathlib import Path
 from typing import Any, Literal
@@ -31,13 +30,13 @@ from .ambience import used
 from .clips import ClipGenerator, ClipsIndex, clip_file
 from .core import costs
 from .core import run_state as rs
+from .core.assembly_options import AssemblyOptions
 from .core.clip_models import get_model
 from .core.config import Settings
+from .core.hashing import sha256_file, sha256_json
 from .core.run_state import RunState, Validation
 from .core.scene2d_choices import load_choices, resolved_mode
-from .effects import AssemblyOptions
 from .visuals import KeyframeGenerator, load_script, scene_image
-from .visuals.images import sha256
 from .visuals.prompts import motion_prompt
 
 PARTS = ("image", "animation", "montage")
@@ -58,7 +57,7 @@ class ScenePartState(BaseModel):
 
 
 def _digest(*parts: object) -> str:
-    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+    return sha256_json(parts, ensure_ascii=False, sort_keys=True, default=str)
 
 
 class _Facts(BaseModel):
@@ -147,9 +146,9 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
     visuals = run_dir / rs.VISUALS_DIR
     for i in range(count):
         frame = scene_image(visuals, i)
-        facts.images[i] = sha256(frame) if frame is not None else None
+        facts.images[i] = sha256_file(frame) if frame is not None else None
         found = clip_file(run_dir / rs.CLIPS_DIR, i)
-        facts.clip_files[i] = sha256(found) if found is not None else None
+        facts.clip_files[i] = sha256_file(found) if found is not None else None
     for key, choice in load_choices(visuals).scenes.items():
         if key.isdigit():
             facts.engine[int(key)] = choice.model_dump_json()

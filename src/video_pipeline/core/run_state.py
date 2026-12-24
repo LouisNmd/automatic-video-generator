@@ -12,9 +12,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
+from loguru import logger
 from pydantic import BaseModel, Field
 
 from .config import Settings, with_duration
+from .text import slugify
 
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips", "assemble")
 StepStatus = Literal["pending", "done", "failed"]
@@ -180,3 +182,17 @@ class RunState(BaseModel):
 
     def mark(self, step: str, status: StepStatus, *, detail: str | None = None, error: str | None = None) -> None:
         self.steps[step] = StepRecord(status=status, updated_at=_now(), detail=detail, error=error)
+
+
+def create_run_directory(base_dir: Path, topic: str) -> Path:
+    """Create a new, never reused, run directory ``{timestamp}_{slug}``."""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    name = f"{timestamp}_{slugify(topic) or 'video'}"
+    run_dir = base_dir / name
+    suffix = 2
+    while run_dir.exists():
+        run_dir = base_dir / f"{name}-{suffix}"
+        suffix += 1
+    run_dir.mkdir(parents=True)
+    logger.info(f"Created run directory: {run_dir}")
+    return run_dir

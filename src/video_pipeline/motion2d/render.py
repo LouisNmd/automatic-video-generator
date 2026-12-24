@@ -14,7 +14,6 @@ version (``ENGINE_VERSION``) is raised by any change of the code that alters an 
 
 from __future__ import annotations
 
-import hashlib
 import json
 import signal
 import threading
@@ -27,6 +26,7 @@ from loguru import logger
 from ..camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
 from ..core import events
 from ..core import run_state as rs
+from ..core.hashing import sha256_file, sha256_json
 from ..core.scene2d_choices import choice_of
 from ..core.script_models import Scene
 from ..layers.analysis import load_bgr
@@ -81,7 +81,7 @@ def _roles(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[dict[s
     for layer_id in ids:
         entry = index.layers[layer_id]
         path = layers_dir / entry.file
-        hashes.append(f"{layer_id}:{hashlib.sha256(path.read_bytes()).hexdigest()}")
+        hashes.append(f"{layer_id}:{sha256_file(path)}")
         images.setdefault(entry.kind, load_bgr(path))
         found = load_marks(layers_dir, entry)
         if found is not None:
@@ -195,7 +195,7 @@ def segment_key_2d(setup: SceneSetup, flash: str) -> str:
     from ..scene_render import SEGMENT_CRF, SEGMENT_PRESET
 
     parts = [*setup.key_parts, flash, SEGMENT_CRF, SEGMENT_PRESET]
-    return hashlib.sha256(json.dumps(parts, default=str, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]
 
 
 def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> None:

@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
+from .core.files import write_text_atomic
 from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
@@ -150,7 +150,4 @@ def write_seen(
         beams=beams,
     )
     path = visuals / LAYERS_DIR / SEEN
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, json.dumps(data.model_dump(), ensure_ascii=False, indent=2), make_parents=True)

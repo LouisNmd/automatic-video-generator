@@ -10,7 +10,6 @@ or replaced sound is found again), and nothing is deleted: old files go to ``_re
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import re
 import shutil
@@ -26,13 +25,13 @@ from . import balances, sfx_generator
 from .core import costs, events
 from .core import run_state as rs
 from .core.config import Settings, missing_setting
+from .core.files import write_json_atomic
+from .core.hashing import sha256_file, sha256_json
 from .core.run_lock import run_lock
 from .core.timeline import Timeline
 from .effects import Background
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
 from .utils import probe_duration
-from .visuals.images import sha256
 
 FOLDER = "ambiance"
 REPLACED, RETIRED = "_remplacés", "_retirés"
@@ -140,7 +139,7 @@ def sound_seconds(duration: float) -> float:
 
 
 def _key(english: str, seconds: float, model: str) -> str:
-    return hashlib.sha256(json.dumps([english, seconds, model], ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+    return sha256_json([english, seconds, model], ensure_ascii=False, sort_keys=False, default=None)[:16]
 
 
 def _archived(run_dir: Path, scene: int, key: str) -> Path | None:
@@ -277,7 +276,7 @@ def _make(settings: Settings, run_dir: Path, task: Task, force: bool) -> Entry:
         secondes=task.seconds,
         cle=key,
         fichier=f"{FOLDER}/{target.name}",
-        sha256=sha256(target),
+        sha256=sha256_file(target),
         date=datetime.now().isoformat(timespec="seconds"),
         actif=entry.actif,
         compte=tier,

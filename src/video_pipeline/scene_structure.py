@@ -16,9 +16,9 @@ from pydantic import BaseModel, Field
 
 from .ambience import Index as AmbienceIndex
 from .core import run_state as rs
+from .core.assembly_options import AssemblyOptions
 from .core.run_state import RunState
-from .core.script_models import BEATS
-from .effects import AssemblyOptions
+from .core.script_rules import BEATS
 from .fact_checker import FactCheckReport
 
 REFUSED = "Des images existent déjà : l'ajout ou la suppression de scènes n'est plus possible."

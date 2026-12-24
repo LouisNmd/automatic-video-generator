@@ -22,7 +22,8 @@ from video_pipeline.core.config import (
     scene_count_for,
     with_duration,
 )
-from video_pipeline.core.script_models import DurationFit, Script, validate_script
+from video_pipeline.core.script_models import DurationFit, Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.main import build_parser
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.planning import plan_run

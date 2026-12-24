@@ -188,7 +188,7 @@ def test_a_montage_choice_makes_only_that_scene_stale(tmp_path: Path) -> None:
     for i in range(3):
         validate_part(run, Settings(), i, "image")
         validate_part(run, Settings(), i, "montage")
-    from video_pipeline.effects import AssemblyOptions
+    from video_pipeline.core.assembly_options import AssemblyOptions
 
     AssemblyOptions(flash_scenes=[1]).save(run)
     assert [_status(run, i, "montage") for i in range(3)] == ["validated", "stale", "validated"]

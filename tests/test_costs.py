@@ -352,7 +352,7 @@ def test_the_hook_estimate_follows_the_engine_guards() -> None:
     def one(i: int, o: int) -> float:
         return costs.claude_usd(settings, settings.hook.model, {"input_tokens": i, "output_tokens": o})
 
-    estimate = costs.estimate_hook(settings)
+    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     candidates = one(6_000, 20_000)
     editor = one(2_500, 2_000)  # the separate reader (#442)
     low = candidates + editor + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)

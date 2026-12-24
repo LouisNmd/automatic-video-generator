@@ -17,7 +17,8 @@ from video_pipeline.core.rhythm import (
     rhythm_problems,
     sequel_problems,
 )
-from video_pipeline.core.script_models import Scene, Script, validate_script
+from video_pipeline.core.script_models import Scene, Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_review import SYSTEM
 

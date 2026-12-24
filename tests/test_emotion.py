@@ -11,7 +11,8 @@ import pytest
 
 from video_pipeline.app.editing import ScriptPatch, apply_patch
 from video_pipeline.core.config import Settings
-from video_pipeline.core.script_models import EMOTION_LABELS, EMOTIONS, Script, validate_script
+from video_pipeline.core.script_models import EMOTION_LABELS, EMOTIONS, Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.theme_suggester import Theme, ThemeList, ThemeSuggester
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))

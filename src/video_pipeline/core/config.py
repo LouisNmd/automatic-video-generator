@@ -30,7 +30,7 @@ from dotenv import dotenv_values
 from loguru import logger
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
-from .. import user_folders
+from .files import check_absolute
 
 SETTINGS_FILE = "config/settings.yaml"
 
@@ -468,7 +468,7 @@ class AssemblerConfig(BaseModel):
     @field_validator("music_folder")
     @classmethod
     def _music_folder_is_absolute(cls, value: str) -> str:
-        return user_folders.check_absolute(value)
+        return check_absolute(value)
 
     @property
     def size(self) -> tuple[int, int]:

@@ -503,7 +503,7 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
 
     run_hook(_run(tmp_path), settings, Recording([cand("Il garde la clé.")]))  # type: ignore[arg-type]
     assert seen and set(seen) == {"hook"}
-    estimate = costs.estimate_hook(settings)
+    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.45, "what the app and the CLI announce (#442)"
 
 

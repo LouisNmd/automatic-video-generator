@@ -15,10 +15,11 @@ from video_pipeline.assembler import Assembler
 from video_pipeline.camera import plan_camera, zoom_curve, zoom_expression
 from video_pipeline.clips import ClipEntry, ClipGenerator, ClipsIndex
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.clip_models import get_model
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
-from video_pipeline.effects import AssemblyOptions, SceneEffects, build_effects
+from video_pipeline.effects import SceneEffects, build_effects
 from video_pipeline.validation import _edit_choices
 from video_pipeline.visuals.prompts import motion_prompt
 
