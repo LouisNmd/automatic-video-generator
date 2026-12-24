@@ -427,7 +427,8 @@ def reasons_for(settings: Settings, text: str, answers: Answers) -> list[str]:
         return reasons
     viewer = ViewerReading.model_validate(answers["viewer"])
     author = AuthorCheck.model_validate(answers["author"])
-    return [f"spectateur : {r}" for r in viewer_problems(viewer)] + [f"auteur : {r}" for r in author_problems(author)]
+    checked = author_problems(author, text.endswith("?"))
+    return [f"spectateur : {r}" for r in viewer_problems(viewer)] + [f"auteur : {r}" for r in checked]
 
 
 def judge_report(settings: Settings, answers: dict[str, Answers]) -> str:

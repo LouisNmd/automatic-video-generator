@@ -827,7 +827,7 @@ class HookEngine:
                 self._refuse(entry, "author", [f"le contrôle n'a pas pu répondre : {e}"])
                 result.warnings.append(f"candidate {entry.id + 1} : réponse du contrôle inutilisable")
                 continue
-            problems = author_problems(entry.author)
+            problems = author_problems(entry.author, entry.text.endswith("?"))
             if problems:
                 self._refuse(entry, "author", problems)
 
@@ -907,13 +907,16 @@ def viewer_problems(reading: ViewerReading) -> list[str]:
     return problems
 
 
-def author_problems(check: AuthorCheck) -> list[str]:
-    """What the code decides from the author's answers (the story is the reference)."""
+def author_problems(check: AuthorCheck, question: bool = True) -> list[str]:
+    """What the code decides from the author's answers (the story is the reference).
+
+    Two rules were replayed on real answers to Louis's sentences (#442). ``image_gives_payoff`` no longer refuses: the
+    outcome may be told or seen, only the explanation may not. A missing answer only refuses a ``question``: a
+    statement promises none.
+    """
     problems: list[str] = []
     if check.explanation_given:
         problems.append("la phrase donne le comment, le pourquoi ou la ruse : rien à découvrir")
-    if check.image_gives_payoff:
-        problems.append("l'image seule laisse deviner la chute")
     if check.shows_cause:
         problems.append("la phrase ou l'image montre la cause : c'est la question ouverte")
     if check.weaker_fact:
@@ -931,7 +934,7 @@ def author_problems(check: AuthorCheck) -> list[str]:
         problems.append("une retouche ajoute un fait que le script ne dit pas")
     if check.false_alone:
         problems.append("vue seule, l'accroche fait croire quelque chose de faux")
-    if not check.answered_in_story and not check.answered_with_edits:
+    if question and not check.answered_in_story and not check.answered_with_edits:
         problems.append("le récit ne répond pas à la question, et aucune retouche ne l'ajoute")
     if problems and check.note.strip():
         problems.append(check.note.strip())
