@@ -6,8 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from ..connectors.ffmpeg import escape_filter_path
 from ..core.tools import ffmpeg, ffprobe
-from ..utils import escape_filter_path
 
 
 def _ffmpeg(*args: str) -> None:

@@ -6,7 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from .core.tools import ffprobe
+from ..core.tools import ffprobe
 
 
 def probe_duration(media_path: Path) -> float:

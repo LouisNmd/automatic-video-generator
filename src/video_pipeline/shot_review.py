@@ -16,6 +16,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from .archive import records
+from .connectors.claude import LLMClient
 from .core import run_state as rs
 from .core.config import Settings
 from .core.files import read_model, write_json_atomic
@@ -27,7 +28,6 @@ from .core.script_models import Script, Shot, Staging
 from .core.script_rules import motion_problems, staging_problems
 from .core.staging import RECIPE_LABELS, candidates
 from .image_texts import dropped, recipe_of
-from .llm import LLMClient
 from .visuals import KeyframeGenerator, scene_image
 
 __all__ = ["REVIEW_FILE", "SceneReview", "ShotReview", "ShotReviewer", "exclusions", "plan_fingerprint"]

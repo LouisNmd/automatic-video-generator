@@ -36,11 +36,11 @@ from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from .archive import records
+from .connectors.ffmpeg import probe_duration
 from .core import costs, events
 from .core.clip_models import ClipModel, get_model
 from .core.config import Settings
 from .core.hashing import sha256_file, sha256_text
-from .utils import probe_duration
 from .visuals import CREDITS, load_script
 from .visuals.prompts import motion_prompt
 

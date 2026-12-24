@@ -166,7 +166,7 @@ def track_duration(path: Path) -> float:
         return 0.0
     key = (str(path), stat.st_size, stat.st_mtime_ns)
     if key not in _DURATIONS:
-        from .utils import probe_duration
+        from .connectors.ffmpeg import probe_duration
 
         try:
             _DURATIONS[key] = round(probe_duration(path), 1)

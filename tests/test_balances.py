@@ -13,9 +13,9 @@ import requests
 from fastapi.testclient import TestClient
 from loguru import logger
 
-from video_pipeline import balances as bal
 from video_pipeline.app import balances_api, keys
 from video_pipeline.app.server import AppContext
+from video_pipeline.connectors import balances as bal
 from video_pipeline.core.config import Settings
 from video_pipeline.core.costs import CostEntry
 from video_pipeline.planning import Plan

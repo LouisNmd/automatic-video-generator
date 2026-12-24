@@ -6,12 +6,13 @@ import os
 from pathlib import Path
 
 from ..clips import ClipGenerator
+from ..connectors import wikimedia as commons
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.scene2d_choices import SceneChoice, load_choices, save_choices
 from ..visuals import KeyframeGenerator, history
 from ..visuals.models import MANUAL, ImageEntry
-from . import commons, records
+from . import records
 
 _SUFFIXES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 _MAGIC = {".jpg": b"\xff\xd8\xff", ".png": b"\x89PNG", ".webp": b"RIFF"}

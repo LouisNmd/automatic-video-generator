@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 from . import ambience
 from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
+from .connectors.ffmpeg import probe_duration
 from .core import events
 from .core import run_state as rs
 from .core.assembly_options import AssemblyOptions
@@ -42,7 +43,6 @@ from .core.timeline import Timeline
 from .core.tools import ffmpeg
 from .effects import Effects, build_effects
 from .transitions import write_slide
-from .utils import probe_duration
 from .visuals import scene_image
 
 SEGMENTS_DIR = "segments"

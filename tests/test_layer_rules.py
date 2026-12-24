@@ -25,8 +25,7 @@ def _words(text: str) -> list[str]:
 
 #: Where each module outside the layer folders belongs. A folder name covers what it holds.
 PLACES: dict[str, str] = {
-    "utils": "core",
-    **dict.fromkeys(_words("llm visuals.ai_image models_download balances archive.commons"), "connectors"),
+    **dict.fromkeys(_words("visuals.ai_image models_download"), "connectors"),
     **dict.fromkeys(
         _words(
             "theme_suggester script_generator script_review script_rewrite script_style scene_structure plan_writer "

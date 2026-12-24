@@ -23,6 +23,7 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from .connectors.claude import LLMClient
 from .core import costs
 from .core import run_state as rs
 from .core.config import Settings
@@ -33,7 +34,6 @@ from .core.script_models import Scene, Script, Shot, Staging, hook_sentence, hoo
 from .core.script_rules import staging_problems
 from .core.text import plain
 from .fact_checker import ClaimCheck, FactCheckReport
-from .llm import LLMClient
 from .script_style import capitalised, numbers_in
 
 Family = Literal[

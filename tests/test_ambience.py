@@ -47,10 +47,10 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
         made["sound"].append((prompt, seconds))
         return b"mp3-%d" % len(made["sound"]), {}
 
-    monkeypatch.setattr("video_pipeline.llm.LLMClient.__init__", lambda self, settings: None)
-    monkeypatch.setattr("video_pipeline.llm.LLMClient.parse", parse)
+    monkeypatch.setattr("video_pipeline.connectors.claude.LLMClient.__init__", lambda self, settings: None)
+    monkeypatch.setattr("video_pipeline.connectors.claude.LLMClient.parse", parse)
     monkeypatch.setattr(sfx_generator, "_call", sound)
-    monkeypatch.setattr("video_pipeline.balances.elevenlabs_tier", lambda *a, **k: "starter")
+    monkeypatch.setattr("video_pipeline.connectors.balances.elevenlabs_tier", lambda *a, **k: "starter")
     return made
 
 
@@ -92,7 +92,7 @@ def test_a_failed_translation_sends_the_typed_text(
     def broken(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("quota")
 
-    monkeypatch.setattr("video_pipeline.llm.LLMClient.parse", broken)
+    monkeypatch.setattr("video_pipeline.connectors.claude.LLMClient.parse", broken)
     entry = ambience.generate(_settings(), _run(tmp_path), 1, "des mouettes")
     assert not entry.traduit and calls["sound"] == [("des mouettes" + SUFFIX, 2.5)]
 

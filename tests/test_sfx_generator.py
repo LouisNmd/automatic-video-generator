@@ -94,7 +94,7 @@ def test_only_a_connection_that_could_not_be_made_is_tried_again(eleven: Setting
 
 
 def test_an_unreadable_tier_means_no_tier_never_an_error(eleven: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    from video_pipeline import balances
+    from video_pipeline.connectors import balances
 
     monkeypatch.undo()  # the real function, with a session that fails
     FakeEleven.calls, FakeEleven.plan = [], []

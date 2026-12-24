@@ -21,7 +21,10 @@ import requests
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import balances, sfx_generator
+from . import sfx_generator
+from .connectors import balances
+from .connectors.claude import LLMClient
+from .connectors.ffmpeg import probe_duration
 from .core import costs, events
 from .core import run_state as rs
 from .core.config import Settings, missing_setting
@@ -30,8 +33,6 @@ from .core.hashing import sha256_file, sha256_json
 from .core.run_lock import run_lock
 from .core.timeline import Timeline
 from .effects import Background
-from .llm import LLMClient
-from .utils import probe_duration
 
 FOLDER = "ambiance"
 REPLACED, RETIRED = "_remplacés", "_retirés"

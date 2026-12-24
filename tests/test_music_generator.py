@@ -300,7 +300,7 @@ def test_keeping_without_a_folder_creates_it_writes_the_setting_and_the_montage_
 ) -> None:
     http, _, workdir = app
     http.put("/api/keys/ELEVENLABS_API_KEY", json={"value": "sk_eleven"})
-    monkeypatch.setattr("video_pipeline.balances.elevenlabs_tier", lambda *a, **k: "starter")
+    monkeypatch.setattr("video_pipeline.connectors.balances.elevenlabs_tier", lambda *a, **k: "starter")
     library = http.get("/api/music/generated").json()
     assert library["folder"] == "" and library["create_folder"].endswith("assets/musiques")
     assert set(library["prompts"]) == set(music.MOODS) and library["default_seconds"] == 60
@@ -330,7 +330,7 @@ def test_keeping_without_a_folder_creates_it_writes_the_setting_and_the_montage_
 def test_a_free_account_sees_why_it_cannot_generate(app: App, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     http, _, _ = app
     http.put("/api/keys/ELEVENLABS_API_KEY", json={"value": "sk_eleven"})
-    monkeypatch.setattr("video_pipeline.balances.elevenlabs_tier", lambda *a, **k: "free")
+    monkeypatch.setattr("video_pipeline.connectors.balances.elevenlabs_tier", lambda *a, **k: "free")
     library = http.get("/api/music/generated").json()
     assert library["tier"] == "free" and "offres payantes" in library["unavailable"]
 

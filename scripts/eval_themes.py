@@ -17,8 +17,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core.config import load_settings
-from video_pipeline.llm import LLMClient
 from video_pipeline.theme_suggester import ThemeSuggester
 
 COUNT = 8

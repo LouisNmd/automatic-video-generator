@@ -28,6 +28,7 @@ from . import ambience
 from .assembler import Assembler
 from .camera import plan_camera_2d, scene_depth, scene_move
 from .clips import clip_file
+from .connectors.ffmpeg import probe_duration
 from .core import run_state as rs
 from .core.assembly_options import AssemblyOptions
 from .core.config import Settings
@@ -48,7 +49,6 @@ from .scene_render import (
     _chain,
     load_inputs,
 )
-from .utils import probe_duration
 from .visuals import scene_image
 
 __all__ = ["PREVIEWS", "PreviewState"]

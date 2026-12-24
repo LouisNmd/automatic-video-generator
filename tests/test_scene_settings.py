@@ -291,7 +291,7 @@ def test_a_chosen_move_does_not_shift_the_cuts(tmp_path: Path) -> None:
     voice = make_tone(tmp_path / "v.mp3", 2.0)
     ass = tmp_path / "c.ass"
     ass.write_text("[Script Info]\nScriptType: v4.00+\n", encoding="utf-8")
-    from video_pipeline.utils import probe_duration
+    from video_pipeline.connectors.ffmpeg import probe_duration
 
     durations = [1.0, 1.0]
     totals = []

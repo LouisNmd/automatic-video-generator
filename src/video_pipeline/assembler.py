@@ -7,10 +7,10 @@ import subprocess
 from pathlib import Path
 
 from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
+from .connectors.ffmpeg import escape_filter_path
 from .core.config import Settings, resource_path
 from .core.tools import ffmpeg, ffprobe
 from .effects import Background, SceneEffects
-from .utils import escape_filter_path
 
 
 class Assembler:

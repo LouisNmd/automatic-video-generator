@@ -15,11 +15,11 @@ from video_pipeline.clips import (
     clip_length,
     make_client,
 )
+from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
 from video_pipeline.publishing import PostContent
-from video_pipeline.utils import probe_duration
 from video_pipeline.visuals.prompts import motion_prompt
 
 from .conftest import make_clip, make_color_image, make_tone, pixel_at, requires_ffmpeg

@@ -13,11 +13,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
+from ..connectors.wikimedia import ArchivePicture
 from ..core import run_state as rs
 from ..core.files import write_json_atomic
 from ..core.hashing import sha256_file
 from ..visuals import CREDITS, scene_image
-from .commons import ArchivePicture
 
 RECORDS = "archive.json"
 CREDIT_PREFIX = "Image d'archive : "

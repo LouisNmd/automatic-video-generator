@@ -24,13 +24,13 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .. import caption_widths
+from ..connectors.ffmpeg import escape_filter_path
 from ..core.config import resource_path
 from ..core.files import read_model, write_json_atomic
 from ..core.hashing import sha256_file, sha256_json
 from ..core.tools import ffmpeg
 from ..motion2d.model import METHOD_VERSION, models_available
 from ..title_engine import read_titles
-from ..utils import escape_filter_path
 from ..visuals import scene_image
 
 COVER = "cover.png"

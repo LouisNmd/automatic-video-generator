@@ -30,13 +30,13 @@ from typing import Any
 from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from .connectors.ffmpeg import probe_duration
 from .core import costs, events
 from .core.config import Settings, missing_setting
 from .core.hashing import sha256_text
 from .core.timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
 from .core.tools import ffmpeg
 from .silent_edits import heard_texts, retext
-from .utils import probe_duration
 
 # edge-tts reports offsets in 100-nanosecond ticks.
 _TICKS_PER_SECOND = 10_000_000

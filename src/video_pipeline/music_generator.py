@@ -20,7 +20,8 @@ import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
-from . import balances, music
+from . import music
+from .connectors import balances
 from .core import costs
 from .core.config import Settings, data_path, missing_setting
 from .core.files import expand

@@ -16,7 +16,7 @@ import requests
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import balances as bal
+from ..connectors import balances as bal
 from ..core.config import Settings
 from ..core.costs import CostEntry, elevenlabs_usd
 from ..planning import Plan

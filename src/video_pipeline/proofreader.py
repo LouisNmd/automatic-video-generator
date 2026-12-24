@@ -15,11 +15,11 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from .connectors.claude import LLMClient
 from .core.config import Settings
 from .core.files import read_model, write_json_atomic
 from .core.hashing import sha256_json
 from .core.script_models import spoken_words
-from .llm import LLMClient
 
 PROOFREADING = "proofreading.json"
 _TAG = re.compile(r"\[[^\]]*\]")

@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..archive import records
+from ..connectors.ffmpeg import probe_duration
 from ..core import run_state as rs
-from ..utils import probe_duration
 
 
 def normalize_hashtag(tag: str) -> str:

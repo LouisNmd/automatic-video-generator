@@ -15,10 +15,10 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from .connectors.claude import LLMClient
 from .core import events
 from .core.config import Settings
 from .core.hashing import sha256_json
-from .llm import LLMClient
 
 Verdict = Literal["confirmed", "doubtful", "false", "unverified"]
 
