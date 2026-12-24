@@ -40,6 +40,7 @@ from video_pipeline.engines.hook.hook_engine import (
     viewer_problems,
 )
 from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.workflow import estimates
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -503,7 +504,7 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
 
     run_hook(_run(tmp_path), settings, Recording([cand("Il garde la clé.")]))  # type: ignore[arg-type]
     assert seen and set(seen) == {"hook"}
-    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
+    estimate = estimates.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.45, "what the app and the CLI announce (#442)"
 
 

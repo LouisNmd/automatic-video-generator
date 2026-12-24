@@ -47,13 +47,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .. import __version__
 from ..connectors import balances, elevenlabs
 from ..connectors.ffmpeg import probe_duration
-from ..core import costs as costing
 from ..core import cover_data, run_files, task_log
 from ..core.assembly_options import CAMERA_MOVES, AssemblyOptions
 from ..core.clip_index import clip_file
 from ..core.clip_models import catalog, get_model
 from ..core.config import Settings, check_duration, resource_path
-from ..core.costs import Estimate, elevenlabs_usd, estimate_images, estimate_music
+from ..core.costs import elevenlabs_usd
 from ..core.files import expand
 from ..core.local_models import models_available
 from ..core.redact import redact
@@ -104,10 +103,22 @@ from ..engines.sound.music import (
     user_track,
 )
 from ..engines.themes.theme_suggester import SuggestedThemes, load_themes
-from ..engines.voice import silent_voice
 from ..engines.voice.voice_generator import VoiceGenerator, compose_take
 from ..engines.voice.voices import SAMPLE
-from ..workflow import editing
+from ..workflow import editing, silent_voice
+from ..workflow.estimates import (
+    Estimate,
+    estimate_image_rewrite,
+    estimate_image_translation,
+    estimate_images,
+    estimate_motion,
+    estimate_music,
+    estimate_plan,
+    estimate_proofreading,
+    estimate_review,
+    estimate_rewrite,
+    estimate_suggest,
+)
 from ..workflow.planning import Plan, plan_new_video, plan_redraw, plan_run, plan_stage
 from ..workflow.scene_actions import reopen_part, validate_part, validate_scene
 from ..workflow.scene_validation import PARTS, ScenePartState, scene_states
@@ -1121,7 +1132,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         count = max(1, min(20, body.count))
         if not body.confirmed:
             plan = Plan(action="suggest")
-            plan.add("suggest", "Suggestions de thèmes (Claude)", costing.estimate_suggest(_settings(), count), count)
+            plan.add("suggest", "Suggestions de thèmes (Claude)", estimate_suggest(_settings(), count), count)
             return _needs_confirmation(plan)
         args = ["suggest", "--count", str(count), "--json"]
         if body.seed and body.seed.strip():
@@ -1178,7 +1189,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         plan = Plan(action="review")
-        plan.add("review", "Relecture du script (Claude)", costing.estimate_review(settings), count=1)
+        plan.add("review", "Relecture du script (Claude)", estimate_review(settings), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         return _start(["review", str(run_dir)], "Relire le script", run, run_dir)
@@ -1201,7 +1212,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if not points and not instructions:
             raise HTTPException(422, "Rien à réécrire : écrivez une consigne, ou relisez le script.")
         plan = Plan(action="rewrite")
-        plan.add("rewrite", "Réécriture du script (Claude)", costing.estimate_rewrite(settings), count=1)
+        plan.add("rewrite", "Réécriture du script (Claude)", estimate_rewrite(settings), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         args = ["review", str(run_dir), "--rewrite", "--yes", f"--instructions={instructions}"]
@@ -1269,7 +1280,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         plan = Plan(action="proofread")
-        plan.add("proofread", "Relecture orthographique (Claude)", costing.estimate_proofreading(settings), count=1)
+        plan.add("proofread", "Relecture orthographique (Claude)", estimate_proofreading(settings), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         return _start(["proofread", str(run_dir)], "Relire l'orthographe", run, run_dir)
@@ -1282,7 +1293,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if not 0 <= index < len(run_files.read_script(run_dir).get("scenes") or []):
             raise HTTPException(422, f"Scène {index + 1} inconnue")
         plan = Plan(action="motion")
-        plan.add("motion", f"Mouvement de la scène {index + 1} (Claude)", costing.estimate_motion(settings, 1), count=1)
+        plan.add("motion", f"Mouvement de la scène {index + 1} (Claude)", estimate_motion(settings, 1), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         args = ["regenerate", str(run_dir), "motion", "--scene", str(index), "--propose"]
@@ -1607,10 +1618,10 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 raise HTTPException(422, "Écrivez une consigne de réécriture.")
             if len(instructions) > MAX_IMAGE_INSTRUCTIONS:
                 raise HTTPException(422, f"La consigne fait plus de {MAX_IMAGE_INSTRUCTIONS} caractères.")
-            label, estimate = "Réécrire la description", costing.estimate_image_rewrite(settings)
+            label, estimate = "Réécrire la description", estimate_image_rewrite(settings)
             args.append(f"--hint={instructions}")
         else:
-            estimate = costing.estimate_image_translation(settings)
+            estimate = estimate_image_translation(settings)
             label = "Voir en français" if body.action == "to_french" else "Traduire en anglais"
             if body.action == "from_french":
                 known = {field.id for field in plan.fields}
@@ -1768,7 +1779,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         if not str(scenes[index].get("text", "")).strip():
             raise HTTPException(422, f"Écrivez d'abord le texte de la scène {index + 1}, puis enregistrez.")
         plan = Plan(action="plan")
-        plan.add("plan", f"Plan de la scène {index + 1} (Claude)", costing.estimate_plan(settings), count=1)
+        plan.add("plan", f"Plan de la scène {index + 1} (Claude)", estimate_plan(settings), count=1)
         if not body.confirmed:
             return _needs_confirmation(plan)
         args = ["regenerate", str(run_dir), "plan", "--scene", str(index)]

@@ -8,14 +8,14 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from ...core import costs
-from ...core import run_state as rs
-from ...core.config import Settings
-from ...core.files import write_json_atomic
-from ...core.timeline import Timeline
-from ..montage.captions import CaptionsGenerator
-from .silent_edits import heard_texts, retext, why_not
-from .voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
+from ..core import run_state as rs
+from ..core.config import Settings
+from ..core.files import write_json_atomic
+from ..core.timeline import Timeline
+from ..engines.montage.captions import CaptionsGenerator
+from ..engines.voice.silent_edits import heard_texts, retext, why_not
+from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
+from .estimates import estimate_voice
 
 
 class VoiceImpact(BaseModel):
@@ -68,7 +68,7 @@ def voice_impact(
         reason = why_not(old, new) if old != new else None
         if reason:
             generator = VoiceGenerator(settings.state_view())
-            estimate = costs.estimate_voice(settings, len(generator.take_text(texts)))
+            estimate = estimate_voice(settings, len(generator.take_text(texts)))
             price = f" (≈ {estimate.usd:.2f} $)".replace(".", ",")
             return VoiceImpact(
                 silent=False, message=f"La voix sera à refaire{price} : scène {i + 1}, {reason}.{recheck}"

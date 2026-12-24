@@ -17,6 +17,7 @@ from video_pipeline.core.config import Settings
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.engines.voice.voice_generator import VoiceGenerator
+from video_pipeline.workflow import estimates
 
 from .conftest import requires_ffmpeg
 from .test_clips import FakeClips, _example, _keyframes, _settings
@@ -172,7 +173,7 @@ def test_gemini_images_are_priced_by_size(data: Path, tmp_path: Path, monkeypatc
     assert entry["quantity"]["images"] == 1 and entry["scene"] == 3 and entry["model"].endswith("(1K)")
 
     settings.visuals.image_size = "2K"
-    assert costs.estimate_images(settings, 10).usd == pytest.approx(1.01)
+    assert estimates.estimate_images(settings, 10).usd == pytest.approx(1.01)
 
 
 def test_a_price_given_by_the_api_wins(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -233,12 +234,12 @@ def test_cost_events_reach_the_listener(data: Path) -> None:
 
 def test_estimates() -> None:
     settings = Settings()
-    assert costs.estimate_voice(settings, 800).usd == pytest.approx(0.064)
-    assert costs.estimate_clips(settings, 60).usd == pytest.approx(4.8)
-    factcheck = costs.estimate_claude(settings, "factcheck")
+    assert estimates.estimate_voice(settings, 800).usd == pytest.approx(0.064)
+    assert estimates.estimate_clips(settings, 60).usd == pytest.approx(4.8)
+    factcheck = estimates.estimate_claude(settings, "factcheck")
     assert 0 < factcheck.usd_low < factcheck.usd_high
     settings.use_elevenlabs = False
-    assert costs.estimate_voice(settings, 800).usd == 0
+    assert estimates.estimate_voice(settings, 800).usd == 0
 
 
 # --------------------------------------------------------------------------- exact amounts and edges (#215)
@@ -300,12 +301,12 @@ def test_gemini_counts_only_the_text_output_and_the_thoughts_and_records_every_q
 
 def test_estimates_are_shown_before_paying_with_their_rounding_and_their_words() -> None:
     settings = Settings()
-    sfx = costs.estimate_sfx(settings, 12.5)
+    sfx = estimates.estimate_sfx(settings, 12.5)
     assert sfx.usd == round(costs.elevenlabs_sfx_usd(settings, 12.5), 4)
-    music = costs.estimate_music(settings, 90, "music_v1")
+    music = estimates.estimate_music(settings, 90, "music_v1")
     assert music.detail.endswith("(music_v1), facturation à confirmer") and "90 s" in music.detail
-    assert costs.estimate_music(settings, 30).detail.count(settings.music.model) == 1
-    clips = costs.estimate_clips(settings, 7, price=0.0833)
+    assert estimates.estimate_music(settings, 30).detail.count(settings.music.model) == 1
+    clips = estimates.estimate_clips(settings, 7, price=0.0833)
     assert clips.usd == 0.58 and clips.detail == "7 s × 0.083 $", "rounded to the cent, never more"
 
 
@@ -320,24 +321,24 @@ def test_the_claude_estimates_follow_their_documented_token_counts() -> None:
     def usd(model: str, i: int, o: int) -> float:
         return costs.claude_usd(settings, model, {"input_tokens": i, "output_tokens": o})
 
-    motion = costs.estimate_motion(settings, 10)
+    motion = estimates.estimate_motion(settings, 10)
     model = settings.llm.model
     assert motion.usd_low == round(usd(model, 5_000, 1_500), 3)
     assert motion.usd_high == round(3 * usd(model, 10_000, 3_000), 3)
     assert "10 scène(s)" in motion.detail
-    assert costs.estimate_motion(settings, 20).usd_high > motion.usd_high
+    assert estimates.estimate_motion(settings, 20).usd_high > motion.usd_high
 
     one = usd(settings.review.model, 3_000, 1_000)
-    assert costs.estimate_review(settings).usd_high == round(one, 3)
-    assert costs.estimate_rewrite(settings).usd_high > one
+    assert estimates.estimate_review(settings).usd_high == round(one, 3)
+    assert estimates.estimate_rewrite(settings).usd_high > one
 
-    suggest = costs.estimate_suggest(settings, 8)
+    suggest = estimates.estimate_suggest(settings, 8)
     assert 0.03 < suggest.usd_low < suggest.usd_high < 0.3
-    assert costs.estimate_suggest(settings, 20).usd_high > suggest.usd_high
-    script = costs.estimate_claude(settings, "script")
+    assert estimates.estimate_suggest(settings, 20).usd_high > suggest.usd_high
+    script = estimates.estimate_claude(settings, "script")
     assert script.usd_low == round(usd(model, 6_000, 4_000), 3)
     assert script.usd_high == round(3 * usd(model, 12_000, settings.llm.max_tokens), 3)
-    fact = costs.estimate_claude(settings, "factcheck")
+    fact = estimates.estimate_claude(settings, "factcheck")
     searches = settings.factcheck.max_searches
     web = settings.pricing.web_search_per_1000 / 1000
     assert fact.usd_low == round(usd(settings.factcheck.model, 4_000, 3_000) + -(-searches // 2) * web, 3)
@@ -352,7 +353,7 @@ def test_the_hook_estimate_follows_the_engine_guards() -> None:
     def one(i: int, o: int) -> float:
         return costs.claude_usd(settings, settings.hook.model, {"input_tokens": i, "output_tokens": o})
 
-    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
+    estimate = estimates.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     candidates = one(6_000, 20_000)
     editor = one(2_500, 2_000)  # the separate reader (#442)
     low = candidates + editor + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)

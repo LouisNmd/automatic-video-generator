@@ -24,7 +24,7 @@ from ..core.script_rules import duration_offset, validate_script
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator, history
 from ..engines.images.visuals.models import ImageEntry
 from ..engines.publishing.base import normalize_hashtags
-from ..engines.voice.silent_voice import VoiceImpact
+from .silent_voice import VoiceImpact
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024

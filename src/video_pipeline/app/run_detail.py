@@ -48,12 +48,12 @@ from ..engines.script.script_rewrite import REWRITE, Rewrite, apply_rewrite
 from ..engines.sound.ambience import short_sounds
 from ..engines.sound.music import resolve_music
 from ..engines.voice.silent_edits import silent_equivalent
-from ..engines.voice.silent_voice import voice_impact
 from ..workflow.editing import ScriptCheck, check_script
 from ..workflow.planning import plan_stage
 from ..workflow.quality import SOURCES_URL, QualityWarning, collect
 from ..workflow.scene_actions import next_scene_to_validate
 from ..workflow.scene_validation import ScenePartState, costs_by_scene, scene_states
+from ..workflow.silent_voice import voice_impact
 from ..workflow.validation import StageState, edit_fingerprint, for_screen, screen_label, stage_states
 from .costs_report import run_total
 from .layers_review import ReviewItem, layers_review

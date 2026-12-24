@@ -34,6 +34,17 @@ from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.sound.ambience import Task
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
+from .estimates import (
+    Estimate,
+    estimate_claude,
+    estimate_clips,
+    estimate_hook,
+    estimate_images,
+    estimate_review,
+    estimate_rewrite,
+    estimate_sfx,
+    estimate_voice,
+)
 from .review import load_timeline
 
 Action = Literal["generate", "resume", "regenerate", "animate", "assemble", "layers", "ambience"]
@@ -76,7 +87,7 @@ class Plan(BaseModel):
     def paid(self) -> bool:
         return self.usd_high > 0
 
-    def add(self, step: str, label: str, estimate: costs.Estimate | None = None, count: int = 0) -> None:
+    def add(self, step: str, label: str, estimate: Estimate | None = None, count: int = 0) -> None:
         low, high = (estimate.usd_low, estimate.usd_high) if estimate else (0.0, 0.0)
         self.items.append(PlanItem(step=step, label=label, count=count, usd_low=round(low, 4), usd_high=round(high, 4)))
         self.usd_low = round(self.usd_low + low, 4)
@@ -110,7 +121,7 @@ def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: 
         except ValueError:
             previous = None
     count = total if previous is None or not previous.scene_hashes else len(changed_scenes(raw, previous))
-    estimate = costs.estimate_claude(settings, "factcheck")
+    estimate = estimate_claude(settings, "factcheck")
     label = "Vérification des faits (Claude + recherche web)"
     if count < total:
         share = count / total
@@ -124,7 +135,7 @@ def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: 
 def _add_review(plan: Plan, settings: Settings) -> None:
     """The reading that follows a written script, when it is switched on."""
     if settings.review.enabled:
-        plan.add("review", "Relecture du script (Claude)", costs.estimate_review(settings))
+        plan.add("review", "Relecture du script (Claude)", estimate_review(settings))
 
 
 def _add_duration_impact(plan: Plan, settings: Settings) -> None:
@@ -134,10 +145,10 @@ def _add_duration_impact(plan: Plan, settings: Settings) -> None:
     min_scenes, max_scenes = settings.project.scene_count
     scenes = round((min_scenes + max_scenes) / 2)
     clip_model = get_model(settings)
-    clips = costs.estimate_clips(settings, scenes * 4, clip_model.price_per_second)
+    clips = estimate_clips(settings, scenes * 4, clip_model.price_per_second)
     plan.notes.append(
         f"Durée {low}-{high} s : environ {scenes} scènes ({min_scenes} à {max_scenes}), soit "
-        f"~{costs.estimate_images(settings, scenes).usd_high:.2f} $ d'images clés."
+        f"~{estimate_images(settings, scenes).usd_high:.2f} $ d'images clés."
     )
     plan.notes.append(
         f"Si vous animez toutes les scènes : environ {scenes * 4} s de clips, ~{clips.usd_high:.2f} $ "
@@ -148,13 +159,13 @@ def _add_duration_impact(plan: Plan, settings: Settings) -> None:
 def _add_style(plan: Plan, settings: Settings) -> None:
     """The style pass that follows the writing of a script (#369)."""
     if settings.project.style_pass:
-        plan.add("script", "Passe de style (Claude)", costs.estimate_rewrite(settings))
+        plan.add("script", "Passe de style (Claude)", estimate_rewrite(settings))
 
 
 def plan_new_video(settings: Settings) -> Plan:
     """Cost of ``generate`` (the « Nouvelle vidéo » button): the script only, since stages are validated one by one."""
     plan = Plan(action="generate")
-    plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    plan.add("script", "Script (Claude)", estimate_claude(settings, "script"))
     _add_style(plan, settings)
     _add_review(plan, settings)
     plan.notes.append(
@@ -171,16 +182,18 @@ def _plan_whole_run(settings: Settings) -> Plan:
     plan = Plan(action="generate")
     scenes = round(sum(settings.project.scene_count) / 2)
     words = round(sum(settings.project.target_duration_seconds) / 2 * settings.project.words_per_second)
-    plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+    plan.add("script", "Script (Claude)", estimate_claude(settings, "script"))
     _add_style(plan, settings)
     _add_review(plan, settings)
     if settings.factcheck.enabled:
         plan.add(
-            "factcheck", "Vérification des faits (Claude + recherche web)", costs.estimate_claude(settings, "factcheck")
+            "factcheck",
+            "Vérification des faits (Claude + recherche web)",
+            estimate_claude(settings, "factcheck"),
         )
-    plan.add("voice", f"Voix : environ {words * 6} caractères", costs.estimate_voice(settings, words * 6))
-    images = costs.estimate_images(settings, scenes + MAX_CAST)
-    images.usd_low = costs.estimate_images(settings, scenes + 1).usd_low
+    plan.add("voice", f"Voix : environ {words * 6} caractères", estimate_voice(settings, words * 6))
+    images = estimate_images(settings, scenes + MAX_CAST)
+    images.usd_low = estimate_images(settings, scenes + 1).usd_low
     plan.add("visuals", f"Images : 1 à {MAX_CAST} personnages et environ {scenes} images de scène", images, scenes)
     plan.notes.append("Estimation : le nombre de scènes et de personnages dépend du script écrit par Claude.")
     plan.notes.append("Les clips animés (payants) ne sont faits qu'après votre validation.")
@@ -214,7 +227,7 @@ def plan_run(
     raw = read_json(run_dir / rs.SCRIPT)
     rewrite = "script" in force or not isinstance(raw, dict)
     if rewrite:
-        plan.add("script", "Nouveau script complet (Claude)", costs.estimate_claude(settings, "script"))
+        plan.add("script", "Nouveau script complet (Claude)", estimate_claude(settings, "script"))
         _add_style(plan, settings)
         rest = _plan_whole_run(settings)
         for item in rest.items[1:]:
@@ -250,7 +263,9 @@ def plan_run(
             or not generator.take_matches(cached.get("key"), heard, scene_beats(raw.get("scenes", [])))
         ):
             plan.add(
-                "voice", f"Voix : toute la prise ({len(take)} caractères)", costs.estimate_voice(settings, len(take))
+                "voice",
+                f"Voix : toute la prise ({len(take)} caractères)",
+                estimate_voice(settings, len(take)),
             )
             plan.notes.append("La voix est lue d'une seule prise : modifier une scène refait toute la voix.")
             voice_changes = True
@@ -281,7 +296,7 @@ def plan_run(
         plan.add(
             "visuals",
             "Images : " + " ; ".join(parts),
-            costs.estimate_images(settings, len(cast) + len(drawn)),
+            estimate_images(settings, len(cast) + len(drawn)),
             len(drawn),
         )
         redrawn = set(drawn)
@@ -337,7 +352,7 @@ def plan_run(
                 plan.add(
                     "clips",
                     f"Clips {models[model_id].label} : scènes {_scenes_text(scenes)} ({seconds} s)",
-                    costs.estimate_clips(settings, seconds, models[model_id].price_per_second),
+                    estimate_clips(settings, seconds, models[model_id].price_per_second),
                     len(scenes),
                 )
             plan.notes.append(
@@ -356,10 +371,10 @@ def plan_ambience(settings: Settings, tasks: list[Task]) -> Plan:
     translation = costs.claude_usd(settings, model, {"input_tokens": 200, "output_tokens": 30})
     for task in tasks:
         usd = (translation if task.translate else 0.0) + (
-            costs.estimate_sfx(settings, task.seconds).usd_high if task.generate else 0.0
+            estimate_sfx(settings, task.seconds).usd_high if task.generate else 0.0
         )
         if usd > 0:
-            estimate = costs.Estimate(usd_low=usd, usd_high=usd, detail="")
+            estimate = Estimate(usd_low=usd, usd_high=usd, detail="")
             plan.add("sfx", f"Bruitage de la scène {task.scene + 1} ({task.seconds:g} s)", estimate, 1)
     return plan
 
@@ -386,12 +401,12 @@ def plan_layers(
     found = LayerGenerator(settings).plan(
         raw, run_dir / rs.VISUALS_DIR, set(scenes) if scenes else None, set(redraw) if redraw else None, override
     )
-    low = costs.estimate_images(settings, len(found.new))
-    high = costs.estimate_images(settings, len(found.new) + found.extra)
+    low = estimate_images(settings, len(found.new))
+    high = estimate_images(settings, len(found.new) + found.extra)
     plan.add(
         "layers",
         found.label(),
-        costs.Estimate(usd_low=low.usd_low, usd_high=high.usd_high, detail=low.detail),
+        Estimate(usd_low=low.usd_low, usd_high=high.usd_high, detail=low.detail),
         len(found.new),
     )
     plan.notes.extend(f"Scène {i + 1} : {why}" for i, why in sorted(found.unplayable.items()))
@@ -409,10 +424,10 @@ def plan_redraw(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> Plan:
     cast = [cid for cid in cast if any((visuals / CAST_DIR).glob(f"{cid}.*"))]
     drawn = [i for i in drawn if scene_image(visuals, i) is not None]
     if cast:
-        plan.add("visuals", f"Personnages : {', '.join(cast)}", costs.estimate_images(settings, len(cast)), len(cast))
+        plan.add("visuals", f"Personnages : {', '.join(cast)}", estimate_images(settings, len(cast)), len(cast))
     if drawn:
         label = f"Images des scènes {_scenes_text([i + 1 for i in drawn])}"
-        plan.add("visuals", label, costs.estimate_images(settings, len(drawn)), len(drawn))
+        plan.add("visuals", label, estimate_images(settings, len(drawn)), len(drawn))
     return plan
 
 
@@ -437,7 +452,7 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
             plan.add(
                 "hook",
                 "Recherche d'accroche (Claude)",
-                costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED),
+                estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED),
             )
         return plan
     if stage in ("factcheck", "voice"):
@@ -459,19 +474,17 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
             if note:
                 plan.notes.append(note)
         if stage == "cast" and cast:
-            plan.add(
-                "visuals", f"Personnages : {', '.join(cast)}", costs.estimate_images(settings, len(cast)), len(cast)
-            )
+            plan.add("visuals", f"Personnages : {', '.join(cast)}", estimate_images(settings, len(cast)), len(cast))
         if stage == "keyframes" and drawn:
             plan.add(
                 "visuals",
                 f"Images des scènes {_scenes_text(drawn)}",
-                costs.estimate_images(settings, len(drawn)),
+                estimate_images(settings, len(drawn)),
                 len(drawn),
             )
         return plan
     if stage == "script":
-        plan.add("script", "Script (Claude)", costs.estimate_claude(settings, "script"))
+        plan.add("script", "Script (Claude)", estimate_claude(settings, "script"))
         _add_style(plan, settings)
         _add_review(plan, settings)
     return plan

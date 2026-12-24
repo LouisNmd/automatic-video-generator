@@ -12,7 +12,7 @@ from typing import Any
 from loguru import logger
 
 from ..connectors import elevenlabs
-from ..core import costs, events
+from ..core import events
 from ..core import run_state as rs
 from ..core.config import SECRET_FIELDS, Settings, load_settings, parse_duration
 from ..core.logs import setup_logging
@@ -26,6 +26,7 @@ from ..engines.sound import ambience, music_generator
 from ..engines.themes.theme_suggester import ThemeSuggester
 from ..engines.voice import voices
 from ..workflow.check import run
+from ..workflow.estimates import estimate_hook, estimate_music, estimate_rewrite, estimate_shot_review, estimate_titles
 from ..workflow.pipeline import REGENERABLE, Pipeline
 from ..workflow.planning import plan_ambience, plan_layers
 from ..workflow.validation import LABELS, UNTIL_STAGES, VALIDATABLE
@@ -386,7 +387,7 @@ def run_command(
         if not args.rewrite:
             return pipeline.review(args.run_dir)
         if not args.yes:
-            estimate = costs.estimate_rewrite(settings)
+            estimate = estimate_rewrite(settings)
             raise ValueError(
                 f"La réécriture est payante ({estimate.usd_low:.2f} à {estimate.usd_high:.2f} $) : ajoutez --yes."
             )
@@ -396,7 +397,7 @@ def run_command(
     if args.command == "proofread":
         return pipeline.proofread(args.run_dir)
     if args.command == "hook":
-        estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
+        estimate = estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
         logger.info(f"Accroche : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
         if args.plan:
             return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
@@ -404,14 +405,14 @@ def run_command(
     if args.command == "thumbnail":
         return pipeline.thumbnail(args.run_dir, args.scene, args.style, args.title)
     if args.command == "titles":
-        estimate = costs.estimate_titles(settings)
+        estimate = estimate_titles(settings)
         logger.info(f"Titres : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
         if args.plan:
             return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
         return pipeline.titles(args.run_dir)
     if args.command == "shots":
         script = json.loads((args.run_dir / "script.json").read_text(encoding="utf-8"))
-        estimate = costs.estimate_shot_review(settings, len(script.get("scenes", [])))
+        estimate = estimate_shot_review(settings, len(script.get("scenes", [])))
         logger.info(f"Images : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
         if args.plan:
             return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
@@ -576,7 +577,7 @@ def _music(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
 
     seconds = args.seconds or settings.music.default_seconds
     music_generator.check_request(seconds, args.generate, args.model)
-    estimate = costs.estimate_music(settings, seconds, args.model)
+    estimate = estimate_music(settings, seconds, args.model)
     print(f"Génération d'une musique instrumentale : environ {estimate.usd_high:.2f} $ ({estimate.detail}).")
     if not args.yes:
         if not sys.stdin.isatty():

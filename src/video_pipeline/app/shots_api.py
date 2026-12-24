@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ..core import costs, run_files
+from ..core import run_files
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_files import load_script
@@ -19,6 +19,7 @@ from ..engines.images.image_texts import keep_french
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
 from ..engines.images.shot_review import SceneReview, ShotReview, exclusions, plan_fingerprint
 from ..workflow import editing
+from ..workflow.estimates import estimate_images, estimate_shot_review
 from ..workflow.planning import Plan, plan_redraw
 from .jobs import JobView
 
@@ -76,7 +77,7 @@ def _redraw(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> tuple[int
         made = [i for i in layers.plan(raw, visuals).new if (visuals / LAYERS_DIR / files.get(i, "-")).is_file()]
     except ValueError:
         made = []
-    usd = plan.usd_high + costs.estimate_images(settings, len(made)).usd_high
+    usd = plan.usd_high + estimate_images(settings, len(made)).usd_high
     return count + len(made), round(usd, 3)
 
 
@@ -99,7 +100,7 @@ def register(
     def view(run_dir: Path) -> ShotsView:
         cfg = rs.settings_of_run(run_dir, settings())
         raw, script = read(run_dir)
-        estimate = costs.estimate_shot_review(cfg, len(script.scenes))
+        estimate = estimate_shot_review(cfg, len(script.scenes))
         cards: list[ShotCard] = []
         review = ShotReview.load(run_dir)
         for record in review.scenes:
@@ -139,7 +140,7 @@ def register(
         cfg = rs.settings_of_run(run_dir, settings())
         _, script = read(run_dir)
         plan = Plan(action="shots")
-        plan.add("shots", "Relire les images (Claude)", costs.estimate_shot_review(cfg, len(script.scenes)), count=1)
+        plan.add("shots", "Relire les images (Claude)", estimate_shot_review(cfg, len(script.scenes)), count=1)
         if not body.confirmed:
             return needs_confirmation(plan)
         return start(["shots", str(run_dir)], "Relire les images", run, run_dir)

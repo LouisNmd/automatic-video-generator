@@ -214,3 +214,79 @@ def test_ffmpeg_is_started_in_one_place() -> None:
         if looks_up and starts:
             found.append(f"{module} : {', '.join(sorted(starts))}")
     assert found == []
+
+
+#: The engines that only write text: they draw, animate, sound and edit nothing (#448).
+TEXT_ENGINES = ("themes", "script", "factcheck", "hook", "titles")
+PICTURE_AND_SOUND = ("images", "motion2d", "sound", "montage")
+
+
+def _graph() -> dict[str, set[str]]:
+    modules = _modules()
+    return {module: _imports(module, path, modules) for module, path in modules.items() if module}
+
+
+def test_no_import_cycle() -> None:
+    graph = _graph()
+    done: set[str] = set()
+    cycles: list[str] = []
+
+    def visit(module: str, path: tuple[str, ...]) -> None:
+        if module in path:
+            cycles.append(" -> ".join([*path[path.index(module) :], module]))
+            return
+        if module in done:
+            return
+        for imported in sorted(graph.get(module, ())):
+            visit(imported, (*path, module))
+        done.add(module)
+
+    for module in sorted(graph):
+        visit(module, ())
+    assert cycles == []
+
+
+def test_the_engines_stay_apart() -> None:
+    forbidden = {name: PICTURE_AND_SOUND for name in TEXT_ENGINES} | {"motion2d": ("montage", "publishing")}
+    found = [
+        f"{module} -> {imported}"
+        for module, imports in _graph().items()
+        for engine, others in forbidden.items()
+        if module.startswith(f"engines.{engine}.")
+        for imported in imports
+        if imported.startswith(tuple(f"engines.{other}" for other in others))
+    ]
+    assert sorted(found) == []
+
+
+def test_no_private_name_crosses_a_module() -> None:
+    found = [
+        f"{module} : {alias.name}"
+        for module, path in _modules().items()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and (node.level or (node.module or "").startswith(PACKAGE))
+        for alias in node.names
+        if alias.name.startswith("_") and not alias.name.startswith("__")
+    ]
+    assert sorted(found) == [], "un nom en _ reste dans son module"
+
+
+def test_a_late_import_says_why() -> None:
+    """An import inside a function is only for not loading something heavy, and a comment says which."""
+    found = []
+    for module, path in _modules().items():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        late = {
+            node.lineno
+            for function in ast.walk(ast.parse("\n".join(lines)))
+            if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+            for node in ast.walk(function)
+            if isinstance(node, ast.Import | ast.ImportFrom)
+        }
+        for number in sorted(late):
+            above = number - 1
+            while above in late:
+                above -= 1
+            if "#" not in lines[number - 1] and not lines[above - 1].strip().startswith("#"):
+                found.append(f"{module}:{number}")
+    assert found == []

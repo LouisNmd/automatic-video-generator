@@ -186,7 +186,7 @@ def test_elevenlabs_warning_compares_characters() -> None:
 
 
 def _estimate(usd: float) -> Any:
-    from video_pipeline.core.costs import Estimate
+    from video_pipeline.workflow.estimates import Estimate
 
     return Estimate(usd_low=usd, usd_high=usd, detail="")
 

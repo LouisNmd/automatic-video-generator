@@ -16,6 +16,7 @@ from ..core.config import Settings
 from ..core.run_lock import RunLockedError, is_locked
 from ..engines.sound import ambience
 from ..engines.sound.sfx_generator import FREE_WARNING
+from ..workflow.estimates import estimate_sfx
 from ..workflow.planning import Plan, plan_ambience
 from .jobs import JobView
 from .run_detail import Media, media
@@ -101,7 +102,7 @@ def register(
                     state=state,
                     enabled=entry.actif,
                     audio=media(run_dir, path) if path is not None else None,
-                    estimate_usd=costs.estimate_sfx(settings, seconds).usd_high,
+                    estimate_usd=estimate_sfx(settings, seconds).usd_high,
                     spent_usd=round(spent.get(str(i), 0.0), 4),
                     warnings=warnings,
                 )
