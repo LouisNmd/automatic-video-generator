@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import keyring
 import pytest
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
@@ -83,6 +86,21 @@ def client(support: Path, keychain: MemoryKeyring, tmp_path: Path) -> Iterator[t
         http.headers[TOKEN_HEADER] = ctx.token
         http.revealed = revealed  # type: ignore[attr-defined]
         yield http, ctx, tmp_path
+
+
+def test_every_route_but_health_needs_the_token(client: tuple[TestClient, AppContext, Path]) -> None:
+    """The routes are spread over many files (#449): none of them may end up outside the guard."""
+    app = client[0].app
+    assert isinstance(app, FastAPI)
+    anonymous = TestClient(app, base_url="http://127.0.0.1")
+    calls = [
+        (method, re.sub(r"\{[^}]*\}", "x", route.path))
+        for route in app.routes
+        if isinstance(route, APIRoute) and route.path != "/api/health"
+        for method in route.methods
+    ]
+    assert len(calls) > 80
+    assert [(method, path) for method, path in calls if anonymous.request(method, path).status_code != 401] == []
 
 
 def test_requests_without_token_are_refused(client: tuple[TestClient, AppContext, Path]) -> None:

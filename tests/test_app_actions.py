@@ -204,7 +204,7 @@ def test_dropping_an_image_replaces_the_other_extension(app: tuple[TestClient, A
 
 def _earlier_stages_validated(monkeypatch: pytest.MonkeyPatch, until: str = "cast") -> None:
     """The run of these tests has no fact-check: the earlier stages are said validated."""
-    from video_pipeline.app import server
+    from video_pipeline.app.routes import images
     from video_pipeline.workflow.validation import StageState, stage_states
 
     def states(run_dir: Path, settings: Settings) -> list[StageState]:
@@ -215,7 +215,7 @@ def _earlier_stages_validated(monkeypatch: pytest.MonkeyPatch, until: str = "cas
             for v in views
         ]
 
-    monkeypatch.setattr(server, "stage_states", states)
+    monkeypatch.setattr(images, "stage_states", states)
 
 
 def test_redrawing_a_character_is_confirmed_then_starts_a_task_that_draws_it(
