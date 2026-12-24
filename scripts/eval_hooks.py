@@ -2,7 +2,7 @@
 
 Run it by hand, with a real ``ANTHROPIC_API_KEY``. Without ``--yes`` it only says what it would cost::
 
-    python scripts/eval_hooks.py judges --yes        # the judges against the 90 judged sentences -> eval_hooks.md
+    python scripts/eval_hooks.py judges --yes        # the judges against the 102 judged sentences -> eval_hooks.md
     python scripts/eval_hooks.py generate --yes      # real hooks for 6 new stories -> eval_hooks_new.md
 
 ``judges``: each sentence goes through the free filters, then the « viewer » reading and the « author » check. The
@@ -193,6 +193,42 @@ STORIES: dict[str, tuple[str, ...]] = {
         "Son maître le nourrit avec une pipette.",
         "Le poulet vit dix-huit mois sans tête.",
     ),
+    "emeus": (
+        "En 1932, en Australie, des milliers d'émeus, de grands oiseaux, ravagent les champs de blé des fermiers.",
+        "Le gouvernement envoie des soldats armés de mitrailleuses.",
+        "Les émeus se dispersent, courent très vite et encaissent les balles.",
+        "Après des semaines, l'armée abandonne : les oiseaux ont gagné.",
+    ),
+    "formose": (
+        "En 897, à Rome, le pape Étienne VI fait juger son prédécesseur, le pape Formose, mort depuis des mois.",
+        "Le corps est déterré, habillé et assis sur un trône face à ses juges.",
+        "Il est déclaré coupable, et son corps est jeté dans le Tibre.",
+        "Quelques mois plus tard, le peuple renverse Étienne VI, qui meurt étranglé en prison.",
+    ),
+    "forssmann": (
+        "En 1929, un jeune médecin allemand, Werner Forssmann, veut atteindre le cœur par une veine.",
+        "Son chef le lui interdit, car tout le monde pense que cela tue.",
+        "Il pousse lui-même un tube dans son bras jusqu'à son cœur, puis va se faire radiographier.",
+        "Des années plus tard, il reçoit le prix Nobel.",
+    ),
+    "tudor": (
+        "En 1833, l'Américain Frederic Tudor charge un bateau de glace découpée dans un lac et l'envoie en Inde.",
+        "Le voyage dure quatre mois et passe deux fois l'équateur.",
+        "Protégée par de la sciure, une grande partie de la glace arrive entière à Calcutta.",
+        "Tudor devient très riche.",
+    ),
+    "taylor": (
+        "En 1901, Annie Taylor, une institutrice ruinée de soixante-trois ans, s'enferme dans un tonneau.",
+        "On le jette dans la rivière, juste au-dessus des chutes du Niagara.",
+        "Elle est la première personne à les descendre ainsi et à survivre.",
+        "Elle espérait la fortune, et meurt pauvre.",
+    ),
+    "norton": (
+        "En 1859, à San Francisco, un commerçant ruiné, Joshua Norton, se proclame empereur des États-Unis.",
+        "Les habitants jouent le jeu : des restaurants le servent et des commerces acceptent ses billets.",
+        "Il signe des décrets que les journaux publient.",
+        "À sa mort, des milliers de personnes suivent son enterrement.",
+    ),
 }
 
 #: What the first image of each story would show: the viewer judge needs someone to look at. Never the outcome.
@@ -225,6 +261,12 @@ IMAGES: dict[str, str] = {
     "rogozov": "Un médecin allongé, en blouse, dans une base polaire.",
     "cochon": "Un cochon entre des soldats de deux camps.",
     "poulet": "Un fermier et son poulet dans une cour.",
+    "emeus": "Des soldats face à de grands oiseaux dans un champ de blé.",
+    "formose": "Un pape sur son trône, des juges devant lui.",
+    "forssmann": "Un jeune médecin, un tube à la main.",
+    "tudor": "Un voilier chargé de blocs de glace.",
+    "taylor": "Une femme âgée à côté d'un grand tonneau, près d'une chute d'eau.",
+    "norton": "Un homme en uniforme usé salue dans une rue de San Francisco.",
 }
 
 #: (number, story, sentence, Louis's opinion). His opinions, not the model's (24 December 2026).
@@ -324,45 +366,57 @@ JUDGED: tuple[tuple[int, str, str, str], ...] = (
     (88, "poulet", "Ce poulet a vécu dix-huit mois sans tête.", "oui"),
     (89, "poulet", "Ce poulet se relève et marche alors qu'il n'a plus de tête.", "non"),
     (90, "poulet", "Comment fait-on pour nourrir un poulet qui n'a plus de tête ?", "non"),
+    (91, "emeus", "Des oiseaux ont battu des soldats armés de mitrailleuses.", "oui"),
+    (92, "emeus", "Une armée et ses mitrailleuses ont abandonné face à des oiseaux.", "oui"),
+    (93, "emeus", "Pendant des semaines, des soldats ont mitraillé des oiseaux sans les arrêter.", "oui"),
+    (94, "formose", "Un pape mort est habillé, assis sur un trône, puis jugé.", "à corriger"),
+    (95, "formose", "À Rome, un pape fait juger son prédécesseur, mort depuis des mois.", "oui"),
+    (96, "forssmann", "Son chef l'interdit, mais ce médecin se pousse un tube jusqu'au cœur.", "non"),
+    (97, "forssmann", "Ce médecin tente sur lui-même ce que tout le monde croit mortel.", "à corriger"),
+    (98, "tudor", "Un bateau de glace passe deux fois l'équateur, direction l'Inde.", "oui"),
+    (99, "taylor", "À soixante-trois ans, elle survit aux chutes du Niagara dans un tonneau.", "à corriger"),
+    (100, "norton", "Un commerçant ruiné se proclame empereur, et des milliers suivent son enterrement.", "à corriger"),
+    (101, "norton", "Des milliers de personnes suivent l'enterrement d'un homme qui s'était proclamé empereur.", "non"),
+    (102, "norton", "Un commerçant ruiné de San Francisco se proclame empereur des États-Unis.", "oui"),
 )
 
 #: Stories Louis has not judged, for a real generation.
 NEW_STORIES: dict[str, tuple[str, ...]] = {
-    "Les émeus": (
-        "En 1932, en Australie, des milliers d'émeus, de grands oiseaux, ravagent les champs de blé des fermiers.",
-        "Le gouvernement envoie des soldats armés de mitrailleuses.",
-        "Les émeus se dispersent, courent très vite et encaissent les balles.",
-        "Après des semaines, l'armée abandonne : les oiseaux ont gagné.",
+    "Le tailleur de la tour Eiffel": (
+        "En 1912, à Paris, le tailleur Franz Reichelt a cousu un costume censé servir de parachute.",
+        "Il obtient l'autorisation de l'essayer avec un mannequin depuis la tour Eiffel.",
+        "Une fois là-haut, il saute lui-même, devant les caméras.",
+        "Le costume ne s'ouvre pas, et il meurt.",
     ),
-    "Le procès du cadavre": (
-        "En 897, à Rome, le pape Étienne VI fait juger son prédécesseur, le pape Formose, mort depuis des mois.",
-        "Le corps est déterré, habillé et assis sur un trône face à ses juges.",
-        "Il est déclaré coupable, et son corps est jeté dans le Tibre.",
-        "Quelques mois plus tard, le peuple renverse Étienne VI, qui meurt étranglé en prison.",
+    "Le marin seul sur son île": (
+        "En 1704, le marin écossais Alexander Selkirk se dispute avec son capitaine et demande à débarquer.",
+        "Il est laissé sur une île déserte, au large du Chili.",
+        "Il y vit seul plus de quatre ans, en chassant des chèvres.",
+        "Quand on le retrouve, il a presque perdu l'usage de la parole.",
     ),
-    "Le cœur de Forssmann": (
-        "En 1929, un jeune médecin allemand, Werner Forssmann, veut atteindre le cœur par une veine.",
-        "Son chef le lui interdit, car tout le monde pense que cela tue.",
-        "Il pousse lui-même un tube dans son bras jusqu'à son cœur, puis va se faire radiographier.",
-        "Des années plus tard, il reçoit le prix Nobel.",
+    "La première femme autour du monde": (
+        "En 1766, Jeanne Baret veut embarquer pour un tour du monde, mais la marine interdit les femmes à bord.",
+        "Elle bande sa poitrine et se fait passer pour le valet d'un savant.",
+        "Elle est démasquée au cours du voyage.",
+        "Elle devient la première femme connue à avoir fait le tour du monde.",
     ),
-    "Le marchand de glace": (
-        "En 1833, l'Américain Frederic Tudor charge un bateau de glace découpée dans un lac et l'envoie en Inde.",
-        "Le voyage dure quatre mois et passe deux fois l'équateur.",
-        "Protégée par de la sciure, une grande partie de la glace arrive entière à Calcutta.",
-        "Tudor devient très riche.",
+    "Le palais du facteur": (
+        "En 1879, dans la Drôme, le facteur Ferdinand Cheval trébuche sur une pierre à la forme étrange.",
+        "Il commence à en ramasser d'autres pendant ses tournées, souvent avec une brouette.",
+        "Pendant trente-trois ans, il bâtit seul un palais, souvent la nuit.",
+        "Ses voisins le prennent pour un fou.",
     ),
-    "Le tonneau du Niagara": (
-        "En 1901, Annie Taylor, une institutrice ruinée de soixante-trois ans, s'enferme dans un tonneau.",
-        "On le jette dans la rivière, juste au-dessus des chutes du Niagara.",
-        "Elle est la première personne à les descendre ainsi et à survivre.",
-        "Elle espérait la fortune, et meurt pauvre.",
+    "L'homme expédié par la poste": (
+        "En 1849, Henry Brown est esclave en Virginie.",
+        "Il se fait enfermer dans une caisse en bois et expédier vers Philadelphie.",
+        "Le voyage dure plus d'une journée, parfois la tête en bas.",
+        "Quand on ouvre la caisse, il est vivant et libre.",
     ),
-    "L'empereur Norton": (
-        "En 1859, à San Francisco, un commerçant ruiné, Joshua Norton, se proclame empereur des États-Unis.",
-        "Les habitants jouent le jeu : des restaurants le servent et des commerces acceptent ses billets.",
-        "Il signe des décrets que les journaux publient.",
-        "À sa mort, des milliers de personnes suivent son enterrement.",
+    "Le prisonnier de la montagne Pelée": (
+        "En 1902, en Martinique, la montagne Pelée entre en éruption et détruit la ville de Saint-Pierre.",
+        "Près de trente mille personnes meurent en quelques minutes.",
+        "Un prisonnier, Cyparis, enfermé dans un cachot aux murs épais, survit.",
+        "Il finit sa vie en se montrant dans un cirque.",
     ),
 }
 
@@ -434,6 +488,8 @@ def reasons_for(settings: Settings, text: str, answers: Answers) -> list[str]:
 def judge_report(settings: Settings, answers: dict[str, Answers]) -> str:
     rows, agreed, clear, kept_yes, yes = [], 0, 0, 0, 0
     for n, _story, text, opinion in JUDGED:
+        if str(n) not in answers:  # answers saved before the sentence was judged
+            continue
         reasons = reasons_for(settings, text, answers[str(n)])
         kept = not reasons
         if opinion in ("oui", "non"):

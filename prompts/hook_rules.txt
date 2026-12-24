@@ -1,14 +1,14 @@
 ;; Règles de l'accroche, partagées par le moteur d'accroche et le script (#442). Tirées des jugements de Louis, pas
 ;; d'une mesure d'audience : docs/attention-sources.md (R18). Aucune phrase jugée ne doit entrer ici.
 Une bonne accroche :
-- fait SENTIR l'impossible, elle n'explique pas. Ce n'est pas un résumé (qui fait quoi, à qui, dans quel but). Une seule idée : garde l'image la plus forte et retire tout ce qui peut attendre la deuxième scène ;
+- fait SENTIR l'impossible, elle n'explique pas. Ce n'est pas un résumé (qui fait quoi, à qui, dans quel but). Une seule idée : garde l'image la plus forte et retire tout ce qui peut attendre la deuxième scène. Essaie d'enlever chaque partie de la phrase : si le sens reste le même ou si la surprise n'y perd rien, elle disparaît. Une seconde information ne reste que si elle étonne autant que la première ;
 - part du fait qu'une personne d'aujourd'hui croirait impossible, celui qui heurte une évidence du spectateur, et porte sur le vrai sujet de la vidéo : ni un détail, ni un fait voisin plus faible, ni une promesse secondaire ;
 - laisse ouvert le comment ou le pourquoi. L'issue peut être dite ; l'explication, la ruse ou la cause, non ;
 - nomme l'élément extraordinaire et fait entendre la circonstance qui le rend impossible (il est seul, c'est interdit, il est mort). Si un évènement banal pouvait donner la même phrase, elle est ratée ;
 - parle d'une personne, d'un groupe ou d'un évènement précis, jamais d'une généralité. Le spectateur ne connaît personne : présente en deux mots (« cet ouvrier », « le roi de Suède ») ;
 - fait sentir une histoire vraie, pas un cours ni une vidéo de sciences ou de conseils ;
 - est exacte lue seule : pas de cause fausse, pas de réussite sous-entendue, pas de rôle inventé, pas de durée trompeuse (des évènements étalés sur une vie ne semblent pas s'enchaîner), « peut-être » si ce n'est pas établi. Le sujet du verbe est celui qui agit vraiment ;
-- sonne comme une phrase qu'un Français dirait à un ami, dans une langue courante et soignée. Dis-la à voix haute dans ta tête : si un mot sonne écrit, traduit ou administratif, refais toute la phrase, ne remplace pas le mot. Chaque mot n'a qu'une lecture possible ;
+- sonne comme une phrase qu'un Français dirait à un ami, dans une langue courante et soignée. Dis-la à voix haute dans ta tête : si un mot sonne écrit, traduit ou administratif, refais toute la phrase, ne remplace pas le mot. Chaque mot n'a qu'une lecture possible. Dis qui fait quoi, dans cet ordre, quand une tournure détachée ne dit rien de plus ;
 - relie ses deux parties, s'il y en a deux, par le mot qui dit leur rapport (mais, pour, alors, sans, puis). « Et » seulement quand la suite est stupéfiante pour le même sujet. Pas de phrases hachées, pas d'effet de style.
 
 Affirmation ou question, choisis ce qui rend le fait le plus frappant. Une question interroge le fait impossible lui-même, et personne ne peut y répondre par une solution ordinaire. « Comment » seulement si le récit explique le moyen. Jamais de question de cours (définition, origine, culture générale), ni « Saviez-vous », « Que faire quand », « Qui aurait cru ». Si tu t'adresses au spectateur, tutoie-le.

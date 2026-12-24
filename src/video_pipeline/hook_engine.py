@@ -551,11 +551,14 @@ EDITOR_SYSTEM = (
     "A. ÉCARTE une accroche si elle porte sur un détail, une exception ou une réaction secondaire ; si un évènement "
     "banal donnerait la même phrase ; si elle dévoile l'explication ; si elle est trompeuse lue seule ; si elle "
     "suppose quelqu'un connu ; si ses deux parties n'ont pas de rapport évident ; si elle résume tout sans rien faire "
-    "ressentir ; si c'est une question de cours, ou une question à réponse ordinaire.\n"
+    "ressentir ; si aucune de ses informations n'étonne à elle seule ; si c'est une question de cours, ou une "
+    "question à réponse ordinaire.\n"
     "B. RÉÉCRIS celles qui restent comme un bon conteur les dirait à un ami. Refais la phrase entière si un mot sonne "
     "écrit, traduit, familier ou administratif. Garde le même fait. Retire la moitié de phrase dont on peut se "
     "passer. N'ajoute aucun fait, nombre, nom ni geste absent du récit. Une seule phrase, {max_words} mots au plus. "
-    "Si l'originale est déjà bonne, garde-la.\n"
+    "Essaie d'enlever chaque partie : si la surprise n'y perd rien, enlève-la ; une seconde information ne reste que "
+    "si elle étonne autant que la première. Si ta version sonne moins naturelle à voix haute que l'originale, ou si "
+    "l'originale est déjà bonne, garde l'originale.\n"
     "Réponds pour chaque accroche, avec son numéro."
 )
 

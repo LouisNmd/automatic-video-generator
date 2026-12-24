@@ -517,7 +517,7 @@ def _evaluation() -> Any:
 
 def test_no_accepted_sentence_is_refused_by_a_free_filter(settings: Settings) -> None:
     judged = _evaluation().JUDGED
-    assert len(judged) == 90
+    assert len(judged) == 102
     refused = [n for n, _, text, opinion in judged if opinion == "oui" and text_problems(text, settings)]
     assert refused == [6], "two sentences, too long: the only exception"
 
@@ -545,7 +545,7 @@ def test_the_evaluation_saves_the_answers_and_replays_them_for_free(tmp_path: Pa
     answers = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
     calls = len(fake.calls)
     assert evaluation.judge_report(settings, answers) == out.read_text(encoding="utf-8")
-    assert len(fake.calls) == calls and len(answers) == 90
+    assert len(fake.calls) == calls and len(answers) == 102
 
 
 def test_every_story_of_the_evaluation_makes_a_readable_script() -> None:
