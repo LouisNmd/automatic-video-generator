@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- Interface rangée par fonctionnalité, adresses de l'API regroupées par domaine et grands écrans découpés : aucun changement visible (#450).
 - Code rangé par moteur (`engines/`) et par étape (`workflow/`), sans import en boucle ; l'application démarre sans charger NumPy ni OpenCV. Rien ne change à l'usage (#448).
 - Interne : les appels aux services externes et à FFmpeg sont regroupés dans `connectors/` (#447). Rien ne change à l'usage.
 - Sous le capot, rien ne change à l'usage : des tests figent les clés de cache d'une vidéo témoin, les fichiers écrits, l'API et les images rendues avant la réorganisation du code (#445).

@@ -3,7 +3,7 @@ import type { components } from "../api/schema";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Panel } from "../ui/Panel";
-import { megabytes } from "../features/update/UpdateDialog";
+import { megabytes } from "../format";
 import { cancelModels, downloadModels, modelsState } from "../api/app";
 
 export type ModelsView = components["schemas"]["ModelsView"];

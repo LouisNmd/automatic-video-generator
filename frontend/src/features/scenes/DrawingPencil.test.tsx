@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import css from "../../styles.css?raw";
 import { afterEach, describe, expect, it } from "vitest";
-import { Thumb } from "./Engine2DPanel";
+import { Thumb } from "./Thumb";
 
 const layer = { id: "scene:1", name: "Scène 2" };
 const show = (url: string | null) => render(<Thumb layer={layer} url={url} making waiting={false} width="4rem" />);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "../api/schema";
-import { copyText } from "../features/publish/PublishKit";
+import { copyText } from "./copy";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { Button } from "../ui/Button";

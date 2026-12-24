@@ -13,8 +13,7 @@ import { useAskUnsaved, useConfirm, useConfirmText, withConfirmation } from "./C
 import type { Draft } from "./drafts";
 import { useLeaveGuard } from "./drafts";
 import type { JobInfo } from "./JobPanel";
-import type { PlanProposal } from "../features/script/SceneStructure";
-import { anySceneMade, boardStages, hasBoard, sceneDrafts } from "../features/scenes/SceneBoard";
+import { anySceneMade, boardStages, hasBoard, sceneDrafts, type PlanProposal } from "./board";
 import type { RunActionBody } from "./runActions";
 import { runJobs } from "../api/jobs";
 import { getRun, listClipModels, runBase, runEventsUrl, runStage as startStage, stagePlan, startRunJob, validateStage } from "../api/runs";

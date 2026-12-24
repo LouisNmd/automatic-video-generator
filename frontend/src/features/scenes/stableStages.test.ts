@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { SceneView, StageState } from "../../api/client";
-import { anySceneMade, boardStages } from "./SceneBoard";
+import { anySceneMade, boardStages } from "../../shared/board";
 
 // The stages never appear nor disappear during the life of a video (#372).
 const NAMES = ["script", "factcheck", "hook", "voice", "cast", "keyframes", "clips", "assemble", "publish"];

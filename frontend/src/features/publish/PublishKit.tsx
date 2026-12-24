@@ -5,62 +5,17 @@ import { Notice } from "../../ui/Notice";
 import { useCallback, useEffect, useState } from "react";
 import { mediaUrl, type PlatformKit, type PublishKit as Kit } from "../../api/client";
 import { Button } from "../../ui/Button";
+import { CopyButton } from "../../shared/copy";
 import { Checkbox, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { Badge } from "../../ui/Badge";
-import { copyToClipboard, markPublished, openUrl as openUrlInBrowser, publishKit, revealFile, unmarkPublished } from "../../api/publish";
+import { markPublished, openUrl as openUrlInBrowser, publishKit, revealFile, unmarkPublished } from "../../api/publish";
 
 interface Done {
   ok: boolean;
   done: boolean;
   detail: string;
 }
-
-/** Copy through the app (``pbcopy``), then the browser's clipboard, then the old ``execCommand`` way. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    const answer = await copyToClipboard<Done>(text);
-    if (answer.done) return true;
-  } catch {
-    /* fall back to the browser */
-  }
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* fall back to execCommand */
-  }
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.style.position = "fixed";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  try {
-    return typeof document.execCommand === "function" && document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    area.remove();
-  }
-}
-
-export function CopyButton({ text, label = "Copier" }: { text: string; label?: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  return (
-    <Button
-      onClick={async () => {
-        setState((await copyText(text)) ? "copied" : "failed");
-        window.setTimeout(() => setState("idle"), 2500);
-      }}
-    >
-      {state === "copied" ? "Copié ✓" : state === "failed" ? "Copie impossible : sélectionnez le texte" : label}
-    </Button>
-  );
-}
-
 
 /** The ticks of the reminders live in this browser only, for this video: nothing is written in the run. */
 function useReminders(run: string, platform: string) {

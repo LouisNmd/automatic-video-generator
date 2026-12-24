@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type CastView, type ScenePrompt, type SceneView } from "../../api/client";
-import { CopyButton } from "../publish/PublishKit";
+import { CopyButton } from "../../shared/copy";
 import { Field } from "../../ui/Field";
 import { TextArea } from "../../ui/TextArea";
 import { typed, useDraft, useUnsaved } from "../../shared/drafts";

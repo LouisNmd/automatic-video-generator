@@ -1,3 +1,4 @@
+import type { PlanProposal } from "../../shared/board";
 import { useState } from "react";
 import { type RunDetail, type SceneView, type Schemas } from "../../api/client";
 import { sceneNumber } from "../../format";
@@ -8,14 +9,6 @@ import { Button } from "../../ui/Button";
 import { Select } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { addScene, moveScene, removeScene, saveScenePlan } from "../../api/script";
-
-/** What Claude proposed for one scene: kept here until the person saves it. */
-export interface PlanProposal {
-  scene: number;
-  shot: Schemas["Shot"];
-  staging?: Schemas["Staging"] | null;
-  seq: number;
-}
 
 const BEAT_LABELS: Record<string, string> = {
   hook: "accroche",

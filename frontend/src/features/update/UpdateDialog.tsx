@@ -1,3 +1,4 @@
+import { megabytes } from "../../format";
 import { useEffect, useState } from "react";
 import { type UpdateProgress, type UpdateView } from "../../api/client";
 import { confirmLeaveAll } from "../../shared/drafts";
@@ -7,7 +8,6 @@ import { cancelUpdate, downloadUpdate, installUpdate, updateProgress } from "../
 
 export const RELEASES = "https://github.com/LouisNmd/automatic-video-generator/releases/latest";
 
-export const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} Mo`;
 
 /** The manual download, always offered: the way out of every failure. */
 export function ManualLink({ url }: { url?: string | null }) {

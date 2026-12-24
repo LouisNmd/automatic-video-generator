@@ -8,7 +8,9 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmProvider } from "../../shared/Confirm";
-import { Engine2DPanel, MarkBoard, sceneList } from "./Engine2DPanel";
+import { Engine2DPanel } from "./Engine2DPanel";
+import { sceneList } from "./engine2dModel";
+import { MarkBoard } from "./MarkBoard";
 
 const layer = (id: string, extra: Record<string, unknown> = {}) => ({
   id,

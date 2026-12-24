@@ -1,6 +1,6 @@
 import { Spinner } from "../ui/Spinner";
 import { DraftsContext } from "../shared/drafts";
-import type { PlanProposal } from "../features/script/SceneStructure";
+import type { PlanProposal } from "../shared/board";
 import { JobPanel } from "../shared/JobPanel";
 import { ActionBar } from "../features/runs/ActionBar";
 import { AssembleStage } from "../features/montage/AssembleStage";

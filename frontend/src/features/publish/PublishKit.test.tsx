@@ -1,7 +1,8 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PublishKit as Kit } from "../../api/client";
-import { PublishKit, copyText } from "./PublishKit";
+import { PublishKit } from "./PublishKit";
+import { copyText } from "../../shared/copy";
 
 function platform(name: string, label: string, extra: object = {}) {
   return {

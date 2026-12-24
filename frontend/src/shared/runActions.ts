@@ -11,7 +11,7 @@ export interface RunActionBody {
   step?: "script" | "factcheck" | "voice" | "visuals" | "captions" | "clips";
   scenes?: number[];
   accept_factcheck?: boolean;
-  /** Animation model of the clips (``/api/clips/models``); the default one when absent. */
+  /** Animation model of the clips (one of the catalogue); the default one when absent. */
   model?: string;
 }
 
