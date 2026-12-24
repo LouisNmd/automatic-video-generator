@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.9.0 — décembre 2026
 
 - **Claude Sonnet 5.6** remplace Sonnet 5.5, au même prix par token. L'effort de réflexion est envoyé explicitement (« high », réglable), car la 5.6 réfléchit moins par défaut ; les réglages restés sur la 5.5 passent à la 5.6 une fois (#453).
 - **Sous-titres de la première scène** : la largeur des lettres Titan One est mesurée au lieu d'être surestimée, et une phrase de 12 mots tient en 3 lignes, le « ? » restant sur la ligne de son mot (#442).
