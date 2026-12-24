@@ -18,27 +18,39 @@ from typing import Any
 
 from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
+from ..core.clip_index import INDEX as CLIPS_INDEX
 from ..core.config import Settings, round_duration
+from ..core.drawings import INDEX as LAYERS_INDEX
+from ..core.drawings import LAYERS_DIR
 from ..core.hashing import sha256_file
 from ..core.run_files import CREDITS, load_script, scene_image
 from ..core.run_lock import is_locked
 from ..core.run_state import RunState
+from ..core.scene2d_choices import CHOICES as LAYERS_CHOICES
 from ..core.scene2d_choices import choice_of
 from ..core.script_models import Script
+from ..core.segments import INDEX as SEGMENTS_INDEX
+from ..core.segments import SEGMENTS_DIR
 from ..core.timeline import Timeline
 from ..engines.clips.clip_motion import hook_motion_warning
 from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactCheckReport, changed_scenes, script_hash
+from ..engines.hook.choice import HOOK_CHOICE, read_choice
+from ..engines.hook.hook_engine import HISTORY as HOOK_HISTORY
+from ..engines.hook.models import HookResult
 from ..engines.images.archive import records
 from ..engines.images.archive.records import Record as ArchiveRecord
 from ..engines.images.image_texts import PROPOSALS, TRANSLATIONS
+from ..engines.images.shot_review import REVIEW_FILE as SHOT_REVIEW
 from ..engines.images.visuals import CAST_DIR, history
 from ..engines.images.visuals import INDEX as VISUALS_INDEX
 from ..engines.images.visuals.models import MANUAL
 from ..engines.images.visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
 from ..engines.montage.captions import reading_speed
 from ..engines.montage.effects import build_effects
-from ..engines.montage.preview_state import PreviewState
+from ..engines.montage.preview_state import PREVIEWS, PreviewState
+from ..engines.motion2d.scene2d_effects import SEEN as LAYERS_EFFECTS
 from ..engines.publishing.base import PostContent, normalize_hashtags
+from ..engines.publishing.cover import COVER_CHOICE
 from ..engines.script.proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
 from ..engines.script.scene_structure import structure
 from ..engines.script.script_review import KIND_LABELS, ReviewRecord
@@ -46,9 +58,11 @@ from ..engines.script.script_review import texts_hash as reviewed_texts_hash
 from ..engines.script.script_rewrite import REWRITE, Rewrite, apply_rewrite
 from ..engines.sound.ambience import short_sounds
 from ..engines.sound.music import resolve_music
+from ..engines.titles.title_engine import TITLES_FILE
 from ..engines.voice.silent_edits import silent_equivalent
 from ..workflow.editing import check_script
 from ..workflow.fingerprints import edit_fingerprint
+from ..workflow.hook_choice import HOOK_BEFORE
 from ..workflow.planning import plan_stage
 from ..workflow.quality import QualityWarning, collect
 from ..workflow.scene_actions import next_scene_to_validate
@@ -132,23 +146,46 @@ def media(run_dir: Path, path: Path | None) -> Media | None:
     return Media(path=path.relative_to(run_dir).as_posix(), version=f"{stat.st_mtime_ns:x}-{stat.st_size:x}")
 
 
+#: Every file of a run that a screen shows and a task or a choice writes. A panel reads the API again only when
+#: :func:`run_version` changes: a file missing here leaves its old content on screen (#464). This fingerprint only
+#: refreshes the page: it enters no cache key and no stage fingerprint.
+WATCHED = (
+    rs.MANIFEST,
+    rs.SCRIPT,
+    rs.FACTCHECK,
+    rs.TIMELINE,
+    rs.AMBIENCE,
+    rs.ASSEMBLY,
+    rs.REVIEW,
+    rs.FINAL,
+    rs.VOICE,
+    rs.HOOK,
+    HOOK_CHOICE,
+    HOOK_HISTORY,
+    HOOK_BEFORE,
+    PROPOSALS,
+    PROOFREADING,
+    REWRITE,
+    SHOT_REVIEW,
+    TITLES_FILE,
+    COVER_CHOICE,
+    f"{rs.VISUALS_DIR}/{VISUALS_INDEX}",
+    f"{rs.VISUALS_DIR}/{TRANSLATIONS}",
+    f"{rs.VISUALS_DIR}/{history.HISTORY}",
+    f"{rs.VISUALS_DIR}/{records.RECORDS}",
+    f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{LAYERS_INDEX}",
+    f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{LAYERS_CHOICES}",
+    f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{LAYERS_EFFECTS}",
+    f"{rs.CLIPS_DIR}/{CLIPS_INDEX}",
+    f"{SEGMENTS_DIR}/{SEGMENTS_INDEX}",
+    f"{SEGMENTS_DIR}/{PREVIEWS}",
+)
+
+
 def run_version(run_dir: Path) -> str:
-    """Fingerprint of the run's indexes and main files (sha256 of their sizes and dates)."""
+    """Fingerprint of the files a screen shows (sha256 of their sizes and dates)."""
     digest = hashlib.sha256()
-    for name in (
-        rs.MANIFEST,
-        rs.SCRIPT,
-        rs.FACTCHECK,
-        rs.TIMELINE,
-        rs.AMBIENCE,
-        rs.FINAL,
-        rs.VOICE,
-        f"{rs.VISUALS_DIR}/{VISUALS_INDEX}",
-        f"{rs.CLIPS_DIR}/index.json",
-        PROPOSALS,
-        f"{rs.VISUALS_DIR}/{TRANSLATIONS}",
-        f"{rs.VISUALS_DIR}/layers/index.json",
-    ):
+    for name in WATCHED:
         path = run_dir / name
         if path.exists():
             stat = path.stat()
@@ -554,6 +591,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         locked=is_locked(run_dir),
         cost_usd=run_total(run_dir),
         version=run_version(run_dir),
+        hook_to_choose=HookResult.load(run_dir) is not None and read_choice(run_dir) is None,
         target_duration=list(own_duration),
         max_scene_words=settings.project.max_scene_words,
         max_hook_words=settings.project.max_hook_words,

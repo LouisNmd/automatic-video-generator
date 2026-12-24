@@ -233,6 +233,18 @@ export function barPlan(r: RunCtx): BarPlan {
   }
 
   if (current === "hook") {
+    // Finalists are on screen and none is chosen: searching again is paid, never the main button (#464).
+    if (
+      r.detail.hook_to_choose &&
+      (state.status === "ready" || state.status === "failed")
+    ) {
+      return {
+        secondary: [relaunch("Proposer d'autres accroches"), ...secondary],
+        why:
+          waiting ??
+          "Choisissez une accroche ci-dessus, ou gardez l'actuelle.",
+      };
+    }
     if (state.status === "ready") {
       return {
         primary: relaunch("Chercher des accroches"),

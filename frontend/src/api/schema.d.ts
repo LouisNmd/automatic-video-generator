@@ -3804,6 +3804,11 @@ export interface components {
             rest: string;
             reverification: components["schemas"]["Reverification"];
             stage?: components["schemas"]["StageState"] | null;
+            /**
+             * Unreadable
+             * @default false
+             */
+            unreadable: boolean;
             /** Warnings */
             warnings?: string[];
             /**
@@ -5042,6 +5047,11 @@ export interface components {
             fit?: components["schemas"]["FitView"] | null;
             /** Hashtags */
             hashtags?: string[];
+            /**
+             * Hook To Choose
+             * @default false
+             */
+            hook_to_choose: boolean;
             /** Id */
             id: string;
             /** Layers Review */

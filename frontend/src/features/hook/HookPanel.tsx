@@ -244,10 +244,16 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
       {error ? <p className="error small">{error}</p> : null}
       {!view.found ? (
         <>
-          <p className="small muted">
-            Aucune recherche faite pour cette vidéo. La recherche écrit des accroches à partir des affirmations confirmées, les
-            fait lire comme par un spectateur, puis vous en présente trois. Vous pouvez aussi garder l'accroche actuelle.
-          </p>
+          {view.unreadable ? (
+            <p className="warn small" role="alert">
+              La dernière recherche est illisible. Le fichier hook.json est conservé.
+            </p>
+          ) : (
+            <p className="small muted">
+              Aucune recherche faite pour cette vidéo. La recherche écrit des accroches à partir des affirmations confirmées,
+              les fait lire comme par un spectateur, puis vous en présente trois. Vous pouvez aussi garder l'accroche actuelle.
+            </p>
+          )}
           <div className="actions">
             <Button busy={searching} disabled={busy} onClick={search}>
               Chercher des accroches

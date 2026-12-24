@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
+from loguru import logger
 from pydantic import BaseModel, Field
 
 from ...core import run_files
@@ -50,6 +51,8 @@ class HookView(BaseModel):
     #: False when the engine has not run (or ``hook.enabled`` is off).
     enabled: bool
     found: bool
+    #: ``hook.json`` exists but cannot be read: it is kept, and this is not « no search yet ».
+    unreadable: bool = False
     weak_subject: bool = False
     reason: str = ""
     warnings: list[str] = Field(default_factory=list)
@@ -110,6 +113,9 @@ def _finalist(entry: HookEntry, raw: dict[str, Any]) -> Finalist:
 
 def _view(run_dir: Path, settings: Settings) -> HookView:
     result = HookResult.load(run_dir)
+    cause = "" if result is not None else HookResult.unreadable(run_dir)
+    if cause:
+        logger.warning(f"{run_dir.name} : hook.json illisible : {cause}")
     choice = hook_store.read_choice(run_dir)
     try:
         raw = run_files.read_script(run_dir)
@@ -121,6 +127,7 @@ def _view(run_dir: Path, settings: Settings) -> HookView:
     view = HookView(
         enabled=settings.hook.enabled,
         found=result is not None,
+        unreadable=bool(cause),
         current=current,
         rest=rest,
         choice=choice,
