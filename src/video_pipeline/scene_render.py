@@ -20,7 +20,6 @@ blurred background): video only, always encoded the same way so the segments can
 from __future__ import annotations
 
 import json
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +31,7 @@ from pydantic import BaseModel, Field
 from . import ambience
 from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
+from .connectors import ffmpeg as ffmpeg_runner
 from .connectors.ffmpeg import probe_duration
 from .core import events
 from .core import run_state as rs
@@ -297,7 +297,7 @@ def render_scene(
         str(frames),
         str(new),
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = ffmpeg_runner.run(cmd)
     if result.returncode != 0:
         new.unlink(missing_ok=True)
         logger.error(f"FFmpeg (segment {index}) : {result.stderr[-2000:]}")
@@ -385,9 +385,7 @@ def assemble_from_segments(
     kept = cache.captioned
     if not (kept and kept.key == key and captioned.exists() and sha256_file(captioned) == kept.sha256):
         new = captioned.with_name("captioned.new.mp4")
-        result = subprocess.run(
-            assembler.build_captioned_command(folder / "concat.txt", captions, new), capture_output=True, text=True
-        )
+        result = ffmpeg_runner.run(assembler.build_captioned_command(folder / "concat.txt", captions, new))
         if result.returncode != 0:
             new.unlink(missing_ok=True)
             logger.error(f"FFmpeg (sous-titres) : {result.stderr[-3000:]}")
@@ -410,7 +408,7 @@ def assemble_from_segments(
         ambience.backgrounds(run_dir, inputs.timeline),
     )
     logger.info("Assemblage à partir des scènes rendues")
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = ffmpeg_runner.run(cmd)
     if result.returncode != 0:
         temp.unlink(missing_ok=True)
         logger.error(f"FFmpeg (audio) : {result.stderr[-3000:]}")
@@ -520,7 +518,7 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
         "+faststart",
         str(new),
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = ffmpeg_runner.run(cmd)
     if result.returncode != 0:
         new.unlink(missing_ok=True)
         logger.error(f"FFmpeg (aperçu {index}) : {result.stderr[-2000:]}")

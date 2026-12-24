@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 
 from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
+from .connectors import ffmpeg as ffmpeg_runner
 from .connectors.ffmpeg import escape_filter_path
 from .core.config import Settings, resource_path
-from .core.tools import ffmpeg, ffprobe
+from .core.tools import ffmpeg
 from .effects import Background, SceneEffects
 
 
@@ -136,25 +135,8 @@ class Assembler:
 
     def prepare_still(self, source: Path, target: Path) -> Path:
         """Render ``source`` once at the canvas size, so the video graph stays light."""
-        probe = subprocess.run(
-            [
-                ffprobe(),
-                "-v",
-                "error",
-                "-select_streams",
-                "v:0",
-                "-show_entries",
-                "stream=width,height",
-                "-of",
-                "json",
-                str(source),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        stream = json.loads(probe.stdout)["streams"][0]
-        subprocess.run(
+        width, height = ffmpeg_runner.stream_size(source)
+        ffmpeg_runner.run(
             [
                 ffmpeg(),
                 "-v",
@@ -163,15 +145,13 @@ class Assembler:
                 "-i",
                 str(source),
                 "-vf",
-                self.still_filter(stream["width"], stream["height"]),
+                self.still_filter(width, height),
                 "-frames:v",
                 "1",
                 "-q:v",
                 "2",
                 str(target),
             ],
-            capture_output=True,
-            text=True,
             check=True,
         )
         return target

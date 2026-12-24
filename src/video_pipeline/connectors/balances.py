@@ -74,6 +74,15 @@ class Balance:
     videos_left: int | None = None
 
 
+#: What a reading needs from the HTTP library, for the callers outside the connectors.
+Session = requests.Session
+NetworkError = requests.RequestException
+
+
+def new_session() -> requests.Session:
+    return requests.Session()
+
+
 def _now() -> datetime:
     return datetime.now().astimezone()
 

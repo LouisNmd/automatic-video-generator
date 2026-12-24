@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 from pathlib import Path
 
 from dotenv import dotenv_values
 
+from .connectors import ffmpeg as ffmpeg_runner
 from .core import config
 from .core.tools import FFMPEG_HELP, find_tool, missing_tools
 
@@ -37,7 +37,7 @@ def ffmpeg_report() -> list[str]:
     if missing:
         return [f"FFmpeg        : INTROUVABLE ({', '.join(missing)}) — {FFMPEG_HELP}"]
     ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
-    filters = subprocess.run([str(ffmpeg), "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    filters = ffmpeg_runner.run([str(ffmpeg), "-hide_banner", "-filters"]).stdout
     line = f"FFmpeg        : {ffmpeg}"
     line += "" if has_libass(filters) else " — ⚠ sans libass : les sous-titres ne seront pas incrustés"
     return [line, f"ffprobe       : {ffprobe}"]

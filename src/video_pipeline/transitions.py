@@ -7,9 +7,9 @@ effect, so every cut and the voice stay where they are (#82). No sound and no fl
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
+from .connectors import ffmpeg as ffmpeg_runner
 from .core.tools import ffmpeg
 
 __all__ = ["MIN_CUTS_BETWEEN", "limit_transitions", "slide_command", "suggestions", "write_slide"]
@@ -62,9 +62,9 @@ def write_slide(previous: Path, previous_frames: int, scene: Path, target: Path,
     last = target.with_suffix(".png")
     new = target.with_name(target.stem + ".new.mp4")
     grab = [ffmpeg(), "-v", "error", "-y", "-i", str(previous), "-vf", f"select=eq(n\\,{previous_frames - 1})"]
-    done = subprocess.run([*grab, "-frames:v", "1", str(last)], capture_output=True, text=True).returncode == 0
+    done = ffmpeg_runner.run([*grab, "-frames:v", "1", str(last)]).returncode == 0
     if done and last.is_file():
-        done = subprocess.run(slide_command(last, scene, new, frames, fps, n), capture_output=True).returncode == 0
+        done = ffmpeg_runner.run(slide_command(last, scene, new, frames, fps, n), text=False).returncode == 0
     else:
         done = False
     last.unlink(missing_ok=True)

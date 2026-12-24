@@ -19,6 +19,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from .connectors import ffmpeg as ffmpeg_runner
 from .core.tools import ffmpeg
 
 #: Seconds measured from the start of the clip.
@@ -45,7 +46,7 @@ def _score(path: str, mtime_ns: int, size: int, window: float) -> float | None:
         "-",
     ]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        result = ffmpeg_runner.run(command, timeout=60)
     except (OSError, subprocess.SubprocessError) as e:
         logger.warning(f"Mouvement du clip non mesuré : {e}")
         return None

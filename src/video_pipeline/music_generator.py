@@ -16,12 +16,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import requests
 from loguru import logger
-from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
 from . import music
-from .connectors import balances
+from .connectors import balances, elevenlabs
 from .core import costs
 from .core.config import Settings, data_path, missing_setting
 from .core.files import expand
@@ -33,11 +31,6 @@ SAMPLES = "musiques"
 RETIRED = "_retirées"
 #: Where the app creates the music folder when the user has not chosen one (inside the working folder).
 DEFAULT_FOLDER = "assets/musiques"
-FREE_TIER = "free"
-NO_FREE_TIER = (
-    "ElevenLabs réserve la génération de musique par API aux offres payantes : "
-    "passez à une offre Starter ou supérieure pour en créer."
-)
 LICENCE_NOTE = (
     "Instrumental. Usage commercial permis sur les offres payantes ElevenLabs (hors cinéma, télé, radio et jeux de "
     "studio). Vérifiez les conditions de votre offre."
@@ -72,59 +65,6 @@ def check_request(seconds: float, prompt: str, model: str | None = None) -> None
         raise ValueError(f"Modèle de musique inconnu : {model} ({', '.join(MODELS)}).")
 
 
-def explain(error: Exception) -> str:
-    """The French sentence for a refused call: what happened and what to do."""
-    status = getattr(error, "status_code", None)
-    body = getattr(error, "body", None)
-    detail = ""
-    if isinstance(body, dict):
-        inner = body.get("detail")
-        detail = str(inner.get("message") if isinstance(inner, dict) else inner or "")
-    lowered = detail.lower()
-    if status == 401:
-        return "ElevenLabs refuse la clé : vérifiez-la dans Réglages › Clés API."
-    if status == 402 or (status == 403 and ("paid" in lowered or "plan" in lowered or "subscription" in lowered)):
-        return NO_FREE_TIER
-    if status == 422:
-        suffix = f" ({detail[:200]})" if detail else ""
-        return f"ElevenLabs a refusé cette description : reformulez-la sans nom d'artiste ni de chanson{suffix}."
-    if status == 429 and ("quota" in lowered or ("limit" in lowered and "month" in lowered)):
-        return "Le quota mensuel de musique de votre offre ElevenLabs est atteint : attendez le mois prochain."
-    if status == 429:
-        return "ElevenLabs limite les requêtes ou le quota est atteint : réessayez dans un moment."
-    if status is not None:
-        return f"ElevenLabs a répondu avec une erreur (code {status}) : réessayez plus tard."
-    return f"Génération impossible : {error}"
-
-
-@retry(stop=stop_after_attempt(2), retry=retry_if_exception_type(requests.ConnectionError), reraise=True)
-def _call(
-    settings: Settings, prompt: str, seconds: float, model: str, output_format: str
-) -> tuple[bytes, dict[str, str]]:
-    """One request. Only a connection that could not be made is tried again (nothing was sent, nothing billed).
-
-    ``force_instrumental`` and ``music_length_ms`` are always sent: no sung words, and a length known for the cost.
-    """
-    import httpx
-    from elevenlabs.client import ElevenLabs
-
-    client = ElevenLabs(api_key=settings.elevenlabs_api_key)
-    try:
-        with client.music.with_raw_response.compose(
-            prompt=prompt,
-            music_length_ms=round(seconds * 1000),
-            model_id=model,
-            force_instrumental=True,
-            output_format=output_format,
-            request_options={"max_retries": 0},
-        ) as raw:
-            audio = b"".join(raw.data)
-            headers = dict(raw.headers)
-    except (httpx.ConnectError, httpx.ConnectTimeout) as error:
-        raise requests.ConnectionError(str(error)) from error
-    return audio, headers
-
-
 def _format_was_refused(error: Exception) -> bool:
     """A 400 or 422 that speaks about the output format (the 192 kbit/s MP3 may depend on the plan)."""
     if getattr(error, "status_code", None) not in (400, 422):
@@ -138,22 +78,22 @@ def generate_music(settings: Settings, prompt: str, seconds: float, model: str |
     if not settings.elevenlabs_api_key:
         raise ValueError(missing_setting("ELEVENLABS_API_KEY"))
     model = model or settings.music.model
-    tier = balances.elevenlabs_tier(requests.Session(), settings.elevenlabs_api_key, timeout=4.0)
-    if tier == FREE_TIER:
-        raise RuntimeError(NO_FREE_TIER)
+    tier = balances.elevenlabs_tier(balances.new_session(), settings.elevenlabs_api_key, timeout=4.0)
+    if tier == elevenlabs.FREE_TIER:
+        raise RuntimeError(elevenlabs.NO_FREE_TIER)
     try:
         try:
-            audio, headers = _call(settings, prompt.strip(), seconds, model, "auto")
+            audio, headers = elevenlabs.music(settings, prompt.strip(), seconds, model, "auto")
         except Exception as error:
             if not _format_was_refused(error):
                 raise
             # A refused request is not billed: once, in the format every plan has.
             logger.warning("Format de sortie refusé par ElevenLabs : nouvel essai en mp3_44100_128")
-            audio, headers = _call(settings, prompt.strip(), seconds, model, "mp3_44100_128")
-    except requests.ConnectionError as error:
+            audio, headers = elevenlabs.music(settings, prompt.strip(), seconds, model, "mp3_44100_128")
+    except elevenlabs.Unreachable as error:
         raise RuntimeError("ElevenLabs est inaccessible (réseau) : vérifiez la connexion et réessayez.") from error
     except Exception as error:
-        raise RuntimeError(explain(error)) from error
+        raise RuntimeError(elevenlabs.explain_music(error)) from error
     if not audio:
         raise RuntimeError("ElevenLabs n'a renvoyé aucune musique : réessayez.")
     folder = samples_dir(settings)

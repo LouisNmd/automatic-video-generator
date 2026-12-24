@@ -13,6 +13,7 @@ from video_pipeline import loudness, user_folders, validation
 from video_pipeline import music as music_module
 from video_pipeline.app.server import AppContext
 from video_pipeline.assembler import Assembler
+from video_pipeline.connectors import ffmpeg as ffmpeg_runner
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.music import credit_line, list_user_music, resolve_music, user_track
@@ -174,7 +175,7 @@ def test_the_level_of_a_tone_is_measured_once_and_cached(tmp_path: Path, monkeyp
     assert warning is None and loudness.MIN_GAIN_DB <= gain <= loudness.MAX_GAIN_DB
     cache = json.loads((tmp_path / "data/cache/loudness.json").read_text(encoding="utf-8"))
     assert len(cache) == 1
-    monkeypatch.setattr(loudness.subprocess, "run", lambda *a, **k: pytest.fail("measured again"))
+    monkeypatch.setattr(ffmpeg_runner.subprocess, "run", lambda *a, **k: pytest.fail("measured again"))
     assert loudness.measure(tone) == first
 
 

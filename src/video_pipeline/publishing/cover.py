@@ -24,6 +24,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .. import caption_widths
+from ..connectors import ffmpeg as ffmpeg_runner
 from ..connectors.ffmpeg import escape_filter_path
 from ..core.config import resource_path
 from ..core.files import read_model, write_json_atomic
@@ -297,7 +298,7 @@ def compose(run_dir: Path, script: dict[str, Any], choices: Choices) -> Path:
             command += ["-vf", f"ass={escape_filter_path(ass)}:fontsdir={fonts}"]
         command += ["-frames:v", "1", "-update", "1", str(partial)]
         try:
-            subprocess.run(command, check=True, capture_output=True, text=True)
+            ffmpeg_runner.run(command, check=True)
         except subprocess.CalledProcessError as e:
             raise ValueError(f"FFmpeg n'a pas pu écrire la miniature : {(e.stderr or '')[-300:]}") from e
         (run_dir / COVER).write_bytes(partial.read_bytes())

@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from video_pipeline import sfx_generator
+from video_pipeline.connectors import elevenlabs
 from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
 
@@ -55,7 +55,7 @@ def eleven(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
 
 
 def test_one_request_is_sent_and_the_sdk_never_repeats_it(eleven: Settings) -> None:
-    audio, headers = sfx_generator._call(eleven, "a soft whoosh", 0.8, "eleven_text_to_sound_v3")
+    audio, headers = elevenlabs.sound(eleven, "a soft whoosh", 0.8, "eleven_text_to_sound_v3")
     assert audio == b"ID3fake-audio" and headers["character-cost"] == "40"
     (request,) = FakeEleven.calls
     assert request["text"] == "a soft whoosh" and request["duration_seconds"] == 0.8
@@ -75,8 +75,8 @@ def test_one_request_is_sent_and_the_sdk_never_repeats_it(eleven: Settings) -> N
 def test_a_refusal_is_explained_and_never_sent_again(eleven: Settings, status: int, expected: str) -> None:
     FakeEleven.plan = [ApiError(status, {"detail": {"message": "Prompt too violent"}})]
     with pytest.raises(ApiError) as refused:
-        sfx_generator._call(eleven, "x", 1.0, "eleven_text_to_sound_v3")
-    assert expected in sfx_generator.explain(refused.value)
+        elevenlabs.sound(eleven, "x", 1.0, "eleven_text_to_sound_v3")
+    assert expected in elevenlabs.explain_sound(refused.value)
     assert len(FakeEleven.calls) == 1, "an answer was received: the billed call is not repeated"
 
 
@@ -85,11 +85,11 @@ def test_only_a_connection_that_could_not_be_made_is_tried_again(eleven: Setting
     import requests
 
     FakeEleven.plan = [httpx.ConnectError("down"), b"ID3fake-audio"]
-    sfx_generator._call(eleven, "x", 1.0, "eleven_text_to_sound_v3")
+    elevenlabs.sound(eleven, "x", 1.0, "eleven_text_to_sound_v3")
     assert len(FakeEleven.calls) == 2
     FakeEleven.calls, FakeEleven.plan = [], [httpx.ConnectError("down"), httpx.ConnectError("down")]
     with pytest.raises(requests.ConnectionError):
-        sfx_generator._call(eleven, "x", 1.0, "eleven_text_to_sound_v3")
+        elevenlabs.sound(eleven, "x", 1.0, "eleven_text_to_sound_v3")
     assert len(FakeEleven.calls) == 2, "two tries, never more"
 
 

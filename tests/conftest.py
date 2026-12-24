@@ -2,13 +2,37 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import socket
 import subprocess
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 
 requires_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+
+
+_LOCAL = ("127.0.0.1", "::1", "localhost")
+
+
+@pytest.fixture(autouse=True)
+def no_outside_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test that forgets to fake a connector fails here instead of calling (and paying) the real service.
+
+    A proxy on this machine counts as outside: it would carry the call on.
+    """
+    real = socket.socket.connect
+    proxies = {urlsplit(v).port for k, v in os.environ.items() if k.lower() in ("http_proxy", "https_proxy")}
+
+    def connect(self: socket.socket, address: Any) -> None:
+        if self.family in (socket.AF_INET, socket.AF_INET6) and (address[0] not in _LOCAL or address[1] in proxies):
+            raise OSError(f"appel réseau interdit dans les tests : {address[0]}")
+        real(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
 
 
 def make_color_image(path: Path, color: str, size: str = "640x480") -> Path:

@@ -7,14 +7,8 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline.clips import (
-    ClipAPIError,
-    ClipGenerator,
-    ClipStillRunning,
-    WaveSpeedClient,
-    clip_length,
-    make_client,
-)
+from video_pipeline.clips import ClipGenerator, clip_length
+from video_pipeline.connectors.clip_providers import ClipAPIError, ClipStillRunning, WaveSpeedClient, make_client
 from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings

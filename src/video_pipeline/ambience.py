@@ -17,12 +17,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-import requests
 from loguru import logger
 from pydantic import BaseModel, Field
 
 from . import sfx_generator
-from .connectors import balances
+from .connectors import balances, elevenlabs
 from .connectors.claude import LLMClient
 from .connectors.ffmpeg import probe_duration
 from .core import costs, events
@@ -230,13 +229,13 @@ def _archive(run_dir: Path, scene: int, entry: Entry, folder: str) -> None:
 
 
 def _request(settings: Settings, english: str, task: Task) -> tuple[bytes, dict[str, str]]:
-    """One ElevenLabs call: never sent twice after an answer (see :mod:`.sfx_generator`)."""
+    """One ElevenLabs call: never sent twice after an answer (see :mod:`.connectors.elevenlabs`)."""
     try:
-        audio, headers = sfx_generator._call(settings, english, task.seconds, task.model)
-    except requests.ConnectionError as error:
+        audio, headers = elevenlabs.sound(settings, english, task.seconds, task.model)
+    except elevenlabs.Unreachable as error:
         raise RuntimeError("ElevenLabs est inaccessible (réseau) : vérifiez la connexion et réessayez.") from error
     except Exception as error:
-        raise RuntimeError(sfx_generator.explain(error)) from error
+        raise RuntimeError(elevenlabs.explain_sound(error)) from error
     if not audio:
         raise RuntimeError("ElevenLabs n'a renvoyé aucun son : réessayez.")
     return audio, headers
@@ -263,7 +262,7 @@ def _make(settings: Settings, run_dir: Path, task: Task, force: bool) -> Entry:
             with contextlib.suppress(Exception):  # a cost entry never fails the call
                 seconds = probe_duration(target)
             costs.record_elevenlabs_sfx(settings, task.model, headers, seconds)
-            tier = balances.elevenlabs_tier(requests.Session(), settings.elevenlabs_api_key, timeout=4.0)
+            tier = balances.elevenlabs_tier(balances.new_session(), settings.elevenlabs_api_key, timeout=4.0)
         elif not current and found is not None:  # already paid once: brought back
             _archive(run_dir, task.scene, entry, REPLACED)
             target.parent.mkdir(parents=True, exist_ok=True)

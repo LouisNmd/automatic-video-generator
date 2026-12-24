@@ -17,19 +17,17 @@ joined with a short pause.
 
 from __future__ import annotations
 
-import asyncio
-import base64
 import json
 import shutil
-import subprocess
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
-from tenacity import retry, stop_after_attempt, wait_exponential
 
+from .connectors import edge_tts, elevenlabs
+from .connectors import ffmpeg as ffmpeg_runner
 from .connectors.ffmpeg import probe_duration
 from .core import costs, events
 from .core.config import Settings, missing_setting
@@ -38,8 +36,6 @@ from .core.timeline import SceneTiming, Timeline, WordTiming, estimate_words, wo
 from .core.tools import ffmpeg
 from .silent_edits import heard_texts, retext
 
-# edge-tts reports offsets in 100-nanosecond ticks.
-_TICKS_PER_SECOND = 10_000_000
 TAKE = "take.mp3"
 TAKE_DATA = "take.json"
 
@@ -285,7 +281,7 @@ class VoiceGenerator:
             return alignment
         raw = audio.with_name("take_raw.mp3")
         raw.write_bytes(audio_bytes)
-        subprocess.run(
+        ffmpeg_runner.run(
             [
                 ffmpeg(),
                 "-v",
@@ -302,16 +298,12 @@ class VoiceGenerator:
                 str(audio),
             ],
             check=True,
-            capture_output=True,
-            text=True,
         )
         raw.unlink()
         return alignment.scaled(speed) if alignment else None
 
     def request_options(self, text: str, voice_id: str) -> dict[str, Any]:
         """Arguments of ``convert_with_timestamps`` for the configured model."""
-        from elevenlabs import VoiceSettings
-
         voice = self.settings.voice
         settings: dict[str, Any] = {"stability": voice.stability, "similarity_boost": voice.similarity_boost}
         if not expressive_model(voice.elevenlabs_model):
@@ -321,31 +313,21 @@ class VoiceGenerator:
             "text": text,
             "model_id": voice.elevenlabs_model,
             "output_format": "mp3_44100_128",
-            "voice_settings": VoiceSettings(**settings),
+            "voice_settings": elevenlabs.voice_settings(**settings),
         }
         if not voice.elevenlabs_model.startswith("eleven_multilingual_v2"):
             options["language_code"] = voice.language  # forces French pronunciation and number reading
         return options
 
-    @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
     def synthesize(self, text: str, voice_id: str) -> tuple[bytes, Alignment | None]:
         """One ElevenLabs request: audio and character timings."""
-        from elevenlabs.client import ElevenLabs
-
-        client = ElevenLabs(api_key=self.settings.elevenlabs_api_key)
-        # Raw response: the billed characters are only in the HTTP headers, not in the JSON.
-        raw = client.text_to_speech.with_raw_response.convert_with_timestamps(**self.request_options(text, voice_id))
-        response = raw.data
-        costs.record_elevenlabs(self.settings, self.settings.voice.elevenlabs_model, dict(raw.headers), text)
-        audio = base64.b64decode(response.audio_base_64)
-        timing = response.alignment
-        if timing is None:
-            return audio, None
-        return audio, Alignment(
-            list(timing.characters),
-            list(timing.character_start_times_seconds),
-            list(timing.character_end_times_seconds),
+        model = self.settings.voice.elevenlabs_model
+        audio, timing = elevenlabs.speech(
+            self.settings.elevenlabs_api_key,
+            self.request_options(text, voice_id),
+            lambda headers: costs.record_elevenlabs(self.settings, model, headers, text),
         )
+        return audio, Alignment(*timing) if timing else None
 
     # ----------------------------------------------------------------- edge-tts
 
@@ -412,26 +394,9 @@ class VoiceGenerator:
         inputs = "".join(f"[a{i}]" for i in range(n))
         graph = f"{pads};{inputs}concat=n={n}:v=0:a=1[out]"
         cmd += ["-filter_complex", graph, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path)]
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        ffmpeg_runner.run(cmd, check=True)
 
-    @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
     def _edge_tts(self, text: str, output_path: Path) -> list[WordTiming]:
-        import edge_tts
-
-        async def _run() -> list[WordTiming]:
-            rate = f"{round((self.settings.voice.speed - 1) * 100):+d}%"
-            communicate = edge_tts.Communicate(
-                text, self.settings.voice.fallback_voice, rate=rate, boundary="WordBoundary"
-            )
-            words: list[WordTiming] = []
-            with output_path.open("wb") as audio:
-                async for chunk in communicate.stream():
-                    if chunk["type"] == "audio":
-                        audio.write(chunk["data"])
-                    elif chunk["type"] == "WordBoundary":
-                        start = chunk["offset"] / _TICKS_PER_SECOND
-                        end = start + chunk["duration"] / _TICKS_PER_SECOND
-                        words.append(WordTiming(text=chunk["text"], start=start, end=end))
-            return words
-
-        return asyncio.run(_run())
+        rate = f"{round((self.settings.voice.speed - 1) * 100):+d}%"
+        spoken = edge_tts.speak(text, self.settings.voice.fallback_voice, rate, output_path)
+        return [WordTiming(text=word, start=start, end=end) for word, start, end in spoken]

@@ -54,7 +54,7 @@ class _Calls:
                     self.mux += 1
             return real(cmd, *args, **kwargs)
 
-        monkeypatch.setattr("video_pipeline.scene_render.subprocess.run", counting)
+        monkeypatch.setattr("video_pipeline.connectors.ffmpeg.subprocess.run", counting)
 
 
 @pytest.mark.slow
