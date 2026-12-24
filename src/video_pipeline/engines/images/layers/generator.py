@@ -19,9 +19,7 @@ from __future__ import annotations
 
 import os
 import threading
-from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -29,32 +27,29 @@ from typing import Any
 from loguru import logger
 
 from ....core import costs, drawings, events
-from ....core.config import Settings, resource_path
+from ....core.config import Settings
 from ....core.drawings import (
     LAYERS_DIR,
     MARKED_KINDS,
     LayerEntry,
     LayersIndex,
-    SceneLayers,
     load_marks,
     marks_path,
 )
 from ....core.files import write_text_atomic
-from ....core.hashing import sha256_file, sha256_text
+from ....core.hashing import sha256_file
 from ....core.run_files import load_script
 from ....core.script_models import Script
 from ....core.staging import Recipe
 from ...motion2d.layer import load_bgr
 from ..visuals import CAST_DIR, KeyframeGenerator, history
 from ..visuals.ai_image import GeminiImageGenerator
-from ..visuals.images import add_label
-from ..visuals.models import COMPOSED, MANUAL, ImageEntry
 from . import marks as marks_mod
-from .analysis import save_png
 from .checks import Inspection, inspect_layer
-from .compose import compose_still
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
+from .report import LayersPlan, LayersReport
 from .specs import LayerError, LayerSpec, planned_recipes, scene_specs
+from .stills import IMAGE_SUFFIXES, compose_pass, layer_key, move_still_aside, still_kept
 
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport"]
 
@@ -64,106 +59,11 @@ __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport"]
 MAX_FINAL_FAILURES = 4
 #: Where first tries of drawings went before #275 (one try only now): old files stay there, never deleted.
 REFUSED_DIR = "_refusés"
-IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
-
-
-def _key(*parts: str) -> str:
-    return sha256_text("\n".join(parts))[:16]
-
-
-@dataclass
-class LayersPlan:
-    """What :meth:`LayerGenerator.generate` would do, without drawing nor writing anything."""
-
-    #: Drawings to make (each may be asked again once if refused: ``extra`` more at most).
-    new: list[str] = field(default_factory=list)
-    reused: list[str] = field(default_factory=list)
-    #: Drawings dropped by the user: kept, their marks recomputed.
-    manual: list[str] = field(default_factory=list)
-    #: Scenes the 2D engine cannot draw, with the reason (French).
-    unplayable: dict[int, str] = field(default_factory=dict)
-    #: Scenes of the plan (those with a description that can be drawn).
-    scenes: list[int] = field(default_factory=list)
-
-    @property
-    def extra(self) -> int:
-        """Drawings a second try could add: none since #275 (one call per drawing), kept for the callers."""
-        return 0
-
-    @property
-    def per_scene(self) -> float:
-        """New drawings per scene, to compare with the ceiling of 3 on average (one call per drawing)."""
-        return len(self.new) / len(self.scenes) if self.scenes else 0.0
-
-    def label(self) -> str:
-        text = f"{len(self.new)} dessins"
-        if self.reused or self.manual:
-            text += f" ({len(self.reused) + len(self.manual)} déjà faits)"
-        return text
 
 
 def _numbers(report: LayersReport, layer_id: str) -> str:
     """The displayed numbers (1-based) of the scenes that use a drawing, for the messages."""
     return ", ".join(str(i + 1) for i in report.scenes_of.get(layer_id, [])) or "?"
-
-
-@dataclass
-class LayersReport:
-    drawn: list[str] = field(default_factory=list)
-    reused: list[str] = field(default_factory=list)
-    manual: list[str] = field(default_factory=list)
-    #: Drawings refused by the check but kept (id → reasons in French): « Dessins à vérifier » (#275).
-    refused: dict[str, list[str]] = field(default_factory=dict)
-    #: Drawings that could not be made (id → error).
-    failed: dict[str, str] = field(default_factory=dict)
-    unplayable: dict[int, str] = field(default_factory=dict)
-    composed: list[int] = field(default_factory=list)
-    #: Scenes whose still image was kept (dropped by hand) while their layers were registered (#218).
-    kept_stills: list[int] = field(default_factory=list)
-    #: Drawings not started because the circuit breaker opened (#216).
-    skipped: list[str] = field(default_factory=list)
-    #: The circuit breaker opened: ``MAX_FINAL_FAILURES`` calls failed in this run of the command (technical only).
-    tripped: bool = False
-    #: The drawings to check, for the CLI and the app: id, scenes (1-based), reasons, measures (#275).
-    flagged: list[dict[str, Any]] = field(default_factory=list)
-    #: Scenes (index, 0-based) of each drawing of this command, to name the scenes to take up again.
-    scenes_of: dict[str, list[int]] = field(default_factory=dict)
-
-    def summary(self) -> dict[str, Any]:
-        """What the app shows after the task (#216): counts and the scenes to take up again (numbers shown,
-        1-based)."""
-
-        def scenes(ids: Iterable[str]) -> list[int]:
-            return sorted({i + 1 for each in ids for i in self.scenes_of.get(each, [])})
-
-        return {
-            "drawn": len(self.drawn),
-            "reused": len(self.reused) + len(self.manual),
-            "refused": sorted(self.refused),
-            "refused_scenes": scenes(self.refused),
-            "flagged": self.flagged,
-            "failed": sorted(self.failed),
-            "failed_scenes": scenes(self.failed),
-            "skipped": len(self.skipped),
-            "skipped_scenes": scenes(self.skipped),
-            "tripped": self.tripped,
-        }
-
-
-def flagged_lines(flagged: list[dict[str, Any]]) -> list[str]:
-    """The « Dessins à vérifier » of a command, in French, with what to type for each one (#275)."""
-    if not flagged:
-        return []
-    lines = [f"Dessins à vérifier ({len(flagged)}) :"]
-    for item in flagged:
-        numbers = ", ".join(str(n) for n in item["scenes"]) or "?"
-        plural = "scènes" if len(item["scenes"]) > 1 else "scène"
-        lines.append(f"  {item['id']} ({plural} {numbers} : {' ; '.join(item['reasons'])})")
-        lines.append(
-            f"    gratuit : video-gen layers RUN --keep {item['id']}   |   payant : video-gen layers RUN --redraw "
-            f"{item['id']}"
-        )
-    return lines
 
 
 def find_cast(visuals_dir: Path, character_id: str) -> Path | None:
@@ -239,7 +139,7 @@ class LayerGenerator:
             if ref is None:
                 return None
             shas.append(sha256_file(ref))
-        return _key(self._model_key(), spec.prompt if prompt is None else prompt, *shas)
+        return layer_key(self._model_key(), spec.prompt if prompt is None else prompt, *shas)
 
     def _decide(
         self,
@@ -346,7 +246,7 @@ class LayerGenerator:
         self.save_index(visuals_dir, index)
         events.progress("visuals", "Composition…", phase="compose")
         self._marks_pass(by_id, layers_dir, index)
-        self._compose_pass(raw_script, used, specs, visuals_dir, layers_dir, index, report)
+        compose_pass(self.settings, self.recipes, raw_script, used, specs, visuals_dir, layers_dir, index, report)
         self.save_index(visuals_dir, index)
         report.flagged = self._flagged(report, layers_dir, index)
         logger.info(
@@ -547,7 +447,9 @@ class LayerGenerator:
         self.save_index(visuals_dir, index)
         mine = [i for i in used if i in entry.scenes]
         if mine:
-            self._compose_pass(raw_script, mine, specs, visuals_dir, layers_dir, index, LayersReport())
+            compose_pass(
+                self.settings, self.recipes, raw_script, mine, specs, visuals_dir, layers_dir, index, LayersReport()
+            )
             self.save_index(visuals_dir, index)
         return KeepResult(layer=layer_id, warnings=warnings)
 
@@ -584,7 +486,9 @@ class LayerGenerator:
         if result.accepted:
             self._marks_pass(by_id, layers_dir, index)
             touched = [i for i in used if any(i in index.layers[a].scenes for a in result.accepted)]
-            self._compose_pass(raw_script, touched, specs, visuals_dir, layers_dir, index, LayersReport())
+            compose_pass(
+                self.settings, self.recipes, raw_script, touched, specs, visuals_dir, layers_dir, index, LayersReport()
+            )
             self.save_index(visuals_dir, index)
         return result
 
@@ -597,7 +501,7 @@ class LayerGenerator:
             own = layers_dir / spec.file
             if spec.kind not in MARKED_KINDS or entry is None or not (layers_dir / entry.file).exists():
                 continue
-            key = _key(sha256_file(own))
+            key = layer_key(sha256_file(own))
             if entry.marks_key == key and marks_path(layers_dir, entry).exists():
                 continue
             try:
@@ -610,77 +514,6 @@ class LayerGenerator:
             entry.marks_key = key
 
     # ------------------------------------------------------------------ still image of the scene
-
-    def _compose_pass(
-        self,
-        raw_script: dict[str, Any],
-        used: list[int],
-        specs: list[LayerSpec],
-        visuals_dir: Path,
-        layers_dir: Path,
-        index: LayersIndex,
-        report: LayersReport,
-    ) -> None:
-        """Compose, for free, the image of every scene whose drawings are all made (« to check » ones included)."""
-        script = load_script(raw_script)
-        recipes = self.recipes(script, visuals_dir)
-        visuals = KeyframeGenerator.load_index(visuals_dir)
-        label = self.settings.visuals.label
-        for i in used:
-            scene_specs_ = [s for s in specs if i in s.scenes]
-            entries = [index.layers.get(s.id) for s in scene_specs_]
-            if any(e is None for e in entries):
-                continue
-            recipe, scene = recipes[i], script.scenes[i]
-            assert recipe is not None and scene.staging is not None
-            files = [layers_dir / e.file for e in entries if e is not None]
-            key = _key(recipe, scene.staging.framing, label, *(sha256_file(f) for f in files))
-            existing = next(
-                (
-                    visuals_dir / f"scene_{i:02d}{s}"
-                    for s in IMAGE_SUFFIXES
-                    if (visuals_dir / f"scene_{i:02d}{s}").exists()
-                ),
-                None,
-            )
-            previous = visuals.scenes.get(str(i))
-            layer_ids = [s.id for s in scene_specs_]
-            # The scene is playable as soon as its drawings are accepted, whatever the state of its still image
-            # (#218): a still dropped by hand only keeps the still, it never keeps the scene from moving.
-            reason = self._still_kept_reason(existing, previous, key)
-            # An object scene keeps the key frame it had: « Image fixe » must give it back (#289).
-            made_apart = previous is not None and previous.kind != COMPOSED
-            if reason is None and existing is not None and scene.staging.subject == "object" and made_apart:
-                index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids)
-                continue
-            if reason == "unchanged":
-                index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids, composed_key=key)
-                continue
-            if reason is not None:
-                if str(i) not in index.scenes:  # said once, not at every run
-                    logger.info(f"scène {i + 1} : image fixe conservée ({reason}) ; animée avec ses calques")
-                    report.kept_stills.append(i)
-                index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids)
-                continue
-            frame = compose_still(load_bgr(files[0]))
-            target = visuals_dir / f"scene_{i:02d}.png"
-            if previous is not None and previous.kind != COMPOSED:
-                history.archive(visuals_dir, target.with_suffix(""), previous)  # a paid or dropped still is kept (#238)
-            for suffix in IMAGE_SUFFIXES:
-                target.with_suffix(suffix).unlink(missing_ok=True)
-            save_png(target, frame)
-            if label:
-                labelled = target.with_name(target.stem + ".labelled.png")
-                add_label(target, labelled, label, resource_path(self.settings.captions.fonts_dir))
-                os.replace(labelled, target)
-            visuals.scenes[str(i)] = ImageEntry(
-                key=key, file=target.name, kind=COMPOSED, sha256=sha256_file(target), prompt=""
-            )
-            index.scenes[str(i)] = SceneLayers(recipe=recipe, layers=layer_ids, composed_key=key)
-            report.composed.append(i)
-        KeyframeGenerator.save_index(visuals_dir, visuals)
-
-    REPLACED_DIR = "_remplacées"
 
     def use_composed(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> list[str]:
         """Replace the still image of a scene with the one composed from its drawings (#218).
@@ -700,66 +533,18 @@ class LayerGenerator:
             raise ValueError(
                 f"Scène {scene + 1} : tous les calques ne sont pas dessinés, l'image composée n'existe pas."
             )
-        moved: list[str] = []
-        spare = visuals_dir / self.REPLACED_DIR
-        for suffix in IMAGE_SUFFIXES:
-            old = visuals_dir / f"scene_{scene:02d}{suffix}"
-            if not old.exists():
-                continue
-            spare.mkdir(exist_ok=True)
-            target = spare / old.name
-            n = 1
-            while target.exists():
-                n += 1
-                target = spare / f"{old.stem}.{n}{old.suffix}"
-            os.replace(old, target)
-            moved.append(target.name)
-            history.record(
-                visuals_dir,
-                old.with_suffix(""),
-                target,
-                KeyframeGenerator.load_index(visuals_dir).scenes.get(str(scene)),
-            )
+        moved = move_still_aside(visuals_dir, scene)
         shown = KeyframeGenerator.load_index(visuals_dir)
         shown.scenes.pop(str(scene), None)
         KeyframeGenerator.save_index(visuals_dir, shown)
-        self._compose_pass(raw_script, [scene], specs, visuals_dir, layers_dir, index, LayersReport())
+        compose_pass(
+            self.settings, self.recipes, raw_script, [scene], specs, visuals_dir, layers_dir, index, LayersReport()
+        )
         self.save_index(visuals_dir, index)
         return moved
 
     def still_kept(self, visuals_dir: Path, scene: int) -> str | None:
         """Why the still image of a scene is not the composed one (None when it is, or when there is none)."""
-        existing = next(
-            (
-                visuals_dir / f"scene_{scene:02d}{s}"
-                for s in IMAGE_SUFFIXES
-                if (visuals_dir / f"scene_{scene:02d}{s}").exists()
-            ),
-            None,
-        )
-        if existing is None:
-            return None
-        previous = KeyframeGenerator.load_index(visuals_dir).scenes.get(str(scene))
-        reason = self._still_kept_reason(existing, previous, "")
-        return reason if reason not in (None, "unchanged") else None
-
-    @staticmethod
-    def _still_kept_reason(existing: Path | None, previous: ImageEntry | None, key: str) -> str | None:
-        """Why the still image of a scene is kept as it is: None = compose it, ``"unchanged"`` = already composed.
-
-        Only an image this program made (``GENERATED`` or ``COMPOSED`` with the hash it recorded) is replaced; any
-        other file is the user's and wins (CLAUDE.md, « les fichiers édités à la main gagnent »).
-        """
-        if existing is None:
-            return None
-        if previous is None:
-            return "image déposée à la main : aucune entrée dans l'index des images"
-        if sha256_file(existing) != previous.sha256:
-            return "image déposée à la main : le fichier a changé depuis son enregistrement"
-        if previous.kind == MANUAL:
-            return "image déposée à la main : marquée comme telle dans l'index des images"
-        if previous.kind == COMPOSED and previous.key == key:
-            return "unchanged"
-        return None
+        return still_kept(visuals_dir, scene)
 
     # ------------------------------------------------------------------ files

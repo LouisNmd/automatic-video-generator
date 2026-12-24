@@ -47,6 +47,7 @@ from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, find_c
 from ..engines.images.layers.marks import light_marks
 from ..engines.images.layers.refusals import RecheckResult, RefusalReport
 from ..engines.images.layers.refusals import report as refusal_report
+from ..engines.images.layers.stills import REPLACED_DIR
 from ..engines.montage.preview_state import PreviewState
 from ..engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
 from ..workflow import editing
@@ -677,7 +678,7 @@ def register(
             raise HTTPException(
                 409,
                 f"Confirmation nécessaire : l'image de la scène {index + 1} sera déplacée dans "
-                f"visuals/{LayerGenerator.REPLACED_DIR}/ (rien n'est supprimé).",
+                f"visuals/{REPLACED_DIR}/ (rien n'est supprimé).",
             )
         try:
             with run_lock(run_dir, "engine2d"):

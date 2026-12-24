@@ -277,7 +277,8 @@ class Pipeline:
         stays unplayable is skipped with its reason.
         """
         # Late: it loads NumPy and OpenCV.
-        from ..engines.images.layers.generator import LayerGenerator, flagged_lines
+        from ..engines.images.layers.generator import LayerGenerator
+        from ..engines.images.layers.report import flagged_lines
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "layers"):
