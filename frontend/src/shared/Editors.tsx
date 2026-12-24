@@ -1,4 +1,5 @@
 import { VoiceImpactNotice } from "./VoiceImpactNotice";
+import { FrenchField } from "./FrenchField";
 import { useEffect, useRef, useState } from "react";
 import { type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
 import { useUnsaved } from "./drafts";
@@ -231,9 +232,10 @@ export function TextsEditor({
 }
 
 export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave }: EditorProps<CastView>) {
-  const [look, setLook] = useState(value.look ?? "");
+  const shown = value.look_fr ?? value.look ?? "";
+  const [look, setLook] = useState(shown);
   const [error, setError] = useState<string | null>(null);
-  const patch: ScriptPatch = { scenes: [], cast: [{ id: value.id, look }] };
+  const patch: ScriptPatch = { scenes: [], cast: [{ id: value.id, ...(look !== shown ? { look_fr: look } : {}) }] };
   const save = async () => {
     if (beforeSave && !(await beforeSave())) return false;
     return saveScript(run, patch).then(
@@ -247,12 +249,10 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
       },
     );
   };
-  useUnsaved(`look:${value.id}`, look !== (value.look ?? ""), save, onCancel);
+  useUnsaved(`look:${value.id}`, look !== shown, save, onCancel);
   return (
     <div className="editor">
-      <Field label="Apparence" hint="En anglais">
-        <TextArea value={look} onChange={(e) => setLook(e.target.value)} />
-      </Field>
+      <FrenchField label="Apparence" value={look} onChange={setLook} />
       <p className="small muted">Changer l'apparence redessine le personnage et tous les plans où il apparaît.</p>
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">

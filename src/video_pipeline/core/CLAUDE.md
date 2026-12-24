@@ -24,4 +24,4 @@
 The angle given with a topic (`RunState.brief`) is at most 1000 characters; the run folder is named from the topic only.
 
 ## Files of a run
-`run_state.py` (`manifest.json`, `STAGES`, file names), `segments/previews.json` and `tasks.jsonl`. Writes are atomic (`files.py`). Cache keys and fingerprints go through `hashing.py`: changing one redoes (and may re-bill) existing videos.
+`run_state.py` (`manifest.json`, `STAGES`, file names), `segments/previews.json` and `tasks.jsonl`. Writes are atomic (`files.py`). `french_texts.py` keeps the French of English fields beside the run, in no cache key. Cache keys and fingerprints go through `hashing.py`: changing one redoes (and may re-bill) existing videos.

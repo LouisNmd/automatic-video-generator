@@ -21,7 +21,7 @@ import { usePrice } from "./usePrice";
 
 interface PanelProps {
   cast: NonNullable<RunDetail["cast"]>;
-  proposal?: { scene: number; motion: string; seq: number } | null;
+  proposal?: { scene: number; motion: string; motion_fr?: string; seq: number } | null;
   onRewrite?: (scene: number, hint: string) => void;
   drawing: boolean;
   layerStatus: Record<string, string>;
@@ -91,7 +91,7 @@ export function ScenePanel({
   const [keyword, setKeyword] = useDraft(`${draftKey}:keyword`, scene.emphasis ?? "");
   const [imagePrompt, setImagePrompt] = useDraft(`${draftKey}:image`, scene.image_prompt ?? "");
   const [motionPrompt, setMotionPrompt] = useDraft(`${draftKey}:motion`, scene.motion_prompt ?? "");
-  const [motion, setMotion] = useDraft(`${draftKey}:shot-motion`, scene.shot?.motion ?? "");
+  const [motion, setMotion] = useDraft(`${draftKey}:shot-motion`, scene.shot?.motion_fr ?? scene.shot?.motion ?? "");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
   const [mode, setMode] = useState<string | null>(null);

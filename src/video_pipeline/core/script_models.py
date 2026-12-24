@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal, NamedTuple
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from .config import Settings
@@ -49,6 +49,8 @@ class Character(BaseModel):
             "reconnaissable à son costume, sa coiffure et ses attributs, jamais un portrait réaliste."
         )
     )
+    #: Shown in the app, kept beside the run and never in script.json (#466).
+    look_fr: str = Field("", exclude=True, description="La traduction en français de `look`.")
 
 
 class Shot(BaseModel):
@@ -57,6 +59,9 @@ class Shot(BaseModel):
     The key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts
     written before the split have one ``action`` (a still): it is read as ``frame``, with no motion.
     """
+
+    # ``motion_fr`` is read from Claude and never written: one schema for the app's types, not two.
+    model_config = ConfigDict(json_schema_mode_override="validation")
 
     frame: str = Field(
         description=(
@@ -73,6 +78,7 @@ class Shot(BaseModel):
             "principale. Aucune parole."
         )
     )
+    motion_fr: str = Field("", exclude=True, description="La traduction en français de `motion`.")
     characters: list[str] = Field(description="Identifiants (`cast[].id`) des personnages visibles. Liste vide sinon.")
     camera: Camera = Field(
         description=(
@@ -227,6 +233,7 @@ class Script(BaseModel):
     setting: str = Field(
         description="En anglais : époque et lieu de l'histoire (ex : 'England, 1936, royal palaces, London streets')."
     )
+    setting_fr: str = Field("", exclude=True, description="La traduction en français de `setting`.")
     palette: Literal["warm", "cold"] = Field(
         description=(
             "warm : palette chaude et poussiéreuse (pêche, ocre, orange brûlé) ; cold : palette froide avec une "

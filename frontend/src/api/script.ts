@@ -3,6 +3,9 @@ import { runBase } from "./runs";
 
 export const saveScript = (run: string, patch: object) => api<ScriptSaved>(`${runBase(run)}/script`, json("PUT", patch));
 export const checkScript = (run: string, patch: ScriptPatch) => api<ScriptCheck>(`${runBase(run)}/script/check`, json("POST", patch));
+/** « Traduire en français » for a video made before (#466). */
+export const translateFields = (run: string, fields: string[]) =>
+  api<Record<string, boolean>>(`${runBase(run)}/script/french`, json("POST", { fields }));
 export const originalScript = (run: string) => api<{ scenes?: { text?: string }[] }>(`${runBase(run)}/script/original`);
 export const redrawPlan = (run: string, patch: ScriptPatch) => api<Plan>(`${runBase(run)}/script/redraw-plan`, json("POST", patch));
 export const proofreadScript = (run: string, body: object) => api<JobView>(`${runBase(run)}/script/proofread`, json("POST", body));
@@ -20,7 +23,7 @@ export const removeScene = (run: string, scene: number) => restructure(run, `/${
 export const moveScene = (run: string, scene: number, direction: "up" | "down") =>
   restructure(run, `/${scene}/move`, json("POST", { direction }));
 export const addScene = (run: string, index: number, beat: unknown) => restructure(run, "", json("POST", { index, beat }));
-export const saveScenePlan = (run: string, scene: number, shot: unknown, staging: unknown) =>
-  restructure(run, `/${scene}/plan`, json("PUT", { shot, staging }));
+export const saveScenePlan = (run: string, scene: number, shot: unknown, staging: unknown, french: object = {}) =>
+  restructure(run, `/${scene}/plan`, json("PUT", { shot, staging, ...french }));
 export const writeScenePlan = (run: string, scene: number, body: object) =>
   api<JobView>(`${runBase(run)}/script/scenes/${scene}/plan`, json("POST", body));

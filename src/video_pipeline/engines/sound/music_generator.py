@@ -47,6 +47,17 @@ PROMPTS = {
     "Léger et curieux": f"{_BRIEF} Light and curious, gentle pizzicato and soft marimba, playful but discreet.",
     "Épique": f"{_BRIEF} Epic and solemn, slow orchestral swell, low brass and strings, grand but not overwhelming.",
 }
+#: The same, as the app shows them (#466): an untouched suggestion is sent with its English text, without any call.
+PROMPTS_FR = {
+    "Mystère": "Musique discrète de documentaire historique, instrumentale, sans voix. Mystérieuse et lente, cordes "
+    "graves et douces, nappe légère, l'impression de quelque chose de caché.",
+    "Tension": "Musique discrète de documentaire historique, instrumentale, sans voix. Tendue, qui monte lentement, "
+    "notes graves répétées, percussions légères, jamais forte.",
+    "Léger et curieux": "Musique discrète de documentaire historique, instrumentale, sans voix. Légère et curieuse, "
+    "pizzicato délicat et marimba doux, enjouée mais discrète.",
+    "Épique": "Musique discrète de documentaire historique, instrumentale, sans voix. Épique et solennelle, lente "
+    "montée de l'orchestre, cuivres graves et cordes, ample sans être écrasante.",
+}
 _SAFE = re.compile(r"[^\w .-]+")
 _FORMAT_REFUSED = re.compile(r"output[_ ]?format", re.IGNORECASE)
 

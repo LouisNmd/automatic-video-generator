@@ -11,6 +11,7 @@ const library = (extra: object = {}) => ({
   tier: "starter",
   unavailable: "",
   licence: "Instrumental. Usage commercial permis sur les offres payantes ElevenLabs (hors cinéma, télé, radio et jeux de studio). Vérifiez les conditions de votre offre.",
+  prompts_sent: {},
   prompts: { Mystère: "Mysterious background", Épique: "Epic background" },
   default_seconds: 60,
   min_seconds: 15,

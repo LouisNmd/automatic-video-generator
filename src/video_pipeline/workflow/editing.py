@@ -47,6 +47,9 @@ class ShotPatch(BaseModel):
     camera: Camera | None = None
     light: str | None = None
     characters: list[str] | None = None
+    #: Typed in French: translated before saving (:mod:`.french`), never written in the script.
+    frame_fr: str | None = Field(default=None, exclude=True)
+    motion_fr: str | None = Field(default=None, exclude=True)
 
 
 class ScenePatch(BaseModel):
@@ -93,6 +96,7 @@ def check_claims(claims: list[str]) -> list[str]:
 class CastPatch(BaseModel):
     id: str
     look: str | None = None
+    look_fr: str | None = None
 
 
 class ScriptPatch(BaseModel):
@@ -103,6 +107,8 @@ class ScriptPatch(BaseModel):
     hashtags: list[str] | None = None
     #: Time and place of the story, in English (the image prompts use it).
     setting: str | None = None
+    #: The same, typed in French: translated before saving (#466).
+    setting_fr: str | None = None
     #: "warm" or "cold": the palette of the whole film (checked when the script is validated).
     palette: str | None = None
     #: ``awe`` / ``surprise`` / ``tension`` (the emotion aimed at); an empty string clears it (#114).

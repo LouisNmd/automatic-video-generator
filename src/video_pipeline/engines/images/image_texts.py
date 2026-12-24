@@ -17,8 +17,8 @@ from pydantic import BaseModel, Field
 from ...core.config import Settings
 from ...core.drawings import LayersIndex
 from ...core.files import read_model, write_json_atomic
-from ...core.hashing import sha256_file, sha256_text
-from ...core.run_state import VISUALS_DIR
+from ...core.french_texts import TRANSLATIONS, french_of, keep_french, text_hash
+from ...core.hashing import sha256_file
 from ...core.scene2d_choices import choice_of, resolved_mode
 from ...core.script_models import Scene, Script
 from ...core.staging import RECIPE_LABELS, Recipe
@@ -26,11 +26,24 @@ from .layers.specs import LayerError, planned_recipes, scene_specs
 from .visuals.prompts import keyframe_prompt
 
 FieldId = Literal["frame", "image_prompt", "decor", "object"]
+__all__ = [
+    "PROPOSALS",
+    "TRANSLATIONS",
+    "Drawing",
+    "ImageText",
+    "Proposal",
+    "ProposedText",
+    "drawing",
+    "dropped",
+    "french_of",
+    "keep_french",
+    "proposal_of",
+    "recipe_of",
+    "text_hash",
+]
 
 #: Proposals of new texts, by scene, waiting for « Accepter » or « Refuser ».
 PROPOSALS = "image_rewrite.json"
-#: French translations of English texts, keyed by the fingerprint of the English one. Never a cache key.
-TRANSLATIONS = "descriptions_fr.json"
 
 LABELS: dict[str, str] = {
     "frame": "Description de cette image",
@@ -69,10 +82,6 @@ class Drawing:
     def fingerprint(self) -> str:
         texts = [[field.id, field.text] for field in self.fields]
         return text_hash(json.dumps([self.recipe, texts], ensure_ascii=False))
-
-
-def text_hash(text: str) -> str:
-    return sha256_text(text)[:16]
 
 
 def recipe_of(visuals_dir: Path, script: Script, index: int) -> Recipe | None:
@@ -138,33 +147,6 @@ def dropped(visuals_dir: Path, script: Script, index: int, recipe: Recipe | None
         if entry.origin == "manual" or (path.is_file() and entry.sha256 != sha256_file(path)):
             return True
     return False
-
-
-# ------------------------------------------------------------------ translations
-
-
-class _Translations(BaseModel):
-    french: dict[str, str] = Field(default_factory=dict)
-
-
-def _translations(run_dir: Path) -> _Translations:
-    try:
-        return _Translations.model_validate_json((run_dir / VISUALS_DIR / TRANSLATIONS).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return _Translations()
-
-
-def french_of(run_dir: Path, text: str) -> str | None:
-    """The French of ``text`` as it reads now; an older translation is never shown."""
-    return _translations(run_dir).french.get(text_hash(text))
-
-
-def keep_french(run_dir: Path, pairs: dict[str, str]) -> None:
-    """Remember translations (English text -> French text)."""
-    data = _translations(run_dir)
-    data.french.update({text_hash(english): french for english, french in pairs.items() if english and french})
-    (run_dir / VISUALS_DIR).mkdir(parents=True, exist_ok=True)
-    write_json_atomic(run_dir / VISUALS_DIR / TRANSLATIONS, data.model_dump())
 
 
 # ------------------------------------------------------------------ proposals

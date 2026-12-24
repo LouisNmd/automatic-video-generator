@@ -14,6 +14,7 @@ from ...core.script_rules import motion_problems
 
 class ScenePlan(BaseModel):
     shot: Shot
+    frame_fr: str = Field("", description="La traduction en français de `shot.frame`.")
     staging: Staging = Field(description="Description de la scène pour le moteur d'animation 2D.")
 
 

@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ...core import run_files
+from ...core.french_texts import keep_french
 from ...core.run_state import (
     REVIEW,
 )
@@ -17,7 +18,7 @@ from ...core.script_models import Shot, Staging
 from ...engines.script import scene_structure
 from ...engines.script.script_review import ReviewRecord, texts_hash
 from ...engines.script.script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
-from ...workflow import editing, silent_voice
+from ...workflow import editing, french, silent_voice
 from ...workflow.estimates import (
     estimate_plan,
     estimate_proofreading,
@@ -69,8 +70,16 @@ class MoveScene(BaseModel):
     direction: scene_structure.Direction
 
 
+class FrenchRequest(BaseModel):
+    #: ``setting``, ``look:<id>``, ``motion:<scene>`` or ``frame:<scene>``.
+    fields: list[str] = Field(min_length=1, max_length=20)
+
+
 class ScenePlanBody(BaseModel):
     shot: Shot
+    #: The same two texts typed in French: translated before saving (#466).
+    frame_fr: str | None = None
+    motion_fr: str | None = None
     staging: Staging | None = None
 
 
@@ -168,7 +177,8 @@ def register_check(app: FastAPI, api: Api) -> None:
         """What a change not saved yet would have drawn again (the « Ambiance » stage, #407). Free."""
         run_dir = api.run_dir(run)
         try:
-            raw = editing.apply_patch(run_files.read_script(run_dir), patch)
+            before = run_files.read_script(run_dir)
+            raw = editing.apply_patch(before, french.preview_patch(run_dir, before, patch))
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return plan_redraw(run_dir, rs_settings(run_dir, api.settings()), raw)
@@ -178,7 +188,7 @@ def register_check(app: FastAPI, api: Api) -> None:
         run_dir = api.run_dir(run)
         try:
             before = run_files.read_script(run_dir)
-            raw = editing.apply_patch(before, patch)
+            raw = editing.apply_patch(before, french.preview_patch(run_dir, before, patch))
         except ValueError as e:
             return editing.ScriptCheck(valid=False, error=str(e))
         settings = rs_settings(run_dir, api.settings())
@@ -193,12 +203,33 @@ def register_save(app: FastAPI, api: Api) -> None:
     def save_script(run: str, patch: editing.ScriptPatch) -> ScriptSaved:
         run_dir = api.editable(run)
         settings = rs_settings(run_dir, api.settings())
+        pairs: dict[str, str] = {}
         try:
             before = run_files.read_script(run_dir)
-            raw = editing.apply_patch(before, patch)
+            english = patch
+            if french.changes(run_dir, before, patch):
+                english, pairs = french.translate_patch(run_dir, api.claude_settings(settings), before, patch)
+            raw = editing.apply_patch(before, english)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
-        return api.save_edited(run_dir, settings, before, raw, bool(patch.silent_voice))
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)) from e
+        saved = api.save_edited(run_dir, settings, before, raw, bool(patch.silent_voice))
+        keep_french(run_dir, pairs)  # only once the English is really saved
+        return saved
+
+    @app.post("/api/runs/{run}/script/french")
+    def script_french(run: str, body: FrenchRequest) -> dict[str, bool]:
+        """« Traduire en français » (a video made before): a fraction of a cent, the click is the agreement."""
+        run_dir = api.editable(run)
+        settings = rs_settings(run_dir, api.settings())
+        try:
+            french.to_french(run_dir, api.claude_settings(settings), run_files.read_script(run_dir), body.fields)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)) from e
+        return {"done": True}
 
 
 def register_structure(app: FastAPI, api: Api) -> None:
@@ -252,18 +283,44 @@ def register_structure(app: FastAPI, api: Api) -> None:
     def save_scene_plan(run: str, index: int, body: ScenePlanBody) -> Restructured:
         """Keeps the shot of one scene, proposed or written by hand, while scenes may still change."""
 
+        shot, pairs = body.shot, dict[str, str]()
+        if body.frame_fr is not None or body.motion_fr is not None:
+            run_dir = api.editable(run)
+            patch = editing.ScriptPatch(
+                scenes=[
+                    editing.ScenePatch(
+                        index=index, shot=editing.ShotPatch(frame_fr=body.frame_fr, motion_fr=body.motion_fr)
+                    )
+                ]
+            )
+            try:
+                # The French is compared with the proposal on screen, not with the scene still empty on disk.
+                shown = run_files.read_script(run_dir)
+                shown["scenes"][index]["shot"] = body.shot.model_dump(mode="json", exclude_none=True)
+                if french.changes(run_dir, shown, patch):
+                    english, pairs = french.translate_patch(run_dir, api.claude_settings(api.settings()), shown, patch)
+                    written = english.scenes[0].shot
+                    assert written is not None
+                    shot = body.shot.model_copy(update=written.model_dump(exclude_none=True))
+            except (ValueError, LookupError) as e:
+                raise HTTPException(422, str(e)) from e
+            except RuntimeError as e:
+                raise HTTPException(502, str(e)) from e
+
         def change(raw: dict[str, Any]) -> tuple[dict[str, Any], dict[int, int], list[str]]:
             scenes = raw.get("scenes") or []
             if not 0 <= index < len(scenes):
                 raise ValueError(f"Scène {index + 1} inconnue")
-            if not body.shot.frame.strip():
+            if not shot.frame.strip():
                 raise ValueError("Décrivez l'image de départ.")
-            scenes[index]["shot"] = body.shot.model_dump(mode="json", exclude_none=True)
+            scenes[index]["shot"] = shot.model_dump(mode="json", exclude_none=True)
             if body.staging is not None:
                 scenes[index]["staging"] = body.staging.model_dump(mode="json", exclude_none=True)
             return raw, {i: i for i in range(len(scenes))}, []
 
-        return _restructure(run, change)
+        saved = _restructure(run, change)
+        keep_french(api.run_dir(run), pairs)
+        return saved
 
     @app.get("/api/runs/{run}/script/original")
     def original_script(run: str) -> dict[str, Any]:

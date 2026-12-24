@@ -7,7 +7,8 @@ import { Field } from "../../ui/Field";
 import { formatUsd } from "../../format";
 import type { RunCtx } from "../../shared/useRun";
 import { Button } from "../../ui/Button";
-import { Select, TextInput } from "../../ui/inputs";
+import { Select } from "../../ui/inputs";
+import { FrenchField } from "../../shared/FrenchField";
 import { Panel } from "../../ui/Panel";
 import { redrawPlan, saveScript } from "../../api/script";
 
@@ -21,7 +22,7 @@ export function MoodStage({ r }: { r: RunCtx }) {
     <Panel title="Ambiance" level={3}>
       <p className="small muted">Pour toutes les images de la vidéo, des personnages aux scènes.</p>
       {/* Remounted when the saved values change: the fields show what the script now holds. */}
-      <MoodEditor key={`${setting}|${palette}`} r={r} setting={setting} palette={palette} />
+      <MoodEditor key={`${setting}|${detail.setting_fr}|${palette}`} r={r} setting={setting} palette={palette} />
       <ShotsPanel
         run={detail.id}
         refresh={detail}
@@ -35,13 +36,16 @@ export function MoodStage({ r }: { r: RunCtx }) {
 }
 
 function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palette: string }) {
-  const [place, setPlace] = useState(setting);
+  const french = r.detail.setting_fr;
+  const shown = french ?? setting;
+  const [place, setPlace] = useState(shown);
   const [tone, setTone] = useState(palette);
   const [answer, setAnswer] = useState<{ key: string; plan: Plan } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = r.detail.id;
-  const dirty = place.trim() !== setting || tone !== palette;
-  const patch: ScriptPatch = { setting: place, palette: tone, scenes: [], cast: [] };
+  const typed = place.trim() !== shown;
+  const dirty = typed || tone !== palette;
+  const patch: ScriptPatch = { ...(typed ? { setting_fr: place } : {}), palette: tone, scenes: [], cast: [] };
   const key = JSON.stringify(patch);
 
   // What saving would have drawn again, and its cost: the engine's cache rules say it, before anything is saved.
@@ -62,7 +66,7 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
   }, [run, key, dirty]);
 
   const reset = () => {
-    setPlace(setting);
+    setPlace(shown);
     setTone(palette);
   };
   const save = async () => {
@@ -82,9 +86,17 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
 
   return (
     <div className="editor">
-      <Field label="Époque et lieu" hint="En anglais">
-        <TextInput value={place} onChange={(e) => setPlace(e.target.value)} />
-      </Field>
+      <FrenchField
+        label="Époque et lieu"
+        multiline={false}
+        value={place}
+        onChange={setPlace}
+        english={setting}
+        french={french}
+        run={run}
+        fieldRef="setting"
+        onTranslated={() => r.load()}
+      />
       <Field label="Palette">
         <Select value={tone} onChange={(e) => setTone(e.target.value)}>
           {Object.entries(PALETTE_LABELS).map(([k, label]) => (

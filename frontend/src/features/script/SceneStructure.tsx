@@ -3,11 +3,11 @@ import { useState } from "react";
 import { type RunDetail, type SceneView, type Schemas } from "../../api/client";
 import { sceneNumber } from "../../format";
 import { useConfirmText } from "../../shared/Confirm";
-import { Field } from "../../ui/Field";
-import { TextArea } from "../../ui/TextArea";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { FrenchField } from "../../shared/FrenchField";
+import { useUnsaved } from "../../shared/drafts";
 import { addScene, moveScene, removeScene, saveScenePlan } from "../../api/script";
 
 const BEAT_LABELS: Record<string, string> = {
@@ -39,13 +39,15 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
 
   const send = async (change: () => Promise<Schemas["Restructured"]>) => {
     setError(null);
-    if (!(await beforeSave())) return;
+    if (!(await beforeSave())) return false;
     try {
       const result = await change();
       setWarnings(result.warnings ?? []);
       onChanged();
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     }
   };
   const remove = async (scene: SceneView) => {
@@ -93,7 +95,7 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
                       busy={busy}
                       proposal={proposal?.scene === scene.index ? proposal : null}
                       onPlan={() => onPlan(scene.index)}
-                      onSave={(shot, staging) => send(() => saveScenePlan(detail.id, scene.index, shot, staging))}
+                      onSave={(shot, staging, french) => send(() => saveScenePlan(detail.id, scene.index, shot, staging, french))}
                     />
                   ) : null}
                 </li>
@@ -142,30 +144,56 @@ function PlanForm({
   busy: boolean;
   proposal: PlanProposal | null;
   onPlan: () => void;
-  onSave: (shot: Schemas["Shot"], staging: Schemas["Staging"] | null) => void;
+  onSave: (shot: Schemas["Shot"], staging: Schemas["Staging"] | null, french: Record<string, string>) => Promise<boolean>;
 }) {
-  const [frame, setFrame] = useState(proposal?.shot.frame ?? "");
-  const [motion, setMotion] = useState(proposal?.shot.motion ?? "");
+  const shownFrame = proposal?.frame_fr || (proposal?.shot.frame ?? "");
+  const shownMotion = proposal?.motion_fr || (proposal?.shot.motion ?? "");
+  const [frame, setFrame] = useState(shownFrame);
+  const [motion, setMotion] = useState(shownMotion);
   const number = sceneNumber(scene.index);
+  // The shot keeps the English of the proposal; what was typed goes apart, to be translated.
   const shot: Schemas["Shot"] = {
-    ...(proposal?.shot ?? { characters: [], camera: "static", light: "" }),
-    frame,
-    motion,
+    ...(proposal?.shot ?? { characters: [], camera: "static", light: "", frame: "", motion: "", motion_fr: "" }),
   };
+  const french = {
+    ...(frame !== shownFrame ? { frame_fr: frame } : {}),
+    ...(motion !== shownMotion ? { motion_fr: motion } : {}),
+  };
+  // Kept when leaving the page is asked about (#311).
+  useUnsaved(
+    `plan:${scene.index}`,
+    Object.keys(french).length > 0,
+    () => onSave(shot, proposal?.staging ?? null, french),
+    () => {
+      setFrame(shownFrame);
+      setMotion(shownMotion);
+    },
+  );
   return (
     <div className="editor">
       {proposal ? <p className="small muted">Proposition de Claude : rien n'est enregistré tant que vous n'avez pas cliqué.</p> : null}
-      <Field label="Image de départ" hint="En anglais">
-        <TextArea aria-label={`Image de départ de la scène ${number}`} value={frame} onChange={(e) => setFrame(e.target.value)} />
-      </Field>
-      <Field label="Mouvement" hint="En anglais">
-        <TextArea aria-label={`Mouvement de la scène ${number}`} value={motion} onChange={(e) => setMotion(e.target.value)} />
-      </Field>
+      <FrenchField
+        label="Image de départ"
+        ariaLabel={`Image de départ de la scène ${number}`}
+        value={frame}
+        onChange={setFrame}
+        english={proposal?.shot.frame}
+        french={proposal?.frame_fr}
+      />
+      <FrenchField
+        label="Mouvement"
+        ariaLabel={`Mouvement de la scène ${number}`}
+        value={motion}
+        onChange={setMotion}
+        english={proposal?.shot.motion}
+        french={proposal?.motion_fr}
+        service="pour l'animation"
+      />
       <div className="actions">
         <Button size="small" disabled={busy || !scene.text.trim()} onClick={onPlan}>
           Écrire le plan avec Claude
         </Button>
-        <Button variant="primary" size="small" disabled={busy || !frame.trim()} onClick={() => onSave(shot, proposal?.staging ?? null)}>
+        <Button variant="primary" size="small" disabled={busy || !frame.trim()} onClick={() => onSave(shot, proposal?.staging ?? null, french)}>
           Enregistrer le plan
         </Button>
       </div>

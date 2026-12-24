@@ -8,6 +8,7 @@ A billed request is **never resent after a response** (a retry only when the con
 - Models and effort come from the settings (`claude-sonnet-5-6` for writing and checks, `claude-haiku-5-5` for translation, proofreading and archive queries).
 - Claude 5.x **rejects `temperature` and `top_p`** (400).
 - Sonnet 5.6 always thinks and defaults to `medium` effort: `llm.effort` (default `high`) is sent with every call, **never to Haiku** (#453). A paused web search is resumed with system prompt, tools and earlier messages unchanged.
+- French ⇄ English of what the person writes goes through `translation.py` only (#466): nothing is saved unless every text came back with its numbers.
 - Use structured outputs (`parse`), not hand-parsed JSON. They are incompatible with citations, hence the fact-check's two calls.
 
 ## ElevenLabs (`elevenlabs.py`)

@@ -30,6 +30,8 @@ class SceneMotion(BaseModel):
         )
     )
 
+    motion_fr: str = Field("", description="La traduction en français de `motion`.")
+
 
 class MotionBatch(BaseModel):
     scenes: list[SceneMotion] = Field(description="Une entrée par scène demandée.")
@@ -42,6 +44,8 @@ class MotionWriter:
         self.settings = settings
         self.llm = llm or LLMClient(settings)
         self.attempts = attempts
+        #: English motion → its French, for the last ``write`` (#466).
+        self.french: dict[str, str] = {}
 
     def write(self, script: Script, indexes: list[int], hint: str | None = None) -> dict[int, str]:
         """Return the motion of each scene in ``indexes``, every one of them passing the rules.
@@ -55,9 +59,13 @@ class MotionWriter:
         todo = sorted(set(indexes))
         answers: dict[int, str] = {}
         problems: dict[int, list[str]] = {}
+        self.french = {}
         for attempt in range(1, self.attempts + 1):
             batch = self.llm.parse(system, _user_prompt(script, todo, problems, hint), MotionBatch)
             proposed = {item.index: item.motion.strip() for item in batch.scenes if item.index in todo}
+            self.french.update(
+                {item.motion.strip(): item.motion_fr.strip() for item in batch.scenes if item.motion_fr.strip()}
+            )
             problems = {}
             for i in todo:
                 found = _problems_of(script, i, proposed.get(i, ""))

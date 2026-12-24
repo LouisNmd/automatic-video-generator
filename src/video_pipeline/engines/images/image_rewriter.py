@@ -12,6 +12,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from ...connectors.claude import LLMClient
+from ...connectors.translation import translate
 from ...core.config import Settings, resource_path
 from ...core.script_models import Script
 from .image_texts import Drawing, ImageText, Proposal, ProposedText, french_of, keep_french
@@ -19,11 +20,6 @@ from .visuals.prompts import scene_cast
 
 #: Longest instruction.
 MAX_INSTRUCTIONS = 1000
-
-_TRANSLATE = (
-    "You translate texts that describe a picture, between English and French. Keep every detail, add none, and keep "
-    "the proper names. Answer with the same field identifiers."
-)
 
 
 class _Rewritten(BaseModel):
@@ -38,15 +34,6 @@ class _Answer(BaseModel):
     impossible: str = Field(
         default="", description="Vide, sauf si la consigne est impossible pour ce plan : une phrase en français."
     )
-
-
-class _Text(BaseModel):
-    id: str
-    text: str
-
-
-class _Texts(BaseModel):
-    fields: list[_Text]
 
 
 class ImageRewriter:
@@ -120,10 +107,7 @@ class ImageRewriter:
         )
 
     def _translate(self, language: str, texts: dict[str, str]) -> dict[str, str]:
-        user = f"Translate into {language}:\n" + "\n".join(f"[{name}] {text}" for name, text in texts.items())
-        model = self.settings.assembler.ambience.translate_model
-        answer = self.llm.parse(_TRANSLATE, user, _Texts, model=model, max_tokens=2000)
-        return {item.id: item.text.strip() for item in answer.fields if item.text.strip()}
+        return translate(self.llm, self.settings, language, texts)
 
 
 def _proposal(plan: Drawing, instructions: str, answer: _Answer) -> Proposal:

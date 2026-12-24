@@ -931,6 +931,17 @@
               }
             ],
             "title": "Look"
+          },
+          "look_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Fr"
           }
         },
         "required": [
@@ -964,6 +975,17 @@
             "default": "",
             "title": "Look",
             "type": "string"
+          },
+          "look_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Fr"
           },
           "name": {
             "default": "",
@@ -2696,6 +2718,24 @@
         "title": "FoldersView",
         "type": "object"
       },
+      "FrenchRequest": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "title": "FrenchRequest",
+        "type": "object"
+      },
       "GeneratedMusicView": {
         "properties": {
           "id": {
@@ -4180,6 +4220,13 @@
             "title": "Prompts",
             "type": "object"
           },
+          "prompts_sent": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Prompts Sent",
+            "type": "object"
+          },
           "tier": {
             "default": "",
             "title": "Tier",
@@ -4196,6 +4243,7 @@
           "musics",
           "licence",
           "prompts",
+          "prompts_sent",
           "default_seconds",
           "min_seconds",
           "max_seconds",
@@ -6035,6 +6083,17 @@
             ],
             "title": "Setting"
           },
+          "setting_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Fr"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/StageState"
@@ -6549,6 +6608,28 @@
       },
       "ScenePlanBody": {
         "properties": {
+          "frame_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Fr"
+          },
+          "motion_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Fr"
+          },
           "shot": {
             "$ref": "#/components/schemas/Shot"
           },
@@ -7224,6 +7305,17 @@
             ],
             "title": "Setting"
           },
+          "setting_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Fr"
+          },
           "silent_voice": {
             "anyOf": [
               {
@@ -7461,6 +7553,12 @@
             "description": "En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action principale. Aucune parole.",
             "title": "Motion",
             "type": "string"
+          },
+          "motion_fr": {
+            "default": "",
+            "description": "La traduction en français de `motion`.",
+            "title": "Motion Fr",
+            "type": "string"
           }
         },
         "required": [
@@ -7586,6 +7684,17 @@
             ],
             "title": "Frame"
           },
+          "frame_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Fr"
+          },
           "light": {
             "anyOf": [
               {
@@ -7607,6 +7716,17 @@
               }
             ],
             "title": "Motion"
+          },
+          "motion_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Fr"
           }
         },
         "title": "ShotPatch",
@@ -7631,6 +7751,17 @@
             "title": "Frame",
             "type": "string"
           },
+          "frame_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Fr"
+          },
           "light": {
             "default": "",
             "title": "Light",
@@ -7640,6 +7771,17 @@
             "default": "",
             "title": "Motion",
             "type": "string"
+          },
+          "motion_fr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Fr"
           }
         },
         "title": "ShotView",
@@ -13475,6 +13617,60 @@
           }
         },
         "summary": "Check Script"
+      }
+    },
+    "/api/runs/{run}/script/french": {
+      "post": {
+        "description": "« Traduire en français » (a video made before): a fraction of a cent, the click is the agreement.",
+        "operationId": "script_french_api_runs__run__script_french_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrenchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Script French Api Runs  Run  Script French Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Script French"
       }
     },
     "/api/runs/{run}/script/original": {

@@ -3,6 +3,7 @@ import { type CastView, type ScenePrompt, type SceneView } from "../../api/clien
 import { CopyButton } from "../../shared/copy";
 import { Field } from "../../ui/Field";
 import { TextArea } from "../../ui/TextArea";
+import { FrenchField } from "../../shared/FrenchField";
 import { typed, useDraft, useUnsaved } from "../../shared/drafts";
 import { Button } from "../../ui/Button";
 import { Checkbox, Select, TextInput } from "../../ui/inputs";
@@ -387,39 +388,54 @@ export function MotionPlan({
   proposal,
   onRewrite,
   onSave,
+  run,
+  onTranslated,
 }: {
+  run: string;
+  onTranslated: () => void;
   scene: SceneView;
   busy: boolean;
   /** The text typed and not yet saved (kept by the panel across scene changes). */
   draft: string;
   setDraft: (value: string) => void;
-  proposal?: { scene: number; motion: string; seq: number } | null;
+  proposal?: { scene: number; motion: string; motion_fr?: string; seq: number } | null;
   onRewrite?: (scene: number, hint: string) => void;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
   const number = scene.index + 1;
-  const saved = scene.shot?.motion ?? "";
+  const english = scene.shot?.motion ?? "";
+  const french = scene.shot?.motion_fr;
+  const saved = french ?? english;
   const [hint, setHint] = useState("");
 
   useEffect(() => {
     if (!proposal || proposal.scene !== scene.index || applied.has(proposal.seq)) return;
     applied.add(proposal.seq);
-    setDraft(proposal.motion);
+    setDraft(proposal.motion_fr || proposal.motion);
   }, [proposal, scene.index, setDraft]);
+
+  // Claude's proposal left as it is already has its English: nothing to translate back.
+  const written = (text: string) =>
+    proposal?.scene === scene.index && text === proposal.motion_fr ? { motion: proposal.motion } : { motion_fr: text };
 
   return (
     <div className="image-plan">
-      <Field label="Ce qui se passe pendant la scène, de l'image de départ à la pose finale" hint="En anglais">
-        <TextArea
-          aria-label={`Animation de la scène ${number}`}
-          value={draft}
-          disabled={busy}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-      </Field>
+      <FrenchField
+        label="Ce qui se passe pendant la scène, de l'image de départ à la pose finale"
+        ariaLabel={`Animation de la scène ${number}`}
+        value={draft}
+        disabled={busy}
+        onChange={setDraft}
+        english={english}
+        french={french}
+        run={run}
+        fieldRef={`motion:${scene.index}`}
+        onTranslated={onTranslated}
+        service="pour l'animation"
+      />
       {draft !== saved ? (
         <p className="small">
-          <Button variant="primary" size="small" disabled={busy} onClick={() => onSave({ shot: { motion: draft } })}>
+          <Button variant="primary" size="small" disabled={busy} onClick={() => onSave({ shot: written(draft) })}>
             Enregistrer l'animation
           </Button>{" "}
           <Button size="small" onClick={() => setDraft(saved)}>

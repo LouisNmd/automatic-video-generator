@@ -29,5 +29,5 @@ test("« Ambiance » says what will be redrawn before saving, and saves only the
   expect(puts).toEqual([]);
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  expect(puts).toEqual([{ setting: "Paris", palette: "cold", scenes: [], cast: [] }]);
+  expect(puts).toEqual([{ palette: "cold", scenes: [], cast: [] }]); // the text did not change: no translation
 });
