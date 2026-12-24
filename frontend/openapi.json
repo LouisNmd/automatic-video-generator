@@ -3051,6 +3051,17 @@
             "title": "Can Revert",
             "type": "boolean"
           },
+          "check_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Usd"
+          },
           "choice": {
             "anyOf": [
               {
@@ -5404,6 +5415,7 @@
               "none",
               "pending",
               "ok",
+              "own_words",
               "contested"
             ],
             "title": "Status",

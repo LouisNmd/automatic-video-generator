@@ -25,7 +25,7 @@ A personal Python pipeline and Mac app that turns a topic into a short vertical 
 3. **Understood on first listen** (wins over pacing on conflict): every person, place and link is introduced before it is used, no unexplained word, 4-7 `essentials` the viewer must get.
 4. **Images show what the voice says, at that moment.** A **hand-drawn 2D cartoon**, one style for every video, the same characters in every shot; real figures are stylised cartoon versions. No stock photos. A scene may show one real archive picture from Wikimedia Commons, chosen by hand, never automatic (Louis, 21 December 2026, #305).
 5. **A natural, human voice**: native French voice, the whole script read in one take.
-6. **Facts are true**: every factual claim is checked with web search before voicing; a claim judged false blocks the run.
+6. **Facts are true**: every factual claim is checked with web search before voicing; a claim judged false blocks the run. One exception, decided by Louis (#465): a hook sentence he wrote himself is kept as « non vérifiée », never « confirmé ».
 7. **Disclosure**: images and clips are AI-generated; `credits.txt` says so and it goes into the post caption.
 
 **Attention rules need a source** (`docs/attention-sources.md`): each rule about the viewer's attention has a row (evidence A/B/C or « hypothèse »), cited `[Rn]` next to the rule. **No unsourced attention figure in a prompt** (never the « goldfish » myth). A new rule adds its row in the same PR.

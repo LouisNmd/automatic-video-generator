@@ -1,5 +1,10 @@
 # Journal des versions
 
+## Non publié
+
+- **Accroche** : les finalistes s'affichent dès la fin de la recherche (l'écran restait sur « Aucune recherche ») ; tant qu'aucune n'est choisie, la barre ne propose plus de repayer en bouton principal ; une recherche illisible est dite comme telle et conservée (#464).
+- Accroche : choisir une finaliste ne redemande plus la vérification des faits déjà payée ; votre propre phrase est gardée « non vérifiée » sans bloquer, avec un bouton facultatif « Vérifier cette phrase » ; changer d'avis repart du texte d'origine, sans frais (#465).
+
 ## 1.10.0 — décembre 2026
 
 - Documentation du code réorganisée : un `CLAUDE.md` court et une notice par dossier. Rien ne change à l'usage (#451).

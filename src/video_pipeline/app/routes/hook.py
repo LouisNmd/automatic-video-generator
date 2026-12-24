@@ -28,7 +28,7 @@ from ...engines.hook.hook_engine import read_history
 from ...engines.hook.models import HookEntry, HookResult
 from ...workflow import editing, hook_choice
 from ...workflow.hook_choice import EditView
-from ...workflow.planning import Plan, plan_stage
+from ...workflow.planning import Plan, plan_scene_check, plan_stage
 from ...workflow.validation import StageState, stage_states
 from ..jobs import JobView
 
@@ -71,6 +71,8 @@ class HookView(BaseModel):
     reverification: Reverification
     #: True when the script before the choice is kept (« revenir au texte d'avant »).
     can_revert: bool = False
+    #: What « Vérifier cette phrase » costs, offered for a sentence the person wrote and kept unchecked (#465).
+    check_usd: float | None = None
     stage: StageState | None = None
 
 
@@ -135,7 +137,13 @@ def _view(run_dir: Path, settings: Settings) -> HookView:
         can_revert=(run_dir / hook_choice.HOOK_BEFORE).exists(),
         stage=next((s for s in stage_states(run_dir, settings) if s.stage == "hook"), None),
     )
+    if view.reverification.status == "own_words":
+        check = plan_scene_check(run_dir, settings, 0)
+        view.check_usd = check.usd_high if check.paid else None
     if result is not None:
+        # What a choice starts from: the edits apply to it, not to the text of an earlier choice (#465).
+        if raw:
+            raw = hook_choice.base_of(run_dir)[0]
         by_id = {e.id: e for e in result.entries}
         view.weak_subject, view.reason, view.warnings = result.weak_subject, result.reason, result.warnings
         view.finalists = [_finalist(by_id[i], raw) for i in result.finalists]
@@ -216,9 +224,16 @@ def register(
         choice = hook_store.read_choice(run_dir)
         if choice is None or not choice.changed_scenes:
             raise HTTPException(422, "Aucune scène n'a changé avec l'accroche : il n'y a rien à revérifier.")
-        plan = plan_stage(run_dir, cfg, "factcheck")
+        own_words = hook_store.reverification(run_dir, choice).status == "own_words"
+        plan = plan_scene_check(run_dir, cfg, 0) if own_words else plan_stage(run_dir, cfg, "factcheck")
         if plan.paid and not body.confirmed:
             return needs_confirmation(plan)
+        if own_words and plan.paid:
+            try:
+                with run_lock(run_dir, "hook-verify"):
+                    hook_choice.forget_hook_check(run_dir)
+            except RunLockedError as e:
+                raise HTTPException(409, str(e)) from e
         return start(
             ["resume", str(run_dir), "--until", "factcheck"], "Revérifier les scènes de l'accroche", run, run_dir
         )

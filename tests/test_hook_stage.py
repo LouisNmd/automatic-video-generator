@@ -13,9 +13,16 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Shot, Staging
-from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, scene_hashes, script_hash
+from video_pipeline.engines.factcheck.fact_checker import (
+    ClaimCheck,
+    FactCheckReport,
+    changed_scenes,
+    scene_hashes,
+    script_hash,
+)
 from video_pipeline.engines.hook import choice as hook_store
-from video_pipeline.engines.hook.models import Edit, HookEntry, HookResult
+from video_pipeline.engines.hook.filters import text_digest
+from video_pipeline.engines.hook.models import AuthorCheck, Edit, HookEntry, HookResult
 from video_pipeline.workflow import hook_choice
 from video_pipeline.workflow.validation import stage_states, validate_stage
 
@@ -337,3 +344,140 @@ def test_api_view_gives_the_plan_type_the_edit_counts_and_the_preview(
     assert answer.status_code == 200 and answer.json()["words"] == 4
     refused = http.post(f"/api/runs/{target.name}/hook/preview", json={"kind": "finalist", "entry_id": 1})
     assert refused.status_code == 422
+
+
+# ------------------------------------------------------------------ verdicts carried over, nothing paid (#465)
+
+
+def _searched(run: Path, verdicts: dict[int, str] | None = None) -> None:
+    """``hook.json`` as a real search leaves it: the report it read, and the author's check of each candidate."""
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    report = _checks(raw, verdicts)
+    report.save(run / rs.FACTCHECK)
+    validate_stage(run, Settings(), "script")
+    validate_stage(run, Settings(), "factcheck", accept_factcheck=True)
+    result = HookResult.load(run)
+    assert result is not None
+    result.factcheck_hash = text_digest(report.model_dump(mode="json"))
+    author = AuthorCheck(
+        ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False, false_alone=False,
+        answered_in_story=True, answered_with_edits=True,
+    )  # fmt: skip
+    for entry in result.entries:
+        entry.author = author
+    result.save(run)
+
+
+def _files(run: Path) -> tuple[bytes, dict[str, Any]]:
+    return (run / rs.SCRIPT).read_bytes(), FactCheckReport.load(run / rs.FACTCHECK).model_dump()
+
+
+def _scene_zero(run: Path) -> list[ClaimCheck]:
+    return [c for c in FactCheckReport.load(run / rs.FACTCHECK).checks if c.scene == 0]
+
+
+@pytest.mark.parametrize("accepted", [[0], [0, 1]])
+def test_a_finalist_takes_its_verdicts_over_and_asks_nothing(run: Path, accepted: list[int]) -> None:
+    _searched(run)
+    choice, _ = hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=accepted)
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    report = FactCheckReport.load(run / rs.FACTCHECK)
+    assert changed_scenes(raw, report) == [] and report.script_hash == script_hash(raw)
+    assert [(c.claim, c.verdict) for c in _scene_zero(run)] == [("Une clé existe.", "confirmed")]
+    assert not report.accepted_by_user
+    assert states(run)["factcheck"] == "validated"
+    assert hook_store.reverification(run, choice).status == "ok"
+    validate_stage(run, Settings(), "hook")
+    assert not (run / "costs.jsonl").exists()
+
+
+def test_the_persons_own_sentence_is_unverified_never_confirmed_and_does_not_block(run: Path) -> None:
+    _searched(run)
+    choice, _ = hook_choice.choose(
+        run, Settings(), "edited", 1, text="Il garde la clé toute sa vie.", accepted_edits=[0]
+    )
+    [check] = _scene_zero(run)
+    assert (check.claim, check.verdict) == ("Il garde la clé toute sa vie.", "unverified")
+    assert check.explanation == "Phrase écrite par vous, non vérifiée." and not check.source_numbers
+    assert hook_store.reverification(run, choice).status == "own_words"
+    assert states(run)["factcheck"] == "validated"
+    validate_stage(run, Settings(), "hook")
+    assert not FactCheckReport.load(run / rs.FACTCHECK).accepted_by_user
+    assert "Phrase écrite par vous" in (run / rs.FACTCHECK_REPORT).read_text(encoding="utf-8")
+    assert not (run / "costs.jsonl").exists()
+
+
+def test_a_sentence_typed_again_identically_is_the_finalist(run: Path) -> None:
+    _searched(run)
+    choice, _ = hook_choice.choose(run, Settings(), "edited", 1, text=" Il garde  la clé ", accepted_edits=[0])
+    assert choice.kind == "finalist" and _scene_zero(run)[0].verdict == "confirmed"
+
+
+def test_a_false_claim_elsewhere_still_blocks(run: Path) -> None:
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    raw["scenes"][3]["claims"] = ["Une autre chose."]
+    (run / rs.SCRIPT).write_text(json.dumps(raw), encoding="utf-8")
+    _searched(run, {3: "false"})
+    hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
+    report = FactCheckReport.load(run / rs.FACTCHECK)
+    assert [c.scene for c in report.false_claims] == [3]
+
+
+@pytest.mark.parametrize("case", ["unconfirmed", "checked again", "edited by hand", "no author check"])
+def test_a_paid_check_is_still_asked_when_the_verdicts_cannot_be_taken_over(run: Path, case: str) -> None:
+    _searched(run, {1: "doubtful"} if case == "unconfirmed" else None)
+    if case == "checked again":
+        report = FactCheckReport.load(run / rs.FACTCHECK)
+        report.checks[0].explanation = "autre réponse"
+        report.save(run / rs.FACTCHECK)
+    elif case == "edited by hand":
+        raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+        raw["scenes"][3]["text"] = "Corrigée à la main."
+        (run / rs.SCRIPT).write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "no author check":
+        result = HookResult.load(run)
+        assert result is not None
+        result.entries[0].author = None
+        result.save(run)
+    choice, _ = hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
+    assert hook_store.reverification(run, choice).status == "pending"
+
+
+def test_another_choice_and_going_back_start_from_the_original(run: Path) -> None:
+    _searched(run)
+    origin = _files(run)
+    hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0, 1])
+    hook_choice.choose(run, Settings(), "edited", 1, text="Il garde la clé seul.", accepted_edits=[0])
+    assert _scene_zero(run)[0].verdict == "unverified"
+    hook_choice.revert(run, Settings())
+    assert json.loads((run / rs.SCRIPT).read_bytes()) == json.loads(origin[0])
+    assert _files(run)[1] == origin[1]
+    assert states(run)["factcheck"] == "validated"
+    assert not (run / hook_choice.HOOK_BEFORE_CHECK).exists()
+
+
+def test_a_hand_correction_between_two_choices_is_kept(run: Path) -> None:
+    _searched(run)
+    hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
+    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    raw["scenes"][3]["text"] = "Corrigée à la main."
+    (run / rs.SCRIPT).write_text(json.dumps(raw), encoding="utf-8")
+    assert hook_choice.base_of(run)[0] == raw
+
+
+def test_checking_the_own_sentence_is_asked_for_and_paid_only_once_confirmed(app: Any) -> None:  # noqa: F811
+    client, _, workdir = app
+    client.put("/api/settings", json={"values": {"factcheck": {"enabled": True}}})
+    run = workdir / "output" / "20260101_000000_hook"
+    run.mkdir(parents=True)
+    make_run(run)
+    hook_choice.choose(run, Settings(), "edited", 1, text="Il garde la clé seul.", accepted_edits=[0])
+    before = (run / rs.FACTCHECK).read_bytes()
+    url = f"/api/runs/{run.name}/hook"
+    view = client.get(url).json()
+    assert view["reverification"]["status"] == "own_words" and view["check_usd"] > 0
+
+    asked = client.post(f"{url}/reverify", json={})
+
+    assert asked.status_code == 409 and asked.json()["plan"]["items"][0]["count"] == 1
+    assert (run / rs.FACTCHECK).read_bytes() == before

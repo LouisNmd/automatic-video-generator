@@ -472,6 +472,18 @@ def plan_redraw(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> Plan:
     return plan
 
 
+def plan_scene_check(run_dir: Path, settings: Settings, scene: int) -> Plan:
+    """What checking one scene again would cost, asked on purpose (the person's own hook, #465)."""
+    plan = Plan(action="resume")
+    raw, report = read_json(run_dir / rs.SCRIPT), read_json(run_dir / rs.FACTCHECK)
+    if settings.factcheck.enabled and isinstance(raw, dict) and isinstance(report, dict):
+        kept = {k: v for k, v in (report.get("scene_hashes") or {}).items() if k != str(scene)}
+        others = [s for i, s in enumerate(raw.get("scenes", [])) if i != scene]
+        if len(kept) >= len(others):
+            _add_factcheck(plan, settings, raw, {**report, "scene_hashes": kept}, full=False)
+    return plan
+
+
 def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | None = None) -> Plan:
     """What making ``stage`` would cost, for the « Valider et continuer » confirmation.
 
