@@ -358,7 +358,7 @@ describe("Bande de vignettes (#233)", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Animation de la scène 2" }), "He bows.");
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer l'animation" }));
     await waitFor(() =>
-      expect(calls.filter((c) => c.path.endsWith("/script")).at(-1)?.body).toEqual({ scenes: [{ index: 1, shot: { motion: "He bows." } }] }),
+      expect(calls.filter((c) => c.path.endsWith("/script")).at(-1)?.body).toEqual({ scenes: [{ index: 1, shot: { motion_fr: "He bows." } }] }),
     );
   });
 

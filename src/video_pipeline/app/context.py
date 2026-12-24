@@ -136,6 +136,14 @@ class Api:
             raise HTTPException(409, "Saisissez d'abord votre clé ElevenLabs (Réglages › Clés API).")
         return settings
 
+    def claude_settings(self, settings: Settings) -> Settings:
+        """``settings`` with the Claude key, for the short translation asked directly (#466)."""
+        settings = settings.model_copy()
+        settings.anthropic_api_key = keystore.get_key("ANTHROPIC_API_KEY") or settings.anthropic_api_key
+        if not settings.anthropic_api_key:
+            raise HTTPException(409, "Saisissez d'abord votre clé Claude (Réglages › Clés API).")
+        return settings
+
     def run_dir(self, run: str) -> Path:
         folder = run_folder(output_dir(), run)
         if folder is None:

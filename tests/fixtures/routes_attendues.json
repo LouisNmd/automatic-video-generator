@@ -79,6 +79,7 @@
  "POST /api/runs/{run}/scenes/{index}/image-text/accept accept_image_text",
  "DELETE /api/runs/{run}/scenes/{index}/image-text reject_image_text",
  "PUT /api/runs/{run}/script save_script",
+ "POST /api/runs/{run}/script/french script_french",
  "PUT /api/runs/{run}/scenes/{index}/factcheck-fix fix_contested_scene",
  "POST /api/runs/{run}/script/scenes add_scene",
  "DELETE /api/runs/{run}/script/scenes/{index} remove_scene",

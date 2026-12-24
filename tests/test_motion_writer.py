@@ -138,7 +138,7 @@ def test_the_hint_reaches_claude_and_the_proposal_is_not_saved(tmp_path: Path) -
     llm = FakeLLM([_batch({1: GOOD})])
     result = _pipeline(llm).write_motion(run, {1}, hint="plus de mouvement de la foule", propose=True)
 
-    assert result == {"motions": {"1": GOOD}}
+    assert result == {"motions": {"1": GOOD}, "motions_fr": {"1": ""}}
     assert "plus de mouvement de la foule" in llm.prompts[0]
     assert (run / rs.SCRIPT).read_text(encoding="utf-8") == before, "nothing is saved by a proposal"
     assert not (run / rs.SCRIPT_ORIGINAL).exists()

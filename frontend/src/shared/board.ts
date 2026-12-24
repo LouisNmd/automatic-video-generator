@@ -96,7 +96,7 @@ export function sceneDrafts(run: string, scenes: SceneView[]) {
     const key = `${run}:${scene.index}`;
     const fields = [
       { id: `${key}:text`, saved: scene.text, patch: (value: string) => ({ text: value }) },
-      { id: `${key}:shot-motion`, saved: scene.shot?.motion ?? "", patch: (value: string) => ({ shot: { motion: value } }) },
+      { id: `${key}:shot-motion`, saved: scene.shot?.motion_fr ?? scene.shot?.motion ?? "", patch: (value: string) => ({ shot: { motion_fr: value } }) },
     ];
     return fields.flatMap(({ id, saved, patch }) => {
       const entry = drafts.get(id);
@@ -111,5 +111,8 @@ export interface PlanProposal {
   scene: number;
   shot: Schemas["Shot"];
   staging?: Schemas["Staging"] | null;
+  /** The French of ``shot.frame`` and ``shot.motion``, written with the proposal (#466). */
+  frame_fr?: string;
+  motion_fr?: string;
   seq: number;
 }

@@ -9,6 +9,7 @@ import { NumberInput, Select, TextInput } from "../../ui/inputs";
 import { Panel } from "../../ui/Panel";
 import { Notice } from "../../ui/Notice";
 import { EmptyState } from "../../ui/EmptyState";
+import { SentText } from "../../shared/FrenchField";
 import { generateMusic, keepMusic, musicLibrary, musicSampleUrl, removeMusic } from "../../api/music";
 
 const FREE = "Libre";
@@ -118,9 +119,12 @@ export function MusicSection() {
           />
         </Field>
       </div>
-      <Field label="Description de la musique" hint="En anglais de préférence, sans nom d'artiste">
+      <Field label="Description de la musique" hint="En français, traduite à la génération (≈ 0,0001 $), sans nom d'artiste">
         <TextArea value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       </Field>
+      {library.prompts[mood] === prompt ? (
+        <SentText english={library.prompts_sent[mood] ?? ""} french={prompt} service="à Eleven Music" />
+      ) : null}
       <div className="actions">
         <Button variant="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => generate()}>
           {busy ? "Génération…" : trial ? "Une autre version" : "Générer"}

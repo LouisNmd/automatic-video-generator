@@ -13,6 +13,7 @@ from ..core import costs, events
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.files import write_json_atomic
+from ..core.french_texts import keep_french
 from ..core.run_files import checked_script, load_script
 from ..core.run_state import RunState, run_settings
 from ..core.script_models import Script
@@ -66,10 +67,15 @@ def write_motion(
     try:
         logger.info(f"Mouvement à écrire (Claude) pour les scènes {', '.join(map(str, targets))}")
         with costs.context(run_dir, "motion"):
-            motions = writer().write(script, targets, hint)
+            motion_writer = writer()
+            motions = motion_writer.write(script, targets, hint)
+        keep_french(run_dir, motion_writer.french)
         if propose:
             events.step("motion", "done", detail=f"{len(motions)} proposition(s)")
-            return {"motions": {str(i): text for i, text in motions.items()}}
+            return {
+                "motions": {str(i): text for i, text in motions.items()},
+                "motions_fr": {str(i): motion_writer.french.get(text, "") for i, text in motions.items()},
+            }
         original = run_dir / rs.SCRIPT_ORIGINAL
         if not original.exists():
             # Kept once, like the first edit of the app: the script as it was generated.
@@ -103,7 +109,14 @@ def propose_plan(settings: Settings, run_dir: Path, index: int) -> dict[str, Any
         events.step("motion", "failed", error=str(e))
         raise
     events.step("motion", "done", detail="1 proposition")
-    return {"scene": index, **plan.model_dump(mode="json", exclude_none=True)}
+    french = {plan.shot.frame: plan.frame_fr, plan.shot.motion: plan.shot.motion_fr}
+    keep_french(run_dir, french)
+    return {
+        "scene": index,
+        **plan.model_dump(mode="json", exclude_none=True),
+        "frame_fr": plan.frame_fr,
+        "motion_fr": plan.shot.motion_fr,
+    }
 
 
 def review(reviewer: Callable[[], ScriptReviewer], run_dir: Path) -> dict[str, Any]:

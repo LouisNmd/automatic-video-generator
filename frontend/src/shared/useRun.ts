@@ -50,7 +50,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const setFocusScene = useCallback((focus: { index: number; seq: number }) => setSceneIndex(focus.index), []);
   // The scene whose animation Claude is rewriting, and the proposal it gave back (kept in the draft, not saved).
   const [rewriting, setRewriting] = useState<number | null>(null);
-  const [proposal, setProposal] = useState<{ scene: number; motion: string; seq: number } | null>(null);
+  const [proposal, setProposal] = useState<{ scene: number; motion: string; motion_fr?: string; seq: number } | null>(null);
   // The shot Claude proposed for a scene added by hand (#300), until the person saves it.
   const [planProposal, setPlanProposal] = useState<PlanProposal | null>(null);
   const [models, setModels] = useState<ClipModelView[]>([]);

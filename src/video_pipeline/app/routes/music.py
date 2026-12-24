@@ -11,7 +11,10 @@ from fastapi.responses import (
 from pydantic import BaseModel, Field
 
 from ...connectors import balances, elevenlabs
+from ...connectors.claude import LLMClient
 from ...connectors.ffmpeg import probe_duration
+from ...connectors.translation import to_english
+from ...core import costs
 from ...engines.sound import music_generator
 from ...engines.sound.music import (
     MINE,
@@ -90,7 +93,9 @@ class MusicLibrary(BaseModel):
     #: The account is free: Eleven Music is not offered by API (the page says so instead of failing).
     unavailable: str = ""
     licence: str
+    #: The suggestions in French, as the field shows them, and the English text each one sends (#466).
     prompts: dict[str, str]
+    prompts_sent: dict[str, str]
     default_seconds: int
     min_seconds: int
     max_seconds: int
@@ -179,13 +184,26 @@ def register_generated(app: FastAPI, api: Api) -> None:
             tier=tier,
             unavailable=elevenlabs.NO_FREE_TIER if tier == elevenlabs.FREE_TIER else "",
             licence=music_generator.LICENCE_NOTE,
-            prompts=music_generator.PROMPTS,
+            prompts=music_generator.PROMPTS_FR,
+            prompts_sent=music_generator.PROMPTS,
             default_seconds=settings.music.default_seconds,
             min_seconds=music_generator.MIN_SECONDS,
             max_seconds=music_generator.MAX_SECONDS,
             model=settings.music.model,
             models=list(music_generator.MODELS),
         )
+
+    def _in_english(prompt: str) -> str:
+        """The text sent to Eleven Music (#466): translated before anything is paid, or nothing is generated."""
+        for mood, french in music_generator.PROMPTS_FR.items():
+            if prompt == french:
+                return music_generator.PROMPTS[mood]
+        settings = api.claude_settings(api.settings())
+        try:
+            with costs.context(require_workdir(), "music"):
+                return to_english(LLMClient(settings), settings, {"music": prompt})["music"]
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)) from e
 
     @app.post("/api/music/generated/generate", response_model=JobView)
     def music_generate(body: MusicGenerate) -> Response | JobView:
@@ -205,7 +223,7 @@ def register_generated(app: FastAPI, api: Api) -> None:
                 estimate_music(settings, body.seconds, body.model),
             )
             return api.needs_confirmation(plan)
-        args = ["music", "--generate", body.prompt.strip(), "--seconds", str(body.seconds), "--yes"]
+        args = ["music", "--generate", _in_english(body.prompt.strip()), "--seconds", str(body.seconds), "--yes"]
         if body.model:
             args += ["--model", body.model]
         return api.start(args, "Générer une musique")

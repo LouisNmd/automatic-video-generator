@@ -248,7 +248,8 @@ App = tuple[TestClient, AppContext, Path]
 
 def test_generating_asks_for_confirmation_then_starts_the_worker(app: App) -> None:  # noqa: F811
     http, ctx, _ = app
-    body = {"prompt": "soft strings", "seconds": 60}
+    # An untouched suggestion: its English is sent, without any translation (#466).
+    body = {"prompt": music_generator.PROMPTS_FR["Mystère"], "seconds": 60}
     assert http.post("/api/music/generated/generate", json=body).status_code == 409, "the key is needed"
     http.put("/api/keys/ELEVENLABS_API_KEY", json={"value": "sk_eleven"})
     asked = http.post("/api/music/generated/generate", json=body)
@@ -256,7 +257,7 @@ def test_generating_asks_for_confirmation_then_starts_the_worker(app: App) -> No
     plan = asked.json()["plan"]
     assert plan["usd_high"] == pytest.approx(0.15) and plan["items"][0]["step"] == "music"
     job = http.post("/api/music/generated/generate", json={**body, "confirmed": True}).json()
-    assert job["command"] == ["music", "--generate", "soft strings", "--seconds", "60", "--yes"]
+    assert job["command"] == ["music", "--generate", music_generator.PROMPTS["Mystère"], "--seconds", "60", "--yes"]
     assert "sk_eleven" not in json.dumps(job)
     wait(ctx, job["id"])  # one generation at a time: the next one starts when this one is over
     model = http.post("/api/music/generated/generate", json={**body, "model": "music_v1", "confirmed": True}).json()

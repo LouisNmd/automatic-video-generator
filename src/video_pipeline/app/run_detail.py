@@ -22,6 +22,7 @@ from ..core.clip_index import INDEX as CLIPS_INDEX
 from ..core.config import Settings, round_duration
 from ..core.drawings import INDEX as LAYERS_INDEX
 from ..core.drawings import LAYERS_DIR
+from ..core.french_texts import french_of
 from ..core.hashing import sha256_file
 from ..core.run_files import CREDITS, load_script, scene_image
 from ..core.run_lock import is_locked
@@ -97,7 +98,7 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 _CLIP_SUFFIXES = (".mp4", ".mov", ".webm")
 
 
-def _shot_view(shot: dict[str, Any]) -> ShotView:
+def _shot_view(run_dir: Path, shot: dict[str, Any]) -> ShotView:
     """The shot of a scene as the page shows it; an ``action`` from before the split is its frame."""
     frame = str(shot.get("frame") or shot.get("action") or "")
     return ShotView(
@@ -106,6 +107,8 @@ def _shot_view(shot: dict[str, Any]) -> ShotView:
         camera=str(shot.get("camera") or ""),
         light=str(shot.get("light") or ""),
         characters=[str(c) for c in shot.get("characters") or []],
+        frame_fr=french_of(run_dir, frame),
+        motion_fr=french_of(run_dir, str(shot.get("motion") or "")),
     )
 
 
@@ -348,7 +351,7 @@ def _scene_view(run_dir: Path, settings: Settings, i: int, raw: dict[str, Any], 
         index=i,
         text=str(raw.get("text") or ""),
         beat=raw.get("beat"),
-        shot=_shot_view(shot) if isinstance(shot, dict) else None,
+        shot=_shot_view(run_dir, shot) if isinstance(shot, dict) else None,
         claims=[str(c) for c in raw.get("claims") or []],
         emphasis=raw.get("emphasis") or None,
         image=media(run_dir, image),
@@ -460,6 +463,7 @@ def _script_block(
     detail.description = script.get("description") or None
     detail.hashtags = normalize_hashtags([str(tag) for tag in script.get("hashtags") or []])
     detail.setting = script.get("setting") or None
+    detail.setting_fr = french_of(run_dir, str(detail.setting or ""))
     detail.palette = script.get("palette") or None
     detail.emotion = script.get("emotion") or None
     if script:
@@ -502,6 +506,7 @@ def _cast_views(detail: RunDetail, run_dir: Path, script: dict[str, Any], index:
                 name=str(member.get("name") or ""),
                 real_person=bool(member.get("real_person")),
                 look=str(member.get("look") or ""),
+                look_fr=french_of(run_dir, str(member.get("look") or "")),
                 image=media(run_dir, image),
                 image_kind=_kind(image, entry),
                 versions=_versions(run_dir, visuals_dir, visuals_dir / CAST_DIR / str(member["id"])),

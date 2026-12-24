@@ -1,5 +1,6 @@
 import { mediaUrl } from "../../api/client";
 import { ImageDrop, LookEditor } from "../../shared/Editors";
+import { SentText } from "../../shared/FrenchField";
 import { ImageVersions } from "../../shared/ImageVersions";
 import { withConfirmation } from "../../shared/Confirm";
 import { ImageLoading } from "../../shared/Loading";
@@ -56,9 +57,17 @@ export function CastStage({ r }: { r: RunCtx }) {
               <Badge tone={c.image_kind === "missing" ? "error" : c.image_kind === "manual" ? "attention" : "neutral"} className={`badge-${c.image_kind}`}>
                 {IMAGE_KINDS[c.image_kind ?? "missing"]}
               </Badge>
-              <div className="small muted">{c.look}</div>
+              <div className="small muted">{c.look_fr ?? c.look}</div>
+              <SentText
+                english={c.look ?? ""}
+                french={c.look_fr}
+                run={detail.id}
+                fieldRef={`look:${c.id}`}
+                onTranslated={() => r.load()}
+              />
               {r.editingLook === c.id ? (
                 <LookEditor
+                  key={c.look_fr ?? c.look}
                   run={detail.id}
                   value={c}
                   disabled={r.busy}

@@ -1675,6 +1675,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/french": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Script French
+         * @description « Traduire en français » (a video made before): a fraction of a cent, the click is the agreement.
+         */
+        post: operations["script_french_api_runs__run__script_french_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script/original": {
         parameters: {
             query?: never;
@@ -2825,6 +2845,8 @@ export interface components {
             id: string;
             /** Look */
             look?: string | null;
+            /** Look Fr */
+            look_fr?: string | null;
         };
         /** CastView */
         CastView: {
@@ -2841,6 +2863,8 @@ export interface components {
              * @default
              */
             look: string;
+            /** Look Fr */
+            look_fr?: string | null;
             /**
              * Name
              * @default
@@ -3594,6 +3618,11 @@ export interface components {
         FoldersView: {
             music: components["schemas"]["FolderStateView"];
         };
+        /** FrenchRequest */
+        FrenchRequest: {
+            /** Fields */
+            fields: string[];
+        };
         /** GeneratedMusicView */
         GeneratedMusicView: {
             /** Id */
@@ -4228,6 +4257,10 @@ export interface components {
             musics: components["schemas"]["GeneratedMusicView"][];
             /** Prompts */
             prompts: {
+                [key: string]: string;
+            };
+            /** Prompts Sent */
+            prompts_sent: {
                 [key: string]: string;
             };
             /**
@@ -5098,6 +5131,8 @@ export interface components {
             script_check?: components["schemas"]["ScriptCheck"] | null;
             /** Setting */
             setting?: string | null;
+            /** Setting Fr */
+            setting_fr?: string | null;
             /** Stages */
             stages?: components["schemas"]["StageState"][];
             /** Steps */
@@ -5275,6 +5310,10 @@ export interface components {
         };
         /** ScenePlanBody */
         ScenePlanBody: {
+            /** Frame Fr */
+            frame_fr?: string | null;
+            /** Motion Fr */
+            motion_fr?: string | null;
             shot: components["schemas"]["Shot"];
             staging?: components["schemas"]["Staging"] | null;
         };
@@ -5505,6 +5544,8 @@ export interface components {
             scenes?: components["schemas"]["ScenePatch"][];
             /** Setting */
             setting?: string | null;
+            /** Setting Fr */
+            setting_fr?: string | null;
             /** Silent Voice */
             silent_voice?: boolean | null;
             /** Title */
@@ -5622,6 +5663,12 @@ export interface components {
              * @description En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action principale. Aucune parole.
              */
             motion: string;
+            /**
+             * Motion Fr
+             * @description La traduction en français de `motion`.
+             * @default
+             */
+            motion_fr: string;
         };
         /** ShotCard */
         ShotCard: {
@@ -5658,10 +5705,14 @@ export interface components {
             characters?: string[] | null;
             /** Frame */
             frame?: string | null;
+            /** Frame Fr */
+            frame_fr?: string | null;
             /** Light */
             light?: string | null;
             /** Motion */
             motion?: string | null;
+            /** Motion Fr */
+            motion_fr?: string | null;
         };
         /** ShotView */
         ShotView: {
@@ -5677,6 +5728,8 @@ export interface components {
              * @default
              */
             frame: string;
+            /** Frame Fr */
+            frame_fr?: string | null;
             /**
              * Light
              * @default
@@ -5687,6 +5740,8 @@ export interface components {
              * @default
              */
             motion: string;
+            /** Motion Fr */
+            motion_fr?: string | null;
         };
         /** ShotsView */
         ShotsView: {
@@ -9475,6 +9530,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScriptCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    script_french_api_runs__run__script_french_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrenchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */

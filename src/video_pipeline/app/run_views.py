@@ -34,6 +34,9 @@ class ShotView(BaseModel):
     camera: str = ""
     light: str = ""
     characters: list[str] = Field(default_factory=list)
+    #: The French of ``frame`` and ``motion`` as they read now, when known (#466).
+    frame_fr: str | None = None
+    motion_fr: str | None = None
 
 
 class ClipView(BaseModel):
@@ -115,6 +118,7 @@ class CastView(BaseModel):
     name: str = ""
     real_person: bool = False
     look: str = ""
+    look_fr: str | None = None
     image: Media | None = None
     image_kind: str = "missing"
     versions: list[ImageVersion] = Field(default_factory=list)
@@ -221,6 +225,8 @@ class ProofreadingView(BaseModel):
 
 class RunDetail(BaseModel):
     id: str
+    #: The French of ``setting``, when known (#466).
+    setting_fr: str | None = None
     topic: str = ""
     #: Angle asked with the topic, if any.
     brief: str = ""

@@ -13,6 +13,7 @@ from ...connectors.claude import LLMClient
 from ...core import events
 from ...core import run_state as rs
 from ...core.config import Settings, with_duration
+from ...core.french_texts import keep_french, written_french
 from ...core.prompt_files import load_system_prompt
 from ...core.rhythm import limit_key_words
 from ...core.run_files import load_script
@@ -90,6 +91,7 @@ class ScriptGenerator:
         if problems:
             logger.warning("Script conservé malgré : " + "; ".join(problems))
 
+        french = written_french(script)  # read now: the style pass rebuilds the script without them
         script = self._restyle(script, topic, brief, settings, output_path.parent, idea)
         if idea and idea.emotion in _EMOTIONS:
             script.emotion = cast(Emotion, idea.emotion)
@@ -99,6 +101,7 @@ class ScriptGenerator:
         data = self._dump(script)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        keep_french(output_path.parent, french)
         logger.info(
             f"Script saved to {output_path} ({len(script.scenes)} scènes, "
             f"~{estimated_duration(script, settings):.0f}s estimées)"

@@ -41,7 +41,8 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
             r.setJobRunning(false);
             const motions = (finished.result as { motions?: Record<string, string> } | null)?.motions;
             if (r.rewriting !== null && motions?.[String(r.rewriting)]) {
-              r.setProposal({ scene: r.rewriting, motion: motions[String(r.rewriting)], seq: Date.now() });
+              const french = (finished.result as { motions_fr?: Record<string, string> }).motions_fr?.[String(r.rewriting)];
+              r.setProposal({ scene: r.rewriting, motion: motions[String(r.rewriting)], motion_fr: french, seq: Date.now() });
             }
             r.setRewriting(null);
             const planned = finished.result as ({ scene?: number; shot?: unknown } & object) | null;

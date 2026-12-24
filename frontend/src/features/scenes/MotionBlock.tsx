@@ -36,7 +36,7 @@ interface Props {
   setMotion: (value: string) => void;
   motionPrompt: string;
   setMotionPrompt: (value: string) => void;
-  proposal?: { scene: number; motion: string; seq: number } | null;
+  proposal?: { scene: number; motion: string; motion_fr?: string; seq: number } | null;
   onRewrite?: (scene: number, hint: string) => void;
   onSelect: (checked: boolean) => void;
   onReopen: (part: Part) => void;
@@ -143,6 +143,8 @@ export function MotionBlock({
             </p>
           ))}
           <MotionPlan
+            run={run}
+            onTranslated={reload}
             scene={scene}
             busy={busy}
             draft={motion}

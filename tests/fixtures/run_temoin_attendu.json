@@ -14,6 +14,7 @@
     },
     "image_kind": "generated",
     "look": "Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel",
+    "look_fr": null,
     "name": "Edward VIII",
     "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
     "real_person": true,
@@ -27,6 +28,7 @@
     },
     "image_kind": "generated",
     "look": "Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder",
+    "look_fr": null,
     "name": "Wallis Simpson",
     "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder. Wallis Simpson is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
     "real_person": true,
@@ -40,6 +42,7 @@
     },
     "image_kind": "generated",
     "look": "Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe",
+    "look_fr": null,
     "name": "Stanley Baldwin",
     "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe. Stanley Baldwin is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
     "real_person": true,
@@ -53,6 +56,7 @@
     },
     "image_kind": "generated",
     "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace",
+    "look_fr": null,
     "name": "la princesse Élisabeth",
     "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace. la princesse Élisabeth is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
     "real_person": true,
@@ -155,6 +159,7 @@
    "faitshistoriques",
    "lovestory"
   ],
+  "hook_to_choose": false,
   "id": "20261201_100000_temoin",
   "layers_review": [],
   "locked": false,
@@ -243,8 +248,10 @@
       "edward"
      ],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 0.0,
     "states": {
@@ -349,8 +356,10 @@
      "camera": "static",
      "characters": [],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 5.609999999999999,
     "states": {
@@ -446,8 +455,10 @@
       "wallis"
      ],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 6.75,
     "states": {
@@ -538,8 +549,10 @@
       "elizabeth"
      ],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 8.01,
     "states": {
@@ -628,8 +641,10 @@
      "camera": "static",
      "characters": [],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 9.09,
     "states": {
@@ -720,8 +735,10 @@
       "baldwin"
      ],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 10.11,
     "states": {
@@ -821,8 +838,10 @@
       "edward"
      ],
      "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "frame_fr": null,
      "light": "soft light",
-     "motion": ""
+     "motion": "",
+     "motion_fr": null
     },
     "start": 11.73,
     "states": {
@@ -889,6 +908,7 @@
    "voice": null
   },
   "setting": "England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets",
+  "setting_fr": null,
   "stages": [
    {
     "detail": "7 scènes",
