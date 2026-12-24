@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.10.0 — décembre 2026
 
 - Documentation du code réorganisée : un `CLAUDE.md` court et une notice par dossier. Rien ne change à l'usage (#451).
 - Interface rangée par fonctionnalité, adresses de l'API regroupées par domaine et grands écrans découpés : aucun changement visible (#450).
