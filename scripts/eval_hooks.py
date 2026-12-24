@@ -18,21 +18,28 @@ this evaluation proves nothing. A test checks it.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from video_pipeline import costs
 from video_pipeline.config import Settings, load_settings
 from video_pipeline.fact_checker import ClaimCheck, FactCheckReport
 from video_pipeline.hook_engine import (
+    AuthorCheck,
     HookEngine,
     HookEntry,
     HookError,
+    ViewerReading,
     author_problems,
     text_problems,
     viewer_problems,
 )
 from video_pipeline.script_models import Script, Shot, Staging
+
+#: The answers of the two judges on one sentence, as saved.
+Answers = dict[str, Any]
 
 #: Stories of the judged sentences.
 STORIES: dict[str, tuple[str, ...]] = {
@@ -186,6 +193,38 @@ STORIES: dict[str, tuple[str, ...]] = {
         "Son maître le nourrit avec une pipette.",
         "Le poulet vit dix-huit mois sans tête.",
     ),
+}
+
+#: What the first image of each story would show: the viewer judge needs someone to look at. Never the outcome.
+IMAGES: dict[str, str] = {
+    "darwin": "Un savant barbu du XIXe siècle examine une orchidée.",
+    "semmelweis": "Une femme enceinte devant la porte d'un vieil hôpital.",
+    "melasse": "Une vague brune et épaisse dans une rue ancienne.",
+    "onoda": "Un vieux soldat en uniforme usé, fusil à la main, dans la jungle.",
+    "joconde": "Un homme en blouse dans une galerie du Louvre.",
+    "danse": "Une femme en robe ancienne danse dans une rue.",
+    "koepcke": "Une adolescente dans le ciel, au-dessus d'une forêt.",
+    "gage": "Un ouvrier du XIXe siècle près d'une barre de fer.",
+    "mincemeat": "Des officiers britanniques autour d'un corps en uniforme.",
+    "petrov": "Un officier soviétique devant un écran rouge, la nuit.",
+    "marshall": "Un médecin tient un verre de liquide trouble.",
+    "vasa": "Un grand navire de guerre ancien en mer.",
+    "truie": "Une truie dans un tribunal du Moyen Âge.",
+    "jessop": "Une femme de chambre sur le pont d'un paquebot.",
+    "lustig": "Un homme élégant devant la tour Eiffel.",
+    "lacks": "Une femme des années cinquante, et un microscope.",
+    "radium": "Des ouvrières peignent des cadrans de montres au pinceau.",
+    "blackjack": "Une femme en manteau de fourrure sur la banquise.",
+    "hans": "Un cheval devant un tableau couvert de chiffres.",
+    "mclean": "Un commerçant du XIXe siècle dans son salon, entre des officiers.",
+    "yamaguchi": "Un ingénieur japonais des années quarante devant un grand éclair.",
+    "chaplin": "Deux hommes creusent une tombe la nuit.",
+    "chat": "Un chat assis près d'agents en costume.",
+    "foudre": "Un garde forestier sous un ciel d'orage.",
+    "poonlim": "Un marin seul sur un radeau.",
+    "rogozov": "Un médecin allongé, en blouse, dans une base polaire.",
+    "cochon": "Un cochon entre des soldats de deux camps.",
+    "poulet": "Un fermier et son poulet dans une cour.",
 }
 
 #: (number, story, sentence, Louis's opinion). His opinions, not the model's (24 December 2026).
@@ -363,36 +402,44 @@ def story_of(title: str, sentences: tuple[str, ...]) -> tuple[Script, FactCheckR
     return script, FactCheckReport(script_hash="eval", checks=checks, sources=[])
 
 
-def _entry(n: int, text: str) -> HookEntry:
-    """No image is known for these sentences: the judges read them with a neutral description."""
-    shot = Shot(frame="(image non précisée)", motion="(non précisé)", characters=[], camera="static", light="")
+def _entry(story: str, n: int, text: str) -> HookEntry:
+    shot = Shot(frame=IMAGES[story], motion="Plan presque fixe.", characters=[], camera="static", light="")
     staging = Staging(subject="character", action="none", framing="medium", decor="", object="", target="")
     form = "question" if text.endswith("?") else "statement"
     return HookEntry(id=n, text=text, family="current", form=form, shot=shot, staging=staging)
 
 
-def judge(engine: HookEngine, story: str, n: int, text: str) -> list[str]:
-    """Why the engine would refuse the sentence, empty when it keeps it."""
-    reasons = text_problems(text, engine.settings)
-    if reasons:
-        return [f"filtre : {r}" for r in reasons]
+def ask(engine: HookEngine, story: str, n: int, text: str) -> Answers:
+    """Both judges on every sentence the free filters keep: the answers are saved, the decision is taken later."""
+    if text_problems(text, engine.settings):
+        return {}
     script, report = story_of(story, STORIES[story])
-    entry = _entry(n, text)
+    entry = _entry(story, n, text)
     entry.viewer = engine.read_as_viewer(entry)
-    reasons = [f"spectateur : {r}" for r in viewer_problems(entry.viewer)]
+    author = engine.check_as_author(entry, script, report)
+    return {"viewer": entry.viewer.model_dump(), "author": author.model_dump()}
+
+
+def reasons_for(settings: Settings, text: str, answers: Answers) -> list[str]:
+    """Why the engine would refuse the sentence, empty when it keeps it."""
+    reasons = [f"filtre : {r}" for r in text_problems(text, settings)]
     if reasons:
         return reasons
-    return [f"auteur : {r}" for r in author_problems(engine.check_as_author(entry, script, report))]
+    viewer = ViewerReading.model_validate(answers["viewer"])
+    author = AuthorCheck.model_validate(answers["author"])
+    return [f"spectateur : {r}" for r in viewer_problems(viewer)] + [f"auteur : {r}" for r in author_problems(author)]
 
 
-def judge_report(engine: HookEngine) -> str:
-    rows, agreed, clear = [], 0, 0
-    for n, story, text, opinion in JUDGED:
-        reasons = judge(engine, story, n, text)
+def judge_report(settings: Settings, answers: dict[str, Answers]) -> str:
+    rows, agreed, clear, kept_yes, yes = [], 0, 0, 0, 0
+    for n, _story, text, opinion in JUDGED:
+        reasons = reasons_for(settings, text, answers[str(n)])
         kept = not reasons
         if opinion in ("oui", "non"):
             clear += 1
             agreed += kept == (opinion == "oui")
+            yes += opinion == "oui"
+            kept_yes += kept and opinion == "oui"
         if opinion not in ("oui", "non") or kept != (opinion == "oui"):
             why = " ; ".join(reasons) or "gardée"
             rows.append(f"| {n} | {text} | {opinion} | {'gardée' if kept else 'refusée'} | {why} |")
@@ -402,6 +449,7 @@ def judge_report(engine: HookEngine) -> str:
             "# Les juges face aux avis de Louis",
             "",
             f"Accord sur les « oui » et « non » francs : {agreed} sur {clear} ({share} %, objectif 80 %).",
+            f"« oui » gardés : {kept_yes} sur {yes}. « non » refusés : {agreed - kept_yes} sur {clear - yes}.",
             "Les autres avis (réserve, faible, à corriger) sont listés sans être comptés.",
             "",
             "| N° | Accroche | Louis | Moteur | Motifs |",
@@ -409,6 +457,16 @@ def judge_report(engine: HookEngine) -> str:
             *rows,
         ]
     )
+
+
+def run_judges(engine: HookEngine, out: Path) -> None:
+    """The raw answers go to a ``.json`` beside the report: the rules can then be changed and replayed for free."""
+    answers: dict[str, Answers] = {}
+    for n, story, text, _opinion in JUDGED:
+        answers[str(n)] = ask(engine, story, n, text)
+        out.with_suffix(".json").write_text(json.dumps(answers, ensure_ascii=False), encoding="utf-8")
+        print(f"{n}/{len(JUDGED)}", file=sys.stderr)
+    out.write_text(judge_report(engine.settings, answers), encoding="utf-8")
 
 
 def spent() -> float:
@@ -432,6 +490,10 @@ def generate_report(engine: HookEngine, out: Path) -> None:
             finalists = sorted((e for e in result.entries if e.status == "finalist"), key=lambda e: e.rank or 0)
             lines += [f"{e.rank}. {e.text}" for e in finalists] or [f"Aucune finaliste : {result.reason}"]
             lines += [f"Avertissement : {w}" for w in result.warnings]
+            lines += ["", "Toutes les candidates :", ""]
+            for e in result.entries:
+                first = f" (avant relecture : {e.original})" if e.original and e.original != e.text else ""
+                lines.append(f"- {e.text}{first} : {' ; '.join(e.reasons) or e.status}")
         lines += ["", f"Coût de cette histoire : {spent() - before:.2f} $", ""]
         out.write_text("\n".join(lines), encoding="utf-8")
         print(f"{title} : terminé", file=sys.stderr)
@@ -453,17 +515,23 @@ def main() -> None:
     parser.add_argument("mode", choices=("judges", "generate"))
     parser.add_argument("--yes", action="store_true", help="paie les appels à Claude")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--rescore", action="store_true", help="refait le rapport des juges à partir du .json, gratuit")
     args = parser.parse_args()
     settings = load_settings()
+    out = args.out or Path("eval_hooks.md" if args.mode == "judges" else "eval_hooks_new.md")
+    if args.rescore:
+        answers = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        out.write_text(judge_report(settings, answers), encoding="utf-8")
+        print(f"Rapport recalculé sans rien payer dans {out}", file=sys.stderr)
+        return
     print(f"Coût estimé : jusqu'à {estimate(settings, args.mode):.2f} $ ({settings.hook.model}).", file=sys.stderr)
     if not args.yes:
         print("Rien n'a été appelé. Relancez avec --yes pour payer ces appels.", file=sys.stderr)
         return
     engine = HookEngine(settings)
     judges = args.mode == "judges"
-    out = args.out or Path("eval_hooks.md" if judges else "eval_hooks_new.md")
     if judges:
-        out.write_text(judge_report(engine), encoding="utf-8")
+        run_judges(engine, out)
     else:
         generate_report(engine, out)
     print(f"Rapport écrit dans {out}", file=sys.stderr)

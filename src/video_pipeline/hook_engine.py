@@ -182,7 +182,12 @@ class ViewerReading(BaseModel):
     question: str = Field(description="La question que tu te poses. Vide si aucune.")
     imagined_ending: str = Field(description="La fin que tu imagines, en une phrase.")
     guess_from_image_alone: str = Field(description="Ce que tu devines avec l'image SEULE, sans la phrase.")
-    humor: bool = Field(description="true s'il y a de l'humour dans la phrase ou l'image.")
+    humor: bool = Field(
+        description=(
+            "true seulement si la phrase fait une blague, un jeu de mots ou un trait d'esprit. Un fait cocasse ou "
+            "absurde raconté sérieusement n'en est pas."
+        )
+    )
     anachronistic_country: bool = Field(
         description="true si un nom de pays actuel désigne un territoire ancien (anachronisme)."
     )
@@ -209,7 +214,11 @@ class ViewerReading(BaseModel):
         description="true si on croit à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie.",
     )
     misleading_word: bool = Field(
-        default=False, description="true si un mot évoque autre chose que son sens dans cette phrase."
+        default=False,
+        description=(
+            "true seulement si un mot fait comprendre une autre histoire que celle de la phrase. Un mot surprenant, "
+            "fort ou imagé n'est pas trompeur."
+        ),
     )
     misleading_word_which: str = Field(default="", description="Si misleading_word : ce mot. Sinon vide.")
     unclear_link: bool = Field(
@@ -218,7 +227,9 @@ class ViewerReading(BaseModel):
     unknown_reference: bool = Field(
         default=False,
         description=(
-            "true si la phrase suppose connue une personne ou une chose que tu ne peux pas identifier (« le roi »)."
+            "true seulement si la phrase est incompréhensible sans connaître déjà quelqu'un ou quelque chose (« le "
+            "roi » sans dire lequel ni rien montrer). « Ce médecin » ou « cette femme », montrés par l'image, ne "
+            "comptent pas."
         ),
     )
     unknown_reference_which: str = Field(default="", description="Si unknown_reference : laquelle. Sinon vide.")
@@ -441,7 +452,8 @@ def filter_problems(
     scene = Scene(text=entry.text, beat="hook", shot=entry.shot, claims=[entry.claim], staging=entry.staging)
     problems += [p.replace("scène 1 : ", "") for p in staging_problems(0, scene)]
     for other in earlier:
-        if other.status != "refused" and near_duplicate(entry.text, other.text):
+        # Only the same words here: two close wordings are both judged, ``pick_finalists`` keeps one of them.
+        if other.status != "refused" and _words(entry.text) == _words(other.text):
             problems.append(f"presque identique à la candidate {other.id + 1}")
             break
     return problems
@@ -557,7 +569,10 @@ VIEWER_SYSTEM = (
     "Croirais-tu à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie ? Un mot évoque-t-il autre "
     "chose que son sens ici ? Les deux parties de la phrase semblent-elles sans rapport ? La phrase suppose-t-elle "
     "connue une personne ou une chose ? Si c'est une question, une réponse banale vient-elle aussitôt ? La phrase "
-    "explique-t-elle tout sans rien faire ressentir ?"
+    "explique-t-elle tout sans rien faire ressentir ?\n"
+    "La vidéo qui suit dira qui sont les gens : « ce médecin », « cette femme », « il » désignent celui que montre "
+    "l'image, c'est normal, comme l'absence de nom, de date ou de lieu. Ne réponds oui à un défaut que s'il est "
+    "net et te gênerait vraiment : une phrase surprenante n'est pas pour autant trompeuse ni drôle."
 )
 
 AUTHOR_SYSTEM = (

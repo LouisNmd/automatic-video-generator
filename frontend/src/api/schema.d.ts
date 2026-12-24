@@ -6145,7 +6145,7 @@ export interface components {
             guess_from_image_alone: string;
             /**
              * Humor
-             * @description true s'il y a de l'humour dans la phrase ou l'image.
+             * @description true seulement si la phrase fait une blague, un jeu de mots ou un trait d'esprit. Un fait cocasse ou absurde raconté sérieusement n'en est pas.
              */
             humor: boolean;
             /**
@@ -6155,7 +6155,7 @@ export interface components {
             imagined_ending: string;
             /**
              * Misleading Word
-             * @description true si un mot évoque autre chose que son sens dans cette phrase.
+             * @description true seulement si un mot fait comprendre une autre histoire que celle de la phrase. Un mot surprenant, fort ou imagé n'est pas trompeur.
              * @default false
              */
             misleading_word: boolean;
@@ -6219,7 +6219,7 @@ export interface components {
             unidentified_people: number;
             /**
              * Unknown Reference
-             * @description true si la phrase suppose connue une personne ou une chose que tu ne peux pas identifier (« le roi »).
+             * @description true seulement si la phrase est incompréhensible sans connaître déjà quelqu'un ou quelque chose (« le roi » sans dire lequel ni rien montrer). « Ce médecin » ou « cette femme », montrés par l'image, ne comptent pas.
              * @default false
              */
             unknown_reference: boolean;

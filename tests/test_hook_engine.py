@@ -220,6 +220,13 @@ def test_two_almost_identical_sentences_keep_only_the_first(settings: Settings) 
     assert any("presque identique" in p for p in filter_problems(second, report(), settings, [first]))
 
 
+def test_two_close_wordings_are_both_judged(settings: Settings) -> None:
+    first = entry_of("Il garde la clé de fer.", settings)
+    first.id = 0
+    second = entry_of("Il garde la clé de fer rouillée.", settings)
+    assert filter_problems(second, report(), settings, [first]) == []
+
+
 # ------------------------------------------------------------------ the judges decide in code
 
 
@@ -526,6 +533,18 @@ def test_the_judged_sentences_are_in_no_prompt() -> None:
     for text in texts:
         for sentence in forbidden:
             assert sentence not in text, sentence
+
+
+def test_the_evaluation_saves_the_answers_and_replays_them_for_free(tmp_path: Path, settings: Settings) -> None:
+    evaluation = _evaluation()
+    assert set(evaluation.IMAGES) == set(evaluation.STORIES)
+    fake = FakeLLM([])
+    out = tmp_path / "eval.md"
+    evaluation.run_judges(HookEngine(settings, fake), out)  # type: ignore[arg-type]
+    answers = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+    calls = len(fake.calls)
+    assert evaluation.judge_report(settings, answers) == out.read_text(encoding="utf-8")
+    assert len(fake.calls) == calls and len(answers) == 90
 
 
 def test_every_story_of_the_evaluation_makes_a_readable_script() -> None:
