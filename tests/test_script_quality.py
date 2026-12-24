@@ -96,7 +96,7 @@ def test_shots_use_known_characters_and_the_cast_stays_small() -> None:
     assert any("en double" in p for p in duplicated)
 
 
-def test_pacing_defaults_favour_short_scenes() -> None:
+def test_the_default_format_favours_short_scenes() -> None:
     settings = Settings()
     assert settings.project.scene_count[0] >= 10
     assert settings.project.max_scene_words <= 18

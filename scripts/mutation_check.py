@@ -10,7 +10,7 @@ Aucune dépendance en dehors de la bibliothèque standard. Jamais dans la CI : c
 
 Exemple :
     python scripts/mutation_check.py src/video_pipeline/rhythm.py \\
-        --tests tests/test_pacing.py tests/test_rhythm.py --count 60 --seed 1
+        --tests tests/test_rhythm.py --count 60 --seed 1
 
 Limite : un mutant « équivalent » (le comportement ne change pas) survit forcément ; ne visez pas 100 %.
 """

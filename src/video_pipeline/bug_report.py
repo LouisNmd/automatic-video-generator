@@ -194,7 +194,7 @@ def _context(settings: Settings, keys_set: dict[str, bool] | None, mode: str) ->
         f"- NumPy {_version('numpy')}, OpenCV {_version('opencv-python-headless')}",
         f"- Claude {settings.llm.model}, Gemini {settings.visuals.model} ({settings.visuals.image_size}), "
         f"clips {settings.clips.model}",
-        f"- visuals.max_workers {settings.visuals.max_workers}, project.pacing {settings.project.pacing}",
+        f"- visuals.max_workers {settings.visuals.max_workers}",
     ]
     if keys_set:
         lines.append("- Clés : " + ", ".join(f"{k} : {'oui' if v else 'non'}" for k, v in sorted(keys_set.items())))

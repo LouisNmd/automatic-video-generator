@@ -60,11 +60,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "project.words_per_second": ("Mots par seconde", "Sert à estimer la durée d'un script avant la voix."),
     "project.max_scene_words": ("Mots maximum par scène", ""),
     "project.max_hook_words": ("Mots maximum de l'accroche", "12 mots font environ 4,5 secondes de voix."),
-    "project.pacing": (
-        "Rythme des scènes",
-        "« regular » : scènes de longueur proche (défaut). « varied » (test) : scènes courtes dans la montée, une plus "
-        "longue avant la chute. Un clip dure au moins la durée minimale : une scène plus courte coûte autant.",
-    ),
     "project.writing_style": (
         "Style d'écriture",
         "Comment le narrateur doit écrire, pour chaque nouveau script. Ne passe jamais avant l'exactitude ni la durée.",

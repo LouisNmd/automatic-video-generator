@@ -11,7 +11,6 @@ project:
   words_per_second: 2.9  # débit de la voix (à 1.1x), pour estimer la durée d'un script
   # Sources des règles d'attention : docs/attention-sources.md (aucun chiffre d'attention sans source).
   max_scene_words: 18    # une scène = une ou deux phrases courtes [R8, hypothèse : aucune étude trouvée]
-  pacing: regular        # [R14, hypothèse] regular | varied (test) : scènes courtes dans la montée de stakes, une plus longue avant la chute
   # Comment le narrateur doit écrire (1000 caractères au plus, vide = pas de consigne) et passe de style (#369).
   writing_style: "Un phrasé ample et conté, un peu littéraire, jamais saccadé : des phrases reliées entre elles, comme un conteur qui déroule son histoire. N'explique pas les mots simples. Amène chaque information avant de t'en servir."
   style_pass: true
