@@ -95,7 +95,8 @@ def test_the_assembler_has_no_video_fade_on_the_opening() -> None:
 def test_the_hook_setting_and_the_prompt() -> None:
     assert Settings().clips.hook_min_motion > 0
     prompt = Path("prompts/script_system.txt").read_text(encoding="utf-8")
-    assert "visage d'un personnage de `cast`" in prompt and "TOUT DE SUITE" in prompt
+    # The image of scene 1 is written by first_image_system.txt (#467): the script prompt only asks it to move.
+    assert "TOUT DE SUITE" in prompt and "visage d'un personnage de `cast`" not in prompt
 
 
 def test_the_run_detail_warns_about_a_still_hook_clip(tmp_path: Path) -> None:

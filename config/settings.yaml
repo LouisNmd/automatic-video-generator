@@ -80,6 +80,7 @@ visuals:
   # Style de dessin ajouté à chaque prompt (défaut : dessin animé 2D façon cel animation, voir config.py).
   # Gardez le même d'une vidéo à l'autre : une page se reconnaît à son style.
   # style: "Hand-drawn 2D cel animation still, ..."
+  first_image: true      # un appel Claude dédié écrit le plan de la scène 1 avant de la dessiner (~0,02 $)
   label: ""              # mention visible sur chaque image (la légende publiée le dit déjà)
   max_workers: 4         # images générées en parallèle
   # auto : les images paysage sont affichées en entier sur un fond flou, les images portrait remplissent l'écran.

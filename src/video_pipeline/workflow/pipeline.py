@@ -43,7 +43,7 @@ from ..engines.sound import ambience
 from ..engines.sound.loudness import music_gain as music_gain_for
 from ..engines.sound.music import MusicChoice, credit_line, resolve_music
 from ..engines.voice.voice_generator import VoiceGenerator, scene_beats
-from . import pictures, report, validation, writing
+from . import first_image, pictures, report, validation, writing
 from .fingerprints import edit_fingerprint
 from .writing import own_duration, own_idea
 
@@ -283,8 +283,17 @@ class Pipeline:
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "layers"):
             raw = self._load_script(run_dir)
+            visuals = run_dir / rs.VISUALS_DIR
+            generator = LayerGenerator(self.settings)
+            explicit = any(name.endswith(":0") for name in redraw or ())
+            if any(name.endswith(":0") for name in generator.plan(raw, visuals, scenes, redraw).new):
+                new = first_image.apply(run_dir, self.settings, raw, explicit)
+                if new is not raw and redraw and explicit:
+                    # A new plan type gives the drawing another id: the redraw asked for follows it.
+                    redraw = redraw | {s.id for s in generator.specs(new, {0}, visuals)[0]}
+                raw = new
             with costs.context(run_dir, "visuals"):
-                report = LayerGenerator(self.settings).generate(raw, run_dir / rs.VISUALS_DIR, scenes, redraw)
+                report = generator.generate(raw, visuals, scenes, redraw)
             for index, why in sorted(report.unplayable.items()):
                 logger.warning(f"Scène {index + 1} : {why}")
             for line in flagged_lines(report.flagged):
@@ -656,6 +665,7 @@ class Pipeline:
                 raise
             self._record(run_dir, state, "visuals", "pending", detail="personnages seuls, images clés à dessiner")
             return []
+        self._first_image(run_dir, script, force)
         return self._run_step(
             run_dir,
             state,
@@ -663,6 +673,18 @@ class Pipeline:
             lambda: self.visuals.generate(script, run_dir / rs.VISUALS_DIR, force),
             lambda paths: f"{sum(p is not None for p in paths)} images clés",
         )
+
+    def _first_image(self, run_dir: Path, script: dict[str, Any], force: set[int]) -> None:
+        """Before the key frame of scene 1 is drawn, its dedicated plan when it is due (#467); updates ``script``."""
+        try:
+            _, drawn = self.visuals.plan(script, run_dir / rs.VISUALS_DIR, force)
+        except ValueError:
+            return
+        if 0 in drawn:
+            new = first_image.apply(run_dir, self.settings, script, explicit=0 in force)
+            if new is not script:
+                script.clear()
+                script.update(new)
 
     def _step_clips(
         self,

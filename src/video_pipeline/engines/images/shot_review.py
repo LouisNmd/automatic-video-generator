@@ -149,13 +149,13 @@ class ShotReviewer:
         self.settings = settings
         self.llm = llm or LLMClient(settings)
 
-    def review(self, run_dir: Path, script: Script) -> ShotReview:
+    def review(self, run_dir: Path, script: Script, held: dict[int, str] | None = None) -> ShotReview:
         """Read every image, save and return the proposals. The script is never touched.
 
         Raises:
             RuntimeError: with a French message when Claude gave nothing usable. Nothing is saved.
         """
-        excluded = exclusions(run_dir, script)
+        excluded = (held or {}) | exclusions(run_dir, script)
         hand = {int(k): c.recipe for k, c in load_choices(run_dir / rs.VISUALS_DIR).scenes.items() if c.recipe}
         system = load_system_prompt("shot_review_system.txt")
         wanted = list(range(len(script.scenes)))

@@ -244,8 +244,8 @@ def test_plan_of_one_stage_counts_only_that_stage(pipe: tuple[Pipeline, dict[str
     run_dir = pipeline.generate_assets("sujet", until="cast")
     settings = pipeline.settings
     plan = plan_stage(run_dir, settings, "keyframes")
-    assert [item.step for item in plan.items] == ["visuals"]
-    assert plan.items[0].count == 3, "the three key frames, not the voice nor the characters again"
+    assert [item.step for item in plan.items] == ["first_image", "visuals"]
+    assert plan.items[1].count == 3, "the three key frames, not the voice nor the characters again"
     assert plan_stage(run_dir, settings, "assemble").items == []
 
 

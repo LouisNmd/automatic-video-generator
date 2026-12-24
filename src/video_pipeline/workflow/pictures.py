@@ -9,10 +9,20 @@ from ..core import costs, events
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_files import checked_script, load_script
+from ..core.script_models import Script
 from ..engines.images import image_texts
 from ..engines.images.archive import queries as archive_queries
 from ..engines.images.image_rewriter import ImageRewriter
 from ..engines.images.shot_review import ShotReviewer
+from . import first_image
+
+
+def _held(run_dir: Path, settings: Settings, script: Script) -> dict[int, str]:
+    """Scene 1 while its dedicated plan is still to be written (#467): a proposal would be replaced right after."""
+    raw = script.model_dump(mode="json", exclude_none=True)
+    if first_image.due(run_dir, settings, raw, explicit=True) != "call":
+        return {}
+    return {0: "première image : son plan est écrit au moment du dessin"}
 
 
 def image_text(
@@ -62,7 +72,7 @@ def shot_review(settings: Settings, run_dir: Path) -> dict[str, Any]:
     events.step("shots", "started")
     try:
         with costs.context(run_dir, "script"):
-            result = ShotReviewer(settings).review(run_dir, script)
+            result = ShotReviewer(settings).review(run_dir, script, _held(run_dir, settings, script))
     except Exception as e:
         events.step("shots", "failed", error=str(e))
         raise

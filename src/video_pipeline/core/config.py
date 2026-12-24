@@ -311,6 +311,8 @@ class VisualsConfig(BaseModel):
     #: "1K", "2K" or "4K" (uppercase K). 1K is enough for a first frame animated in 1080p.
     image_size: str = "1K"
     style: str = CARTOON_STYLE
+    #: A dedicated call writes the plan of scene 1 just before it is drawn (#467).
+    first_image: bool = True
     #: Burnt into every image when not empty. The caption already says the images are generated.
     label: str = ""
     #: Images generated at the same time.

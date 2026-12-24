@@ -1,0 +1,14 @@
+[
+  ["Comment Darwin a-t-il décrit une espèce que personne n'avait jamais vue ?", "L'œil de Darwin, énorme derrière une loupe, au bout du long tube d'une fleur blanche", "oui"],
+  ["Comment Darwin a-t-il décrit une espèce que personne n'avait jamais vue ?", "Darwin, bouche bée, tient à bout de bras une fleur dont le tube pend jusqu'à son coude", "oui"],
+  ["Une vague de sirop détruit tout un quartier.", "Une vague brune plus haute que les maisons au bout de la rue ; des passants minuscules courent vers nous", "oui"],
+  ["Une vague de sirop détruit tout un quartier.", "Une main et un chapeau dépassent d'une mer de sirop brun, parmi des planches brisées", "non"],
+  ["La guerre est finie depuis vingt-neuf ans. Lui se bat encore.", "Un soldat à l'uniforme rapiécé surgit des feuilles et braque son fusil droit sur nous", "oui"],
+  ["La guerre est finie depuis vingt-neuf ans. Lui se bat encore.", "Caché dans la jungle, il vise des paysans qui récoltent tranquillement leur riz", "oui"],
+  ["La Joconde a disparu, et personne ne le remarque.", "Quatre crochets et un rectangle vide au mur ; un gardien passe devant en bâillant", "oui"],
+  ["La Joconde a disparu, et personne ne le remarque.", "Le cadre vide abandonné dans un escalier sombre ; une silhouette s'éloigne", "oui"],
+  ["Elle tombe d'un avion à trois mille mètres, et elle survit.", "Attachée à sa rangée de sièges, elle tombe dans l'orage ; la jungle minuscule en dessous", "oui"],
+  ["Elle tombe d'un avion à trois mille mètres, et elle survit.", "Vue du sol : elle se relève, une seule sandale au pied, sous un trou dans les arbres", "oui"],
+  ["Ce facteur a bâti seul un palais pendant trente-trois ans.", "Minuscule, il pousse sa brouette de pierres au pied d'un palais gigantesque et étrange", "oui"],
+  ["Ce facteur a bâti seul un palais pendant trente-trois ans.", "La nuit, sacoche à l'épaule, il pose une pierre au sommet d'une tour, à la lueur d'une lanterne", "oui"]
+]

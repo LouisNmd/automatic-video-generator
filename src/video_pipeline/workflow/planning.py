@@ -34,10 +34,12 @@ from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.sound.ambience import Task
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
+from . import first_image
 from .estimates import (
     Estimate,
     estimate_claude,
     estimate_clips,
+    estimate_first_image,
     estimate_hook,
     estimate_images,
     estimate_review,
@@ -132,6 +134,14 @@ def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: 
     plan.add("factcheck", label, estimate, count=count)
 
 
+def _add_first_image(
+    plan: Plan, settings: Settings, run_dir: Path, raw: dict[str, Any], will_draw: bool, explicit: bool = False
+) -> None:
+    """The call that writes the plan of scene 1 just before it is drawn (#467), when it will happen."""
+    if will_draw and first_image.due(run_dir, settings, raw, explicit) == "call":
+        plan.add("first_image", "Première image", estimate_first_image(settings))
+
+
 def _add_review(plan: Plan, settings: Settings) -> None:
     """The reading that follows a written script, when it is switched on."""
     if settings.review.enabled:
@@ -192,6 +202,8 @@ def _plan_whole_run(settings: Settings) -> Plan:
             estimate_claude(settings, "factcheck"),
         )
     plan.add("voice", f"Voix : environ {words * 6} caractères", estimate_voice(settings, words * 6))
+    if settings.visuals.first_image:
+        plan.add("first_image", "Première image", estimate_first_image(settings))
     images = estimate_images(settings, scenes + MAX_CAST)
     images.usd_low = estimate_images(settings, scenes + 1).usd_low
     plan.add("visuals", f"Images : 1 à {MAX_CAST} personnages et environ {scenes} images de scène", images, scenes)
@@ -320,6 +332,8 @@ def _add_keyframes(
         note = _no_keyframe_note(raw, run_dir / rs.VISUALS_DIR, forced)
         if note:
             plan.notes.append(note)
+    forced_zero = "visuals" in force and 0 in (force["visuals"] or range(count))
+    _add_first_image(plan, settings, run_dir, raw, 0 in drawn, forced_zero)
     if cast or drawn:
         parts = []
         if cast:
@@ -442,6 +456,8 @@ def plan_layers(
     found = LayerGenerator(settings).plan(
         raw, run_dir / rs.VISUALS_DIR, set(scenes) if scenes else None, set(redraw) if redraw else None, override
     )
+    zero = [name for name in found.new if name.endswith(":0")]
+    _add_first_image(plan, settings, run_dir, raw, bool(zero), any(n.endswith(":0") for n in redraw or []))
     low = estimate_images(settings, len(found.new))
     high = estimate_images(settings, len(found.new) + found.extra)
     plan.add(
@@ -528,6 +544,8 @@ def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | 
                 plan.notes.append(note)
         if stage == "cast" and cast:
             plan.add("visuals", f"Personnages : {', '.join(cast)}", estimate_images(settings, len(cast)), len(cast))
+        if stage == "keyframes":
+            _add_first_image(plan, settings, run_dir, raw, 0 in drawn)
         if stage == "keyframes" and drawn:
             plan.add(
                 "visuals",
