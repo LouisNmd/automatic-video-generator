@@ -239,6 +239,7 @@ export function barPlan(r: RunCtx): BarPlan {
       (state.status === "ready" || state.status === "failed")
     ) {
       return {
+        primary: null,
         secondary: [relaunch("Proposer d'autres accroches"), ...secondary],
         why:
           waiting ??

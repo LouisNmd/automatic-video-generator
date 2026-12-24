@@ -8,4 +8,6 @@
 - **Never modifies `script.json`**; `weak_subject` or an error is a warning, never a block.
 - **Louis's judged sentences never enter a prompt** (they live in `tests/fixtures/hook_judgements.json`; the calibration command was removed once the prompt was settled).
 
+- **Choosing costs nothing** (`workflow/hook_choice.py`): a finalist takes over the verdicts of the report the search read; else, and only then, a paid check of the changed scenes is offered. A new choice and « revenir » start from `hook_before.json` + `hook_before_check.json` while the script was not changed since.
+
 **Run files**: `hook.json` (every keep and refusal explained), `hook_history.json`.

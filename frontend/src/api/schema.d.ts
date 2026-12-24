@@ -3775,6 +3775,8 @@ export interface components {
              * @default false
              */
             can_revert: boolean;
+            /** Check Usd */
+            check_usd?: number | null;
             choice?: components["schemas"]["HookChoice"] | null;
             /**
              * Current
@@ -4841,7 +4843,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "none" | "pending" | "ok" | "contested";
+            status: "none" | "pending" | "ok" | "own_words" | "contested";
         };
         /** ReverifyRequest */
         ReverifyRequest: {

@@ -197,6 +197,30 @@ test("rechecking the changed scenes needs the cost to be confirmed", async () =>
   await waitFor(() => expect(p.changed).toHaveBeenCalledWith({ id: "job9" }));
 });
 
+test("a finalist already checked asks nothing", async () => {
+  serve({
+    ...baseView,
+    choice: { kind: "finalist", text: "Il garde la clé.", warnings: [], changed_scenes: [0], accepted_edits: [], refused_edits: [], family: "x", form: "statement", kept_current: false },
+    reverification: { status: "ok", scenes: [0], problems: [] },
+  });
+  show();
+  expect(await screen.findByText("Faits déjà vérifiés : rien à relancer.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /érifier/ })).toBeNull();
+});
+
+test("the person's own sentence is kept unverified, and checking it is offered with its price", async () => {
+  serve({
+    ...baseView,
+    choice: { kind: "edited", text: "Il garde la clé.", warnings: [], changed_scenes: [0], accepted_edits: [], refused_edits: [], family: "x", form: "statement", kept_current: false },
+    reverification: { status: "own_words", scenes: [0], problems: [] },
+    check_usd: 0.02,
+  });
+  show();
+  const button = await screen.findByRole("button", { name: /Vérifier cette phrase · / });
+  expect(button.className).not.toContain("primary");
+  expect(screen.getByText(/non vérifiée/)).toBeTruthy();
+});
+
 test("a weak subject is a warning with the reason, and the current hook can still be kept", async () => {
   serve({ ...baseView, weak_subject: true, reason: "Aucune accroche ne tient.", finalists: [], current_card: null });
   show();

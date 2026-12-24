@@ -31,7 +31,7 @@ GUIDES = sorted(
 #: Names of files written in a run or in the data folder, or kept by the person: cited, never part of the repository.
 NOT_IN_REPOSITORY = re.compile(
     r"^(\.env|settings\.json|app\.json|manifest\.json|.*<.*|.*NN.*|.*\*.*|.*….*|~.*|/.*|output/.*|visuals/.*|voice/.*|"
-    r"segments/.*|clips/.*|ambiance/.*|cover/.*|cache/.*|update/.*|assets/musiques.*|cast/|secrets/|bin/|\.venv/bin/|_retirées/|_remplacées/)$"
+    r"segments/.*|clips/.*|ambiance/.*|cover/.*|cache/.*|update/.*|assets/musiques.*|cast/|secrets/|bin/|\.venv/bin/|_retirées/|_remplacées/|logs/)$"
 )
 CITED = re.compile(r"`([A-Za-z0-9_./~<>*…-]+\.(?:py|md|txt|json|jsonl|yaml|yml|toml|spec|sh|ts|tsx|css)|[\w./-]+/)`")
 

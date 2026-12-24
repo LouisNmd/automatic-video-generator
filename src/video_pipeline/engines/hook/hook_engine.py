@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import json
 import shutil
-from itertools import count
 from collections.abc import Callable
+from itertools import count
 from pathlib import Path
 from typing import Any, Literal
 

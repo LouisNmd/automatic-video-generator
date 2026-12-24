@@ -114,6 +114,46 @@ def changed_scenes(script: dict[str, Any], report: FactCheckReport | None) -> li
     return [i for i, scene in enumerate(scenes) if report.scene_hashes.get(i) != scene_hash(scene)]
 
 
+#: Said of a hook the person wrote herself and kept without a check (#465, Louis's decision). Never « confirmé ».
+OWN_WORDS = "Phrase écrite par vous, non vérifiée."
+
+
+def adopt_hook(
+    report: FactCheckReport, before: dict[str, Any], after: dict[str, Any], hook_checks: list[ClaimCheck]
+) -> FactCheckReport:
+    """The report of ``after``, a script whose hook was just chosen, without asking anything again (#465).
+
+    Scene 0 takes ``hook_checks``; the other scenes the choice edited keep their verdicts (their claims did not
+    change). Only a scene that matched the report before the choice is marked as checked: one already modified by
+    hand stays to be checked, and so does the report as a whole.
+    """
+    if not report.scene_hashes:
+        return report
+    old, new = before.get("scenes", []), after.get("scenes", [])
+    hashes = dict(report.scene_hashes)
+    checks = list(report.checks)
+    for i, scene in enumerate(new):
+        if i >= len(old) or hashes.get(i) != scene_hash(old[i]):
+            continue
+        hashes[i] = scene_hash(scene)
+        if i == 0:
+            checks = [c.model_copy(update={"scene": 0}) for c in hook_checks] + [c for c in checks if c.scene != 0]
+    complete = hashes == scene_hashes(after)
+    return report.model_copy(
+        update={
+            "checks": sorted(checks, key=lambda c: c.scene),
+            "scene_hashes": hashes,
+            "script_hash": script_hash(after) if complete else report.script_hash,
+        }
+    )
+
+
+def own_words_check(sentence: str) -> ClaimCheck:
+    return ClaimCheck(
+        scene=0, claim=sentence, verdict="unverified", explanation=OWN_WORDS, correction="", source_numbers=[]
+    )
+
+
 class FactChecker:
     def __init__(self, settings: Settings, llm: LLMClient | None = None) -> None:
         self.settings = settings

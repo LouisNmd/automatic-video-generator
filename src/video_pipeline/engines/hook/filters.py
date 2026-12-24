@@ -98,7 +98,7 @@ def material_of(report: FactCheckReport) -> list[MaterialItem]:
     ]
 
 
-def _find_claim(report: FactCheckReport, scene: int, claim: str) -> ClaimCheck | None:
+def find_claim(report: FactCheckReport, scene: int, claim: str) -> ClaimCheck | None:
     wanted = plain(claim).strip()
     if not wanted:
         return None
@@ -154,7 +154,7 @@ def _claim_problems(entry: HookEntry, report: FactCheckReport) -> list[str]:
     if entry.source == "current":
         checks = [c for c in report.checks if c.scene == 0]
     else:
-        found = _find_claim(report, entry.claim_scene, entry.claim)
+        found = find_claim(report, entry.claim_scene, entry.claim)
         if found is None:
             return ["l'affirmation d'origine n'existe pas dans la vérification des faits"]
         entry.claim_verdict = found.verdict

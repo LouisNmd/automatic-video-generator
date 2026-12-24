@@ -1,5 +1,6 @@
 import { Spinner } from "../../ui/Spinner";
 import { useCallback, useEffect, useState } from "react";
+import { formatUsd } from "../../format";
 import {
   ApiError,
   type HookChoiceResult,
@@ -200,10 +201,10 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
   // A sentence chosen or typed and not confirmed yet is lost when the stage is left.
   useUnsaved("hook", pick !== null && result === null, confirmChoice, () => setPick(null));
 
-  const recheck = async () => {
+  const recheck = async (title = "Revérifier les scènes modifiées par l'accroche") => {
     setError(null);
     try {
-      const job = await withConfirmation(ask, "Revérifier les scènes modifiées par l'accroche", (confirmed) =>
+      const job = await withConfirmation(ask, title, (confirmed) =>
         reverifyHook(run, { confirmed }),
       );
       if (job) changed(job);
@@ -391,7 +392,17 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
               </Button>
             </>
           ) : null}
-          {check.status === "ok" ? <p className="small">Faits des scènes modifiées : confirmés.</p> : null}
+          {check.status === "ok" ? <p className="small">Faits déjà vérifiés : rien à relancer.</p> : null}
+          {check.status === "own_words" ? (
+            <>
+              <p className="small">Votre phrase est gardée sans vérification (« non vérifiée ») : rien à relancer.</p>
+              {view.check_usd != null ? (
+                <Button disabled={busy} onClick={() => recheck("Vérifier cette phrase")}>
+                  Vérifier cette phrase · ~{formatUsd(view.check_usd)}
+                </Button>
+              ) : null}
+            </>
+          ) : null}
           {check.status === "contested" ? (
             <div role="alert">
               <p className="error small">Une affirmation n'est pas confirmée :</p>
