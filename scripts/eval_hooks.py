@@ -27,6 +27,7 @@ from video_pipeline.fact_checker import ClaimCheck, FactCheckReport
 from video_pipeline.hook_engine import (
     HookEngine,
     HookEntry,
+    HookError,
     author_problems,
     text_problems,
     viewer_problems,
@@ -410,16 +411,30 @@ def judge_report(engine: HookEngine) -> str:
     )
 
 
-def generate_report(engine: HookEngine) -> str:
+def spent() -> float:
+    """Dollars recorded so far for the calls made outside a video."""
+    return sum(entry.usd for entry in costs.load_entries(costs.journal_path(None)))
+
+
+def generate_report(engine: HookEngine, out: Path) -> None:
+    """Written after each story: a failure never loses the stories already paid for."""
     lines = ["# Nouvelles accroches à juger", ""]
     for title, sentences in NEW_STORIES.items():
         script, report = story_of(title, sentences)
-        result = engine.run(script.model_dump(mode="json"), report)
-        lines += [f"## {title}", "", f"Fait le plus fort selon le moteur : {result.strongest_fact}", ""]
-        finalists = sorted((e for e in result.entries if e.status == "finalist"), key=lambda e: e.rank or 0)
-        lines += [f"{e.rank}. {e.text}" for e in finalists] or [f"Aucune finaliste : {result.reason}"]
-        lines.append("")
-    return "\n".join(lines)
+        before = spent()
+        lines += [f"## {title}", ""]
+        try:
+            result = engine.run(script.model_dump(mode="json"), report)
+        except HookError as e:
+            lines.append(f"Échec : {e}")
+        else:
+            lines += [f"Fait le plus fort selon le moteur : {result.strongest_fact}", ""]
+            finalists = sorted((e for e in result.entries if e.status == "finalist"), key=lambda e: e.rank or 0)
+            lines += [f"{e.rank}. {e.text}" for e in finalists] or [f"Aucune finaliste : {result.reason}"]
+            lines += [f"Avertissement : {w}" for w in result.warnings]
+        lines += ["", f"Coût de cette histoire : {spent() - before:.2f} $", ""]
+        out.write_text("\n".join(lines), encoding="utf-8")
+        print(f"{title} : terminé", file=sys.stderr)
 
 
 def estimate(settings: Settings, mode: str) -> float:
@@ -447,7 +462,10 @@ def main() -> None:
     engine = HookEngine(settings)
     judges = args.mode == "judges"
     out = args.out or Path("eval_hooks.md" if judges else "eval_hooks_new.md")
-    out.write_text(judge_report(engine) if judges else generate_report(engine), encoding="utf-8")
+    if judges:
+        out.write_text(judge_report(engine), encoding="utf-8")
+    else:
+        generate_report(engine, out)
     print(f"Rapport écrit dans {out}", file=sys.stderr)
 
 

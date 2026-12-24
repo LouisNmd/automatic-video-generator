@@ -554,7 +554,7 @@ def estimate_hook(settings: Settings) -> Estimate:
     def one(prompt: int, answer: int) -> float:
         return claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": answer})
 
-    candidates = one(6_000, 4_000)
+    candidates = one(6_000, 20_000)  # the thinking is billed as output: more than 16,000 tokens seen (#442)
     editor = one(2_500, 2_000)
     pairs = MAX_RANKED * (MAX_RANKED - 1)  # every pair, in both orders
     high = (

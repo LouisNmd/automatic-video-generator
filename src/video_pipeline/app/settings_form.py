@@ -92,7 +92,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "review.model": ("Modèle de relecture", "Un modèle plus faible que celui du script rate les problèmes de clarté."),
     "titles.model": ("Modèle des titres", "Juger une tournure française demande plus que le petit modèle."),
     "titles.candidates": ("Paires écrites", "Titres et textes de miniature écrits par recherche, avant les juges."),
-    "hook.enabled": ("Chercher des accroches", "Une dizaine d'appels (~0,30 $ au plus par vidéo)."),
+    "hook.enabled": ("Chercher des accroches", "Une dizaine d'appels (~0,45 $ au plus par vidéo)."),
     "hook.model": ("Modèle de l'accroche", "Un juge plus faible laisse passer une accroche fade."),
     "hook.candidates": ("Accroches écrites", "12 par défaut, dont 4 au moins qui défient le bon sens."),
     "factcheck.enabled": ("Vérifier les faits", ""),

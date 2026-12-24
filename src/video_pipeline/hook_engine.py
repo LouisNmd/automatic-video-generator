@@ -616,7 +616,9 @@ class HookEngine:
     def write_candidates(self, script: Script, material: list[MaterialItem]) -> CandidateBatch:
         system, user = candidates_prompt(script, material, self.settings)
         try:
-            batch = self.llm.parse(system, user, CandidateBatch, model=self.model)
+            # Twelve candidates with their shots, plus the model's thinking: 16,000 tokens cut the answer (#442).
+            budget = self.settings.llm.script_max_output_tokens
+            batch = self.llm.parse(system, user, CandidateBatch, model=self.model, max_tokens=budget)
         except Exception as e:
             raise HookError(f"Les accroches n'ont pas pu être écrites : {e}") from e
         return batch

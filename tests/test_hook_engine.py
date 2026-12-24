@@ -88,6 +88,7 @@ class FakeLLM:
         self.calls: list[tuple[str, str, str]] = []
         self.viewer = viewer or good_viewer()
         self.edits: list[EditedHook] = []
+        self.budgets: dict[str, int | None] = {}
         self.author = AuthorCheck(
             ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False,
             false_alone=False, answered_in_story=True, answered_with_edits=True,
@@ -99,6 +100,7 @@ class FakeLLM:
         self, system: str, user: Any, schema: type, *, model: str | None = None, max_tokens: int | None = None
     ) -> Any:
         self.calls.append((schema.__name__, system, str(user)))
+        self.budgets[schema.__name__] = max_tokens
         if schema.__name__ in self.fail:
             raise ValueError("Réponse structurée inutilisable (stop_reason=refusal)")
         if schema is CandidateBatch:
@@ -412,6 +414,11 @@ def test_a_failing_reader_leaves_the_first_versions(settings: Settings) -> None:
     assert result.finalists and any("relecteur" in w for w in result.warnings)
 
 
+def test_the_candidates_get_the_long_answer_budget(settings: Settings) -> None:
+    _, fake = run_engine(settings, [cand("Il garde la clé.")])
+    assert fake.budgets["CandidateBatch"] == settings.llm.script_max_output_tokens
+
+
 def test_the_finalists_are_the_three_best_without_twins_whatever_their_family_or_form() -> None:
     def e(i: int, text: str) -> HookEntry:
         c = cand("Il garde la clé.")
@@ -489,7 +496,7 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
     run_hook(_run(tmp_path), settings, Recording([cand("Il garde la clé.")]))  # type: ignore[arg-type]
     assert seen and set(seen) == {"hook"}
     estimate = costs.estimate_hook(settings)
-    assert 0 < estimate.usd_low <= estimate.usd_high <= 0.30, "the target is 0.30 $ per video at most"
+    assert 0 < estimate.usd_low <= estimate.usd_high <= 0.45, "what the app and the CLI announce (#442)"
 
 
 def _evaluation() -> Any:
