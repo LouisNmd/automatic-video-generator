@@ -1,5 +1,7 @@
 # Pipeline de génération semi-automatique de vidéos faceless
 
+> Dossiers depuis #448 : `app/` → `workflow/` (les étapes, la validation, les plans de coût) → `engines/` (un dossier par moteur) → `connectors/` → `core/`. À la racine, seuls `main.py` et `worker.py`. Les noms de modules cités plus bas se trouvent dans ces dossiers ; `tests/test_layer_rules.py` interdit les imports qui remontent, les boucles et les imports tardifs sans motif.
+
 ## Rôle du projet
 
 Ce projet est un pipeline Python modulaire pour générer des vidéos courtes faceless (TikTok / YouTube Shorts / Reels) sur le thème des faits historiques insolites et anecdotes surprenantes, en français, illustrées en dessin animé 2D façon cel animation.
