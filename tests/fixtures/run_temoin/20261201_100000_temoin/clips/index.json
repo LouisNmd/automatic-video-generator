@@ -1,0 +1,22 @@
+{
+  "scenes": {
+    "6": {
+      "key": "232b7a3632b8905b",
+      "status": "done",
+      "task_id": "task-temoin",
+      "provider": "wavespeed",
+      "requested": 4,
+      "duration": 2.0,
+      "file": "scene_06.mp4",
+      "sha256": "cdddbf612da6df610e23ff9ed1ae5802b34ca061bb8169b45468fbdfcdd21abf",
+      "prompt": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+      "model": "magi-2",
+      "base": "358bb0e1d037d9c1"
+    }
+  },
+  "selected": [
+    6
+  ],
+  "scene_models": {},
+  "scene_durations": {}
+}

@@ -1,0 +1,12 @@
+{
+  "scenes": {
+    "0": {
+      "mode": "still",
+      "recipe": null
+    },
+    "6": {
+      "mode": "clip",
+      "recipe": null
+    }
+  }
+}

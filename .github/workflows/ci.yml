@@ -3,6 +3,7 @@ name: CI
 # Pas de CI à chaque fusion sur main (décision de Louis, 16 décembre 2026) : seulement sur les PR.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
 
 jobs:
   lint:
@@ -25,6 +26,9 @@ jobs:
 
       - name: Type check
         run: mypy
+
+      - name: Layers and file sizes
+        run: pytest -q tests/test_layer_rules.py
 
   test:
     runs-on: ubuntu-latest
@@ -91,6 +95,30 @@ jobs:
           name: demo-moteur-2d
           path: demo-2d/*.mp4
           retention-days: 14
+
+  # Les PR de réorganisation du code portent l'étiquette « refonte » : les images et le son des démos doivent y être
+  # les mêmes que sur main, image par image (#445).
+  renders:
+    if: contains(github.event.pull_request.labels.*.name, 'refonte')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install the project
+        run: pip install -e ".[dev,app]"
+
+      - name: Same renders as main
+        run: python scripts/compare_renders.py origin/main
 
   frontend:
     runs-on: ubuntu-latest

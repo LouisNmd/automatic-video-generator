@@ -1,0 +1,2100 @@
+{
+ "detail": {
+  "angle": "",
+  "archive_enabled": false,
+  "assembly_outdated": false,
+  "brief": "",
+  "caption": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.\n\n#histoire #edwardviii #royaumeuni #faitshistoriques #lovestory\n\nIllustrations et animations générées par IA.",
+  "cast": [
+   {
+    "id": "edward",
+    "image": {
+     "path": "visuals/cast/edward.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "look": "Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel",
+    "name": "Edward VIII",
+    "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "real_person": true,
+    "versions": []
+   },
+   {
+    "id": "wallis",
+    "image": {
+     "path": "visuals/cast/wallis.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "look": "Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder",
+    "name": "Wallis Simpson",
+    "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder. Wallis Simpson is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "real_person": true,
+    "versions": []
+   },
+   {
+    "id": "baldwin",
+    "image": {
+     "path": "visuals/cast/baldwin.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "look": "Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe",
+    "name": "Stanley Baldwin",
+    "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe. Stanley Baldwin is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "real_person": true,
+    "versions": []
+   },
+   {
+    "id": "elizabeth",
+    "image": {
+     "path": "visuals/cast/elizabeth.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace",
+    "name": "la princesse Élisabeth",
+    "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace. la princesse Élisabeth is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "real_person": true,
+    "versions": []
+   }
+  ],
+  "context": "",
+  "cost_usd": 0.789,
+  "created_at": "2026-12-01T10:00:00",
+  "description": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.",
+  "duration": 12.67,
+  "emotion": "surprise",
+  "essentials": [
+   {
+    "fact": "Edward VIII renonce au trône d'Angleterre en 1936.",
+    "scenes": [
+     0,
+     8
+    ]
+   },
+   {
+    "fact": "Il est amoureux de Wallis Simpson, une Américaine divorcée.",
+    "scenes": [
+     2,
+     3
+    ]
+   },
+   {
+    "fact": "Le roi est aussi le chef de l'Église, qui refuse de remarier un divorcé.",
+    "scenes": [
+     4,
+     5
+    ]
+   },
+   {
+    "fact": "Le gouvernement refuse ce mariage.",
+    "scenes": [
+     6
+    ]
+   },
+   {
+    "fact": "Le roi doit choisir entre Wallis et le trône.",
+    "scenes": [
+     7
+    ]
+   },
+   {
+    "fact": "Son frère règne, puis sa nièce Élisabeth hérite du trône.",
+    "scenes": [
+     11,
+     12
+    ]
+   }
+  ],
+  "factcheck": {
+   "accepted_by_user": false,
+   "changed_scenes": [],
+   "checks": [
+    {
+     "claim": "Une plume existe.",
+     "correction": "",
+     "explanation": "Oui.",
+     "scene": 0,
+     "sources": [
+      {
+       "title": "Source",
+       "url": "https://example.org/plume"
+      }
+     ],
+     "verdict": "confirmed",
+     "verdict_label": "confirmé"
+    }
+   ],
+   "doubtful_count": 0,
+   "editable_scenes": [],
+   "false_count": 0,
+   "outdated": false,
+   "recheck_usd": null
+  },
+  "final": {
+   "path": "final.mp4",
+   "version": "<v>"
+  },
+  "fit": {
+   "needed_seconds": [
+    40,
+    50
+   ],
+   "reason": "Une seule histoire, un seul fil : elle tient dans la durée demandée.",
+   "suggested": [
+    40,
+    50
+   ],
+   "verdict": "ok"
+  },
+  "hashtags": [
+   "histoire",
+   "edwardviii",
+   "royaumeuni",
+   "faitshistoriques",
+   "lovestory"
+  ],
+  "id": "20261201_100000_temoin",
+  "layers_review": [],
+  "locked": false,
+  "max_hook_words": 12,
+  "max_scene_words": 18,
+  "missing": [],
+  "own_duration": false,
+  "palette": "cold",
+  "problems": [],
+  "proofreading": null,
+  "published": [],
+  "quality": [
+   {
+    "level": "watch",
+    "message": "la première scène dure 5.6 s (plus de 4 s) : l'accroche s'étire",
+    "rule": "R1",
+    "scene": 0,
+    "stage": "voice",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "4.3 s de silence avant le premier mot (plus de 0.2 s)",
+    "rule": "R1",
+    "scene": 0,
+    "stage": "voice",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "la phrase d'accroche tient en 4 lignes, même avec une police réduite (3 au plus). Raccourcissez-la.",
+    "rule": "R1",
+    "scene": 0,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   }
+  ],
+  "reading_warnings": [],
+  "review": null,
+  "rewrite": null,
+  "scenes": [
+   {
+    "animation_shown": false,
+    "archive": null,
+    "beat": "hook",
+    "claims": [
+     "Une plume existe."
+    ],
+    "clip": {
+     "duration": null,
+     "media": null,
+     "model": null,
+     "provider": null,
+     "requested": null,
+     "status": "missing",
+     "task_id": null,
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "visuals": 0.067
+    },
+    "cost_usd": 0.067,
+    "duration": 5.609999999999999,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_00.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 0,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 1,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": false,
+    "shot": {
+     "camera": "static",
+     "characters": [
+      "edward"
+     ],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 0.0,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "validated",
+      "validated_at": "2026-12-24T18:36:13"
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "validated",
+      "validated_at": "2026-12-24T18:36:13"
+     }
+    },
+    "text": "Edward fixe la plume.",
+    "versions": [
+     {
+      "date": "2026-12-24T18:35:54",
+      "id": "v1",
+      "image": {
+       "path": "visuals/_remplacées/scene_00.v1.png",
+       "version": "<v>"
+      },
+      "kind": "generated",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark."
+     }
+    ],
+    "words": [
+     {
+      "end": 4.68,
+      "start": 4.32,
+      "text": "Edward"
+     },
+     {
+      "end": 4.9799999999999995,
+      "start": 4.74,
+      "text": "fixe"
+     },
+     {
+      "end": 5.16,
+      "start": 5.04,
+      "text": "la"
+     },
+     {
+      "end": 5.58,
+      "start": 5.22,
+      "text": "plume."
+     }
+    ]
+   },
+   {
+    "animation_shown": false,
+    "archive": null,
+    "beat": "hook",
+    "claims": [],
+    "clip": {
+     "duration": null,
+     "media": null,
+     "model": null,
+     "provider": null,
+     "requested": null,
+     "status": "missing",
+     "task_id": null,
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "visuals": 0.067
+    },
+    "cost_usd": 0.067,
+    "duration": 1.1400000000000006,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_01.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 1,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 2,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": false,
+    "shot": {
+     "camera": "static",
+     "characters": [],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 5.609999999999999,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    "text": "La place est vide.",
+    "versions": [],
+    "words": [
+     {
+      "end": 5.76,
+      "start": 5.64,
+      "text": "La"
+     },
+     {
+      "end": 6.12,
+      "start": 5.819999999999999,
+      "text": "place"
+     },
+     {
+      "end": 6.359999999999999,
+      "start": 6.18,
+      "text": "est"
+     },
+     {
+      "end": 6.72,
+      "start": 6.42,
+      "text": "vide."
+     }
+    ]
+   },
+   {
+    "animation_shown": false,
+    "archive": null,
+    "beat": "hook",
+    "claims": [],
+    "clip": {
+     "duration": null,
+     "media": null,
+     "model": null,
+     "provider": null,
+     "requested": null,
+     "status": "missing",
+     "task_id": null,
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "visuals": 0.067
+    },
+    "cost_usd": 0.067,
+    "duration": 1.2599999999999998,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_02.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Wallis Simpson: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Wallis Simpson is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 2,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 3,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": false,
+    "shot": {
+     "camera": "static",
+     "characters": [
+      "wallis"
+     ],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 6.75,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    "text": "Wallis arrive enfin.",
+    "versions": [],
+    "words": [
+     {
+      "end": 7.14,
+      "start": 6.779999999999999,
+      "text": "Wallis"
+     },
+     {
+      "end": 7.56,
+      "start": 7.199999999999999,
+      "text": "arrive"
+     },
+     {
+      "end": 7.9799999999999995,
+      "start": 7.62,
+      "text": "enfin."
+     }
+    ]
+   },
+   {
+    "animation_shown": false,
+    "archive": null,
+    "beat": "hook",
+    "claims": [],
+    "clip": {
+     "duration": null,
+     "media": null,
+     "model": null,
+     "provider": null,
+     "requested": null,
+     "status": "missing",
+     "task_id": null,
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "visuals": 0.067
+    },
+    "cost_usd": 0.067,
+    "duration": 1.08,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_03.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows la princesse Élisabeth: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. la princesse Élisabeth is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 3,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 4,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": false,
+    "shot": {
+     "camera": "static",
+     "characters": [
+      "elizabeth"
+     ],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 8.01,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    "text": "La foule explose.",
+    "versions": [],
+    "words": [
+     {
+      "end": 8.16,
+      "start": 8.04,
+      "text": "La"
+     },
+     {
+      "end": 8.52,
+      "start": 8.219999999999999,
+      "text": "foule"
+     },
+     {
+      "end": 9.06,
+      "start": 8.58,
+      "text": "explose."
+     }
+    ]
+   },
+   {
+    "animation_shown": false,
+    "archive": null,
+    "beat": "hook",
+    "claims": [],
+    "clip": {
+     "duration": null,
+     "media": null,
+     "model": null,
+     "provider": null,
+     "requested": null,
+     "status": "missing",
+     "task_id": null,
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "visuals": 0.067
+    },
+    "cost_usd": 0.067,
+    "duration": 1.0199999999999996,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_04.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 4,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 5,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": false,
+    "shot": {
+     "camera": "static",
+     "characters": [],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 9.09,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    "text": "La plume attend.",
+    "versions": [],
+    "words": [
+     {
+      "end": 9.24,
+      "start": 9.12,
+      "text": "La"
+     },
+     {
+      "end": 9.6,
+      "start": 9.299999999999999,
+      "text": "plume"
+     },
+     {
+      "end": 10.08,
+      "start": 9.66,
+      "text": "attend."
+     }
+    ]
+   },
+   {
+    "animation_shown": false,
+    "archive": null,
+    "beat": "hook",
+    "claims": [],
+    "clip": {
+     "duration": null,
+     "media": null,
+     "model": null,
+     "provider": null,
+     "requested": null,
+     "status": "missing",
+     "task_id": null,
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "visuals": 0.067
+    },
+    "cost_usd": 0.067,
+    "duration": 1.620000000000001,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_05.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Stanley Baldwin: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Stanley Baldwin is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 5,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 6,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": false,
+    "shot": {
+     "camera": "static",
+     "characters": [
+      "baldwin"
+     ],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 10.11,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    "text": "Baldwin traverse la place.",
+    "versions": [],
+    "words": [
+     {
+      "end": 10.559999999999999,
+      "start": 10.139999999999999,
+      "text": "Baldwin"
+     },
+     {
+      "end": 11.1,
+      "start": 10.62,
+      "text": "traverse"
+     },
+     {
+      "end": 11.28,
+      "start": 11.16,
+      "text": "la"
+     },
+     {
+      "end": 11.7,
+      "start": 11.34,
+      "text": "place."
+     }
+    ]
+   },
+   {
+    "animation_shown": true,
+    "archive": null,
+    "beat": "hook",
+    "claims": [],
+    "clip": {
+     "duration": 2.0,
+     "media": {
+      "path": "clips/scene_06.mp4",
+      "version": "<v>"
+     },
+     "model": "magi-2",
+     "provider": "wavespeed",
+     "requested": 4,
+     "status": "done",
+     "task_id": "task-temoin",
+     "warning": null
+    },
+    "clip_duration_choice": null,
+    "clip_model_choice": null,
+    "cost_by_step": {
+     "clips": 0.32,
+     "visuals": 0.067
+    },
+    "cost_usd": 0.387,
+    "duration": 0.9393879999999992,
+    "emphasis": null,
+    "image": {
+     "path": "visuals/scene_06.png",
+     "version": "<v>"
+    },
+    "image_kind": "generated",
+    "image_prompt": null,
+    "image_prompt_default": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+    "index": 6,
+    "motion_prompt": null,
+    "motion_prompt_default": "2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.",
+    "next_after": 1,
+    "preview": null,
+    "preview_stale": false,
+    "prompt": null,
+    "render_notes": [],
+    "selected": true,
+    "shot": {
+     "camera": "static",
+     "characters": [
+      "edward"
+     ],
+     "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document",
+     "light": "soft light",
+     "motion": ""
+    },
+    "start": 11.73,
+    "states": {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    "text": "Edward attend.",
+    "versions": [
+     {
+      "date": "2026-12-24T18:35:54",
+      "id": "v1",
+      "image": {
+       "path": "visuals/_remplacées/scene_06.v1.png",
+       "version": "<v>"
+      },
+      "kind": "generated",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark."
+     }
+    ],
+    "words": [
+     {
+      "end": 12.12,
+      "start": 11.76,
+      "text": "Edward"
+     },
+     {
+      "end": 12.6,
+      "start": 12.18,
+      "text": "attend."
+     }
+    ]
+   }
+  ],
+  "script_check": {
+   "duration": 7.9,
+   "duration_off": "too_short",
+   "error": null,
+   "problems": [
+    "7 scènes au lieu de 10 à 16",
+    "23 mots au total, soit ~8s de voix-off ; il en faut entre 102 et 145 pour 35-50s",
+    "la dernière scène doit être la chute (beat « payoff »)",
+    "temps du récit absents : context, stakes, turn, payoff"
+   ],
+   "valid": true,
+   "voice": null
+  },
+  "setting": "England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets",
+  "stages": [
+   {
+    "detail": "7 scènes",
+    "error": null,
+    "forced": false,
+    "label": "Script",
+    "stage": "script",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:54"
+   },
+   {
+    "detail": "1 affirmations, 0 fausses, 0 douteuses",
+    "error": null,
+    "forced": false,
+    "label": "Vérification",
+    "stage": "factcheck",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": null,
+    "error": null,
+    "forced": false,
+    "label": "Accroche",
+    "stage": "hook",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "elevenlabs, 12.7s",
+    "error": null,
+    "forced": false,
+    "label": "Voix",
+    "stage": "voice",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": null,
+    "error": null,
+    "forced": false,
+    "label": "Ambiance",
+    "stage": "mood",
+    "stale_reason": null,
+    "status": "skipped",
+    "validated_at": null
+   },
+   {
+    "detail": "7 images clés",
+    "error": null,
+    "forced": false,
+    "label": "Personnages",
+    "stage": "cast",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "7 images clés",
+    "error": null,
+    "forced": false,
+    "label": "Scènes",
+    "stage": "keyframes",
+    "stale_reason": null,
+    "status": "to_validate",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "1/7 clips",
+    "error": null,
+    "forced": false,
+    "label": "Scènes",
+    "stage": "clips",
+    "stale_reason": null,
+    "status": "to_validate",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "12.7s",
+    "error": null,
+    "forced": false,
+    "label": "Assemblage",
+    "stage": "assemble",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:36:13"
+   },
+   {
+    "detail": null,
+    "error": null,
+    "forced": false,
+    "label": "Publication",
+    "stage": "publish",
+    "stale_reason": null,
+    "status": "locked",
+    "validated_at": null
+   }
+  ],
+  "steps": {
+   "assemble": {
+    "detail": "12.7s",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:36:13"
+   },
+   "captions": {
+    "detail": "23 mots",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:35:55"
+   },
+   "clips": {
+    "detail": "1/7 clips",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:35:55"
+   },
+   "factcheck": {
+    "detail": "1 affirmations, 0 fausses, 0 douteuses",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:35:55"
+   },
+   "script": {
+    "detail": "7 scènes",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:35:55"
+   },
+   "visuals": {
+    "detail": "7 images clés",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:35:55"
+   },
+   "voice": {
+    "detail": "elevenlabs, 12.7s",
+    "error": null,
+    "status": "done",
+    "updated_at": "2026-12-24T18:35:55"
+   }
+  },
+  "structure": {
+   "allowed": false,
+   "beats": [],
+   "reason": "Des images existent déjà : l'ajout ou la suppression de scènes n'est plus possible.",
+   "scenes": []
+  },
+  "target_duration": [
+   35,
+   50
+  ],
+  "title": "La vidéo témoin",
+  "topic": "témoin",
+  "version": "<v>",
+  "voice": {
+   "path": "voice.mp3",
+   "version": "<v>"
+  },
+  "voice_engine": "elevenlabs"
+ },
+ "hashes": {
+  "fact_checker_scenes": [
+   "4997d62c741e75246f636f9033a9acbdc34217452dcd2822f6eca13b59e1842b",
+   "3eea24f8251a4c6a92148e297089cc4da3d4ec32e4f0a1b820f95a03bc172c96",
+   "67f6d0540240b00d93e7de85672113d3a94be84e515827b7ee457d063bc42f69",
+   "596a3c60620cd6a14bda90776525cfc5ebe1e467a4df59f64f739f5c6110d3ec",
+   "c027f82e5fc242da9771d887bebaf41f95cae26f8f9bf24e968faec6dc17a3ff",
+   "6d26cce1b5d2e004015996fce7c5985c4d20fdcfb202b3892d282517e47cfa86",
+   "9b6d70c5009f789a8ccb2a564f89bf15158cb4fc24942386e5179fe16769fce0"
+  ],
+  "fact_checker_script": "36454015b979ff5eeb1e964e289661a97c901c22462a9dcd88062bf5c0d944fc",
+  "hook_engine": "d9276aec033f20b6b1d2f1eeca6bfb09da4d0f530622f7714e4a2e47a909bcfe",
+  "image_texts": "73d302bb6d075ac5",
+  "proofreader": "9f2dd8b0eec30a7a1fc0e7dabe624535a783aff15e56d1bf9803c4b0b258ab81",
+  "script_review": "f135f93132e57337d9114c121a01cf55a7bf97dab4047be894167385f1f41f57",
+  "shot_review": [
+   "171a42326bfc9615",
+   "64be92d43d298914",
+   "2b6d544e3bac97ba",
+   "fcf85d447a778f51",
+   "c9299dddb3222ee4",
+   "16f583ce328eabd2",
+   "f026632dfb858074"
+  ],
+  "title_engine": "9f2dd8b0eec30a7a"
+ },
+ "keys": {
+  "ambience": "e83980a39cea4d19",
+  "clip": "eb8fdb2cbd56929b",
+  "clip_base": "01b942908ea419fa",
+  "cover": "185df3485f81377d",
+  "cover_background": "4b9ee5f8b8224978",
+  "drawing_signature": [
+   "5959762da3c1cfd5",
+   "adbf7ec0432d0173",
+   "bf7ffc92d6b2a0d2",
+   "9e32664f32770d9f",
+   "2caf2017d6323998",
+   "bf7ffc92d6b2a0d2",
+   "9e32664f32770d9f"
+  ],
+  "drawings": {
+   "decor:1": "46772f283d48ee15",
+   "lit:0": "841203cb544e7fc8",
+   "lit:2": "b80b56cdc2bfb811",
+   "lit:5": "1814beaee1a9dd7a",
+   "object:4": "8b1784c67c30a211",
+   "scene:3": "22b765a4a63ab7e1",
+   "scene:6": "5010f6adb93249a5"
+  },
+  "keyframe_model": "gemini-3.1-flash-image|1K|",
+  "keyframes_to_draw": [
+   [],
+   []
+  ],
+  "preview": [
+   "d63719556ff7c1db",
+   "07f88f0215f45489",
+   "e8bc129c8e265b36",
+   "3e9835dd1a6d2491",
+   "709e4849edc22403",
+   "d6bccd1031343a0b",
+   "540faef3b3fe82dc"
+  ],
+  "segment_2d": {
+   "1": "04cd5f13159078c0",
+   "2": "b94ebbd1d2667e62",
+   "3": "ffef8e3769ee9247",
+   "4": "5eb52bdf6c4f8884",
+   "5": "34bd726d77f5c86c"
+  },
+  "segment_clip": "52e399a18a1a6449",
+  "segment_still": "2a2fbdb6e7589a42",
+  "voice_scene": [
+   "930561e336db95ed9421e944e4107a0b792d153c08bf8c4e5d7d88cbb2d4a578",
+   "bf849071c5ff69b6dc0ab3b42d5ec84eac7a7326329655f5bc2dfafc9581fc6d",
+   "dd420018a6c43cafb805b808fcf5561104429541f54dd28e8e941677e6708515",
+   "aa657823a4cb4784704b549319a9e13b63f16d52fba950bcc5cde37527b90d55",
+   "bb0ce7f63df1c13dc29290feee011408aeb4a69655846139761d5c79334ee283",
+   "aff54218ec0ae991c7783b6742556e0f02b233cda506ab6f81083068f0a14cae",
+   "93469a44cb26dca368fc2fefffd3d876d3000009a066377ea618d71e5c77438d"
+  ],
+  "voice_take": "43325bad039ff545fc146339e216523ef6be45c5b2bfa1caeac1c95ffd2d2f55"
+ },
+ "old_runs": {
+  "anciens_champs": {
+   "edit_fingerprint": "5dbb576315364c39a3ec2702fedcd51bde1a459506c6d9f6b7b134e4634e2aae",
+   "fingerprints": {
+    "assemble": "dfd2b7bc2c8b8a86eb9eb98fc7cf691ff7fef4094ef506bf0715936e0be84092",
+    "cast": "1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004",
+    "clips": "57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d",
+    "factcheck": "a58ee600b0b636e124e47b70318fcb7138e2fafbad12ed2bceef32e171b6000c",
+    "hook": "060ade88b7779befa19b5d777fe2d64a1fd67a6aeca9768daec7a5e3a26f5f9c",
+    "keyframes": "4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0",
+    "mood": "fe55e69734889b657b7dbc522e8b161e8eb4331066bdcab81acd2b28869ee5c6",
+    "publish": null,
+    "script": "f1e6872f739296d5fd1a6caee769552ae0e31b1274d2753ede422d80ba236d2f",
+    "voice": "eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d"
+   },
+   "plan_assemble": {
+    "action": "assemble",
+    "items": [],
+    "notes": [
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Seules les scènes 6 sont animées (sélection du run) ; les autres restent des images fixes.",
+     "Rien de payant à refaire."
+    ],
+    "paid": false,
+    "scenes": [],
+    "usd_high": 0.0,
+    "usd_low": 0.0,
+    "warnings": []
+   },
+   "plan_resume": {
+    "action": "resume",
+    "items": [],
+    "notes": [
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Rien de payant à refaire."
+    ],
+    "paid": false,
+    "scenes": [],
+    "usd_high": 0.0,
+    "usd_low": 0.0,
+    "warnings": []
+   },
+   "scene_states": [
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "validated",
+      "validated_at": "2026-12-24T18:36:13"
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "validated",
+      "validated_at": "2026-12-24T18:36:13"
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "to_validate",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    }
+   ],
+   "stage_states": [
+    {
+     "detail": "7 scènes",
+     "error": null,
+     "forced": false,
+     "label": "Script",
+     "stage": "script",
+     "stale_reason": "Script modifié depuis la validation",
+     "status": "stale",
+     "validated_at": "2026-12-24T18:35:54"
+    },
+    {
+     "detail": "1 affirmations, 0 fausses, 0 douteuses",
+     "error": null,
+     "forced": false,
+     "label": "Vérification",
+     "stage": "factcheck",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:35:55"
+    },
+    {
+     "detail": null,
+     "error": null,
+     "forced": false,
+     "label": "Accroche",
+     "stage": "hook",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:35:55"
+    },
+    {
+     "detail": "elevenlabs, 12.7s",
+     "error": null,
+     "forced": false,
+     "label": "Voix",
+     "stage": "voice",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:35:55"
+    },
+    {
+     "detail": null,
+     "error": null,
+     "forced": false,
+     "label": "Ambiance",
+     "stage": "mood",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    {
+     "detail": "7 images clés",
+     "error": null,
+     "forced": false,
+     "label": "Personnages",
+     "stage": "cast",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:35:55"
+    },
+    {
+     "detail": "7 images clés",
+     "error": null,
+     "forced": false,
+     "label": "Images clés",
+     "stage": "keyframes",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": "2026-12-24T18:35:55"
+    },
+    {
+     "detail": "1/7 clips",
+     "error": null,
+     "forced": false,
+     "label": "Animation",
+     "stage": "clips",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": "2026-12-24T18:35:55"
+    },
+    {
+     "detail": "12.7s",
+     "error": null,
+     "forced": false,
+     "label": "Assemblage",
+     "stage": "assemble",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:36:13"
+    },
+    {
+     "detail": null,
+     "error": null,
+     "forced": false,
+     "label": "Publication",
+     "stage": "publish",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   ]
+  },
+  "sans_validations": {
+   "edit_fingerprint": "5dbb576315364c39a3ec2702fedcd51bde1a459506c6d9f6b7b134e4634e2aae",
+   "fingerprints": {
+    "assemble": "dfd2b7bc2c8b8a86eb9eb98fc7cf691ff7fef4094ef506bf0715936e0be84092",
+    "cast": "1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004",
+    "clips": "57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d",
+    "factcheck": "a58ee600b0b636e124e47b70318fcb7138e2fafbad12ed2bceef32e171b6000c",
+    "hook": "060ade88b7779befa19b5d777fe2d64a1fd67a6aeca9768daec7a5e3a26f5f9c",
+    "keyframes": "4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0",
+    "mood": "fe55e69734889b657b7dbc522e8b161e8eb4331066bdcab81acd2b28869ee5c6",
+    "publish": null,
+    "script": "ce2313f02bb1b5b088fb3968bbb9a642f803ae45fbfb7f650eb4fd5f05a3484f",
+    "voice": "eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d"
+   },
+   "plan_assemble": {
+    "action": "assemble",
+    "items": [],
+    "notes": [
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Seules les scènes 6 sont animées (sélection du run) ; les autres restent des images fixes.",
+     "Rien de payant à refaire."
+    ],
+    "paid": false,
+    "scenes": [],
+    "usd_high": 0.0,
+    "usd_low": 0.0,
+    "warnings": []
+   },
+   "plan_resume": {
+    "action": "resume",
+    "items": [],
+    "notes": [
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Rien de payant à refaire."
+    ],
+    "paid": false,
+    "scenes": [],
+    "usd_high": 0.0,
+    "usd_low": 0.0,
+    "warnings": []
+   },
+   "scene_states": [
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "skipped",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    },
+    {
+     "animation": {
+      "error": null,
+      "part": "animation",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "image": {
+      "error": null,
+      "part": "image",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     },
+     "montage": {
+      "error": null,
+      "part": "montage",
+      "stale_reason": null,
+      "status": "locked",
+      "validated_at": null
+     }
+    }
+   ],
+   "stage_states": [
+    {
+     "detail": "7 scènes",
+     "error": null,
+     "forced": false,
+     "label": "Script",
+     "stage": "script",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": "1 affirmations, 0 fausses, 0 douteuses",
+     "error": null,
+     "forced": false,
+     "label": "Vérification",
+     "stage": "factcheck",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": null,
+     "error": null,
+     "forced": false,
+     "label": "Accroche",
+     "stage": "hook",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": "elevenlabs, 12.7s",
+     "error": null,
+     "forced": false,
+     "label": "Voix",
+     "stage": "voice",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": null,
+     "error": null,
+     "forced": false,
+     "label": "Ambiance",
+     "stage": "mood",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    {
+     "detail": "7 images clés",
+     "error": null,
+     "forced": false,
+     "label": "Personnages",
+     "stage": "cast",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": "7 images clés",
+     "error": null,
+     "forced": false,
+     "label": "Images clés",
+     "stage": "keyframes",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": "1/7 clips",
+     "error": null,
+     "forced": false,
+     "label": "Animation",
+     "stage": "clips",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": "12.7s",
+     "error": null,
+     "forced": false,
+     "label": "Assemblage",
+     "stage": "assemble",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    {
+     "detail": null,
+     "error": null,
+     "forced": false,
+     "label": "Publication",
+     "stage": "publish",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   ]
+  }
+ },
+ "run": {
+  "edit_fingerprint": "5dbb576315364c39a3ec2702fedcd51bde1a459506c6d9f6b7b134e4634e2aae",
+  "fingerprints": {
+   "assemble": "dfd2b7bc2c8b8a86eb9eb98fc7cf691ff7fef4094ef506bf0715936e0be84092",
+   "cast": "1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004",
+   "clips": "57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d",
+   "factcheck": "a58ee600b0b636e124e47b70318fcb7138e2fafbad12ed2bceef32e171b6000c",
+   "hook": "060ade88b7779befa19b5d777fe2d64a1fd67a6aeca9768daec7a5e3a26f5f9c",
+   "keyframes": "4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0",
+   "mood": "fe55e69734889b657b7dbc522e8b161e8eb4331066bdcab81acd2b28869ee5c6",
+   "publish": null,
+   "script": "ce2313f02bb1b5b088fb3968bbb9a642f803ae45fbfb7f650eb4fd5f05a3484f",
+   "voice": "eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d"
+  },
+  "plan_assemble": {
+   "action": "assemble",
+   "items": [],
+   "notes": [
+    "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+    "Seules les scènes 6 sont animées (sélection du run) ; les autres restent des images fixes.",
+    "Rien de payant à refaire."
+   ],
+   "paid": false,
+   "scenes": [],
+   "usd_high": 0.0,
+   "usd_low": 0.0,
+   "warnings": []
+  },
+  "plan_resume": {
+   "action": "resume",
+   "items": [],
+   "notes": [
+    "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+    "Rien de payant à refaire."
+   ],
+   "paid": false,
+   "scenes": [],
+   "usd_high": 0.0,
+   "usd_low": 0.0,
+   "warnings": []
+  },
+  "scene_states": [
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:36:13"
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "validated",
+     "validated_at": "2026-12-24T18:36:13"
+    }
+   },
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   },
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   },
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   },
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   },
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "skipped",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   },
+   {
+    "animation": {
+     "error": null,
+     "part": "animation",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    },
+    "image": {
+     "error": null,
+     "part": "image",
+     "stale_reason": null,
+     "status": "to_validate",
+     "validated_at": null
+    },
+    "montage": {
+     "error": null,
+     "part": "montage",
+     "stale_reason": null,
+     "status": "locked",
+     "validated_at": null
+    }
+   }
+  ],
+  "stage_states": [
+   {
+    "detail": "7 scènes",
+    "error": null,
+    "forced": false,
+    "label": "Script",
+    "stage": "script",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:54"
+   },
+   {
+    "detail": "1 affirmations, 0 fausses, 0 douteuses",
+    "error": null,
+    "forced": false,
+    "label": "Vérification",
+    "stage": "factcheck",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": null,
+    "error": null,
+    "forced": false,
+    "label": "Accroche",
+    "stage": "hook",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "elevenlabs, 12.7s",
+    "error": null,
+    "forced": false,
+    "label": "Voix",
+    "stage": "voice",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": null,
+    "error": null,
+    "forced": false,
+    "label": "Ambiance",
+    "stage": "mood",
+    "stale_reason": null,
+    "status": "skipped",
+    "validated_at": null
+   },
+   {
+    "detail": "7 images clés",
+    "error": null,
+    "forced": false,
+    "label": "Personnages",
+    "stage": "cast",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "7 images clés",
+    "error": null,
+    "forced": false,
+    "label": "Images clés",
+    "stage": "keyframes",
+    "stale_reason": null,
+    "status": "to_validate",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "1/7 clips",
+    "error": null,
+    "forced": false,
+    "label": "Animation",
+    "stage": "clips",
+    "stale_reason": null,
+    "status": "to_validate",
+    "validated_at": "2026-12-24T18:35:55"
+   },
+   {
+    "detail": "12.7s",
+    "error": null,
+    "forced": false,
+    "label": "Assemblage",
+    "stage": "assemble",
+    "stale_reason": null,
+    "status": "validated",
+    "validated_at": "2026-12-24T18:36:13"
+   },
+   {
+    "detail": null,
+    "error": null,
+    "forced": false,
+    "label": "Publication",
+    "stage": "publish",
+    "stale_reason": null,
+    "status": "locked",
+    "validated_at": null
+   }
+  ]
+ },
+ "saved_files": {
+  "ambiance/index.json": "{\n  \"scenes\": {\n    \"1\": {\n      \"texte\": \"du vent\",\n      \"texte_genere\": \"du vent\",\n      \"anglais\": \"wind\",\n      \"traduit\": true,\n      \"modele\": \"eleven_text_to_sound_v3\",\n      \"secondes\": 2.0,\n      \"cle\": \"6383b60cd30457a1\",\n      \"fichier\": \"ambiance/scene_01.mp3\",\n      \"sha256\": \"b55050f7e0da17a1189f8aeba1e5bb488a02e8dd5f0c6b9cee18ff0d4f36bdb4\",\n      \"date\": \"2026-12-01T10:00:00\",\n      \"actif\": true,\n      \"compte\": \"\"\n    }\n  }\n}",
+  "assembly.json": "{\n  \"flash_scenes\": [],\n  \"music\": null,\n  \"camera_moves\": null,\n  \"depth_choices\": null,\n  \"transition_scenes\": null\n}",
+  "clips/index.json": "{\n  \"scenes\": {\n    \"6\": {\n      \"key\": \"232b7a3632b8905b\",\n      \"status\": \"done\",\n      \"task_id\": \"task-temoin\",\n      \"provider\": \"wavespeed\",\n      \"requested\": 4,\n      \"duration\": 2.0,\n      \"file\": \"scene_06.mp4\",\n      \"sha256\": \"cdddbf612da6df610e23ff9ed1ae5802b34ca061bb8169b45468fbdfcdd21abf\",\n      \"prompt\": \"2D cel-animated shot in the exact style of the first frame: bold ink outlines, crosshatch shading, flat painted background, same character design and palette. Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Limited animation: held pose with subtle movement (breath, blink, hand, hair, cloth, smoke, snow). Static camera. Light: soft light. Cinematic framing. Characters keep the same faces and clothes for the whole shot. No speech, no lip-sync, no on-screen text, no logos, no watermark.\",\n      \"model\": \"magi-2\",\n      \"base\": \"358bb0e1d037d9c1\"\n    }\n  },\n  \"selected\": [\n    6\n  ],\n  \"scene_models\": {},\n  \"scene_durations\": {}\n}",
+  "cover.json": "{\n  \"scene\": null,\n  \"style\": null,\n  \"text\": null,\n  \"strong_line\": null,\n  \"outline\": true,\n  \"made\": null\n}",
+  "factcheck.json": "{\n  \"script_hash\": \"36454015b979ff5eeb1e964e289661a97c901c22462a9dcd88062bf5c0d944fc\",\n  \"checks\": [\n    {\n      \"scene\": 0,\n      \"claim\": \"Une plume existe.\",\n      \"verdict\": \"confirmed\",\n      \"explanation\": \"Oui.\",\n      \"correction\": \"\",\n      \"source_numbers\": [\n        1\n      ]\n    }\n  ],\n  \"sources\": [\n    {\n      \"title\": \"Source\",\n      \"url\": \"https://example.org/plume\"\n    }\n  ],\n  \"accepted_by_user\": false,\n  \"scene_hashes\": {\n    \"0\": \"4997d62c741e75246f636f9033a9acbdc34217452dcd2822f6eca13b59e1842b\",\n    \"1\": \"3eea24f8251a4c6a92148e297089cc4da3d4ec32e4f0a1b820f95a03bc172c96\",\n    \"2\": \"67f6d0540240b00d93e7de85672113d3a94be84e515827b7ee457d063bc42f69\",\n    \"3\": \"596a3c60620cd6a14bda90776525cfc5ebe1e467a4df59f64f739f5c6110d3ec\",\n    \"4\": \"c027f82e5fc242da9771d887bebaf41f95cae26f8f9bf24e968faec6dc17a3ff\",\n    \"5\": \"6d26cce1b5d2e004015996fce7c5985c4d20fdcfb202b3892d282517e47cfa86\",\n    \"6\": \"9b6d70c5009f789a8ccb2a564f89bf15158cb4fc24942386e5179fe16769fce0\"\n  }\n}",
+  "hook.json": "{\n  \"script_hash\": \"36454015b979ff5eeb1e964e289661a97c901c22462a9dcd88062bf5c0d944fc\",\n  \"factcheck_hash\": \"f\",\n  \"max_hook_words\": 12,\n  \"material\": [],\n  \"entries\": [],\n  \"finalists\": [],\n  \"weak_subject\": false,\n  \"strongest_fact\": \"\",\n  \"broken_belief\": \"\",\n  \"refusal_counts\": {},\n  \"reason\": \"\",\n  \"warnings\": []\n}",
+  "hook_choice.json": "{\n  \"kind\": \"current\",\n  \"entry_id\": null,\n  \"text\": \"Edward fixe la plume.\",\n  \"family\": \"\",\n  \"form\": \"\",\n  \"accepted_edits\": [],\n  \"refused_edits\": [],\n  \"changed_scenes\": [],\n  \"warnings\": [],\n  \"kept_current\": true\n}",
+  "image_rewrite.json": "{\n  \"scenes\": {\n    \"0\": {\n      \"instructions\": \"\",\n      \"fingerprint\": \"f\",\n      \"fields\": []\n    }\n  }\n}",
+  "manifest.json": "{\n  \"topic\": \"témoin\",\n  \"target_duration\": null,\n  \"brief\": \"\",\n  \"title\": \"\",\n  \"angle\": \"\",\n  \"context\": \"\",\n  \"emotion\": \"\",\n  \"created_at\": \"2026-12-01T10:00:00\",\n  \"steps\": {\n    \"script\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:35:55\",\n      \"error\": null,\n      \"detail\": \"7 scènes\"\n    },\n    \"factcheck\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:35:55\",\n      \"error\": null,\n      \"detail\": \"1 affirmations, 0 fausses, 0 douteuses\"\n    },\n    \"voice\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:35:55\",\n      \"error\": null,\n      \"detail\": \"elevenlabs, 12.7s\"\n    },\n    \"visuals\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:35:55\",\n      \"error\": null,\n      \"detail\": \"7 images clés\"\n    },\n    \"captions\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:35:55\",\n      \"error\": null,\n      \"detail\": \"23 mots\"\n    },\n    \"clips\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:35:55\",\n      \"error\": null,\n      \"detail\": \"1/7 clips\"\n    },\n    \"assemble\": {\n      \"status\": \"done\",\n      \"updated_at\": \"2026-12-24T18:36:13\",\n      \"error\": null,\n      \"detail\": \"12.7s\"\n    }\n  },\n  \"published\": {},\n  \"validations\": {\n    \"script\": {\n      \"at\": \"2026-12-24T18:35:54\",\n      \"fingerprint\": \"ce2313f02bb1b5b088fb3968bbb9a642f803ae45fbfb7f650eb4fd5f05a3484f\",\n      \"inputs\": {},\n      \"forced\": false\n    },\n    \"factcheck\": {\n      \"at\": \"2026-12-24T18:35:55\",\n      \"fingerprint\": \"a58ee600b0b636e124e47b70318fcb7138e2fafbad12ed2bceef32e171b6000c\",\n      \"inputs\": {},\n      \"forced\": false\n    },\n    \"hook\": {\n      \"at\": \"2026-12-24T18:35:55\",\n      \"fingerprint\": \"060ade88b7779befa19b5d777fe2d64a1fd67a6aeca9768daec7a5e3a26f5f9c\",\n      \"inputs\": {},\n      \"forced\": false\n    },\n    \"voice\": {\n      \"at\": \"2026-12-24T18:35:55\",\n      \"fingerprint\": \"eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d\",\n      \"inputs\": {},\n      \"forced\": false\n    },\n    \"cast\": {\n      \"at\": \"2026-12-24T18:35:55\",\n      \"fingerprint\": \"1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004\",\n      \"inputs\": {},\n      \"forced\": false\n    },\n    \"keyframes\": {\n      \"at\": \"2026-12-24T18:35:55\",\n      \"fingerprint\": \"4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0\",\n      \"inputs\": {\n        \"cast\": \"1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004\"\n      },\n      \"forced\": false\n    },\n    \"clips\": {\n      \"at\": \"2026-12-24T18:35:55\",\n      \"fingerprint\": \"57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d\",\n      \"inputs\": {\n        \"voice\": \"eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d\",\n        \"keyframes\": \"4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0\"\n      },\n      \"forced\": false\n    },\n    \"assemble\": {\n      \"at\": \"2026-12-24T18:36:13\",\n      \"fingerprint\": \"dfd2b7bc2c8b8a86eb9eb98fc7cf691ff7fef4094ef506bf0715936e0be84092\",\n      \"inputs\": {\n        \"voice\": \"eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d\",\n        \"keyframes\": \"4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0\",\n        \"clips\": \"57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d\"\n      },\n      \"forced\": false\n    }\n  },\n  \"forced_unlock\": null,\n  \"scene_validations\": {\n    \"0\": {\n      \"image\": {\n        \"at\": \"2026-12-24T18:36:13\",\n        \"fingerprint\": \"102350d385469f7a48f4f57929f4449f786fb27702345f95721d82d8c7517316\",\n        \"inputs\": {},\n        \"forced\": false\n      },\n      \"montage\": {\n        \"at\": \"2026-12-24T18:36:13\",\n        \"fingerprint\": \"a737375d7aa705cd9a2cb90e19a0c937b6e60fcbb1477f3197fb526f8892ca6b\",\n        \"inputs\": {\n          \"image\": \"102350d385469f7a48f4f57929f4449f786fb27702345f95721d82d8c7517316\",\n          \"animation\": \"\"\n        },\n        \"forced\": false\n      }\n    }\n  },\n  \"app_version\": \"1.9.0\",\n  \"edit_fingerprint\": \"5dbb576315364c39a3ec2702fedcd51bde1a459506c6d9f6b7b134e4634e2aae\"\n}",
+  "proofreading.json": "{\n  \"texts_hash\": \"h\",\n  \"fixes\": []\n}",
+  "review.json": "{\n  \"review\": {\n    \"summary\": \"Résumé\",\n    \"issues\": [],\n    \"clear\": true,\n    \"hook\": null,\n    \"missed_essentials\": []\n  },\n  \"texts_hash\": \"h\",\n  \"rewritten\": false\n}",
+  "script.json": "{\n  \"fit\": {\n    \"needed_seconds\": [\n      40,\n      50\n    ],\n    \"verdict\": \"ok\",\n    \"reason\": \"Une seule histoire, un seul fil : elle tient dans la durée demandée.\"\n  },\n  \"emotion\": \"surprise\",\n  \"title\": \"La vidéo témoin\",\n  \"hook\": \"Un roi pose sa plume.\",\n  \"setting\": \"England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets\",\n  \"palette\": \"cold\",\n  \"cast\": [\n    {\n      \"id\": \"edward\",\n      \"name\": \"Edward VIII\",\n      \"real_person\": true,\n      \"look\": \"Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel\",\n      \"size\": \"adult\"\n    },\n    {\n      \"id\": \"wallis\",\n      \"name\": \"Wallis Simpson\",\n      \"real_person\": true,\n      \"look\": \"Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder\",\n      \"size\": \"adult\"\n    },\n    {\n      \"id\": \"baldwin\",\n      \"name\": \"Stanley Baldwin\",\n      \"real_person\": true,\n      \"look\": \"Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe\",\n      \"size\": \"adult\"\n    },\n    {\n      \"id\": \"elizabeth\",\n      \"name\": \"la princesse Élisabeth\",\n      \"real_person\": true,\n      \"look\": \"Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace\",\n      \"size\": \"child\"\n    }\n  ],\n  \"essentials\": [\n    {\n      \"fact\": \"Edward VIII renonce au trône d'Angleterre en 1936.\",\n      \"scenes\": [\n        0,\n        8\n      ]\n    },\n    {\n      \"fact\": \"Il est amoureux de Wallis Simpson, une Américaine divorcée.\",\n      \"scenes\": [\n        2,\n        3\n      ]\n    },\n    {\n      \"fact\": \"Le roi est aussi le chef de l'Église, qui refuse de remarier un divorcé.\",\n      \"scenes\": [\n        4,\n        5\n      ]\n    },\n    {\n      \"fact\": \"Le gouvernement refuse ce mariage.\",\n      \"scenes\": [\n        6\n      ]\n    },\n    {\n      \"fact\": \"Le roi doit choisir entre Wallis et le trône.\",\n      \"scenes\": [\n        7\n      ]\n    },\n    {\n      \"fact\": \"Son frère règne, puis sa nièce Élisabeth hérite du trône.\",\n      \"scenes\": [\n        11,\n        12\n      ]\n    }\n  ],\n  \"scenes\": [\n    {\n      \"text\": \"Edward fixe la plume.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"edward\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [\n        \"Une plume existe.\"\n      ],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"character\",\n        \"action\": \"reacts\",\n        \"framing\": \"close_up\",\n        \"decor\": \"a quiet study\"\n      }\n    },\n    {\n      \"text\": \"La place est vide.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"scenery\",\n        \"action\": \"none\",\n        \"framing\": \"wide\",\n        \"decor\": \"a snowy village square with nothing in it\"\n      }\n    },\n    {\n      \"text\": \"Wallis arrive enfin.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"wallis\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"character\",\n        \"action\": \"arrives\",\n        \"framing\": \"medium\",\n        \"decor\": \"a quiet study\"\n      }\n    },\n    {\n      \"text\": \"La foule explose.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"elizabeth\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"group\",\n        \"action\": \"cheers\",\n        \"framing\": \"medium\",\n        \"decor\": \"a snowy village square\"\n      }\n    },\n    {\n      \"text\": \"La plume attend.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"object\",\n        \"action\": \"reacts\",\n        \"framing\": \"close_up\",\n        \"decor\": \"a quiet desk\",\n        \"object\": \"a quill\"\n      }\n    },\n    {\n      \"text\": \"Baldwin traverse la place.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"baldwin\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"character\",\n        \"action\": \"moves\",\n        \"framing\": \"medium\",\n        \"decor\": \"a quiet square\"\n      }\n    },\n    {\n      \"text\": \"Edward attend.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"edward\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"group\",\n        \"action\": \"cheers\",\n        \"framing\": \"medium\",\n        \"decor\": \"a snowy village square\"\n      }\n    }\n  ],\n  \"description\": \"Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.\",\n  \"hashtags\": [\n    \"histoire\",\n    \"edwardviii\",\n    \"royaume-uni\",\n    \"faitshistoriques\",\n    \"lovestory\"\n  ]\n}",
+  "segments/index.json": "{\n  \"scenes\": {\n    \"0\": {\n      \"key\": \"k\",\n      \"frames\": 16,\n      \"fps\": 10,\n      \"file\": \"scene_00.mp4\",\n      \"sha256\": \"s\",\n      \"notes\": [\n        \"été\"\n      ],\n      \"seen\": null\n    }\n  },\n  \"captioned\": null,\n  \"transitions\": {}\n}",
+  "segments/previews.json": "{\n  \"scenes\": {\n    \"0\": \"d63719556ff7c1db\"\n  }\n}",
+  "shot_review.json": "{\n  \"scenes\": [\n    {\n      \"index\": 0,\n      \"idea\": \"Idée\",\n      \"strong\": true,\n      \"reason\": \"\",\n      \"before_fr\": \"\",\n      \"after_fr\": \"\",\n      \"shot\": null,\n      \"staging\": null,\n      \"refused\": \"\",\n      \"fingerprint\": \"\",\n      \"status\": \"pending\",\n      \"previous\": null,\n      \"applied\": \"\"\n    }\n  ]\n}",
+  "store.json": "{\n  \"é\": [\n    1\n  ]\n}\n",
+  "support/app.json": "{\n  \"workdir\": \"é\",\n  \"caption_font_migrated\": false,\n  \"reading_limit_migrated\": false,\n  \"music_level_migrated\": false,\n  \"suggest_model_migrated\": false,\n  \"hook_words_migrated\": false,\n  \"sonnet_model_migrated\": false,\n  \"keychain_notice_version\": \"\",\n  \"started_version\": \"\",\n  \"balances\": {}\n}\n",
+  "tasks.jsonl": "{\"kind\": \"tâche\", \"n\": 1}\n",
+  "themes.json": "{\n  \"themes\": [],\n  \"requested\": 1,\n  \"reviewed\": true,\n  \"date\": \"\"\n}",
+  "timeline.json": "{\n  \"voice_engine\": \"elevenlabs\",\n  \"scenes\": [\n    {\n      \"index\": 0,\n      \"text\": \"Edward fixe la plume.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 0.0,\n      \"duration\": 5.609999999999999,\n      \"words\": [\n        {\n          \"text\": \"Edward\",\n          \"start\": 4.32,\n          \"end\": 4.68\n        },\n        {\n          \"text\": \"fixe\",\n          \"start\": 4.74,\n          \"end\": 4.9799999999999995\n        },\n        {\n          \"text\": \"la\",\n          \"start\": 5.04,\n          \"end\": 5.16\n        },\n        {\n          \"text\": \"plume.\",\n          \"start\": 5.22,\n          \"end\": 5.58\n        }\n      ]\n    },\n    {\n      \"index\": 1,\n      \"text\": \"La place est vide.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 5.609999999999999,\n      \"duration\": 1.1400000000000006,\n      \"words\": [\n        {\n          \"text\": \"La\",\n          \"start\": 5.64,\n          \"end\": 5.76\n        },\n        {\n          \"text\": \"place\",\n          \"start\": 5.819999999999999,\n          \"end\": 6.12\n        },\n        {\n          \"text\": \"est\",\n          \"start\": 6.18,\n          \"end\": 6.359999999999999\n        },\n        {\n          \"text\": \"vide.\",\n          \"start\": 6.42,\n          \"end\": 6.72\n        }\n      ]\n    },\n    {\n      \"index\": 2,\n      \"text\": \"Wallis arrive enfin.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 6.75,\n      \"duration\": 1.2599999999999998,\n      \"words\": [\n        {\n          \"text\": \"Wallis\",\n          \"start\": 6.779999999999999,\n          \"end\": 7.14\n        },\n        {\n          \"text\": \"arrive\",\n          \"start\": 7.199999999999999,\n          \"end\": 7.56\n        },\n        {\n          \"text\": \"enfin.\",\n          \"start\": 7.62,\n          \"end\": 7.9799999999999995\n        }\n      ]\n    },\n    {\n      \"index\": 3,\n      \"text\": \"La foule explose.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 8.01,\n      \"duration\": 1.08,\n      \"words\": [\n        {\n          \"text\": \"La\",\n          \"start\": 8.04,\n          \"end\": 8.16\n        },\n        {\n          \"text\": \"foule\",\n          \"start\": 8.219999999999999,\n          \"end\": 8.52\n        },\n        {\n          \"text\": \"explose.\",\n          \"start\": 8.58,\n          \"end\": 9.06\n        }\n      ]\n    },\n    {\n      \"index\": 4,\n      \"text\": \"La plume attend.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 9.09,\n      \"duration\": 1.0199999999999996,\n      \"words\": [\n        {\n          \"text\": \"La\",\n          \"start\": 9.12,\n          \"end\": 9.24\n        },\n        {\n          \"text\": \"plume\",\n          \"start\": 9.299999999999999,\n          \"end\": 9.6\n        },\n        {\n          \"text\": \"attend.\",\n          \"start\": 9.66,\n          \"end\": 10.08\n        }\n      ]\n    },\n    {\n      \"index\": 5,\n      \"text\": \"Baldwin traverse la place.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 10.11,\n      \"duration\": 1.620000000000001,\n      \"words\": [\n        {\n          \"text\": \"Baldwin\",\n          \"start\": 10.139999999999999,\n          \"end\": 10.559999999999999\n        },\n        {\n          \"text\": \"traverse\",\n          \"start\": 10.62,\n          \"end\": 11.1\n        },\n        {\n          \"text\": \"la\",\n          \"start\": 11.16,\n          \"end\": 11.28\n        },\n        {\n          \"text\": \"place.\",\n          \"start\": 11.34,\n          \"end\": 11.7\n        }\n      ]\n    },\n    {\n      \"index\": 6,\n      \"text\": \"Edward attend.\",\n      \"audio_path\": \"voice/take.mp3\",\n      \"start\": 11.73,\n      \"duration\": 0.9393879999999992,\n      \"words\": [\n        {\n          \"text\": \"Edward\",\n          \"start\": 11.76,\n          \"end\": 12.12\n        },\n        {\n          \"text\": \"attend.\",\n          \"start\": 12.18,\n          \"end\": 12.6\n        }\n      ]\n    }\n  ]\n}",
+  "titles.json": "{\n  \"searches\": [],\n  \"chosen\": {\n    \"title\": \"Titré\",\n    \"thumbnail\": null\n  }\n}",
+  "visuals/descriptions_fr.json": "{\n  \"french\": {\n    \"17c3773b607e1296\": \"une maison\"\n  }\n}",
+  "visuals/history.json": "{\n  \"images\": {\n    \"scene_00\": [\n      {\n        \"id\": \"1\",\n        \"file\": \"é.png\",\n        \"kind\": \"generated\",\n        \"prompt\": \"\",\n        \"key\": \"\",\n        \"sha256\": null,\n        \"date\": \"\"\n      }\n    ]\n  }\n}",
+  "visuals/index.json": "{\n  \"cast\": {\n    \"edward\": {\n      \"key\": \"6528d0dc5cb9bb44\",\n      \"file\": \"cast/edward.png\",\n      \"kind\": \"generated\",\n      \"sha256\": \"cb69cc6525637a97a1e0ca56d784251bf119862265f284b0d23eb8822d5ddc0e\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.\"\n    },\n    \"wallis\": {\n      \"key\": \"70e92663bf0a8386\",\n      \"file\": \"cast/wallis.png\",\n      \"kind\": \"generated\",\n      \"sha256\": \"7396b80b48eb988e9ae353efc770fd3d5ebda065f7a981a76b720b1c8b9d05e4\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder. Wallis Simpson is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.\"\n    },\n    \"baldwin\": {\n      \"key\": \"343c21c7fad96bc2\",\n      \"file\": \"cast/baldwin.png\",\n      \"kind\": \"generated\",\n      \"sha256\": \"23004c2b22b1f264a5bd63b4fb4de151643dcb6bdf489da24aa223f81a2f72d7\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe. Stanley Baldwin is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.\"\n    },\n    \"elizabeth\": {\n      \"key\": \"a59b008cc35ec866\",\n      \"file\": \"cast/elizabeth.png\",\n      \"kind\": \"generated\",\n      \"sha256\": \"7396b80b48eb988e9ae353efc770fd3d5ebda065f7a981a76b720b1c8b9d05e4\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Character reference: one single character, full body, standing, three-quarter view, plain light background, even light so every detail is visible. Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace. la princesse Élisabeth is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 frame. No text, no letters, no captions, no signs, no logos, no watermark.\"\n    }\n  },\n  \"scenes\": {\n    \"0\": {\n      \"key\": \"fa1b991e42d20cf0\",\n      \"file\": \"scene_00.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    },\n    \"1\": {\n      \"key\": \"022d31fe03fc107a\",\n      \"file\": \"scene_01.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    },\n    \"2\": {\n      \"key\": \"884529e67d8d3212\",\n      \"file\": \"scene_02.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    },\n    \"3\": {\n      \"key\": \"c7ce9df2f9ee19de\",\n      \"file\": \"scene_03.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    },\n    \"4\": {\n      \"key\": \"3a54adffc45998de\",\n      \"file\": \"scene_04.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    },\n    \"5\": {\n      \"key\": \"884529e67d8d3212\",\n      \"file\": \"scene_05.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    },\n    \"6\": {\n      \"key\": \"c7ce9df2f9ee19de\",\n      \"file\": \"scene_06.png\",\n      \"kind\": \"composed\",\n      \"sha256\": \"a7114009c9ccb1a73945e930c04d1003eee2fcf6f832c66bc71023336b5c6f11\",\n      \"prompt\": \"\"\n    }\n  }\n}",
+  "visuals/layers/choices.json": "{\n  \"scenes\": {\n    \"0\": {\n      \"mode\": \"still\",\n      \"recipe\": null\n    },\n    \"6\": {\n      \"mode\": \"clip\",\n      \"recipe\": null\n    }\n  }\n}",
+  "visuals/layers/effects.json": "{\n  \"scenes\": {\n    \"1\": {\n      \"drawing\": \"adbf7ec0432d0173\",\n      \"automatic\": [],\n      \"unavailable\": {\n        \"snow\": \"pas de neige\"\n      },\n      \"beams\": null\n    },\n    \"2\": {\n      \"drawing\": \"bf7ffc92d6b2a0d2\",\n      \"automatic\": [\n        \"dust\",\n        \"flicker\"\n      ],\n      \"unavailable\": {\n        \"candles\": \"Aucune flamme trouvée dans le dessin.\",\n        \"water\": \"Protégez d'abord les personnages.\",\n        \"foliage\": \"Protégez d'abord les personnages.\",\n        \"birds\": \"Protégez d'abord les personnages.\",\n        \"windows\": \"Aucune fenêtre allumée trouvée dans le dessin.\",\n        \"smoke\": \"Aucune fumée trouvée dans le dessin.\"\n      },\n      \"beams\": [\n        {\n          \"x1\": 0.5019,\n          \"y1\": 0.2719,\n          \"x2\": 0.5019,\n          \"y2\": 0.5823,\n          \"half\": 0.0963\n        }\n      ]\n    },\n    \"3\": {\n      \"drawing\": \"9e32664f32770d9f\",\n      \"automatic\": [\n        \"snow\",\n        \"clouds\"\n      ],\n      \"unavailable\": {\n        \"candles\": \"Aucune flamme trouvée dans le dessin.\",\n        \"water\": \"Protégez d'abord les personnages.\",\n        \"foliage\": \"Protégez d'abord les personnages.\",\n        \"birds\": \"Protégez d'abord les personnages.\",\n        \"windows\": \"Aucune fenêtre allumée trouvée dans le dessin.\",\n        \"smoke\": \"Aucune fumée trouvée dans le dessin.\"\n      },\n      \"beams\": [\n        {\n          \"x1\": 0.5016,\n          \"y1\": 0.2726,\n          \"x2\": 0.5016,\n          \"y2\": 0.584,\n          \"half\": 0.0935\n        }\n      ]\n    },\n    \"4\": {\n      \"drawing\": \"2caf2017d6323998\",\n      \"automatic\": [\n        \"dust\",\n        \"flicker\"\n      ],\n      \"unavailable\": {\n        \"candles\": \"Aucune flamme trouvée dans le dessin.\",\n        \"water\": \"Pas d'eau trouvée dans le dessin.\",\n        \"foliage\": \"Pas de feuillage trouvé dans le dessin.\",\n        \"windows\": \"Aucune fenêtre allumée trouvée dans le dessin.\",\n        \"smoke\": \"Aucune fumée trouvée dans le dessin.\"\n      },\n      \"beams\": [\n        {\n          \"x1\": 0.5019,\n          \"y1\": 0.2719,\n          \"x2\": 0.5019,\n          \"y2\": 0.5823,\n          \"half\": 0.0963\n        }\n      ]\n    },\n    \"5\": {\n      \"drawing\": \"bf7ffc92d6b2a0d2\",\n      \"automatic\": [\n        \"dust\",\n        \"flicker\"\n      ],\n      \"unavailable\": {\n        \"candles\": \"Aucune flamme trouvée dans le dessin.\",\n        \"water\": \"Protégez d'abord les personnages.\",\n        \"foliage\": \"Protégez d'abord les personnages.\",\n        \"birds\": \"Protégez d'abord les personnages.\",\n        \"windows\": \"Aucune fenêtre allumée trouvée dans le dessin.\",\n        \"smoke\": \"Aucune fumée trouvée dans le dessin.\"\n      },\n      \"beams\": [\n        {\n          \"x1\": 0.5019,\n          \"y1\": 0.2719,\n          \"x2\": 0.5019,\n          \"y2\": 0.5823,\n          \"half\": 0.0963\n        }\n      ]\n    }\n  }\n}",
+  "visuals/layers/index.json": "{\n  \"layers\": {\n    \"lit:2\": {\n      \"key\": \"b80b56cdc2bfb811\",\n      \"kind\": \"lit_character\",\n      \"file\": \"lit_2.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Wallis Simpson: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Wallis Simpson is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a quiet study. Medium shot: the subject is large and clearly visible in its place. Lit by a single source just outside the picture, on the right side only: deep soft shadows, the light falling off towards the other side. The light falls on the faces, which stay clearly readable: never a black silhouette.\",\n      \"refusals\": [],\n      \"marks_key\": \"06afe972dd33061c\",\n      \"scenes\": [\n        2\n      ]\n    },\n    \"decor:1\": {\n      \"key\": \"46772f283d48ee15\",\n      \"kind\": \"decor\",\n      \"file\": \"decor_1.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a snowy village square with nothing in it. Wide shot: the whole place, the subject still clearly visible. No character, no person, no animal anywhere in the picture. Compose the whole height of the picture: the place fills it from top to bottom.\",\n      \"refusals\": [],\n      \"marks_key\": null,\n      \"scenes\": [\n        1\n      ]\n    },\n    \"lit:0\": {\n      \"key\": \"841203cb544e7fc8\",\n      \"kind\": \"lit_character\",\n      \"file\": \"lit_0.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a quiet study. Close-up: the subject fills most of the picture. Lit by a single source just outside the picture, on the left side only: deep soft shadows, the light falling off towards the other side. The light falls on the faces, which stay clearly readable: never a black silhouette.\",\n      \"refusals\": [],\n      \"marks_key\": \"06afe972dd33061c\",\n      \"scenes\": [\n        0\n      ]\n    },\n    \"object:4\": {\n      \"key\": \"8b1784c67c30a211\",\n      \"kind\": \"lit_object\",\n      \"file\": \"object_4.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. a quill, the only subject, in this place: a quiet desk, with calm space around it. Close-up: the subject fills most of the picture. Lit by a single source just outside the picture, on the left side only: deep soft shadows, the light falling off towards the other side. Only the object is shown: no character, no person, no hands.\",\n      \"refusals\": [],\n      \"marks_key\": \"06afe972dd33061c\",\n      \"scenes\": [\n        4\n      ]\n    },\n    \"lit:5\": {\n      \"key\": \"1814beaee1a9dd7a\",\n      \"kind\": \"lit_character\",\n      \"file\": \"lit_5.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Stanley Baldwin: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Stanley Baldwin is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a quiet square. Medium shot: the subject is large and clearly visible in its place. Lit by a single source just outside the picture, on the right side only: deep soft shadows, the light falling off towards the other side. The light falls on the faces, which stay clearly readable: never a black silhouette.\",\n      \"refusals\": [],\n      \"marks_key\": \"06afe972dd33061c\",\n      \"scenes\": [\n        5\n      ]\n    },\n    \"scene:3\": {\n      \"key\": \"22b765a4a63ab7e1\",\n      \"kind\": \"scene\",\n      \"file\": \"scene_3.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows la princesse Élisabeth: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. la princesse Élisabeth is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a snowy village square. The characters are fully visible, whole in the frame and clearly apart from the moving elements. Around them, clearly apart from them, the place holds large elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, dust in a ray of light or lit windows.\",\n      \"refusals\": [],\n      \"marks_key\": null,\n      \"scenes\": [\n        3\n      ]\n    },\n    \"scene:6\": {\n      \"key\": \"5010f6adb93249a5\",\n      \"kind\": \"scene\",\n      \"file\": \"scene_6.png\",\n      \"origin\": \"generated\",\n      \"sha256\": \"34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77\",\n      \"prompt\": \"Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a snowy village square. The characters are fully visible, whole in the frame and clearly apart from the moving elements. Around them, clearly apart from them, the place holds large elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, dust in a ray of light or lit windows.\",\n      \"refusals\": [],\n      \"marks_key\": null,\n      \"scenes\": [\n        6\n      ]\n    }\n  },\n  \"scenes\": {\n    \"0\": {\n      \"recipe\": \"lit_character\",\n      \"layers\": [\n        \"lit:0\"\n      ],\n      \"composed_key\": \"fa1b991e42d20cf0\"\n    },\n    \"1\": {\n      \"recipe\": \"living_set\",\n      \"layers\": [\n        \"decor:1\"\n      ],\n      \"composed_key\": \"022d31fe03fc107a\"\n    },\n    \"2\": {\n      \"recipe\": \"lit_character\",\n      \"layers\": [\n        \"lit:2\"\n      ],\n      \"composed_key\": \"884529e67d8d3212\"\n    },\n    \"3\": {\n      \"recipe\": \"living_scene\",\n      \"layers\": [\n        \"scene:3\"\n      ],\n      \"composed_key\": \"c7ce9df2f9ee19de\"\n    },\n    \"4\": {\n      \"recipe\": \"lit_object\",\n      \"layers\": [\n        \"object:4\"\n      ],\n      \"composed_key\": \"3a54adffc45998de\"\n    },\n    \"5\": {\n      \"recipe\": \"lit_character\",\n      \"layers\": [\n        \"lit:5\"\n      ],\n      \"composed_key\": \"884529e67d8d3212\"\n    },\n    \"6\": {\n      \"recipe\": \"living_scene\",\n      \"layers\": [\n        \"scene:6\"\n      ],\n      \"composed_key\": \"c7ce9df2f9ee19de\"\n    }\n  }\n}",
+  "visuals/layers/lit_0.marks.json": "{\n  \"points\": {\n    \"light\": {\n      \"x\": 0.0,\n      \"y\": 0.25,\n      \"confidence\": 0.8,\n      \"source\": \"computed\"\n    }\n  },\n  \"values\": {},\n  \"flags\": {},\n  \"confidence\": 0.8\n}",
+  "visuals/layers/lit_2.beam.json": "{\n  \"source\": \"click\",\n  \"drawings\": {\n    \"34fa4ae6453f21dc\": {\n      \"x1\": 0.1,\n      \"y1\": 0.2,\n      \"x2\": 0.3,\n      \"y2\": 0.4,\n      \"half\": 0.1\n    }\n  }\n}",
+  "visuals/layers/lit_2.marks.json": "{\n  \"points\": {\n    \"light\": {\n      \"x\": 1.0,\n      \"y\": 0.25,\n      \"confidence\": 0.8,\n      \"source\": \"computed\"\n    }\n  },\n  \"values\": {},\n  \"flags\": {},\n  \"confidence\": 0.8\n}",
+  "visuals/layers/lit_5.marks.json": "{\n  \"points\": {\n    \"light\": {\n      \"x\": 1.0,\n      \"y\": 0.25,\n      \"confidence\": 0.8,\n      \"source\": \"computed\"\n    }\n  },\n  \"values\": {},\n  \"flags\": {},\n  \"confidence\": 0.8\n}",
+  "visuals/layers/object_4.marks.json": "{\n  \"points\": {\n    \"light\": {\n      \"x\": 0.0,\n      \"y\": 0.25,\n      \"confidence\": 0.8,\n      \"source\": \"computed\"\n    }\n  },\n  \"values\": {},\n  \"flags\": {},\n  \"confidence\": 0.8\n}",
+  "voice/take.json": "{\"key\": \"43325bad039ff545fc146339e216523ef6be45c5b2bfa1caeac1c95ffd2d2f55\", \"model\": \"eleven_v4\", \"characters\": [\"[\", \"C\", \"a\", \"p\", \"t\", \"i\", \"v\", \"a\", \"t\", \"i\", \"n\", \"g\", \" \", \"s\", \"t\", \"o\", \"r\", \"y\", \"t\", \"e\", \"l\", \"l\", \"e\", \"r\", \",\", \" \", \"w\", \"a\", \"r\", \"m\", \" \", \"a\", \"n\", \"d\", \" \", \"c\", \"o\", \"n\", \"v\", \"e\", \"r\", \"s\", \"a\", \"t\", \"i\", \"o\", \"n\", \"a\", \"l\", \",\", \" \", \"n\", \"a\", \"t\", \"u\", \"r\", \"a\", \"l\", \" \", \"l\", \"i\", \"v\", \"e\", \"l\", \"y\", \" \", \"p\", \"a\", \"c\", \"e\", \"]\", \" \", \"E\", \"d\", \"w\", \"a\", \"r\", \"d\", \" \", \"f\", \"i\", \"x\", \"e\", \" \", \"l\", \"a\", \" \", \"p\", \"l\", \"u\", \"m\", \"e\", \".\", \"\\n\", \"L\", \"a\", \" \", \"p\", \"l\", \"a\", \"c\", \"e\", \" \", \"e\", \"s\", \"t\", \" \", \"v\", \"i\", \"d\", \"e\", \".\", \"\\n\", \"W\", \"a\", \"l\", \"l\", \"i\", \"s\", \" \", \"a\", \"r\", \"r\", \"i\", \"v\", \"e\", \" \", \"e\", \"n\", \"f\", \"i\", \"n\", \".\", \"\\n\", \"L\", \"a\", \" \", \"f\", \"o\", \"u\", \"l\", \"e\", \" \", \"e\", \"x\", \"p\", \"l\", \"o\", \"s\", \"e\", \".\", \"\\n\", \"L\", \"a\", \" \", \"p\", \"l\", \"u\", \"m\", \"e\", \" \", \"a\", \"t\", \"t\", \"e\", \"n\", \"d\", \".\", \"\\n\", \"B\", \"a\", \"l\", \"d\", \"w\", \"i\", \"n\", \" \", \"t\", \"r\", \"a\", \"v\", \"e\", \"r\", \"s\", \"e\", \" \", \"l\", \"a\", \" \", \"p\", \"l\", \"a\", \"c\", \"e\", \".\", \"\\n\", \"E\", \"d\", \"w\", \"a\", \"r\", \"d\", \" \", \"a\", \"t\", \"t\", \"e\", \"n\", \"d\", \".\"], \"starts\": [0.0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.6599999999999999, 0.72, 0.78, 0.84, 0.8999999999999999, 0.96, 1.02, 1.08, 1.14, 1.2, 1.26, 1.3199999999999998, 1.38, 1.44, 1.5, 1.56, 1.6199999999999999, 1.68, 1.74, 1.7999999999999998, 1.8599999999999999, 1.92, 1.98, 2.04, 2.1, 2.16, 2.2199999999999998, 2.28, 2.34, 2.4, 2.46, 2.52, 2.58, 2.6399999999999997, 2.6999999999999997, 2.76, 2.82, 2.88, 2.94, 3.0, 3.06, 3.12, 3.1799999999999997, 3.2399999999999998, 3.3, 3.36, 3.42, 3.48, 3.54, 3.5999999999999996, 3.6599999999999997, 3.7199999999999998, 3.78, 3.84, 3.9, 3.96, 4.02, 4.08, 4.14, 4.2, 4.26, 4.32, 4.38, 4.4399999999999995, 4.5, 4.56, 4.62, 4.68, 4.74, 4.8, 4.859999999999999, 4.92, 4.9799999999999995, 5.04, 5.1, 5.16, 5.22, 5.279999999999999, 5.34, 5.3999999999999995, 5.46, 5.52, 5.58, 5.64, 5.7, 5.76, 5.819999999999999, 5.88, 5.9399999999999995, 6.0, 6.06, 6.12, 6.18, 6.24, 6.3, 6.359999999999999, 6.42, 6.4799999999999995, 6.54, 6.6, 6.66, 6.72, 6.779999999999999, 6.84, 6.8999999999999995, 6.96, 7.02, 7.08, 7.14, 7.199999999999999, 7.26, 7.319999999999999, 7.38, 7.4399999999999995, 7.5, 7.56, 7.62, 7.68, 7.739999999999999, 7.8, 7.859999999999999, 7.92, 7.9799999999999995, 8.04, 8.1, 8.16, 8.219999999999999, 8.28, 8.34, 8.4, 8.459999999999999, 8.52, 8.58, 8.64, 8.7, 8.76, 8.82, 8.879999999999999, 8.94, 9.0, 9.06, 9.12, 9.18, 9.24, 9.299999999999999, 9.36, 9.42, 9.48, 9.54, 9.6, 9.66, 9.719999999999999, 9.78, 9.84, 9.9, 9.959999999999999, 10.02, 10.08, 10.139999999999999, 10.2, 10.26, 10.32, 10.379999999999999, 10.44, 10.5, 10.559999999999999, 10.62, 10.68, 10.74, 10.799999999999999, 10.86, 10.92, 10.98, 11.04, 11.1, 11.16, 11.219999999999999, 11.28, 11.34, 11.4, 11.459999999999999, 11.52, 11.58, 11.639999999999999, 11.7, 11.76, 11.82, 11.879999999999999, 11.94, 12.0, 12.059999999999999, 12.12, 12.18, 12.24, 12.299999999999999, 12.36, 12.42, 12.48, 12.54], \"ends\": [0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.6599999999999999, 0.72, 0.78, 0.84, 0.8999999999999999, 0.96, 1.02, 1.08, 1.14, 1.2, 1.26, 1.3199999999999998, 1.38, 1.44, 1.5, 1.56, 1.6199999999999999, 1.68, 1.74, 1.7999999999999998, 1.8599999999999999, 1.92, 1.98, 2.04, 2.1, 2.16, 2.2199999999999998, 2.28, 2.34, 2.4, 2.46, 2.52, 2.58, 2.6399999999999997, 2.6999999999999997, 2.76, 2.82, 2.88, 2.94, 3.0, 3.06, 3.12, 3.1799999999999997, 3.2399999999999998, 3.3, 3.36, 3.42, 3.48, 3.54, 3.5999999999999996, 3.6599999999999997, 3.7199999999999998, 3.78, 3.84, 3.9, 3.96, 4.02, 4.08, 4.14, 4.2, 4.26, 4.32, 4.38, 4.4399999999999995, 4.5, 4.56, 4.62, 4.68, 4.74, 4.8, 4.859999999999999, 4.92, 4.9799999999999995, 5.04, 5.1, 5.16, 5.22, 5.279999999999999, 5.34, 5.3999999999999995, 5.46, 5.52, 5.58, 5.64, 5.7, 5.76, 5.819999999999999, 5.88, 5.9399999999999995, 6.0, 6.06, 6.12, 6.18, 6.24, 6.3, 6.359999999999999, 6.42, 6.4799999999999995, 6.54, 6.6, 6.66, 6.72, 6.779999999999999, 6.84, 6.8999999999999995, 6.96, 7.02, 7.08, 7.14, 7.199999999999999, 7.26, 7.319999999999999, 7.38, 7.4399999999999995, 7.5, 7.56, 7.62, 7.68, 7.739999999999999, 7.8, 7.859999999999999, 7.92, 7.9799999999999995, 8.04, 8.1, 8.16, 8.219999999999999, 8.28, 8.34, 8.4, 8.459999999999999, 8.52, 8.58, 8.64, 8.7, 8.76, 8.82, 8.879999999999999, 8.94, 9.0, 9.06, 9.12, 9.18, 9.24, 9.299999999999999, 9.36, 9.42, 9.48, 9.54, 9.6, 9.66, 9.719999999999999, 9.78, 9.84, 9.9, 9.959999999999999, 10.02, 10.08, 10.139999999999999, 10.2, 10.26, 10.32, 10.379999999999999, 10.44, 10.5, 10.559999999999999, 10.62, 10.68, 10.74, 10.799999999999999, 10.86, 10.92, 10.98, 11.04, 11.1, 11.16, 11.219999999999999, 11.28, 11.34, 11.4, 11.459999999999999, 11.52, 11.58, 11.639999999999999, 11.7, 11.76, 11.82, 11.879999999999999, 11.94, 12.0, 12.059999999999999, 12.12, 12.18, 12.24, 12.299999999999999, 12.36, 12.42, 12.48, 12.54, 12.6]}",
+  "writer.json": "{\n  \"é\": [\n    1,\n    {\n      \"b\": null\n    }\n  ]\n}"
+ }
+}

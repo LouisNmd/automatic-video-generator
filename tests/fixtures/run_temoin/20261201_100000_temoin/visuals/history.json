@@ -1,0 +1,26 @@
+{
+  "images": {
+    "scene_00": [
+      {
+        "id": "v1",
+        "file": "_remplacées/scene_00.v1.png",
+        "kind": "generated",
+        "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+        "key": "f94c4205fc549a30",
+        "sha256": "cb69cc6525637a97a1e0ca56d784251bf119862265f284b0d23eb8822d5ddc0e",
+        "date": "2026-12-24T18:35:54"
+      }
+    ],
+    "scene_06": [
+      {
+        "id": "v1",
+        "file": "_remplacées/scene_06.v1.png",
+        "kind": "generated",
+        "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark.",
+        "key": "f94c4205fc549a30",
+        "sha256": "cb69cc6525637a97a1e0ca56d784251bf119862265f284b0d23eb8822d5ddc0e",
+        "date": "2026-12-24T18:35:54"
+      }
+    ]
+  }
+}
