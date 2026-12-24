@@ -27,3 +27,6 @@ costs.jsonl
 
 # Originaux téléchargés à la main pour la musique (scripts/prepare_music.py)
 assets/music/_originaux/
+
+# The witness run of tests/test_frozen_run.py is committed whole, whatever the rules above (#445)
+!tests/fixtures/run_temoin/**

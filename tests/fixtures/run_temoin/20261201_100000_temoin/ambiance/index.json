@@ -1,0 +1,18 @@
+{
+  "scenes": {
+    "1": {
+      "texte": "du vent",
+      "texte_genere": "du vent",
+      "anglais": "wind",
+      "traduit": true,
+      "modele": "eleven_text_to_sound_v3",
+      "secondes": 2.0,
+      "cle": "6383b60cd30457a1",
+      "fichier": "ambiance/scene_01.mp3",
+      "sha256": "b55050f7e0da17a1189f8aeba1e5bb488a02e8dd5f0c6b9cee18ff0d4f36bdb4",
+      "date": "2026-12-01T10:00:00",
+      "actif": true,
+      "compte": ""
+    }
+  }
+}

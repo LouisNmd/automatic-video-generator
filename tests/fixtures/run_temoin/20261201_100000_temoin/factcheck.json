@@ -1,0 +1,31 @@
+{
+  "script_hash": "36454015b979ff5eeb1e964e289661a97c901c22462a9dcd88062bf5c0d944fc",
+  "checks": [
+    {
+      "scene": 0,
+      "claim": "Une plume existe.",
+      "verdict": "confirmed",
+      "explanation": "Oui.",
+      "correction": "",
+      "source_numbers": [
+        1
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "Source",
+      "url": "https://example.org/plume"
+    }
+  ],
+  "accepted_by_user": false,
+  "scene_hashes": {
+    "0": "4997d62c741e75246f636f9033a9acbdc34217452dcd2822f6eca13b59e1842b",
+    "1": "3eea24f8251a4c6a92148e297089cc4da3d4ec32e4f0a1b820f95a03bc172c96",
+    "2": "67f6d0540240b00d93e7de85672113d3a94be84e515827b7ee457d063bc42f69",
+    "3": "596a3c60620cd6a14bda90776525cfc5ebe1e467a4df59f64f739f5c6110d3ec",
+    "4": "c027f82e5fc242da9771d887bebaf41f95cae26f8f9bf24e968faec6dc17a3ff",
+    "5": "6d26cce1b5d2e004015996fce7c5985c4d20fdcfb202b3892d282517e47cfa86",
+    "6": "9b6d70c5009f789a8ccb2a564f89bf15158cb4fc24942386e5179fe16769fce0"
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "voice_engine": "elevenlabs",
+  "scenes": [
+    {
+      "index": 0,
+      "text": "Edward fixe la plume.",
+      "audio_path": "voice/take.mp3",
+      "start": 0.0,
+      "duration": 5.609999999999999,
+      "words": [
+        {
+          "text": "Edward",
+          "start": 4.32,
+          "end": 4.68
+        },
+        {
+          "text": "fixe",
+          "start": 4.74,
+          "end": 4.9799999999999995
+        },
+        {
+          "text": "la",
+          "start": 5.04,
+          "end": 5.16
+        },
+        {
+          "text": "plume.",
+          "start": 5.22,
+          "end": 5.58
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "text": "La place est vide.",
+      "audio_path": "voice/take.mp3",
+      "start": 5.609999999999999,
+      "duration": 1.1400000000000006,
+      "words": [
+        {
+          "text": "La",
+          "start": 5.64,
+          "end": 5.76
+        },
+        {
+          "text": "place",
+          "start": 5.819999999999999,
+          "end": 6.12
+        },
+        {
+          "text": "est",
+          "start": 6.18,
+          "end": 6.359999999999999
+        },
+        {
+          "text": "vide.",
+          "start": 6.42,
+          "end": 6.72
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Wallis arrive enfin.",
+      "audio_path": "voice/take.mp3",
+      "start": 6.75,
+      "duration": 1.2599999999999998,
+      "words": [
+        {
+          "text": "Wallis",
+          "start": 6.779999999999999,
+          "end": 7.14
+        },
+        {
+          "text": "arrive",
+          "start": 7.199999999999999,
+          "end": 7.56
+        },
+        {
+          "text": "enfin.",
+          "start": 7.62,
+          "end": 7.9799999999999995
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "text": "La foule explose.",
+      "audio_path": "voice/take.mp3",
+      "start": 8.01,
+      "duration": 1.08,
+      "words": [
+        {
+          "text": "La",
+          "start": 8.04,
+          "end": 8.16
+        },
+        {
+          "text": "foule",
+          "start": 8.219999999999999,
+          "end": 8.52
+        },
+        {
+          "text": "explose.",
+          "start": 8.58,
+          "end": 9.06
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "text": "La plume attend.",
+      "audio_path": "voice/take.mp3",
+      "start": 9.09,
+      "duration": 1.0199999999999996,
+      "words": [
+        {
+          "text": "La",
+          "start": 9.12,
+          "end": 9.24
+        },
+        {
+          "text": "plume",
+          "start": 9.299999999999999,
+          "end": 9.6
+        },
+        {
+          "text": "attend.",
+          "start": 9.66,
+          "end": 10.08
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "text": "Baldwin traverse la place.",
+      "audio_path": "voice/take.mp3",
+      "start": 10.11,
+      "duration": 1.620000000000001,
+      "words": [
+        {
+          "text": "Baldwin",
+          "start": 10.139999999999999,
+          "end": 10.559999999999999
+        },
+        {
+          "text": "traverse",
+          "start": 10.62,
+          "end": 11.1
+        },
+        {
+          "text": "la",
+          "start": 11.16,
+          "end": 11.28
+        },
+        {
+          "text": "place.",
+          "start": 11.34,
+          "end": 11.7
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "text": "Edward attend.",
+      "audio_path": "voice/take.mp3",
+      "start": 11.73,
+      "duration": 0.9393879999999992,
+      "words": [
+        {
+          "text": "Edward",
+          "start": 11.76,
+          "end": 12.12
+        },
+        {
+          "text": "attend.",
+          "start": 12.18,
+          "end": 12.6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "scenes": {
+    "1": {
+      "drawing": "adbf7ec0432d0173",
+      "automatic": [
+        "snow",
+        "clouds"
+      ],
+      "unavailable": {
+        "candles": "Aucune flamme trouvée dans le dessin.",
+        "water": "Pas d'eau trouvée dans le dessin.",
+        "foliage": "Pas de feuillage trouvé dans le dessin.",
+        "windows": "Aucune fenêtre allumée trouvée dans le dessin.",
+        "smoke": "Aucune fumée trouvée dans le dessin."
+      },
+      "beams": [
+        {
+          "x1": 0.5016,
+          "y1": 0.2726,
+          "x2": 0.5016,
+          "y2": 0.584,
+          "half": 0.0935
+        }
+      ]
+    },
+    "2": {
+      "drawing": "bf7ffc92d6b2a0d2",
+      "automatic": [
+        "dust",
+        "flicker"
+      ],
+      "unavailable": {
+        "candles": "Aucune flamme trouvée dans le dessin.",
+        "water": "Protégez d'abord les personnages.",
+        "foliage": "Protégez d'abord les personnages.",
+        "birds": "Protégez d'abord les personnages.",
+        "windows": "Aucune fenêtre allumée trouvée dans le dessin.",
+        "smoke": "Aucune fumée trouvée dans le dessin."
+      },
+      "beams": [
+        {
+          "x1": 0.5019,
+          "y1": 0.2719,
+          "x2": 0.5019,
+          "y2": 0.5823,
+          "half": 0.0963
+        }
+      ]
+    },
+    "3": {
+      "drawing": "9e32664f32770d9f",
+      "automatic": [
+        "snow",
+        "clouds"
+      ],
+      "unavailable": {
+        "candles": "Aucune flamme trouvée dans le dessin.",
+        "water": "Protégez d'abord les personnages.",
+        "foliage": "Protégez d'abord les personnages.",
+        "birds": "Protégez d'abord les personnages.",
+        "windows": "Aucune fenêtre allumée trouvée dans le dessin.",
+        "smoke": "Aucune fumée trouvée dans le dessin."
+      },
+      "beams": [
+        {
+          "x1": 0.5016,
+          "y1": 0.2726,
+          "x2": 0.5016,
+          "y2": 0.584,
+          "half": 0.0935
+        }
+      ]
+    },
+    "4": {
+      "drawing": "2caf2017d6323998",
+      "automatic": [
+        "dust",
+        "flicker"
+      ],
+      "unavailable": {
+        "candles": "Aucune flamme trouvée dans le dessin.",
+        "water": "Pas d'eau trouvée dans le dessin.",
+        "foliage": "Pas de feuillage trouvé dans le dessin.",
+        "windows": "Aucune fenêtre allumée trouvée dans le dessin.",
+        "smoke": "Aucune fumée trouvée dans le dessin."
+      },
+      "beams": [
+        {
+          "x1": 0.5019,
+          "y1": 0.2719,
+          "x2": 0.5019,
+          "y2": 0.5823,
+          "half": 0.0963
+        }
+      ]
+    },
+    "5": {
+      "drawing": "bf7ffc92d6b2a0d2",
+      "automatic": [
+        "dust",
+        "flicker"
+      ],
+      "unavailable": {
+        "candles": "Aucune flamme trouvée dans le dessin.",
+        "water": "Protégez d'abord les personnages.",
+        "foliage": "Protégez d'abord les personnages.",
+        "birds": "Protégez d'abord les personnages.",
+        "windows": "Aucune fenêtre allumée trouvée dans le dessin.",
+        "smoke": "Aucune fumée trouvée dans le dessin."
+      },
+      "beams": [
+        {
+          "x1": 0.5019,
+          "y1": 0.2719,
+          "x2": 0.5019,
+          "y2": 0.5823,
+          "half": 0.0963
+        }
+      ]
+    }
+  }
+}

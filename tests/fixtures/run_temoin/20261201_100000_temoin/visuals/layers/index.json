@@ -1,0 +1,146 @@
+{
+  "layers": {
+    "lit:2": {
+      "key": "b80b56cdc2bfb811",
+      "kind": "lit_character",
+      "file": "lit_2.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Wallis Simpson: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Wallis Simpson is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a quiet study. Medium shot: the subject is large and clearly visible in its place. Lit by a single source just outside the picture, on the right side only: deep soft shadows, the light falling off towards the other side. The light falls on the faces, which stay clearly readable: never a black silhouette.",
+      "refusals": [],
+      "marks_key": "06afe972dd33061c",
+      "scenes": [
+        2
+      ]
+    },
+    "decor:1": {
+      "key": "46772f283d48ee15",
+      "kind": "decor",
+      "file": "decor_1.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a snowy village square with nothing in it. Wide shot: the whole place, the subject still clearly visible. No character, no person, no animal anywhere in the picture. Compose the whole height of the picture: the place fills it from top to bottom.",
+      "refusals": [],
+      "marks_key": null,
+      "scenes": [
+        1
+      ]
+    },
+    "lit:0": {
+      "key": "841203cb544e7fc8",
+      "kind": "lit_character",
+      "file": "lit_0.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a quiet study. Close-up: the subject fills most of the picture. Lit by a single source just outside the picture, on the left side only: deep soft shadows, the light falling off towards the other side. The light falls on the faces, which stay clearly readable: never a black silhouette.",
+      "refusals": [],
+      "marks_key": "06afe972dd33061c",
+      "scenes": [
+        0
+      ]
+    },
+    "object:4": {
+      "key": "8b1784c67c30a211",
+      "kind": "lit_object",
+      "file": "object_4.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. a quill, the only subject, in this place: a quiet desk, with calm space around it. Close-up: the subject fills most of the picture. Lit by a single source just outside the picture, on the left side only: deep soft shadows, the light falling off towards the other side. Only the object is shown: no character, no person, no hands.",
+      "refusals": [],
+      "marks_key": "06afe972dd33061c",
+      "scenes": [
+        4
+      ]
+    },
+    "lit:5": {
+      "key": "1814beaee1a9dd7a",
+      "kind": "lit_character",
+      "file": "lit_5.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Stanley Baldwin: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Stanley Baldwin is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a quiet square. Medium shot: the subject is large and clearly visible in its place. Lit by a single source just outside the picture, on the right side only: deep soft shadows, the light falling off towards the other side. The light falls on the faces, which stay clearly readable: never a black silhouette.",
+      "refusals": [],
+      "marks_key": "06afe972dd33061c",
+      "scenes": [
+        5
+      ]
+    },
+    "scene:3": {
+      "key": "22b765a4a63ab7e1",
+      "kind": "scene",
+      "file": "scene_3.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows la princesse Élisabeth: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. la princesse Élisabeth is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a snowy village square. The characters are fully visible, whole in the frame and clearly apart from the moving elements. Around them, clearly apart from them, the place holds large elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, dust in a ray of light or lit windows.",
+      "refusals": [],
+      "marks_key": null,
+      "scenes": [
+        3
+      ]
+    },
+    "scene:6": {
+      "key": "5010f6adb93249a5",
+      "kind": "scene",
+      "file": "scene_6.png",
+      "origin": "generated",
+      "sha256": "34fa4ae6453f21dc1aa5e3458ac02f1c94af5a0f216115c1f74040da33fddb77",
+      "prompt": "Hand-drawn 2D cel animation still, cinematic film frame. Bold, slightly uneven black ink outlines; angular, expressive character design with long noses, heavy brows and exaggerated hands; crosshatch ink-line shading on faces and clothes; flat painted backgrounds with soft gradients; dramatic lighting such as low sun, rim light or firelight; high contrast. Looks like a premium animated film, not a 3D render, not a photograph. Cold palette of deep blues and greys with one single warm light source. Era and place: England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets. Film frame: Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document. Light: soft light. Reference image 1 shows Edward VIII: draw them with exactly the same face, hairstyle, clothes and signature detail. Keep the drawing style, line work and palette of the reference images. Edward VIII is drawn as stylised cartoon caricatures of the historical figures, recognisable by costume, hairstyle and attributes, not realistic portraits and not photographs. Vertical 9:16 cinematic frame. No text, no letters, no captions, no signs, no logos, no watermark. The place: a snowy village square. The characters are fully visible, whole in the frame and clearly apart from the moving elements. Around them, clearly apart from them, the place holds large elements that could move, as it allows: an open sky with clouds, water, green foliage, smoke, falling snow, dust in a ray of light or lit windows.",
+      "refusals": [],
+      "marks_key": null,
+      "scenes": [
+        6
+      ]
+    }
+  },
+  "scenes": {
+    "0": {
+      "recipe": "lit_character",
+      "layers": [
+        "lit:0"
+      ],
+      "composed_key": "fa1b991e42d20cf0"
+    },
+    "1": {
+      "recipe": "living_set",
+      "layers": [
+        "decor:1"
+      ],
+      "composed_key": "022d31fe03fc107a"
+    },
+    "2": {
+      "recipe": "lit_character",
+      "layers": [
+        "lit:2"
+      ],
+      "composed_key": "884529e67d8d3212"
+    },
+    "3": {
+      "recipe": "living_scene",
+      "layers": [
+        "scene:3"
+      ],
+      "composed_key": "c7ce9df2f9ee19de"
+    },
+    "4": {
+      "recipe": "lit_object",
+      "layers": [
+        "object:4"
+      ],
+      "composed_key": "3a54adffc45998de"
+    },
+    "5": {
+      "recipe": "lit_character",
+      "layers": [
+        "lit:5"
+      ],
+      "composed_key": "884529e67d8d3212"
+    },
+    "6": {
+      "recipe": "living_scene",
+      "layers": [
+        "scene:6"
+      ],
+      "composed_key": "c7ce9df2f9ee19de"
+    }
+  }
+}

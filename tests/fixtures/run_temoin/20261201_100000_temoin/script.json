@@ -1,0 +1,236 @@
+{
+  "fit": {
+    "needed_seconds": [
+      40,
+      50
+    ],
+    "verdict": "ok",
+    "reason": "Une seule histoire, un seul fil : elle tient dans la durée demandée."
+  },
+  "emotion": "surprise",
+  "title": "La vidéo témoin",
+  "hook": "Un roi pose sa plume.",
+  "setting": "England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets",
+  "palette": "cold",
+  "cast": [
+    {
+      "id": "edward",
+      "name": "Edward VIII",
+      "real_person": true,
+      "look": "Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel",
+      "size": "adult"
+    },
+    {
+      "id": "wallis",
+      "name": "Wallis Simpson",
+      "real_person": true,
+      "look": "Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder",
+      "size": "adult"
+    },
+    {
+      "id": "baldwin",
+      "name": "Stanley Baldwin",
+      "real_person": true,
+      "look": "Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe",
+      "size": "adult"
+    },
+    {
+      "id": "elizabeth",
+      "name": "la princesse Élisabeth",
+      "real_person": true,
+      "look": "Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace",
+      "size": "child"
+    }
+  ],
+  "essentials": [
+    {
+      "fact": "Edward VIII renonce au trône d'Angleterre en 1936.",
+      "scenes": [
+        0,
+        8
+      ]
+    },
+    {
+      "fact": "Il est amoureux de Wallis Simpson, une Américaine divorcée.",
+      "scenes": [
+        2,
+        3
+      ]
+    },
+    {
+      "fact": "Le roi est aussi le chef de l'Église, qui refuse de remarier un divorcé.",
+      "scenes": [
+        4,
+        5
+      ]
+    },
+    {
+      "fact": "Le gouvernement refuse ce mariage.",
+      "scenes": [
+        6
+      ]
+    },
+    {
+      "fact": "Le roi doit choisir entre Wallis et le trône.",
+      "scenes": [
+        7
+      ]
+    },
+    {
+      "fact": "Son frère règne, puis sa nièce Élisabeth hérite du trône.",
+      "scenes": [
+        11,
+        12
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "text": "Edward fixe la plume.",
+      "beat": "hook",
+      "shot": {
+        "characters": [
+          "edward"
+        ],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [
+        "Une plume existe."
+      ],
+      "emphasis": null,
+      "staging": {
+        "subject": "character",
+        "action": "reacts",
+        "framing": "close_up",
+        "decor": "a quiet study"
+      }
+    },
+    {
+      "text": "La place est vide.",
+      "beat": "hook",
+      "shot": {
+        "characters": [],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [],
+      "emphasis": null,
+      "staging": {
+        "subject": "scenery",
+        "action": "none",
+        "framing": "wide",
+        "decor": "a snowy village square with nothing in it"
+      }
+    },
+    {
+      "text": "Wallis arrive enfin.",
+      "beat": "hook",
+      "shot": {
+        "characters": [
+          "wallis"
+        ],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [],
+      "emphasis": null,
+      "staging": {
+        "subject": "character",
+        "action": "arrives",
+        "framing": "medium",
+        "decor": "a quiet study"
+      }
+    },
+    {
+      "text": "La foule explose.",
+      "beat": "hook",
+      "shot": {
+        "characters": [
+          "elizabeth"
+        ],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [],
+      "emphasis": null,
+      "staging": {
+        "subject": "group",
+        "action": "cheers",
+        "framing": "medium",
+        "decor": "a snowy village square"
+      }
+    },
+    {
+      "text": "La plume attend.",
+      "beat": "hook",
+      "shot": {
+        "characters": [],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [],
+      "emphasis": null,
+      "staging": {
+        "subject": "object",
+        "action": "reacts",
+        "framing": "close_up",
+        "decor": "a quiet desk",
+        "object": "a quill"
+      }
+    },
+    {
+      "text": "Baldwin traverse la place.",
+      "beat": "hook",
+      "shot": {
+        "characters": [
+          "baldwin"
+        ],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [],
+      "emphasis": null,
+      "staging": {
+        "subject": "character",
+        "action": "moves",
+        "framing": "medium",
+        "decor": "a quiet square"
+      }
+    },
+    {
+      "text": "Edward attend.",
+      "beat": "hook",
+      "shot": {
+        "characters": [
+          "edward"
+        ],
+        "camera": "static",
+        "light": "soft light",
+        "frame": "Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document"
+      },
+      "claims": [],
+      "emphasis": null,
+      "staging": {
+        "subject": "group",
+        "action": "cheers",
+        "framing": "medium",
+        "decor": "a snowy village square"
+      }
+    }
+  ],
+  "description": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.",
+  "hashtags": [
+    "histoire",
+    "edwardviii",
+    "royaume-uni",
+    "faitshistoriques",
+    "lovestory"
+  ]
+}

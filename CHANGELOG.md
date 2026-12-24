@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- Sous le capot, rien ne change à l'usage : des tests figent les clés de cache d'une vidéo témoin, les fichiers écrits, l'API et les images rendues avant la réorganisation du code (#445).
+
 ## 1.9.0 — décembre 2026
 
 - **Claude Sonnet 5.6** remplace Sonnet 5.5, au même prix par token. L'effort de réflexion est envoyé explicitement (« high », réglable), car la 5.6 réfléchit moins par défaut ; les réglages restés sur la 5.5 passent à la 5.6 une fois (#453).

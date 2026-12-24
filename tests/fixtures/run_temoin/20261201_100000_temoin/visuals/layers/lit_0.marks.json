@@ -1,0 +1,13 @@
+{
+  "points": {
+    "light": {
+      "x": 0.0,
+      "y": 0.25,
+      "confidence": 0.8,
+      "source": "computed"
+    }
+  },
+  "values": {},
+  "flags": {},
+  "confidence": 0.8
+}

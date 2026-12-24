@@ -1,0 +1,136 @@
+{
+  "topic": "témoin",
+  "target_duration": null,
+  "brief": "",
+  "title": "",
+  "angle": "",
+  "context": "",
+  "emotion": "",
+  "created_at": "2026-12-01T10:00:00",
+  "steps": {
+    "script": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:35:55",
+      "error": null,
+      "detail": "7 scènes"
+    },
+    "factcheck": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:35:55",
+      "error": null,
+      "detail": "1 affirmations, 0 fausses, 0 douteuses"
+    },
+    "voice": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:35:55",
+      "error": null,
+      "detail": "elevenlabs, 12.7s"
+    },
+    "visuals": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:35:55",
+      "error": null,
+      "detail": "7 images clés"
+    },
+    "captions": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:35:55",
+      "error": null,
+      "detail": "23 mots"
+    },
+    "clips": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:35:55",
+      "error": null,
+      "detail": "1/7 clips"
+    },
+    "assemble": {
+      "status": "done",
+      "updated_at": "2026-12-24T18:36:13",
+      "error": null,
+      "detail": "12.7s"
+    }
+  },
+  "published": {},
+  "validations": {
+    "script": {
+      "at": "2026-12-24T18:35:54",
+      "fingerprint": "ce2313f02bb1b5b088fb3968bbb9a642f803ae45fbfb7f650eb4fd5f05a3484f",
+      "inputs": {},
+      "forced": false
+    },
+    "factcheck": {
+      "at": "2026-12-24T18:35:55",
+      "fingerprint": "a58ee600b0b636e124e47b70318fcb7138e2fafbad12ed2bceef32e171b6000c",
+      "inputs": {},
+      "forced": false
+    },
+    "hook": {
+      "at": "2026-12-24T18:35:55",
+      "fingerprint": "060ade88b7779befa19b5d777fe2d64a1fd67a6aeca9768daec7a5e3a26f5f9c",
+      "inputs": {},
+      "forced": false
+    },
+    "voice": {
+      "at": "2026-12-24T18:35:55",
+      "fingerprint": "eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d",
+      "inputs": {},
+      "forced": false
+    },
+    "cast": {
+      "at": "2026-12-24T18:35:55",
+      "fingerprint": "1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004",
+      "inputs": {},
+      "forced": false
+    },
+    "keyframes": {
+      "at": "2026-12-24T18:35:55",
+      "fingerprint": "4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0",
+      "inputs": {
+        "cast": "1bb43dd7ebb61a3d5355fd516b2211ebafa5720918daa112d8abb3d8ecb20004"
+      },
+      "forced": false
+    },
+    "clips": {
+      "at": "2026-12-24T18:35:55",
+      "fingerprint": "57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d",
+      "inputs": {
+        "voice": "eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d",
+        "keyframes": "4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0"
+      },
+      "forced": false
+    },
+    "assemble": {
+      "at": "2026-12-24T18:36:13",
+      "fingerprint": "dfd2b7bc2c8b8a86eb9eb98fc7cf691ff7fef4094ef506bf0715936e0be84092",
+      "inputs": {
+        "voice": "eb590806610cd037f65391ff9b6a1d87ebba08205dc47ed9d46c9ae5997ed46d",
+        "keyframes": "4070411d09e511703398a02d07451255ca4f4db4cd1ab95ec119e06867b910b0",
+        "clips": "57ead90bb12b8161bafce88a8ef048fb1b943d2ac22a5626daf9a2f0b7c5c47d"
+      },
+      "forced": false
+    }
+  },
+  "forced_unlock": null,
+  "scene_validations": {
+    "0": {
+      "image": {
+        "at": "2026-12-24T18:36:13",
+        "fingerprint": "102350d385469f7a48f4f57929f4449f786fb27702345f95721d82d8c7517316",
+        "inputs": {},
+        "forced": false
+      },
+      "montage": {
+        "at": "2026-12-24T18:36:13",
+        "fingerprint": "a737375d7aa705cd9a2cb90e19a0c937b6e60fcbb1477f3197fb526f8892ca6b",
+        "inputs": {
+          "image": "102350d385469f7a48f4f57929f4449f786fb27702345f95721d82d8c7517316",
+          "animation": ""
+        },
+        "forced": false
+      }
+    }
+  },
+  "app_version": "1.9.0",
+  "edit_fingerprint": "5dbb576315364c39a3ec2702fedcd51bde1a459506c6d9f6b7b134e4634e2aae"
+}
