@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, json, type JobView, type SettingsForm, type VoiceInfo } from "../../api/client";
+import { type VoiceInfo } from "../../api/client";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
 import { MusicSection } from "./MusicSection";
 import { finished } from "../../waitJob";
@@ -8,6 +8,8 @@ import { Button } from "../../ui/Button";
 import { NumberInput, Select, TextInput } from "../../ui/inputs";
 import { Notice } from "../../ui/Notice";
 import { EmptyState } from "../../ui/EmptyState";
+import { addVoice, searchVoices, testVoice, voiceSampleUrl } from "../../api/voices";
+import { saveDefaultVoice, settingsForm } from "../../api/settings";
 
 const DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
 
@@ -26,7 +28,7 @@ export function VoicesPage() {
   const ask = useConfirm();
 
   useEffect(() => {
-    api<SettingsForm>("/api/settings/form").then(
+    settingsForm().then(
       (f) => setCurrent(String((f.values as Record<string, unknown>).elevenlabs_voice_id ?? "")),
       () => undefined,
     );
@@ -37,14 +39,14 @@ export function VoicesPage() {
     try {
       const params = new URLSearchParams({ gender, count: String(count) });
       if (search.trim()) params.set("search", search.trim());
-      setVoices(await api<VoiceInfo[]>(`/api/voices?${params}`));
+      setVoices(await searchVoices(params));
     } catch (e) {
       setError((e as Error).message);
     }
   };
   const add = async (v: VoiceInfo) => {
     try {
-      const result = await api<{ voice_id: string }>("/api/voices/add", json("POST", { public_owner_id: v.public_owner_id, voice_id: v.voice_id }));
+      const result = await addVoice(v);
       setAdded((a) => ({ ...a, [v.voice_id]: result.voice_id }));
     } catch (e) {
       setError((e as Error).message);
@@ -55,13 +57,13 @@ export function VoicesPage() {
     setTesting(voiceId);
     try {
       const job = await withConfirmation(ask, "Tester la voix", (confirmed) =>
-        api<JobView>("/api/voices/test", json("POST", { voice_id: voiceId, text: text || null, confirmed })),
+        testVoice({ voice_id: voiceId, text: text || null, confirmed }),
       );
       if (!job) return;
       const done = await finished(job.id);
       const sample = (done.result as { sample?: string } | null)?.sample;
       if (done.status !== "done" || !sample) throw new Error(done.error?.message ?? "Test impossible");
-      setSamples((s) => ({ ...s, [voiceId]: `/api/voices/samples/${encodeURIComponent(sample)}?t=${Date.now()}` }));
+      setSamples((s) => ({ ...s, [voiceId]: voiceSampleUrl(sample) }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -69,7 +71,7 @@ export function VoicesPage() {
     }
   };
   const use = async (voiceId: string) => {
-    await api("/api/settings/voice", json("PUT", { voice_id: voiceId }));
+    await saveDefaultVoice(voiceId);
     setCurrent(voiceId);
   };
 

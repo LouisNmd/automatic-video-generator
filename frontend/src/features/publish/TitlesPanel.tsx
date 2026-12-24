@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, json, type JobView } from "../../api/client";
+import { ApiError, type JobView } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useUnsaved } from "../../shared/drafts";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
@@ -7,6 +7,7 @@ import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
 import { Field } from "../../ui/Field";
 import { TextInput } from "../../ui/inputs";
+import { chooseTitle, getTitles, searchTitles } from "../../api/publish";
 
 type View = components["schemas"]["TitlesView"];
 type Choice = components["schemas"]["TitleChoice"];
@@ -45,15 +46,15 @@ export function TitlesPanel({
   const [view, setView] = useState<View | null>(null);
   const [draft, setDraft] = useState({ title: "", thumbnail: "" });
   const [error, setError] = useState<string | null>(null);
-  const base = `/api/runs/${encodeURIComponent(run)}/titles`;
+  
 
   const show = (next: View) => {
     setView(next);
     setDraft({ title: next.title ?? "", thumbnail: next.chosen?.thumbnail ?? "" });
   };
   useEffect(() => {
-    api<View>(base).then(show, (e: Error) => setError(e.message));
-  }, [base, revision]);
+    getTitles<View>(run).then(show, (e: Error) => setError(e.message));
+  }, [run, revision]);
 
   const savedTitle = view?.title ?? "";
   const savedThumbnail = view?.chosen?.thumbnail ?? "";
@@ -62,7 +63,7 @@ export function TitlesPanel({
   const choose = async (choice: Choice) => {
     setError(null);
     try {
-      show(await api<View>(`${base}/choice`, json("PUT", choice)));
+      show(await chooseTitle<View>(run, choice));
       onSaved();
       return true;
     } catch (e) {
@@ -81,7 +82,7 @@ export function TitlesPanel({
     setError(null);
     try {
       const job = await withConfirmation(ask, "Proposer des titres", (confirmed) =>
-        api<JobView>(`${base}/search`, json("POST", { confirmed })),
+        searchTitles<JobView>(run, { confirmed }),
       );
       if (job) onJob(job);
     } catch (e) {

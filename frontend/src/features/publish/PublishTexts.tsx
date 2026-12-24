@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { api, json, type ScriptPatch, type ScriptSaved } from "../../api/client";
+import { type ScriptPatch, type ScriptSaved } from "../../api/client";
 import { useUnsaved } from "../../shared/drafts";
 import { Field } from "../../ui/Field";
 import { TextArea } from "../../ui/TextArea";
 import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { saveScript } from "../../api/script";
 
 /** Title, description and hashtags, corrected at « Publication » (#407): no stage is to validate again. */
 export function PublishTexts({
@@ -43,7 +44,7 @@ export function PublishTexts({
       cast: [],
     };
     try {
-      const result = await api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch));
+      const result = await saveScript(run, patch);
       setOpen(false);
       onSaved(result);
       return true;

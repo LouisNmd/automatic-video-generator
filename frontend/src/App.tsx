@@ -1,7 +1,7 @@
 import { Spinner } from "./ui/Spinner";
 import { useEffect, useState } from "react";
 import icon from "../../assets/icon/icon.svg";
-import { api, json, type AppInfo, type KeychainState } from "./api/client";
+import { type AppInfo, type KeychainState } from "./api/client";
 import { ConfirmProvider } from "./shared/Confirm";
 import { KeychainNotice } from "./features/settings/KeychainNotice";
 import { UpdateBanner } from "./features/update/UpdateBanner";
@@ -13,6 +13,8 @@ import { ComponentsPage } from "./pages/ComponentsPage";
 import { RunsPage } from "./features/runs/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkdirPicker } from "./features/settings/WorkdirPicker";
+import { updateStarted } from "./api/update";
+import { appInfo, keychainState } from "./api/settings";
 
 type Page = "runs" | "costs" | "settings" | "new" | "voices" | "components" | { run: string; stage?: string; scene?: number };
 
@@ -37,9 +39,9 @@ export function App() {
 
   useEffect(() => {
     // The page is loaded: the proof an update waits for before dropping the previous version (#366).
-    api("/api/update/started", json("POST", {})).catch(() => {});
-    api<AppInfo>("/api/app").then(setInfo, (e: Error) => setError(e.message));
-    api<KeychainState>("/api/keychain").then(setKeychain, () => setKeychain(null));
+    updateStarted().catch(() => {});
+    appInfo().then(setInfo, (e: Error) => setError(e.message));
+    keychainState().then(setKeychain, () => setKeychain(null));
     const onHash = () => setPage(pageFromHash());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);

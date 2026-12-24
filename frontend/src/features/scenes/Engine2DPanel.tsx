@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, json, runFileUrl, type JobView } from "../../api/client";
+import { runFileUrl, type JobView } from "../../api/client";
 import { BeamBoard, type Placement } from "./BeamBoard";
 import type { components } from "../../api/schema";
 import { formatUsd } from "../../format";
@@ -12,6 +12,7 @@ import { Button } from "../../ui/Button";
 import { Radio, RangeInput, Select } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { Badge } from "../../ui/Badge";
+import { applyComposedImage, changeEngine2d, drawLayers, engine2dView, keepLayer, layerImageUrl, layerRefusals, placeMark, recalculateMarks, recheckLayers, redrawLayers, setBeam } from "../../api/engine2d";
 
 type RawView = components["schemas"]["Engine2DView"];
 type RawLayer = components["schemas"]["LayerView"];
@@ -343,8 +344,8 @@ export function Engine2DPanel({
   layerStatus = {},
   taskText = null,
 }: Props) {
-  const base = `/api/runs/${encodeURIComponent(run)}`;
-  const url = `${base}/scenes/${index}/engine2d`;
+  
+  
   const number = index + 1;
   const [view, setView] = useState<View | null>(null);
   const [checking, setChecking] = useState(false);
@@ -355,11 +356,11 @@ export function Engine2DPanel({
   const askText = useConfirmText();
   const fail = (e: unknown) => onError((e as Error).message);
   const load = useCallback(() => {
-    api<RawView>(url).then(
+    engine2dView<RawView>(run, index).then(
       (raw) => setView(complete(raw)),
       (e: Error) => onError(e.message),
     );
-  }, [url, onError]);
+  }, [run, index, onError]);
   useEffect(load, [load]);
   // The end of a task (drawing, preview, recheck…) changes the layers: read the view again, without any click (#269).
   const wasBusy = useRef(busy);
@@ -387,7 +388,7 @@ export function Engine2DPanel({
     onError(null);
     try {
       const done = await withConfirmation(ask, title, (confirmed) =>
-        api<Result>(url, json("PUT", { ...body, confirmed })),
+        changeEngine2d<Result>(run, index, { ...body, confirmed }),
       );
       if (!done) return;
       setView(complete(done.view));
@@ -402,10 +403,7 @@ export function Engine2DPanel({
   const beam = async (placement: Placement | null) => {
     onError(null);
     try {
-      const done = await api<Result>(
-        `${url}/beam`,
-        placement ? json("PUT", placement) : { method: "DELETE" },
-      );
+      const done = await setBeam<Result>(run, index, placement);
       setView(complete(done.view));
       reload();
     } catch (e) {
@@ -422,10 +420,7 @@ export function Engine2DPanel({
   ) => {
     onError(null);
     try {
-      await api(
-        `${base}/layers/marks`,
-        json("PUT", { layer, name, x, y, radius }),
-      );
+      await placeMark(run, { layer, name, x, y, radius });
       load();
     } catch (e) {
       fail(e);
@@ -434,7 +429,7 @@ export function Engine2DPanel({
 
   const recalc = async (layer: string) => {
     try {
-      await api(`${base}/layers/marks/recalculate`, json("POST", { layer }));
+      await recalculateMarks(run, layer);
       load();
     } catch (e) {
       fail(e);
@@ -445,10 +440,7 @@ export function Engine2DPanel({
   const keep = async (layer: Layer) => {
     onError(null);
     try {
-      const done = await api<Kept>(
-        `${base}/layers/keep`,
-        json("PUT", { layer: layer.id }),
-      );
+      const done = await keepLayer<Kept>(run, layer.id);
       const warnings = done.warnings ?? [];
       setNote(
         `${nameOf(layer)} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.` +
@@ -465,10 +457,7 @@ export function Engine2DPanel({
   const recheck = async () => {
     onError(null);
     try {
-      const found = await api<Rechecked>(
-        `${base}/layers/recheck`,
-        json("POST", {}),
-      );
+      const found = await recheckLayers<Rechecked>(run);
       const accepted = found.accepted ?? [];
       const still = Object.keys(found.still_refused ?? {});
       setNote(
@@ -487,7 +476,7 @@ export function Engine2DPanel({
 
   const loadReport = async () => {
     try {
-      setReport(await api<Report>(`${base}/layers/refusals`));
+      setReport(await layerRefusals<Report>(run));
     } catch (e) {
       fail(e);
     }
@@ -500,10 +489,7 @@ export function Engine2DPanel({
         ask,
         `Redessiner ${nameOf(layer)}`,
         (confirmed) =>
-          api<JobView>(
-            `${base}/layers/redraw`,
-            json("POST", { layers: [layer.id], confirmed }),
-          ),
+          redrawLayers(run, { layers: [layer.id], confirmed }),
       );
       if (job) onJob(job);
     } catch (e) {
@@ -519,10 +505,7 @@ export function Engine2DPanel({
         ask,
         `Lancer l'animation 2D de la scène ${number}`,
         (confirmed) =>
-          api<JobView>(
-            `${base}/layers/draw`,
-            json("POST", { scenes: [index], then_preview: true, confirmed }),
-          ),
+          drawLayers(run, { scenes: [index], then_preview: true, confirmed }),
       );
       if (job) onJob(job);
     } catch (e) {
@@ -539,10 +522,7 @@ export function Engine2DPanel({
     if (!ok) return;
     onError(null);
     try {
-      const done = await api<Result>(
-        `${url}/use-composed`,
-        json("POST", { confirmed: true }),
-      );
+      const done = await applyComposedImage<Result>(run, index, { confirmed: true });
       setView(complete(done.view));
       reload();
     } catch (e) {
@@ -924,7 +904,7 @@ export function Engine2DPanel({
               {mine.map((l) => (
                 <li key={l.id} aria-label={`Dessin ${nameOf(l)}`}>
                   <ImageDrop
-                    url={`${base}/layers/image?layer=${encodeURIComponent(l.id)}`}
+                    url={layerImageUrl(run, l.id)}
                     disabled={busy}
                     onDone={() => {
                       load();

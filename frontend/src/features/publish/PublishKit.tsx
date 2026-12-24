@@ -3,11 +3,12 @@ import { ThumbnailBlock } from "./ThumbnailBlock";
 import type { JobView } from "../../api/client";
 import { Notice } from "../../ui/Notice";
 import { useCallback, useEffect, useState } from "react";
-import { api, json, mediaUrl, type PlatformKit, type PublishKit as Kit } from "../../api/client";
+import { mediaUrl, type PlatformKit, type PublishKit as Kit } from "../../api/client";
 import { Button } from "../../ui/Button";
 import { Checkbox, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { Badge } from "../../ui/Badge";
+import { copyToClipboard, markPublished, openUrl as openUrlInBrowser, publishKit, revealFile, unmarkPublished } from "../../api/publish";
 
 interface Done {
   ok: boolean;
@@ -18,7 +19,7 @@ interface Done {
 /** Copy through the app (``pbcopy``), then the browser's clipboard, then the old ``execCommand`` way. */
 export async function copyText(text: string): Promise<boolean> {
   try {
-    const answer = await api<Done>("/api/clipboard", json("POST", { text }));
+    const answer = await copyToClipboard<Done>(text);
     if (answer.done) return true;
   } catch {
     /* fall back to the browser */
@@ -103,9 +104,9 @@ function PlatformCard({
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [checked, toggle] = useReminders(run, platform.platform);
-  const base = `/api/runs/${encodeURIComponent(run)}/published/${platform.platform}`;
+  
   const openUrl = (url: string) =>
-    api<Done>("/api/open-url", json("POST", { url, run })).then(
+    openUrlInBrowser<Done>(url, run).then(
       (answer) => {
         if (!answer.done) onError(answer.detail);
       },
@@ -154,7 +155,7 @@ function PlatformCard({
               </a>
             ) : null}{" "}
             <Button
-              onClick={() => api<Kit>(base, { method: "DELETE" }).then(onKit, (e: Error) => onError(e.message))}
+              onClick={() => unmarkPublished(run, platform.platform).then(onKit, (e: Error) => onError(e.message))}
             >
               Annuler
             </Button>
@@ -201,7 +202,7 @@ function PlatformCard({
             </label>
             <Button
               onClick={() =>
-                api<Kit>(base, json("POST", { url: link })).then(
+                markPublished(run, platform.platform, link).then(
                   (kit) => {
                     setLink("");
                     setLinkError(null);
@@ -250,11 +251,11 @@ export function PublishKit({
 }) {
   const [kit, setKit] = useState<Kit | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const url = `/api/runs/${encodeURIComponent(run)}/publish`;
+  
 
   useEffect(() => {
-    api<Kit>(url).then(setKit, (e: Error) => setError(e.message));
-  }, [url, revision]);
+    publishKit(run).then(setKit, (e: Error) => setError(e.message));
+  }, [run, revision]);
 
   const update = useCallback(
     (next: Kit) => {
@@ -272,7 +273,7 @@ export function PublishKit({
   const platforms = kit.platforms ?? [];
   const done = platforms.filter((p) => p.published).length;
   const reveal = (file: "final" | "cover") =>
-    api<Done>(`/api/runs/${encodeURIComponent(run)}/reveal`, json("POST", { file })).then(
+    revealFile<Done>(run, file).then(
       (a) => {
         if (!a.done) setError(a.detail);
       },

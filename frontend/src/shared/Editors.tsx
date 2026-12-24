@@ -1,12 +1,14 @@
 import { VoiceImpactNotice } from "./VoiceImpactNotice";
 import { useEffect, useRef, useState } from "react";
-import { api, json, type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
+import { type CastView, type ScriptCheck, type ScriptPatch, type ScriptSaved, type SceneView } from "../api/client";
 import { useUnsaved } from "./drafts";
 import { formatUsd, sceneNumber } from "../format";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { Button, LinkButton } from "../ui/Button";
 import { FileInput, TextInput } from "../ui/inputs";
+import { checkScript, originalScript, saveScript } from "../api/script";
+import { uploadImage } from "../api/images";
 
 /** Checks a pending correction as it is typed (rules of a good short, estimated duration). */
 export function useLiveCheck(run: string, patch: ScriptPatch | null) {
@@ -15,7 +17,7 @@ export function useLiveCheck(run: string, patch: ScriptPatch | null) {
   useEffect(() => {
     if (!patch) return;
     const timer = window.setTimeout(() => {
-      api<ScriptCheck>(`/api/runs/${encodeURIComponent(run)}/script/check`, json("POST", patch)).then(setCheck, () => undefined);
+      checkScript(run, patch).then(setCheck, () => undefined);
     }, 400);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,7 +159,7 @@ export function TextsEditor({
   /** Gives back the text the script had before the first app edit, for this scene only. */
   const restoreText = (i: number) => {
     setError(null);
-    return api<{ scenes?: { text?: string }[] }>(`/api/runs/${encodeURIComponent(run)}/script/original`).then(
+    return originalScript(run).then(
       (original) => {
         const originalText = original.scenes?.[value.scenes[i].index]?.text;
         if (originalText === undefined) setError("Pas de texte d'origine pour cette scène");
@@ -172,7 +174,7 @@ export function TextsEditor({
 
   const save = async () => {
     if (beforeSave && !(await beforeSave())) return false;
-    return api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", { ...patch, ...(agreed && check?.voice?.silent ? { silent_voice: true } : {}) })).then(
+    return saveScript(run, { ...patch, ...(agreed && check?.voice?.silent ? { silent_voice: true } : {}) }).then(
       (result) => {
         onSaved(result);
         return true;
@@ -234,7 +236,7 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
   const patch: ScriptPatch = { scenes: [], cast: [{ id: value.id, look }] };
   const save = async () => {
     if (beforeSave && !(await beforeSave())) return false;
-    return api<ScriptSaved>(`/api/runs/${encodeURIComponent(run)}/script`, json("PUT", patch)).then(
+    return saveScript(run, patch).then(
       (result) => {
         onSaved(result);
         return true;
@@ -290,7 +292,7 @@ export function ImageDrop({
     setError(null);
     if (beforeSave && !(await beforeSave())) return;
     try {
-      await api(url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
+      await uploadImage(url, file);
       onDone();
     } catch (e) {
       setError((e as Error).message);

@@ -1,6 +1,6 @@
 import { Spinner } from "../../ui/Spinner";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { ApiError, api, json, type AppInfo, type FoldersState, type SettingsForm } from "../../api/client";
+import { ApiError, type FoldersState, type SettingsForm } from "../../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../../settingsSchema";
 import { TextArea } from "../../ui/TextArea";
 import { useAskUnsaved } from "../../shared/Confirm";
@@ -8,6 +8,7 @@ import { useLeaveGuard } from "../../shared/drafts";
 import { Button, LinkButton } from "../../ui/Button";
 import { Checkbox, FileInput, Select, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { appInfo, pickFolder, saveSettings, settingsFolders, settingsForm, uploadMusic } from "../../api/settings";
 
 type Values = Record<string, unknown>;
 
@@ -95,7 +96,7 @@ function FolderInput({ id, kind, value, onChange }: { id: string; kind: "music";
   const [error, setError] = useState<string | null>(null);
   const status = state?.[kind];
   const pick = () =>
-    api<{ path: string | null }>("/api/app/pick-folder", json("POST", { start: value || null })).then(
+    pickFolder(value || null).then(
       (picked) => {
         setError(null);
         if (picked.path) onChange(picked.path);
@@ -199,7 +200,7 @@ export function SettingsFormSection() {
       return true;
     }
     try {
-      await api("/api/settings", json("PUT", { values }));
+      await saveSettings(values);
       return true;
     } catch (e) {
       setErrors(e instanceof ApiError && e.details.length ? e.details : [(e as Error).message]);
@@ -209,15 +210,15 @@ export function SettingsFormSection() {
 
   const load = () =>
     Promise.all([
-      api<SettingsForm>("/api/settings/form"),
-      api<FoldersState>("/api/settings/folders").catch(() => null),
+      settingsForm(),
+      settingsFolders().catch(() => null),
     ]).then(([f, state]) => {
       setForm(f);
       setValues(f.values as Values);
       setFolders(state);
     });
   useEffect(() => {
-    api<AppInfo>("/api/app").then(
+    appInfo().then(
       (info) => setCanPick(!!info.can_pick_folder),
       () => setCanPick(false),
     );
@@ -236,7 +237,7 @@ export function SettingsFormSection() {
     setErrors([]);
     setSaved(false);
     try {
-      await api("/api/settings", json("PUT", { values: next }));
+      await saveSettings(next);
       setSaved(true);
       await load();
     } catch (e) {
@@ -258,7 +259,7 @@ export function SettingsFormSection() {
   const importMusic = async (file: File | undefined) => {
     if (!file) return;
     try {
-      await api("/api/settings/music", { method: "PUT", body: file, headers: { "Content-Type": file.type || "audio/mpeg" } });
+      await uploadMusic(file);
       await load();
     } catch (e) {
       setErrors([(e as Error).message]);

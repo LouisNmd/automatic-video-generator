@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Check } from "../../api/client";
+import { type Check } from "../../api/client";
 import { Button } from "../../ui/Button";
+import { installChecks } from "../../api/settings";
 
 const ICONS: Record<string, string> = { ok: "✓", warning: "!", error: "✗" };
 
@@ -8,7 +9,7 @@ const ICONS: Record<string, string> = { ok: "✓", warning: "!", error: "✗" };
 export function InstallSection({ refresh = 0 }: { refresh?: number }) {
   const [checks, setChecks] = useState<Check[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => api<Check[]>("/api/install").then(setChecks, (e: Error) => setError(e.message)), []);
+  const load = useCallback(() => installChecks().then(setChecks, (e: Error) => setError(e.message)), []);
   useEffect(() => {
     load();
   }, [load, refresh]);

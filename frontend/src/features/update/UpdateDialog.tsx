@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, json, type UpdateProgress, type UpdateView } from "../../api/client";
+import { type UpdateProgress, type UpdateView } from "../../api/client";
 import { confirmLeaveAll } from "../../shared/drafts";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { cancelUpdate, downloadUpdate, installUpdate, updateProgress } from "../../api/update";
 
 export const RELEASES = "https://github.com/LouisNmd/automatic-video-generator/releases/latest";
 
@@ -31,7 +32,7 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
     setError(null);
     if (!(await confirmLeaveAll())) return;
     try {
-      await api<UpdateView>("/api/update/install", json("POST", {}));
+      await installUpdate();
       setClosing(true);
     } catch (e) {
       setError((e as Error).message);
@@ -42,7 +43,7 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
     setError(null);
     if (!(await confirmLeaveAll())) return;
     try {
-      const view = await api<UpdateView>("/api/update/download", json("POST", {}));
+      const view = await downloadUpdate();
       setProgress(view.progress ?? null);
     } catch (e) {
       setError((e as Error).message);
@@ -50,14 +51,14 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
   };
 
   const cancel = async () => {
-    await api<UpdateView>("/api/update/cancel", json("POST", {})).catch((e: Error) => setError(e.message));
+    await cancelUpdate().catch((e: Error) => setError(e.message));
     setProgress(null);
   };
 
   useEffect(() => {
     if (phase !== "downloading" && phase !== "checking") return;
     const timer = window.setTimeout(() => {
-      api<UpdateProgress>("/api/update/progress").then(
+      updateProgress().then(
         (next) => {
           setProgress(next);
           if (next.phase === "ready") void install();

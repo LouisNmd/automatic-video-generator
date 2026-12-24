@@ -2,12 +2,13 @@ import { Spinner } from "../../ui/Spinner";
 import { useEffect, useMemo, useState } from "react";
 import { BalancesBlock } from "./BalancesBlock";
 import { MonthlyCostsChart } from "./MonthlyCostsChart";
-import { api, type CostEntry, type CostsReport } from "../../api/client";
+import { type CostEntry, type CostsReport } from "../../api/client";
 import { STEP_LABELS, formatDate, formatEur, formatUsd } from "../../format";
 import { LinkButton } from "../../ui/Button";
 import { Select } from "../../ui/inputs";
 import { Panel } from "../../ui/Panel";
 import { Table } from "../../ui/Table";
+import { costsCsvUrl, costsReport } from "../../api/costs";
 
 type Period = "month" | "30d" | "all";
 
@@ -57,7 +58,7 @@ export function CostsPage() {
   const query = useMemo(() => costsQuery(filters), [filters]);
 
   useEffect(() => {
-    api<CostsReport>(`/api/costs${query}`).then(
+    costsReport(query).then(
       (report) => {
         setData(report);
         setError(null);
@@ -72,7 +73,7 @@ export function CostsPage() {
     <section>
       <header className="page-header">
         <h2>Coûts</h2>
-        <a className="button" href={`/api/costs.csv${query}`} download>
+        <a className="button" href={costsCsvUrl(query)} download>
           Exporter en CSV
         </a>
       </header>

@@ -1,11 +1,12 @@
 import { LogView } from "./LogView";
 import { useEffect, useMemo, useState } from "react";
-import { api, type JobEvent, type JobView } from "../api/client";
+import { type JobEvent, type JobView } from "../api/client";
 import { STEP_LABELS } from "../format";
 import { Elapsed } from "./Loading";
 import { Button, LinkButton } from "../ui/Button";
 import { Disclosure } from "../ui/Disclosure";
 import { Badge } from "../ui/Badge";
+import { getJob, jobEventsUrl, stopJob } from "../api/jobs";
 
 const SCENE_STATUS: Record<string, string> = {
   started: "en cours",
@@ -134,7 +135,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
   useEffect(() => {
     let closed = false;
     let cleanup = () => {};
-    api<JobView>(`/api/jobs/${jobId}`).then((j) => {
+    getJob(jobId).then((j) => {
       if (closed) return;
       setJob(j);
       setEvents(j.events ?? []);
@@ -143,11 +144,11 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
         return;
       }
       if (typeof EventSource === "undefined") return;
-      const source = new EventSource(`/api/jobs/${jobId}/events?start=${(j.events ?? []).length}`);
+      const source = new EventSource(jobEventsUrl(jobId, (j.events ?? []).length));
       source.onmessage = (m) => setEvents((list) => [...list, JSON.parse(m.data) as JobEvent]);
       source.addEventListener("end", () => {
         source.close();
-        api<JobView>(`/api/jobs/${jobId}`).then((done) => {
+        getJob(jobId).then((done) => {
           setJob(done);
           setEvents(done.events ?? []);
           onEnd?.(done);
@@ -186,7 +187,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
   const stop = async () => {
     setStopping(true);
     try {
-      setJob(await api<JobView>(`/api/jobs/${jobId}/stop`, { method: "POST" }));
+      setJob(await stopJob(jobId));
     } finally {
       setStopping(false);
     }

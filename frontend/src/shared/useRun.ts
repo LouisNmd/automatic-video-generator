@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  api,
-  json,
   type ClipModelView,
   type FactcheckFixed,
   type JobView,
@@ -9,7 +7,6 @@ import {
   type RunDetail,
   type SceneView,
   type ScriptSaved,
-  type StageResult,
   type StageState,
 } from "../api/client";
 import { useAskUnsaved, useConfirm, useConfirmText, withConfirmation } from "./Confirm";
@@ -19,6 +16,10 @@ import type { JobInfo } from "./JobPanel";
 import type { PlanProposal } from "../features/script/SceneStructure";
 import { anySceneMade, boardStages, hasBoard, sceneDrafts } from "../features/scenes/SceneBoard";
 import type { RunActionBody } from "./runActions";
+import { runJobs } from "../api/jobs";
+import { getRun, listClipModels, runBase, runEventsUrl, runStage as startStage, stagePlan, startRunJob, validateStage } from "../api/runs";
+import { rewriteMotion as motion, validateScene as postSceneValidation } from "../api/scenes";
+import { proofreadScript as proofread, reviewScript as review, rewriteScript as rewrite, saveScript, writeScenePlan } from "../api/script";
 
 /**
  * Everything the stages of the « Vidéo » page share (#225): the run and its live updates, the task being
@@ -56,11 +57,11 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const [models, setModels] = useState<ClipModelView[]>([]);
   const [picked, setPicked] = useState<string | null>(stage === "scenes" ? "keyframes" : (stage ?? null));
   const [runPlan, setRunPlan] = useState<{ key: string; plan: Plan | null } | null>(null);
-  const base = `/api/runs/${encodeURIComponent(id)}`;
+  const base = runBase(id);
 
   const loadModels = useCallback(
     () =>
-      api<ClipModelView[]>("/api/clips/models").then(
+      listClipModels().then(
         (list) => setModels(Array.isArray(list) ? list : []),
         () => setModels([]),
       ),
@@ -110,12 +111,12 @@ export function useRun(id: string, stage?: string, scene?: number) {
   useEffect(() => {
     if (!runnable || !current) return;
     const key = `${current}|${modelId ?? ""}|${detail?.version ?? ""}`;
-    const withModel = modelId ? `&model=${encodeURIComponent(modelId)}` : "";
-    api<Plan>(`${base}/plan?stage=${encodeURIComponent(current)}${withModel}`).then(
+    
+    stagePlan(id, current, modelId).then(
       (p) => setRunPlan({ key, plan: p }),
       () => setRunPlan({ key, plan: null }),
     );
-  }, [base, runnable, current, modelId, detail?.version]);
+  }, [id, runnable, current, modelId, detail?.version]);
   const runCost = runnable && runPlan && runPlan.key === planKey ? runPlan.plan : null;
   useEffect(() => {
     // The stage shown is kept in the address, so that reloading or going back shows the same one.
@@ -130,7 +131,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
 
   const load = useCallback(
     () =>
-      api<RunDetail>(`/api/runs/${encodeURIComponent(id)}`).then(
+      getRun(id).then(
         (d) => {
           setDetail(d);
           setError(null);
@@ -141,7 +142,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
   );
   useEffect(() => {
     // A task of this run started earlier (another page, before a reload) is followed again.
-    api<JobView[]>(`/api/jobs?run=${encodeURIComponent(id)}`).then(
+    runJobs(id).then(
       (jobs) => {
         const running = jobs.find((j) => j.status === "running");
         if (running) {
@@ -155,10 +156,10 @@ export function useRun(id: string, stage?: string, scene?: number) {
   useEffect(() => {
     load();
     if (typeof EventSource === "undefined") return;
-    const source = new EventSource(`${base}/events`);
+    const source = new EventSource(runEventsUrl(id));
     source.addEventListener("changed", () => load());
     return () => source.close();
-  }, [base, load]);
+  }, [id, load]);
 
   const busy = jobRunning || !!detail?.locked;
   /** True while the task being followed is in this step (``script``, ``factcheck``, ``hook``, ``voice``, ``visuals``…). */
@@ -182,7 +183,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
         ({ patch, discard }): Draft => ({
           discard,
           save: () =>
-            api(`${base}/script`, json("PUT", { scenes: [patch] })).then(
+            saveScript(id, { scenes: [patch] }).then(
               () => {
                 discard();
                 load();
@@ -230,16 +231,17 @@ export function useRun(id: string, stage?: string, scene?: number) {
       setActionError((e as Error).message);
     }
   };
-  const post = (path: string, body: Record<string, unknown>) => (confirmed: boolean) =>
-    api<JobView>(`${base}${path}`, json("POST", { ...body, confirmed }));
+  const post =
+    (send: (run: string, body: object) => Promise<JobView>, body: Record<string, unknown>) => (confirmed: boolean) =>
+      send(id, { ...body, confirmed });
 
   const guarded = async (start: () => Promise<void>) => {
     if (await confirmLeave()) await start();
   };
   const runAction = (body: RunActionBody, title: string, warning?: string) =>
-    guarded(() => startJob(title, post("/jobs", { ...body }), warning));
+    guarded(() => startJob(title, post(startRunJob, { ...body }), warning));
   const runStage = (name: string) =>
-    guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post(`/stages/${name}/run`, { model: modelId })));
+    guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post((run, sent) => startStage(run, name, sent), { model: modelId })));
   // The folded blocks of « Script »: a review the person asks for opens its own, so that its result is seen (#407).
   const [opened, setOpened] = useState({ review: false, proofreading: false });
   const setOpen = useCallback(
@@ -248,24 +250,24 @@ export function useRun(id: string, stage?: string, scene?: number) {
     [],
   );
   const proofreadScript = () =>
-    guarded(() => startJob("Relire l'orthographe", post("/script/proofread", {}), undefined, () => setOpen("proofreading", true)));
+    guarded(() => startJob("Relire l'orthographe", post(proofread, {}), undefined, () => setOpen("proofreading", true)));
   const [instructions, setInstructions] = useState("");
   const rewriteScript = (includePoints: boolean) =>
-    guarded(() => startJob("Réécrire le script", post("/script/rewrite", { instructions, include_points: includePoints })));
+    guarded(() => startJob("Réécrire le script", post(rewrite, { instructions, include_points: includePoints })));
   const reviewScript = () =>
-    guarded(() => startJob("Relire le script", post("/script/review", {}), undefined, () => setOpen("review", true)));
+    guarded(() => startJob("Relire le script", post(review, {}), undefined, () => setOpen("review", true)));
   const rewriteForDuration = ([low, high]: [number, number]) =>
     guarded(() =>
-      startJob(`Réécrire le script en ${low}-${high} s`, post("/jobs", { action: "regenerate", step: "script", duration: [low, high] })),
+      startJob(`Réécrire le script en ${low}-${high} s`, post(startRunJob, { action: "regenerate", step: "script", duration: [low, high] })),
     );
   const rewriteMotion = (scene: number, hint: string) =>
     guarded(() =>
-      startJob(`Réécrire l'animation (scène ${scene + 1})`, post(`/scenes/${scene}/motion`, { hint: hint.trim() || null }), undefined, () =>
+      startJob(`Réécrire l'animation (scène ${scene + 1})`, post((run, sent) => motion(run, scene, sent), { hint: hint.trim() || null }), undefined, () =>
         setRewriting(scene),
       ),
     );
   const proposePlan = (scene: number) =>
-    guarded(() => startJob(`Écrire le plan de la scène ${scene + 1}`, post(`/script/scenes/${scene}/plan`, {})));
+    guarded(() => startJob(`Écrire le plan de la scène ${scene + 1}`, post((run, sent) => writeScenePlan(run, scene, sent), {})));
   const followJob = (job: JobView | null | undefined) => {
     if (job) {
       setJobId(job.id);
@@ -284,10 +286,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
         ask,
         title,
         (confirmed) =>
-          api<StageResult>(
-            `${base}/stages/${current}/validate`,
-            json("POST", { continue: false, accept_factcheck: acceptFactcheck, model: modelId, confirmed }),
-          ),
+          validateStage(id, current, { continue: false, accept_factcheck: acceptFactcheck, model: modelId, confirmed }),
         acceptFactcheck ? "Les affirmations jugées fausses resteront dans la vidéo." : undefined,
       );
       if (result) {
@@ -314,7 +313,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     }
     setActionError(null);
     try {
-      const result = await api<{ next_scene?: number | null }>(`${base}/scenes/${index}/validate`, json("POST", {}));
+      const result = await postSceneValidation(id, index);
       if (result.next_scene !== null && result.next_scene !== undefined) setSceneIndex(result.next_scene);
       load();
     } catch (e) {

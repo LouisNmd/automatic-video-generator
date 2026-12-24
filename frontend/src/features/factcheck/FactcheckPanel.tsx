@@ -1,7 +1,7 @@
 import { useLiveCheck } from "../../shared/Editors";
 import { VoiceImpactNotice } from "../../shared/VoiceImpactNotice";
 import { useState } from "react";
-import { api, json, type FactcheckFixed, type RunDetail } from "../../api/client";
+import { type FactcheckFixed, type RunDetail } from "../../api/client";
 import { formatUsd } from "../../format";
 import { useUnsaved } from "../../shared/drafts";
 import { hookWords, spokenWords } from "../../shared/Editors";
@@ -10,6 +10,7 @@ import { TextArea } from "../../ui/TextArea";
 import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Badge } from "../../ui/Badge";
+import { fixFactcheck } from "../../api/script";
 
 interface Props {
   run: string;
@@ -60,14 +61,11 @@ function SceneFix({
     if (!(await beforeSave())) return false;
     setWorking(true);
     try {
-      const result = await api<FactcheckFixed>(
-        `/api/runs/${encodeURIComponent(run)}/scenes/${index}/factcheck-fix`,
-        json("PUT", {
-          text,
-          claims: claims.map((c) => c.trim()).filter(Boolean),
-          ...(agreed && check?.voice?.silent ? { silent_voice: true } : {}),
-        }),
-      );
+      const result = await fixFactcheck(run, index, {
+        text,
+        claims: claims.map((c) => c.trim()).filter(Boolean),
+        ...(agreed && check?.voice?.silent ? { silent_voice: true } : {}),
+      });
       saved(result);
       onClose();
       return true;

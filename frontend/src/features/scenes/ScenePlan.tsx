@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, json, type CastView, type ScenePrompt, type SceneView } from "../../api/client";
+import { type CastView, type ScenePrompt, type SceneView } from "../../api/client";
 import { CopyButton } from "../publish/PublishKit";
 import { Field } from "../../ui/Field";
 import { TextArea } from "../../ui/TextArea";
@@ -7,6 +7,7 @@ import { typed, useDraft, useUnsaved } from "../../shared/drafts";
 import { Button } from "../../ui/Button";
 import { Checkbox, Select, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { acceptImageText, rejectImageText, scenePrompt } from "../../api/images";
 
 /** The framings a shot may have (the labels of the assembly moves are not among them). */
 const SHOT_CAMERAS: Record<string, string> = {
@@ -174,18 +175,18 @@ export function ImagePlan({
   const [french, setFrench] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const url = `${base}/scenes/${scene.index}`;
+  
 
   useEffect(() => {
     let current = true;
-    api<ScenePrompt>(`${url}/prompt`).then(
+    scenePrompt(base, scene.index).then(
       (p) => current && setSent(p),
       () => current && setSent(null),
     );
     return () => {
       current = false;
     };
-  }, [url, version, tick]);
+  }, [base, scene.index, version, tick]);
 
   const onFrench = useCallback((id: string, text: string | null) => {
     setFrench((all) => {
@@ -223,10 +224,10 @@ export function ImagePlan({
     setMessage(null);
     try {
       if (method === "accept") {
-        await api(`${url}/image-text/accept`, json("POST", {}));
+        await acceptImageText(base, scene.index);
         setMessage("Description enregistrée. L'image actuelle ne change pas tant que vous ne la redessinez pas.");
         onSaved();
-      } else await api(`${url}/image-text`, { method: "DELETE" });
+      } else await rejectImageText(base, scene.index);
       fields.forEach((f) => typed.delete(`${draftKey}:fr-${f.id}`));
       setFrench({});
       setTick((n) => n + 1);

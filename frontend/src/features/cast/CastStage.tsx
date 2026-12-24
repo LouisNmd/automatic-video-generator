@@ -1,4 +1,4 @@
-import { api, json, mediaUrl, type JobView } from "../../api/client";
+import { mediaUrl } from "../../api/client";
 import { ImageDrop, LookEditor } from "../../shared/Editors";
 import { ImageVersions } from "../../shared/ImageVersions";
 import { withConfirmation } from "../../shared/Confirm";
@@ -7,6 +7,7 @@ import { IMAGE_KINDS } from "../../shared/runActions";
 import type { RunCtx } from "../../shared/useRun";
 import { Button } from "../../ui/Button";
 import { Badge } from "../../ui/Badge";
+import { castImageUrl, redrawCast } from "../../api/images";
 
 /** « Personnages »: the cast, with the look editor and the redrawing of a reference image. */
 export function CastStage({ r }: { r: RunCtx }) {
@@ -20,7 +21,7 @@ export function CastStage({ r }: { r: RunCtx }) {
     r.setActionError(null);
     try {
       const job = await withConfirmation(r.ask, `Redessiner ${castId}`, (confirmed) =>
-        api<JobView>(`${r.base}/images/cast/${encodeURIComponent(castId)}/redraw`, json("POST", { confirmed })),
+        redrawCast(r.id, castId, { confirmed }),
       );
       if (job) {
         r.followJob(job);
@@ -79,7 +80,7 @@ export function CastStage({ r }: { r: RunCtx }) {
                 </div>
               )}
               <ImageDrop
-                url={`/api/runs/${encodeURIComponent(detail.id)}/images/cast/${encodeURIComponent(c.id)}`}
+                url={castImageUrl(detail.id, c.id)}
                 disabled={r.busy}
                 onDone={r.load}
                 beforeSave={r.guardEdit("cast")}

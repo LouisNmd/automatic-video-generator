@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, json, type UpdateView } from "../../api/client";
+import { type UpdateView } from "../../api/client";
 import { useConfirmText } from "../../shared/Confirm";
 import { confirmLeaveAll } from "../../shared/drafts";
 import { ManualLink, megabytes, UpdateDialog } from "./UpdateDialog";
 import { Button } from "../../ui/Button";
 import { Spinner } from "../../ui/Spinner";
 import { Panel } from "../../ui/Panel";
+import { checkUpdate, rollbackUpdate, updateState } from "../../api/update";
 
 /** Settings: look for a new version on demand, or go back to the one kept (#366). */
 export function UpdateSection() {
@@ -17,14 +18,14 @@ export function UpdateSection() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<UpdateView>("/api/update").then(setUpdate, (e: Error) => setError(e.message));
+    updateState().then(setUpdate, (e: Error) => setError(e.message));
   }, []);
 
   const check = async () => {
     setError(null);
     setChecked(false);
     try {
-      setUpdate(await api<UpdateView>("/api/update/check", json("POST", {})));
+      setUpdate(await checkUpdate());
       setChecked(true);
     } catch (e) {
       setError((e as Error).message);
@@ -40,7 +41,7 @@ export function UpdateSection() {
     );
     if (!ok || !(await confirmLeaveAll())) return;
     try {
-      await api<UpdateView>("/api/update/rollback", json("POST", {}));
+      await rollbackUpdate();
       setMessage("L'app va se fermer et se rouvrir.");
     } catch (e) {
       setError((e as Error).message);

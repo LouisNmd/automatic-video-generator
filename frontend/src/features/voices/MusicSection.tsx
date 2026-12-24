@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, json, type JobView, type MusicLibrary } from "../../api/client";
+import { type MusicLibrary } from "../../api/client";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
 import { finished } from "../../waitJob";
 import { Field } from "../../ui/Field";
@@ -9,6 +9,7 @@ import { NumberInput, Select, TextInput } from "../../ui/inputs";
 import { Panel } from "../../ui/Panel";
 import { Notice } from "../../ui/Notice";
 import { EmptyState } from "../../ui/EmptyState";
+import { generateMusic, keepMusic, musicLibrary, musicSampleUrl, removeMusic } from "../../api/music";
 
 const FREE = "Libre";
 
@@ -25,7 +26,7 @@ export function MusicSection() {
   const ask = useConfirm();
 
   useEffect(() => {
-    api<MusicLibrary>("/api/music/generated").then(
+    musicLibrary().then(
       (loaded) => {
         const first = Object.keys(loaded.prompts)[0] ?? "";
         setLibrary(loaded);
@@ -51,13 +52,13 @@ export function MusicSection() {
     setBusy(true);
     try {
       const job = await withConfirmation(ask, "Générer une musique", (confirmed) =>
-        api<JobView>("/api/music/generated/generate", json("POST", { prompt, seconds, confirmed })),
+        generateMusic({ prompt, seconds, confirmed }),
       );
       if (!job) return;
       const done = await finished(job.id);
       const sample = (done.result as { sample?: string } | null)?.sample;
       if (done.status !== "done" || !sample) throw new Error(done.error?.message ?? "Génération impossible");
-      setTrial({ name: sample, url: `/api/music/generated/samples/${encodeURIComponent(sample)}?t=${Date.now()}` });
+      setTrial({ name: sample, url: musicSampleUrl(sample) });
       setTitle(`${mood === FREE ? "Musique" : mood} ${today()}`);
     } catch (e) {
       setError((e as Error).message);
@@ -70,7 +71,7 @@ export function MusicSection() {
     if (!trial) return;
     setError(null);
     try {
-      setLibrary(await api<MusicLibrary>("/api/music/generated/keep", json("POST", { sample: trial.name, title })));
+      setLibrary(await keepMusic(trial.name, title));
       setTrial(null);
     } catch (e) {
       setError((e as Error).message);
@@ -80,7 +81,7 @@ export function MusicSection() {
   const remove = async (name: string) => {
     setError(null);
     try {
-      setLibrary(await api<MusicLibrary>("/api/music/generated/remove", json("POST", { name })));
+      setLibrary(await removeMusic(name));
     } catch (e) {
       setError((e as Error).message);
     }

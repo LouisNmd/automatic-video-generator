@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, json, type RunDetail, type SceneView, type Schemas } from "../../api/client";
+import { type RunDetail, type SceneView, type Schemas } from "../../api/client";
 import { sceneNumber } from "../../format";
 import { useConfirmText } from "../../shared/Confirm";
 import { Field } from "../../ui/Field";
@@ -7,6 +7,7 @@ import { TextArea } from "../../ui/TextArea";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { addScene, moveScene, removeScene, saveScenePlan } from "../../api/script";
 
 /** What Claude proposed for one scene: kept here until the person saves it. */
 export interface PlanProposal {
@@ -41,13 +42,13 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
   const [warnings, setWarnings] = useState<string[]>([]);
   const scenes = detail.scenes ?? [];
   if (!structure || scenes.length === 0) return null;
-  const base = `/api/runs/${encodeURIComponent(detail.id)}/script/scenes`;
+  
 
-  const send = async (path: string, init: RequestInit) => {
+  const send = async (change: () => Promise<Schemas["Restructured"]>) => {
     setError(null);
     if (!(await beforeSave())) return;
     try {
-      const result = await api<Schemas["Restructured"]>(`${base}${path}`, init);
+      const result = await change();
       setWarnings(result.warnings ?? []);
       onChanged();
     } catch (e) {
@@ -57,7 +58,7 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
   const remove = async (scene: SceneView) => {
     const number = sceneNumber(scene.index);
     if (await confirm(`Supprimer la scène ${number} ?`, "Son texte et ses affirmations seront retirés du script.", "Supprimer")) {
-      await send(`/${scene.index}?confirmed=true`, { method: "DELETE" });
+      await send(() => removeScene(detail.id, scene.index));
     }
   };
 
@@ -80,16 +81,16 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
                 <li key={`${scene.index}-${scene.text}`}>
                   <p>{scene.text || <em>Scène sans texte : écrivez-le avec « Modifier les textes ».</em>}</p>
                   <div className="actions">
-                    <Button size="small" disabled={busy || !position?.up} onClick={() => send(`/${scene.index}/move`, json("POST", { direction: "up" }))} aria-label={`Monter la scène ${number}`}>
+                    <Button size="small" disabled={busy || !position?.up} onClick={() => send(() => moveScene(detail.id, scene.index, "up"))} aria-label={`Monter la scène ${number}`}>
                       Monter
                     </Button>
-                    <Button size="small" disabled={busy || !position?.down} onClick={() => send(`/${scene.index}/move`, json("POST", { direction: "down" }))} aria-label={`Descendre la scène ${number}`}>
+                    <Button size="small" disabled={busy || !position?.down} onClick={() => send(() => moveScene(detail.id, scene.index, "down"))} aria-label={`Descendre la scène ${number}`}>
                       Descendre
                     </Button>
                     <Button size="small" disabled={busy || !position || !!position.delete} title={position?.delete ?? undefined} onClick={() => remove(scene)} aria-label={`Supprimer la scène ${number}`}>
                       Supprimer
                     </Button>
-                    <AddScene number={number} beats={beats} busy={busy} onAdd={(beat) => send("", json("POST", { index: i + 1, beat }))} />
+                    <AddScene number={number} beats={beats} busy={busy} onAdd={(beat) => send(() => addScene(detail.id, i + 1, beat))} />
                   </div>
                   {position?.delete ? <p className="small muted">{position.delete}</p> : null}
                   {!scene.shot?.frame || proposal?.scene === scene.index ? (
@@ -99,7 +100,7 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
                       busy={busy}
                       proposal={proposal?.scene === scene.index ? proposal : null}
                       onPlan={() => onPlan(scene.index)}
-                      onSave={(shot, staging) => send(`/${scene.index}/plan`, json("PUT", { shot, staging }))}
+                      onSave={(shot, staging) => send(() => saveScenePlan(detail.id, scene.index, shot, staging))}
                     />
                   ) : null}
                 </li>

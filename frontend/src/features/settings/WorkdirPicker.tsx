@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { api, json, type AppInfo } from "../../api/client";
+import { type AppInfo } from "../../api/client";
 import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
+import { pickWorkdir, setWorkdir } from "../../api/settings";
 
 /** Choose the working folder: native picker in the window, or a typed path (browser mode). */
 export function WorkdirPicker({ info, onChange }: { info: AppInfo; onChange: (info: AppInfo) => void }) {
@@ -13,7 +14,7 @@ export function WorkdirPicker({ info, onChange }: { info: AppInfo; onChange: (in
     setBusy(true);
     setError(null);
     try {
-      onChange(await api<AppInfo>("/api/app/workdir", json("PUT", { path: value })));
+      onChange(await setWorkdir(value));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -23,7 +24,7 @@ export function WorkdirPicker({ info, onChange }: { info: AppInfo; onChange: (in
 
   const pick = async () => {
     try {
-      const picked = await api<{ path: string | null }>("/api/app/workdir/pick", { method: "POST" });
+      const picked = await pickWorkdir();
       if (picked.path) {
         setPath(picked.path);
         await save(picked.path);

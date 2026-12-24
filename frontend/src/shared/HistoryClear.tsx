@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Schemas } from "../api/client";
+import { ApiError, type Schemas } from "../api/client";
 import { useConfirmText } from "./Confirm";
 import { Button } from "../ui/Button";
+import { clearImageHistory, imageHistory } from "../api/images";
 
 type Usage = Schemas["Usage"];
 type Cleared = Schemas["HistoryCleared"];
@@ -27,18 +28,19 @@ const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1).replace("
 export function HistoryClear({ run, scope, busy, refresh, onDone, onError }: Props) {
   const confirmText = useConfirmText();
   const [usage, setUsage] = useState<Usage | null>(null);
-  const base = `/api/runs/${encodeURIComponent(run)}/images`;
-  const url = scope ? `${base}/${scope.kind}/${encodeURIComponent(scope.name)}/history` : `${base}/history`;
+  const kind = scope?.kind;
+  const name = scope?.name;
+  
 
   useEffect(() => {
     let alive = true;
-    api<Usage>(`${base}/history`)
+    imageHistory<Usage>(run)
       .then((u) => alive && setUsage(u))
       .catch(() => alive && setUsage(null));
     return () => {
       alive = false;
     };
-  }, [base, refresh]);
+  }, [run, refresh]);
 
   const mine = scope
     ? (usage?.places ?? []).filter((p) => p.kind === scope.kind && p.name === scope.name)
@@ -48,8 +50,9 @@ export function HistoryClear({ run, scope, busy, refresh, onDone, onError }: Pro
   const unlisted = scope ? 0 : (usage?.unlisted_files ?? 0);
 
   const clear = useCallback(async () => {
+    const target = kind !== undefined && name !== undefined ? { kind, name } : undefined;
     try {
-      await api<Cleared>(url, { method: "DELETE" });
+      await clearImageHistory<Cleared>(run, target, false);
       onDone(); // never reached: the server asks for a confirmation first
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409 || !e.body.usage) {
@@ -59,13 +62,13 @@ export function HistoryClear({ run, scope, busy, refresh, onDone, onError }: Pro
       const ok = await confirmText("Supprimer les anciennes images", e.message, "Supprimer définitivement");
       if (!ok) return;
       try {
-        await api<Cleared>(`${url}?confirmed=true`, { method: "DELETE" });
+        await clearImageHistory<Cleared>(run, target, true);
         onDone();
       } catch (e2) {
         onError((e2 as Error).message);
       }
     }
-  }, [url, confirmText, onDone, onError]);
+  }, [run, kind, name, confirmText, onDone, onError]);
 
   const label = scope
     ? "Supprimer les anciennes versions de cette image"

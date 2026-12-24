@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { api, json, mediaUrl, type AmbienceView, type JobView, type SceneAmbience } from "../../api/client";
+import { mediaUrl, type AmbienceView, type JobView, type SceneAmbience } from "../../api/client";
 import { formatUsd } from "../../format";
 import { Button } from "../../ui/Button";
 import { Checkbox, TextInput } from "../../ui/inputs";
+import { generateAmbience, removeAmbience, setAmbienceEnabled, setAmbienceText } from "../../api/scenes";
 
 export const AMBIENCE_HELP = "Décrivez le son ; il est traduit en anglais puis généré par ElevenLabs.";
 
@@ -56,7 +57,7 @@ function AmbienceFields({
   onError,
 }: Omit<Props, "scene" | "view"> & { sound: SceneAmbience }) {
   const number = sound.scene + 1;
-  const route = `/api/runs/${encodeURIComponent(run)}/scenes/${sound.scene}/ambience`;
+  
   const [draft, setDraft] = useState<string | null>(null);
   // The task asked for here: seen busy once, it is over when the run is free again.
   const [started, setStarted] = useState<"asked" | "running" | null>(null);
@@ -65,10 +66,10 @@ function AmbienceFields({
   const text = draft ?? sound.text ?? "";
   const made = sound.state === "ready" || sound.state === "short";
 
-  const change = async (init: RequestInit) => {
+  const change = async (send: () => Promise<AmbienceView>) => {
     onError(null);
     try {
-      onChanged(await api<AmbienceView>(route, init));
+      onChanged(await send());
     } catch (e) {
       onError((e as Error).message);
     }
@@ -78,7 +79,7 @@ function AmbienceFields({
     // A new draw when the sound already comes from this very text; else the text changed.
     const again = made && text.trim() === (sound.text ?? "");
     return task(`${made ? "Régénérer" : "Générer"} le bruitage de la scène ${number}`, async (confirmed) => {
-      const job = await api<JobView>(again ? `${route}/regenerate` : route, json("POST", { text, confirmed }));
+      const job = await generateAmbience(run, sound.scene, again, { text, confirmed });
       setStarted("asked");
       return job;
     });
@@ -96,7 +97,7 @@ function AmbienceFields({
           disabled={busy}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => {
-            if (draft !== null && draft !== sound.text) void change(json("PUT", { text: draft }));
+            if (draft !== null && draft !== sound.text) void change(() => setAmbienceText(run, sound.scene, draft));
           }}
         />
       </label>
@@ -130,11 +131,11 @@ function AmbienceFields({
               <Checkbox
                 checked={sound.enabled ?? true}
                 disabled={busy}
-                onChange={(e) => change(json("PUT", { enabled: e.target.checked }))}
+                onChange={(e) => change(() => setAmbienceEnabled(run, sound.scene, e.target.checked))}
               />{" "}
               Utiliser dans la vidéo
             </label>
-            <Button size="small" disabled={busy} onClick={() => change({ method: "DELETE" })}>
+            <Button size="small" disabled={busy} onClick={() => change(() => removeAmbience(run, sound.scene))}>
               Retirer
             </Button>
           </div>

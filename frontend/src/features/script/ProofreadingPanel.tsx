@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { api, json, type RunDetail, type ScriptSaved } from "../../api/client";
+import { type RunDetail, type ScriptSaved } from "../../api/client";
 import { useLiveCheck } from "../../shared/Editors";
 import { count } from "./ScriptReader";
 import { VoiceImpactNotice } from "../../shared/VoiceImpactNotice";
 import { Button } from "../../ui/Button";
 import { Checkbox } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { saveScript } from "../../api/script";
 
 /** « Relecture orthographique » (#303): proposals with boxes, none ticked; saved through the usual texts route. */
 export function ProofreadingPanel({
@@ -53,7 +54,7 @@ export function ProofreadingPanel({
     if (!patch || !(await beforeSave())) return;
     try {
       const keep = agreed && impact?.silent ? { silent_voice: true } : {};
-      onSaved(await api<ScriptSaved>(`/api/runs/${encodeURIComponent(detail.id)}/script`, json("PUT", { ...patch, ...keep })));
+      onSaved(await saveScript(detail.id, { ...patch, ...keep }));
       setTicked([]);
       setAgreed(false);
     } catch (e) {

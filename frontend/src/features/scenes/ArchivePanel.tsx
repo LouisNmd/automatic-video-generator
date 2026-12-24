@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { api, json, type JobView, type SceneView, type Schemas } from "../../api/client";
+import { type JobView, type SceneView, type Schemas } from "../../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../../shared/Confirm";
 import { Field } from "../../ui/Field";
 import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { archiveQueries, chooseArchivePicture, removeArchivePicture, searchArchive } from "../../api/images";
+import { getJob } from "../../api/jobs";
 
 type Picture = Schemas["ArchivePicture"];
 
@@ -26,7 +28,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
   const [pictures, setPictures] = useState<Picture[] | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const path = `${base}/scenes/${scene.index}/archive`;
+  
 
   const attempt = async (action: () => Promise<void>) => {
     setError(null);
@@ -41,19 +43,19 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
   };
   const search = (words: string) =>
     attempt(async () => {
-      const found = await api<Schemas["ArchiveResults"]>(`${path}?query=${encodeURIComponent(words)}`);
+      const found = await searchArchive(base, scene.index, words);
       setPictures(found.pictures);
     });
   const propose = () =>
     attempt(async () => {
       let job = await withConfirmation(confirm, "Proposer des mots-clés", (confirmed) =>
-        api<JobView>(`${path}/queries`, json("POST", { confirmed })),
+        archiveQueries(base, scene.index, { confirmed }),
       );
       if (!job) return;
       onJob(job);
       while (job.status === "running") {
         await new Promise((resolve) => setTimeout(resolve, 500));
-        job = await api<JobView>(`/api/jobs/${job.id}`);
+        job = await getJob(job.id);
       }
       const result = job.result as { queries?: string[] } | null;
       if (!result?.queries?.length) throw new Error(job.error?.message ?? "Aucun mot-clé proposé.");
@@ -61,7 +63,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
     });
   const choose = (picture: Picture) =>
     attempt(async () => {
-      await api(path, json("PUT", { title: picture.title_key }));
+      await chooseArchivePicture(base, scene.index, picture.title_key);
       setPictures(null);
       onChanged();
     });
@@ -73,7 +75,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
         "Retirer",
       );
       if (!sure) return;
-      await api(path, { method: "DELETE" });
+      await removeArchivePicture(base, scene.index);
       onChanged();
     });
 

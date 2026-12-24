@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { api, json, type KeychainState } from "../../api/client";
+import { type KeychainState } from "../../api/client";
 import { Button } from "../../ui/Button";
 import { Notice } from "../../ui/Notice";
+import { unlockKeychain } from "../../api/settings";
 
 /** Shown before macOS asks for the password of the Mac (#419): once for each version. */
 export function KeychainNotice({ state, onDone }: { state: KeychainState; onDone: () => void }) {
@@ -12,7 +13,7 @@ export function KeychainNotice({ state, onDone }: { state: KeychainState; onDone
   const unlock = () => {
     setBusy(true);
     setFailure(null);
-    return api<KeychainState>("/api/keychain/unlock", json("POST", {})).then(
+    return unlockKeychain().then(
       (next) => {
         setBusy(false);
         setCurrent(next);

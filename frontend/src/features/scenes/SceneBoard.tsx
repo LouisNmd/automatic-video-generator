@@ -1,15 +1,12 @@
 import { ModelsOffer } from "../../shared/ParallaxModels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  api,
-  json,
   mediaUrl,
   type ClipModelView,
   type AmbienceView,
   type CostsReport,
   type JobView,
   type LayersSummary,
-  type Plan,
   type RunDetail,
   type SceneView,
   type StageState,
@@ -32,6 +29,12 @@ import { Panel } from "../../ui/Panel";
 import { Button, LinkButton } from "../../ui/Button";
 import { Checkbox, NumberInput, Select, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
+import { costsReport } from "../../api/costs";
+import { drawLayers } from "../../api/engine2d";
+import { changeImageText, sceneImageUrl } from "../../api/images";
+import { clipPlanPath, readPlan, redrawImagePlanPath, runBase, setClipSelection, setDefaultClipModel, startRunJob, voiceAgainPlan } from "../../api/runs";
+import { generateMissingAmbience, getAmbience, getAssembly, layersSummary, previewScene, saveAssembly as putAssembly, setSceneClip, validateScenePart } from "../../api/scenes";
+import { saveScript } from "../../api/script";
 
 export const PARTS = ["image", "animation", "montage"] as const;
 type Part = (typeof PARTS)[number];
@@ -189,7 +192,7 @@ const STATUS_SYMBOL: Record<string, string> = {
 function usePrice(path: string, version: string | undefined): number | null {
   const [price, setPrice] = useState<{ path: string; usd: number } | null>(null);
   useEffect(() => {
-    api<Plan>(path).then(
+    readPlan(path).then(
       (plan) => setPrice({ path, usd: plan.usd_high }),
       () => setPrice(null),
     );
@@ -225,7 +228,6 @@ export function SceneBoard({
   onRewrite,
 }: BoardProps) {
   const run = detail.id;
-  const base = `/api/runs/${encodeURIComponent(run)}`;
   const scenes = detail.scenes ?? [];
   const ask = useConfirm();
   const [assembly, setAssembly] = useState<Assembly | null>(null);
@@ -235,29 +237,29 @@ export function SceneBoard({
 
   const loadAssembly = useCallback(
     () =>
-      api<Assembly>(`${base}/assembly`).then(
+      getAssembly<Assembly>(run).then(
         (a) => setAssembly(a),
         () => setAssembly(null),
       ),
-    [base],
+    [run],
   );
   useEffect(() => {
     void loadAssembly();
   }, [loadAssembly, detail.version]);
   useEffect(() => {
-    api<LayersSummary>(`${base}/layers/summary`).then(
+    layersSummary(run).then(
       (l) => setLayers(l),
       () => setLayers(null),
     );
-  }, [base, detail.version]);
+  }, [run, detail.version]);
   useEffect(() => {
-    api<AmbienceView>(`${base}/ambience`).then(
+    getAmbience(run).then(
       (a) => setAmbience(a),
       () => setAmbience(null),
     );
-  }, [base, detail.version]);
+  }, [run, detail.version]);
   useEffect(() => {
-    api<CostsReport>("/api/costs").then(
+    costsReport().then(
       (c) => setMonth(c),
       () => setMonth(null),
     );
@@ -292,7 +294,7 @@ export function SceneBoard({
     const running = scenes.filter((s) => s.clip?.status === "pending").map((s) => s.index);
     const body = list === null ? null : [...new Set([...list, ...running])].sort((a, b) => a - b);
     try {
-      await api<Plan>(`${base}/clips/selection`, json("PUT", { scenes: body }));
+      await setClipSelection(run, body);
       reload();
     } catch (e) {
       fail(e);
@@ -305,10 +307,7 @@ export function SceneBoard({
     if (checked) chosen.add(index);
     else chosen.delete(index);
     try {
-      await api(
-        `${base}/clips/selection`,
-        json("PUT", { scenes: chosen.size === scenes.length ? null : [...chosen].sort((a, b) => a - b) }),
-      );
+      await setClipSelection(run, chosen.size === scenes.length ? null : [...chosen].sort((a, b) => a - b));
       reload();
     } catch (e) {
       fail(e);
@@ -456,10 +455,7 @@ export function SceneBoard({
                   disabled={busy}
                   onClick={() =>
                     task("Dessiner les images manquantes", (confirmed) =>
-                      api<JobView>(
-                        `${base}/jobs`,
-                        json("POST", { action: "regenerate", step: "visuals", scenes: missingImages, confirmed }),
-                      ),
+                      startRunJob(run, { action: "regenerate", step: "visuals", scenes: missingImages, confirmed }),
                     )
                   }
                 >
@@ -473,7 +469,7 @@ export function SceneBoard({
                   disabled={busy}
                   onClick={() =>
                     task("Générer les bruitages manquants", (confirmed) =>
-                      api<JobView>(`${base}/ambience/generate-missing`, json("POST", { confirmed })),
+                      generateMissingAmbience(run, { confirmed }),
                     )
                   }
                 >
@@ -490,10 +486,7 @@ export function SceneBoard({
                   title="Dessine les calques manquants des scènes en moteur 2D, les compose, puis lance leur aperçu (une confirmation avant tout paiement)."
                   onClick={() =>
                     task("Lancer l'animation 2D des scènes", (confirmed) =>
-                      api<JobView>(
-                        `${base}/layers/draw`,
-                        json("POST", { scenes: null, then_preview: true, confirmed }),
-                      ),
+                      drawLayers(run, { scenes: null, then_preview: true, confirmed }),
                     )
                   }
                 >
@@ -509,7 +502,7 @@ export function SceneBoard({
                   disabled={busy || !model?.key_set}
                   onClick={() =>
                     task("Générer les clips IA des scènes cochées", (confirmed) =>
-                      api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
+                      startRunJob(run, { action: "animate", model: model?.id, confirmed }),
                     )
                   }
                 >
@@ -526,7 +519,7 @@ export function SceneBoard({
               value={model?.id ?? ""}
               disabled={busy || models.length === 0}
               onChange={(e) =>
-                void api("/api/clips/default-model", json("PUT", { model: e.target.value })).then(onModels, fail)
+                void setDefaultClipModel(e.target.value).then(onModels, fail)
               }
             >
               {models.map((m) => (
@@ -560,7 +553,7 @@ export function SceneBoard({
               title="Reprend la tâche déjà lancée chez le fournisseur : rien n'est payé deux fois."
               onClick={() =>
                 task("Reprendre les clips en attente", (confirmed) =>
-                  api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
+                  startRunJob(run, { action: "animate", model: model?.id, confirmed }),
                 )
               }
             >
@@ -775,7 +768,7 @@ function ScenePanel({
   onAmbience,
   archiveEnabled,
 }: PanelProps) {
-  const base = `/api/runs/${encodeURIComponent(run)}`;
+  const base = runBase(run);
   const i = scene.index;
   const number = i + 1;
   const askText = useConfirmText();
@@ -801,12 +794,12 @@ function ScenePanel({
     scene.clip_duration_choice != null ? String(scene.clip_duration_choice) : "",
   );
   const fail = (e: unknown) => onError((e as Error).message);
-  const redrawPrice = usePrice(`${base}/plan?action=regenerate&step=visuals&scenes=${i}`, version);
+  const redrawPrice = usePrice(redrawImagePlanPath(run, i), version);
 
   const patchScript = async (patch: Record<string, unknown>) => {
     onError(null);
     try {
-      await api(`${base}/script`, json("PUT", { scenes: [{ index: i, ...patch }] }));
+      await saveScript(run, { scenes: [{ index: i, ...patch }] });
       setSaved("Enregistré");
       reload();
     } catch (e) {
@@ -818,7 +811,7 @@ function ScenePanel({
     if (text === null || text === scene.text) return setText(null);
     let cost = "";
     try {
-      const plan = await api<Plan>(`${base}/plan?action=regenerate&step=voice`);
+      const plan = await voiceAgainPlan(run);
       cost = plan.usd_high > 0 ? ` (≈ ${formatUsd(plan.usd_high)})` : "";
     } catch {
       /* the warning is shown without the amount */
@@ -836,7 +829,7 @@ function ScenePanel({
   const flip = async (part: Part, action: "validate" | "reopen") => {
     onError(null);
     try {
-      await api(`${base}/scenes/${i}/${part}/${action}`, json("POST", {}));
+      await validateScenePart(run, i, part, action);
       reload();
     } catch (e) {
       fail(e);
@@ -846,7 +839,7 @@ function ScenePanel({
   const saveClip = async (body: { model?: string | null; duration?: number | null }) => {
     onError(null);
     try {
-      const result = await api<{ warnings?: string[] }>(`${base}/clips/scenes/${i}`, json("PUT", body));
+      const result = await setSceneClip(run, i, body);
       setWarnings(result.warnings ?? []);
       setSaved("Enregistré");
       reload();
@@ -859,7 +852,7 @@ function ScenePanel({
     onError(null);
     try {
       const flash = assembly?.flash_scenes ?? [];
-      await api(`${base}/assembly`, json("PUT", { flash_scenes: flash, ...body }));
+      await putAssembly(run, { flash_scenes: flash, ...body });
       setSaved("Enregistré");
       reload();
     } catch (e) {
@@ -876,7 +869,7 @@ function ScenePanel({
   const preview = async () => {
     onError(null);
     try {
-      const job = await api<JobView>(`${base}/scenes/${i}/preview`, json("POST", {}));
+      const job = await previewScene(run, i);
       onJob(job);
     } catch (e) {
       fail(e);
@@ -919,12 +912,7 @@ function ScenePanel({
   const animationShown = scene.animation_shown ?? true;
   const model = models.find((m) => m.id === (scene.clip_model_choice ?? models.find((m) => m.default)?.id));
   const hasClip = !!scene.clip?.media;
-  const clipPrice = usePrice(
-    animationShown
-      ? `${base}/plan?action=${hasClip ? "regenerate&step=clips" : "animate"}&scenes=${i}${model ? `&model=${encodeURIComponent(model.id)}` : ""}`
-      : `${base}/plan?action=none`,
-    version,
-  );
+  const clipPrice = usePrice(clipPlanPath(run, i, animationShown, hasClip, model?.id), version);
   const costs = Object.entries(scene.cost_by_step ?? {});
   const ownStatuses = PARTS.filter((name) => name !== "animation" || animationShown);
 
@@ -1170,16 +1158,13 @@ function ScenePanel({
                         disabled={busy || (!!model && !model.key_set)}
                         onClick={() =>
                           task(`${hasClip ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
-                            api<JobView>(
-                              `${base}/jobs`,
-                              json("POST", {
-                                action: hasClip ? "regenerate" : "animate",
-                                step: hasClip ? "clips" : undefined,
-                                scenes: [i],
-                                model: model?.id,
-                                confirmed,
-                              }),
-                            ),
+                            startRunJob(run, {
+                              action: hasClip ? "regenerate" : "animate",
+                              step: hasClip ? "clips" : undefined,
+                              scenes: [i],
+                              model: model?.id,
+                              confirmed,
+                            }),
                           )
                         }
                       >
@@ -1210,12 +1195,12 @@ function ScenePanel({
               onSaved={reload}
               onAsk={(title, body) =>
                 task(title, (confirmed) =>
-                  api<JobView>(`${base}/scenes/${i}/image-text`, json("POST", { ...body, confirmed })),
+                  changeImageText(base, i, { ...body, confirmed }),
                 )
               }
             />
             <ImageDrop
-              url={`${base}/images/scene/${i}`}
+              url={sceneImageUrl(run, i)}
               disabled={busy}
               onDone={reload}
               label="Remplacer par un fichier…"
@@ -1229,10 +1214,7 @@ function ScenePanel({
                       return task(
                         `${scene.image ? "Redessiner l'image" : "Dessiner l'image clé"} de la scène ${number}`,
                         (confirmed) =>
-                          api<JobView>(
-                            `${base}/jobs`,
-                            json("POST", { action: "regenerate", step: "visuals", scenes: [i], confirmed }),
-                          ),
+                          startRunJob(run, { action: "regenerate", step: "visuals", scenes: [i], confirmed }),
                       );
                     }}
                   >

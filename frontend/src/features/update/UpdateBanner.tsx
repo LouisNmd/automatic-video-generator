@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, json, type UpdateView } from "../../api/client";
+import { type UpdateView } from "../../api/client";
 import { ManualLink, UpdateDialog } from "./UpdateDialog";
 import { Button, LinkButton } from "../../ui/Button";
 import { Notice } from "../../ui/Notice";
+import { dismissUpdate, updateState } from "../../api/update";
 
 /** What the last update gave, in words. */
 export function outcomeText({ outcome, version, previous }: NonNullable<UpdateView["last"]>): string {
@@ -26,7 +27,7 @@ export function UpdateBanner() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api<UpdateView>("/api/update").then(setUpdate, () => setUpdate(null));
+    updateState().then(setUpdate, () => setUpdate(null));
   }, []);
   if (!update) return null;
   const last = update.last;
@@ -39,7 +40,7 @@ export function UpdateBanner() {
           {outcomeText(last)}{" "}
           {last.outcome === "refused" ? <ManualLink url={update.url} /> : null}{" "}
           <LinkButton
-            onClick={() => api<UpdateView>("/api/update/dismiss", json("POST", {})).then(setUpdate, (e: Error) => setError(e.message))}
+            onClick={() => dismissUpdate().then(setUpdate, (e: Error) => setError(e.message))}
           >
             Fermer
           </LinkButton>

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { api, json, mediaUrl, type ImageRestored, type ImageVersion, type Media } from "../api/client";
+import { mediaUrl, type ImageVersion, type Media } from "../api/client";
 import { formatDate } from "../format";
 import { IMAGE_ORIGIN_LABELS } from "../labels";
 import { HistoryClear } from "./HistoryClear";
 import { Button } from "../ui/Button";
 import { Disclosure } from "../ui/Disclosure";
+import { restoreImage } from "../api/images";
 
 interface Props {
   run: string;
@@ -42,11 +43,11 @@ export function ImageVersions({
 }: Props) {
   const [viewed, setViewed] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const url = `/api/runs/${encodeURIComponent(run)}/images/${kind}/${encodeURIComponent(name)}/restore`;
+  
 
   const restore = async (version: ImageVersion) => {
     try {
-      const result = await api<ImageRestored>(url, json("POST", { version: version.id }));
+      const result = await restoreImage(run, kind, name, version.id);
       setViewed(null);
       onDismiss();
       const scenes = result.redrawn_scenes ?? [];

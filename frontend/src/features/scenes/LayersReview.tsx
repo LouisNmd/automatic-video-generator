@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { api, json, runFileUrl, type JobView } from "../../api/client";
+import { runFileUrl, type JobView } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
 import { Button } from "../../ui/Button";
+import { keepLayer, redrawLayers } from "../../api/engine2d";
 
 type Item = components["schemas"]["ReviewItem"];
 
@@ -36,13 +37,13 @@ export function LayersReview({
     shown.current = ids;
   }, [items]);
   if (!items.length && !note) return null;
-  const base = `/api/runs/${run}`;
+  
   const fail = (e: unknown) => onError(e instanceof Error ? e.message : String(e));
 
   const keep = async (item: Item) => {
     onError(null);
     try {
-      await api(`${base}/layers/keep`, json("PUT", { layer: item.id }));
+      await keepLayer(run, item.id);
       acted.current = item.id;
       setNote(`${item.name || item.id} : gardé tel quel, gratuitement.`);
       reload();
@@ -55,7 +56,7 @@ export function LayersReview({
     onError(null);
     try {
       const job = await withConfirmation(ask, `Redessiner ${item.name || item.id}`, (confirmed) =>
-        api<JobView>(`${base}/layers/redraw`, json("POST", { layers: [item.id], confirmed })),
+        redrawLayers(run, { layers: [item.id], confirmed }),
       );
       if (job) onJob(job);
     } catch (e) {

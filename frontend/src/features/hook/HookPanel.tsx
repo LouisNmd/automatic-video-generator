@@ -2,8 +2,6 @@ import { Spinner } from "../../ui/Spinner";
 import { useCallback, useEffect, useState } from "react";
 import {
   ApiError,
-  api,
-  json,
   type HookChoiceResult,
   type HookFinalist,
   type HookPreview,
@@ -18,6 +16,7 @@ import { Button } from "../../ui/Button";
 import { Radio, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { Badge } from "../../ui/Badge";
+import { chooseHook, getHook, previewHook, reverifyHook, revertHook } from "../../api/hook";
 
 interface Props {
   run: string;
@@ -116,18 +115,18 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
   const [refusal, setRefusal] = useState<string | null>(null);
   const [result, setResult] = useState<HookChoiceResult | null>(null);
   const [working, setWorking] = useState(false);
-  const base = `/api/runs/${encodeURIComponent(run)}/hook`;
+  
 
   const load = useCallback(
     () =>
-      api<HookView>(base).then(
+      getHook(run).then(
         (v) => {
           setView(v);
           setError(null);
         },
         (e: Error) => setError(e.message),
       ),
-    [base],
+    [run],
   );
   useEffect(() => {
     void load();
@@ -161,7 +160,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
     // The words, the estimated duration and the refusals come from the engine, read again at each change.
     if (!body) return;
     let current = true;
-    api<HookPreview>(`${base}/preview`, json("POST", body)).then(
+    previewHook(run, body).then(
       (p) => {
         if (!current) return;
         setPreview(p);
@@ -177,7 +176,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, bodyKey]);
+  }, [run, bodyKey]);
 
   const toggle = (index: number, on: boolean) =>
     setAccepted(on ? [...new Set([...accepted, index])].sort() : accepted.filter((i) => i !== index));
@@ -187,7 +186,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
     setWorking(true);
     setError(null);
     try {
-      setResult(await api<HookChoiceResult>(`${base}/choice`, json("PUT", body)));
+      setResult(await chooseHook(run, body));
       await load();
       changed();
       return true;
@@ -205,7 +204,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
     setError(null);
     try {
       const job = await withConfirmation(ask, "Revérifier les scènes modifiées par l'accroche", (confirmed) =>
-        api<JobView>(`${base}/reverify`, json("POST", { confirmed })),
+        reverifyHook(run, { confirmed }),
       );
       if (job) changed(job);
     } catch (e) {
@@ -216,7 +215,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
   const revert = async () => {
     setError(null);
     try {
-      setView(await api<HookView>(`${base}/revert`, json("POST", {})));
+      setView(await revertHook(run));
       setResult(null);
       setPick(null);
       changed();
@@ -253,7 +252,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, sea
             <Button busy={searching} disabled={busy} onClick={search}>
               Chercher des accroches
             </Button>
-            <Button disabled={busy || working} onClick={() => api(`${base}/choice`, json("PUT", { kind: "current" })).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
+            <Button disabled={busy || working} onClick={() => chooseHook(run, { kind: "current" }).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
               Garder l'accroche actuelle
             </Button>
           </div>

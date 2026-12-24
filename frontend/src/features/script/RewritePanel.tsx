@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { api, json, type RunDetail, type ScriptSaved } from "../../api/client";
+import { type RunDetail, type ScriptSaved } from "../../api/client";
 import { Field } from "../../ui/Field";
 import { TextArea } from "../../ui/TextArea";
 import { Button } from "../../ui/Button";
 import { Checkbox } from "../../ui/inputs";
+import { acceptRewrite } from "../../api/script";
 
 const MAX = 1000;
 
@@ -48,8 +49,8 @@ export function RewritePanel({
     setError(null);
     if (!(await beforeSave())) return;
     try {
-      const url = `/api/runs/${encodeURIComponent(detail.id)}/script/rewrite/accept`;
-      onSaved(await api<ScriptSaved>(url, json("POST", { scene: index, silent_voice: keepVoice.includes(index) })));
+      
+      onSaved(await acceptRewrite(detail.id, index, keepVoice.includes(index)));
     } catch (e) {
       setError((e as Error).message);
     }

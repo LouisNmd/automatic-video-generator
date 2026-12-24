@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type Schemas } from "../../api/client";
+import { type Schemas } from "../../api/client";
 import { Button, LinkButton } from "../../ui/Button";
 import { Radio } from "../../ui/inputs";
+import { listMusic } from "../../api/music";
 
 export type MusicTrack = Schemas["MusicView"];
 
@@ -53,7 +54,7 @@ export function MusicPicker({
   const audio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
-    api<MusicTrack[]>("/api/music").then(
+    listMusic<MusicTrack[]>().then(
       (loaded) => setTracks(Array.isArray(loaded) ? loaded : []),
       () => setTracks([]),
     );

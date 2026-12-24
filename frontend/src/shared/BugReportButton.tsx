@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, json } from "../api/client";
 import type { components } from "../api/schema";
 import { copyText } from "../features/publish/PublishKit";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { bugReport } from "../api/app";
 
 type Report = components["schemas"]["BugReportView"];
 
@@ -38,13 +38,13 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
   const [report, setReport] = useState<Report | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const first = useRef(true);
-  const url = run ? `/api/runs/${run}/bug-report` : "/api/bug-report";
+  
 
   useEffect(() => {
     let current = true;
     const timer = window.setTimeout(
       () => {
-        api<Report>(url, json("POST", run ? { note, scene } : { note })).then(
+        bugReport<Report>(run, run ? { note, scene } : { note }).then(
           (r) => current && (setReport(r), setMessage(null)),
           (e: Error) => current && setMessage(e.message),
         );
@@ -56,7 +56,7 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
       current = false;
       window.clearTimeout(timer);
     };
-  }, [url, run, scene, note]);
+  }, [run, scene, note]);
 
   const copy = async () => {
     if (report) setMessage((await copyText(report.text)) ? "Copié" : "La copie a échoué : sélectionnez le texte et copiez-le.");

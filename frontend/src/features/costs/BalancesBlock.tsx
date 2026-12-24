@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, json, type BalancesView } from "../../api/client";
+import { type BalancesView } from "../../api/client";
 import { formatDate, formatEur, formatUsd } from "../../format";
 import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Badge } from "../../ui/Badge";
 import { Panel } from "../../ui/Panel";
+import { balances, setBalance } from "../../api/costs";
 
 type Balance = BalancesView["balances"][number];
 
@@ -18,7 +19,7 @@ export function BalancesBlock() {
 
   const refresh = useCallback(() => {
     setBusy(true);
-    return api<BalancesView>("/api/balances?refresh=true")
+    return balances(true)
       .then(
         (view) => {
           setData(view);
@@ -30,11 +31,11 @@ export function BalancesBlock() {
   }, []);
 
   useEffect(() => {
-    api<BalancesView>("/api/balances").then(setData, (e: Error) => setError(e.message));
+    balances().then(setData, (e: Error) => setError(e.message));
   }, []);
 
   const enter = (service: string, usd: number) =>
-    api<BalancesView>(`/api/balances/${service}`, json("PUT", { usd })).then(
+    setBalance(service, usd).then(
       (view) => setData(view),
       (e: Error) => setError(e.message),
     );

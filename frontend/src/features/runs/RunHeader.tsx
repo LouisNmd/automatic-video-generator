@@ -1,12 +1,14 @@
 import { Spinner } from "../../ui/Spinner";
 import { useState } from "react";
-import { api, json, type CostsReport } from "../../api/client";
+import { type CostsReport } from "../../api/client";
 import { AlertsButton, type Alert } from "./AlertsButton";
 import { BugReportButton } from "../../shared/BugReportButton";
 import { STEP_LABELS, formatDate, formatUsd } from "../../format";
 import type { RunCtx } from "../../shared/useRun";
 import { Button, LinkButton } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
+import { runCosts } from "../../api/costs";
+import { openFolder } from "../../api/runs";
 
 /** The header of the « Vidéo » page, on one line: title, duration, money spent, menu (#226). */
 export function RunHeader({ r }: { r: RunCtx }) {
@@ -20,7 +22,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
   const loadSpent = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
     if (!e.currentTarget.open) return;
     setFailed(false);
-    api<CostsReport>(`/api/costs?run=${encodeURIComponent(detail.id)}`).then(setReport, () => setFailed(true));
+    runCosts(detail.id).then(setReport, () => setFailed(true));
   };
   // One list from the server (#228): « bloquant » is written below the header and in its stage, the rest is in the button.
   const all = detail.quality ?? [];
@@ -77,7 +79,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
         <BugReportButton run={r.id} scene={r.inBoard ? r.sceneIndex : null} />
         <Disclosure title="⋯" summaryProps={{ "aria-label": "Autres options de la vidéo" }}>
           <div className="run-pop">
-            <Button onClick={() => api("/api/app/open", json("POST", { run: detail.id })).catch((e: Error) => r.setActionError(e.message))}>Ouvrir dans le Finder</Button>
+            <Button onClick={() => openFolder(detail.id).catch((e: Error) => r.setActionError(e.message))}>Ouvrir dans le Finder</Button>
             <p className="small muted">
               {detail.topic} · {formatDate(detail.created_at)}
               <br />

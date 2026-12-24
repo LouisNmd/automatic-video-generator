@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { api, json } from "../api/client";
 import type { components } from "../api/schema";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Panel } from "../ui/Panel";
 import { megabytes } from "../features/update/UpdateDialog";
+import { cancelModels, downloadModels, modelsState } from "../api/app";
 
 export type ModelsView = components["schemas"]["ModelsView"];
 
@@ -33,10 +33,10 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
   const phase = view?.progress.phase ?? "idle";
   const busy = phase === "downloading" || phase === "checking";
 
-  const ask = async (path: string, body?: object) => {
+  const ask = async (call: () => Promise<ModelsView>) => {
     setError(null);
     try {
-      const next = await api<ModelsView>(path, body ? json("POST", body) : undefined);
+      const next = await call();
       setView(next);
       if (next.ready) onReady();
     } catch (e) {
@@ -45,12 +45,12 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
   };
 
   useEffect(() => {
-    api<ModelsView>("/api/models").then(setView, (e: Error) => setError(e.message));
+    modelsState().then(setView, (e: Error) => setError(e.message));
   }, []);
 
   useEffect(() => {
     if (!busy) return;
-    const timer = window.setTimeout(() => void ask("/api/models"), poll);
+    const timer = window.setTimeout(() => void ask(modelsState), poll);
     return () => window.clearTimeout(timer);
   });
 
@@ -84,11 +84,11 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
             Fermer
           </Button>
         ) : busy ? (
-          <Button onClick={() => ask("/api/models/cancel", {})}>Annuler</Button>
+          <Button onClick={() => ask(cancelModels)}>Annuler</Button>
         ) : (
           <>
             <Button onClick={onClose}>Plus tard</Button>
-            <Button variant="primary" onClick={() => ask("/api/models/download", {})}>
+            <Button variant="primary" onClick={() => ask(downloadModels)}>
               Télécharger
             </Button>
           </>
@@ -128,7 +128,7 @@ export function ModelsOffer({
 export function ModelsSection() {
   const [view, setView] = useState<ModelsView | null>(null);
   const [open, setOpen] = useState(false);
-  const load = () => void api<ModelsView>("/api/models").then(setView, () => setView(null));
+  const load = () => void modelsState().then(setView, () => setView(null));
   useEffect(load, []);
   if (!view) return null;
   return (

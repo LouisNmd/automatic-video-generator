@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, json, type Plan, type ScriptPatch, type ScriptSaved } from "../../api/client";
+import { type Plan, type ScriptPatch } from "../../api/client";
 import { useUnsaved } from "../../shared/drafts";
 import { ShotsPanel } from "./ShotsPanel";
 import { PALETTE_LABELS } from "../../shared/Editors";
@@ -9,6 +9,7 @@ import type { RunCtx } from "../../shared/useRun";
 import { Button } from "../../ui/Button";
 import { Select, TextInput } from "../../ui/inputs";
 import { Panel } from "../../ui/Panel";
+import { redrawPlan, saveScript } from "../../api/script";
 
 /** « Ambiance » (stage `mood`, #407): time, place and palette, settled before any drawing is paid. */
 export function MoodStage({ r }: { r: RunCtx }) {
@@ -38,7 +39,7 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
   const [tone, setTone] = useState(palette);
   const [answer, setAnswer] = useState<{ key: string; plan: Plan } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const base = `/api/runs/${encodeURIComponent(r.detail.id)}`;
+  const run = r.detail.id;
   const dirty = place.trim() !== setting || tone !== palette;
   const patch: ScriptPatch = { setting: place, palette: tone, scenes: [], cast: [] };
   const key = JSON.stringify(patch);
@@ -48,7 +49,7 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
     if (!dirty) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      api<Plan>(`${base}/script/redraw-plan`, json("POST", patch)).then(
+      redrawPlan(run, patch).then(
         (plan) => current && setAnswer({ key, plan }),
         () => undefined,
       );
@@ -58,7 +59,7 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, key, dirty]);
+  }, [run, key, dirty]);
 
   const reset = () => {
     setPlace(setting);
@@ -68,7 +69,7 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
     if (!(await r.guardEdit("mood")())) return false;
     setError(null);
     try {
-      r.onSaved(await api<ScriptSaved>(`${base}/script`, json("PUT", patch)));
+      r.onSaved(await saveScript(run, patch));
       return true;
     } catch (e) {
       setError((e as Error).message);

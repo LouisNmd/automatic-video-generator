@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, json, type JobView } from "../../api/client";
+import { type JobView } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useConfirm, useConfirmText, withConfirmation } from "../../shared/Confirm";
 import { EMOTION_LABELS } from "../../shared/Editors";
@@ -11,6 +11,10 @@ import { NumberInput, Select, TextInput } from "../../ui/inputs";
 import { Badge } from "../../ui/Badge";
 import { Disclosure } from "../../ui/Disclosure";
 import { Panel } from "../../ui/Panel";
+import { getJob } from "../../api/jobs";
+import { settingsForm } from "../../api/settings";
+import { lastThemes, suggestThemes } from "../../api/app";
+import { createRun } from "../../api/runs";
 
 type Themes = components["schemas"]["SuggestedThemes"];
 type Theme = components["schemas"]["Theme"];
@@ -22,7 +26,7 @@ const EMPTY = { topic: "", angle: "", context: "", emotion: "" };
 /** Waits for a task to end (themes are a short task) and returns it. */
 async function finished(id: string): Promise<JobView> {
   for (;;) {
-    const job = await api<JobView>(`/api/jobs/${id}`);
+    const job = await getJob(id);
     if (job.status !== "running") return job;
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
@@ -54,10 +58,10 @@ export function NewVideoPage() {
   const chosen = useRef<Theme | null>(null);
 
   useEffect(() => {
-    api<{ values?: { project?: { target_duration_seconds?: number[] } } }>("/api/settings/form")
+    settingsForm<{ values?: { project?: { target_duration_seconds?: number[] } } }>()
       .then((f) => setDuration(f.values?.project?.target_duration_seconds ?? null))
       .catch(() => undefined);
-    api<Themes | null>("/api/themes")
+    lastThemes<Themes | null>()
       .then((last) => setList((current) => current ?? (last?.themes ? last : null)))
       .catch(() => undefined);
   }, []);
@@ -68,7 +72,7 @@ export function NewVideoPage() {
     let stop = false;
     const tick = async () => {
       while (!stop) {
-        const current = await api<JobView>(`/api/jobs/${job.id}`);
+        const current = await getJob(job.id);
         if (current.run) {
           window.location.hash = `#/run/${encodeURIComponent(current.run)}`;
           return;
@@ -100,7 +104,7 @@ export function NewVideoPage() {
     setError(null);
     try {
       const started = await withConfirmation(ask, "Suggérer des thèmes", (confirmed) =>
-        api<JobView>("/api/suggest", json("POST", { count, seed: seed || null, confirmed })),
+        suggestThemes({ count, seed: seed || null, confirmed }),
       );
       if (!started) return;
       setSuggesting(true);
@@ -120,7 +124,7 @@ export function NewVideoPage() {
     const title = from && stillAbout(form.topic, from.subject) ? from.title : "";
     try {
       const started = await withConfirmation(ask, "Créer la vidéo", (confirmed) =>
-        api<JobView>("/api/runs", json("POST", { ...form, title, confirmed })),
+        createRun({ ...form, title, confirmed }),
       );
       if (started) setJob(started);
     } catch (e) {

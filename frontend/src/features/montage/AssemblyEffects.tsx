@@ -1,9 +1,10 @@
 import { Notice } from "../../ui/Notice";
 import { useEffect, useState } from "react";
-import { api, json, type SceneView } from "../../api/client";
+import { type SceneView } from "../../api/client";
 import { sceneNumber } from "../../format";
 import { MusicPicker } from "./MusicPicker";
 import { LinkButton } from "../../ui/Button";
+import { getAssembly, saveAssembly } from "../../api/scenes";
 
 interface Assembly {
   flash_scenes: number[];
@@ -48,11 +49,11 @@ export function AssemblyEffects({
   const [state, setState] = useState<Assembly | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const url = `/api/runs/${encodeURIComponent(run)}/assembly`;
+  
 
   useEffect(() => {
-    api<Assembly>(url).then((loaded) => setState(normalised(loaded)), (e: Error) => setError(e.message));
-  }, [url]);
+    getAssembly<Assembly>(run).then((loaded) => setState(normalised(loaded)), (e: Error) => setError(e.message));
+  }, [run]);
 
   if (!state) return error ? <p className="error small">{error}</p> : null;
 
@@ -61,7 +62,7 @@ export function AssemblyEffects({
     setError(null);
     const body: Record<string, unknown> = { flash_scenes: flash };
     if (music !== undefined) body.music = music;
-    return api<Assembly>(url, json("PUT", body)).then(
+    return saveAssembly<Assembly>(run, body).then(
       (next) => {
         setState(normalised(next));
         setSaved(true);

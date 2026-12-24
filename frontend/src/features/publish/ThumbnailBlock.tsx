@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { api, json, mediaUrl, type JobView } from "../../api/client";
+import { mediaUrl, type JobView } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useUnsaved } from "../../shared/drafts";
 import { ModelsOffer } from "../../shared/ParallaxModels";
 import { Button } from "../../ui/Button";
 import { Field } from "../../ui/Field";
 import { Checkbox, TextInput } from "../../ui/inputs";
+import { saveCover } from "../../api/publish";
 
 type Kit = components["schemas"]["PublishKit"];
 type Cover = components["schemas"]["CoverView"];
@@ -51,7 +52,7 @@ export function ThumbnailBlock({
   const make = async () => {
     setError(null);
     try {
-      const result = await api<Result>(`/api/runs/${encodeURIComponent(run)}/cover`, json("PUT", draft));
+      const result = await saveCover<Result>(run, draft);
       onKit(result.kit);
       if (result.job) onJob?.(result.job);
       return true;

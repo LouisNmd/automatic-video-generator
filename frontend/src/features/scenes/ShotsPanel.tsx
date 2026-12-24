@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, json, type JobView } from "../../api/client";
+import { type JobView } from "../../api/client";
 import type { components } from "../../api/schema";
 import { formatUsd } from "../../format";
 import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
+import { acceptShots, getShots, keepShot, revertShot, reviewShots } from "../../api/shots";
 
 type View = components["schemas"]["ShotsView"];
 type Card = components["schemas"]["ShotCard"];
@@ -32,16 +33,16 @@ export function ShotsPanel({
   const ask = useConfirm();
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const base = `/api/runs/${encodeURIComponent(run)}/shots`;
+  
 
   useEffect(() => {
-    api<View>(base).then(setView, (e: Error) => setError(e.message));
-  }, [base, refresh]);
+    getShots<View>(run).then(setView, (e: Error) => setError(e.message));
+  }, [run, refresh]);
 
-  const send = async (path: string, body: Record<string, unknown>) => {
+  const send = async (change: () => Promise<View>) => {
     setError(null);
     try {
-      setView(await api<View>(`${base}${path}`, json("POST", body)));
+      setView(await change());
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -51,7 +52,7 @@ export function ShotsPanel({
     setError(null);
     try {
       const job = await withConfirmation(ask, "Relire les images", (confirmed) =>
-        api<JobView>(`${base}/review`, json("POST", { confirmed })),
+        reviewShots(run, { confirmed }),
       );
       if (job) onJob(job);
     } catch (e) {
@@ -84,17 +85,17 @@ export function ShotsPanel({
       {c.status === "accepted" ? <p className="small">Nouvelle image acceptée.</p> : null}
       {c.ready ? (
         <div className="actions">
-          <Button size="small" disabled={disabled} onClick={() => send("/accept", { scenes: [c.index] })}>
+          <Button size="small" disabled={disabled} onClick={() => send(() => acceptShots<View>(run, { scenes: [c.index] }))}>
             Accepter
           </Button>
-          <Button size="small" disabled={disabled} onClick={() => send(`/${c.index}/keep`, {})}>
+          <Button size="small" disabled={disabled} onClick={() => send(() => keepShot<View>(run, c.index))}>
             Garder l'ancienne
           </Button>
         </div>
       ) : null}
       {c.revertible ? (
         <div className="actions">
-          <Button size="small" disabled={disabled} onClick={() => send(`/${c.index}/revert`, {})}>
+          <Button size="small" disabled={disabled} onClick={() => send(() => revertShot<View>(run, c.index))}>
             Revenir à l'ancienne image
           </Button>
         </div>
@@ -114,7 +115,7 @@ export function ShotsPanel({
           Relire les images ({formatUsd(view.usd_low)} à {formatUsd(view.usd_high)})
         </Button>
         {waiting.length > 1 ? (
-          <Button disabled={disabled} onClick={() => send("/accept", {})}>
+          <Button disabled={disabled} onClick={() => send(() => acceptShots<View>(run, {}))}>
             Tout accepter
           </Button>
         ) : null}

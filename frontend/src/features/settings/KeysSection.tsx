@@ -1,10 +1,11 @@
 import { Spinner } from "../../ui/Spinner";
 import { useEffect, useState } from "react";
-import { api, json, type KeyState } from "../../api/client";
+import { type KeyState } from "../../api/client";
 import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Panel } from "../../ui/Panel";
 import { Table } from "../../ui/Table";
+import { listKeys, removeKey, saveKey, unlockKeychain } from "../../api/settings";
 
 /** API keys stored in the macOS keychain. The server only says whether each key is set, never its value. */
 export function KeysSection({ onChange }: { onChange?: () => void }) {
@@ -15,7 +16,7 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
   const [saving, setSaving] = useState<string | null>(null);
 
   const load = () =>
-    api<KeyState[]>("/api/keys").then(
+    listKeys().then(
       (list) => {
         setKeys(list);
         setError(null);
@@ -24,10 +25,10 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
       (e: Error) => setError(e.message),
     );
   useEffect(() => {
-    api<KeyState[]>("/api/keys").then(setKeys, (e: Error) => setError(e.message));
+    listKeys().then(setKeys, (e: Error) => setError(e.message));
   }, []);
   // After a refused question of macOS (#419): ask again, on a click only.
-  const retry = () => api("/api/keychain/unlock", json("POST", {})).then(load, (e: Error) => setError(e.message));
+  const retry = () => unlockKeychain().then(load, (e: Error) => setError(e.message));
 
   const done = (list: KeyState[], name: string) => {
     setKeys(list);
@@ -38,14 +39,14 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
   };
 
   const save = (name: string) =>
-    api<KeyState[]>(`/api/keys/${name}`, json("PUT", { value: drafts[name] ?? "" })).then(
+    saveKey(name, drafts[name] ?? "").then(
       (list) => done(list, name),
       (e: Error) => setError(e.message),
     );
 
   const remove = (key: KeyState) => {
     if (!window.confirm(`Supprimer la clé ${key.label} du trousseau ?`)) return;
-    return api<KeyState[]>(`/api/keys/${key.name}`, { method: "DELETE" }).then(
+    return removeKey(key.name).then(
       (list) => done(list, key.name),
       (e: Error) => setError(e.message),
     );

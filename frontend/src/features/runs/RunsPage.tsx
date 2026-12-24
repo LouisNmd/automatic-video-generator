@@ -1,11 +1,12 @@
 import { Spinner } from "../../ui/Spinner";
 import { useCallback, useEffect, useState } from "react";
-import { api, json, runFileUrl, type RunSummary } from "../../api/client";
+import { runFileUrl, type RunSummary } from "../../api/client";
 import { StepBadges } from "./StepBadges";
 import { PLATFORM_LABELS, formatDate, formatUsd } from "../../format";
 import { Button } from "../../ui/Button";
 import { Badge } from "../../ui/Badge";
 import { EmptyState } from "../../ui/EmptyState";
+import { listRuns, openFolder } from "../../api/runs";
 
 export function RunCard({ run }: { run: RunSummary }) {
   return (
@@ -54,7 +55,7 @@ export function RunsPage({ workdir }: { workdir: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    return api<RunSummary[]>("/api/runs").then(
+    return listRuns().then(
       (list) => {
         setRuns(list);
         setError(null);
@@ -75,7 +76,7 @@ export function RunsPage({ workdir }: { workdir: string }) {
         <h2>Vidéos</h2>
         <div className="actions">
           <Button onClick={load}>Actualiser</Button>
-          <Button onClick={() => api("/api/app/open", json("POST", {})).catch((e: Error) => setError(e.message))}>
+          <Button onClick={() => openFolder().catch((e: Error) => setError(e.message))}>
             Ouvrir dans le Finder
           </Button>
         </div>

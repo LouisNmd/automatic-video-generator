@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, type MonthlyCosts } from "../../api/client";
+import { type MonthlyCosts } from "../../api/client";
 import { formatEur } from "../../format";
 import { Button } from "../../ui/Button";
+import { monthlyCosts } from "../../api/costs";
 
 /** One token per service (tokens.css, for both modes); the month total is also written, never colour alone. */
 export const SERVICE_COLORS: Record<string, string> = {
@@ -153,7 +154,7 @@ export function MonthlyCostsChart({ now = new Date() }: { now?: Date }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<MonthlyCosts>(`/api/costs/monthly?year=${year}`).then(
+    monthlyCosts(year).then(
       (loaded) => {
         setData(loaded);
         setError(null);
