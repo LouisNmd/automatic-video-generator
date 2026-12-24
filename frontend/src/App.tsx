@@ -2,17 +2,17 @@ import { Spinner } from "./ui/Spinner";
 import { useEffect, useState } from "react";
 import icon from "../../assets/icon/icon.svg";
 import { api, json, type AppInfo, type KeychainState } from "./api/client";
-import { ConfirmProvider } from "./components/Confirm";
-import { KeychainNotice } from "./components/KeychainNotice";
-import { UpdateBanner } from "./components/UpdateBanner";
-import { NewVideoPage } from "./pages/NewVideoPage";
-import { VoicesPage } from "./pages/VoicesPage";
-import { CostsPage } from "./pages/CostsPage";
+import { ConfirmProvider } from "./shared/Confirm";
+import { KeychainNotice } from "./features/settings/KeychainNotice";
+import { UpdateBanner } from "./features/update/UpdateBanner";
+import { NewVideoPage } from "./features/new-video/NewVideoPage";
+import { VoicesPage } from "./features/voices/VoicesPage";
+import { CostsPage } from "./features/costs/CostsPage";
 import { RunPage } from "./pages/RunPage";
 import { ComponentsPage } from "./pages/ComponentsPage";
-import { RunsPage } from "./pages/RunsPage";
+import { RunsPage } from "./features/runs/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { WorkdirPicker } from "./pages/WorkdirPicker";
+import { WorkdirPicker } from "./features/settings/WorkdirPicker";
 
 type Page = "runs" | "costs" | "settings" | "new" | "voices" | "components" | { run: string; stage?: string; scene?: number };
 

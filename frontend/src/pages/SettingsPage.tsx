@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { api, json, type AppInfo } from "../api/client";
-import { BugReportButton } from "../components/BugReportButton";
-import { InstallSection } from "./InstallSection";
-import { KeysSection } from "./KeysSection";
-import { ModelsSection } from "../components/ParallaxModels";
-import { SettingsFormSection } from "./SettingsFormSection";
-import { UpdateSection } from "./UpdateSection";
-import { WorkdirPicker } from "./WorkdirPicker";
+import { BugReportButton } from "../shared/BugReportButton";
+import { InstallSection } from "../features/settings/InstallSection";
+import { KeysSection } from "../features/settings/KeysSection";
+import { ModelsSection } from "../shared/ParallaxModels";
+import { SettingsFormSection } from "../features/settings/SettingsFormSection";
+import { UpdateSection } from "../features/update/UpdateSection";
+import { WorkdirPicker } from "../features/settings/WorkdirPicker";
 import { Button } from "../ui/Button";
 import { Panel } from "../ui/Panel";
 

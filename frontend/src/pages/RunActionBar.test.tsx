@@ -12,7 +12,7 @@ import type {
   SceneView,
   StageState,
 } from "../api/client";
-import { ConfirmProvider } from "../components/Confirm";
+import { ConfirmProvider } from "../shared/Confirm";
 import { RunPage } from "./RunPage";
 
 const NAMES: [string, string][] = [

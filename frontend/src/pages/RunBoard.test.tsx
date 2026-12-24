@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { RunDetail, SceneView, StageState } from "../api/client";
-import { ConfirmProvider } from "../components/Confirm";
+import { ConfirmProvider } from "../shared/Confirm";
 import { RunPage } from "./RunPage";
 
 const stage = (name: string, label: string, status: StageState["status"]): StageState =>
