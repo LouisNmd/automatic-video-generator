@@ -3131,6 +3131,11 @@
               }
             ]
           },
+          "unreadable": {
+            "default": false,
+            "title": "Unreadable",
+            "type": "boolean"
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -5877,6 +5882,11 @@
             },
             "title": "Hashtags",
             "type": "array"
+          },
+          "hook_to_choose": {
+            "default": false,
+            "title": "Hook To Choose",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",

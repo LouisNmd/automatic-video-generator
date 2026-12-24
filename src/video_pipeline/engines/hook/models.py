@@ -305,7 +305,19 @@ class HookResult(BaseModel):
 
     @classmethod
     def load(cls, run_dir: Path) -> HookResult | None:
+        """The last search, or None when there is none or it cannot be read (:meth:`unreadable` tells them apart)."""
         try:
             return cls.model_validate_json((run_dir / rs.HOOK).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
+
+    @classmethod
+    def unreadable(cls, run_dir: Path) -> str:
+        """Why ``hook.json`` cannot be read; empty when it is read or absent. A paid search is never « not made »."""
+        if not (run_dir / rs.HOOK).exists():
+            return ""
+        try:
+            cls.model_validate_json((run_dir / rs.HOOK).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return str(e)
+        return ""

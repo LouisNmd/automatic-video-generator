@@ -230,6 +230,8 @@ class RunDetail(BaseModel):
     title: str | None = None
     description: str | None = None
     hashtags: list[str] = Field(default_factory=list)
+    #: A search for hooks exists and nothing was chosen yet: the bar must not invite to pay again (#464).
+    hook_to_choose: bool = False
     #: The archive pictures are offered on the scenes (#305).
     archive_enabled: bool = False
     #: Whether scenes may be added, removed or moved (#300), and what each one allows.

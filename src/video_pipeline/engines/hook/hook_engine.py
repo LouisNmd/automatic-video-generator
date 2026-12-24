@@ -15,6 +15,8 @@ this judge sorts, it does not predict.
 from __future__ import annotations
 
 import json
+import shutil
+from itertools import count
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -430,6 +432,8 @@ class HookEngine:
 
 
 HISTORY = "hook_history.json"
+#: A ``hook.json`` that cannot be read is set aside under this name before a new search replaces it.
+UNREADABLE = "hook_illisible_{n}.json"
 #: How many earlier searches stay consultable (the finalists only: the refused ones are in no one's way).
 MAX_HISTORY = 5
 
@@ -438,6 +442,11 @@ def keep_previous(run_dir: Path) -> None:
     """Before a new search overwrites ``hook.json``: keep its finalists to look at them again (#190)."""
     previous = HookResult.load(run_dir)
     if previous is None:
+        cause = HookResult.unreadable(run_dir)
+        if cause:
+            n = next(n for n in count(1) if not (run_dir / UNREADABLE.format(n=n)).exists())
+            shutil.copy2(run_dir / rs.HOOK, run_dir / UNREADABLE.format(n=n))
+            logger.warning(f"hook.json illisible, copié dans {UNREADABLE.format(n=n)} : {cause}")
         return
     kept = [e for e in previous.entries if e.id in previous.finalists]
     try:
