@@ -226,3 +226,8 @@ def test_what_a_render_said_is_shown_only_while_the_scene_is_the_one_rendered(tm
     assert PreviewState(Settings(), run).notes(1) == ["Rien à animer."]
     _script(lambda s: s["staging"].update(ambience="snow"))(run)
     assert PreviewState(Settings(), run).notes(1) == []
+
+
+def test_the_local_server_loads_without_numpy_or_opencv() -> None:
+    code = "import sys, video_pipeline.app.server; assert not {'cv2', 'numpy'} & set(sys.modules)"
+    subprocess.run([sys.executable, "-c", code], check=True)

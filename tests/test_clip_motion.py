@@ -86,7 +86,8 @@ def test_the_first_scene_never_gets_a_flash_fade_in() -> None:
 
 def test_the_assembler_has_no_video_fade_on_the_opening() -> None:
     """The only video fade of the assembler is the white flash (and it is off on scene 0); nothing else fades in."""
-    source = Path("src/video_pipeline/engines/montage/assembler.py").read_text(encoding="utf-8")
+    folder = Path("src/video_pipeline/engines/montage")
+    source = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*.py")))
     video_fades = [line for line in source.splitlines() if "fade=" in line and "afade" not in line]
     assert len(video_fades) == 1 and "color=white" in video_fades[0]
 

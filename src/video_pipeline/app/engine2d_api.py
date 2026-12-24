@@ -13,8 +13,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-import cv2
-import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -42,7 +40,6 @@ from ..core.script_models import Script
 from ..core.staging import RECIPE_LABELS, plan_recipes, reason
 from ..engines.clips.generator import ClipGenerator
 from ..engines.images.archive import records
-from ..engines.images.layers.analysis import save_png
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, find_cast
 from ..engines.images.layers.marks import light_marks
 from ..engines.images.layers.refusals import RecheckResult, RefusalReport
@@ -877,6 +874,12 @@ def register(
             editing.image_suffix(data)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+        # Late: they load NumPy and OpenCV, only for a drawing that is uploaded.
+        import cv2
+        import numpy as np
+
+        from ..engines.images.layers.analysis import save_png  # late too, same reason
+
         decoded = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if decoded is None:
             raise HTTPException(422, "Cette image n'est pas lisible.")

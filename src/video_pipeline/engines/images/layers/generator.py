@@ -22,7 +22,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
@@ -41,15 +41,16 @@ from ....core.hashing import sha256_file
 from ....core.run_files import load_script
 from ....core.script_models import Script
 from ....core.staging import Recipe
-from ...motion2d.layer import load_bgr
 from ..visuals import CAST_DIR, KeyframeGenerator, history
 from ..visuals.ai_image import GeminiImageGenerator
 from . import marks as marks_mod
-from .checks import Inspection, inspect_layer
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
 from .report import LayersPlan, LayersReport
 from .specs import LayerError, LayerSpec, planned_recipes, scene_specs
 from .stills import IMAGE_SUFFIXES, compose_pass, layer_key, move_still_aside, still_kept
+
+if TYPE_CHECKING:
+    from .checks import Inspection
 
 __all__ = ["LAYERS_DIR", "LayerGenerator", "LayersPlan", "LayersReport"]
 
@@ -373,6 +374,10 @@ class LayerGenerator:
         first_scene = min(spec.scenes) if spec.scenes else None
         with costs.scene(first_scene):
             self.ai.generate(spec.prompt, tmp, references)
+        # Late: they load NumPy and OpenCV, which reading an index or a plan does not need.
+        from ...motion2d.layer import load_bgr
+        from .checks import inspect_layer
+
         img = load_bgr(tmp)
         inspected = inspect_layer(spec.kind, img)
         self._journal(layers_dir, spec, 1, inspected)
@@ -459,6 +464,10 @@ class LayerGenerator:
         A drawing that passes now becomes accepted; the others keep their refusal with the new reasons and
         measures. Drawings dropped (``manual``) or kept by the person are never touched.
         """
+        # Late: they load NumPy and OpenCV.
+        from ...motion2d.layer import load_bgr
+        from .checks import inspect_layer
+
         specs, used, _ = self.specs(raw_script, None, visuals_dir)
         by_id = {s.id: s for s in specs}
         layers_dir = visuals_dir / LAYERS_DIR

@@ -15,12 +15,9 @@ from ....core.hashing import sha256_file, sha256_text
 from ....core.run_files import load_script
 from ....core.script_models import Script
 from ....core.staging import Recipe
-from ...motion2d.layer import load_bgr
 from ..visuals import KeyframeGenerator, history
 from ..visuals.images import add_label
 from ..visuals.models import COMPOSED, MANUAL, ImageEntry
-from .analysis import save_png
-from .compose import compose_still
 from .report import LayersReport
 from .specs import LayerSpec
 
@@ -45,6 +42,11 @@ def compose_pass(
     report: LayersReport,
 ) -> None:
     """Compose, for free, the image of every scene whose drawings are all made (« to check » ones included)."""
+    # Late: they load NumPy and OpenCV, which saying what a still is does not need.
+    from ...motion2d.layer import load_bgr
+    from .analysis import save_png
+    from .compose import compose_still
+
     script = load_script(raw_script)
     recipes = recipes_of(script, visuals_dir)
     visuals = KeyframeGenerator.load_index(visuals_dir)
