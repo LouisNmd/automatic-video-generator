@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- Code rangé par moteur (`engines/`) et par étape (`workflow/`), sans import en boucle ; l'application démarre sans charger NumPy ni OpenCV. Rien ne change à l'usage (#448).
 - Interne : les appels aux services externes et à FFmpeg sont regroupés dans `connectors/` (#447). Rien ne change à l'usage.
 - Sous le capot, rien ne change à l'usage : des tests figent les clés de cache d'une vidéo témoin, les fichiers écrits, l'API et les images rendues avant la réorganisation du code (#445).
 - **Fonctions retirées** (#452) : le fournisseur de clips Sand AI (une clé `SAND_API_KEY` déjà enregistrée reste dans le trousseau, sans servir ; les clips terminés restent utilisables, une tâche restée en attente chez Sand AI n'est jamais recréée ailleurs sans demande), l'ancien montage en une passe, le rythme « varied », les pauses de voix entre temps du récit (une voix faite avec est gardée, sans nouveau paiement), la planche contact `contact_sheet.html` (les fichiers existants restent) et du code que rien n'appelait. Un ancien fichier de réglages qui demandait une de ces options se charge toujours ; l'option est ignorée avec un message.

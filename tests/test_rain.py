@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from video_pipeline.motion2d.ambience import RAIN_PROFILES, Rain, rain_intensity
-from video_pipeline.motion2d.recipes import Decor
-from video_pipeline.motion2d.table import CANVAS
+from video_pipeline.engines.motion2d.ambience import RAIN_PROFILES, Rain, rain_intensity
+from video_pipeline.engines.motion2d.recipes import Decor
+from video_pipeline.engines.motion2d.table import CANVAS
 
 from . import test_layers_drawings as d
 

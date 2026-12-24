@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from video_pipeline.core.hashing import sha256_file
-from video_pipeline.layers.generator import LAYERS_DIR
+from video_pipeline.engines.images.layers.generator import LAYERS_DIR
 
 from .test_layers import make, make_script, run  # noqa: F401  (fixture)
 

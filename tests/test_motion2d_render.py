@@ -16,16 +16,18 @@ import numpy as np
 
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
+from video_pipeline.core.drawings import LayerEntry, load_marks
+from video_pipeline.core.run_files import load_script
 from video_pipeline.core.scene2d_choices import Choices, SceneChoice, load_choices, save_choices
+from video_pipeline.core.segments import SEGMENTS_DIR, SegmentsIndex
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.layers.generator import LayerGenerator, load_marks
-from video_pipeline.layers.models import LayerEntry
-from video_pipeline.motion2d import ENGINE_VERSION
-from video_pipeline.motion2d.recipes import RECIPES, SceneInputs, renderer
-from video_pipeline.motion2d.render import is_2d, two_d_scenes
-from video_pipeline.motion2d.table import CANVAS, cover
-from video_pipeline.scene_render import SEGMENTS_DIR, SegmentsIndex, load_inputs, render_scene
-from video_pipeline.visuals import load_script
+from video_pipeline.engines.images.layers.generator import LayerGenerator
+from video_pipeline.engines.montage.inputs import load_inputs
+from video_pipeline.engines.montage.scene_render import render_scene
+from video_pipeline.engines.motion2d import ENGINE_VERSION
+from video_pipeline.engines.motion2d.recipes import RECIPES, SceneInputs, renderer
+from video_pipeline.engines.motion2d.render import is_2d, two_d_scenes
+from video_pipeline.engines.motion2d.table import CANVAS, cover
 
 from . import test_layers_drawings as d
 from .conftest import make_tone, requires_ffmpeg

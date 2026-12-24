@@ -8,17 +8,17 @@ from typing import Any
 
 import pytest
 
-from video_pipeline.clips import clip_length
 from video_pipeline.core import events
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings, find_project_root
 from video_pipeline.core.run_lock import run_lock
 from video_pipeline.core.timeline import WordTiming
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.review import clips_estimate, validation_checklist
-from video_pipeline.visuals.ai_image import GeminiImageGenerator
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.engines.clips.generator import clip_length
+from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
 from video_pipeline.worker import run_worker
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.review import clips_estimate, validation_checklist
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .test_pipeline import SCRIPT
@@ -45,7 +45,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(VoiceGenerator, "_edge_tts", fake_tts)
     monkeypatch.setattr(GeminiImageGenerator, "generate", fake_image)
-    monkeypatch.setattr("video_pipeline.pipeline.ScriptGenerator", FakeScriptGenerator)
+    monkeypatch.setattr("video_pipeline.workflow.pipeline.ScriptGenerator", FakeScriptGenerator)
 
 
 @pytest.fixture
@@ -120,7 +120,7 @@ def test_worker_ignores_env_and_yaml_in_app_mode(
     (data / ".env").write_text("ANTHROPIC_API_KEY=sk-from-env-file\n", encoding="utf-8")
     (data / "config").mkdir()
     (data / "config" / "settings.yaml").write_text("output_dir: elsewhere\n", encoding="utf-8")
-    monkeypatch.setattr("video_pipeline.main._suggest", lambda settings, args: {"key": settings.anthropic_api_key})
+    monkeypatch.setattr("video_pipeline.app.cli._suggest", lambda settings, args: {"key": settings.anthropic_api_key})
     assert run_worker(["suggest"], settings_json) == 0
     assert _lines(capsys)[-1]["data"] == {"key": ""}
 

@@ -7,7 +7,17 @@ import json
 from pathlib import Path
 from typing import Any
 
-from video_pipeline.app.editing import (
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
+from video_pipeline.engines.images.visuals.prompts import (
+    common_prompt,
+    generated_keyframe_prompt,
+    generated_motion_prompt,
+    keyframe_prompt,
+    motion_prompt,
+)
+from video_pipeline.workflow.editing import (
     MAX_PROMPT_CHARS,
     ScenePatch,
     ScriptPatch,
@@ -15,16 +25,6 @@ from video_pipeline.app.editing import (
     check_script,
     keep_original,
     read_original,
-)
-from video_pipeline.core import run_state as rs
-from video_pipeline.core.config import Settings
-from video_pipeline.core.script_models import Script
-from video_pipeline.visuals.prompts import (
-    common_prompt,
-    generated_keyframe_prompt,
-    generated_motion_prompt,
-    keyframe_prompt,
-    motion_prompt,
 )
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))

@@ -9,10 +9,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from ..check import has_libass
 from ..connectors import ffmpeg as ffmpeg_runner
 from ..core.config import Settings
 from ..core.tools import find_tool
+from ..workflow.check import has_libass
 from .keys import KEYS
 
 Level = Literal["ok", "warning", "error"]

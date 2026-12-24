@@ -10,9 +10,9 @@ import pytest
 
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import SECRET_FIELDS, Settings, app_support_dir, load_app_settings, load_settings
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.validation import stage_states
-from video_pipeline.voice_generator import TAKE_DATA, VoiceGenerator, compose_take
+from video_pipeline.engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, compose_take
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.validation import stage_states
 
 from .conftest import requires_ffmpeg
 from .test_pipeline import SCRIPT

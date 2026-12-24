@@ -13,26 +13,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-import cv2
-import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..archive import records
-from ..clips import ClipGenerator
+from ..core import run_files
 from ..core import run_state as rs
+from ..core.beam_place import BeamPlacement, load_placement, save_placement
 from ..core.config import Settings
-from ..core.files import write_text_atomic
-from ..core.hashing import sha256_file
-from ..core.run_lock import RunLockedError, run_lock
-from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
-from ..core.script_models import Script
-from ..core.staging import RECIPE_LABELS, plan_recipes, reason
-from ..layers.analysis import save_png
-from ..layers.beam_place import BeamPlacement, load_placement, save_placement
-from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, load_marks
-from ..layers.marks import light_marks
-from ..layers.models import (
+from ..core.drawings import (
     CONFIDENCE_THRESHOLD,
     MARKED_KINDS,
     LayerEntry,
@@ -40,15 +28,28 @@ from ..layers.models import (
     Mark,
     Marks,
     layer_name,
+    load_marks,
     marks_path,
 )
-from ..layers.refusals import RecheckResult, RefusalReport
-from ..layers.refusals import report as refusal_report
-from ..planning import Plan, plan_layers
-from ..preview_state import PreviewState
-from ..scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
-from ..visuals import load_script
-from . import editing
+from ..core.files import write_text_atomic
+from ..core.hashing import sha256_file
+from ..core.run_files import load_script
+from ..core.run_lock import RunLockedError, run_lock
+from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
+from ..core.script_models import Script
+from ..core.staging import RECIPE_LABELS, plan_recipes, reason
+from ..engines.clips.generator import ClipGenerator
+from ..engines.images.archive import records
+from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, find_cast
+from ..engines.images.layers.marks import light_marks
+from ..engines.images.layers.refusals import RecheckResult, RefusalReport
+from ..engines.images.layers.refusals import report as refusal_report
+from ..engines.images.layers.stills import REPLACED_DIR
+from ..engines.montage.preview_state import PreviewState
+from ..engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
+from ..workflow import editing
+from ..workflow.planning import Plan, plan_layers
+from ..workflow.scene_validation import scene_states
 from .jobs import JobView
 from .layers_review import ReviewItem, layers_review
 
@@ -265,7 +266,7 @@ class LayersSummary(BaseModel):
 
 
 def _script(run_dir: Path) -> tuple[dict[str, Any], Script]:
-    raw = editing.read_script(run_dir)
+    raw = run_files.read_script(run_dir)
     try:
         return raw, load_script(raw)
     except ValueError as e:
@@ -620,7 +621,7 @@ def register(
         generator = LayerGenerator(cfg)
         specs, _, unplayable = generator.specs(raw, set(chosen), visuals)
         found = generator.plan(raw, visuals, set(chosen))
-        missing = {c for sp in specs for c in sp.cast if _find_cast(visuals, c) is None}
+        missing = {c for sp in specs for c in sp.cast if find_cast(visuals, c) is None}
         by_id = {sp.id: sp for sp in specs}
 
         def numbers(ids: list[str]) -> list[int]:
@@ -648,7 +649,6 @@ def register(
                 f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin à vérifier vous attend "
                 "(« Garder ce dessin quand même », gratuit, ou « Redessiner ») ; ce bouton ne le redemande pas."
             )
-        from ..scene_validation import scene_states
 
         for state, number in zip(scene_states(run_dir, cfg), range(1, len(script.scenes) + 1), strict=False):
             if number in summary.scenes_to_draw and state["image"].status == "validated":
@@ -675,7 +675,7 @@ def register(
             raise HTTPException(
                 409,
                 f"Confirmation nécessaire : l'image de la scène {index + 1} sera déplacée dans "
-                f"visuals/{LayerGenerator.REPLACED_DIR}/ (rien n'est supprimé).",
+                f"visuals/{REPLACED_DIR}/ (rien n'est supprimé).",
             )
         try:
             with run_lock(run_dir, "engine2d"):
@@ -874,6 +874,12 @@ def register(
             editing.image_suffix(data)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+        # Late: they load NumPy and OpenCV, only for a drawing that is uploaded.
+        import cv2
+        import numpy as np
+
+        from ..engines.images.layers.analysis import save_png  # late too, same reason
+
         decoded = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if decoded is None:
             raise HTTPException(422, "Cette image n'est pas lisible.")

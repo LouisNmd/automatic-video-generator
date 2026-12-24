@@ -28,6 +28,7 @@ from typing import IO, Any
 
 from loguru import logger
 
+from .app.cli import build_parser, run_command
 from .core import events
 from .core.config import SECRET_FIELDS, Settings, load_settings
 from .core.logs import setup_logging
@@ -61,8 +62,6 @@ def _jsonable(value: Any) -> Any:
 
 def run_worker(argv: list[str], settings_json: Path | None = None) -> int:
     """Run one command in machine mode; return the process exit code."""
-    from .main import build_parser, run_command
-
     out = _JSONLines(sys.stdout)
     command = argv[0] if argv else ""
 

@@ -7,13 +7,13 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import image_texts
-from video_pipeline.app.editing import ScenePatch, ScriptPatch, apply_patch
+from video_pipeline.app.cli import build_parser, run_command
 from video_pipeline.core.config import Settings
 from video_pipeline.core.scene2d_choices import SceneChoice
 from video_pipeline.core.script_models import Character, Scene, Script, Shot, Staging
-from video_pipeline.image_rewriter import ImageRewriter, _Answer, _Rewritten, _Text, _Texts
-from video_pipeline.main import build_parser, run_command
+from video_pipeline.engines.images import image_texts
+from video_pipeline.engines.images.image_rewriter import ImageRewriter, _Answer, _Rewritten, _Text, _Texts
+from video_pipeline.workflow.editing import ScenePatch, ScriptPatch, apply_patch
 
 FRAME, WRITTEN, DECOR, OBJECT = "FRAMEMARK a desk", "WRITTENMARK a boat", "DECORMARK a room", "OBJECTMARK a key"
 MARKS = {"frame": "FRAMEMARK", "image_prompt": "WRITTENMARK", "decor": "DECORMARK", "object": "OBJECTMARK"}
@@ -172,7 +172,7 @@ def test_the_command_line_only_proposes(tmp_path: Path, monkeypatch: pytest.Monk
     (run / "script.json").write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
     (run / "manifest.json").write_text('{"topic": "roi"}', encoding="utf-8")
     llm = _LLM(_answer(decor="a cellar"))
-    monkeypatch.setattr("video_pipeline.image_rewriter.LLMClient", lambda *_a: llm)
+    monkeypatch.setattr("video_pipeline.engines.images.image_rewriter.LLMClient", lambda *_a: llm)
     args = build_parser().parse_args(["regenerate", str(run), "image-text", "--scene", "0", "--hint", "une cave"])
 
     answer = run_command(args, Settings())

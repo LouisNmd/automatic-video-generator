@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from video_pipeline.app.run_detail import build_detail
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.quality import SOURCES_URL, collect
+from video_pipeline.workflow.quality import SOURCES_URL, collect
 
 from .test_run_page import full_run
 

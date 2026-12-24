@@ -14,10 +14,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import music, music_generator
 from video_pipeline.app.server import AppContext
-from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
+from video_pipeline.engines.sound import music, music_generator
+from video_pipeline.workflow import estimates
 
 from .test_app_actions import app, wait  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -53,7 +53,9 @@ def eleven(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     FakeEleven.calls, FakeEleven.plan = [], []
     monkeypatch.setattr("elevenlabs.client.ElevenLabs", FakeEleven)
     monkeypatch.setenv("VIDEO_GEN_DATA", str(tmp_path / "data"))
-    monkeypatch.setattr("video_pipeline.music_generator.balances.elevenlabs_tier", lambda *a, **k: "starter")
+    monkeypatch.setattr(
+        "video_pipeline.engines.sound.music_generator.balances.elevenlabs_tier", lambda *a, **k: "starter"
+    )
     settings = Settings()
     settings.elevenlabs_api_key = "sk_test"
     settings.output_dir = tmp_path / "output"
@@ -117,7 +119,7 @@ def test_a_refusal_is_explained_and_never_sent_again(eleven: Settings, status: i
 
 
 def test_a_free_account_is_told_before_any_call(eleven: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("video_pipeline.music_generator.balances.elevenlabs_tier", lambda *a, **k: "free")
+    monkeypatch.setattr("video_pipeline.engines.sound.music_generator.balances.elevenlabs_tier", lambda *a, **k: "free")
     with pytest.raises(RuntimeError, match="offres payantes"):
         music_generator.generate_music(eleven, "x", 60)
     assert FakeEleven.calls == []
@@ -155,7 +157,7 @@ def test_bad_requests_and_a_missing_key_are_refused_before_any_call(eleven: Sett
 
 def test_the_estimate_is_the_seconds_asked_at_the_posted_price() -> None:
     settings = Settings()
-    assert costs.estimate_music(settings, 60).usd_high == pytest.approx(0.15)
+    assert estimates.estimate_music(settings, 60).usd_high == pytest.approx(0.15)
     assert settings.pricing.elevenlabs_music_price_date == "2026-12-11"
     assert settings.pricing.elevenlabs_music_price_source.startswith("https://elevenlabs.io/pricing")
     assert settings.music.model == "music_v2_5" and settings.music.default_seconds == 60
@@ -342,7 +344,7 @@ def test_the_library_without_a_key_has_no_error(app: App) -> None:  # noqa: F811
 
 
 def test_the_cli_asks_for_confirmation(eleven: Settings, capsys: pytest.CaptureFixture[str]) -> None:
-    from video_pipeline.main import build_parser, run_command
+    from video_pipeline.app.cli import build_parser, run_command
 
     args = build_parser().parse_args(["music", "--generate", "soft strings"])
     with pytest.raises(ValueError, match="--yes"):

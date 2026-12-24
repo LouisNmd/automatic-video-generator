@@ -21,36 +21,29 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import (
-    ambience,
-    effects,
-    fact_checker,
-    hook_engine,
-    image_texts,
-    planning,
-    preview_state,
-    proofreader,
-    scene2d_effects,
-    scene_render,
-    scene_validation,
-    script_review,
-    shot_review,
-    theme_suggester,
-    title_engine,
-    validation,
-)
 from video_pipeline.app import run_detail, store
-from video_pipeline.clips import ClipGenerator
+from video_pipeline.core import ambience_index, beam_place, scene2d_choices, segments, task_log, timeline
 from video_pipeline.core import run_state as rs
-from video_pipeline.core import scene2d_choices, task_log, timeline
 from video_pipeline.core.config import Settings
 from video_pipeline.core.files import write_json_atomic
-from video_pipeline.layers import beam_place
-from video_pipeline.layers.generator import LayerGenerator
-from video_pipeline.motion2d import render as render2d
-from video_pipeline.publishing import cover
-from video_pipeline.visuals import KeyframeGenerator, history, load_script
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.core.run_files import load_script
+from video_pipeline.engines.clips.generator import ClipGenerator
+from video_pipeline.engines.factcheck import fact_checker
+from video_pipeline.engines.hook import filters, models
+from video_pipeline.engines.images import image_texts, shot_review
+from video_pipeline.engines.images.layers.generator import LayerGenerator
+from video_pipeline.engines.images.visuals import KeyframeGenerator, history
+from video_pipeline.engines.montage import effects, preview_state, scene_render
+from video_pipeline.engines.montage import inputs as montage_inputs
+from video_pipeline.engines.motion2d import render as render2d
+from video_pipeline.engines.motion2d import scene2d_effects
+from video_pipeline.engines.publishing import cover
+from video_pipeline.engines.script import proofreader, script_review
+from video_pipeline.engines.sound import ambience
+from video_pipeline.engines.themes import theme_suggester
+from video_pipeline.engines.titles import title_engine
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
+from video_pipeline.workflow import fingerprints, planning, scene_validation, validation
 
 from .conftest import requires_ffmpeg
 
@@ -111,8 +104,8 @@ def _plain(value: Any) -> Any:
 
 def _stages(settings: Settings, run_dir: Path) -> dict[str, Any]:
     return {
-        "fingerprints": {stage: validation.fingerprint(run_dir, settings, stage) for stage in rs.STAGES},
-        "edit_fingerprint": validation.edit_fingerprint(run_dir, settings),
+        "fingerprints": {stage: fingerprints.fingerprint(run_dir, settings, stage) for stage in rs.STAGES},
+        "edit_fingerprint": fingerprints.edit_fingerprint(run_dir, settings),
         "stage_states": _plain(validation.stage_states(run_dir, settings)),
         "scene_states": _plain(scene_validation.scene_states(run_dir, settings)),
         "plan_resume": _plain(planning.plan_run(run_dir, settings, "resume")),
@@ -129,7 +122,7 @@ def _keys(settings: Settings, run_dir: Path) -> dict[str, Any]:
     clips = ClipGenerator(settings)
     model = clips.model_for(ClipGenerator.load_index(run_dir / rs.CLIPS_DIR), 6, _default_model(settings))
     frame = visuals / "scene_06.png"
-    inputs = scene_render.load_inputs(settings, run_dir)
+    inputs = montage_inputs.load_inputs(settings, run_dir)
     previews = preview_state.PreviewState(settings, run_dir)
     choices = cover.read_choices(run_dir)
     layers = LayerGenerator(settings)
@@ -169,7 +162,7 @@ def _hashes(run_dir: Path) -> dict[str, Any]:
     return {
         "script_review": script_review.texts_hash(raw),
         "proofreader": proofreader.texts_hash(raw),
-        "hook_engine": hook_engine._digest({"é": raw["title"], "a": [1, 2]}),
+        "hook_engine": filters.text_digest({"é": raw["title"], "a": [1, 2]}),
         "title_engine": title_engine.text_hash(script),
         "shot_review": [shot_review.plan_fingerprint(script, i) for i in range(len(script.scenes))],
         "image_texts": image_texts.text_hash("Un été à l'hôtel"),
@@ -205,7 +198,7 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     rs.RunState.load(folder).save(folder)
     timeline.Timeline.load(folder / rs.TIMELINE).save(folder / rs.TIMELINE)
     fact_checker.FactCheckReport.load(folder / rs.FACTCHECK).save(folder / rs.FACTCHECK)
-    ambience.Index.load(folder).save(folder)
+    ambience_index.Index.load(folder).save(folder)
     effects.AssemblyOptions.load(folder).save(folder)
     scene2d_choices.save_choices(visuals, scene2d_choices.load_choices(visuals))
     ClipGenerator.save_index(folder / rs.CLIPS_DIR, ClipGenerator.load_index(folder / rs.CLIPS_DIR))
@@ -228,11 +221,11 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     task_log.append(folder, {"kind": "tâche", "n": 1})
     write_json_atomic(folder / "writer.json", {"é": [1, {"b": None}]})
     write_json_atomic(folder / "store.json", {"é": [1]}, newline=True, make_parents=True)
-    hook = hook_engine.HookResult.model_validate_json((folder / rs.HOOK).read_text(encoding="utf-8"))
+    hook = models.HookResult.model_validate_json((folder / rs.HOOK).read_text(encoding="utf-8"))
     hook.save(folder)
-    segment = scene_render.SegmentEntry(key="k", frames=16, fps=10, file="scene_00.mp4", sha256="s", notes=["été"])
+    segment = segments.SegmentEntry(key="k", frames=16, fps=10, file="scene_00.mp4", sha256="s", notes=["été"])
     (folder / "segments").mkdir()
-    scene_render.SegmentsIndex(scenes={"0": segment}).save(folder / "segments")
+    segments.SegmentsIndex(scenes={"0": segment}).save(folder / "segments")
     preview_state.PreviewState(temoin_settings(folder.parent), folder).record(0)
     record = proofreader.ProofreadingRecord(texts_hash="h")
     write_json_atomic(folder / proofreader.PROOFREADING, record.model_dump())

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from video_pipeline.captions import build_ass, format_time, group_lines, group_words
 from video_pipeline.core.config import CaptionsConfig
 from video_pipeline.core.timeline import WordTiming, estimate_words, words_from_characters
+from video_pipeline.engines.montage.captions import build_ass, format_time, group_lines, group_words
 
 
 def _words(*texts: str) -> list[WordTiming]:
@@ -51,9 +51,9 @@ def test_estimate_words_covers_the_scene() -> None:
 import subprocess  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from video_pipeline.captions import CaptionsGenerator, _check_event, _word  # noqa: E402
 from video_pipeline.core.config import Settings  # noqa: E402
 from video_pipeline.core.timeline import SceneTiming, Timeline  # noqa: E402
+from video_pipeline.engines.montage.captions import CaptionsGenerator, _check_event, _word  # noqa: E402
 
 from .conftest import make_color_image, requires_ffmpeg  # noqa: E402
 
@@ -101,7 +101,7 @@ def test_a_control_character_in_the_spoken_text_is_dropped_not_fatal() -> None:
 def test_assembling_rebuilds_captions_from_the_script_and_the_timeline(tmp_path: Path) -> None:
     """A run made with the bug is corrected by the next assembly: captions.ass is never reused as it is."""
     from video_pipeline.core import run_state as rs
-    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.workflow.pipeline import Pipeline
 
     run = tmp_path / "run"
     run.mkdir()
@@ -205,7 +205,7 @@ def _timeline(words: list[WordTiming], split: int | None = None):  # type: ignor
 
 
 def test_reading_speed_flags_a_fast_group_with_its_scene() -> None:
-    from video_pipeline.captions import reading_speed
+    from video_pipeline.engines.montage.captions import reading_speed
 
     slow = [WordTiming(text="Le", start=0.0, end=0.5), WordTiming(text="roi", start=0.5, end=1.0)]
     # 17 characters shown in 0.4 s: far above 20 characters per second.
@@ -221,7 +221,7 @@ def test_reading_speed_flags_a_fast_group_with_its_scene() -> None:
 
 
 def test_reading_speed_accepts_a_slow_group_and_respects_the_limit() -> None:
-    from video_pipeline.captions import reading_speed
+    from video_pipeline.engines.montage.captions import reading_speed
 
     words = [WordTiming(text="Le", start=0.0, end=0.4), WordTiming(text="roi", start=0.4, end=1.0)]
     assert reading_speed(_timeline(words), CaptionsConfig()) == []
@@ -230,7 +230,7 @@ def test_reading_speed_accepts_a_slow_group_and_respects_the_limit() -> None:
 
 
 def test_reading_speed_gives_one_warning_per_scene_with_the_worst_group() -> None:
-    from video_pipeline.captions import reading_speed
+    from video_pipeline.engines.montage.captions import reading_speed
 
     words = [
         WordTiming(text="Le", start=0.0, end=2.0),
@@ -248,7 +248,7 @@ def test_reading_speed_gives_one_warning_per_scene_with_the_worst_group() -> Non
 
 
 def test_reading_speed_ignores_audio_tags() -> None:
-    from video_pipeline.captions import reading_speed
+    from video_pipeline.engines.montage.captions import reading_speed
 
     words = [
         WordTiming(text="[whispering]", start=0.0, end=0.05),

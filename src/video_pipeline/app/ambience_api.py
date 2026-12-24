@@ -10,13 +10,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import ambience
-from ..core import costs
+from ..core import ambience_index, costs
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, is_locked
-from ..planning import Plan, plan_ambience
-from ..sfx_generator import FREE_WARNING
+from ..engines.sound import ambience
+from ..engines.sound.sfx_generator import FREE_WARNING
+from ..workflow.estimates import estimate_sfx
+from ..workflow.planning import Plan, plan_ambience
 from .jobs import JobView
 from .run_detail import Media, media
 
@@ -72,7 +73,7 @@ def register(
         durations = ambience.scene_durations(run_dir)
         if not durations:
             return AmbienceView(available=False, reason=ambience.NO_VOICE)
-        index = ambience.Index.load(run_dir)
+        index = ambience_index.Index.load(run_dir)
         short = dict(ambience.short_sounds(run_dir))
         spent: dict[Any, float] = {}
         for cost in costs.load_entries(run_dir / "costs.jsonl"):
@@ -80,7 +81,7 @@ def register(
                 spent[str(cost.scene)] = spent.get(str(cost.scene), 0.0) + cost.usd
         scenes = []
         for i, duration in enumerate(durations):
-            entry = index.scenes.get(str(i)) or ambience.Entry()
+            entry = index.scenes.get(str(i)) or ambience_index.Entry()
             path = ambience.scene_file(run_dir, entry)
             seconds = ambience.sound_seconds(duration)
             warnings = [short[i]] if i in short else []
@@ -101,7 +102,7 @@ def register(
                     state=state,
                     enabled=entry.actif,
                     audio=media(run_dir, path) if path is not None else None,
-                    estimate_usd=costs.estimate_sfx(settings, seconds).usd_high,
+                    estimate_usd=estimate_sfx(settings, seconds).usd_high,
                     spent_usd=round(spent.get(str(i), 0.0), 4),
                     warnings=warnings,
                 )

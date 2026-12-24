@@ -9,14 +9,15 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ..core import costs
+from ..core import run_files
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.script_models import Script
-from ..planning import Plan
-from ..title_engine import AIMED_CHARS, Chosen, Pair, Refused, read_titles, text_hash
-from . import editing
+from ..engines.titles.title_engine import AIMED_CHARS, Chosen, Pair, Refused, read_titles, text_hash
+from ..workflow import editing
+from ..workflow.estimates import estimate_titles
+from ..workflow.planning import Plan
 from .jobs import JobView
 
 
@@ -57,11 +58,11 @@ def register(
 ) -> None:
     def view(run_dir: Path) -> TitlesView:
         cfg = rs.settings_of_run(run_dir, settings())
-        estimate = costs.estimate_titles(cfg)
+        estimate = estimate_titles(cfg)
         data = read_titles(run_dir)
         found = TitlesView(usd_low=estimate.usd_low, usd_high=estimate.usd_high, chosen=data.chosen)
         try:
-            raw = editing.read_script(run_dir)
+            raw = run_files.read_script(run_dir)
         except ValueError:
             return found
         found.title = str(raw.get("title", ""))
@@ -83,11 +84,11 @@ def register(
         run_dir = editable(run)
         cfg = rs.settings_of_run(run_dir, settings())
         try:
-            editing.read_script(run_dir)
+            run_files.read_script(run_dir)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         plan = Plan(action="titles")
-        plan.add("titles", "Proposer des titres (Claude)", costs.estimate_titles(cfg), count=1)
+        plan.add("titles", "Proposer des titres (Claude)", estimate_titles(cfg), count=1)
         if not body.confirmed:
             return needs_confirmation(plan)
         return start(["titles", str(run_dir)], "Proposer des titres", run, run_dir)
@@ -104,7 +105,7 @@ def register(
             with run_lock(run_dir, "titles"):
                 if title is not None:
                     try:
-                        before = editing.read_script(run_dir)
+                        before = run_files.read_script(run_dir)
                         raw = editing.apply_patch(before, editing.ScriptPatch(title=title))
                     except ValueError as e:
                         raise HTTPException(422, str(e)) from e

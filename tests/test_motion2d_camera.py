@@ -9,15 +9,15 @@ import pytest
 
 from tests.conftest import requires_ffmpeg
 from tests.test_motion2d_render import _decode, _frame_count, drawn, run  # noqa: F401
-from video_pipeline.camera import framing, plan_camera_2d, scene_move
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.camera import framing, plan_camera_2d, scene_move
 from video_pipeline.core.config import Settings
-from video_pipeline.motion2d.camera import reframe
-from video_pipeline.motion2d.render import scene_setup, segment_key_2d
-from video_pipeline.preview_state import PreviewState
-from video_pipeline.scene_render import load_inputs
-from video_pipeline.validation import edit_fingerprint
+from video_pipeline.engines.montage.inputs import load_inputs
+from video_pipeline.engines.montage.preview_state import PreviewState
+from video_pipeline.engines.motion2d.camera import reframe
+from video_pipeline.engines.motion2d.render import scene_setup, segment_key_2d
+from video_pipeline.workflow.fingerprints import edit_fingerprint
 
 pytestmark = requires_ffmpeg
 
@@ -88,7 +88,7 @@ def test_without_a_2d_scene_the_edit_does_not_see_the_setting(drawn: tuple[Setti
 
 
 def test_a_moving_scene_renders_its_exact_frames_twice_the_same(drawn: tuple[Settings, Path], tmp_path: Path) -> None:  # noqa: F811
-    from video_pipeline.motion2d.render import render_2d
+    from video_pipeline.engines.motion2d.render import render_2d
 
     settings, run_dir = drawn
     inputs = load_inputs(settings, run_dir)

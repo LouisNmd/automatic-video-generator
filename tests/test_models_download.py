@@ -11,8 +11,8 @@ import pytest
 import requests
 
 from tests.test_app_actions import keychain  # noqa: F401
-from video_pipeline import models_download
-from video_pipeline.motion2d import model
+from video_pipeline.app import models_download
+from video_pipeline.core import local_models as model
 
 DATA = bytes(range(256)) * 20
 URL = "https://github.com/owner/repo/releases/download/v1/m.onnx"

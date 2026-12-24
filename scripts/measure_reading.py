@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 from statistics import median, quantiles
 
-from video_pipeline.captions import group_speeds
 from video_pipeline.core.config import load_settings
 from video_pipeline.core.timeline import Timeline
+from video_pipeline.engines.montage.captions import group_speeds
 
 
 def summary(speeds: list[float]) -> str:

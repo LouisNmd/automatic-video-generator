@@ -8,10 +8,12 @@ import cv2
 import numpy as np
 import pytest
 
-from video_pipeline.motion2d import thumbnail as th
-from video_pipeline.motion2d.parallax import Measured
-from video_pipeline.publishing import cover
-from video_pipeline.title_engine import Chosen, TitlesFile
+from video_pipeline.core import cover_data
+from video_pipeline.engines.motion2d import thumbnail as th
+from video_pipeline.engines.motion2d.parallax import Measured
+from video_pipeline.engines.publishing import cover
+from video_pipeline.engines.titles.title_engine import Chosen, TitlesFile
+from video_pipeline.workflow import thumbnail
 
 from .conftest import requires_ffmpeg
 
@@ -64,17 +66,17 @@ def test_no_outline_without_a_character_to_trust(
     monkeypatch.setattr(th, "models_available", lambda: ready)
     monkeypatch.setattr(th, "measure", lambda picture, cache: Measured(mask, np.zeros((480, 270)), picture))
     picture = _blank()
-    image, info = th.make_background(picture, characters, cover.Choices(), tmp_path)
+    image, info = th.make_background(picture, characters, cover_data.Choices(), tmp_path)
     assert not info.figure and info.style == "A" and info.note and np.array_equal(image, picture)
 
 
 def _made(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mask: np.ndarray, characters: int = 1, **choices: Any
-) -> tuple[np.ndarray, cover.Background]:
+) -> tuple[np.ndarray, cover_data.Background]:
     picture = _blank(100)
     monkeypatch.setattr(th, "models_available", lambda: True)
     monkeypatch.setattr(th, "measure", lambda picture, cache: Measured(mask, np.zeros((480, 270)), _blank(0)))
-    return th.make_background(picture, characters, cover.Choices(**choices), tmp_path)
+    return th.make_background(picture, characters, cover_data.Choices(**choices), tmp_path)
 
 
 def test_a_bust_in_close_up_is_cut_out_and_its_face_stays_under_the_title(
@@ -84,7 +86,7 @@ def test_a_bust_in_close_up_is_cut_out_and_its_face_stays_under_the_title(
     image, info = _made(monkeypatch, tmp_path, mask)
     assert (info.figure, info.style, info.zone, info.note) == (True, "B", "top", "")
     head = int(np.argmax(image[:, 540, 0] > 240))  # the white outline, above the head
-    assert cover.TOP_Y + cover.BLOCK <= head <= th.HEAD_Y["B"]
+    assert cover_data.TOP_Y + cover_data.BLOCK <= head <= th.HEAD_Y["B"]
     assert _made(monkeypatch, tmp_path, mask, characters=2)[1].style == "A"
 
 
@@ -120,14 +122,14 @@ def test_a_background_of_the_previous_version_is_made_again(tmp_path: Path, monk
     (tmp_path / "visuals").mkdir()
     cv2.imwrite(str(tmp_path / "visuals/scene_00.png"), _blank())
     monkeypatch.setattr(cover, "VERSION", "1")
-    th.create(tmp_path, SCRIPT, cover.Choices(text="Titre"))
+    thumbnail.create(tmp_path, SCRIPT, cover_data.Choices(text="Titre"))
     old = cover.read_choices(tmp_path)
-    before = list((tmp_path / cover.BASE_DIR).glob("*.png"))
+    before = list((tmp_path / cover_data.BASE_DIR).glob("*.png"))
     monkeypatch.undo()
     monkeypatch.setattr(th, "models_available", lambda: False)
     assert not cover.up_to_date(tmp_path, SCRIPT, old) and (tmp_path / cover.COVER).is_file()
-    th.create(tmp_path, SCRIPT, old)
-    assert list((tmp_path / cover.BASE_DIR).glob("*.png")) != before
+    thumbnail.create(tmp_path, SCRIPT, old)
+    assert list((tmp_path / cover_data.BASE_DIR).glob("*.png")) != before
 
 
 def test_title_lines() -> None:
@@ -141,10 +143,10 @@ def test_title_lines() -> None:
 
 
 def test_typed_text_wins_over_the_titles(tmp_path: Path) -> None:
-    assert cover.text_of(tmp_path, cover.Choices()) == ""
+    assert cover.text_of(tmp_path, cover_data.Choices()) == ""
     TitlesFile(chosen=Chosen(thumbnail="Des titres")).save(tmp_path)
-    assert cover.text_of(tmp_path, cover.Choices()) == "Des titres"
-    assert cover.text_of(tmp_path, cover.Choices(text="Tapé")) == "Tapé"
+    assert cover.text_of(tmp_path, cover_data.Choices()) == "Des titres"
+    assert cover.text_of(tmp_path, cover_data.Choices(text="Tapé")) == "Tapé"
     (tmp_path / cover.COVER_CHOICE).write_text('{"scene": 3}', encoding="utf-8")
     assert cover.read_choices(tmp_path).scene == 3 and cover.read_choices(tmp_path).outline
 
@@ -156,10 +158,10 @@ def test_a_new_title_keeps_the_background_and_a_new_drawing_does_not(
     monkeypatch.setattr(th, "models_available", lambda: False)
     (tmp_path / "visuals").mkdir()
     cv2.imwrite(str(tmp_path / "visuals/scene_00.png"), _blank())
-    th.create(tmp_path, SCRIPT, cover.Choices(text="Premier titre"))
-    first = list((tmp_path / cover.BASE_DIR).glob("*.png"))
-    th.create(tmp_path, SCRIPT, cover.Choices(text="Autre titre"))
-    assert list((tmp_path / cover.BASE_DIR).glob("*.png")) == first
+    thumbnail.create(tmp_path, SCRIPT, cover_data.Choices(text="Premier titre"))
+    first = list((tmp_path / cover_data.BASE_DIR).glob("*.png"))
+    thumbnail.create(tmp_path, SCRIPT, cover_data.Choices(text="Autre titre"))
+    assert list((tmp_path / cover_data.BASE_DIR).glob("*.png")) == first
     choices = cover.read_choices(tmp_path)
     assert cover.up_to_date(tmp_path, SCRIPT, choices)
     cv2.imwrite(str(tmp_path / "visuals/scene_00.png"), _blank(90))
@@ -167,6 +169,6 @@ def test_a_new_title_keeps_the_background_and_a_new_drawing_does_not(
 
 
 def test_the_title_stage_does_not_load_opencv() -> None:
-    code = "import sys, video_pipeline.publishing.cover; print('cv2' in sys.modules)"
+    code = "import sys, video_pipeline.engines.publishing.cover; print('cv2' in sys.modules)"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "False", json.dumps(done.stderr[-500:])

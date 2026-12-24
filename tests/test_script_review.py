@@ -22,10 +22,8 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
 from video_pipeline.core.script_rules import ESSENTIALS_COUNT, validate_script
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.planning import plan_new_video
-from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_review import (
+from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_review import (
     KIND_LABELS,
     Review,
     ReviewIssue,
@@ -34,7 +32,15 @@ from video_pipeline.script_review import (
     spoken_texts,
     texts_hash,
 )
-from video_pipeline.script_rewrite import ProposedScene, Rewrite, RewriteAnswer, apply_rewrite, build_proposal
+from video_pipeline.engines.script.script_rewrite import (
+    ProposedScene,
+    Rewrite,
+    RewriteAnswer,
+    apply_rewrite,
+    build_proposal,
+)
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.planning import plan_new_video
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -495,7 +501,7 @@ def test_the_settings_form_knows_the_new_section() -> None:
 
 
 def _hook(**problems: str) -> Any:
-    from video_pipeline.script_review import HookCheck, HookReading
+    from video_pipeline.engines.script.script_review import HookCheck, HookReading
 
     def check(name: str) -> HookCheck:
         if name in problems:
@@ -542,7 +548,7 @@ def test_an_issue_the_reader_already_listed_is_not_repeated() -> None:
 
 
 def test_the_hook_test_is_in_the_same_call_and_in_the_schema() -> None:
-    from video_pipeline.script_review import SYSTEM
+    from video_pipeline.engines.script.script_review import SYSTEM
 
     llm = SpyLLM()
     ScriptReviewer(Settings(), llm).review(_generated())  # type: ignore[arg-type]

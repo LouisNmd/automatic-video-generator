@@ -8,16 +8,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings, resource_path
 from video_pipeline.core.hashing import sha256_file
 from video_pipeline.core.prompt_files import load_system_prompt
 from video_pipeline.core.script_models import Script
-from video_pipeline.layers import prompts
-from video_pipeline.layers.generator import LayerEntry, LayerGenerator, LayersIndex
-from video_pipeline.shot_review import ShotReview, ShotReviewer, exclusions
-from video_pipeline.validation import stage_states, validate_stage
+from video_pipeline.engines.images.layers import prompts
+from video_pipeline.engines.images.layers.generator import LayerEntry, LayerGenerator, LayersIndex
+from video_pipeline.engines.images.shot_review import ShotReview, ShotReviewer, exclusions
+from video_pipeline.workflow import estimates
+from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -203,7 +203,7 @@ def test_accept_keep_go_back_and_outdated(
 
 
 def test_the_cost_is_estimated() -> None:
-    estimate = costs.estimate_shot_review(Settings(), 18)
+    estimate = estimates.estimate_shot_review(Settings(), 18)
     assert 0.03 < estimate.usd_low < estimate.usd_high < 0.4
     print(estimate.usd_low, estimate.usd_high)
 

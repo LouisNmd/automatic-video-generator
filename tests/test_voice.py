@@ -7,7 +7,7 @@ import pytest
 from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import WordTiming
-from video_pipeline.voice_generator import Alignment, VoiceGenerator, compose_take, split_take
+from video_pipeline.engines.voice.voice_generator import Alignment, VoiceGenerator, compose_take, split_take
 
 from .conftest import make_tone, requires_ffmpeg
 
@@ -193,7 +193,7 @@ def test_speed_is_sent_to_edge_tts_as_a_rate(tmp_path: Path, monkeypatch: pytest
 
 
 def test_voice_listing_shows_how_to_listen_and_add() -> None:
-    from video_pipeline.voices import format_voice
+    from video_pipeline.engines.voice.voices import format_voice
 
     text = format_voice(
         1,

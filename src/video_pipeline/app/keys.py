@@ -113,6 +113,7 @@ def _backend() -> KeyringBackend:
     if getattr(sys, "frozen", False) and sys.platform == "darwin":
         current = keyring.get_keyring()
         if type(current).__module__ != "keyring.backends.macOS":
+            # Late: macOS only: the backend does not import elsewhere.
             from keyring.backends import macOS
 
             keyring.set_keyring(macOS.Keyring())
@@ -178,6 +179,7 @@ def _exists(backend: KeyringBackend, name: str) -> bool:
     if contains is not None:
         return bool(contains(SERVICE, name))
     if type(backend).__module__ == "keyring.backends.macOS":
+        # Late: macOS only: the backend does not import elsewhere.
         from keyring.backends.macOS import api
 
         query = api.create_query(  # type: ignore[no-untyped-call]

@@ -9,20 +9,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.clips import ClipEntry, ClipGenerator
 from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.clip_index import ClipEntry
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_state import RunState, Validation
-from video_pipeline.scene_validation import (
-    costs_by_scene,
-    next_scene_to_validate,
-    reopen_part,
-    scene_states,
-    validate_part,
-    validate_scene,
-)
-from video_pipeline.validation import stage_states, validate_stage
+from video_pipeline.engines.clips.generator import ClipGenerator
+from video_pipeline.workflow.scene_actions import next_scene_to_validate, reopen_part, validate_part, validate_scene
+from video_pipeline.workflow.scene_validation import costs_by_scene, scene_states
+from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -32,8 +27,8 @@ from .test_run_page import full_run
 @pytest.fixture(autouse=True)
 def _no_redo(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hand-made images: ignore the engine's cache rules (tested in test_validation)."""
-    monkeypatch.setattr("video_pipeline.validation._redo_reasons", lambda *a, **k: {})
-    monkeypatch.setattr("video_pipeline.scene_validation._cache_redo", lambda *a, **k: (set(), set()))
+    monkeypatch.setattr("video_pipeline.workflow.validation._redo_reasons", lambda *a, **k: {})
+    monkeypatch.setattr("video_pipeline.workflow.scene_validation._cache_redo", lambda *a, **k: (set(), set()))
 
 
 def _run(tmp_path: Path) -> Path:

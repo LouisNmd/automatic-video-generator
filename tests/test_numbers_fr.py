@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.captions import displayed
 from video_pipeline.core.config import CaptionsConfig
 from video_pipeline.core.numbers_fr import merge_numbers
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
+from video_pipeline.engines.montage.captions import displayed
 
 EXAMPLES = [
     ("en mille neuf cent quarante-cinq", "en 1945"),

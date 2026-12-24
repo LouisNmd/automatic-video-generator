@@ -9,14 +9,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline.app import hook_choice
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Shot, Staging
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, scene_hashes, script_hash
-from video_pipeline.hook_engine import Edit, HookEntry, HookResult
-from video_pipeline.validation import stage_states, validate_stage
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, scene_hashes, script_hash
+from video_pipeline.engines.hook import choice as hook_store
+from video_pipeline.engines.hook.models import Edit, HookEntry, HookResult
+from video_pipeline.workflow import hook_choice
+from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -94,7 +95,7 @@ def test_keeping_the_current_hook_changes_nothing_and_costs_nothing(run: Path) -
     choice, _ = hook_choice.choose(run, Settings(), "current")
     assert (run / rs.SCRIPT).read_bytes() == before and choice.kept_current
     assert states(run)["hook"] == "to_validate" and states(run)["factcheck"] == "validated"
-    assert hook_choice.reverification(run, choice).status == "none"
+    assert hook_store.reverification(run, choice).status == "none"
     validate_stage(run, Settings(), "hook")
     assert states(run)["hook"] == "validated"
     assert not (run / "costs.jsonl").exists()
@@ -125,7 +126,7 @@ def test_an_essential_edit_that_is_refused_blocks_the_finalist_and_writes_nothin
     before = (run / rs.SCRIPT).read_bytes()
     with pytest.raises(ValueError, match="indispensable"):
         hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[1])
-    assert (run / rs.SCRIPT).read_bytes() == before and not (run / hook_choice.HOOK_CHOICE).exists()
+    assert (run / rs.SCRIPT).read_bytes() == before and not (run / hook_store.HOOK_CHOICE).exists()
 
 
 def test_an_edit_whose_passage_is_gone_cannot_be_accepted(run: Path) -> None:
@@ -146,7 +147,7 @@ def test_only_a_finalist_can_be_chosen_and_no_scene_is_added_or_moved(run: Path)
 
 def test_changed_scenes_make_the_factcheck_stale_and_only_those_are_checked_again(run: Path) -> None:
     hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
-    from video_pipeline.fact_checker import changed_scenes
+    from video_pipeline.engines.factcheck.fact_checker import changed_scenes
 
     raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
     assert changed_scenes(raw, FactCheckReport.load(run / rs.FACTCHECK)) == [0, 2]
@@ -163,7 +164,7 @@ def _recheck(run: Path, verdicts: dict[int, str]) -> None:
 def test_confirmed_recheck_revalidates_the_factcheck_by_itself_and_the_hook_validates(run: Path) -> None:
     choice, _ = hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
     _recheck(run, {})
-    assert hook_choice.reverification(run, choice).status == "ok"
+    assert hook_store.reverification(run, choice).status == "ok"
     validate_stage(run, Settings(), "hook")
     assert states(run)["factcheck"] == "validated" and states(run)["hook"] == "validated"
 
@@ -171,7 +172,7 @@ def test_confirmed_recheck_revalidates_the_factcheck_by_itself_and_the_hook_vali
 def test_contested_recheck_keeps_the_stage_to_validate_with_the_scene_and_the_cause(run: Path) -> None:
     choice, _ = hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
     _recheck(run, {0: "false"})
-    found = hook_choice.reverification(run, choice)
+    found = hook_store.reverification(run, choice)
     assert found.status == "contested" and "Scène 1" in found.problems[0] and "fausse" in found.problems[0]
     with pytest.raises(ValueError, match="n'est pas confirmée"):
         validate_stage(run, Settings(), "hook")
@@ -186,18 +187,18 @@ def test_a_doubtful_claim_passes_only_with_the_legend_in_the_sentence(run: Path)
         run, Settings(), "edited", 1, text="Selon la légende, il garde la clé.", accepted_edits=[0]
     )
     _recheck(run, {0: "doubtful"})
-    assert hook_choice.reverification(run, choice).status == "ok"
+    assert hook_store.reverification(run, choice).status == "ok"
     hook_choice.revert(run, Settings())
     choice, _ = hook_choice.choose(run, Settings(), "edited", 1, text="Il garde la clé.", accepted_edits=[0])
     _recheck(run, {0: "doubtful"})
-    assert hook_choice.reverification(run, choice).status == "contested"
+    assert hook_store.reverification(run, choice).status == "contested"
 
 
 def test_going_back_restores_the_previous_text(run: Path) -> None:
     before = (run / rs.SCRIPT).read_bytes()
     hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
     hook_choice.revert(run, Settings())
-    assert json.loads((run / rs.SCRIPT).read_bytes()) == json.loads(before) and hook_choice.read_choice(run) is None
+    assert json.loads((run / rs.SCRIPT).read_bytes()) == json.loads(before) and hook_store.read_choice(run) is None
     with pytest.raises(ValueError, match="texte d'avant"):
         hook_choice.revert(run, Settings())
 
@@ -280,7 +281,7 @@ def test_api_reads_the_finalists_chooses_and_asks_for_a_confirmation_to_recheck(
     )
     assert ok.status_code == 200, ok.text
     assert ok.json()["reverification"]["status"] == "pending"
-    from video_pipeline.planning import Plan, PlanItem
+    from video_pipeline.workflow.planning import Plan, PlanItem
 
     def paid(*_a: Any, **_k: Any) -> Plan:
         plan = Plan(action="stage factcheck", usd_low=0.05, usd_high=0.05)
@@ -302,13 +303,13 @@ def test_preview_counts_words_and_checks_without_writing(run: Path) -> None:
     found = hook_choice.preview(run, Settings(), "edited", 1, text="Il garde la clé de fer.", accepted_edits=[0])
     assert found.words == 6 and found.max_words == 12 and found.check.valid and found.check.duration
     assert found.changed_scenes == [0, 2]
-    assert (run / rs.SCRIPT).read_bytes() == before and not (run / hook_choice.HOOK_CHOICE).exists()
+    assert (run / rs.SCRIPT).read_bytes() == before and not (run / hook_store.HOOK_CHOICE).exists()
     with pytest.raises(ValueError, match="indispensable"):
         hook_choice.preview(run, Settings(), "finalist", 1, accepted_edits=[])
 
 
 def test_a_new_search_keeps_the_previous_finalists_to_look_at(run: Path) -> None:
-    from video_pipeline.hook_engine import keep_previous, read_history
+    from video_pipeline.engines.hook.hook_engine import keep_previous, read_history
 
     assert read_history(run) == []
     keep_previous(run)

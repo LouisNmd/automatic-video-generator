@@ -18,7 +18,7 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.connectors import balances as bal
 from video_pipeline.core.config import Settings
 from video_pipeline.core.costs import CostEntry
-from video_pipeline.planning import Plan
+from video_pipeline.workflow.planning import Plan
 
 from .test_app_api import client, keychain, make_run, support  # noqa: F401
 
@@ -186,7 +186,7 @@ def test_elevenlabs_warning_compares_characters() -> None:
 
 
 def _estimate(usd: float) -> Any:
-    from video_pipeline.core.costs import Estimate
+    from video_pipeline.workflow.estimates import Estimate
 
     return Estimate(usd_low=usd, usd_high=usd, detail="")
 

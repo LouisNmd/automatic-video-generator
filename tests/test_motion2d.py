@@ -10,12 +10,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from video_pipeline import check, motion2d
 from video_pipeline.core.config import Settings
 from video_pipeline.core.tools import ffprobe
-from video_pipeline.motion2d import curves, diagnostic
-from video_pipeline.motion2d.layer import Canvas
-from video_pipeline.motion2d.writer import FrameWriter
+from video_pipeline.engines import motion2d
+from video_pipeline.engines.motion2d import curves, diagnostic
+from video_pipeline.engines.motion2d.layer import Canvas
+from video_pipeline.engines.motion2d.writer import FrameWriter
+from video_pipeline.workflow import check
 
 from .conftest import pixel_at, requires_ffmpeg
 
@@ -124,7 +125,7 @@ def test_missing_numpy_or_opencv_gives_a_clear_french_message(monkeypatch: pytes
 @pytest.mark.slow
 def test_the_rest_of_the_program_never_loads_numpy_or_opencv() -> None:
     code = (
-        "import sys, video_pipeline.main, video_pipeline.check, video_pipeline.motion2d; "
+        "import sys, video_pipeline.main, video_pipeline.workflow.check, video_pipeline.engines.motion2d; "
         "print('numpy' in sys.modules, 'cv2' in sys.modules)"
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)

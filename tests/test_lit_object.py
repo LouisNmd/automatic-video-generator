@@ -10,8 +10,8 @@ pytest.importorskip("cv2")
 
 import numpy as np
 
-from video_pipeline.layers.marks import light_marks
-from video_pipeline.motion2d.recipes import SceneInputs, renderer
+from video_pipeline.engines.images.layers.marks import light_marks
+from video_pipeline.engines.motion2d.recipes import SceneInputs, renderer
 
 
 def _picture() -> np.ndarray[Any, Any]:

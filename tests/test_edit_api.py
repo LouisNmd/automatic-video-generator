@@ -10,15 +10,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline import __version__
-from video_pipeline.app import editing
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Scene, Script
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.review import validation_checklist
-from video_pipeline.validation import stage_states, validate_stage
+from video_pipeline.workflow import editing
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.review import validation_checklist
+from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .conftest import requires_ffmpeg
 from .test_app_actions import app  # noqa: F401

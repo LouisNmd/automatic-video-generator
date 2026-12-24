@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from video_pipeline.main import build_parser
+from video_pipeline.app.cli import build_parser
 
 
 def test_animate_without_scenes_keeps_the_stored_selection() -> None:

@@ -11,11 +11,12 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline.clips import ClipGenerator, clip_length
 from video_pipeline.connectors.clip_providers import make_client
 from video_pipeline.core import costs
 from video_pipeline.core.clip_models import EXTRA_MODELS, catalog, get_model
 from video_pipeline.core.config import Settings
+from video_pipeline.engines.clips.generator import ClipGenerator, clip_length
+from video_pipeline.workflow import estimates
 
 
 class _Response:
@@ -128,7 +129,7 @@ def test_default_model_request_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_price_of_a_clip_follows_the_model() -> None:
     settings = _settings()
     kling = get_model(settings, "kling-v4.0")
-    estimate = costs.estimate_clips(settings, 10, kling.price_per_second)
+    estimate = estimates.estimate_clips(settings, 10, kling.price_per_second)
     assert estimate.usd_low == round(10 * 0.1413, 2)
     assert estimate.detail == "10 s × 0.141 $"
     assert costs.clip_usd(settings, 10) == pytest.approx(10 * settings.clips.price_per_second)

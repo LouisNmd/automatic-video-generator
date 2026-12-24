@@ -8,8 +8,9 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
+from ..core.run_files import scene_image
 from ..core.run_lock import is_locked
-from ..visuals import scene_image
+from .costs_report import run_total
 
 _RUN_NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
 
@@ -64,7 +65,6 @@ def run_folder(output_dir: Path, name: str) -> Path | None:
 
 
 def summarise(run_dir: Path) -> RunSummary:
-    from .costs_report import run_total
 
     summary = RunSummary(
         id=run_dir.name,

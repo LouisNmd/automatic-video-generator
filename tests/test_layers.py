@@ -14,16 +14,17 @@ pytest.importorskip("cv2")
 
 from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
+from video_pipeline.core.drawings import Mark, Marks, load_marks
 from video_pipeline.core.hashing import sha256_file
 from video_pipeline.core.script_models import Script
-from video_pipeline.layers import analysis, checks, marks
-from video_pipeline.layers import prompts as layer_prompts
-from video_pipeline.layers.compose import CANVAS, compose_still
-from video_pipeline.layers.generator import LAYERS_DIR, LayerGenerator, load_marks
-from video_pipeline.layers.models import Mark, Marks
-from video_pipeline.visuals import KeyframeGenerator
-from video_pipeline.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
-from video_pipeline.visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
+from video_pipeline.engines.images.layers import analysis, checks, marks
+from video_pipeline.engines.images.layers import prompts as layer_prompts
+from video_pipeline.engines.images.layers.compose import CANVAS, compose_still
+from video_pipeline.engines.images.layers.generator import LAYERS_DIR, LayerGenerator
+from video_pipeline.engines.images.visuals import KeyframeGenerator
+from video_pipeline.engines.images.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
+from video_pipeline.engines.images.visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
+from video_pipeline.engines.motion2d import layer
 
 from . import test_layers_drawings as d
 
@@ -233,7 +234,7 @@ def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Pat
     index = KeyframeGenerator.load_index(visuals)
     for i in range(7):
         path = visuals / f"scene_{i:02d}.png"
-        assert path.exists() and analysis.load_bgr(path).shape[:2] == (CANVAS.height, CANVAS.width)
+        assert path.exists() and layer.load_bgr(path).shape[:2] == (CANVAS.height, CANVAS.width)
         assert index.scenes[str(i)].kind == COMPOSED and index.scenes[str(i)].file == path.name
     # the key-frame step keeps a composed image: it does not draw it again
     entry = index.scenes["3"]
@@ -246,7 +247,7 @@ def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Pat
 
 
 def _playable(run_dir: Path) -> list[int]:
-    from video_pipeline.motion2d.render import two_d_scenes
+    from video_pipeline.engines.motion2d.render import two_d_scenes
 
     return two_d_scenes(run_dir, 7)
 
@@ -536,7 +537,7 @@ def _write_run(run_dir: Path) -> None:
 def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
     run: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from video_pipeline.main import build_parser, run_command
+    from video_pipeline.app.cli import build_parser, run_command
 
     run_dir, visuals = run
     _write_run(run_dir)
@@ -550,12 +551,12 @@ def test_the_plan_of_the_command_shows_the_cost_range_and_draws_nothing(
 def test_the_command_draws_through_the_pipeline_under_the_run_lock(
     run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from video_pipeline.main import build_parser, run_command
+    from video_pipeline.app.cli import build_parser, run_command
 
     run_dir, visuals = run
     _write_run(run_dir)
     ai = FakeGemini(Settings())
-    monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
+    monkeypatch.setattr("video_pipeline.engines.images.layers.generator.GeminiImageGenerator", lambda settings: ai)
     args = build_parser().parse_args(["layers", str(run_dir), "--scene", "3"])
     run_command(args, Settings())
     assert ai.kinds() == ["scene"]
@@ -566,28 +567,28 @@ def test_the_command_draws_through_the_pipeline_under_the_run_lock(
 def test_launching_draws_then_renders_the_preview_of_each_scene_in_the_same_task(
     run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.workflow.pipeline import Pipeline
 
     run_dir, _ = run
     _write_run(run_dir)
     ai = FakeGemini(Settings())
-    monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
+    monkeypatch.setattr("video_pipeline.engines.images.layers.generator.GeminiImageGenerator", lambda settings: ai)
     previews: list[int] = []
-    monkeypatch.setattr("video_pipeline.scene_render.render_preview", lambda s, r, n: previews.append(n) or r)
+    monkeypatch.setattr("video_pipeline.workflow.pipeline.render_preview", lambda s, r, n: previews.append(n) or r)
     Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
     assert ai.kinds() == ["scene"] and previews == [3]
 
 
 def test_a_failed_drawing_does_not_launch_the_preview(run: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.workflow.pipeline import Pipeline
 
     run_dir, _ = run
     _write_run(run_dir)
     ai = FakeGemini(Settings())
     ai.failing = set(EVERYTHING_FAILS)
-    monkeypatch.setattr("video_pipeline.layers.generator.GeminiImageGenerator", lambda settings: ai)
+    monkeypatch.setattr("video_pipeline.engines.images.layers.generator.GeminiImageGenerator", lambda settings: ai)
     previews: list[int] = []
-    monkeypatch.setattr("video_pipeline.scene_render.render_preview", lambda s, r, n: previews.append(n) or r)
+    monkeypatch.setattr("video_pipeline.workflow.pipeline.render_preview", lambda s, r, n: previews.append(n) or r)
     with pytest.raises(RuntimeError):
         Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
     assert previews == []

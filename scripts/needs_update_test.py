@@ -24,6 +24,7 @@ WATCHED = (
     "src/video_pipeline/app/launcher.py",
     "src/video_pipeline/app/store.py",
     "src/video_pipeline/main.py",
+    "src/video_pipeline/app/cli.py",
     "packaging/*",
     ".github/workflows/release.yml",
 )

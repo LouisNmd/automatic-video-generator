@@ -43,13 +43,13 @@ class MergedWord(WordTiming):
 
 
 @dataclass(frozen=True)
-class _Atom:
+class Atom:
     text: str
     #: Position of the word it comes from.
     word: int
 
 
-def _split(word: str) -> tuple[str, str, str]:
+def split_words(word: str) -> tuple[str, str, str]:
     """Leading punctuation, the word itself, trailing punctuation (spaces before « ! » included)."""
     match = _EDGES.match(word.strip())
     assert match is not None  # every group may be empty
@@ -57,23 +57,23 @@ def _split(word: str) -> tuple[str, str, str]:
     return lead, core, trail
 
 
-def _atoms(words: Sequence[WordTiming], first: int) -> list[_Atom]:
+def _atoms(words: Sequence[WordTiming], first: int) -> list[Atom]:
     """The words from ``first`` on, cut at the hyphens, up to the first punctuation or long silence."""
-    atoms: list[_Atom] = []
+    atoms: list[Atom] = []
     for i in range(first, len(words)):
-        lead, core, trail = _split(words[i].text)
+        lead, core, trail = split_words(words[i].text)
         if not core or (i > first and (lead or words[i].start - words[i - 1].end > MAX_GAP)):
             break
-        atoms += [_Atom(part.lower(), i) for part in core.split("-")]
+        atoms += [Atom(part.lower(), i) for part in core.split("-")]
         if trail:
             break
     return atoms
 
 
-class _Parser:
+class Parser:
     """Recursive descent over the atoms: each method returns ``(value, next position)`` or None."""
 
-    def __init__(self, atoms: list[_Atom]) -> None:
+    def __init__(self, atoms: list[Atom]) -> None:
         self.words = [a.text for a in atoms]
 
     def at(self, i: int) -> str:
@@ -147,7 +147,7 @@ def _is_ordinal(word: str) -> bool:
 def _number_at(words: Sequence[WordTiming], first: int) -> tuple[str, int] | None:
     """The digits that replace the words starting at ``first``, and the position after them."""
     atoms = _atoms(words, first)
-    parser = _Parser(atoms)
+    parser = Parser(atoms)
     found = parser.number()
     if found is None:
         return None
@@ -197,7 +197,7 @@ def merge_numbers(words: Sequence[WordTiming]) -> list[MergedWord]:
             i += 1
             continue
         digits, after = found
-        lead, trail = _split(words[i].text)[0], _split(words[after - 1].text)[2]
+        lead, trail = split_words(words[i].text)[0], split_words(words[after - 1].text)[2]
         merged.append(
             MergedWord(
                 text=f"{lead}{digits}{trail}",

@@ -109,7 +109,7 @@ def test_the_script_budget_is_bounded() -> None:
 
 
 def test_the_script_generator_asks_for_the_script_budget() -> None:
-    from video_pipeline.script_generator import ScriptGenerator
+    from video_pipeline.engines.script.script_generator import ScriptGenerator
 
     seen: list[int | None] = []
 

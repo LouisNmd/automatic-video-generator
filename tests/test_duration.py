@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline.app import editing
+from video_pipeline.app.cli import build_parser
 from video_pipeline.app.run_detail import build_detail
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
@@ -24,11 +24,11 @@ from video_pipeline.core.config import (
 )
 from video_pipeline.core.script_models import DurationFit, Script
 from video_pipeline.core.script_rules import validate_script
-from video_pipeline.main import build_parser
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.planning import plan_run
-from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.theme_suggester import ThemeSuggester
+from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.engines.themes.theme_suggester import ThemeSuggester
+from video_pipeline.workflow import editing
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.planning import plan_run
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -145,7 +145,7 @@ class Recorder:
         if schema is Script:
             self.prompts.append(str(user))
             return self.script
-        from video_pipeline.script_review import Review
+        from video_pipeline.engines.script.script_review import Review
 
         return Review(summary="Clair.", issues=[], clear=True)
 
@@ -187,7 +187,7 @@ def test_the_script_keeps_its_judgement(tmp_path: Path) -> None:
 
 
 def test_the_suggester_asks_for_an_estimate_and_knows_the_duration() -> None:
-    from video_pipeline.theme_suggester import Theme
+    from video_pipeline.engines.themes.theme_suggester import Theme
 
     assert "estimated_seconds" in Theme.model_json_schema()["properties"]
     prompt = ThemeSuggester(Settings(), llm=Recorder(_script()))._user_prompt(5, None)  # type: ignore[arg-type]

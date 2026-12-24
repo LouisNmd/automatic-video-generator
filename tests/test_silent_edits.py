@@ -6,9 +6,9 @@ import pytest
 
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.silent_edits import heard_texts, retext, silent_equivalent, why_not
-from video_pipeline.silent_voice import keep_voice, voice_impact
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.engines.voice.silent_edits import heard_texts, retext, silent_equivalent, why_not
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
+from video_pipeline.workflow.silent_voice import keep_voice, voice_impact
 
 
 @pytest.mark.parametrize(

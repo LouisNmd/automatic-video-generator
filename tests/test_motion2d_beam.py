@@ -12,16 +12,10 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline.motion2d import beam
-from video_pipeline.motion2d.beam import Beam, find_beams
-from video_pipeline.motion2d.layer import Image
-from video_pipeline.motion2d.recipes import (
-    NO_SMOKE_NOTE,
-    STILL_NOTE,
-    Decor,
-    SceneInputs,
-    renderer,
-)
+from video_pipeline.engines.motion2d import beam
+from video_pipeline.engines.motion2d.beam import Beam, find_beams
+from video_pipeline.engines.motion2d.layer import Image
+from video_pipeline.engines.motion2d.recipes import NO_SMOKE_NOTE, STILL_NOTE, Decor, SceneInputs, renderer
 
 W, H = 1080, 1920
 

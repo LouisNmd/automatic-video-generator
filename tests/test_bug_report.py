@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from video_pipeline.app import server
-from video_pipeline.bug_report import MAX_CHARS, build_report
+from video_pipeline.app.bug_report import MAX_CHARS, build_report
 from video_pipeline.core import run_state as rs
 from video_pipeline.core import task_log
 from video_pipeline.core.config import Settings

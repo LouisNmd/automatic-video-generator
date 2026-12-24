@@ -6,11 +6,11 @@ import cv2
 import numpy as np
 import pytest
 
-from video_pipeline.motion2d import ENGINE_VERSION
-from video_pipeline.motion2d.foliage import has_foliage
-from video_pipeline.motion2d.recipes import Decor
-from video_pipeline.motion2d.sky import cloud_mask, has_birds, has_clouds, sky_mask
-from video_pipeline.motion2d.underwater import has_underwater
+from video_pipeline.engines.motion2d import ENGINE_VERSION
+from video_pipeline.engines.motion2d.foliage import has_foliage
+from video_pipeline.engines.motion2d.recipes import Decor
+from video_pipeline.engines.motion2d.sky import cloud_mask, has_birds, has_clouds, sky_mask
+from video_pipeline.engines.motion2d.underwater import has_underwater
 
 H, W = 960, 540
 HORIZON = 560

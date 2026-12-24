@@ -14,32 +14,34 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.prompt_files import load_system_prompt
 from video_pipeline.core.script_models import Script, Shot, Staging
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport
-from video_pipeline.hook_engine import (
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport
+from video_pipeline.engines.hook.filters import (
     FINALISTS,
     MAX_AUTHOR_CHECKS,
     MAX_RANKED,
+    author_problems,
+    filter_problems,
+    material_of,
+    pick_finalists,
+    text_problems,
+    viewer_problems,
+)
+from video_pipeline.engines.hook.hook_engine import HookEngine, run_hook
+from video_pipeline.engines.hook.models import (
     AuthorCheck,
     Candidate,
     CandidateBatch,
     EditedHook,
     EditorReview,
     Evidence,
-    HookEngine,
     HookEntry,
     HookError,
     HookResult,
     PairChoice,
     ViewerReading,
-    author_problems,
-    filter_problems,
-    material_of,
-    pick_finalists,
-    run_hook,
-    text_problems,
-    viewer_problems,
 )
-from video_pipeline.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.workflow import estimates
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -482,7 +484,7 @@ def test_without_a_factcheck_the_engine_says_what_to_do_and_leaves_the_script(
 
 
 def test_the_pipeline_command_turns_an_engine_failure_into_a_warning(tmp_path: Path) -> None:
-    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.workflow.pipeline import Pipeline
 
     rs.RunState(topic="x").save(tmp_path)
     (tmp_path / rs.SCRIPT).write_text(json.dumps(EXAMPLE), encoding="utf-8")
@@ -503,7 +505,7 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
 
     run_hook(_run(tmp_path), settings, Recording([cand("Il garde la clé.")]))  # type: ignore[arg-type]
     assert seen and set(seen) == {"hook"}
-    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
+    estimate = estimates.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.45, "what the app and the CLI announce (#442)"
 
 
@@ -526,7 +528,7 @@ def test_the_judged_sentences_are_in_no_prompt() -> None:
         "Il ne croit pas qu'ils vont tirer", "Cette guerre a duré moins d'une heure", "Le matin, un sultan",
         "Ils s'attachent des oreillers", "foncé vers un volcan", "mesurer la terre entière",
     ]  # fmt: skip
-    texts = [Path("src/video_pipeline/hook_engine.py").read_text(encoding="utf-8")]
+    texts = [p.read_text(encoding="utf-8") for p in Path("src/video_pipeline/engines/hook").glob("*.py")]
     texts += [p.read_text(encoding="utf-8") for p in Path("prompts").glob("*.txt")]
     for text in texts:
         for sentence in forbidden:

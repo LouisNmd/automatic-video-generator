@@ -12,14 +12,15 @@ import pytest
 
 from tests.conftest import requires_ffmpeg
 from tests.test_motion2d_render import _frame_count, drawn, run  # noqa: F401
-from video_pipeline.camera import plan_camera_2d, scene_depth
+from video_pipeline.core import local_models as model
 from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.camera import plan_camera_2d, scene_depth
 from video_pipeline.core.config import Settings
-from video_pipeline.motion2d import model, parallax
-from video_pipeline.motion2d.render import render_2d, scene_setup, segment_key_2d
-from video_pipeline.preview_state import PreviewState
-from video_pipeline.scene_render import load_inputs
-from video_pipeline.validation import edit_fingerprint
+from video_pipeline.engines.montage.inputs import load_inputs
+from video_pipeline.engines.montage.preview_state import PreviewState
+from video_pipeline.engines.motion2d import parallax
+from video_pipeline.engines.motion2d.render import render_2d, scene_setup, segment_key_2d
+from video_pipeline.workflow.fingerprints import edit_fingerprint
 
 W, H = 540, 960
 MOVES = ("in", "out", "left", "right")
@@ -214,7 +215,7 @@ def test_a_scene_with_depth_and_the_fallback(
     def broken(*_: object) -> None:
         raise RuntimeError("unreadable")
 
-    monkeypatch.setattr("video_pipeline.motion2d.render.measure", broken)
+    monkeypatch.setattr("video_pipeline.engines.motion2d.render.measure", broken)
     setup = scene_setup(settings, run_dir, 2, inputs)
     render_2d(setup, tmp_path / "c.mp4", 2, "setsar=1,format=yuv420p")
     assert setup.degraded and "à plat" in setup.inputs.notes[-1]

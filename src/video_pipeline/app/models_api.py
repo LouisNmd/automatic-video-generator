@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from ..models_download import ModelDownloader, ModelsProgress
+from .models_download import ModelDownloader, ModelsProgress
 
 
 class ModelsView(BaseModel):

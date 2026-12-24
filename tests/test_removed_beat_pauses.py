@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from video_pipeline.voice_generator import VoiceGenerator, compose_take, scene_beats
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator, compose_take, scene_beats
 
 from .test_voice import _settings, takes  # noqa: F401  (fixture)
 

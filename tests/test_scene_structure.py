@@ -11,8 +11,20 @@ from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, changed_scenes, scene_hashes, script_hash
-from video_pipeline.scene_structure import delete_scene, insert_scene, move_factcheck, move_scene, scene_edit_allowed
+from video_pipeline.engines.factcheck.fact_checker import (
+    ClaimCheck,
+    FactCheckReport,
+    changed_scenes,
+    scene_hashes,
+    script_hash,
+)
+from video_pipeline.engines.script.scene_structure import (
+    delete_scene,
+    insert_scene,
+    move_factcheck,
+    move_scene,
+    scene_edit_allowed,
+)
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401

@@ -14,9 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from video_pipeline import captions  # noqa: E402
 from video_pipeline.core.config import Settings  # noqa: E402
 from video_pipeline.core.tools import ffmpeg  # noqa: E402
+from video_pipeline.engines.montage import captions  # noqa: E402
 
 CANDIDATES = ROOT / "scripts" / "fonts"
 #: The current font first, as the reference.

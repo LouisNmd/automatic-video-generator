@@ -19,8 +19,8 @@ from video_pipeline.core.rhythm import (
 )
 from video_pipeline.core.script_models import Scene, Script
 from video_pipeline.core.script_rules import validate_script
-from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_review import SYSTEM
+from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_review import SYSTEM
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")

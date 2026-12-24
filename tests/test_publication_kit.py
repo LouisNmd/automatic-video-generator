@@ -13,11 +13,11 @@ from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.cover_data import Choices
 from video_pipeline.core.run_lock import run_lock
-from video_pipeline.motion2d.thumbnail import create
-from video_pipeline.publishing import PostContent
-from video_pipeline.publishing.cover import COVER, COVER_CHOICE, Choices, default_cover
-from video_pipeline.publishing.kit import (
+from video_pipeline.engines.publishing import PostContent
+from video_pipeline.engines.publishing.cover import COVER, COVER_CHOICE, default_cover
+from video_pipeline.engines.publishing.kit import (
     INSTAGRAM_CAPTION_LIMIT,
     TIKTOK_CAPTION_LIMIT,
     YOUTUBE_TITLE_LIMIT,
@@ -25,7 +25,8 @@ from video_pipeline.publishing.kit import (
     check_link,
     utf16_length,
 )
-from video_pipeline.publishing.marks import mark_published, unmark_published
+from video_pipeline.engines.publishing.marks import mark_published, unmark_published
+from video_pipeline.workflow.thumbnail import create
 
 from .conftest import make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
@@ -126,7 +127,7 @@ def test_kit_route_and_marks(app: App) -> None:  # noqa: F811
 
 def test_publish_stage_follows_the_marks(app: App) -> None:  # noqa: F811
     from video_pipeline.core.config import Settings
-    from video_pipeline.validation import stage_states
+    from video_pipeline.workflow.validation import stage_states
 
     _, _, workdir = app
     run = assembled(workdir)
@@ -203,8 +204,8 @@ def test_clipboard_uses_stdin_and_never_logs(app: App, monkeypatch: pytest.Monke
 
 
 def test_no_upload_api_left() -> None:
+    from video_pipeline.app.cli import build_parser
     from video_pipeline.app.server import create_app  # noqa: F401
-    from video_pipeline.main import build_parser
 
     parser = build_parser()
     for command in ("publish", "auth"):
@@ -230,7 +231,7 @@ def test_default_cover_prefers_a_character_closeup(app: App) -> None:  # noqa: F
 
 @requires_ffmpeg
 def test_cover_export_is_1080x1920(app: App) -> None:  # noqa: F811
-    from video_pipeline.visuals.images import image_size
+    from video_pipeline.engines.images.visuals.images import image_size
 
     http, _, workdir = app
     run = assembled(workdir)
@@ -263,7 +264,7 @@ def test_cover_export_is_1080x1920(app: App) -> None:  # noqa: F811
 
 def test_script_and_themes_do_not_target_young_children() -> None:
     """#119: the video is declared « not made for kids » on YouTube, so nothing must aim at young children."""
-    from video_pipeline.theme_suggester import ThemeSuggester
+    from video_pipeline.engines.themes.theme_suggester import ThemeSuggester
 
     assert "jeunes enfants" in ThemeSuggester._system_prompt()
     assert "jeunes enfants" in Path("prompts/script_system.txt").read_text(encoding="utf-8")

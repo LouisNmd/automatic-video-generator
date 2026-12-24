@@ -9,14 +9,14 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from ..archive import actions
 from ..connectors import wikimedia as commons
-from ..core import costs as costing
+from ..core import run_files
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.run_state import settings_of_run
-from ..planning import Plan
-from . import editing
+from ..engines.images.archive import actions
+from ..workflow.estimates import estimate_archive_queries
+from ..workflow.planning import Plan
 from .jobs import JobView
 
 
@@ -46,7 +46,7 @@ def register(
         if not settings.archive.enabled:
             raise HTTPException(422, "Les images d'archive sont désactivées dans les Réglages.")
         try:
-            count = len(editing.read_script(run_dir).get("scenes") or [])
+            count = len(run_files.read_script(run_dir).get("scenes") or [])
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if not 0 <= index < count:
@@ -89,7 +89,7 @@ def register(
         run_dir, settings = context(run, index, change=True)
         plan = Plan(action="archive")
         label = f"Mots-clés pour la scène {index + 1} (Claude)"
-        plan.add("archive", label, costing.estimate_archive_queries(settings), count=1)
+        plan.add("archive", label, estimate_archive_queries(settings), count=1)
         if not body.confirmed:
             return needs_confirmation(plan)
         args = ["archive-queries", str(run_dir), "--scene", str(index)]

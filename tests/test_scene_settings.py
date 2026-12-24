@@ -11,17 +11,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.assembler import Assembler
-from video_pipeline.camera import plan_camera, zoom_curve, zoom_expression
-from video_pipeline.clips import ClipEntry, ClipGenerator, ClipsIndex
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.camera import plan_camera, zoom_curve, zoom_expression
+from video_pipeline.core.clip_index import ClipEntry, ClipsIndex
 from video_pipeline.core.clip_models import get_model
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
-from video_pipeline.effects import SceneEffects, build_effects
-from video_pipeline.validation import _edit_choices
-from video_pipeline.visuals.prompts import motion_prompt
+from video_pipeline.core.segments import SceneEffects
+from video_pipeline.engines.clips.generator import ClipGenerator
+from video_pipeline.engines.images.visuals.prompts import motion_prompt
+from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.engines.montage.effects import build_effects
+from video_pipeline.workflow.fingerprints import _edit_choices
 
 from .conftest import make_clip, make_color_image, requires_ffmpeg
 from .render_video import render_video
@@ -208,7 +210,7 @@ def test_the_scene_route_refuses_a_model_without_key(
 
 
 def test_the_plan_lists_the_cost_by_scene(tmp_path: Path) -> None:
-    from video_pipeline.planning import plan_run
+    from video_pipeline.workflow.planning import plan_run
 
     run = full_run(tmp_path / "output")
     settings = Settings()
@@ -348,13 +350,13 @@ def test_a_camera_move_on_an_animated_scene_is_reported_not_ignored_silently(
 
 
 def test_the_scene_validation_follows_the_chosen_duration(tmp_path: Path) -> None:
-    from video_pipeline.scene_validation import _facts, _length
+    from video_pipeline.workflow.scene_validation import _length, read_facts
 
     run = full_run(tmp_path / "output")
     settings = Settings()
-    default = _length(_facts(run, settings), settings, 1)
+    default = _length(read_facts(run, settings), settings, 1)
     ClipGenerator.save_index(run / rs.CLIPS_DIR, ClipsIndex(scene_durations={"1": 12}))
-    assert _length(_facts(run, settings), settings, 1) == 12 != default
+    assert _length(read_facts(run, settings), settings, 1) == 12 != default
 
 
 def _unused() -> tuple[Any, ...]:  # keeps the shared fixtures imported for pytest

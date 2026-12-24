@@ -17,39 +17,50 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from ..ambience import short_sounds
-from ..archive import records
-from ..archive.records import Record as ArchiveRecord
-from ..captions import reading_speed
-from ..clip_motion import hook_motion_warning
 from ..core import run_state as rs
+from ..core.assembly_options import AssemblyOptions
 from ..core.config import Settings, round_duration
 from ..core.hashing import sha256_file
+from ..core.run_files import CREDITS, load_script, scene_image
 from ..core.run_lock import is_locked
+from ..core.run_state import RunState
+from ..core.scene2d_choices import choice_of
 from ..core.script_models import Script
 from ..core.timeline import Timeline
-from ..fact_checker import VERDICT_LABELS
-from ..image_texts import PROPOSALS, TRANSLATIONS
-from ..preview_state import PreviewState
-from ..proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
-from ..publishing.base import normalize_hashtags
-from ..quality import SOURCES_URL, QualityWarning, collect
-from ..scene_structure import SceneStructure, structure
-from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
-from ..script_rewrite import REWRITE, Rewrite, apply_rewrite
-from ..silent_edits import silent_equivalent
-from ..silent_voice import voice_impact
-from ..validation import StageState, for_screen, screen_label, stage_states
-from ..visuals import CAST_DIR, CREDITS, history, load_script, scene_image
-from ..visuals import INDEX as VISUALS_INDEX
-from ..visuals.models import MANUAL
-from ..visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
+from ..engines.clips.clip_motion import hook_motion_warning
+from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactCheckReport, changed_scenes, script_hash
+from ..engines.images.archive import records
+from ..engines.images.archive.records import Record as ArchiveRecord
+from ..engines.images.image_texts import PROPOSALS, TRANSLATIONS
+from ..engines.images.visuals import CAST_DIR, history
+from ..engines.images.visuals import INDEX as VISUALS_INDEX
+from ..engines.images.visuals.models import MANUAL
+from ..engines.images.visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
+from ..engines.montage.captions import reading_speed
+from ..engines.montage.effects import build_effects
+from ..engines.montage.preview_state import PreviewState
+from ..engines.publishing.base import PostContent, normalize_hashtags
+from ..engines.script.proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
+from ..engines.script.scene_structure import SceneStructure, structure
+from ..engines.script.script_review import KIND_LABELS, ReviewRecord
+from ..engines.script.script_review import texts_hash as reviewed_texts_hash
+from ..engines.script.script_rewrite import REWRITE, Rewrite, apply_rewrite
+from ..engines.sound.ambience import short_sounds
+from ..engines.sound.music import resolve_music
+from ..engines.voice.silent_edits import silent_equivalent
+from ..workflow.editing import ScriptCheck, check_script
+from ..workflow.fingerprints import edit_fingerprint
+from ..workflow.planning import plan_stage
+from ..workflow.quality import SOURCES_URL, QualityWarning, collect
+from ..workflow.scene_actions import next_scene_to_validate
+from ..workflow.scene_validation import ScenePartState, costs_by_scene, scene_states
+from ..workflow.silent_voice import voice_impact
+from ..workflow.validation import StageState, for_screen, screen_label, stage_states
 from .costs_report import run_total
-from .editing import ScriptCheck, check_script
 from .layers_review import ReviewItem, layers_review
 from .runs import PublicationSummary, StepSummary
 
-_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 _CLIP_SUFFIXES = (".mp4", ".mov", ".webm")
 
 
@@ -364,7 +375,6 @@ def _json(path: Path, problems: list[str]) -> Any:
 
 def _animation_shown(run_dir: Path, index: int, raw: dict[str, Any], scene: SceneView) -> bool:
     """Whether the paid clip settings of a scene are shown (see ``SceneView.animation_shown``)."""
-    from ..core.scene2d_choices import choice_of
 
     if not raw.get("staging"):
         return True
@@ -409,7 +419,6 @@ def _find(folder: Path, stem: str, suffixes: tuple[str, ...]) -> Path | None:
 
 
 def _caption(run_dir: Path, script: dict[str, Any]) -> str:
-    from ..publishing.base import PostContent
 
     credits = (run_dir / CREDITS).read_text(encoding="utf-8") if (run_dir / CREDITS).exists() else ""
     content = PostContent(
@@ -480,14 +489,12 @@ def _rewrite_view(run_dir: Path, script: dict[str, Any], settings: Settings) -> 
 
 def _review_view(run_dir: Path, script: dict[str, Any]) -> ReviewView | None:
     """``review.json`` as the page shows it; never raises (the page must open whatever the files look like)."""
-    from ..script_review import KIND_LABELS, ReviewRecord, texts_hash
-
     record = ReviewRecord.load(run_dir / rs.REVIEW)
     if record is None:
         return None
     facts = [str(e.get("fact", "")) for e in script.get("essentials") or [] if isinstance(e, dict)]
     try:
-        outdated = record.texts_hash != texts_hash(script)
+        outdated = record.texts_hash != reviewed_texts_hash(script)
     except Exception:
         outdated = True
     return ReviewView(
@@ -599,7 +606,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         if not isinstance(member, dict) or not member.get("id"):
             continue
         entry = (index.get("cast") or {}).get(member["id"]) or {}
-        image = _find(visuals_dir / CAST_DIR, str(member["id"]), _IMAGE_SUFFIXES)
+        image = _find(visuals_dir / CAST_DIR, str(member["id"]), IMAGE_SUFFIXES)
         detail.cast.append(
             CastView(
                 id=str(member["id"]),
@@ -703,8 +710,6 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
 
     report = _json(run_dir / rs.FACTCHECK, problems)
     if isinstance(report, dict) and isinstance(report.get("checks"), list):
-        from ..fact_checker import FactCheckReport, changed_scenes, script_hash
-
         sources = [s for s in report.get("sources") or [] if isinstance(s, dict)]
         checks = []
         for check in report["checks"]:
@@ -737,8 +742,6 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         recheck_usd: float | None = None
         if changed:
             try:
-                from ..planning import plan_stage
-
                 recheck_usd = plan_stage(run_dir, settings, "factcheck").usd_high
             except Exception:
                 recheck_usd = None
@@ -776,9 +779,6 @@ def _quality(
     run_dir: Path, settings: Settings, detail: RunDetail, raw: dict[str, Any], timeline: dict[str, Any]
 ) -> list[QualityWarningView]:
     """The « Qualité » panel (#120): what the existing checks say, nothing new, nothing blocking."""
-    from ..core.assembly_options import AssemblyOptions
-    from ..effects import build_effects
-    from ..music import resolve_music
 
     try:
         script: Script | None = load_script(raw) if raw else None
@@ -839,8 +839,6 @@ def _quality(
 
 def _assembly_outdated(run_dir: Path, settings: Settings, detail: RunDetail) -> bool:
     """True when the edit choices are no longer those the final video was assembled with (#230)."""
-    from ..core.run_state import RunState
-    from ..validation import edit_fingerprint
 
     if detail.final is None:
         return False
@@ -898,6 +896,7 @@ def _kind(image: Path | None, entry: dict[str, Any]) -> str:
 
 async def watch_run(run_dir: Path, stop: asyncio.Event, heartbeat: float = 15.0) -> AsyncIterator[str]:
     """Server-sent events: ``changed`` when a file of the run changes, a comment line as heartbeat."""
+    # Late: a compiled watcher, only for this stream.
     from watchfiles import awatch
 
     last = run_version(run_dir)

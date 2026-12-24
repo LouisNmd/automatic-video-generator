@@ -19,7 +19,7 @@ PYPROJECT = '[project]\nversion = "1.0.0"\ndependencies = ["a>=1"]\n'
 
 
 def test_nothing_of_the_update_changed() -> None:
-    assert module.decide(["src/video_pipeline/pipeline.py", "README.md"], PYPROJECT, PYPROJECT)[0] is False
+    assert module.decide(["src/video_pipeline/workflow/pipeline.py", "README.md"], PYPROJECT, PYPROJECT)[0] is False
 
 
 @pytest.mark.parametrize("path", ["src/video_pipeline/app/swap.sh", "packaging/smoke_test.py"])

@@ -11,8 +11,8 @@ from typing import Any, ClassVar
 import pytest
 
 from video_pipeline.connectors import elevenlabs
-from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
+from video_pipeline.workflow import estimates
 
 
 class ApiError(Exception):
@@ -114,7 +114,7 @@ def test_an_unreadable_tier_means_no_tier_never_an_error(eleven: Settings, monke
 
 def test_the_estimate_is_the_seconds_at_the_posted_price() -> None:
     settings = Settings()
-    estimate = costs.estimate_sfx(settings, 3.0)
+    estimate = estimates.estimate_sfx(settings, 3.0)
     assert estimate.usd_high == pytest.approx(0.006) and "0,12" not in estimate.detail
     assert settings.pricing.elevenlabs_sfx_price_date == "2026-12-11"
     assert settings.pricing.elevenlabs_sfx_price_source.startswith("https://elevenlabs.io/pricing")

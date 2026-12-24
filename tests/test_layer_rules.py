@@ -25,29 +25,12 @@ def _words(text: str) -> list[str]:
 
 #: Where each module outside the layer folders belongs. A folder name covers what it holds.
 PLACES: dict[str, str] = {
-    **dict.fromkeys(
-        _words(
-            "theme_suggester script_generator script_review script_rewrite script_style scene_structure plan_writer "
-            "motion_writer proofreader silent_edits silent_voice fact_checker hook_engine title_engine voice_generator "
-            "voices visuals layers archive image_texts image_rewriter shot_review motion2d scene2d_effects clips "
-            "clip_motion music music_generator sfx_generator ambience loudness user_folders captions "
-            "caption_widths camera effects transitions assembler scene_render preview_state publishing"
-        ),
-        "engines",
-    ),
-    **dict.fromkeys(_words("pipeline validation scene_validation planning quality review check"), "workflow"),
-    **dict.fromkeys(_words("app cli main worker bug_report models_download"), "app"),
+    **dict.fromkeys(_words("app main worker"), "app"),
     **{layer: layer for layer in LAYERS},
 }
 
 #: Imports of a higher layer that exist today (``importer -> imported``).
-UPWARD_TODAY: frozenset[str] = frozenset(
-    {
-        "pipeline -> app.hook_choice",
-        "scene_render -> pipeline",
-        "validation -> app.hook_choice",
-    }
-)
+UPWARD_TODAY: frozenset[str] = frozenset({})
 
 #: Files longer than MAX_FILE_LINES and functions longer than MAX_FUNCTION_LINES today.
 LONG_TODAY: frozenset[str] = frozenset(
@@ -60,12 +43,8 @@ LONG_TODAY: frozenset[str] = frozenset(
         "app/server.py::create_app",
         "app/shots_api.py::register",
         "core/config.py",
-        "hook_engine.py",
-        "main.py::build_parser",
-        "main.py::run_command",
-        "pipeline.py",
-        "planning.py::plan_run",
-        "validation.py",
+        "app/cli.py::build_parser",
+        "app/cli.py::run_command",
     }
 )
 
@@ -74,7 +53,7 @@ LONG_TODAY: frozenset[str] = frozenset(
 NETWORK_LIBRARIES = ("requests", "httpx", "anthropic", "elevenlabs", "edge_tts", "urllib.request", "http.client")
 NETWORK_ALLOWED = frozenset({"app.self_update", "app.updates"})
 #: Who may start a process for ffmpeg: its connector, and the frame pipe of the 2D renderer.
-FFMPEG_STARTERS = frozenset({"connectors.ffmpeg", "motion2d.writer"})
+FFMPEG_STARTERS = frozenset({"connectors.ffmpeg", "engines.motion2d.writer"})
 
 
 def _modules() -> dict[str, Path]:
@@ -230,4 +209,80 @@ def test_ffmpeg_is_started_in_one_place() -> None:
         starts = {c for c in calls if c.startswith("subprocess.")}
         if looks_up and starts:
             found.append(f"{module} : {', '.join(sorted(starts))}")
+    assert found == []
+
+
+#: The engines that only write text: they draw, animate, sound and edit nothing (#448).
+TEXT_ENGINES = ("themes", "script", "factcheck", "hook", "titles")
+PICTURE_AND_SOUND = ("images", "motion2d", "sound", "montage")
+
+
+def _graph() -> dict[str, set[str]]:
+    modules = _modules()
+    return {module: _imports(module, path, modules) for module, path in modules.items() if module}
+
+
+def test_no_import_cycle() -> None:
+    graph = _graph()
+    done: set[str] = set()
+    cycles: list[str] = []
+
+    def visit(module: str, path: tuple[str, ...]) -> None:
+        if module in path:
+            cycles.append(" -> ".join([*path[path.index(module) :], module]))
+            return
+        if module in done:
+            return
+        for imported in sorted(graph.get(module, ())):
+            visit(imported, (*path, module))
+        done.add(module)
+
+    for module in sorted(graph):
+        visit(module, ())
+    assert cycles == []
+
+
+def test_the_engines_stay_apart() -> None:
+    forbidden = {name: PICTURE_AND_SOUND for name in TEXT_ENGINES} | {"motion2d": ("montage", "publishing")}
+    found = [
+        f"{module} -> {imported}"
+        for module, imports in _graph().items()
+        for engine, others in forbidden.items()
+        if module.startswith(f"engines.{engine}.")
+        for imported in imports
+        if imported.startswith(tuple(f"engines.{other}" for other in others))
+    ]
+    assert sorted(found) == []
+
+
+def test_no_private_name_crosses_a_module() -> None:
+    found = [
+        f"{module} : {alias.name}"
+        for module, path in _modules().items()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and (node.level or (node.module or "").startswith(PACKAGE))
+        for alias in node.names
+        if alias.name.startswith("_") and not alias.name.startswith("__")
+    ]
+    assert sorted(found) == [], "un nom en _ reste dans son module"
+
+
+def test_a_late_import_says_why() -> None:
+    """An import inside a function is only for not loading something heavy, and a comment says which."""
+    found = []
+    for module, path in _modules().items():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        late = {
+            node.lineno
+            for function in ast.walk(ast.parse("\n".join(lines)))
+            if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+            for node in ast.walk(function)
+            if isinstance(node, ast.Import | ast.ImportFrom)
+        }
+        for number in sorted(late):
+            above = number - 1
+            while above in late:
+                above -= 1
+            if "#" not in lines[number - 1] and not lines[above - 1].strip().startswith("#"):
+                found.append(f"{module}:{number}")
     assert found == []
