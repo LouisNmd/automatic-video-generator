@@ -24,6 +24,7 @@ from pathlib import Path
 from loguru import logger
 from pydantic import BaseModel, ValidationError
 
+from ...connectors.ffmpeg import probe_duration
 from ...core.config import Settings, data_path, resource_path
 from ...core.files import expand
 from . import user_folders
@@ -166,8 +167,6 @@ def track_duration(path: Path) -> float:
         return 0.0
     key = (str(path), stat.st_size, stat.st_mtime_ns)
     if key not in _DURATIONS:
-        from ...connectors.ffmpeg import probe_duration
-
         try:
             _DURATIONS[key] = round(probe_duration(path), 1)
         except Exception:  # unreadable or not audio: shown without a length, never an error

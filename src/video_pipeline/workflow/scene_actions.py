@@ -8,7 +8,8 @@ from pathlib import Path
 
 from ..core.config import Settings
 from ..core.run_state import RunState, Validation
-from .scene_validation import LABELS, PARTS, UPSTREAM, ScenePartState, _facts, _fingerprints, scene_states
+from .scene_validation import LABELS, PARTS, UPSTREAM, ScenePartState, part_fingerprints, read_facts, scene_states
+from .validation import validate_stage
 
 
 def validate_part(run_dir: Path, settings: Settings, index: int, part: str) -> list[dict[str, ScenePartState]]:
@@ -37,8 +38,8 @@ def validate_part(run_dir: Path, settings: Settings, index: int, part: str) -> l
         raise ValueError(f"« {LABELS[part]} » de la scène {index + 1} n'est pas encore fait(e) : lancez-le d'abord.")
     if view.status == "running":
         raise ValueError(f"« {LABELS[part]} » de la scène {index + 1} est en cours : attendez la fin de la tâche.")
-    facts = _facts(run_dir, settings)
-    fps = _fingerprints(facts, settings, index)
+    facts = read_facts(run_dir, settings)
+    fps = part_fingerprints(facts, settings, index)
     run = RunState.load(run_dir)
     run.scene_validations.setdefault(str(index), {})[part] = Validation(
         fingerprint=fps[part] or "", inputs={up: fps[up] or "" for up in UPSTREAM[part]}
@@ -76,8 +77,8 @@ def validate_scene(run_dir: Path, settings: Settings, index: int) -> tuple[list[
     if not 0 <= index < len(states):
         raise ValueError(f"Scène inconnue : {index + 1} (la vidéo en a {len(states)}).")
     number = index + 1
-    facts = _facts(run_dir, settings)
-    fps = _fingerprints(facts, settings, index)
+    facts = read_facts(run_dir, settings)
+    fps = part_fingerprints(facts, settings, index)
     mine = states[index]
     if mine["image"].status == "running" or mine["animation"].status == "running":
         raise ValueError(f"Une tâche travaille sur la scène {number} : attendez sa fin.")
@@ -118,7 +119,6 @@ def _validate_global_stage(
     run_dir: Path, settings: Settings, states: list[dict[str, ScenePartState]], part: str
 ) -> None:
     """The last scene validated validates the global stage, by the same path as the stage's own button."""
-    from .validation import validate_stage
 
     concerned = [views[part].status for views in states if views[part].status != "skipped"]
     if not concerned or any(status != "validated" for status in concerned):

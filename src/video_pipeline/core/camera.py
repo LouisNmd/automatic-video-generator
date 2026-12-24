@@ -12,6 +12,7 @@ formulas as an FFmpeg ``zoompan`` expression from the same :class:`CameraPlan`, 
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
@@ -199,7 +200,6 @@ def y_expression() -> str:
 
 def evaluate(expression: str, on: int, zoom: float = 1.0, iw: float = 1.0, ih: float = 1.0) -> float:
     """Evaluate a ``zoompan`` expression made by this module (for the tests: no FFmpeg needed)."""
-    import re
 
     python = re.sub(r"\bif\(", "_if(", expression)
     python = re.sub(r"\blt\(", "_lt(", python)

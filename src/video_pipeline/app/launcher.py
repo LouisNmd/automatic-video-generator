@@ -21,6 +21,9 @@ import webbrowser
 import uvicorn
 from loguru import logger
 
+from ..core.logs import setup_logging
+from ..worker import run_worker
+from .cli import dispatch
 from .self_update import SelfUpdater
 from .server import AppContext, create_app
 
@@ -62,6 +65,7 @@ class LocalServer:
 
 
 def _window(server: LocalServer, updater: SelfUpdater) -> None:
+    # Late: the window toolkit, only for the app.
     import webview
 
     window = webview.create_window(
@@ -91,7 +95,6 @@ def _window(server: LocalServer, updater: SelfUpdater) -> None:
 
 
 def run_app(browser: bool = False, headless: bool = False, port: int = 0) -> None:
-    from ..core.logs import setup_logging
 
     setup_logging("INFO")
     ctx = AppContext()
@@ -131,8 +134,6 @@ def frozen_main() -> None:
     The app starts its engine tasks by running its own executable again with
     ``worker …`` (see :mod:`.jobs`).
     """
-    from ..worker import run_worker
-    from .cli import dispatch
 
     args = [arg for arg in sys.argv[1:] if not arg.startswith("-psn_")]  # macOS process serial number
     dispatch(args or ["app"], lambda browser, headless, port: run_app(browser, headless, port), run_worker)

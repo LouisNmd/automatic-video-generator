@@ -21,7 +21,7 @@ from ..core.files import write_json_atomic
 from ..core.run_files import load_script
 from ..core.script_models import EMOTIONS, Camera, Staging, estimated_duration, first_sentence
 from ..core.script_rules import duration_offset, validate_script
-from ..engines.images.visuals import CAST_DIR, history
+from ..engines.images.visuals import CAST_DIR, KeyframeGenerator, history
 from ..engines.images.visuals.models import ImageEntry
 from ..engines.publishing.base import normalize_hashtags
 from ..engines.voice.silent_voice import VoiceImpact
@@ -314,7 +314,6 @@ def drop_image(stem: Path, data: bytes, visuals_dir: Path | None = None) -> Path
 
 def _index_entry(visuals_dir: Path, stem: Path) -> ImageEntry | None:
     """What ``index.json`` remembers about the image at ``stem`` (None when nothing)."""
-    from ..engines.images.visuals import KeyframeGenerator
 
     index = KeyframeGenerator.load_index(visuals_dir)
     place = history.place_of(visuals_dir, stem)

@@ -121,7 +121,7 @@ def test_durations_are_read_once_per_unchanged_file(tmp_path: Path, monkeypatch:
         calls.append(path)
         return 12.34
 
-    monkeypatch.setattr("video_pipeline.connectors.ffmpeg.probe_duration", probe)
+    monkeypatch.setattr("video_pipeline.engines.sound.music.probe_duration", probe)
     file = _mp3(tmp_path / "a.mp3")
     assert music_module.track_duration(file) == 12.3 and music_module.track_duration(file) == 12.3
     assert len(calls) == 1

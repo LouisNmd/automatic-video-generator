@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..core.config import Settings
+from ..core.rhythm import emphasis_problems, peak_end_problems, sequel_problems
 from ..core.script_models import Script
 from ..core.timeline import Timeline
+from ..engines.montage.captions import opening_of, opening_problems
 
 #: The page of the registry that every warning points to (GitHub renders the table; a row has no anchor).
 SOURCES_URL = "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
@@ -53,7 +55,6 @@ class QualityWarning:
 
 def script_warnings(script: Script, max_key_words: int = 3) -> list[QualityWarning]:
     """Peak-end (R3), the number of key words (R4) and a story that answers itself (R2) in the written script."""
-    from ..core.rhythm import emphasis_problems, peak_end_problems, sequel_problems  # lazy: rhythm → script_models
 
     found: list[QualityWarning] = []
     for rule, problems in (
@@ -73,7 +74,6 @@ MAX_LEAD_SILENCE = 0.2
 
 def opening_warnings(settings: Settings, timeline: Timeline) -> list[QualityWarning]:
     """The first scene as the viewer gets it: not too long, a voice from the start, a sentence that fits (R1)."""
-    from ..engines.montage.captions import opening_of, opening_problems  # lazy: captions → effects → motion_writer
 
     opening = opening_of(timeline)
     if opening is None:

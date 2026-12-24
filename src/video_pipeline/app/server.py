@@ -45,26 +45,43 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__
-from ..connectors import elevenlabs
+from ..connectors import balances, elevenlabs
 from ..connectors.ffmpeg import probe_duration
 from ..core import costs as costing
 from ..core import cover_data, run_files, task_log
-from ..core.assembly_options import AssemblyOptions
+from ..core.assembly_options import CAMERA_MOVES, AssemblyOptions
+from ..core.clip_index import clip_file
+from ..core.clip_models import catalog, get_model
 from ..core.config import Settings, check_duration, resource_path
+from ..core.costs import Estimate, elevenlabs_usd, estimate_images, estimate_music
 from ..core.files import expand
 from ..core.local_models import models_available
 from ..core.redact import redact
 from ..core.run_files import load_script
-from ..core.run_lock import RunLockedError, run_lock
-from ..core.run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_angle, check_brief
+from ..core.run_lock import RunLockedError, is_locked, run_lock
+from ..core.run_state import (
+    CLIPS_DIR,
+    FACTCHECK,
+    FINAL,
+    REVIEW,
+    TIMELINE,
+    VISUALS_DIR,
+    RunState,
+    check_angle,
+    check_brief,
+)
 from ..core.run_state import settings_of_run as rs_settings
 from ..core.script_models import Script, Shot, Staging
 from ..core.timeline import Timeline
+from ..engines.clips.generator import ClipGenerator, clip_length
+from ..engines.factcheck.fact_checker import FactCheckReport
 from ..engines.images import image_texts
 from ..engines.images.image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
+from ..engines.images.visuals import KeyframeGenerator
 from ..engines.images.visuals import history as image_history
 from ..engines.images.visuals.prompts import common_prompt
 from ..engines.montage.effects import limit_flashes, scene_starts
+from ..engines.montage.scene_render import undrawn_2d_warning
 from ..engines.montage.transitions import limit_transitions, suggestions
 from ..engines.publishing import cover
 from ..engines.publishing.cover import COVER
@@ -74,6 +91,7 @@ from ..engines.script import scene_structure
 from ..engines.script.motion_writer import MAX_HINT_CHARS
 from ..engines.script.script_review import ReviewRecord, texts_hash
 from ..engines.script.script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
+from ..engines.sound import music_generator
 from ..engines.sound.music import (
     MINE,
     MINE_MOOD,
@@ -87,6 +105,8 @@ from ..engines.sound.music import (
 )
 from ..engines.themes.theme_suggester import SuggestedThemes, load_themes
 from ..engines.voice import silent_voice
+from ..engines.voice.voice_generator import VoiceGenerator, compose_take
+from ..engines.voice.voices import SAMPLE
 from ..workflow import editing
 from ..workflow.planning import Plan, plan_new_video, plan_redraw, plan_run, plan_stage
 from ..workflow.scene_actions import reopen_part, validate_part, validate_scene
@@ -496,7 +516,6 @@ CLIP_KEY = "WAVESPEED_API_KEY"
 
 def _check_clip_key(settings: Settings, model_id: str | None) -> None:
     """Refuses a paid animation whose provider has no key, before any task is started (French message)."""
-    from ..core.clip_models import get_model
 
     model = get_model(settings, model_id)
     if not keystore.get_key(CLIP_KEY):
@@ -504,7 +523,6 @@ def _check_clip_key(settings: Settings, model_id: str | None) -> None:
 
 
 def _clip_model_views(settings: Settings) -> list[ClipModelView]:
-    from ..core.clip_models import catalog
 
     status = keystore.key_status()
     return [
@@ -861,7 +879,6 @@ def _start_with_no_scene_chosen(run_dir: Path) -> None:
     The engine's rule stays ``None`` = every scene (CLI, agents); only the app writes the explicit empty list,
     so that nothing is animated, and paid, before the user ticked the scenes. A choice already made is kept.
     """
-    from ..engines.clips.generator import ClipGenerator
 
     clips = run_dir / CLIPS_DIR
     if ClipGenerator.selection(clips) is None:
@@ -1043,7 +1060,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     # ------------------------------------------------------------- tasks
 
     def _busy(run: str, run_dir: Path) -> None:
-        from ..core.run_lock import is_locked
 
         if ctx.jobs.running_for(run) is not None or is_locked(run_dir):
             raise HTTPException(409, "Ce run est déjà en cours de traitement : attendez la fin de la tâche en cours.")
@@ -1403,8 +1419,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             if states[earlier].status not in ("validated", "skipped"):
                 raise HTTPException(409, f"Validez d'abord « {LABELS[earlier]} ».")
         if stage == "clips":
-            from ..engines.clips.generator import ClipGenerator
-
             if ClipGenerator.selection(run_dir / CLIPS_DIR) == []:
                 raise HTTPException(
                     422, "Aucune scène à animer : cochez au moins une scène, ou validez l'étape sans animation."
@@ -1660,8 +1674,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         Same save path as ``PUT /script``; the stage « Script » stays validated when it was, the stage
         « Vérification » becomes stale (to be checked again, with a confirmation).
         """
-        from ..core.run_state import FACTCHECK
-        from ..engines.factcheck.fact_checker import FactCheckReport
 
         run_dir = _editable(run)
         settings = rs_settings(run_dir, _settings())
@@ -1843,7 +1855,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         it was made with another prompt. For a character, the shots showing it will be redrawn at the next
         ``resume`` (their reference changed): they are named in ``redrawn_scenes``, nothing is paid here.
         """
-        from ..engines.images.visuals import KeyframeGenerator
 
         run_dir = _editable(run)
         raw = run_files.read_script(run_dir)
@@ -1870,7 +1881,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     @app.put("/api/runs/{run}/clips/selection", response_model=Plan)
     def set_clip_selection(run: str, body: ClipSelection) -> Plan:
         """Store which scenes ``animate`` will pay for. Nothing is paid here: the plan is returned for the cost."""
-        from ..engines.clips.generator import ClipGenerator
 
         run_dir = _editable(run)
         try:
@@ -1903,8 +1913,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         The model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that
         already exists is kept; « Refaire cette animation » applies the new choice.
         """
-        from ..core.clip_models import get_model
-        from ..engines.clips.generator import ClipGenerator, clip_length
 
         run_dir = _editable(run)
         settings = _settings()
@@ -1984,7 +1992,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 warnings.append(
                     f"scène {index + 1} : animée par un clip, le mouvement de caméra choisi n'aura aucun effet visible"
                 )
-        from ..engines.montage.scene_render import undrawn_2d_warning
 
         undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), animated)
         if undrawn:
@@ -1993,8 +2000,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     def _animated_scenes(run_dir: Path) -> set[int]:
         """Scenes the video shows as a clip (selected for animation and with a clip on disk): no Ken Burns."""
-        from ..core.clip_index import clip_file
-        from ..engines.clips.generator import ClipGenerator
 
         if not _settings().clips.enabled:
             return set()
@@ -2076,8 +2081,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 f"choisissez une scène de 2 à {count}.",
             )
         if body.camera_moves:
-            from ..core.assembly_options import CAMERA_MOVES
-
             bad_scene = sorted({n for n in body.camera_moves if not 0 <= n < count})
             if bad_scene:
                 raise HTTPException(
@@ -2184,7 +2187,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.put("/api/clips/default-model", response_model=SettingsState)
     def set_default_clip_model(body: DefaultClipModel) -> SettingsState:
-        from ..core.clip_models import get_model
 
         try:
             get_model(_settings(), body.model)  # refuses an unknown id, with the choices
@@ -2218,7 +2220,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return _start(["resume", str(run_dir), "--until", "cast"], f"Redessiner {name}", run, run_dir)
 
     def _redraw_plan(run_dir: Path, name: str) -> Plan:
-        from ..core.costs import estimate_images
 
         raw = run_files.read_script(run_dir)
         shots = [
@@ -2355,9 +2356,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/voices/test", response_model=JobView)
     def test_voice(body: VoiceTest) -> Response | JobView:
-        from ..core.costs import Estimate, elevenlabs_usd
-        from ..engines.voice.voice_generator import VoiceGenerator, compose_take
-        from ..engines.voice.voices import SAMPLE
 
         settings = _settings()
         text = (body.text or "").strip() or SAMPLE
@@ -2374,8 +2372,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.get("/api/music/generated", response_model=MusicLibrary)
     def music_library() -> MusicLibrary:
-        from ..connectors import balances
-        from ..engines.sound import music_generator
 
         settings = _settings()
         key = keystore.get_key("ELEVENLABS_API_KEY")
@@ -2408,8 +2404,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/music/generated/generate", response_model=JobView)
     def music_generate(body: MusicGenerate) -> Response | JobView:
-        from ..core.costs import estimate_music
-        from ..engines.sound import music_generator
 
         settings = _voice_settings()
         try:
@@ -2441,7 +2435,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/music/generated/keep", response_model=MusicLibrary)
     def music_keep(body: MusicKeep) -> MusicLibrary:
-        from ..engines.sound import music_generator
 
         settings = _settings()
         try:
@@ -2458,7 +2451,6 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/music/generated/remove", response_model=MusicLibrary)
     def music_remove(body: MusicRemove) -> MusicLibrary:
-        from ..engines.sound import music_generator
 
         try:
             music_generator.remove_music(_settings(), body.name)

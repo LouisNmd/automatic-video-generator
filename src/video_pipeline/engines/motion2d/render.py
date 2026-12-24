@@ -33,6 +33,7 @@ from ...core.local_models import METHOD_VERSION
 from ...core.run_files import load_script
 from ...core.scene2d_choices import choice_of
 from ...core.script_models import Scene
+from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET
 from . import ENGINE_VERSION, require
 from .camera import reframe
 from .layer import load_bgr
@@ -191,7 +192,6 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
 
 def segment_key_2d(setup: SceneSetup, flash: str) -> str:
     """Hash of everything that changes a pixel of a 2D segment (the encoding is added by the caller)."""
-    from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET
 
     parts = [*setup.key_parts, flash, SEGMENT_CRF, SEGMENT_PRESET]
     return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]

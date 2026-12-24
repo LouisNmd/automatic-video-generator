@@ -31,6 +31,7 @@ from ....core.hashing import sha256_file, sha256_text
 from ....core.run_files import CREDITS, IMAGE_SUFFIXES, find_image, load_script, scene_image
 from ....core.scene2d_choices import load_choices, resolved_mode
 from ....core.script_models import Script
+from ..archive import records
 from . import history
 from .ai_image import GeminiImageGenerator
 from .images import add_label
@@ -311,7 +312,6 @@ class KeyframeGenerator:
 
     def _write_credits(self, output_dir: Path) -> None:
         """Disclosure used in the post caption (``publishing``)."""
-        from ..archive import records  # it reads this module
 
         (output_dir.parent / CREDITS).write_text(f"Illustrations générées par IA ({self.ai.model})\n", encoding="utf-8")
         records.sync_credits(output_dir.parent)

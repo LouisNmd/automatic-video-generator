@@ -51,6 +51,7 @@ from ..engines.montage.preview_state import PreviewState
 from ..engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
 from ..workflow import editing
 from ..workflow.planning import Plan, plan_layers
+from ..workflow.scene_validation import scene_states
 from .jobs import JobView
 from .layers_review import ReviewItem, layers_review
 
@@ -650,7 +651,6 @@ def register(
                 f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin à vérifier vous attend "
                 "(« Garder ce dessin quand même », gratuit, ou « Redessiner ») ; ce bouton ne le redemande pas."
             )
-        from ..workflow.scene_validation import scene_states
 
         for state, number in zip(scene_states(run_dir, cfg), range(1, len(script.scenes) + 1), strict=False):
             if number in summary.scenes_to_draw and state["image"].status == "validated":

@@ -34,12 +34,14 @@ from ..core.run_state import STAGES, RunState, Validation
 from ..core.scene2d_choices import load_choices, resolved_mode
 from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import FactCheckReport, changed_scenes, script_hash
+from ..engines.hook.choice import read_choice, reverification
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.motion2d.playable import playable
 from ..engines.sound.ambience import used
 from ..engines.sound.music import USER_PREFIX, resolve_music
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
+from .scene_validation import derived_stage_status, scene_states
 
 StageStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale", "skipped"]
 
@@ -255,7 +257,6 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
     if stage == "hook":
         if _hook_skipped(run_dir, settings):
             return _digest("sans accroche")
-        from ..engines.hook.choice import read_choice
 
         choice = read_choice(run_dir)
         if choice is None:
@@ -431,7 +432,8 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
 
 def _moves_2d(run_dir: Path, settings: Settings, options: AssemblyOptions) -> list[tuple[int, str]]:
     """The camera move of each scene the 2D engine draws (no clip), for those that have one."""
-    from ..engines.images.layers.generator import LayerGenerator  # it loads NumPy and OpenCV: not for every command
+    # Late: it loads NumPy and OpenCV.
+    from ..engines.images.layers.generator import LayerGenerator
 
     visuals = run_dir / rs.VISUALS_DIR
     index = LayerGenerator.load_index(visuals)
@@ -603,7 +605,6 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
 
 
 def _scene_states(run_dir: Path, settings: Settings, running: str | None) -> list[dict[str, Any]]:
-    from .scene_validation import scene_states
 
     try:
         return scene_states(run_dir, settings, running)
@@ -633,7 +634,6 @@ def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str, c
     scenes were done, used to leave « Images clés » to validate for ever and the Montage locked: the scenes had all
     said yes, and nothing asked again. Computed at reading time, like ``_nothing_to_animate``, so nothing is migrated.
     """
-    from .scene_validation import derived_stage_status
 
     derived = derived_stage_status(scenes, stage)
     if derived is None or view.status in ("running", "failed"):
@@ -766,8 +766,6 @@ def force_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck:
     if "factcheck" in targets and blocking and report is not None and report.false_claims:
         contested.append(f"« {LABELS['factcheck']} » : des affirmations sont jugées fausses.")
     if "hook" in targets:
-        from ..engines.hook.choice import read_choice, reverification
-
         found = reverification(run_dir, read_choice(run_dir))
         if found.status in ("pending", "contested"):
             contested.append(f"« {LABELS['hook']} » : une affirmation est à revérifier ou n'est pas confirmée.")
@@ -808,7 +806,6 @@ def _settle_hook(run_dir: Path, settings: Settings, accept: bool) -> None:
     Raises:
         ValueError: with a French message.
     """
-    from ..engines.hook.choice import read_choice, reverification
 
     choice = read_choice(run_dir)
     found = reverification(run_dir, choice)

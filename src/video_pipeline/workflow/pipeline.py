@@ -17,6 +17,7 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
+from .. import __version__
 from ..connectors.claude import LLMClient
 from ..core import costs, cover_data, events
 from ..core import run_state as rs
@@ -25,21 +26,25 @@ from ..core.clip_models import ClipModel, get_model
 from ..core.config import Settings, check_duration, data_root
 from ..core.files import write_json_atomic
 from ..core.run_files import load_script, raw_scenes
-from ..core.run_lock import run_lock
+from ..core.run_lock import is_locked, run_lock
 from ..core.run_state import RunState, create_run_directory, run_settings
 from ..core.script_models import Script
 from ..core.script_rules import validate_script
 from ..core.timeline import Timeline
 from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
+from ..engines.hook.choice import read_choice
+from ..engines.hook.hook_engine import HookError, run_hook
 from ..engines.images import image_texts
 from ..engines.images.archive import queries as archive_queries
 from ..engines.images.image_rewriter import ImageRewriter
+from ..engines.images.shot_review import ShotReviewer
 from ..engines.images.visuals import KeyframeGenerator
 from ..engines.montage.assembler import Assembler
 from ..engines.montage.captions import CaptionsGenerator
 from ..engines.montage.effects import build_effects
-from ..engines.montage.scene_render import assemble_from_segments
+from ..engines.montage.scene_render import assemble_from_segments, render_preview, undrawn_2d_warning
+from ..engines.publishing import cover
 from ..engines.script.motion_writer import MotionWriter, apply_motions
 from ..engines.script.plan_writer import PlanWriter
 from ..engines.script.proofreader import Proofreader
@@ -49,9 +54,11 @@ from ..engines.script.script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, 
 from ..engines.sound import ambience
 from ..engines.sound.loudness import music_gain as music_gain_for
 from ..engines.sound.music import MusicChoice, credit_line, resolve_music
+from ..engines.titles.title_engine import TitleError, run_titles
 from ..engines.voice.voice_generator import VoiceGenerator, scene_beats
 from . import validation
 from .review import clips_estimate, validation_checklist
+from .validation import edit_fingerprint
 
 T = TypeVar("T")
 
@@ -273,7 +280,6 @@ class Pipeline:
 
     def preview(self, run_dir: Path, scene: int) -> Path:
         """Render scene ``scene`` (from 0) alone, with its voice, to ``segments/preview_NN.mp4`` (free)."""
-        from ..engines.montage.scene_render import render_preview
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "preview"):
@@ -295,6 +301,7 @@ class Pipeline:
         lock (free, #272). A drawing that failed stops the task before it (``generate`` raises), and a scene that
         stays unplayable is skipped with its reason.
         """
+        # Late: it loads NumPy and OpenCV.
         from ..engines.images.layers.generator import LayerGenerator, flagged_lines
 
         run_dir = run_dir.resolve()
@@ -307,8 +314,6 @@ class Pipeline:
             for line in flagged_lines(report.flagged):
                 print(line)
             if then_preview:
-                from ..engines.montage.scene_render import render_preview
-
                 for number in sorted(
                     {i for each in report.scenes_of.values() for i in each} if scenes is None else scenes
                 ):
@@ -339,7 +344,6 @@ class Pipeline:
         edit = build_effects(self.settings, timeline, raw_scenes(run_dir), options)
         for warning in edit.warnings:
             logger.warning(f"Montage : {warning}")
-        from ..engines.montage.scene_render import undrawn_2d_warning
 
         undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), {i for i, c in enumerate(clips) if c is not None})
         if undrawn:
@@ -357,8 +361,6 @@ class Pipeline:
 
     def _record_assembly(self, run_dir: Path) -> None:
         """Write what the video was assembled with in the manifest; never fails the assembly."""
-        from .. import __version__
-        from .validation import edit_fingerprint
 
         try:
             state = RunState.load(run_dir)
@@ -574,7 +576,6 @@ class Pipeline:
         Raises:
             ValueError: with nothing to ask for, or instructions too long (French message).
         """
-        from ..engines.hook.choice import read_choice
 
         run_dir = run_dir.resolve()
         instructions = instructions.strip()
@@ -631,7 +632,7 @@ class Pipeline:
         self, run_dir: Path, scene: int | None = None, style: str | None = None, title: str | None = None
     ) -> dict[str, Any]:
         """Make ``cover.png`` (#424). Free and local; ``None`` keeps the saved choice, ``auto`` the automatic style."""
-        from ..engines.publishing import cover
+        # Late: it loads NumPy and OpenCV.
         from .thumbnail import create
 
         run_dir = run_dir.resolve()
@@ -655,7 +656,6 @@ class Pipeline:
 
     def shot_review(self, run_dir: Path) -> dict[str, Any]:
         """Read the images again (#434): writes ``shot_review.json``. Nothing is applied nor drawn."""
-        from ..engines.images.shot_review import ShotReviewer
 
         run_dir = run_dir.resolve()
         settings = rs.settings_of_run(run_dir, self.settings)
@@ -674,7 +674,6 @@ class Pipeline:
 
     def titles(self, run_dir: Path) -> dict[str, Any]:
         """Propose titles and thumbnail texts (#425): writes ``titles.json``, the script is never touched."""
-        from ..engines.titles.title_engine import TitleError, run_titles
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "titles"):
@@ -693,7 +692,6 @@ class Pipeline:
         The script is never touched. A failure of the engine is a warning with ``ok: False``, not an error: it never
         blocks anything else.
         """
-        from ..engines.hook.hook_engine import HookError, run_hook
 
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "hook"):
@@ -732,7 +730,6 @@ class Pipeline:
         """
         run_dir = run_dir.resolve()
         state = RunState.load(run_dir)
-        from ..core.run_lock import is_locked
 
         estimate = clips_estimate(run_dir, self.settings) if self.settings.clips.enabled else None
         return {

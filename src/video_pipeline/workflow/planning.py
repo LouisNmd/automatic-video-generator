@@ -22,10 +22,12 @@ from pydantic import BaseModel, Field, computed_field
 
 from ..core import costs
 from ..core import run_state as rs
+from ..core.clip_models import get_model
 from ..core.config import Settings, with_duration
 from ..core.files import read_json
 from ..core.run_files import load_script, scene_image
 from ..core.script_models import MAX_CAST
+from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import FactCheckReport, changed_scenes, script_hash
 from ..engines.hook.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
@@ -127,7 +129,6 @@ def _add_review(plan: Plan, settings: Settings) -> None:
 
 def _add_duration_impact(plan: Plan, settings: Settings) -> None:
     """What a video of this duration costs after the script: scenes, key frames and, if animated, the clips."""
-    from ..core.clip_models import get_model
 
     low, high = settings.project.target_duration_seconds
     min_scenes, max_scenes = settings.project.scene_count
@@ -288,9 +289,6 @@ def plan_run(
     # Clips (paid): only when the action makes them.
     wants_clips = action in ("animate", "assemble") or "clips" in force
     if wants_clips and settings.clips.enabled:
-        from ..core.clip_models import get_model
-        from ..engines.clips.generator import ClipGenerator
-
         timeline = load_timeline(run_dir)
         durations = [scene.duration for scene in timeline.scenes] if timeline else []
         if voice_changes or len(durations) != len(texts):
@@ -377,6 +375,7 @@ def plan_layers(
 
     One call per drawing (#275), so the cost is exact.
     """
+    # Late: it loads NumPy and OpenCV.
     from ..engines.images.layers.generator import LayerGenerator
 
     settings = rs.settings_of_run(run_dir, settings)

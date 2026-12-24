@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from ....core.files import write_text_atomic
 from ....core.hashing import sha256_file as _sha
+from ....core.run_lock import run_lock
 from .models import MANUAL, ImageEntry
 
 HISTORY = "history.json"
@@ -279,7 +280,6 @@ def clear(visuals_dir: Path, places: list[str] | None = None) -> Cleared:
     Raises:
         RunLockedError: another command is working on the run.
     """
-    from ....core.run_lock import run_lock
 
     with run_lock(visuals_dir.parent, "clear-image-history"):
         history = load(visuals_dir)

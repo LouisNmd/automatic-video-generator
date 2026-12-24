@@ -14,6 +14,7 @@ _TICKS_PER_SECOND = 10_000_000
 @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=2, max=8), reraise=True)
 def speak(text: str, voice: str, rate: str, output_path: Path) -> list[tuple[str, float, float]]:
     """Write ``text`` read by ``voice`` to ``output_path``; return ``(word, start, end)`` in seconds."""
+    # Late: a heavy SDK.
     import edge_tts
 
     async def _run() -> list[tuple[str, float, float]]:

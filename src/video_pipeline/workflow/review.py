@@ -65,6 +65,7 @@ def clips_estimate(
     Returns None when the run has no voice yet (no ``timeline.json``): the
     length of a clip depends on how long its scene is spoken.
     """
+    # Late: it loads the HTTP client of the clip providers.
     from ..engines.clips.generator import ClipGenerator, clip_length
 
     clip_model = model or get_model(settings)

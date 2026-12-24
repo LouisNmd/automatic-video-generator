@@ -31,12 +31,14 @@ class Unreachable(requests.ConnectionError):
 
 def make_client(api_key: str) -> Any:
     """The only place that builds the SDK's client."""
+    # Late: a heavy SDK.
     from elevenlabs.client import ElevenLabs
 
     return ElevenLabs(api_key=api_key)
 
 
 def voice_settings(**values: Any) -> Any:
+    # Late: a heavy SDK.
     from elevenlabs import VoiceSettings
 
     return VoiceSettings(**values)
@@ -113,6 +115,7 @@ def explain_sound(error: Exception) -> str:
 @retry(stop=stop_after_attempt(2), retry=retry_if_exception_type(Unreachable), reraise=True)
 def sound(settings: Settings, prompt: str, seconds: float, model: str) -> tuple[bytes, dict[str, str]]:
     """One request. Only a connection that could not be made is tried again (nothing was sent, nothing billed)."""
+    # Late: a heavy SDK.
     import httpx
 
     client = make_client(settings.elevenlabs_api_key)
@@ -164,6 +167,7 @@ def music(
 
     ``force_instrumental`` and ``music_length_ms`` are always sent: no sung words, and a length known for the cost.
     """
+    # Late: a heavy SDK.
     import httpx
 
     client = make_client(settings.elevenlabs_api_key)

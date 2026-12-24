@@ -389,9 +389,11 @@ def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> 
 
 
 def _hook_state(monkeypatch: pytest.MonkeyPatch, status: str, scenes: list[int], problems: list[str]) -> None:
-    monkeypatch.setattr(choice, "read_choice", lambda run_dir: None)
+    from video_pipeline.workflow import validation
+
+    monkeypatch.setattr(validation, "read_choice", lambda run_dir: None)
     monkeypatch.setattr(
-        choice,
+        validation,
         "reverification",
         lambda run_dir, chosen: choice.Reverification(status=status, scenes=scenes, problems=problems),  # type: ignore[arg-type]
     )

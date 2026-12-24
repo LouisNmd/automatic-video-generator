@@ -30,6 +30,7 @@ from ...core import events
 from ...core import run_state as rs
 from ...core.config import Settings
 from ...core.hashing import sha256_file, sha256_json, sha256_text
+from ...core.scene2d_choices import choice_of
 from ...core.segments import (
     SEGMENT_CRF,
     SEGMENT_PRESET,
@@ -43,6 +44,7 @@ from ...core.tools import ffmpeg
 from ..sound import ambience
 from .assembler import Assembler
 from .inputs import load_inputs, video_chain
+from .preview_state import PreviewState
 from .transitions import write_slide
 
 
@@ -67,7 +69,8 @@ def segment_key(settings: Settings, source: Path, chain: str, frames: int, still
 
 def _is_2d(run_dir: Path, index: int) -> bool:
     """Whether scene ``index`` is drawn by the 2D engine (#180): accepted layer drawings, no clip."""
-    from ..motion2d.render import is_2d  # lazy: NumPy and OpenCV are loaded only for a 2D scene
+    # Late: it loads NumPy and OpenCV, for a 2D scene only.
+    from ..motion2d.render import is_2d
 
     return is_2d(run_dir, index, False)
 
@@ -77,6 +80,7 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
 
     The flash of the first frames stays; the scene has its own camera (#409) and no punch-in.
     """
+    # Late: it loads NumPy and OpenCV, for a 2D scene only.
     from ..motion2d.render import render_2d, scene_setup, segment_key_2d
 
     frames, fps = inputs.frames[index], inputs.fps
@@ -112,7 +116,6 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
 
 
 def _scene_state(settings: Settings, run_dir: Path, index: int) -> str | None:
-    from .preview_state import PreviewState  # lazy: it reads this module
 
     return PreviewState(settings, run_dir).fingerprint(index)
 
@@ -306,7 +309,6 @@ def undrawn_2d(run_dir: Path, index: int, has_clip: bool) -> str | None:
     A scene with a staging is in the 2D mode unless the user chose another one; until its layer drawings are made
     and accepted, the classic path would silently show the still image instead.
     """
-    from ...core.scene2d_choices import choice_of
 
     if has_clip:
         return None
@@ -406,7 +408,6 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
         logger.error(f"FFmpeg (aperçu {index}) : {result.stderr[-2000:]}")
         raise RuntimeError(f"L'aperçu de la scène {index + 1} a échoué : voir le journal.")
     new.replace(target)
-    from .preview_state import PreviewState  # lazy: it reads this module
 
     PreviewState(settings, run_dir).record(index)
     events.scene("preview", index, "done", detail=f"{length:.1f} s")

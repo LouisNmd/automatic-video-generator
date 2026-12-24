@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field
 from ..core import cover_data
 from ..core import run_state as rs
 from ..core.local_models import models_available
+from ..core.run_files import scene_image
 from ..engines.publishing import PostContent, cover
 from ..engines.publishing.cover import COVER, candidates, chosen_cover, default_cover
 from ..engines.publishing.kit import build_kits
@@ -90,7 +92,6 @@ class PublishKit(BaseModel):
 
 
 def _cover(run_dir: Path, detail: RunDetail, script: dict[str, Any]) -> CoverView:
-    from ..core.run_files import scene_image
 
     available = candidates(run_dir, script)
     texts = {s.index: s.text for s in detail.scenes or []}
@@ -157,7 +158,6 @@ def preview(run_dir: Path, detail: RunDetail) -> PublishKit:
 
 
 def _raw_script(run_dir: Path) -> dict[str, Any] | None:
-    import json
 
     try:
         data = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))

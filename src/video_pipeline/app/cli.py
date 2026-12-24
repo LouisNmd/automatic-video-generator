@@ -16,9 +16,16 @@ from ..core import costs, events
 from ..core import run_state as rs
 from ..core.config import SECRET_FIELDS, Settings, load_settings, parse_duration
 from ..core.logs import setup_logging
+from ..core.run_lock import run_lock
+from ..core.tools import FFMPEG_HELP, missing_tools
 from ..engines.hook.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
+from ..engines.images.layers import refusals
+from ..engines.motion2d import require
 from ..engines.script.motion_writer import MAX_HINT_CHARS
-from ..engines.sound import ambience
+from ..engines.sound import ambience, music_generator
+from ..engines.themes.theme_suggester import ThemeSuggester
+from ..engines.voice import voices
+from ..workflow.check import run
 from ..workflow.pipeline import REGENERABLE, Pipeline
 from ..workflow.planning import plan_ambience, plan_layers
 from ..workflow.validation import LABELS, UNTIL_STAGES, VALIDATABLE
@@ -342,11 +349,9 @@ def run_command(
     if args.command == "suggest":
         return _suggest(settings, args)
     if args.command == "check":
-        from ..workflow.check import run
-
         return run()
     if args.command == "motion-check":
-        from ..engines.motion2d import require
+        # Late: it loads NumPy and OpenCV.
         from ..engines.motion2d.diagnostic import render_check
 
         require()
@@ -355,8 +360,6 @@ def run_command(
         return _voices(settings, args)
     if args.command == "music":
         return _music(settings, args)
-
-    from ..core.tools import FFMPEG_HELP, missing_tools
 
     if args.command in RUN_COMMANDS and missing_tools():
         raise RuntimeError(FFMPEG_HELP)
@@ -521,9 +524,7 @@ def _ambience(settings: Settings, args: argparse.Namespace) -> Any:
 
 def _layers_free(settings: Settings, args: argparse.Namespace) -> Path:
     """``layers --report``, ``--recheck`` and ``--keep``: free, no network, the second and third under the run lock."""
-    from ..core import run_state as rs
-    from ..core.run_lock import run_lock
-    from ..engines.images.layers import refusals
+    # Late: it loads NumPy and OpenCV.
     from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
 
     run_dir: Path = args.run_dir.resolve()
@@ -550,7 +551,6 @@ def _layers_free(settings: Settings, args: argparse.Namespace) -> Path:
 
 
 def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
-    from ..engines.voice import voices
 
     if args.add:
         voice_id = elevenlabs.add_voice(settings, *args.add)
@@ -573,8 +573,6 @@ def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _music(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
-    from ..core import costs
-    from ..engines.sound import music_generator
 
     seconds = args.seconds or settings.music.default_seconds
     music_generator.check_request(seconds, args.generate, args.model)
@@ -591,7 +589,6 @@ def _music(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _suggest(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
-    from ..engines.themes.theme_suggester import ThemeSuggester
 
     result = ThemeSuggester(settings).suggest(count=args.count, seed=args.seed).model_dump(mode="json")
     if args.json:

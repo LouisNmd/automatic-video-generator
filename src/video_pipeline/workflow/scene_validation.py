@@ -60,7 +60,7 @@ def _digest(*parts: object) -> str:
     return sha256_json(parts, ensure_ascii=False, sort_keys=True, default=str)
 
 
-class _Facts(BaseModel):
+class RunFacts(BaseModel):
     """What the run says about the scenes, read once for all of them."""
 
     model_config = {"arbitrary_types_allowed": True}
@@ -122,16 +122,16 @@ def _two_d_scenes(scenes: list[Any], choices: Any) -> set[int]:
     return found
 
 
-def _facts(run_dir: Path, settings: Settings) -> _Facts:
+def read_facts(run_dir: Path, settings: Settings) -> RunFacts:
     try:
         raw = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return _Facts()
+        return RunFacts()
     scenes = raw.get("scenes") if isinstance(raw, dict) else None
     if not isinstance(scenes, list):
-        return _Facts()
+        return RunFacts()
     count = len(scenes)
-    facts = _Facts(count=count, clips_enabled=settings.clips.enabled, fps=settings.assembler.fps)
+    facts = RunFacts(count=count, clips_enabled=settings.clips.enabled, fps=settings.assembler.fps)
     index = ClipGenerator.load_index(run_dir / rs.CLIPS_DIR) if (run_dir / rs.CLIPS_DIR).is_dir() else None
     selected = None if index is None else index.selected
     if index is not None:
@@ -163,7 +163,7 @@ def _facts(run_dir: Path, settings: Settings) -> _Facts:
     return facts
 
 
-def _length(facts: _Facts, settings: Settings, i: int) -> int | None:
+def _length(facts: RunFacts, settings: Settings, i: int) -> int | None:
     """Whole seconds asked to the model for scene ``i`` (its own model and duration when it has them)."""
     try:
         generator = ClipGenerator(settings)
@@ -174,7 +174,7 @@ def _length(facts: _Facts, settings: Settings, i: int) -> int | None:
         return None
 
 
-def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | None]:
+def part_fingerprints(facts: RunFacts, settings: Settings, i: int) -> dict[str, str | None]:
     image = facts.images.get(i) or ("2d" if i in facts.two_d else None)
     engine = facts.engine.get(i)
     # An old run, or a scene that follows the engine, keeps the fingerprint it always had.
@@ -196,14 +196,14 @@ def _fingerprints(facts: _Facts, settings: Settings, i: int) -> dict[str, str | 
 
 def scene_states(run_dir: Path, settings: Settings, running: str | None = None) -> list[dict[str, ScenePartState]]:
     """State of the three parts of every scene, in scene order (empty without a readable script)."""
-    facts = _facts(run_dir, settings)
+    facts = read_facts(run_dir, settings)
     if not facts.count:
         return []
     state = RunState.load(run_dir)
     stage_ok = _stages_validated(state)
     result: list[dict[str, ScenePartState]] = []
     for i in range(facts.count):
-        fps = _fingerprints(facts, settings, i)
+        fps = part_fingerprints(facts, settings, i)
         skipped = not (facts.clips_enabled and i in facts.selected)
         recorded = state.scene_validations.get(str(i), {})
         views: dict[str, ScenePartState] = {}
@@ -242,7 +242,7 @@ def _stages_validated(state: RunState) -> set[str]:
 
 
 def _stale_reason(
-    part: str, validation: Validation, fp: str, fps: dict[str, str | None], facts: _Facts, i: int
+    part: str, validation: Validation, fp: str, fps: dict[str, str | None], facts: RunFacts, i: int
 ) -> str | None:
     if part == "image" and i in facts.image_redo:
         return "le texte, le plan ou un personnage a changé : image à refaire"

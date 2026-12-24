@@ -19,6 +19,7 @@ import numpy as np
 from ...core.camera import plan_camera_2d
 from ...core.config import Settings
 from ...core.local_models import models_available
+from . import MotionUnavailableError, require
 from .layer import Canvas
 from .lit import breathing
 from .parallax import measure, prepare
@@ -86,7 +87,6 @@ def render_check(settings: Settings, target: Path | None = None) -> dict[str, An
 
 def report_lines(settings: Settings) -> list[str]:
     """Lignes de ``video-gen check`` : versions des bibliothèques et rendu de diagnostic (ou la raison de l'échec)."""
-    from . import MotionUnavailableError, require
 
     try:
         require()

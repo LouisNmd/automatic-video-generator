@@ -574,9 +574,7 @@ def test_launching_draws_then_renders_the_preview_of_each_scene_in_the_same_task
     ai = FakeGemini(Settings())
     monkeypatch.setattr("video_pipeline.engines.images.layers.generator.GeminiImageGenerator", lambda settings: ai)
     previews: list[int] = []
-    monkeypatch.setattr(
-        "video_pipeline.engines.montage.scene_render.render_preview", lambda s, r, n: previews.append(n) or r
-    )
+    monkeypatch.setattr("video_pipeline.workflow.pipeline.render_preview", lambda s, r, n: previews.append(n) or r)
     Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
     assert ai.kinds() == ["scene"] and previews == [3]
 
@@ -590,9 +588,7 @@ def test_a_failed_drawing_does_not_launch_the_preview(run: tuple[Path, Path], mo
     ai.failing = set(EVERYTHING_FAILS)
     monkeypatch.setattr("video_pipeline.engines.images.layers.generator.GeminiImageGenerator", lambda settings: ai)
     previews: list[int] = []
-    monkeypatch.setattr(
-        "video_pipeline.engines.montage.scene_render.render_preview", lambda s, r, n: previews.append(n) or r
-    )
+    monkeypatch.setattr("video_pipeline.workflow.pipeline.render_preview", lambda s, r, n: previews.append(n) or r)
     with pytest.raises(RuntimeError):
         Pipeline(Settings()).layers(run_dir, scenes={3}, then_preview=True)
     assert previews == []

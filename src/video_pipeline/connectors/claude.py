@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, TypeVar, cast
 
 import anthropic
+from anthropic.lib._parse._transform import transformed_json_schema
 from loguru import logger
 from pydantic import BaseModel, TypeAdapter
 
@@ -39,7 +40,6 @@ _UNUSABLE_STOPS = {
 
 def _json_format(schema: type[BaseModel]) -> dict[str, Any]:
     """The ``output_config.format`` the SDK builds from ``output_format`` (same schema transformation)."""
-    from anthropic.lib._parse._transform import transformed_json_schema
 
     return {"type": "json_schema", "schema": transformed_json_schema(TypeAdapter(schema))}
 

@@ -136,6 +136,7 @@ def build_report(
 
 
 def _detail(run_dir: Path, settings: Settings) -> Any:
+    # Late: the run page loads NumPy, OpenCV and SDKs.
     from .run_detail import build_detail
 
     try:

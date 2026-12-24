@@ -350,13 +350,13 @@ def test_a_camera_move_on_an_animated_scene_is_reported_not_ignored_silently(
 
 
 def test_the_scene_validation_follows_the_chosen_duration(tmp_path: Path) -> None:
-    from video_pipeline.workflow.scene_validation import _facts, _length
+    from video_pipeline.workflow.scene_validation import _length, read_facts
 
     run = full_run(tmp_path / "output")
     settings = Settings()
-    default = _length(_facts(run, settings), settings, 1)
+    default = _length(read_facts(run, settings), settings, 1)
     ClipGenerator.save_index(run / rs.CLIPS_DIR, ClipsIndex(scene_durations={"1": 12}))
-    assert _length(_facts(run, settings), settings, 1) == 12 != default
+    assert _length(read_facts(run, settings), settings, 1) == 12 != default
 
 
 def _unused() -> tuple[Any, ...]:  # keeps the shared fixtures imported for pytest

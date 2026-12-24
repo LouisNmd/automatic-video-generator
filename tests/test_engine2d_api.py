@@ -271,14 +271,14 @@ def test_a_dropped_image_replaces_a_drawing_and_is_marked_as_the_users(
 def test_the_choice_changes_only_the_image_state_of_its_scene(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
-    from video_pipeline.workflow.scene_validation import _facts, _fingerprints
+    from video_pipeline.workflow.scene_validation import part_fingerprints, read_facts
 
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
     settings = Settings()
-    before = [_fingerprints(_facts(run, settings), settings, i) for i in range(7)]
+    before = [part_fingerprints(read_facts(run, settings), settings, i) for i in range(7)]
     http.put(_url(run, 5), json={"intensity": 150})
-    after = [_fingerprints(_facts(run, settings), settings, i) for i in range(7)]
+    after = [part_fingerprints(read_facts(run, settings), settings, i) for i in range(7)]
     changed = [i for i in range(7) if before[i] != after[i]]
     assert changed == [5] and before[5]["animation"] == after[5]["animation"]
 
