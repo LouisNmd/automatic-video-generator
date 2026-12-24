@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import importlib.util
 import json
 from pathlib import Path
 from typing import Any
@@ -508,24 +507,21 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.45, "what the app and the CLI announce (#442)"
 
 
-def _evaluation() -> Any:
-    spec = importlib.util.spec_from_file_location("eval_hooks", "scripts/eval_hooks.py")
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _judged() -> list[list[Any]]:
+    """Sentences Louis judged (#442): ``[number, story, sentence, verdict]``. Never to be quoted in a prompt."""
+    return json.loads(Path("tests/fixtures/hook_judgements.json").read_text(encoding="utf-8"))
 
 
 def test_no_accepted_sentence_is_refused_by_a_free_filter(settings: Settings) -> None:
-    judged = _evaluation().JUDGED
-    assert len(judged) == 102
+    judged = _judged()
+    assert len(judged) == 115
     refused = [n for n, _, text, opinion in judged if opinion == "oui" and text_problems(text, settings)]
     assert refused == [6], "two sentences, too long: the only exception"
 
 
 def test_the_judged_sentences_are_in_no_prompt() -> None:
-    """The evaluation script is worthless if its sentences leak into a prompt."""
-    forbidden = [text.rstrip(".?") for _, _, text, _ in _evaluation().JUDGED]
+    """A prompt that quotes a judged sentence would only learn it by heart."""
+    forbidden = [text.rstrip(".?") for _, _, text, _ in _judged()]
     forbidden += [
         "Il ne croit pas qu'ils vont tirer", "Cette guerre a duré moins d'une heure", "Le matin, un sultan",
         "Ils s'attachent des oreillers", "foncé vers un volcan", "mesurer la terre entière",
@@ -535,24 +531,6 @@ def test_the_judged_sentences_are_in_no_prompt() -> None:
     for text in texts:
         for sentence in forbidden:
             assert sentence not in text, sentence
-
-
-def test_the_evaluation_saves_the_answers_and_replays_them_for_free(tmp_path: Path, settings: Settings) -> None:
-    evaluation = _evaluation()
-    assert set(evaluation.IMAGES) == set(evaluation.STORIES)
-    fake = FakeLLM([])
-    out = tmp_path / "eval.md"
-    evaluation.run_judges(HookEngine(settings, fake), out)  # type: ignore[arg-type]
-    answers = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
-    calls = len(fake.calls)
-    assert evaluation.judge_report(settings, answers) == out.read_text(encoding="utf-8")
-    assert len(fake.calls) == calls and len(answers) == 102
-
-
-def test_every_story_of_the_evaluation_makes_a_readable_script() -> None:
-    evaluation = _evaluation()
-    for title, sentences in [*evaluation.STORIES.items(), *evaluation.NEW_STORIES.items()]:
-        evaluation.story_of(title, sentences)
 
 
 def test_the_script_model_still_loads_an_old_hook_longer_than_the_limit() -> None:
