@@ -6,9 +6,9 @@ import cv2
 import numpy as np
 import pytest
 
-from video_pipeline.motion2d import ENGINE_VERSION
-from video_pipeline.motion2d.ambience import MIN_LIGHT_CONTRAST, glow, is_daytime, warm
-from video_pipeline.motion2d.recipes import Decor
+from video_pipeline.engines.motion2d import ENGINE_VERSION
+from video_pipeline.engines.motion2d.ambience import MIN_LIGHT_CONTRAST, glow, is_daytime, warm
+from video_pipeline.engines.motion2d.recipes import Decor
 
 H, W = 1920, 1080  # the canvas of the engine (portrait)
 INSTANTS = (0.0, 0.37, 1.9)

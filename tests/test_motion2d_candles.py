@@ -11,10 +11,10 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline.motion2d.ambience import warm
-from video_pipeline.motion2d.candles import find_flames
-from video_pipeline.motion2d.layer import Image
-from video_pipeline.motion2d.recipes import Decor, _protection
+from video_pipeline.engines.motion2d.ambience import warm
+from video_pipeline.engines.motion2d.candles import find_flames
+from video_pipeline.engines.motion2d.layer import Image
+from video_pipeline.engines.motion2d.recipes import Decor, _protection
 
 W, H = 1080, 1920
 INK = (12, 14, 18)

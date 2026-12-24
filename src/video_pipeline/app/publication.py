@@ -8,11 +8,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
-from ..motion2d.model import models_available
-from ..publishing import PostContent, cover
-from ..publishing.cover import COVER, candidates, chosen_cover, default_cover
-from ..publishing.kit import build_kits
-from ..title_engine import read_titles
+from ..engines.motion2d.model import models_available
+from ..engines.publishing import PostContent, cover
+from ..engines.publishing.cover import COVER, candidates, chosen_cover, default_cover
+from ..engines.publishing.kit import build_kits
+from ..engines.titles.title_engine import read_titles
 from .run_detail import Media, RunDetail, media
 from .runs import PublicationSummary
 
@@ -89,7 +89,7 @@ class PublishKit(BaseModel):
 
 
 def _cover(run_dir: Path, detail: RunDetail, script: dict[str, Any]) -> CoverView:
-    from ..visuals import scene_image
+    from ..engines.images.visuals import scene_image
 
     available = candidates(run_dir, script)
     texts = {s.index: s.text for s in detail.scenes or []}

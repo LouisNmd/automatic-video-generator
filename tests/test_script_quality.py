@@ -12,10 +12,10 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
 from video_pipeline.core.script_rules import validate_script
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
-from video_pipeline.pipeline import FactCheckBlocked, Pipeline
-from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_review import Review
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, script_hash
+from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_review import Review
+from video_pipeline.workflow.pipeline import FactCheckBlocked, Pipeline
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 

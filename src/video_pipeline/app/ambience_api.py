@@ -10,13 +10,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import ambience
 from ..core import costs
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, is_locked
-from ..planning import Plan, plan_ambience
-from ..sfx_generator import FREE_WARNING
+from ..engines.sound import ambience
+from ..engines.sound.sfx_generator import FREE_WARNING
+from ..workflow.planning import Plan, plan_ambience
 from .jobs import JobView
 from .run_detail import Media, media
 

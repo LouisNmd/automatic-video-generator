@@ -13,12 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from video_pipeline.app import editing
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import run_lock
-from video_pipeline.fact_checker import (
+from video_pipeline.engines.factcheck.fact_checker import (
     ClaimCheck,
     FactChecker,
     FactCheckReport,
@@ -26,8 +25,9 @@ from video_pipeline.fact_checker import (
     changed_scenes,
     script_hash,
 )
-from video_pipeline.planning import plan_run
-from video_pipeline.validation import revalidate_after_edit, stage_states
+from video_pipeline.workflow import editing
+from video_pipeline.workflow.planning import plan_run
+from video_pipeline.workflow.validation import revalidate_after_edit, stage_states
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -184,7 +184,7 @@ def _contested_run(http: TestClient, workdir: Path, verdict: str = "false") -> P
         ClaimCheck(scene=0, claim="c0", verdict=verdict, explanation="e", correction="Mieux", source_numbers=[1]),  # type: ignore[arg-type]
         ClaimCheck(scene=1, claim="c1", verdict="confirmed", explanation="", correction="", source_numbers=[1]),
     ]
-    from video_pipeline.fact_checker import scene_hashes
+    from video_pipeline.engines.factcheck.fact_checker import scene_hashes
 
     FactCheckReport(
         script_hash=script_hash(raw),
@@ -307,7 +307,7 @@ def test_recheck_after_a_fix_is_not_refused_and_is_confirmed(
 
 
 def test_the_estimate_follows_the_number_of_scenes_to_check(tmp_path: Path) -> None:
-    from video_pipeline.fact_checker import scene_hashes
+    from video_pipeline.engines.factcheck.fact_checker import scene_hashes
 
     settings = Settings()
     run = tmp_path / "run"

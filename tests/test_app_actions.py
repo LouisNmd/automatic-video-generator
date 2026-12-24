@@ -17,8 +17,8 @@ from video_pipeline.app.server import AppContext, create_app
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import run_lock
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.planning import plan_run
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.planning import plan_run
 
 from .conftest import make_color_image, requires_ffmpeg
 from .test_app_api import TOKEN_HEADER, keychain, support  # noqa: F401
@@ -205,7 +205,7 @@ def test_dropping_an_image_replaces_the_other_extension(app: tuple[TestClient, A
 def _earlier_stages_validated(monkeypatch: pytest.MonkeyPatch, until: str = "cast") -> None:
     """The run of these tests has no fact-check: the earlier stages are said validated."""
     from video_pipeline.app import server
-    from video_pipeline.validation import StageState, stage_states
+    from video_pipeline.workflow.validation import StageState, stage_states
 
     def states(run_dir: Path, settings: Settings) -> list[StageState]:
         views = stage_states(run_dir, settings)

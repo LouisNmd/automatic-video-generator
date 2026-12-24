@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
-from video_pipeline.clips import ClipGenerator, ClipsIndex
 from video_pipeline.core import run_state as rs
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
+from video_pipeline.engines.clips.generator import ClipGenerator, ClipsIndex
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.main import build_parser, run_command
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.scene_validation import reopen_part, validate_scene
-from video_pipeline.validation import force_stage, stage_states, validate_stage
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.scene_validation import reopen_part, validate_scene
+from video_pipeline.workflow.validation import force_stage, stage_states, validate_stage
 
 from .conftest import requires_ffmpeg
 from .test_validation import _validate_in_order, pipe, statuses  # noqa: F401

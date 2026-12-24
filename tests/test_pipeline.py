@@ -9,9 +9,9 @@ import pytest
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import WordTiming
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.visuals.ai_image import GeminiImageGenerator
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
+from video_pipeline.workflow.pipeline import Pipeline
 
 from .conftest import make_color_image, make_tone, pixel_at, requires_ffmpeg
 
@@ -200,7 +200,7 @@ def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeli
 def test_animate_can_pick_scenes_and_assemble_keeps_the_others_still(
     pipeline: tuple[Pipeline, dict[str, list[Any]]],
 ) -> None:
-    from video_pipeline.clips import ClipGenerator
+    from video_pipeline.engines.clips.generator import ClipGenerator
 
     from .test_clips import FakeClips
 

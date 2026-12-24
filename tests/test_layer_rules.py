@@ -25,27 +25,14 @@ def _words(text: str) -> list[str]:
 
 #: Where each module outside the layer folders belongs. A folder name covers what it holds.
 PLACES: dict[str, str] = {
-    **dict.fromkeys(
-        _words(
-            "theme_suggester script_generator script_review script_rewrite script_style scene_structure plan_writer "
-            "motion_writer proofreader silent_edits silent_voice fact_checker hook_engine title_engine voice_generator "
-            "voices visuals layers archive image_texts image_rewriter shot_review motion2d scene2d_effects clips "
-            "clip_motion music music_generator sfx_generator ambience loudness user_folders captions "
-            "caption_widths camera effects transitions assembler scene_render preview_state publishing"
-        ),
-        "engines",
-    ),
-    **dict.fromkeys(_words("pipeline validation scene_validation planning quality review check"), "workflow"),
-    **dict.fromkeys(_words("app cli main worker bug_report models_download"), "app"),
+    **dict.fromkeys(_words("app main worker"), "app"),
     **{layer: layer for layer in LAYERS},
 }
 
 #: Imports of a higher layer that exist today (``importer -> imported``).
 UPWARD_TODAY: frozenset[str] = frozenset(
     {
-        "pipeline -> app.hook_choice",
-        "scene_render -> pipeline",
-        "validation -> app.hook_choice",
+        "engines.montage.scene_render -> workflow.pipeline",
     }
 )
 
@@ -60,12 +47,12 @@ LONG_TODAY: frozenset[str] = frozenset(
         "app/server.py::create_app",
         "app/shots_api.py::register",
         "core/config.py",
-        "hook_engine.py",
+        "engines/hook/hook_engine.py",
         "main.py::build_parser",
         "main.py::run_command",
-        "pipeline.py",
-        "planning.py::plan_run",
-        "validation.py",
+        "workflow/pipeline.py",
+        "workflow/planning.py::plan_run",
+        "workflow/validation.py",
     }
 )
 
@@ -74,7 +61,7 @@ LONG_TODAY: frozenset[str] = frozenset(
 NETWORK_LIBRARIES = ("requests", "httpx", "anthropic", "elevenlabs", "edge_tts", "urllib.request", "http.client")
 NETWORK_ALLOWED = frozenset({"app.self_update", "app.updates"})
 #: Who may start a process for ffmpeg: its connector, and the frame pipe of the 2D renderer.
-FFMPEG_STARTERS = frozenset({"connectors.ffmpeg", "motion2d.writer"})
+FFMPEG_STARTERS = frozenset({"connectors.ffmpeg", "engines.motion2d.writer"})
 
 
 def _modules() -> dict[str, Path]:

@@ -9,14 +9,14 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from ..archive import actions
 from ..connectors import wikimedia as commons
 from ..core import costs as costing
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.run_state import settings_of_run
-from ..planning import Plan
-from . import editing
+from ..engines.images.archive import actions
+from ..workflow import editing
+from ..workflow.planning import Plan
 from .jobs import JobView
 
 

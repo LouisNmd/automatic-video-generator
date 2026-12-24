@@ -15,15 +15,15 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.clips import ClipGenerator
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.scene2d_choices import load_choices
 from video_pipeline.core.staging import RECIPE_LABELS
-from video_pipeline.layers import analysis
-from video_pipeline.layers.generator import LayerGenerator, load_marks
-from video_pipeline.motion2d.render import is_2d
-from video_pipeline.scene2d_effects import drawing_signature
+from video_pipeline.engines.clips.generator import ClipGenerator
+from video_pipeline.engines.images.layers import analysis
+from video_pipeline.engines.images.layers.generator import LayerGenerator, load_marks
+from video_pipeline.engines.motion2d.render import is_2d
+from video_pipeline.engines.motion2d.scene2d_effects import drawing_signature
 
 from . import test_layers_drawings as d
 from .test_app_actions import app  # noqa: F401
@@ -270,7 +270,7 @@ def test_a_dropped_image_replaces_a_drawing_and_is_marked_as_the_users(
 def test_the_choice_changes_only_the_image_state_of_its_scene(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
-    from video_pipeline.scene_validation import _facts, _fingerprints
+    from video_pipeline.workflow.scene_validation import _facts, _fingerprints
 
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
@@ -347,8 +347,8 @@ def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
 ) -> None:
     from types import SimpleNamespace
 
-    from video_pipeline import scene_render
     from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
+    from video_pipeline.engines.montage import scene_render
 
     _http, _ctx, workdir = app
     run = _drawn_run(workdir, draw=False)
@@ -370,7 +370,7 @@ def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
 def test_a_drawn_2d_scene_is_not_refused(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
-    from video_pipeline import scene_render
+    from video_pipeline.engines.montage import scene_render
 
     _http, _ctx, workdir = app
     assert scene_render.undrawn_2d(_drawn_run(workdir), 0, has_clip=False) is None
@@ -530,12 +530,12 @@ def test_a_flagged_drawing_is_not_asked_again_by_the_button_and_is_named(
 def test_a_validated_image_is_announced_as_to_revalidate(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
-    from video_pipeline.scene_validation import validate_part
+    from video_pipeline.workflow.scene_validation import validate_part
 
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
     from video_pipeline.core.run_state import RunState
-    from video_pipeline.validation import Validation
+    from video_pipeline.workflow.validation import Validation
 
     state = RunState.load(run)
     state.validations["cast"] = Validation(fingerprint="x")
@@ -594,7 +594,7 @@ def test_using_the_composed_image_needs_a_confirmation_and_moves_the_file_aside(
     assert done.status_code == 200 and done.json()["view"]["still_kept"] is None
     assert (visuals / "_remplacées" / "scene_03.png").read_bytes() == mine
     assert (visuals / "scene_03.png").read_bytes() != mine
-    from video_pipeline.visuals import KeyframeGenerator
+    from video_pipeline.engines.images.visuals import KeyframeGenerator
 
     assert KeyframeGenerator.load_index(visuals).scenes["3"].kind == "composed"
     assert {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in others} == others
@@ -710,8 +710,8 @@ def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     from video_pipeline.core.hashing import sha256_file
-    from video_pipeline.visuals import KeyframeGenerator
-    from video_pipeline.visuals.models import GENERATED, ImageEntry
+    from video_pipeline.engines.images.visuals import KeyframeGenerator
+    from video_pipeline.engines.images.visuals.models import GENERATED, ImageEntry
 
     http, _ctx, workdir = app
     script = _object_script()

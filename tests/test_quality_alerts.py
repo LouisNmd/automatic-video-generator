@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from video_pipeline.app.run_detail import QualityWarningView, _blocking
-from video_pipeline.captions import GroupSpeed, ReadingSpeedIssue
 from video_pipeline.core.config import Settings
-from video_pipeline.quality import QualityWarning, collect
+from video_pipeline.engines.montage.captions import GroupSpeed, ReadingSpeedIssue
+from video_pipeline.workflow.quality import QualityWarning, collect
 
 
 class _Step:

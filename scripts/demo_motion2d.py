@@ -17,9 +17,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tests import test_layers_drawings as d
-from video_pipeline.motion2d.recipes import RECIPES, SceneInputs, renderer
-from video_pipeline.motion2d.table import CANVAS
-from video_pipeline.motion2d.writer import FrameWriter
+from video_pipeline.engines.motion2d.recipes import RECIPES, SceneInputs, renderer
+from video_pipeline.engines.motion2d.table import CANVAS
+from video_pipeline.engines.motion2d.writer import FrameWriter
 
 FPS, FRAMES = 30, 120
 ROLES = {"living_set": "decor", "living_scene": "scene", "lit_character": "lit_character", "lit_object": "lit_object"}

@@ -21,8 +21,8 @@ from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core.config import load_settings
 from video_pipeline.core.rhythm import connectors_in, rhythm_problems
 from video_pipeline.core.script_models import Script
-from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_review import ScriptReviewer, spoken_texts
+from video_pipeline.engines.script.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_review import ScriptReviewer, spoken_texts
 
 SUBJECTS = [
     "Le chien brun",

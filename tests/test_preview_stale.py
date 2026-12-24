@@ -12,12 +12,12 @@ from typing import Any
 
 import pytest
 
-from video_pipeline.assembler import Assembler
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.layers.models import LayerEntry, LayersIndex, SceneLayers
-from video_pipeline.preview_state import PREVIEWS, PreviewState
-from video_pipeline.scene_render import SegmentEntry, SegmentsIndex, _chain, load_inputs, segment_key
+from video_pipeline.engines.images.layers.models import LayerEntry, LayersIndex, SceneLayers
+from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.engines.montage.preview_state import PREVIEWS, PreviewState
+from video_pipeline.engines.montage.scene_render import SegmentEntry, SegmentsIndex, _chain, load_inputs, segment_key
 
 
 def _file(path: Path, age: int, content: str = "x") -> Path:
@@ -168,7 +168,7 @@ def test_no_preview_is_never_stale_and_a_broken_run_raises_nothing(tmp_path: Pat
 def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path) -> None:
     """Guard: the key of a segment (still or 2D) must never know a fact the fingerprint ignores."""
     pytest.importorskip("cv2")
-    from video_pipeline.motion2d.render import scene_setup, segment_key_2d
+    from video_pipeline.engines.motion2d.render import scene_setup, segment_key_2d
 
     def keys(run: Path, settings: Settings) -> tuple[str, str]:
         inputs = load_inputs(settings, run)
@@ -177,8 +177,8 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
         assert source is not None
         flash = Assembler(settings)._flash(inputs.effects.scenes[1])
         with pytest.MonkeyPatch.context() as patch:  # the drawings of this test are not real pictures
-            patch.setattr("video_pipeline.motion2d.render.load_bgr", lambda path: path)
-            patch.setattr("video_pipeline.motion2d.render.load_marks", lambda folder, entry: None)
+            patch.setattr("video_pipeline.engines.motion2d.render.load_bgr", lambda path: path)
+            patch.setattr("video_pipeline.engines.motion2d.render.load_marks", lambda folder, entry: None)
             two_d = segment_key_2d(scene_setup(settings, run, 1, inputs), flash) if not _taken(run) else "-"
         return segment_key(settings, source, chain, inputs.frames[1], True), two_d
 
@@ -206,7 +206,7 @@ def test_the_page_tells_the_stale_previews_without_loading_numpy_or_opencv(tmp_p
     run = _run(tmp_path)
     code = (
         "import sys; from pathlib import Path; from video_pipeline.core.config import Settings;"
-        "from video_pipeline.preview_state import PreviewState;"
+        "from video_pipeline.engines.montage.preview_state import PreviewState;"
         "p = PreviewState(Settings(), Path(sys.argv[1]));"
         "assert [p.stale(i) for i in range(3)] == [False] * 3;"
         "assert p.fingerprint(1);"

@@ -11,12 +11,12 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline.clips import ClipGenerator
 from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
-from video_pipeline.visuals.ai_image import GeminiImageGenerator
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.engines.clips.generator import ClipGenerator
+from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
 
 from .conftest import requires_ffmpeg
 from .test_clips import FakeClips, _example, _keyframes, _settings
@@ -345,7 +345,7 @@ def test_the_claude_estimates_follow_their_documented_token_counts() -> None:
 
 
 def test_the_hook_estimate_follows_the_engine_guards() -> None:
-    from video_pipeline.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
+    from video_pipeline.engines.hook.hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
 
     settings = Settings()
 

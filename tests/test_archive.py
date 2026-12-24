@@ -10,14 +10,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.archive import actions, records
-from video_pipeline.clips import ClipGenerator, ClipsIndex
 from video_pipeline.connectors import wikimedia as commons
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.scene2d_choices import choice_of
-from video_pipeline.publishing.base import PostContent
-from video_pipeline.visuals import KeyframeGenerator
+from video_pipeline.engines.clips.generator import ClipGenerator, ClipsIndex
+from video_pipeline.engines.images.archive import actions, records
+from video_pipeline.engines.images.visuals import KeyframeGenerator
+from video_pipeline.engines.publishing.base import PostContent
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -119,7 +119,7 @@ def test_the_caption_carries_the_credit(
     run = full_run(tmp_path)
     actions.use(run, _enabled(), 0, "File:Pont_cc0.jpg")  # even a licence that asks for nothing
     (run / rs.FINAL).write_bytes(b"video")
-    monkeypatch.setattr("video_pipeline.publishing.base.probe_duration", lambda path: 40.0)
+    monkeypatch.setattr("video_pipeline.engines.publishing.base.probe_duration", lambda path: 40.0)
     assert "Image d'archive : « Pont cc0 », Jean Durand, CC0" in PostContent.from_run(run).caption
 
 

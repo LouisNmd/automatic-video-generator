@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline import validation
 from video_pipeline.app import store
-from video_pipeline.assembler import Assembler
 from video_pipeline.core.config import Settings
 from video_pipeline.core.tools import ffmpeg
+from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.workflow import validation
 
 from .conftest import requires_ffmpeg
 

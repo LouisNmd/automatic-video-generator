@@ -7,8 +7,8 @@ from typing import Any
 from video_pipeline.app import store
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.script_generator import Idea, ScriptGenerator
-from video_pipeline.theme_suggester import ThemeSuggester, load_themes
+from video_pipeline.engines.script.script_generator import Idea, ScriptGenerator
+from video_pipeline.engines.themes.theme_suggester import ThemeSuggester, load_themes
 
 from .test_app_api import keychain, support  # noqa: F401
 

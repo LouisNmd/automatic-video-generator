@@ -8,10 +8,10 @@ import cv2
 import numpy as np
 import pytest
 
-from video_pipeline.motion2d import thumbnail as th
-from video_pipeline.motion2d.parallax import Measured
-from video_pipeline.publishing import cover
-from video_pipeline.title_engine import Chosen, TitlesFile
+from video_pipeline.engines.motion2d import thumbnail as th
+from video_pipeline.engines.motion2d.parallax import Measured
+from video_pipeline.engines.publishing import cover
+from video_pipeline.engines.titles.title_engine import Chosen, TitlesFile
 
 from .conftest import requires_ffmpeg
 
@@ -167,6 +167,6 @@ def test_a_new_title_keeps_the_background_and_a_new_drawing_does_not(
 
 
 def test_the_title_stage_does_not_load_opencv() -> None:
-    code = "import sys, video_pipeline.publishing.cover; print('cv2' in sys.modules)"
+    code = "import sys, video_pipeline.engines.publishing.cover; print('cv2' in sys.modules)"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "False", json.dumps(done.stderr[-500:])

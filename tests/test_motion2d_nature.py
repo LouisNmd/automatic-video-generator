@@ -6,9 +6,9 @@ import cv2
 import numpy as np
 import pytest
 
-from video_pipeline.motion2d import ENGINE_VERSION
-from video_pipeline.motion2d.nature import NEAR_SLIDE, Water, has_water, water_mask
-from video_pipeline.motion2d.recipes import Decor, SceneInputs, living_set
+from video_pipeline.engines.motion2d import ENGINE_VERSION
+from video_pipeline.engines.motion2d.nature import NEAR_SLIDE, Water, has_water, water_mask
+from video_pipeline.engines.motion2d.recipes import Decor, SceneInputs, living_set
 
 SEA_TEXT = "a rocky Greek island with pale cliffs and a calm blue Mediterranean sea at sunset"
 H, W = 960, 540

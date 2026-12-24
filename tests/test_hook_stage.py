@@ -9,14 +9,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline.app import hook_choice
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Shot, Staging
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, scene_hashes, script_hash
-from video_pipeline.hook_engine import Edit, HookEntry, HookResult
-from video_pipeline.validation import stage_states, validate_stage
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, scene_hashes, script_hash
+from video_pipeline.engines.hook.hook_engine import Edit, HookEntry, HookResult
+from video_pipeline.workflow import hook_choice
+from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -146,7 +146,7 @@ def test_only_a_finalist_can_be_chosen_and_no_scene_is_added_or_moved(run: Path)
 
 def test_changed_scenes_make_the_factcheck_stale_and_only_those_are_checked_again(run: Path) -> None:
     hook_choice.choose(run, Settings(), "finalist", 1, accepted_edits=[0])
-    from video_pipeline.fact_checker import changed_scenes
+    from video_pipeline.engines.factcheck.fact_checker import changed_scenes
 
     raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
     assert changed_scenes(raw, FactCheckReport.load(run / rs.FACTCHECK)) == [0, 2]
@@ -280,7 +280,7 @@ def test_api_reads_the_finalists_chooses_and_asks_for_a_confirmation_to_recheck(
     )
     assert ok.status_code == 200, ok.text
     assert ok.json()["reverification"]["status"] == "pending"
-    from video_pipeline.planning import Plan, PlanItem
+    from video_pipeline.workflow.planning import Plan, PlanItem
 
     def paid(*_a: Any, **_k: Any) -> Plan:
         plan = Plan(action="stage factcheck", usd_low=0.05, usd_high=0.05)
@@ -308,7 +308,7 @@ def test_preview_counts_words_and_checks_without_writing(run: Path) -> None:
 
 
 def test_a_new_search_keeps_the_previous_finalists_to_look_at(run: Path) -> None:
-    from video_pipeline.hook_engine import keep_previous, read_history
+    from video_pipeline.engines.hook.hook_engine import keep_previous, read_history
 
     assert read_history(run) == []
     keep_previous(run)

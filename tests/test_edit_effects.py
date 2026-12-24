@@ -13,16 +13,16 @@ from typing import Any
 
 import pytest
 
-from video_pipeline.assembler import Assembler
-from video_pipeline.caption_widths import ass_size, descent, key_size
-from video_pipeline.captions import build_ass
 from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import CaptionsConfig, Settings
 from video_pipeline.core.emphasis import emphasis_problem, find_emphasis
 from video_pipeline.core.text import normalize
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.effects import Effects, SceneEffects, build_effects, key_words
+from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.engines.montage.caption_widths import ass_size, descent, key_size
+from video_pipeline.engines.montage.captions import build_ass
+from video_pipeline.engines.montage.effects import Effects, SceneEffects, build_effects, key_words
 
 from .conftest import make_color_image, requires_ffmpeg
 from .render_video import render_video
@@ -92,7 +92,7 @@ def test_a_key_word_must_be_in_the_text_and_short() -> None:
 
 
 def test_never_more_than_three_flashes_in_any_second() -> None:
-    from video_pipeline.effects import limit_flashes, scene_starts
+    from video_pipeline.engines.montage.effects import limit_flashes, scene_starts
 
     starts = scene_starts([0.3] * 10)
     kept, warnings = limit_flashes(list(range(10)), starts)
@@ -104,7 +104,7 @@ def test_never_more_than_three_flashes_in_any_second() -> None:
 
 
 def test_the_normal_flash_choice_is_left_alone() -> None:
-    from video_pipeline.effects import limit_flashes, scene_starts
+    from video_pipeline.engines.montage.effects import limit_flashes, scene_starts
 
     starts = scene_starts([3.0, 3.0, 3.0, 3.0])
     assert limit_flashes([3, 1, 99, -1], starts) == ([1, 3], [])
@@ -418,7 +418,7 @@ def test_a_key_group_is_found_at_the_very_end_and_as_the_whole_sentence() -> Non
 
 
 def test_the_flash_warning_is_singular_for_one_flash_and_plural_for_more() -> None:
-    from video_pipeline.effects import limit_flashes
+    from video_pipeline.engines.montage.effects import limit_flashes
 
     starts = [0.0, 0.2, 0.4, 0.6, 5.0]
     kept, one = limit_flashes([0, 1, 2, 3], starts)

@@ -9,15 +9,16 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import ambience, validation
-from video_pipeline.assembler import Assembler
-from video_pipeline.captions import build_ass
 from video_pipeline.connectors import elevenlabs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline
-from video_pipeline.effects import Background
-from video_pipeline.publishing.base import PostContent
-from video_pipeline.quality import collect
+from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.engines.montage.captions import build_ass
+from video_pipeline.engines.montage.effects import Background
+from video_pipeline.engines.publishing.base import PostContent
+from video_pipeline.engines.sound import ambience
+from video_pipeline.workflow import validation
+from video_pipeline.workflow.quality import collect
 
 from .conftest import make_tone, requires_ffmpeg
 
@@ -133,7 +134,7 @@ def test_only_a_used_sound_changes_fingerprints_credits_and_caption(
     (run / "final.mp4").write_bytes(b"x")
     (run / "script.json").write_text(json.dumps({"title": "T"}), "utf-8")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("video_pipeline.publishing.base.probe_duration", lambda path: 5.0)
+        patch.setattr("video_pipeline.engines.publishing.base.probe_duration", lambda path: 5.0)
         assert "Bruitages générés par IA." in PostContent.from_run(run).caption
     ambience.update(run, 0, enabled=False)
     assert validation.edit_fingerprint(run, _settings()) == before
@@ -220,7 +221,7 @@ def test_the_sound_is_heard_in_its_scene_only_and_nothing_moves(tmp_path: Path, 
 def test_the_preview_and_the_video_from_segments_carry_the_sound(
     tmp_path: Path, calls: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from video_pipeline.scene_render import assemble_from_segments, render_preview
+    from video_pipeline.engines.montage.scene_render import assemble_from_segments, render_preview
 
     from .test_scene_render import _run as segment_run
     from .test_scene_render import _settings as segment_settings

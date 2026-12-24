@@ -16,12 +16,12 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import RunLockedError, run_lock
 from video_pipeline.core.timeline import WordTiming
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, script_hash
+from video_pipeline.engines.images.visuals.ai_image import GeminiImageGenerator
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
 from video_pipeline.main import build_parser, run_command
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.validation import fingerprint, for_screen, screen_label, stage_states, validate_stage
-from video_pipeline.visuals.ai_image import GeminiImageGenerator
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.validation import fingerprint, for_screen, screen_label, stage_states, validate_stage
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .test_pipeline import SCRIPT, FakeScriptGen
@@ -181,7 +181,7 @@ def test_text_change_makes_the_voice_stale_with_elevenlabs_cache(
     settings.use_elevenlabs = True
     settings.elevenlabs_api_key = "k"
     generator = VoiceGenerator(settings)
-    from video_pipeline.voice_generator import TAKE_DATA, compose_take
+    from video_pipeline.engines.voice.voice_generator import TAKE_DATA, compose_take
 
     texts = [scene["text"] for scene in SCRIPT["scenes"]]
     key = generator._take_key(compose_take(texts, generator.direction))
@@ -236,7 +236,7 @@ def test_cli_validate_and_status_json(pipe: tuple[Pipeline, dict[str, list[Any]]
 
 @requires_ffmpeg
 def test_plan_of_one_stage_counts_only_that_stage(pipe: tuple[Pipeline, dict[str, list[Any]]]) -> None:
-    from video_pipeline.planning import plan_stage
+    from video_pipeline.workflow.planning import plan_stage
 
     pipeline, _ = pipe
     run_dir = pipeline.generate_assets("sujet", until="cast")
@@ -326,7 +326,7 @@ def test_validate_takes_the_run_lock(pipe: tuple[Pipeline, dict[str, list[Any]]]
 
 
 def test_the_stage_after_the_last_is_none_and_every_other_has_one() -> None:
-    from video_pipeline.validation import STAGES, next_stage
+    from video_pipeline.workflow.validation import STAGES, next_stage
 
     assert next_stage(STAGES[-1]) is None
     assert next_stage(STAGES[-2]) == STAGES[-1]
@@ -334,7 +334,7 @@ def test_the_stage_after_the_last_is_none_and_every_other_has_one() -> None:
 
 
 def test_the_scenes_changed_by_a_fix_are_named_one_based_in_french() -> None:
-    from video_pipeline.validation import _scenes_modified
+    from video_pipeline.workflow.validation import _scenes_modified
 
     assert _scenes_modified([2]) == "scène 3 modifiée"
     assert _scenes_modified([0, 4]) == "scènes 1 et 5 modifiées"
@@ -343,7 +343,7 @@ def test_the_scenes_changed_by_a_fix_are_named_one_based_in_french() -> None:
 
 def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_while_automatic() -> None:
     from video_pipeline.core.assembly_options import AssemblyOptions
-    from video_pipeline.validation import _automatic_choices
+    from video_pipeline.workflow.validation import _automatic_choices
 
     assert _automatic_choices(AssemblyOptions()) == {"camera_moves", "transition_scenes", "depth_choices"}
     chosen = AssemblyOptions(camera_moves={0: "in"}, depth_choices={0: "flat"}, transition_scenes=[1])
@@ -351,7 +351,7 @@ def test_the_automatic_montage_choices_are_left_out_of_the_fingerprint_only_whil
 
 
 def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_path: Path) -> None:
-    from video_pipeline.validation import _selection_made
+    from video_pipeline.workflow.validation import _selection_made
 
     clips = tmp_path / rs.CLIPS_DIR
     clips.mkdir()
@@ -371,7 +371,7 @@ def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_pat
 
 def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> None:
     from video_pipeline.core.run_state import RunState, Validation
-    from video_pipeline.validation import revalidate_after_edit
+    from video_pipeline.workflow.validation import revalidate_after_edit
 
     settings = Settings()
     settings.factcheck.enabled = False
@@ -388,7 +388,7 @@ def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> 
 
 
 def _hook_state(monkeypatch: pytest.MonkeyPatch, status: str, scenes: list[int], problems: list[str]) -> None:
-    from video_pipeline.app import hook_choice
+    from video_pipeline.workflow import hook_choice
 
     monkeypatch.setattr(hook_choice, "read_choice", lambda run_dir: None)
     monkeypatch.setattr(
@@ -401,7 +401,7 @@ def _hook_state(monkeypatch: pytest.MonkeyPatch, status: str, scenes: list[int],
 def test_a_hook_that_changed_scenes_asks_to_check_them_again_naming_them_one_based(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from video_pipeline.validation import _settle_hook
+    from video_pipeline.workflow.validation import _settle_hook
 
     _hook_state(monkeypatch, "pending", [0, 2], [])
     with pytest.raises(ValueError, match=r"La scène 1, 3 a changé avec l'accroche"):
@@ -411,7 +411,7 @@ def test_a_hook_that_changed_scenes_asks_to_check_them_again_naming_them_one_bas
 def test_a_contested_claim_of_the_hook_only_passes_when_the_person_keeps_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from video_pipeline.validation import _settle_hook
+    from video_pipeline.workflow.validation import _settle_hook
 
     _hook_state(monkeypatch, "contested", [0], ["Scène 1 : à vérifier."])
     with pytest.raises(ValueError, match=r"n.est pas confirmée : Scène 1 : à vérifier\."):
@@ -427,7 +427,7 @@ def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_w
     tmp_path: Path,
 ) -> None:
     from video_pipeline.core.run_state import RunState, Validation
-    from video_pipeline.validation import _hook_skipped
+    from video_pipeline.workflow.validation import _hook_skipped
 
     settings = Settings()
     settings.hook.enabled = False
@@ -453,7 +453,7 @@ def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_w
 
 def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_made_yet(tmp_path: Path) -> None:
     from video_pipeline.core.run_state import RunState
-    from video_pipeline.validation import fingerprint
+    from video_pipeline.workflow.validation import fingerprint
 
     run = RunState(topic="t")
     run.save(tmp_path)
@@ -469,7 +469,7 @@ def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_m
 
 
 def test_the_legacy_title_values_of_the_montage_fingerprint_never_change() -> None:
-    from video_pipeline.validation import _LEGACY_TITLE_SETTINGS
+    from video_pipeline.workflow.validation import _LEGACY_TITLE_SETTINGS
 
     # A Montage validated before the title option was removed (#191) must stay validated: these are the values it
     # was fingerprinted with.

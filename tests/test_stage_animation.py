@@ -9,11 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.clips import ClipGenerator, ClipsIndex
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
-from video_pipeline.validation import MANUAL_START, stage_states
+from video_pipeline.engines.clips.generator import ClipGenerator, ClipsIndex
+from video_pipeline.workflow.validation import MANUAL_START, stage_states
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .render_video import render_video
@@ -27,7 +27,7 @@ BEFORE_KEYFRAMES = ["script", "factcheck", "voice", "cast"]
 @pytest.fixture(autouse=True)
 def _no_redo(monkeypatch: pytest.MonkeyPatch) -> None:
     """The hand-made run has placeholder images: ignore the cache rules (they are tested in test_validation)."""
-    monkeypatch.setattr("video_pipeline.validation._redo_reasons", lambda *a, **k: {})
+    monkeypatch.setattr("video_pipeline.workflow.validation._redo_reasons", lambda *a, **k: {})
 
 
 def _validated_until_keyframes(http: TestClient, run: Path) -> None:

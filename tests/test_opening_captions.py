@@ -10,7 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.captions import (
+from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
+from video_pipeline.engines.montage.captions import (
     CaptionsGenerator,
     build_ass,
     opening_layout,
@@ -18,11 +21,8 @@ from video_pipeline.captions import (
     opening_problems,
     reading_speed,
 )
-from video_pipeline.core.assembly_options import AssemblyOptions
-from video_pipeline.core.config import Settings
-from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.validation import _edit_choices
-from video_pipeline.voice_generator import probe_duration
+from video_pipeline.engines.voice.voice_generator import probe_duration
+from video_pipeline.workflow.validation import _edit_choices
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .render_video import render_video
@@ -224,7 +224,7 @@ def test_the_first_half_second_shows_the_sentence_and_the_length_and_cuts_do_not
 
 
 def test_the_quality_panel_reports_a_long_first_scene_a_silent_start_and_a_long_sentence() -> None:
-    from video_pipeline.quality import opening_warnings
+    from video_pipeline.workflow.quality import opening_warnings
 
     settings = Settings()
     assert opening_warnings(settings, _timeline()) == []

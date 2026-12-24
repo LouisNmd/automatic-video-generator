@@ -9,7 +9,7 @@ import pytest
 
 from video_pipeline.core.config import Settings, resource_path
 from video_pipeline.core.prompt_files import strip_prompt_comments
-from video_pipeline.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
+from video_pipeline.engines.images.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
 
 _SENT = f"Un roi.\n{ANATOMY_RULE}\n{PORTRAIT_RULE}"
 
@@ -18,7 +18,7 @@ def test_the_rule_is_added_when_sending_only(tmp_path: Path, monkeypatch: pytest
     sent: list[list[dict[str, Any]]] = []
     monkeypatch.setattr(GeminiImageGenerator, "_request", lambda self, parts: sent.append(parts) or {})
     monkeypatch.setattr(GeminiImageGenerator, "image_bytes", staticmethod(lambda data: b"png"))
-    monkeypatch.setattr("video_pipeline.visuals.ai_image.costs.record_gemini", lambda *a, **k: None)
+    monkeypatch.setattr("video_pipeline.engines.images.visuals.ai_image.costs.record_gemini", lambda *a, **k: None)
     settings = Settings()
     settings.gemini_api_key = "k"
     GeminiImageGenerator(settings).generate("Un roi.", tmp_path / "a.png")

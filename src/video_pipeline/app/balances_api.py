@@ -19,7 +19,7 @@ from ..connectors import balances as bal
 from ..connectors.balances import new_session as new_session
 from ..core.config import Settings
 from ..core.costs import CostEntry, elevenlabs_usd
-from ..planning import Plan
+from ..workflow.planning import Plan
 from . import keys as keystore
 from . import store
 from .costs_report import BILLING_LINKS, all_entries

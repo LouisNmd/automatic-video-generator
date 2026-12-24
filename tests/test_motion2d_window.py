@@ -12,10 +12,10 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline import scene2d_effects
-from video_pipeline.layers.models import LayersIndex, SceneLayers
-from video_pipeline.motion2d.recipes import Decor
-from video_pipeline.motion2d.skyfind import find_sky
+from video_pipeline.engines.images.layers.models import LayersIndex, SceneLayers
+from video_pipeline.engines.motion2d import scene2d_effects
+from video_pipeline.engines.motion2d.recipes import Decor
+from video_pipeline.engines.motion2d.skyfind import find_sky
 
 H, W = 1920, 1080
 INK = (25, 20, 20)

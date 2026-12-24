@@ -11,7 +11,7 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline
-from video_pipeline.scene_render import assemble_from_segments
+from video_pipeline.engines.montage.scene_render import assemble_from_segments
 
 
 def render_video(

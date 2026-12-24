@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from video_pipeline.publishing.base import PostContent, normalize_hashtags
-from video_pipeline.publishing.kit import build_kit
+from video_pipeline.engines.publishing.base import PostContent, normalize_hashtags
+from video_pipeline.engines.publishing.kit import build_kit
 
 
 def test_hashtags_are_lower_case_clean_and_unique() -> None:

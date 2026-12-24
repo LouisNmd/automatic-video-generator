@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from video_pipeline.app import editing
 from video_pipeline.core.config import Settings
-from video_pipeline.visuals import KeyframeGenerator, history
-from video_pipeline.visuals.models import MANUAL
+from video_pipeline.engines.images.visuals import KeyframeGenerator, history
+from video_pipeline.engines.images.visuals.models import MANUAL
+from video_pipeline.workflow import editing
 
 from .test_visuals import FakeAI, _example, _scenes_with
 

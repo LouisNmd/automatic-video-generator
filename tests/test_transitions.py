@@ -9,10 +9,10 @@ import pytest
 
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.tools import ffmpeg
-from video_pipeline.effects import build_effects
-from video_pipeline.scene_render import assemble_from_segments, load_inputs, render_scene, transitioned
-from video_pipeline.transitions import limit_transitions, suggestions
-from video_pipeline.validation import edit_fingerprint
+from video_pipeline.engines.montage.effects import build_effects
+from video_pipeline.engines.montage.scene_render import assemble_from_segments, load_inputs, render_scene, transitioned
+from video_pipeline.engines.montage.transitions import limit_transitions, suggestions
+from video_pipeline.workflow.validation import edit_fingerprint
 
 from .conftest import requires_ffmpeg
 from .test_scene_render import DURATIONS, _frames, _run, _settings

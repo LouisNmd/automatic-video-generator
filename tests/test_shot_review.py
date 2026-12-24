@@ -14,10 +14,10 @@ from video_pipeline.core.config import Settings, resource_path
 from video_pipeline.core.hashing import sha256_file
 from video_pipeline.core.prompt_files import load_system_prompt
 from video_pipeline.core.script_models import Script
-from video_pipeline.layers import prompts
-from video_pipeline.layers.generator import LayerEntry, LayerGenerator, LayersIndex
-from video_pipeline.shot_review import ShotReview, ShotReviewer, exclusions
-from video_pipeline.validation import stage_states, validate_stage
+from video_pipeline.engines.images.layers import prompts
+from video_pipeline.engines.images.layers.generator import LayerEntry, LayerGenerator, LayersIndex
+from video_pipeline.engines.images.shot_review import ShotReview, ShotReviewer, exclusions
+from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401

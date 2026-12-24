@@ -1,0 +1,305 @@
+"""Video assembler using FFmpeg."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ...connectors import ffmpeg as ffmpeg_runner
+from ...connectors.ffmpeg import escape_filter_path
+from ...core.config import Settings, resource_path
+from ...core.tools import ffmpeg
+from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
+from .effects import Background, SceneEffects
+
+
+class Assembler:
+    """The FFmpeg filters and commands of the final video: each scene's picture, the captions, the audio mix."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
+    # ------------------------------------------------------------ from segments (#163)
+
+    def captions_filter(self, captions_path: Path) -> str:
+        """The ``ass`` filter that burns the captions (with the fonts shipped with the app)."""
+        subtitles = f"ass=filename={escape_filter_path(captions_path)}"
+        fonts_dir = resource_path(self.settings.captions.fonts_dir)
+        if fonts_dir.is_dir():
+            subtitles += f":fontsdir={escape_filter_path(fonts_dir)}"
+        return subtitles
+
+    def build_captioned_command(self, concat_list: Path, captions_path: Path, output_path: Path) -> list[str]:
+        """Join the segments (encoded, no audio) and burn the captions: the video, encoded once at final quality."""
+        fps = self.settings.assembler.fps
+        return [
+            ffmpeg(),
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_list),
+            "-vf",
+            self.captions_filter(captions_path),
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "20",
+            "-r",
+            str(fps),
+            "-pix_fmt",
+            "yuv420p",
+            str(output_path),
+        ]
+
+    def build_mux_command(
+        self,
+        video_path: Path,
+        voice_path: Path,
+        output_path: Path,
+        total: float,
+        music_path: Path | None = None,
+        music_start: float = 0.0,
+        music_gain_db: float = 0.0,
+        backgrounds: list[Background] | None = None,
+    ) -> list[str]:
+        """Mix the whole audio in one pass (voice, music with ducking) under the finished video, copied."""
+        has_music = music_path is not None and music_path.exists()
+        cmd = [ffmpeg(), "-v", "error", "-y", "-i", str(video_path), "-i", str(voice_path)]
+        if has_music:
+            cmd += ["-stream_loop", "-1"]
+            if music_start > 0:
+                cmd += ["-ss", f"{music_start:.3f}"]
+            cmd += ["-i", str(music_path)]
+        backgrounds = backgrounds or []
+        for background in backgrounds:
+            cmd += ["-i", str(background.path)]
+        filters = self._audio_filters(
+            total,
+            has_music,
+            music_gain_db,
+            voice_input=1,
+            music_input=2,
+            backgrounds=backgrounds,
+            ambience_input=2 + has_music,
+        )
+        cmd += [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "0:v",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            "-t",
+            f"{total:.3f}",
+            str(output_path),
+        ]
+        return cmd
+
+    def canvas_size(self) -> tuple[int, int]:
+        """Size of the prepared stills: 2x the video when Ken Burns is on (avoids jitter)."""
+        width, height = self.settings.assembler.size
+        return (2 * width, 2 * height) if self.settings.assembler.ken_burns else (width, height)
+
+    def still_filter(self, image_width: int, image_height: int) -> str:
+        """Filter that turns a source image into a full-screen vertical still."""
+        cw, ch = self.canvas_size()
+        cover = f"scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch}"
+        fit = self.settings.visuals.fit
+        ratio = image_width / max(image_height, 1)
+        if fit == "cover" or (fit == "auto" and ratio <= self.settings.visuals.blur_above_ratio):
+            return cover
+        # Whole image centred over a blurred, darkened copy of itself.
+        sw, sh = cw // 8, ch // 8
+        return (
+            f"split[a][b];"
+            f"[a]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},boxblur=8:2,"
+            f"scale={cw}:{ch},eq=brightness=-0.12[bg];"
+            f"[b]scale={cw}:{ch}:force_original_aspect_ratio=decrease[fg];"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2"
+        )
+
+    def prepare_still(self, source: Path, target: Path) -> Path:
+        """Render ``source`` once at the canvas size, so the video graph stays light."""
+        width, height = ffmpeg_runner.stream_size(source)
+        ffmpeg_runner.run(
+            [
+                ffmpeg(),
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(source),
+                "-vf",
+                self.still_filter(width, height),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(target),
+            ],
+            check=True,
+        )
+        return target
+
+    # ------------------------------------------------------------------ video, inside each scene
+
+    def _camera(self, index: int, duration: float, fx: SceneEffects | None, ken_burns: bool) -> CameraPlan:
+        """The zoom of one scene (see ``camera.py``): one way only, at a bounded speed."""
+        cfg = self.settings.assembler
+        move = scene_move(self.settings, index, fx.camera_move if fx else None) if ken_burns else None
+        frames = max(1, round(duration * cfg.fps))
+        return plan_camera(self.settings, index, frames, move)
+
+    def _flash(self, fx: SceneEffects | None) -> str:
+        """White frames fading out at the start of the scene (inside it: its length never changes)."""
+        if fx is None or not fx.flash or self.settings.assembler.flash.frames <= 0:
+            return ""
+        return f",fade=type=in:start_frame=0:nb_frames={self.settings.assembler.flash.frames}:color=white"
+
+    def _zoompan(self, plan: CameraPlan) -> str:
+        cfg = self.settings.assembler
+        width, height = cfg.size
+        z, x, y = zoom_expression(plan), x_expression(plan), y_expression()
+        return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={cfg.fps}"
+
+    def _static_zoom(self, plan: CameraPlan) -> str:
+        """A fixed tighter framing (the punch-in alone): a plain crop, nothing moves so nothing can shake."""
+        if plan.punch <= 0:
+            return ""
+        width, height = self.settings.assembler.size
+        z = plan.static_zoom
+        return f",crop=w=iw/{z:.5f}:h=ih/{z:.5f}:x=(iw-ow)/2:y=(ih-oh)/2,scale={width}:{height}:flags=lanczos,setsar=1"
+
+    def _scene_filter(self, index: int, duration: float, fx: SceneEffects | None = None) -> str:
+        """Video filter chain for one still image."""
+        cfg = self.settings.assembler
+        width, height = cfg.size
+        plan = self._camera(index, duration, fx, cfg.ken_burns)
+        if not plan.moves:
+            fitted = (
+                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                f"crop={width}:{height},setsar=1,fps={cfg.fps}"
+            )
+            return f"{fitted}{self._static_zoom(plan)}{self._flash(fx)},format=yuv420p"
+        # zoompan rounds positions to whole pixels: it works on a 2x canvas so the motion stays smooth.
+        canvas = (
+            f"scale={2 * width}:{2 * height}:force_original_aspect_ratio=increase,"
+            f"crop={2 * width}:{2 * height},setsar=1"
+        )
+        return f"{canvas},{self._zoompan(plan)},setsar=1{self._flash(fx)},format=yuv420p"
+
+    def _clip_filter(
+        self, duration: float, clip_duration: float, index: int = 0, fx: SceneEffects | None = None
+    ) -> str:
+        """Video filter chain for one clip: fill the screen, fit the scene's duration.
+
+        A clip longer than its scene is cut; a shorter one is slowed down (to ``clips.min_speed`` at most), then
+        its last frame is held. The cut's framing is applied after this fitting; a clip gets
+        no Ken Burns.
+        """
+        cfg = self.settings.assembler
+        width, height = cfg.size
+        stretch = min(max(1.0, duration / max(clip_duration, 0.01)), 1 / self.settings.clips.min_speed)
+        plan = self._camera(index, duration, fx, ken_burns=False)
+        motion = ""
+        if plan.moves:
+            motion = f",scale={2 * width}:{2 * height}:flags=bicubic,{self._zoompan(plan)},setsar=1"
+        else:
+            motion = self._static_zoom(plan)
+        return (
+            f"setpts={stretch:.4f}*(PTS-STARTPTS),"
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,"
+            f"fps={cfg.fps},tpad=stop_mode=clone:stop_duration={duration:.3f},"
+            f"trim=duration={duration:.3f},setpts=PTS-STARTPTS{motion}{self._flash(fx)},format=yuv420p"
+        )
+
+    # ------------------------------------------------------------------ sound
+
+    def _audio_filters(
+        self,
+        total: float,
+        has_music: bool,
+        music_gain_db: float,
+        voice_input: int,
+        music_input: int,
+        backgrounds: list[Background] | None = None,
+        ambience_input: int = 0,
+    ) -> list[str]:
+        """The audio graph, ending on ``[aout]``: voice, music (gain, fades, ducking) and the background sounds of
+        the scenes (#276), mixed in one pass. Without background sound the graph is the one of the music alone.
+
+        The inputs are told by index.
+        """
+        cfg = self.settings.assembler
+        voice_volume = cfg.voice_volume
+        music_volume = cfg.music_volume
+        filters: list[str] = []
+        mix = ["[voice]"]
+        backgrounds = backgrounds or []
+        bed = has_music or bool(backgrounds)
+        ducking = bed and cfg.ducking.enabled
+        if ducking:
+            filters.append(f"[{voice_input}:a]volume={voice_volume},asplit=2[voice][voice_key]")
+        else:
+            filters.append(f"[{voice_input}:a]volume={voice_volume}[voice]")
+        if has_music:
+            # A short fade-in, and a fade-out over the last seconds so the music does not stop dead.
+            fade_in, fade_out = cfg.music_fade_in, min(cfg.music_fade_out, total)
+            fades = ""
+            if fade_in > 0:
+                fades += f",afade=t=in:st=0:d={fade_in:g}"
+            if fade_out > 0:
+                fades += f",afade=t=out:st={max(0.0, total - fade_out):.3f}:d={fade_out:g}"
+            # The fixed gain of a user's own track comes first: the volume and the ducking work on the corrected level.
+            gain = f"volume={music_gain_db:g}dB," if music_gain_db else ""
+            label = "[music_alone]" if backgrounds else "[music_raw]"
+            filters.append(f"[{music_input}:a]{gain}volume={music_volume}{fades}{label}")
+        if backgrounds:
+            sounds = ["[music_alone]"] if has_music else []
+            for n, background in enumerate(backgrounds):
+                length = background.length
+                fade = min(cfg.ambience.ambience_fade, length / 2)
+                chain = f"atrim=duration={length:.3f},asetpts=PTS-STARTPTS,volume={cfg.ambience.ambience_volume:g}"
+                if fade > 0:
+                    chain += f",afade=t=in:st=0:d={fade:.3f},afade=t=out:st={length - fade:.3f}:d={fade:.3f}"
+                delay = round(background.start * 1000)
+                filters.append(f"[{ambience_input + n}:a]{chain},adelay={delay}:all=1[ambience{n}]")
+                sounds.append(f"[ambience{n}]")
+            # One bus for everything under the voice: the same ducking applies, with or without music.
+            joined = f"amix=inputs={len(sounds)}:duration=longest:dropout_transition=0:normalize=0,"
+            pad = "" if has_music else f"apad,atrim=duration={total:.3f},"
+            filters.append(f"{''.join(sounds)}{joined if len(sounds) > 1 else ''}{pad}anull[music_raw]")
+        if bed:
+            if ducking:
+                # The voice drives the compressor: the music goes down while it speaks and comes back after.
+                duck = cfg.ducking
+                filters.append(
+                    f"[music_raw][voice_key]sidechaincompress=threshold={duck.threshold}:ratio={duck.ratio}:"
+                    f"attack=20:release={duck.release}:makeup=1[music]"
+                )
+            else:
+                filters.append("[music_raw]anull[music]")
+            mix.append("[music]")
+        if len(mix) == 1:
+            filters.append("[voice]anull[aout]")
+        else:
+            # normalize=0: otherwise amix divides every input by the number of inputs
+            # and the voice ends up about twice as quiet. The voice is first: it sets the length.
+            filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[aout]")
+
+        return filters

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from video_pipeline.core.script_models import Script
-from video_pipeline.visuals.prompts import (
+from video_pipeline.engines.images.visuals.prompts import (
     NO_TEXT,
     common_prompt,
     generated_keyframe_prompt,

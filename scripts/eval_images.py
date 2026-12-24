@@ -25,8 +25,8 @@ from typing import Any
 
 from video_pipeline.core.config import load_settings
 from video_pipeline.core.script_models import Script
-from video_pipeline.shot_review import ShotReviewer
-from video_pipeline.visuals import load_script
+from video_pipeline.engines.images.shot_review import ShotReviewer
+from video_pipeline.engines.images.visuals import load_script
 
 # (spoken sentence, image Louis refused (French), image he wanted or did not refuse (French), its English plan)
 CASES: list[tuple[str, str, str, str]] = [

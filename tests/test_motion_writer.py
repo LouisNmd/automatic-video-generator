@@ -15,8 +15,8 @@ import pytest
 
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.motion_writer import MAX_HINT_CHARS, MotionBatch, MotionWriter, SceneMotion
-from video_pipeline.pipeline import Pipeline
+from video_pipeline.engines.script.motion_writer import MAX_HINT_CHARS, MotionBatch, MotionWriter, SceneMotion
+from video_pipeline.workflow.pipeline import Pipeline
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 GOOD = "The king lifts his pen, holds it still for a moment, and his eyes slowly close."

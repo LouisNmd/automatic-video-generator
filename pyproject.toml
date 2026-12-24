@@ -18,7 +18,7 @@ dependencies = [
     "pyyaml>=6.0",
     "requests>=2.31",
     "tenacity>=8.2",
-    # The 2D engine (#177, src/video_pipeline/motion2d only, imported lazily). Checked on PyPI on 15 December 2026:
+    # The 2D engine (#177, src/video_pipeline/engines/motion2d only, imported lazily). Checked on PyPI on 15 December 2026:
     # NumPy 2.2.6 installs on CPython 3.10 and 3.12, NumPy 2.5.5 has a macOS x86_64 wheel for 3.15; OpenCV 5.1
     # has an abi3 macOS x86_64 wheel that needs macOS 15. Always the headless build (no Qt, no GUI).
     "numpy>=2.2",

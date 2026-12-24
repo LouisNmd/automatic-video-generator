@@ -7,14 +7,14 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline.clips import ClipGenerator, clip_length
 from video_pipeline.connectors.clip_providers import ClipAPIError, ClipStillRunning, WaveSpeedClient, make_client
 from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
-from video_pipeline.publishing import PostContent
-from video_pipeline.visuals.prompts import motion_prompt
+from video_pipeline.engines.clips.generator import ClipGenerator, clip_length
+from video_pipeline.engines.images.visuals.prompts import motion_prompt
+from video_pipeline.engines.publishing import PostContent
 
 from .conftest import make_clip, make_color_image, make_tone, pixel_at, requires_ffmpeg
 from .render_video import render_video

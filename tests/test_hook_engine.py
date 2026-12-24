@@ -14,8 +14,8 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.prompt_files import load_system_prompt
 from video_pipeline.core.script_models import Script, Shot, Staging
-from video_pipeline.fact_checker import ClaimCheck, FactCheckReport
-from video_pipeline.hook_engine import (
+from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport
+from video_pipeline.engines.hook.hook_engine import (
     FINALISTS,
     MAX_AUTHOR_CHECKS,
     MAX_RANKED,
@@ -39,7 +39,7 @@ from video_pipeline.hook_engine import (
     text_problems,
     viewer_problems,
 )
-from video_pipeline.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_generator import ScriptGenerator
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -482,7 +482,7 @@ def test_without_a_factcheck_the_engine_says_what_to_do_and_leaves_the_script(
 
 
 def test_the_pipeline_command_turns_an_engine_failure_into_a_warning(tmp_path: Path) -> None:
-    from video_pipeline.pipeline import Pipeline
+    from video_pipeline.workflow.pipeline import Pipeline
 
     rs.RunState(topic="x").save(tmp_path)
     (tmp_path / rs.SCRIPT).write_text(json.dumps(EXAMPLE), encoding="utf-8")
@@ -526,7 +526,7 @@ def test_the_judged_sentences_are_in_no_prompt() -> None:
         "Il ne croit pas qu'ils vont tirer", "Cette guerre a duré moins d'une heure", "Le matin, un sultan",
         "Ils s'attachent des oreillers", "foncé vers un volcan", "mesurer la terre entière",
     ]  # fmt: skip
-    texts = [Path("src/video_pipeline/hook_engine.py").read_text(encoding="utf-8")]
+    texts = [Path("src/video_pipeline/engines/hook/hook_engine.py").read_text(encoding="utf-8")]
     texts += [p.read_text(encoding="utf-8") for p in Path("prompts").glob("*.txt")]
     for text in texts:
         for sentence in forbidden:

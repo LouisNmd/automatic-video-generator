@@ -20,11 +20,11 @@ from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.script_models import hook_sentence
 from ..core.staging import RECIPE_LABELS, candidates
-from ..hook_engine import HookEntry, HookResult, read_history
-from ..planning import Plan, plan_stage
-from ..validation import StageState, stage_states
-from . import editing, hook_choice
-from .hook_choice import EditView, HookChoice, Reverification
+from ..engines.hook.hook_engine import HookEntry, HookResult, read_history
+from ..workflow import editing, hook_choice
+from ..workflow.hook_choice import EditView, HookChoice, Reverification
+from ..workflow.planning import Plan, plan_stage
+from ..workflow.validation import StageState, stage_states
 from .jobs import JobView
 
 __all__ = ["register"]

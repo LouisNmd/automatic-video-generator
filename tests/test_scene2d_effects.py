@@ -14,8 +14,8 @@ import cv2
 import numpy as np
 
 from video_pipeline.core.scene2d_choices import Choices, SceneChoice, load_choices, save_choices
-from video_pipeline.motion2d.recipes import STILL_NOTE, SceneInputs, renderer
-from video_pipeline.scene2d_effects import EFFECT_IDS, normalize, read_seen, write_seen
+from video_pipeline.engines.motion2d.recipes import STILL_NOTE, SceneInputs, renderer
+from video_pipeline.engines.motion2d.scene2d_effects import EFFECT_IDS, normalize, read_seen, write_seen
 
 W, H = 1080, 1920
 

@@ -14,12 +14,12 @@ from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.script_models import Script
-from ..image_texts import keep_french
-from ..layers.generator import LAYERS_DIR, LayerGenerator
-from ..planning import Plan, plan_redraw
-from ..shot_review import SceneReview, ShotReview, exclusions, plan_fingerprint
-from ..visuals import load_script
-from . import editing
+from ..engines.images.image_texts import keep_french
+from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
+from ..engines.images.shot_review import SceneReview, ShotReview, exclusions, plan_fingerprint
+from ..engines.images.visuals import load_script
+from ..workflow import editing
+from ..workflow.planning import Plan, plan_redraw
 from .jobs import JobView
 
 

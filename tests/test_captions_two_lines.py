@@ -1,8 +1,8 @@
 """Two lines of captions shown together (#315)."""
 
-from video_pipeline.captions import build_ass, group_lines, group_words, height_problem
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import WordTiming
+from video_pipeline.engines.montage.captions import build_ass, group_lines, group_words, height_problem
 
 
 def _words(text: str) -> list[WordTiming]:
@@ -44,7 +44,7 @@ def test_too_high_is_only_reported_with_two_lines():
 
 
 def test_the_edit_fingerprint_only_moves_with_two_lines(tmp_path):
-    from video_pipeline.validation import edit_fingerprint
+    from video_pipeline.workflow.validation import edit_fingerprint
 
     settings = Settings()
     before = edit_fingerprint(tmp_path, settings)

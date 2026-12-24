@@ -18,8 +18,6 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..archive import records
-from ..clips import ClipGenerator
 from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.files import write_text_atomic
@@ -28,11 +26,13 @@ from ..core.run_lock import RunLockedError, run_lock
 from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
 from ..core.script_models import Script
 from ..core.staging import RECIPE_LABELS, plan_recipes, reason
-from ..layers.analysis import save_png
-from ..layers.beam_place import BeamPlacement, load_placement, save_placement
-from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, load_marks
-from ..layers.marks import light_marks
-from ..layers.models import (
+from ..engines.clips.generator import ClipGenerator
+from ..engines.images.archive import records
+from ..engines.images.layers.analysis import save_png
+from ..engines.images.layers.beam_place import BeamPlacement, load_placement, save_placement
+from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, load_marks
+from ..engines.images.layers.marks import light_marks
+from ..engines.images.layers.models import (
     CONFIDENCE_THRESHOLD,
     MARKED_KINDS,
     LayerEntry,
@@ -42,13 +42,13 @@ from ..layers.models import (
     layer_name,
     marks_path,
 )
-from ..layers.refusals import RecheckResult, RefusalReport
-from ..layers.refusals import report as refusal_report
-from ..planning import Plan, plan_layers
-from ..preview_state import PreviewState
-from ..scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
-from ..visuals import load_script
-from . import editing
+from ..engines.images.layers.refusals import RecheckResult, RefusalReport
+from ..engines.images.layers.refusals import report as refusal_report
+from ..engines.images.visuals import load_script
+from ..engines.montage.preview_state import PreviewState
+from ..engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
+from ..workflow import editing
+from ..workflow.planning import Plan, plan_layers
 from .jobs import JobView
 from .layers_review import ReviewItem, layers_review
 
@@ -648,7 +648,7 @@ def register(
                 f"Scènes {', '.join(str(n) for n in summary.refused_scenes)} : un dessin à vérifier vous attend "
                 "(« Garder ce dessin quand même », gratuit, ou « Redessiner ») ; ce bouton ne le redemande pas."
             )
-        from ..scene_validation import scene_states
+        from ..workflow.scene_validation import scene_states
 
         for state, number in zip(scene_states(run_dir, cfg), range(1, len(script.scenes) + 1), strict=False):
             if number in summary.scenes_to_draw and state["image"].status == "validated":

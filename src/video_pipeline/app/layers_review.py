@@ -17,8 +17,8 @@ from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.hashing import sha256_file
 from ..core.scene2d_choices import load_choices, resolved_mode
-from ..layers.generator import LAYERS_DIR, LayerGenerator
-from ..layers.models import LEGACY_KINDS, layer_name
+from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
+from ..engines.images.layers.models import LEGACY_KINDS, layer_name
 
 __all__ = ["ReviewItem", "layers_review"]
 

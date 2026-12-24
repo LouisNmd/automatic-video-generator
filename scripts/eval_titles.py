@@ -19,7 +19,7 @@ from pathlib import Path
 
 from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core.config import load_settings
-from video_pipeline.title_engine import (
+from video_pipeline.engines.titles.title_engine import (
     AUTHOR_SYSTEM,
     READER_SYSTEM,
     Candidate,

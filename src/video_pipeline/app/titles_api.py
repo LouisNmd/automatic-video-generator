@@ -14,9 +14,9 @@ from ..core import run_state as rs
 from ..core.config import Settings
 from ..core.run_lock import RunLockedError, run_lock
 from ..core.script_models import Script
-from ..planning import Plan
-from ..title_engine import AIMED_CHARS, Chosen, Pair, Refused, read_titles, text_hash
-from . import editing
+from ..engines.titles.title_engine import AIMED_CHARS, Chosen, Pair, Refused, read_titles, text_hash
+from ..workflow import editing
+from ..workflow.planning import Plan
 from .jobs import JobView
 
 

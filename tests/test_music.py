@@ -8,16 +8,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import music as music_module
 from video_pipeline.app.server import AppContext
-from video_pipeline.assembler import Assembler
 from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings, resource_path
-from video_pipeline.music import MINE, NONE, credit_line, load_catalog, resolve_music
-from video_pipeline.pipeline import Pipeline
-from video_pipeline.publishing.base import PostContent
-from video_pipeline.validation import stage_states
+from video_pipeline.engines.montage.assembler import Assembler
+from video_pipeline.engines.publishing.base import PostContent
+from video_pipeline.engines.sound import music as music_module
+from video_pipeline.engines.sound.music import MINE, NONE, credit_line, load_catalog, resolve_music
+from video_pipeline.workflow.pipeline import Pipeline
+from video_pipeline.workflow.validation import stage_states
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
 from .render_video import render_video
@@ -220,7 +220,7 @@ def test_music_never_changes_the_duration(tmp_path: Path) -> None:
 
 @pytest.mark.slow
 def test_the_choice_is_part_of_the_montage_stage(pipe: tuple[Pipeline, dict[str, list]], shipped: Path) -> None:  # noqa: F811
-    from video_pipeline.validation import _edit_choices
+    from video_pipeline.workflow.validation import _edit_choices
 
     pipeline, _ = pipe
     run_dir = pipeline.generate_assets("sujet")

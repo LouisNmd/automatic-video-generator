@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
 from ..core.run_lock import is_locked
-from ..visuals import scene_image
+from ..engines.images.visuals import scene_image
 
 _RUN_NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
 

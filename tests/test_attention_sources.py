@@ -7,7 +7,7 @@ from pathlib import Path
 
 from video_pipeline.core.config import Settings
 from video_pipeline.core.prompt_files import strip_prompt_comments
-from video_pipeline.script_generator import ScriptGenerator
+from video_pipeline.engines.script.script_generator import ScriptGenerator
 
 REGISTRY = Path("docs/attention-sources.md").read_text(encoding="utf-8")
 PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")

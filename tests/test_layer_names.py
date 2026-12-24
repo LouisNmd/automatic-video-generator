@@ -2,7 +2,7 @@
 
 import pytest
 
-from video_pipeline.layers.models import layer_name
+from video_pipeline.engines.images.layers.models import layer_name
 
 
 @pytest.mark.parametrize(

@@ -21,36 +21,28 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import (
-    ambience,
-    effects,
-    fact_checker,
-    hook_engine,
-    image_texts,
-    planning,
-    preview_state,
-    proofreader,
-    scene2d_effects,
-    scene_render,
-    scene_validation,
-    script_review,
-    shot_review,
-    theme_suggester,
-    title_engine,
-    validation,
-)
 from video_pipeline.app import run_detail, store
-from video_pipeline.clips import ClipGenerator
 from video_pipeline.core import run_state as rs
 from video_pipeline.core import scene2d_choices, task_log, timeline
 from video_pipeline.core.config import Settings
 from video_pipeline.core.files import write_json_atomic
-from video_pipeline.layers import beam_place
-from video_pipeline.layers.generator import LayerGenerator
-from video_pipeline.motion2d import render as render2d
-from video_pipeline.publishing import cover
-from video_pipeline.visuals import KeyframeGenerator, history, load_script
-from video_pipeline.voice_generator import VoiceGenerator
+from video_pipeline.engines.clips.generator import ClipGenerator
+from video_pipeline.engines.factcheck import fact_checker
+from video_pipeline.engines.hook import hook_engine
+from video_pipeline.engines.images import image_texts, shot_review
+from video_pipeline.engines.images.layers import beam_place
+from video_pipeline.engines.images.layers.generator import LayerGenerator
+from video_pipeline.engines.images.visuals import KeyframeGenerator, history, load_script
+from video_pipeline.engines.montage import effects, preview_state, scene_render
+from video_pipeline.engines.motion2d import render as render2d
+from video_pipeline.engines.motion2d import scene2d_effects
+from video_pipeline.engines.publishing import cover
+from video_pipeline.engines.script import proofreader, script_review
+from video_pipeline.engines.sound import ambience
+from video_pipeline.engines.themes import theme_suggester
+from video_pipeline.engines.titles import title_engine
+from video_pipeline.engines.voice.voice_generator import VoiceGenerator
+from video_pipeline.workflow import planning, scene_validation, validation
 
 from .conftest import requires_ffmpeg
 

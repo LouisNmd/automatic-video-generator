@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from video_pipeline.core import run_state as rs
-from video_pipeline.publishing import PostContent
+from video_pipeline.engines.publishing import PostContent
 
 from .conftest import make_tone, requires_ffmpeg
 

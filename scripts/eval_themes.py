@@ -19,7 +19,7 @@ from pydantic import BaseModel
 
 from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core.config import load_settings
-from video_pipeline.theme_suggester import ThemeSuggester
+from video_pipeline.engines.themes.theme_suggester import ThemeSuggester
 
 COUNT = 8
 # The engine of 1.8.0 (its instructions word for word, its request shortened), for the comparison only.
