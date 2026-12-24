@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import costs
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
 from video_pipeline.clips import ClipEntry, ClipGenerator
-from video_pipeline.config import Settings
-from video_pipeline.run_state import RunState, Validation
+from video_pipeline.core import costs
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.run_state import RunState, Validation
 from video_pipeline.scene_validation import (
     costs_by_scene,
     next_scene_to_validate,
@@ -188,7 +188,7 @@ def test_a_montage_choice_makes_only_that_scene_stale(tmp_path: Path) -> None:
     for i in range(3):
         validate_part(run, Settings(), i, "image")
         validate_part(run, Settings(), i, "montage")
-    from video_pipeline.effects import AssemblyOptions
+    from video_pipeline.core.assembly_options import AssemblyOptions
 
     AssemblyOptions(flash_scenes=[1]).save(run)
     assert [_status(run, i, "montage") for i in range(3)] == ["validated", "stale", "validated"]

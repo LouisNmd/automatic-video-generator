@@ -18,13 +18,19 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
 from ..archive import records
 from ..clips import ClipGenerator
-from ..config import Settings
+from ..core import run_state as rs
+from ..core.config import Settings
+from ..core.files import write_text_atomic
+from ..core.hashing import sha256_file
+from ..core.run_lock import RunLockedError, run_lock
+from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
+from ..core.script_models import Script
+from ..core.staging import RECIPE_LABELS, plan_recipes, reason
 from ..layers.analysis import save_png
 from ..layers.beam_place import BeamPlacement, load_placement, save_placement
-from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, _write_atomic, load_marks
+from ..layers.generator import LAYERS_DIR, LayerGenerator, _find_cast, load_marks
 from ..layers.marks import light_marks
 from ..layers.models import (
     CONFIDENCE_THRESHOLD,
@@ -40,13 +46,8 @@ from ..layers.refusals import RecheckResult, RefusalReport
 from ..layers.refusals import report as refusal_report
 from ..planning import Plan, plan_layers
 from ..preview_state import PreviewState
-from ..run_lock import RunLockedError, run_lock
-from ..scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
 from ..scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
-from ..script_models import Script
-from ..staging import RECIPE_LABELS, plan_recipes, reason
 from ..visuals import load_script
-from ..visuals.images import sha256
 from . import editing
 from .jobs import JobView
 from .layers_review import ReviewItem, layers_review
@@ -275,7 +276,7 @@ def _urls(run_dir: Path, entry: LayerEntry) -> tuple[str | None, str | None]:
     path = run_dir / rs.VISUALS_DIR / LAYERS_DIR / entry.file
     if not path.is_file():
         return None, None
-    return f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}", sha256(path)[:12]
+    return f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}", sha256_file(path)[:12]
 
 
 def _cast_names(run_dir: Path) -> dict[str, str]:
@@ -478,7 +479,7 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
 
 
 def _atomic_marks(layers_dir: Path, entry: LayerEntry, marks: Marks) -> None:
-    _write_atomic(marks_path(layers_dir, entry), marks.model_dump_json(indent=2))
+    write_text_atomic(marks_path(layers_dir, entry), marks.model_dump_json(indent=2), make_parents=True)
 
 
 def move_mark(run_dir: Path, body: MarkMove) -> None:

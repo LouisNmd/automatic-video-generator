@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 
 from video_pipeline import title_engine as te
-from video_pipeline.config import Settings
-from video_pipeline.script_models import Script
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
 
 ROOT = Path(__file__).resolve().parents[1]
 STORY = [

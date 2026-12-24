@@ -11,10 +11,10 @@ from pathlib import Path
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .config import Settings, resource_path
+from .core.config import Settings, resource_path
+from .core.script_models import Script
 from .image_texts import Drawing, ImageText, Proposal, ProposedText, french_of, keep_french
 from .llm import LLMClient
-from .script_models import Script
 from .visuals.prompts import scene_cast
 
 #: Longest instruction.

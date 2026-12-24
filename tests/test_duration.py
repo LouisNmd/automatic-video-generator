@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app import editing
 from video_pipeline.app.run_detail import build_detail
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import (
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import (
     Settings,
     check_duration,
     parse_duration,
@@ -22,11 +22,12 @@ from video_pipeline.config import (
     scene_count_for,
     with_duration,
 )
+from video_pipeline.core.script_models import DurationFit, Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.main import build_parser
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.planning import plan_run
 from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_models import DurationFit, Script, validate_script
 from video_pipeline.theme_suggester import ThemeSuggester
 
 from .test_app_actions import app  # noqa: F401

@@ -3,53 +3,10 @@
 from __future__ import annotations
 
 import json
-import re
 import subprocess
-import sys
-import unicodedata
-from datetime import datetime
 from pathlib import Path
 
-from loguru import logger
-
-from .tools import ffprobe
-
-
-def setup_logging(level: str = "INFO") -> None:
-    """Configure loguru: console at ``level``, file log at DEBUG."""
-    logger.remove()
-    logger.add(
-        sys.stderr,
-        level=level.upper(),
-        format=(
-            "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | "
-            "<cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>"
-        ),
-    )
-    from .config import data_path
-
-    logger.add(data_path("logs") / "pipeline.log", rotation="10 MB", level="DEBUG")
-
-
-def slugify(text: str) -> str:
-    """Convert text to a filesystem-safe slug."""
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    text = re.sub(r"[^\w\s-]", "", text.lower())
-    return re.sub(r"[-\s]+", "-", text).strip("-")[:50]
-
-
-def create_run_directory(base_dir: Path, topic: str) -> Path:
-    """Create a new, never reused, run directory ``{timestamp}_{slug}``."""
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    name = f"{timestamp}_{slugify(topic) or 'video'}"
-    run_dir = base_dir / name
-    suffix = 2
-    while run_dir.exists():
-        run_dir = base_dir / f"{name}-{suffix}"
-        suffix += 1
-    run_dir.mkdir(parents=True)
-    logger.info(f"Created run directory: {run_dir}")
-    return run_dir
+from .core.tools import ffprobe
 
 
 def probe_duration(media_path: Path) -> float:

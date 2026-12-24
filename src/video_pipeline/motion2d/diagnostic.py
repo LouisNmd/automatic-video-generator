@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from ..camera import plan_camera_2d
-from ..config import Settings
+from ..core.config import Settings
 from .layer import Canvas
 from .lit import breathing
 from .model import models_available

@@ -14,7 +14,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 from .. import __version__
-from ..config import resource_path
+from ..core.config import resource_path
 
 REPOSITORY = "LouisNmd/automatic-video-generator"
 RELEASES_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"

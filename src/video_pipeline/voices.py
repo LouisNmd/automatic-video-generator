@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .config import Settings, missing_setting
+from .core.config import Settings, missing_setting
 from .voice_generator import VoiceGenerator, compose_take
 
 SAMPLE = (

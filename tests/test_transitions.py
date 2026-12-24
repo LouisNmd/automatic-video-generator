@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.effects import AssemblyOptions, build_effects
+from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.tools import ffmpeg
+from video_pipeline.effects import build_effects
 from video_pipeline.scene_render import assemble_from_segments, load_inputs, render_scene, transitioned
-from video_pipeline.tools import ffmpeg
 from video_pipeline.transitions import limit_transitions, suggestions
 from video_pipeline.validation import edit_fingerprint
 
@@ -35,7 +36,7 @@ def test_at_most_one_slide_every_three_cuts_and_none_on_the_first_scene() -> Non
 
 
 def test_a_flash_is_ignored_on_a_cut_that_slides(tmp_path: Path) -> None:
-    from video_pipeline.timeline import Timeline
+    from video_pipeline.core.timeline import Timeline
 
     run = _run(tmp_path)
     timeline = Timeline.load(run / "timeline.json")

@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
+from video_pipeline.core.run_state import RunState
 from video_pipeline.pipeline import Pipeline
-from video_pipeline.run_state import RunState
 from video_pipeline.validation import stage_states, validate_stage
 
 from .conftest import requires_ffmpeg

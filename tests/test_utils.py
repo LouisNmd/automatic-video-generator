@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.config import load_settings
+from video_pipeline.core.config import load_settings
 from video_pipeline.utils import escape_filter_path
 
 from .conftest import requires_ffmpeg

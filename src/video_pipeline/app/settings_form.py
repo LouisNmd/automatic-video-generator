@@ -12,8 +12,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from ..clip_models import catalog
-from ..config import SECRET_FIELDS, Settings, settings_to_json
+from ..core.clip_models import catalog
+from ..core.config import SECRET_FIELDS, Settings, settings_to_json
 
 #: Never shown nor saved through the form.
 HIDDEN = (*SECRET_FIELDS, "output_dir", "temp_dir")

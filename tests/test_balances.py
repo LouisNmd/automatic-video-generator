@@ -16,8 +16,8 @@ from loguru import logger
 from video_pipeline import balances as bal
 from video_pipeline.app import balances_api, keys
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
-from video_pipeline.costs import CostEntry
+from video_pipeline.core.config import Settings
+from video_pipeline.core.costs import CostEntry
 from video_pipeline.planning import Plan
 
 from .test_app_api import client, keychain, make_run, support  # noqa: F401
@@ -186,7 +186,7 @@ def test_elevenlabs_warning_compares_characters() -> None:
 
 
 def _estimate(usd: float) -> Any:
-    from video_pipeline.costs import Estimate
+    from video_pipeline.core.costs import Estimate
 
     return Estimate(usd_low=usd, usd_high=usd, detail="")
 
@@ -299,7 +299,7 @@ def test_the_admin_key_never_appears_in_any_answer_or_log(
 
 
 def test_the_admin_key_is_a_secret_field_and_stays_out_of_the_stored_settings() -> None:
-    from video_pipeline.config import SECRET_FIELDS, settings_to_json
+    from video_pipeline.core.config import SECRET_FIELDS, settings_to_json
 
     assert "anthropic_admin_key" in SECRET_FIELDS
     assert "anthropic_admin_key" not in settings_to_json(Settings(anthropic_admin_key=ADMIN))

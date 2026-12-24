@@ -13,7 +13,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from .effects import emphasis_problem
+from .core.emphasis import emphasis_problem
+from .core.files import read_model
 
 REWRITE = "rewrite.json"
 #: Longest instruction, like the angle of a video (``RunState.brief``).
@@ -67,10 +68,7 @@ class Rewrite(BaseModel):
 
     @classmethod
     def load(cls, path: Path) -> Rewrite | None:
-        try:
-            return cls.model_validate_json(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        return read_model(path, cls)
 
     def group_of(self, index: int) -> list[SceneRewrite]:
         found = next((s for s in self.scenes if s.index == index), None)

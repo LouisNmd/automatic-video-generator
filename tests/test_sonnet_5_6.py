@@ -10,9 +10,9 @@ import httpx2 as httpx
 import pytest
 from pydantic import BaseModel
 
-from video_pipeline import costs
 from video_pipeline.app import store
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core.config import Settings
 from video_pipeline.llm import LLMClient
 
 

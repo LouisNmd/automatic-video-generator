@@ -8,9 +8,9 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
 from video_pipeline.publishing import PostContent
-from video_pipeline.script_models import Script
 from video_pipeline.visuals import CREDITS, KeyframeGenerator, load_script
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.visuals.models import MANUAL
@@ -314,7 +314,7 @@ def test_a_2d_scene_gets_no_key_frame_but_its_cast_is_drawn(
 def test_a_scene_taken_out_of_the_engine_draws_its_key_frame(
     tmp_path: Path, generator: tuple[KeyframeGenerator, FakeAI]
 ) -> None:
-    from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
+    from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
 
     gen, ai = generator
     script = _staged()
@@ -344,7 +344,7 @@ def test_force_draws_a_2d_scene_and_an_existing_key_frame_is_kept(
 
 
 def test_resolved_mode_follows_the_choice_then_the_staging() -> None:
-    from video_pipeline.scene2d_choices import SceneChoice, resolved_mode
+    from video_pipeline.core.scene2d_choices import SceneChoice, resolved_mode
 
     script = Script.model_validate(EXAMPLE)
     assert resolved_mode(script.scenes[0]) == "2d"

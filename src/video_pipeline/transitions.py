@@ -10,7 +10,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from .tools import ffmpeg
+from .core.tools import ffmpeg
 
 __all__ = ["MIN_CUTS_BETWEEN", "limit_transitions", "slide_command", "suggestions", "write_slide"]
 

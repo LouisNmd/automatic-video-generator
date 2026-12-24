@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import hashlib
 import json
 import shutil
 import subprocess
@@ -31,11 +30,12 @@ from typing import Any
 from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from . import costs, events
-from .config import Settings, missing_setting
+from .core import costs, events
+from .core.config import Settings, missing_setting
+from .core.hashing import sha256_text
+from .core.timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
+from .core.tools import ffmpeg
 from .silent_edits import heard_texts, retext
-from .timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
-from .tools import ffmpeg
 from .utils import probe_duration
 
 # edge-tts reports offsets in 100-nanosecond ticks.
@@ -238,7 +238,7 @@ class VoiceGenerator:
         ]
         params.extend(legacy)
         raw = json.dumps(["elevenlabs-take", params, text], ensure_ascii=False)
-        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        return sha256_text(raw)
 
     def _single_take(
         self, texts: list[str], scenes_dir: Path, output_path: Path, force: bool, beats: list[str | None] | None = None
@@ -380,7 +380,7 @@ class VoiceGenerator:
         """Identify an edge-tts clip by its text and every setting that changes the audio."""
         voice = self.settings.voice
         raw = json.dumps(["edge-tts", [voice.fallback_voice, voice.speed], text], ensure_ascii=False)
-        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        return sha256_text(raw)
 
     def _build_timeline(self, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]) -> Timeline:
         pause = self.settings.voice.scene_pause

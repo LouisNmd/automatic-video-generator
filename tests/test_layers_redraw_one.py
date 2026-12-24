@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from video_pipeline.core.hashing import sha256_file
 from video_pipeline.layers.generator import LAYERS_DIR
-from video_pipeline.visuals.images import sha256
 
 from .test_layers import make, make_script, run  # noqa: F401  (fixture)
 
@@ -20,13 +20,13 @@ def test_one_drawing_asked_is_one_call_and_leaves_the_others(run: tuple[Path, Pa
     gen.generate(make_script(), visuals)
     specs, _, _ = gen.specs(make_script())
     for spec in specs:
-        others = {s.file: sha256(visuals / LAYERS_DIR / s.file) for s in specs if s.id != spec.id}
+        others = {s.file: sha256_file(visuals / LAYERS_DIR / s.file) for s in specs if s.id != spec.id}
         again, ai = make()
         plan = again.plan(make_script(), visuals, redraw={spec.id})
         assert plan.new == [spec.id]  # the cost announced is that drawing only
         again.generate(make_script(), visuals, redraw={spec.id})
         assert len(ai.calls) == 1, spec.id
-        assert {name: sha256(visuals / LAYERS_DIR / name) for name in others} == others
+        assert {name: sha256_file(visuals / LAYERS_DIR / name) for name in others} == others
 
 
 def test_a_refused_drawing_and_a_complete_run_are_never_drawn_again_by_themselves(

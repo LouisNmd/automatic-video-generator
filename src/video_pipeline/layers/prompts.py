@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from ..script_models import Scene, Script, Staging
+from ..core.script_models import Scene, Script, Staging
 from ..visuals.prompts import keyframe_prompt
 
 NO_CHARACTER = (

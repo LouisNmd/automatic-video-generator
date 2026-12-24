@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline import config
-from video_pipeline.config import (
+from video_pipeline.core import config
+from video_pipeline.core.config import (
     data_path,
     data_root,
     find_project_root,

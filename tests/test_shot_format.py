@@ -10,8 +10,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from video_pipeline.config import Settings
-from video_pipeline.script_models import Script, validate_script
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.visuals.prompts import generated_keyframe_prompt
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))

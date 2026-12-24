@@ -2,7 +2,7 @@
 
 import pytest
 
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
 from video_pipeline.proofreader import Fix, Proofreader, Proofreading, ProofreadingRecord, refusal
 
 SCRIPT = {

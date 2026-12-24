@@ -7,8 +7,6 @@ every stage fingerprint, so reading never invalidates anything.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -17,10 +15,11 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .config import Settings
+from .core.config import Settings
+from .core.files import read_model, write_json_atomic
+from .core.hashing import sha256_json
+from .core.script_models import spoken_words
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
-from .script_models import spoken_words
 
 PROOFREADING = "proofreading.json"
 _TAG = re.compile(r"\[[^\]]*\]")
@@ -58,10 +57,7 @@ class ProofreadingRecord(BaseModel):
 
     @classmethod
     def load(cls, path: Path) -> ProofreadingRecord | None:
-        try:
-            return cls.model_validate_json(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        return read_model(path, cls)
 
 
 def _texts(script: dict[str, Any]) -> list[str]:
@@ -69,7 +65,7 @@ def _texts(script: dict[str, Any]) -> list[str]:
 
 
 def texts_hash(script: dict[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(_texts(script), ensure_ascii=False).encode("utf-8")).hexdigest()
+    return sha256_json(_texts(script), ensure_ascii=False, sort_keys=False, default=None)
 
 
 def _numbers(text: str) -> Counter[str]:

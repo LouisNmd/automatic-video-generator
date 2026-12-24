@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .timeline import WordTiming
+from .core.timeline import WordTiming
 
 _TAG = re.compile(r"\[[^\]]*\]")
 _EDGES = " .,;:!?…«»\"“”()—–-'"

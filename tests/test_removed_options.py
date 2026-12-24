@@ -10,8 +10,8 @@ import pytest
 import yaml
 from loguru import logger
 
-from video_pipeline import config
 from video_pipeline.app import store
+from video_pipeline.core import config
 
 OLD = {
     "clips": {"provider": "sandai", "sandai": {"enhance_prompt": False}},

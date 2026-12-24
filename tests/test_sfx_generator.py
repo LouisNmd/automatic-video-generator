@@ -10,8 +10,9 @@ from typing import Any, ClassVar
 
 import pytest
 
-from video_pipeline import costs, sfx_generator
-from video_pipeline.config import Settings
+from video_pipeline import sfx_generator
+from video_pipeline.core import costs
+from video_pipeline.core.config import Settings
 
 
 class ApiError(Exception):

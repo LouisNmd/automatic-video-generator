@@ -12,11 +12,11 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from . import run_state as rs
-from .clip_models import ClipModel, get_model
-from .config import Settings
+from .core import run_state as rs
+from .core.clip_models import ClipModel, get_model
+from .core.config import Settings
+from .core.timeline import Timeline
 from .effects import key_words
-from .timeline import Timeline
 
 
 class ClipsEstimate(BaseModel):

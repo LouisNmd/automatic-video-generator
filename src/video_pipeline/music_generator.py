@@ -8,7 +8,6 @@ assembly already brings every music to -20 LUFS.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import shutil
@@ -21,8 +20,11 @@ import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
-from . import balances, costs, music, user_folders
-from .config import Settings, data_path, missing_setting
+from . import balances, music
+from .core import costs
+from .core.config import Settings, data_path, missing_setting
+from .core.files import expand
+from .core.hashing import sha256_bytes
 
 MIN_SECONDS, MAX_SECONDS = 15, 90
 MODELS = ("music_v2_5", "music_v2", "music_v1")
@@ -155,7 +157,7 @@ def generate_music(settings: Settings, prompt: str, seconds: float, model: str |
         raise RuntimeError("ElevenLabs n'a renvoyé aucune musique : réessayez.")
     folder = samples_dir(settings)
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"musique_{hashlib.sha256(audio).hexdigest()[:8]}.mp3"
+    path = folder / f"musique_{sha256_bytes(audio)[:8]}.mp3"
     path.write_bytes(audio)
     costs.record_elevenlabs_music(settings, model, headers, seconds)
     lowered = {k.lower(): v for k, v in headers.items()}
@@ -208,7 +210,7 @@ def default_folder() -> Path:
 
 def music_folder(settings: Settings) -> Path | None:
     """The music folder of the settings, or None when there is none yet."""
-    return user_folders.expand(settings.assembler.music_folder)
+    return expand(settings.assembler.music_folder)
 
 
 def clean_title(title: str) -> str:

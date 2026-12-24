@@ -8,12 +8,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
-from video_pipeline import task_log
 from video_pipeline.app import server
 from video_pipeline.bug_report import MAX_CHARS, build_report
-from video_pipeline.config import Settings
-from video_pipeline.redact import MASK, redact
+from video_pipeline.core import run_state as rs
+from video_pipeline.core import task_log
+from video_pipeline.core.config import Settings
+from video_pipeline.core.redact import MASK, redact
 
 from .test_app_actions import app  # noqa: F401  (fixture)
 from .test_app_api import keychain, support  # noqa: F401

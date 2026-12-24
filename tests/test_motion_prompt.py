@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from video_pipeline.script_models import Script
+from video_pipeline.core.script_models import Script
 from video_pipeline.visuals.prompts import generated_motion_prompt, motion_prompt
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))

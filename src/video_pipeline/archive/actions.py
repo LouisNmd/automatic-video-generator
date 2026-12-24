@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .. import run_state as rs
 from ..clips import ClipGenerator
-from ..config import Settings
-from ..scene2d_choices import SceneChoice, load_choices, save_choices
+from ..core import run_state as rs
+from ..core.config import Settings
+from ..core.scene2d_choices import SceneChoice, load_choices, save_choices
 from ..visuals import KeyframeGenerator, history
 from ..visuals.models import MANUAL, ImageEntry
 from . import commons, records

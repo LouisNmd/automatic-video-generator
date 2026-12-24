@@ -1,24 +1,21 @@
 """Writes the motion of scenes that have none: scripts of the previous format, or scenes whose motion was emptied.
 
 One Claude call writes every asked scene at once. Each answer is checked with the rules of
-:func:`~video_pipeline.script_models.motion_problems`; the scenes that break a rule are asked again, with
+:func:`~video_pipeline.core.script_models.motion_problems`; the scenes that break a rule are asked again, with
 the problems. Nothing is saved here: the caller writes the script only when every asked scene passes.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import tempfile
-from pathlib import Path
 from typing import Any
 
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .config import Settings, resource_path
+from .core.config import Settings, resource_path
+from .core.script_models import Script
+from .core.script_rules import motion_problems
 from .llm import LLMClient
-from .script_models import Script, motion_problems
 
 #: Longest free instruction the person may give for a rewrite (the app and the CLI refuse more).
 MAX_HINT_CHARS = 300
@@ -87,14 +84,6 @@ def apply_motions(raw: dict[str, Any], motions: dict[int, str]) -> dict[str, Any
             shot["frame"] = shot.pop("action")
         shot["motion"] = text
     return raw
-
-
-def write_json_atomic(path: Path, data: dict[str, Any] | list[Any]) -> None:
-    """A temporary file, then a rename: a crash never leaves a half-written script."""
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".script.json.", suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
 
 
 def _problems_of(script: Script, index: int, text: str) -> list[str]:

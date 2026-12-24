@@ -90,7 +90,7 @@ clips:
   # Clips animés : chaque image clé devient la première image d'un clip muet (MAGI-2, 0,08 $ / s).
   # Générés seulement par animate, assemble ou regenerate ... clips, jamais avant votre validation.
   enabled: true          # false : images clés fixes avec effet Ken Burns (gratuit)
-  # Modèle par défaut (liste et prix : src/video_pipeline/clip_models.py ; --model choisit un autre modèle).
+  # Modèle par défaut (liste et prix : src/video_pipeline/core/clip_models.py ; --model choisit un autre modèle).
   model: "magi-2"
   wavespeed:
     base_url: "https://api.wavespeed.ai/api/v3"

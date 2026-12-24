@@ -10,8 +10,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..check import has_libass
-from ..config import Settings
-from ..tools import find_tool
+from ..core.config import Settings
+from ..core.tools import find_tool
 from .keys import KEYS
 
 Level = Literal["ok", "warning", "error"]

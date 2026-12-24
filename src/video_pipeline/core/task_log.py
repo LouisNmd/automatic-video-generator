@@ -6,9 +6,10 @@ Only the last :data:`KEPT` tasks; a task killed with the app never ends, so it h
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
+
+from .files import write_text_atomic
 
 __all__ = ["KEPT", "TASKS", "append", "read"]
 
@@ -40,6 +41,4 @@ def append(run_dir: Path, record: dict[str, Any]) -> None:
         OSError: when the file cannot be written.
     """
     records = [*read(run_dir), record][-KEPT:]
-    tmp = run_dir / f".{TASKS}.tmp"
-    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
-    os.replace(tmp, run_dir / TASKS)
+    write_text_atomic(run_dir / TASKS, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))

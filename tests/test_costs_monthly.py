@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from video_pipeline.app.costs_report import monthly, report
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
-from video_pipeline.costs import COSTS
+from video_pipeline.core.config import Settings
+from video_pipeline.core.costs import COSTS
 
 from .test_app_api import client, keychain, support  # noqa: F401
 

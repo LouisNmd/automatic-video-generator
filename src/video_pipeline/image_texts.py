@@ -7,7 +7,6 @@ two files kept beside a run: the French translations (a cache, in no fingerprint
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,15 +14,15 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .config import Settings
+from .core.config import Settings
+from .core.files import read_model, write_json_atomic
+from .core.hashing import sha256_file, sha256_text
+from .core.run_state import VISUALS_DIR
+from .core.scene2d_choices import choice_of, resolved_mode
+from .core.script_models import Scene, Script
+from .core.staging import RECIPE_LABELS, Recipe
 from .layers.models import LayersIndex
 from .layers.specs import LayerError, planned_recipes, scene_specs
-from .motion_writer import write_json_atomic
-from .run_state import VISUALS_DIR
-from .scene2d_choices import choice_of, resolved_mode
-from .script_models import Scene, Script
-from .staging import RECIPE_LABELS, Recipe
-from .visuals.images import sha256
 from .visuals.prompts import keyframe_prompt
 
 FieldId = Literal["frame", "image_prompt", "decor", "object"]
@@ -73,7 +72,7 @@ class Drawing:
 
 
 def text_hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return sha256_text(text)[:16]
 
 
 def recipe_of(visuals_dir: Path, script: Script, index: int) -> Recipe | None:
@@ -136,7 +135,7 @@ def dropped(visuals_dir: Path, script: Script, index: int, recipe: Recipe | None
         if entry is None:
             continue
         path = folder / entry.file
-        if entry.origin == "manual" or (path.is_file() and entry.sha256 != sha256(path)):
+        if entry.origin == "manual" or (path.is_file() and entry.sha256 != sha256_file(path)):
             return True
     return False
 
@@ -193,10 +192,7 @@ class _Proposals(BaseModel):
 
 
 def _proposals(run_dir: Path) -> _Proposals:
-    try:
-        return _Proposals.model_validate_json((run_dir / PROPOSALS).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return _Proposals()
+    return read_model(run_dir / PROPOSALS, _Proposals) or _Proposals()
 
 
 def proposal_of(run_dir: Path, index: int) -> Proposal | None:

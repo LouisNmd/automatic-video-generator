@@ -12,7 +12,6 @@ in a short list. No absolute path is stored.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import subprocess
@@ -25,11 +24,12 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .. import caption_widths
-from ..config import resource_path
+from ..core.config import resource_path
+from ..core.files import read_model, write_json_atomic
+from ..core.hashing import sha256_file, sha256_json
+from ..core.tools import ffmpeg
 from ..motion2d.model import METHOD_VERSION, models_available
-from ..motion_writer import write_json_atomic
 from ..title_engine import read_titles
-from ..tools import ffmpeg
 from ..utils import escape_filter_path
 from ..visuals import scene_image
 
@@ -122,10 +122,7 @@ def chosen_cover(run_dir: Path, script: dict[str, Any]) -> int | None:
 
 def read_choices(run_dir: Path) -> Choices:
     """Tolerant: an old ``{"scene": 3}`` is read, an unreadable file is all automatic."""
-    try:
-        return Choices.model_validate_json((run_dir / COVER_CHOICE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return Choices()
+    return read_model(run_dir / COVER_CHOICE, Choices) or Choices()
 
 
 def save_choices(run_dir: Path, choices: Choices) -> None:
@@ -164,7 +161,7 @@ def background_key(run_dir: Path, script: dict[str, Any], choices: Choices) -> s
     image = scene_image(run_dir / "visuals", scene)
     assert image is not None  # checked by scene_of
     parts = [
-        hashlib.sha256(image.read_bytes()).hexdigest(),
+        sha256_file(image),
         choices.style,
         choices.outline,
         characters_in(script, scene),
@@ -172,7 +169,7 @@ def background_key(run_dir: Path, script: dict[str, Any], choices: Choices) -> s
         VERSION,
         METHOD_VERSION,
     ]
-    return hashlib.sha256(json.dumps(parts).encode("utf-8")).hexdigest()[:16]
+    return sha256_json(parts, ensure_ascii=True, sort_keys=False, default=None)[:16]
 
 
 def background_files(run_dir: Path, key: str) -> tuple[Path, Path]:
@@ -192,7 +189,7 @@ def read_background(run_dir: Path, key: str) -> Background | None:
 
 def fingerprint(run_dir: Path, script: dict[str, Any], choices: Choices) -> str:
     parts = [background_key(run_dir, script, choices), title_lines(text_of(run_dir, choices)), choices.strong_line]
-    return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+    return sha256_json(parts, ensure_ascii=False, sort_keys=False, default=None)[:16]
 
 
 def up_to_date(run_dir: Path, script: dict[str, Any], choices: Choices) -> bool:

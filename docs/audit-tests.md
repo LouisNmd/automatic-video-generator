@@ -66,6 +66,6 @@ Aucun test ajouté pour ces lignes hors `research()` : elles ne protègent ni un
 ## Utiliser l'outil
 
 ```
-python scripts/mutation_check.py src/video_pipeline/rhythm.py \
+python scripts/mutation_check.py src/video_pipeline/core/rhythm.py \
     --tests tests/test_rhythm.py --count 60 --seed 1
 ```

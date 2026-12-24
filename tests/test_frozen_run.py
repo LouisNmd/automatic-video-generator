@@ -27,29 +27,24 @@ from video_pipeline import (
     fact_checker,
     hook_engine,
     image_texts,
-    motion_writer,
     planning,
     preview_state,
     proofreader,
-    scene2d_choices,
     scene2d_effects,
     scene_render,
     scene_validation,
     script_review,
     shot_review,
-    task_log,
     theme_suggester,
-    timeline,
     title_engine,
     validation,
 )
-from video_pipeline import (
-    run_state as rs,
-)
 from video_pipeline.app import run_detail, store
-from video_pipeline.archive import records
 from video_pipeline.clips import ClipGenerator
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core import scene2d_choices, task_log, timeline
+from video_pipeline.core.config import Settings
+from video_pipeline.core.files import write_json_atomic
 from video_pipeline.layers import beam_place
 from video_pipeline.layers.generator import LayerGenerator
 from video_pipeline.motion2d import render as render2d
@@ -163,7 +158,7 @@ def _keys(settings: Settings, run_dir: Path) -> dict[str, Any]:
 
 
 def _default_model(settings: Settings) -> Any:
-    from video_pipeline.clip_models import get_model
+    from video_pipeline.core.clip_models import get_model
 
     return get_model(settings, None)
 
@@ -231,8 +226,8 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     scene2d_effects.write_seen(visuals, 1, [], {"snow": "pas de neige"})
     history._save(visuals, history.History(images={"scene_00": [history.Version(id="1", file="é.png")]}))
     task_log.append(folder, {"kind": "tâche", "n": 1})
-    records.write_json_atomic(folder / "writer.json", {"é": [1, {"b": None}]})
-    store.write_json_atomic(folder / "store.json", {"é": [1]})
+    write_json_atomic(folder / "writer.json", {"é": [1, {"b": None}]})
+    write_json_atomic(folder / "store.json", {"é": [1]}, newline=True, make_parents=True)
     hook = hook_engine.HookResult.model_validate_json((folder / rs.HOOK).read_text(encoding="utf-8"))
     hook.save(folder)
     segment = scene_render.SegmentEntry(key="k", frames=16, fps=10, file="scene_00.mp4", sha256="s", notes=["été"])
@@ -240,8 +235,8 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     scene_render.SegmentsIndex(scenes={"0": segment}).save(folder / "segments")
     preview_state.PreviewState(temoin_settings(folder.parent), folder).record(0)
     record = proofreader.ProofreadingRecord(texts_hash="h")
-    motion_writer.write_json_atomic(folder / proofreader.PROOFREADING, record.model_dump())
-    motion_writer.write_json_atomic(
+    write_json_atomic(folder / proofreader.PROOFREADING, record.model_dump())
+    write_json_atomic(
         folder / "themes.json", theme_suggester.SuggestedThemes(themes=[], requested=1).model_dump(mode="json")
     )
     store.save_config(store.AppConfig(workdir="é"))

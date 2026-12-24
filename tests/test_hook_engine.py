@@ -9,9 +9,11 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import costs
-from video_pipeline import run_state as rs
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.prompt_files import load_system_prompt
+from video_pipeline.core.script_models import Script, Shot, Staging
 from video_pipeline.fact_checker import ClaimCheck, FactCheckReport
 from video_pipeline.hook_engine import (
     FINALISTS,
@@ -37,9 +39,7 @@ from video_pipeline.hook_engine import (
     text_problems,
     viewer_problems,
 )
-from video_pipeline.prompt_files import load_system_prompt
 from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_models import Script, Shot, Staging
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -503,7 +503,7 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
 
     run_hook(_run(tmp_path), settings, Recording([cand("Il garde la clé.")]))  # type: ignore[arg-type]
     assert seen and set(seen) == {"hook"}
-    estimate = costs.estimate_hook(settings)
+    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.45, "what the app and the CLI announce (#442)"
 
 

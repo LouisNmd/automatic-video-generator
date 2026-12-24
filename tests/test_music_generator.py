@@ -14,9 +14,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import costs, music, music_generator
+from video_pipeline import music, music_generator
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core.config import Settings
 
 from .test_app_actions import app, wait  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
@@ -228,7 +229,9 @@ def test_removing_moves_the_music_and_its_note_and_deletes_nothing(eleven: Setti
 
 
 def test_generated_music_has_no_effect_on_a_cache_key() -> None:
-    from video_pipeline.effects import AssemblyOptions  # noqa: F401  (imported: the montage fingerprint is unchanged)
+    from video_pipeline.core.assembly_options import (
+        AssemblyOptions,  # noqa: F401  (imported: the montage fingerprint is unchanged)
+    )
 
     first, second = Settings(), Settings()
     second.music.model, second.music.default_seconds = "music_v1", 30

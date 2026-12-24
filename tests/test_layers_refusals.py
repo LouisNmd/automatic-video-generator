@@ -13,14 +13,14 @@ pytest.importorskip("cv2")
 
 from fastapi.testclient import TestClient
 
-from video_pipeline import costs
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.run_lock import run_lock
 from video_pipeline.layers import checks, refusals
 from video_pipeline.layers.generator import LAYERS_DIR, LayerGenerator
 from video_pipeline.layers.models import LayerEntry
-from video_pipeline.run_lock import run_lock
 from video_pipeline.visuals import history
 
 from . import test_layers_drawings as d

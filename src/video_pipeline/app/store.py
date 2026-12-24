@@ -9,14 +9,13 @@ and imported files, so it can be shared or moved without leaking anything.
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from ..config import Settings, app_support_dir, load_app_settings, settings_to_json
+from ..core.config import Settings, app_support_dir, load_app_settings, settings_to_json
+from ..core.files import write_json_atomic
 
 APP_NAME = "Video Generator"
 APP_CONFIG = "app.json"
@@ -32,20 +31,6 @@ def support_dir() -> Path:
 
 def default_workdir() -> Path:
     return Path.home() / "Documents" / APP_NAME
-
-
-def write_json_atomic(path: Path, data: Any) -> None:
-    """Write ``data`` to ``path`` through a temporary file, so a crash never leaves half a file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
 
 
 class EnteredBalance(BaseModel):
@@ -92,7 +77,7 @@ def load_config() -> AppConfig:
 
 
 def save_config(config: AppConfig) -> None:
-    write_json_atomic(support_dir() / APP_CONFIG, config.model_dump(mode="json"))
+    write_json_atomic(support_dir() / APP_CONFIG, config.model_dump(mode="json"), newline=True, make_parents=True)
 
 
 def settings_path() -> Path:
@@ -168,7 +153,7 @@ def migrate_settings() -> None:
                 changed = True
     config.sonnet_model_migrated = True
     if changed:
-        write_json_atomic(settings_path(), data)
+        write_json_atomic(settings_path(), data, newline=True, make_parents=True)
     config.caption_font_migrated = config.reading_limit_migrated = config.music_level_migrated = True
     save_config(config)
 
@@ -192,5 +177,5 @@ def save_settings(data: dict[str, Any]) -> Settings:
     stored = settings_to_json(settings)
     for name in _NOT_STORED:
         stored.pop(name, None)
-    write_json_atomic(settings_path(), stored)
+    write_json_atomic(settings_path(), stored, newline=True, make_parents=True)
     return settings

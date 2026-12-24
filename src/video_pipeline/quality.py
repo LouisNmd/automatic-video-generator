@@ -12,9 +12,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .config import Settings
-from .script_models import Script
-from .timeline import Timeline
+from .core.config import Settings
+from .core.script_models import Script
+from .core.timeline import Timeline
 
 #: The page of the registry that every warning points to (GitHub renders the table; a row has no anchor).
 SOURCES_URL = "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
@@ -53,11 +53,7 @@ class QualityWarning:
 
 def script_warnings(script: Script, max_key_words: int = 3) -> list[QualityWarning]:
     """Peak-end (R3), the number of key words (R4) and a story that answers itself (R2) in the written script."""
-    from .rhythm import (  # lazy: rhythm → script_models
-        emphasis_problems,
-        peak_end_problems,
-        sequel_problems,
-    )
+    from .core.rhythm import emphasis_problems, peak_end_problems, sequel_problems  # lazy: rhythm → script_models
 
     found: list[QualityWarning] = []
     for rule, problems in (

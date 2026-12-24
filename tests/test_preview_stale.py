@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import run_state as rs
 from video_pipeline.assembler import Assembler
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
 from video_pipeline.layers.models import LayerEntry, LayersIndex, SceneLayers
 from video_pipeline.preview_state import PREVIEWS, PreviewState
 from video_pipeline.scene_render import SegmentEntry, SegmentsIndex, _chain, load_inputs, segment_key
@@ -205,7 +205,7 @@ def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path
 def test_the_page_tells_the_stale_previews_without_loading_numpy_or_opencv(tmp_path: Path) -> None:
     run = _run(tmp_path)
     code = (
-        "import sys; from pathlib import Path; from video_pipeline.config import Settings;"
+        "import sys; from pathlib import Path; from video_pipeline.core.config import Settings;"
         "from video_pipeline.preview_state import PreviewState;"
         "p = PreviewState(Settings(), Path(sys.argv[1]));"
         "assert [p.stale(i) for i in range(3)] == [False] * 3;"

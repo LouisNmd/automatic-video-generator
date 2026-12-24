@@ -8,12 +8,12 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import run_state as rs
 from video_pipeline.captions import build_ass
-from video_pipeline.config import Settings
-from video_pipeline.effects import AssemblyOptions
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.config import Settings
+from video_pipeline.core.tools import ffprobe
 from video_pipeline.scene_render import SEGMENTS_DIR, assemble_from_segments
-from video_pipeline.tools import ffprobe
 
 from .conftest import make_clip, make_color_image, make_tone, requires_ffmpeg
 from .test_scene_render import DURATIONS, _frames, _run, _settings, _timeline

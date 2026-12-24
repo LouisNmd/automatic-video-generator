@@ -32,7 +32,7 @@ FADE = 2.0
 
 def ffmpeg_tool(name: str) -> str:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-    from video_pipeline import tools
+    from video_pipeline.core import tools
 
     return str(tools.ffmpeg() if name == "ffmpeg" else tools.ffprobe())
 

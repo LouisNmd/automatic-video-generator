@@ -19,7 +19,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from .tools import ffmpeg
+from .core.tools import ffmpeg
 
 #: Seconds measured from the start of the clip.
 WINDOW_SECONDS = 1.0

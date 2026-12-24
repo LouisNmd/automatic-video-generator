@@ -20,10 +20,10 @@ from typing import Any
 from loguru import logger
 
 from .caption_widths import ass_bold, ass_size, descent, key_size, key_width, text_width
-from .config import CaptionsConfig, Settings
+from .core.config import CaptionsConfig, Settings
+from .core.numbers_fr import merge_numbers
+from .core.timeline import Timeline, WordTiming
 from .effects import key_words
-from .numbers_fr import merge_numbers
-from .timeline import Timeline, WordTiming
 
 # Punctuation that ends a caption group (the next word starts a new group).
 _GROUP_BREAKERS = (".", "!", "?", "…")

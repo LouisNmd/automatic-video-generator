@@ -9,11 +9,11 @@ import pytest
 
 from video_pipeline import image_texts
 from video_pipeline.app.editing import ScenePatch, ScriptPatch, apply_patch
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
+from video_pipeline.core.scene2d_choices import SceneChoice
+from video_pipeline.core.script_models import Character, Scene, Script, Shot, Staging
 from video_pipeline.image_rewriter import ImageRewriter, _Answer, _Rewritten, _Text, _Texts
 from video_pipeline.main import build_parser, run_command
-from video_pipeline.scene2d_choices import SceneChoice
-from video_pipeline.script_models import Character, Scene, Script, Shot, Staging
 
 FRAME, WRITTEN, DECOR, OBJECT = "FRAMEMARK a desk", "WRITTENMARK a boat", "DECORMARK a room", "OBJECTMARK a key"
 MARKS = {"frame": "FRAMEMARK", "image_prompt": "WRITTENMARK", "decor": "DECORMARK", "object": "OBJECTMARK"}

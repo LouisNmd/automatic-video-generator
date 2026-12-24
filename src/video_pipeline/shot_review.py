@@ -7,7 +7,6 @@ the fingerprint of the text and plan it starts from, so that it is refused once 
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -16,19 +15,20 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import run_state as rs
 from .archive import records
-from .config import Settings
+from .core import run_state as rs
+from .core.config import Settings
+from .core.files import read_model, write_json_atomic
+from .core.hashing import sha256_file, sha256_json
+from .core.prompt_files import load_system_prompt
+from .core.rhythm import PEAK_BEATS
+from .core.scene2d_choices import load_choices
+from .core.script_models import Script, Shot, Staging
+from .core.script_rules import motion_problems, staging_problems
+from .core.staging import RECIPE_LABELS, candidates
 from .image_texts import dropped, recipe_of
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
-from .prompt_files import load_system_prompt
-from .rhythm import PEAK_BEATS
-from .scene2d_choices import load_choices
-from .script_models import Script, Shot, Staging, motion_problems, staging_problems
-from .staging import RECIPE_LABELS, candidates
 from .visuals import KeyframeGenerator, scene_image
-from .visuals.images import sha256
 
 __all__ = ["REVIEW_FILE", "SceneReview", "ShotReview", "ShotReviewer", "exclusions", "plan_fingerprint"]
 
@@ -82,10 +82,7 @@ class ShotReview(BaseModel):
 
     @staticmethod
     def load(run_dir: Path) -> ShotReview:
-        try:
-            return ShotReview.model_validate_json((run_dir / REVIEW_FILE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return ShotReview()
+        return read_model(run_dir / REVIEW_FILE, ShotReview) or ShotReview()
 
     def save(self, run_dir: Path) -> None:
         write_json_atomic(run_dir / REVIEW_FILE, self.model_dump(mode="json"))
@@ -99,7 +96,7 @@ def plan_fingerprint(script: Script, index: int) -> str:
     scene = script.scenes[index]
     staging = None if scene.staging is None else scene.staging.model_dump(mode="json")
     parts = [scene.text, scene.shot.model_dump(mode="json"), staging]
-    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    return sha256_json(parts, ensure_ascii=False, sort_keys=True, default=None)[:16]
 
 
 def exclusions(run_dir: Path, script: Script) -> dict[int, str]:
@@ -119,7 +116,7 @@ def exclusions(run_dir: Path, script: Script) -> dict[int, str]:
         elif (run_dir / rs.CLIPS_DIR / f"scene_{i:02d}.mp4").exists():
             found[i] = "clip IA déjà fait"
         elif dropped(visuals, script, i, recipe) or (
-            still is not None and (entry is None or entry.kind == "manual" or entry.sha256 != sha256(still))
+            still is not None and (entry is None or entry.kind == "manual" or entry.sha256 != sha256_file(still))
         ):
             found[i] = "image déposée par vous"
     return found

@@ -17,11 +17,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from video_pipeline.config import load_settings
+from video_pipeline.core.config import load_settings
+from video_pipeline.core.rhythm import connectors_in, rhythm_problems
+from video_pipeline.core.script_models import Script
 from video_pipeline.llm import LLMClient
-from video_pipeline.rhythm import connectors_in, rhythm_problems
 from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_models import Script
 from video_pipeline.script_review import ScriptReviewer, spoken_texts
 
 SUBJECTS = [

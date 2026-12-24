@@ -25,13 +25,7 @@ def _words(text: str) -> list[str]:
 
 #: Where each module outside the layer folders belongs. A folder name covers what it holds.
 PLACES: dict[str, str] = {
-    **dict.fromkeys(
-        _words(
-            "config run_state run_lock events task_log redact timeline script_models rhythm staging scene2d_choices "
-            "numbers_fr clip_models costs tools utils prompt_files"
-        ),
-        "core",
-    ),
+    "utils": "core",
     **dict.fromkeys(_words("llm visuals.ai_image models_download balances archive.commons"), "connectors"),
     **dict.fromkeys(
         _words(
@@ -51,11 +45,8 @@ PLACES: dict[str, str] = {
 #: Imports of a higher layer that exist today (``importer -> imported``).
 UPWARD_TODAY: frozenset[str] = frozenset(
     {
-        "config -> user_folders",
-        "costs -> hook_engine",
         "models_download -> motion2d.model",
         "pipeline -> app.hook_choice",
-        "rhythm -> effects",
         "scene_render -> pipeline",
         "validation -> app.hook_choice",
     }
@@ -71,7 +62,7 @@ LONG_TODAY: frozenset[str] = frozenset(
         "app/server.py",
         "app/server.py::create_app",
         "app/shots_api.py::register",
-        "config.py",
+        "core/config.py",
         "hook_engine.py",
         "main.py::build_parser",
         "main.py::run_command",

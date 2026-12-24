@@ -10,7 +10,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from .effects import emphasis_problem, normalize
+from .emphasis import emphasis_problem
+from .text import normalize
 
 if TYPE_CHECKING:
     from .script_models import Script

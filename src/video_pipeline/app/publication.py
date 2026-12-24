@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
+from ..core import run_state as rs
 from ..motion2d.model import models_available
 from ..publishing import PostContent, cover
 from ..publishing.cover import COVER, candidates, chosen_cover, default_cover

@@ -14,16 +14,16 @@ import cv2
 import numpy as np
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
 from video_pipeline.clips import ClipGenerator
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.scene2d_choices import load_choices
+from video_pipeline.core.staging import RECIPE_LABELS
 from video_pipeline.layers import analysis
 from video_pipeline.layers.generator import LayerGenerator, load_marks
 from video_pipeline.motion2d.render import is_2d
-from video_pipeline.scene2d_choices import load_choices
 from video_pipeline.scene2d_effects import drawing_signature
-from video_pipeline.staging import RECIPE_LABELS
 
 from . import test_layers_drawings as d
 from .test_app_actions import app  # noqa: F401
@@ -348,7 +348,7 @@ def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
     from types import SimpleNamespace
 
     from video_pipeline import scene_render
-    from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
+    from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
 
     _http, _ctx, workdir = app
     run = _drawn_run(workdir, draw=False)
@@ -377,7 +377,7 @@ def test_a_drawn_2d_scene_is_not_refused(
 
 
 def _with_timeline(run: Path) -> Path:
-    from video_pipeline.timeline import SceneTiming, Timeline
+    from video_pipeline.core.timeline import SceneTiming, Timeline
 
     count = len(json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))["scenes"])
     scenes = [SceneTiming(index=i, text="t", audio_path="", start=3.0 * i, duration=3.0) for i in range(count)]
@@ -388,7 +388,7 @@ def _with_timeline(run: Path) -> Path:
 def test_the_montage_warns_about_2d_scenes_without_drawings_without_blocking(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
-    from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
+    from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
 
     http, _ctx, workdir = app
     run = _with_timeline(_drawn_run(workdir, draw=False))
@@ -418,7 +418,7 @@ def test_the_montage_has_no_such_warning_once_drawn(
 
 def _modes(run: Path, **modes: str) -> None:
     """Choose the mode of scenes (keys « s3 » = index 3)."""
-    from video_pipeline.scene2d_choices import SceneChoice, load_choices, save_choices
+    from video_pipeline.core.scene2d_choices import SceneChoice, load_choices, save_choices
 
     visuals = run / "visuals"
     choices = load_choices(visuals)
@@ -534,7 +534,7 @@ def test_a_validated_image_is_announced_as_to_revalidate(
 
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
-    from video_pipeline.run_state import RunState
+    from video_pipeline.core.run_state import RunState
     from video_pipeline.validation import Validation
 
     state = RunState.load(run)
@@ -709,8 +709,8 @@ def test_an_object_scene_is_a_lit_object_unless_another_plan_is_picked(
 def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
+    from video_pipeline.core.hashing import sha256_file
     from video_pipeline.visuals import KeyframeGenerator
-    from video_pipeline.visuals.images import sha256
     from video_pipeline.visuals.models import GENERATED, ImageEntry
 
     http, _ctx, workdir = app
@@ -720,7 +720,7 @@ def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     frame = visuals / "scene_01.png"
     analysis.save_png(frame, d.decor(5))
     shown = KeyframeGenerator.load_index(visuals)
-    shown.scenes["1"] = ImageEntry(key="k", file=frame.name, kind=GENERATED, sha256=sha256(frame), prompt="p")
+    shown.scenes["1"] = ImageEntry(key="k", file=frame.name, kind=GENERATED, sha256=sha256_file(frame), prompt="p")
     KeyframeGenerator.save_index(visuals, shown)
     before = frame.read_bytes()
     assert http.put(_url(run, 1), json={"recipe": "living_set"}).status_code == 200

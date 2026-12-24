@@ -18,7 +18,7 @@ from video_pipeline.camera import (
     zoom_curve,
     zoom_expression,
 )
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
 from video_pipeline.utils import probe_duration
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg

@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.run_detail import build_detail
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
 
 from .test_run_page import full_run
 

@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 
 from video_pipeline import quality
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Scene, Script, Staging
+from video_pipeline.core.script_rules import staging_problems, validate_script
+from video_pipeline.core.staging import candidates, plan_recipes, reason
 from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_models import Scene, Script, Staging, staging_problems, validate_script
-from video_pipeline.staging import candidates, plan_recipes, reason
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 
@@ -184,7 +185,7 @@ def test_claude_writes_rain_in_the_decor_and_gets_the_closed_lists() -> None:
 
 
 def test_an_object_scene_is_drawn_by_the_engine_unless_another_mode_is_chosen() -> None:
-    from video_pipeline.scene2d_choices import SceneChoice, resolved_mode
+    from video_pipeline.core.scene2d_choices import SceneChoice, resolved_mode
 
     staging = stage("object", "manipulates", object="a pen")
     assert resolved_mode({"staging": staging.model_dump()}) == "2d"

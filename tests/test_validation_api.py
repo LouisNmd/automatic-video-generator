@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.run_lock import run_lock
 from video_pipeline.planning import Plan, PlanItem
-from video_pipeline.run_lock import run_lock
 
 from .test_app_actions import app, wait  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401

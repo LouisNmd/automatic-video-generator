@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline import costs
 from video_pipeline.clips import ClipGenerator
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core.config import Settings
 from video_pipeline.llm import LLMClient
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
@@ -223,7 +223,7 @@ def test_a_recording_failure_never_breaks_a_step(data: Path, monkeypatch: pytest
 
 
 def test_cost_events_reach_the_listener(data: Path) -> None:
-    from video_pipeline import events
+    from video_pipeline.core import events
 
     received: list[events.Event] = []
     with events.listening(received.append):
@@ -352,7 +352,7 @@ def test_the_hook_estimate_follows_the_engine_guards() -> None:
     def one(i: int, o: int) -> float:
         return costs.claude_usd(settings, settings.hook.model, {"input_tokens": i, "output_tokens": o})
 
-    estimate = costs.estimate_hook(settings)
+    estimate = costs.estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
     candidates = one(6_000, 20_000)
     editor = one(2_500, 2_000)  # the separate reader (#442)
     low = candidates + editor + 6 * one(800, 300) + 3 * one(4_000, 500) + 6 * one(500, 60)

@@ -16,7 +16,6 @@ used for the next key frames of that character.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 from collections.abc import Callable
@@ -27,13 +26,14 @@ from typing import Any
 from loguru import logger
 from pydantic import ValidationError
 
-from .. import costs, events
-from ..config import Settings, resource_path
-from ..scene2d_choices import load_choices, resolved_mode
-from ..script_models import Script
+from ..core import costs, events
+from ..core.config import Settings, resource_path
+from ..core.hashing import sha256_file, sha256_text
+from ..core.scene2d_choices import load_choices, resolved_mode
+from ..core.script_models import Script
 from . import history
 from .ai_image import GeminiImageGenerator
-from .images import add_label, sha256
+from .images import add_label
 from .models import COMPOSED, MANUAL, ImageEntry, VisualsIndex
 from .prompts import character_prompt, keyframe_prompt, scene_cast
 
@@ -75,7 +75,7 @@ def load_script(script: dict[str, Any]) -> Script:
 
 
 def _key(*parts: str) -> str:
-    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+    return sha256_text("\n".join(parts))[:16]
 
 
 #: Written by earlier versions (removed in #452): still moved aside with the images of the old format.
@@ -150,7 +150,7 @@ class KeyframeGenerator:
                 continue
             ref_paths = [ref for ref in refs if ref is not None]
             prompt = keyframe_prompt(style, script, scene)
-            key = _key(self._model_key(), prompt, *(sha256(ref) for ref in ref_paths))
+            key = _key(self._model_key(), prompt, *(sha256_file(ref) for ref in ref_paths))
             if self._keep(output_dir, index.scenes, str(i), f"scene_{i:02d}", key, forced=i in force):
                 events.scene("visuals", i, "reused")
                 continue
@@ -220,7 +220,7 @@ class KeyframeGenerator:
                 scenes.append(i)
                 continue
             prompt = keyframe_prompt(style, script, scene)
-            key = _key(self._model_key(), prompt, *(sha256(ref) for ref in refs if ref is not None))
+            key = _key(self._model_key(), prompt, *(sha256_file(ref) for ref in refs if ref is not None))
             if not self._keep(output_dir, index.scenes, str(i), f"scene_{i:02d}", key, i in force, quiet=True):
                 scenes.append(i)
         return cast, scenes
@@ -245,7 +245,7 @@ class KeyframeGenerator:
         if existing is None or forced:
             return False
         entry = entries.get(name)
-        digest = sha256(existing)
+        digest = sha256_file(existing)
         if entry is not None and entry.kind == COMPOSED and entry.sha256 == digest:
             return True  # composed from the layers: the layers step owns it, not the key frame prompt
         if entry is None or entry.sha256 != digest or entry.kind == MANUAL:
@@ -276,7 +276,7 @@ class KeyframeGenerator:
             with costs.scene(name if folder else int(name)):
                 final = self._draw(prompt, output_dir / f"{stem}.png", refs(name), output_dir, entries.get(name))
             return ImageEntry(
-                key=key, file=final.relative_to(output_dir).as_posix(), sha256=sha256(final), prompt=prompt
+                key=key, file=final.relative_to(output_dir).as_posix(), sha256=sha256_file(final), prompt=prompt
             )
 
         errors: dict[str, str] = {}

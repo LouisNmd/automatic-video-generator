@@ -30,8 +30,9 @@ from loguru import logger
 from pydantic import BaseModel
 
 from .. import __version__
-from ..config import resource_path
-from ..run_lock import is_locked
+from ..core.config import resource_path
+from ..core.files import write_json_atomic
+from ..core.run_lock import is_locked
 from . import store, updates
 
 BUNDLE_ID = "io.github.louisnmd.videogenerator"
@@ -341,7 +342,7 @@ class SelfUpdater:
         for old in self.folder.glob("started-*.json"):
             old.unlink()
         state = {"id": ident, "kind": kind, "version": version, "previous": __version__, "seen": False}
-        store.write_json_atomic(self.folder / "state.json", state)
+        write_json_atomic(self.folder / "state.json", state, newline=True, make_parents=True)
         # Copied out of the app: the app it lives in is about to move.
         script = self.folder / "swap.sh"
         shutil.copyfile(resource_path("src/video_pipeline/app/swap.sh"), script)
@@ -394,7 +395,7 @@ class SelfUpdater:
         state = self._state()
         if state and state.get("version") == __version__ and not (self.folder / "status").exists():
             marker = self.folder / f"started-{state['id']}.json"
-            store.write_json_atomic(marker, {"version": __version__, "id": state["id"]})
+            write_json_atomic(marker, {"version": __version__, "id": state["id"]}, newline=True, make_parents=True)
 
     def failed_version(self) -> str | None:
         """The last version that did not start: not offered again as if nothing had happened."""
@@ -430,7 +431,7 @@ class SelfUpdater:
         state = self._state()
         if state:
             state["seen"] = True
-            store.write_json_atomic(self.folder / "state.json", state)
+            write_json_atomic(self.folder / "state.json", state, newline=True, make_parents=True)
 
     def log_tail(self, lines: int = 30) -> list[str]:
         try:

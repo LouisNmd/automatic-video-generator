@@ -8,11 +8,12 @@ the script has a description. Pure data: no NumPy, no network, nothing is paid h
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, ValidationError, model_serializer
+
+from .files import write_text_atomic
 
 __all__ = ["CHOICES", "Choices", "SceneChoice", "choice_of", "load_choices", "resolved_mode", "save_choices"]
 
@@ -65,10 +66,7 @@ def save_choices(visuals_dir: Path, choices: Choices) -> None:
     """Write atomically; empty entries are dropped so that « follow the engine » leaves no trace."""
     kept = Choices(scenes={k: v for k, v in sorted(choices.scenes.items(), key=lambda kv: int(kv[0])) if not v.empty})
     path = _path(visuals_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(kept.model_dump_json(indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, kept.model_dump_json(indent=2), make_parents=True)
 
 
 def choice_of(visuals_dir: Path, index: int) -> SceneChoice:

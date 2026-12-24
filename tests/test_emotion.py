@@ -10,8 +10,9 @@ from typing import Any
 import pytest
 
 from video_pipeline.app.editing import ScriptPatch, apply_patch
-from video_pipeline.config import Settings
-from video_pipeline.script_models import EMOTION_LABELS, EMOTIONS, Script, validate_script
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import EMOTION_LABELS, EMOTIONS, Script
+from video_pipeline.core.script_rules import validate_script
 from video_pipeline.theme_suggester import Theme, ThemeList, ThemeSuggester
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
@@ -94,8 +95,8 @@ def test_each_suggestion_tells_the_emotion_it_can_cause(tmp_path: Path) -> None:
 
 
 def test_the_run_detail_exposes_the_emotion(tmp_path: Path) -> None:
-    from video_pipeline import run_state as rs
     from video_pipeline.app.run_detail import build_detail
+    from video_pipeline.core import run_state as rs
 
     from .test_run_page import full_run
 

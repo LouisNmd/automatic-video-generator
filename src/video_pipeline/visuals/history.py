@@ -17,7 +17,8 @@ from pathlib import Path
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .images import sha256 as _sha
+from ..core.files import write_text_atomic
+from ..core.hashing import sha256_file as _sha
 from .models import MANUAL, ImageEntry
 
 HISTORY = "history.json"
@@ -58,9 +59,7 @@ def load(visuals_dir: Path) -> History:
 
 
 def _save(visuals_dir: Path, history: History) -> None:
-    tmp = visuals_dir / f"{HISTORY}.tmp"
-    tmp.write_text(history.model_dump_json(indent=2), encoding="utf-8")
-    os.replace(tmp, visuals_dir / HISTORY)
+    write_text_atomic(visuals_dir / HISTORY, history.model_dump_json(indent=2))
 
 
 def place_of(visuals_dir: Path, stem: Path) -> str:
@@ -280,7 +279,7 @@ def clear(visuals_dir: Path, places: list[str] | None = None) -> Cleared:
     Raises:
         RunLockedError: another command is working on the run.
     """
-    from ..run_lock import run_lock
+    from ..core.run_lock import run_lock
 
     with run_lock(visuals_dir.parent, "clear-image-history"):
         history = load(visuals_dir)

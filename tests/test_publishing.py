@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from video_pipeline import run_state as rs
+from video_pipeline.core import run_state as rs
 from video_pipeline.publishing import PostContent
 
 from .conftest import make_tone, requires_ffmpeg

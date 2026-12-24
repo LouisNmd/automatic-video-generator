@@ -25,7 +25,8 @@ from loguru import logger
 from pydantic import BaseModel, ValidationError
 
 from . import user_folders
-from .config import Settings, data_path, resource_path
+from .core.config import Settings, data_path, resource_path
+from .core.files import expand
 
 NONE = "none"
 MINE = "mine"
@@ -130,7 +131,7 @@ class UserTrack:
 
 
 def user_music_folder(settings: Settings) -> Path | None:
-    return user_folders.expand(settings.assembler.music_folder)
+    return expand(settings.assembler.music_folder)
 
 
 def list_user_music(settings: Settings) -> tuple[list[UserTrack], str]:

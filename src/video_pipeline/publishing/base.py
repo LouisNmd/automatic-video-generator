@@ -7,8 +7,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import run_state as rs
 from ..archive import records
+from ..core import run_state as rs
 from ..utils import probe_duration
 
 

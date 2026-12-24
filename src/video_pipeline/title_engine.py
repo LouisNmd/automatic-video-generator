@@ -15,8 +15,6 @@ score and no promise of views. A failed judge stops the search: pairs that were 
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import unicodedata
 from datetime import UTC, datetime
@@ -26,14 +24,16 @@ from typing import Literal, TypeVar
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import costs
-from . import run_state as rs
-from .config import Settings
+from .core import costs
+from .core import run_state as rs
+from .core.config import Settings
+from .core.files import read_model, write_json_atomic
+from .core.hashing import sha256_json
+from .core.script_models import Script, spoken_words
+from .core.text import plain
 from .fact_checker import FactCheckReport
 from .hook_engine import EMPTY_ANNOUNCES, LEGEND, NEAR_DUPLICATE, unsaid_details
 from .llm import LLMClient
-from .motion_writer import write_json_atomic
-from .script_models import Script, spoken_words
 
 __all__ = ["TitleError", "TitlesFile", "filter_problems", "read_titles", "run_titles"]
 
@@ -162,10 +162,7 @@ class TitlesFile(BaseModel):
 
 def read_titles(run_dir: Path) -> TitlesFile:
     """The file of a run; empty when there is none or it cannot be read."""
-    try:
-        return TitlesFile.model_validate_json((run_dir / TITLES_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return TitlesFile()
+    return read_model(run_dir / TITLES_FILE, TitlesFile) or TitlesFile()
 
 
 def story_of(script: Script) -> list[str]:
@@ -174,19 +171,14 @@ def story_of(script: Script) -> list[str]:
 
 def text_hash(script: Script) -> str:
     """Of the spoken texts: the search is said to be old when they change."""
-    return hashlib.sha256(json.dumps(story_of(script), ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+    return sha256_json(story_of(script), ensure_ascii=False, sort_keys=False, default=None)[:16]
 
 
 # ------------------------------------------------------------------ free filters
 
 
-def _plain(text: str) -> str:
-    text = text.replace("’", "'").lower()
-    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
-
-
 def _content_words(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z0-9]+", _plain(_THOUSANDS.sub("", text))) if w not in _STOPWORDS}
+    return {w for w in re.findall(r"[a-z0-9]+", plain(_THOUSANDS.sub("", text))) if w not in _STOPWORDS}
 
 
 def _words(text: str) -> list[str]:
@@ -215,7 +207,7 @@ def _claim_problems(candidate: Candidate, report: FactCheckReport | None) -> lis
     verdicts = {c.verdict for c in report.checks if c.scene == candidate.scene}
     if "false" in verdicts:
         return ["s'appuie sur une scène dont une affirmation est fausse"]
-    if "doubtful" in verdicts and not any(phrase in _plain(candidate.title) for phrase in LEGEND):
+    if "doubtful" in verdicts and not any(phrase in plain(candidate.title) for phrase in LEGEND):
         return ["affirmation douteuse : le titre doit dire « selon la légende » ou équivalent"]
     return []
 
@@ -248,11 +240,11 @@ def filter_problems(
     unsaid = unsaid_details(_THOUSANDS.sub("", title), joined) + unsaid_details(_THOUSANDS.sub("", thumbnail), joined)
     if unsaid:
         problems.append(f"absent du script : {', '.join(sorted(set(unsaid)))}")
-    wanted = " ".join(re.findall(r"[a-z0-9]+", _plain(candidate.passage)))
+    wanted = " ".join(re.findall(r"[a-z0-9]+", plain(candidate.passage)))
     if (
         not wanted
         or not 0 <= candidate.scene < len(story)
-        or f" {wanted} " not in f" {' '.join(re.findall(r'[a-z0-9]+', _plain(story[candidate.scene])))} "
+        or f" {wanted} " not in f" {' '.join(re.findall(r'[a-z0-9]+', plain(story[candidate.scene])))} "
     ):
         problems.append("le passage cité n'est pas dans la scène indiquée")
     problems += _claim_problems(candidate, report)

@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
-from .config import Settings
+from .core.config import Settings
 from .motion2d.model import models_available
 
 #: The framing never goes past this zoom: the 2x canvas then still holds more pixels than the output.

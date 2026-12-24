@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import run_state as rs
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
 from video_pipeline.motion_writer import MAX_HINT_CHARS, MotionBatch, MotionWriter, SceneMotion
 from video_pipeline.pipeline import Pipeline
 
@@ -145,7 +145,7 @@ def test_the_hint_reaches_claude_and_the_proposal_is_not_saved(tmp_path: Path) -
 
 
 def test_a_hint_is_length_limited_on_the_command_line(tmp_path: Path) -> None:
-    from video_pipeline.config import Settings as _Settings
+    from video_pipeline.core.config import Settings as _Settings
     from video_pipeline.main import build_parser, run_command
 
     run = _run(tmp_path, copy.deepcopy(EXAMPLE))

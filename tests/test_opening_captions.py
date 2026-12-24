@@ -18,9 +18,9 @@ from video_pipeline.captions import (
     opening_problems,
     reading_speed,
 )
-from video_pipeline.config import Settings
-from video_pipeline.effects import AssemblyOptions
-from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
+from video_pipeline.core.assembly_options import AssemblyOptions
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.validation import _edit_choices
 from video_pipeline.voice_generator import probe_duration
 

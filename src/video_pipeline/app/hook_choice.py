@@ -16,13 +16,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
-from ..config import Settings
-from ..effects import emphasis_problem
+from ..core import run_state as rs
+from ..core.config import Settings
+from ..core.emphasis import emphasis_problem
+from ..core.files import read_model, write_json_atomic
+from ..core.script_models import first_sentence, hook_sentence, hook_word_count
+from ..core.text import plain
 from ..fact_checker import FactCheckReport, changed_scenes
-from ..hook_engine import LEGEND, Edit, HookEntry, HookResult, _plain, filter_problems
-from ..motion_writer import write_json_atomic
-from ..script_models import first_sentence, hook_sentence, hook_word_count
+from ..hook_engine import LEGEND, Edit, HookEntry, HookResult, filter_problems
 from ..validation import revalidate_after_edit
 from . import editing
 
@@ -64,10 +65,7 @@ class EditView(BaseModel):
 
 
 def read_choice(run_dir: Path) -> HookChoice | None:
-    try:
-        return HookChoice.model_validate_json((run_dir / HOOK_CHOICE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_model(run_dir / HOOK_CHOICE, HookChoice)
 
 
 def _apply_edit(text: str, edit: Edit) -> str | None:
@@ -102,7 +100,7 @@ def edit_views(raw: dict[str, Any], entry: HookEntry) -> list[EditView]:
 
 
 def _legend(text: str) -> bool:
-    said = _plain(text)
+    said = plain(text)
     return any(phrase in said for phrase in LEGEND)
 
 

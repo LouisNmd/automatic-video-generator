@@ -8,7 +8,6 @@ citations in a single call.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any, Literal
@@ -16,8 +15,9 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import events
-from .config import Settings
+from .core import events
+from .core.config import Settings
+from .core.hashing import sha256_json
 from .llm import LLMClient
 
 Verdict = Literal["confirmed", "doubtful", "false", "unverified"]
@@ -90,13 +90,13 @@ class FactCheckReport(BaseModel):
 def script_hash(script: dict[str, Any]) -> str:
     """Fingerprint of what is fact-checked (scene texts and claims)."""
     content = [(scene.get("text", ""), scene.get("claims", [])) for scene in script.get("scenes", [])]
-    return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return sha256_json(content, ensure_ascii=False, sort_keys=False, default=None)
 
 
 def scene_hash(scene: dict[str, Any]) -> str:
     """Fingerprint of what is fact-checked in one scene (its text and claims)."""
     content = (scene.get("text", ""), scene.get("claims", []))
-    return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return sha256_json(content, ensure_ascii=False, sort_keys=False, default=None)
 
 
 def scene_hashes(script: dict[str, Any]) -> dict[int, str]:

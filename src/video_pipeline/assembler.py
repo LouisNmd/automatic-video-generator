@@ -7,9 +7,9 @@ import subprocess
 from pathlib import Path
 
 from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
-from .config import Settings, resource_path
+from .core.config import Settings, resource_path
+from .core.tools import ffmpeg, ffprobe
 from .effects import Background, SceneEffects
-from .tools import ffmpeg, ffprobe
 from .utils import escape_filter_path
 
 

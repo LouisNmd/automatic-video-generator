@@ -17,7 +17,6 @@ A preview made before this file existed has no entry: the old rule (file dates) 
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from dataclasses import asdict
@@ -26,19 +25,20 @@ from pathlib import Path
 from typing import Any
 
 from . import ambience
-from . import run_state as rs
 from .assembler import Assembler
 from .camera import plan_camera_2d, scene_depth, scene_move
 from .clips import clip_file
-from .config import Settings
-from .effects import AssemblyOptions
+from .core import run_state as rs
+from .core.assembly_options import AssemblyOptions
+from .core.config import Settings
+from .core.files import write_json_atomic
+from .core.hashing import sha256_file, sha256_json
+from .core.scene2d_choices import CHOICES, choice_of
 from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from .motion2d import ENGINE_VERSION
 from .motion2d.model import METHOD_VERSION
 from .motion2d.playable import playable
-from .motion_writer import write_json_atomic
-from .scene2d_choices import CHOICES, choice_of
 from .scene_render import (
     SEGMENT_CRF,
     SEGMENT_PRESET,
@@ -50,7 +50,6 @@ from .scene_render import (
 )
 from .utils import probe_duration
 from .visuals import scene_image
-from .visuals.images import sha256
 
 __all__ = ["PREVIEWS", "PreviewState"]
 
@@ -59,7 +58,7 @@ PREVIEWS = "previews.json"
 
 @lru_cache(maxsize=4096)
 def _hash_of(path: str, _size: int, _mtime: int) -> str:
-    return sha256(Path(path))
+    return sha256_file(Path(path))
 
 
 @lru_cache(maxsize=1024)
@@ -199,7 +198,7 @@ class PreviewState:
             subprocess.SubprocessError,
         ):
             return None
-        return hashlib.sha256(json.dumps(parts, default=str, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]
 
     @cached_property
     def _segments(self) -> SegmentsIndex:
