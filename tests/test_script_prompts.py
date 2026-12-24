@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.editing import (
     MAX_PROMPT_CHARS,
     ScenePatch,
@@ -17,8 +16,9 @@ from video_pipeline.app.editing import (
     keep_original,
     read_original,
 )
-from video_pipeline.config import Settings
-from video_pipeline.script_models import Script
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
 from video_pipeline.visuals.prompts import (
     common_prompt,
     generated_keyframe_prompt,
@@ -100,7 +100,7 @@ def test_a_long_prompt_is_a_warning_not_a_refusal() -> None:
 
 
 def test_audio_tags_are_directions_not_words() -> None:
-    from video_pipeline.script_models import spoken_words, word_count
+    from video_pipeline.core.script_models import spoken_words, word_count
 
     assert spoken_words("Le roi [sighs] mange [laughs].") == ["Le", "roi", "mange."]
     script = _script()

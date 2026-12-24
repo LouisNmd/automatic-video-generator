@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline import tools
+import video_pipeline
+from video_pipeline.core import tools
 
 
 def _fake_binary(folder: Path, name: str) -> Path:
@@ -65,7 +66,7 @@ def test_missing_binaries_raise_a_french_message(tmp_path: Path, monkeypatch: py
 
 def test_no_command_calls_ffmpeg_by_its_bare_name() -> None:
     """Every command line must start with tools.ffmpeg() / tools.ffprobe() (an app has no PATH)."""
-    source = Path(tools.__file__).parent
+    source = Path(video_pipeline.__file__).parent
     offenders = [
         f"{path.name}:{n}"
         for path in source.rglob("*.py")

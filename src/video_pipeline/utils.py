@@ -12,7 +12,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from .tools import ffprobe
+from .core.tools import ffprobe
 
 
 def setup_logging(level: str = "INFO") -> None:
@@ -26,7 +26,7 @@ def setup_logging(level: str = "INFO") -> None:
             "<cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>"
         ),
     )
-    from .config import data_path
+    from .core.config import data_path
 
     logger.add(data_path("logs") / "pipeline.log", rotation="10 MB", level="DEBUG")
 

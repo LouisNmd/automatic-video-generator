@@ -15,8 +15,8 @@ from typing import Any
 import requests
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from .. import costs
-from ..config import Settings
+from ..core import costs
+from ..core.config import Settings
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 

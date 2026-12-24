@@ -16,17 +16,17 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import run_state as rs
 from .archive import records
-from .config import Settings
+from .core import run_state as rs
+from .core.config import Settings
+from .core.prompt_files import load_system_prompt
+from .core.rhythm import PEAK_BEATS
+from .core.scene2d_choices import load_choices
+from .core.script_models import Script, Shot, Staging, motion_problems, staging_problems
+from .core.staging import RECIPE_LABELS, candidates
 from .image_texts import dropped, recipe_of
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .prompt_files import load_system_prompt
-from .rhythm import PEAK_BEATS
-from .scene2d_choices import load_choices
-from .script_models import Script, Shot, Staging, motion_problems, staging_problems
-from .staging import RECIPE_LABELS, candidates
 from .visuals import KeyframeGenerator, scene_image
 from .visuals.images import sha256
 

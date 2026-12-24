@@ -21,8 +21,9 @@ import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
-from . import balances, costs, music, user_folders
-from .config import Settings, data_path, missing_setting
+from . import balances, music, user_folders
+from .core import costs
+from .core.config import Settings, data_path, missing_setting
 
 MIN_SECONDS, MAX_SECONDS = 15, 90
 MODELS = ("music_v2_5", "music_v2", "music_v1")

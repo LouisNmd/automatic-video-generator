@@ -16,7 +16,8 @@ import pytest
 from video_pipeline.assembler import Assembler
 from video_pipeline.caption_widths import ass_size, descent, key_size
 from video_pipeline.captions import build_ass
-from video_pipeline.config import CaptionsConfig, Settings
+from video_pipeline.core.config import CaptionsConfig, Settings
+from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.effects import (
     AssemblyOptions,
     Effects,
@@ -27,7 +28,6 @@ from video_pipeline.effects import (
     key_words,
     normalize,
 )
-from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.utils import probe_duration
 
 from .conftest import make_color_image, requires_ffmpeg

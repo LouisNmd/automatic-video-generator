@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from ..scene2d_choices import load_choices
-from ..script_models import Script
-from ..staging import RECIPE_LABELS, Recipe, plan_recipes
+from ..core.scene2d_choices import load_choices
+from ..core.script_models import Script
+from ..core.staging import RECIPE_LABELS, Recipe, plan_recipes
 from ..visuals.prompts import scene_cast
 from . import prompts
 from .models import LayerKind

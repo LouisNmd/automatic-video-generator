@@ -10,14 +10,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from video_pipeline import __version__
-from video_pipeline import run_state as rs
 from video_pipeline.app import editing
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Scene, Script
 from video_pipeline.effects import AssemblyOptions
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.review import validation_checklist
-from video_pipeline.script_models import Scene, Script
 from video_pipeline.validation import stage_states, validate_stage
 
 from .conftest import requires_ffmpeg
@@ -80,7 +80,7 @@ def test_a_script_with_a_key_word_still_loads_and_old_ones_have_none() -> None:
 
 
 def test_the_checklist_warns_about_a_key_word_the_voice_does_not_say(tmp_path: Path) -> None:
-    from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
+    from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 
     run = tmp_path / "run"
     run.mkdir()
@@ -146,7 +146,7 @@ def test_assembly_scene_numbers_are_checked(app: tuple[TestClient, AppContext, P
 
 
 def test_assembly_options_wait_for_a_task_on_the_video(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
-    from video_pipeline.run_lock import run_lock
+    from video_pipeline.core.run_lock import run_lock
 
     http, _, workdir = app
     run = full_run(workdir / "output")

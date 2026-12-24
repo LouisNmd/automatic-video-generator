@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import run_state as rs
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.run_lock import RunLockedError, run_lock
+from video_pipeline.core.timeline import WordTiming
 from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.main import build_parser, run_command
 from video_pipeline.pipeline import Pipeline
-from video_pipeline.run_lock import RunLockedError, run_lock
-from video_pipeline.timeline import WordTiming
 from video_pipeline.validation import fingerprint, for_screen, screen_label, stage_states, validate_stage
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
@@ -370,7 +370,7 @@ def test_a_clips_stage_is_only_made_when_every_chosen_scene_has_its_clip(tmp_pat
 
 
 def test_a_stage_that_was_not_validated_stays_so_after_a_fix(tmp_path: Path) -> None:
-    from video_pipeline.run_state import RunState, Validation
+    from video_pipeline.core.run_state import RunState, Validation
     from video_pipeline.validation import revalidate_after_edit
 
     settings = Settings()
@@ -426,7 +426,7 @@ def test_a_contested_claim_of_the_hook_only_passes_when_the_person_keeps_it(
 def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_went_further(
     tmp_path: Path,
 ) -> None:
-    from video_pipeline.run_state import RunState, Validation
+    from video_pipeline.core.run_state import RunState, Validation
     from video_pipeline.validation import _hook_skipped
 
     settings = Settings()
@@ -452,7 +452,7 @@ def test_the_hook_stage_is_skipped_when_switched_off_or_for_a_run_that_already_w
 
 
 def test_the_fingerprint_of_the_clips_stage_when_clips_are_switched_off_or_not_made_yet(tmp_path: Path) -> None:
-    from video_pipeline.run_state import RunState
+    from video_pipeline.core.run_state import RunState
     from video_pipeline.validation import fingerprint
 
     run = RunState(topic="t")

@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 
 from video_pipeline.captions import build_ass, format_time, group_lines, group_words
-from video_pipeline.config import CaptionsConfig
-from video_pipeline.timeline import WordTiming, estimate_words, words_from_characters
+from video_pipeline.core.config import CaptionsConfig
+from video_pipeline.core.timeline import WordTiming, estimate_words, words_from_characters
 
 
 def _words(*texts: str) -> list[WordTiming]:
@@ -52,8 +52,8 @@ import subprocess  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 from video_pipeline.captions import CaptionsGenerator, _check_event, _word  # noqa: E402
-from video_pipeline.config import Settings  # noqa: E402
-from video_pipeline.timeline import SceneTiming, Timeline  # noqa: E402
+from video_pipeline.core.config import Settings  # noqa: E402
+from video_pipeline.core.timeline import SceneTiming, Timeline  # noqa: E402
 
 from .conftest import make_color_image, requires_ffmpeg  # noqa: E402
 
@@ -100,7 +100,7 @@ def test_a_control_character_in_the_spoken_text_is_dropped_not_fatal() -> None:
 
 def test_assembling_rebuilds_captions_from_the_script_and_the_timeline(tmp_path: Path) -> None:
     """A run made with the bug is corrected by the next assembly: captions.ass is never reused as it is."""
-    from video_pipeline import run_state as rs
+    from video_pipeline.core import run_state as rs
     from video_pipeline.pipeline import Pipeline
 
     run = tmp_path / "run"
@@ -192,7 +192,7 @@ def test_generator_writes_a_clean_file(tmp_path: Path) -> None:
 
 
 def _timeline(words: list[WordTiming], split: int | None = None):  # type: ignore[no-untyped-def]
-    from video_pipeline.timeline import SceneTiming, Timeline
+    from video_pipeline.core.timeline import SceneTiming, Timeline
 
     parts = [words] if split is None else [words[:split], words[split:]]
     scenes = [

@@ -26,11 +26,12 @@ from pathlib import Path
 from typing import Any
 
 from . import ambience
-from . import run_state as rs
 from .assembler import Assembler
 from .camera import plan_camera_2d, scene_depth, scene_move
 from .clips import clip_file
-from .config import Settings
+from .core import run_state as rs
+from .core.config import Settings
+from .core.scene2d_choices import CHOICES, choice_of
 from .effects import AssemblyOptions
 from .layers.beam_place import beam_path
 from .layers.models import INDEX, LAYERS_DIR, LayersIndex, marks_path
@@ -38,7 +39,6 @@ from .motion2d import ENGINE_VERSION
 from .motion2d.model import METHOD_VERSION
 from .motion2d.playable import playable
 from .motion_writer import write_json_atomic
-from .scene2d_choices import CHOICES, choice_of
 from .scene_render import (
     SEGMENT_CRF,
     SEGMENT_PRESET,

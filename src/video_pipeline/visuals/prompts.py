@@ -8,7 +8,7 @@ that no shot drifts towards another style.
 
 from __future__ import annotations
 
-from ..script_models import Character, Scene, Script
+from ..core.script_models import Character, Scene, Script
 
 PALETTES = {
     "warm": "Warm dusty palette of peach, ochre and burnt orange.",

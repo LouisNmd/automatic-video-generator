@@ -21,7 +21,7 @@ import requests
 from loguru import logger
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 
-from .costs import CostEntry
+from .core.costs import CostEntry
 
 #: Short timeout: reading a balance must never make a page or a confirmation wait.
 TIMEOUT = 8.0

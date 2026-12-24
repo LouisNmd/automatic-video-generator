@@ -8,14 +8,14 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import events
-from video_pipeline import run_state as rs
 from video_pipeline.clips import clip_length
-from video_pipeline.config import Settings, find_project_root
+from video_pipeline.core import events
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings, find_project_root
+from video_pipeline.core.run_lock import run_lock
+from video_pipeline.core.timeline import WordTiming
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.review import clips_estimate, validation_checklist
-from video_pipeline.run_lock import run_lock
-from video_pipeline.timeline import WordTiming
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 from video_pipeline.worker import run_worker

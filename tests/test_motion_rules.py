@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from video_pipeline.config import Settings
-from video_pipeline.script_models import Script, validate_script
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script, validate_script
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 GOOD_MOTION = "The king lifts his pen, holds it still for a moment, and his eyes slowly close."

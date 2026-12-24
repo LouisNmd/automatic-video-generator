@@ -9,7 +9,7 @@ plantage ne peut pas laisser un fichier source modifié. Le fichier muté est de
 Aucune dépendance en dehors de la bibliothèque standard. Jamais dans la CI : c'est lent.
 
 Exemple :
-    python scripts/mutation_check.py src/video_pipeline/rhythm.py \\
+    python scripts/mutation_check.py src/video_pipeline/core/rhythm.py \\
         --tests tests/test_rhythm.py --count 60 --seed 1
 
 Limite : un mutant « équivalent » (le comportement ne change pas) survit forcément ; ne visez pas 100 %.
@@ -198,7 +198,7 @@ def copy_of_repository(repo: Path, into: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Test de mutation sur une copie du dépôt (hors CI).")
-    parser.add_argument("source", help="fichier à muter, relatif au dépôt (ex. src/video_pipeline/rhythm.py)")
+    parser.add_argument("source", help="fichier à muter, relatif au dépôt (ex. src/video_pipeline/core/rhythm.py)")
     parser.add_argument("--tests", nargs="+", required=True, help="fichiers de tests à lancer pour chaque mutant")
     parser.add_argument("--count", type=int, default=60, help="nombre de mutants (défaut : 60)")
     parser.add_argument("--seed", type=int, default=1, help="graine du tirage (défaut : 1)")

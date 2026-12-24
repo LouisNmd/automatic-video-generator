@@ -280,7 +280,7 @@ def clear(visuals_dir: Path, places: list[str] | None = None) -> Cleared:
     Raises:
         RunLockedError: another command is working on the run.
     """
-    from ..run_lock import run_lock
+    from ..core.run_lock import run_lock
 
     with run_lock(visuals_dir.parent, "clear-image-history"):
         history = load(visuals_dir)

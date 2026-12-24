@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from video_pipeline.script_models import first_sentence, hook_sentence
+from video_pipeline.core.script_models import first_sentence, hook_sentence
 
 
 @pytest.mark.parametrize(

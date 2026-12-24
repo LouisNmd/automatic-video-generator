@@ -17,10 +17,10 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .config import Settings
+from .core.config import Settings
+from .core.script_models import spoken_words
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .script_models import spoken_words
 
 PROOFREADING = "proofreading.json"
 _TAG = re.compile(r"\[[^\]]*\]")

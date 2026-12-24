@@ -17,7 +17,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from video_pipeline.config import load_settings
+from video_pipeline.core.config import load_settings
 from video_pipeline.llm import LLMClient
 from video_pipeline.title_engine import (
     AUTHOR_SYSTEM,

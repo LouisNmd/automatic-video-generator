@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import run_state as rs
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import WordTiming
 from video_pipeline.pipeline import Pipeline
-from video_pipeline.timeline import WordTiming
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 

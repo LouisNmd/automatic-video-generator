@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from video_pipeline.config import Settings
-from video_pipeline.prompt_files import strip_prompt_comments
+from video_pipeline.core.config import Settings
+from video_pipeline.core.prompt_files import strip_prompt_comments
 from video_pipeline.script_generator import ScriptGenerator
 
 REGISTRY = Path("docs/attention-sources.md").read_text(encoding="utf-8")

@@ -25,14 +25,23 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import costs
-from . import run_state as rs
-from .config import Settings
+from .core import costs
+from .core import run_state as rs
+from .core.config import Settings
+from .core.prompt_files import include_shared, strip_prompt_comments
+from .core.script_models import (
+    Scene,
+    Script,
+    Shot,
+    Staging,
+    hook_sentence,
+    hook_word_count,
+    spoken_words,
+    staging_problems,
+)
 from .fact_checker import ClaimCheck, FactCheckReport
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .prompt_files import include_shared, strip_prompt_comments
-from .script_models import Scene, Script, Shot, Staging, hook_sentence, hook_word_count, spoken_words, staging_problems
 from .script_style import capitalised, numbers_in
 
 Family = Literal[

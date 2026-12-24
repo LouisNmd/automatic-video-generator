@@ -10,10 +10,11 @@ from typing import Any
 
 from loguru import logger
 
-from . import ambience, costs, events
-from . import run_state as rs
+from . import ambience
 from .bug_report import build_report
-from .config import SECRET_FIELDS, Settings, load_settings, parse_duration
+from .core import costs, events
+from .core import run_state as rs
+from .core.config import SECRET_FIELDS, Settings, load_settings, parse_duration
 from .motion_writer import MAX_HINT_CHARS
 from .pipeline import REGENERABLE, Pipeline
 from .planning import plan_ambience, plan_layers
@@ -404,7 +405,7 @@ def run_command(
     if args.command == "music":
         return _music(settings, args)
 
-    from .tools import FFMPEG_HELP, missing_tools
+    from .core.tools import FFMPEG_HELP, missing_tools
 
     if args.command in RUN_COMMANDS and missing_tools():
         raise RuntimeError(FFMPEG_HELP)
@@ -569,10 +570,10 @@ def _ambience(settings: Settings, args: argparse.Namespace) -> Any:
 
 def _layers_free(settings: Settings, args: argparse.Namespace) -> Path:
     """``layers --report``, ``--recheck`` and ``--keep``: free, no network, the second and third under the run lock."""
-    from . import run_state as rs
+    from .core import run_state as rs
+    from .core.run_lock import run_lock
     from .layers import refusals
     from .layers.generator import LAYERS_DIR, LayerGenerator
-    from .run_lock import run_lock
 
     run_dir: Path = args.run_dir.resolve()
     visuals = run_dir / rs.VISUALS_DIR
@@ -621,7 +622,8 @@ def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _music(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
-    from . import costs, music_generator
+    from . import music_generator
+    from .core import costs
 
     seconds = args.seconds or settings.music.default_seconds
     music_generator.check_request(seconds, args.generate, args.model)

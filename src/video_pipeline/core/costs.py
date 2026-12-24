@@ -547,7 +547,7 @@ def estimate_hook(settings: Settings) -> Estimate:
     """The hook engine (#188): candidates (one call), a separate reader (one call, #442),
     a viewer reading and an author check per survivor, then the
     pairwise ranking in both orders. Low: few survivors. High: the guards of the engine (8 checks, 6 ranked)."""
-    from .hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
+    from ..hook_engine import MAX_AUTHOR_CHECKS, MAX_RANKED
 
     model = settings.hook.model
 

@@ -30,15 +30,16 @@ from typing import Any
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import ambience, events
-from . import run_state as rs
+from . import ambience
 from .assembler import Assembler
 from .clips import ClipGenerator, clip_file
-from .config import Settings
+from .core import events
+from .core import run_state as rs
+from .core.config import Settings
+from .core.timeline import Timeline
+from .core.tools import ffmpeg
 from .effects import AssemblyOptions, Effects, build_effects
 from .motion_writer import write_json_atomic
-from .timeline import Timeline
-from .tools import ffmpeg
 from .transitions import write_slide
 from .utils import probe_duration
 from .visuals import scene_image
@@ -430,7 +431,7 @@ def undrawn_2d(run_dir: Path, index: int, has_clip: bool) -> str | None:
     A scene with a staging is in the 2D mode unless the user chose another one; until its layer drawings are made
     and accepted, the classic path would silently show the still image instead.
     """
-    from .scene2d_choices import choice_of
+    from .core.scene2d_choices import choice_of
 
     if has_clip:
         return None

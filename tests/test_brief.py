@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
 from video_pipeline.main import build_parser
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.script_generator import ScriptGenerator

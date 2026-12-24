@@ -12,13 +12,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.jobs import JobRegistry
 from video_pipeline.app.server import AppContext, create_app
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.run_lock import run_lock
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.planning import plan_run
-from video_pipeline.run_lock import run_lock
 
 from .conftest import make_color_image, requires_ffmpeg
 from .test_app_api import TOKEN_HEADER, keychain, support  # noqa: F401

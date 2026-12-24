@@ -24,16 +24,16 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
-from .. import events
-from .. import run_state as rs
 from ..camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
+from ..core import events
+from ..core import run_state as rs
+from ..core.scene2d_choices import choice_of
+from ..core.script_models import Scene
 from ..layers.analysis import load_bgr
 from ..layers.beam_place import load_placement
 from ..layers.generator import LayerGenerator, load_marks
 from ..layers.models import LAYERS_DIR, MARKED_KINDS, LayersIndex
-from ..scene2d_choices import choice_of
 from ..scene2d_effects import normalize, write_seen
-from ..script_models import Scene
 from ..visuals import load_script
 from . import ENGINE_VERSION, require
 from .camera import reframe
@@ -45,7 +45,7 @@ from .table import BACKGROUND, CANVAS
 from .writer import FrameWriter
 
 if TYPE_CHECKING:
-    from ..config import Settings
+    from ..core.config import Settings
     from ..scene_render import RenderInputs
 
 __all__ = ["SceneSetup", "is_2d", "render_2d", "scene_setup", "two_d_scenes"]

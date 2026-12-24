@@ -7,8 +7,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
-from ..run_lock import is_locked
+from ..core import run_state as rs
+from ..core.run_lock import is_locked
 from ..visuals import scene_image
 
 _RUN_NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")

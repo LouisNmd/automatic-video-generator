@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from ..config import Settings, app_support_dir, load_app_settings, settings_to_json
+from ..core.config import Settings, app_support_dir, load_app_settings, settings_to_json
 
 APP_NAME = "Video Generator"
 APP_CONFIG = "app.json"

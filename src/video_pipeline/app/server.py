@@ -44,10 +44,17 @@ from fastapi.responses import (
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import __version__, image_texts, scene_structure, silent_voice, task_log, user_folders
-from .. import costs as costing
+from .. import __version__, image_texts, scene_structure, silent_voice, user_folders
 from ..bug_report import build_report
-from ..config import Settings, check_duration, resource_path
+from ..core import costs as costing
+from ..core import task_log
+from ..core.config import Settings, check_duration, resource_path
+from ..core.redact import redact
+from ..core.run_lock import RunLockedError, run_lock
+from ..core.run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_angle, check_brief
+from ..core.run_state import settings_of_run as rs_settings
+from ..core.script_models import Script, Shot, Staging
+from ..core.timeline import Timeline
 from ..effects import AssemblyOptions, limit_flashes, scene_starts
 from ..image_rewriter import MAX_INSTRUCTIONS as MAX_IMAGE_INSTRUCTIONS
 from ..models_download import ModelDownloader
@@ -69,16 +76,10 @@ from ..publishing import cover
 from ..publishing.cover import COVER
 from ..publishing.kit import allowed_to_open
 from ..publishing.marks import mark_published, unmark_published
-from ..redact import redact
-from ..run_lock import RunLockedError, run_lock
-from ..run_state import CLIPS_DIR, FINAL, REVIEW, TIMELINE, VISUALS_DIR, RunState, check_angle, check_brief
-from ..run_state import settings_of_run as rs_settings
 from ..scene_validation import PARTS, ScenePartState, reopen_part, scene_states, validate_part, validate_scene
-from ..script_models import Script, Shot, Staging
 from ..script_review import ReviewRecord, texts_hash
 from ..script_rewrite import MAX_INSTRUCTIONS, REWRITE, Rewrite, apply_rewrite
 from ..theme_suggester import SuggestedThemes, load_themes
-from ..timeline import Timeline
 from ..transitions import limit_transitions, suggestions
 from ..utils import probe_duration
 from ..validation import (
@@ -488,7 +489,7 @@ CLIP_KEY = "WAVESPEED_API_KEY"
 
 def _check_clip_key(settings: Settings, model_id: str | None) -> None:
     """Refuses a paid animation whose provider has no key, before any task is started (French message)."""
-    from ..clip_models import get_model
+    from ..core.clip_models import get_model
 
     model = get_model(settings, model_id)
     if not keystore.get_key(CLIP_KEY):
@@ -496,7 +497,7 @@ def _check_clip_key(settings: Settings, model_id: str | None) -> None:
 
 
 def _clip_model_views(settings: Settings) -> list[ClipModelView]:
-    from ..clip_models import catalog
+    from ..core.clip_models import catalog
 
     status = keystore.key_status()
     return [
@@ -1035,7 +1036,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     # ------------------------------------------------------------- tasks
 
     def _busy(run: str, run_dir: Path) -> None:
-        from ..run_lock import is_locked
+        from ..core.run_lock import is_locked
 
         if ctx.jobs.running_for(run) is not None or is_locked(run_dir):
             raise HTTPException(409, "Ce run est déjà en cours de traitement : attendez la fin de la tâche en cours.")
@@ -1652,8 +1653,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         Same save path as ``PUT /script``; the stage « Script » stays validated when it was, the stage
         « Vérification » becomes stale (to be checked again, with a confirmation).
         """
+        from ..core.run_state import FACTCHECK
         from ..fact_checker import FactCheckReport
-        from ..run_state import FACTCHECK
 
         run_dir = _editable(run)
         settings = rs_settings(run_dir, _settings())
@@ -1895,8 +1896,8 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         The model is never written to ``clips.model`` (only « Utiliser ce modèle par défaut » does that). A clip that
         already exists is kept; « Refaire cette animation » applies the new choice.
         """
-        from ..clip_models import get_model
         from ..clips import ClipGenerator, clip_length
+        from ..core.clip_models import get_model
 
         run_dir = _editable(run)
         settings = _settings()
@@ -2175,7 +2176,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.put("/api/clips/default-model", response_model=SettingsState)
     def set_default_clip_model(body: DefaultClipModel) -> SettingsState:
-        from ..clip_models import get_model
+        from ..core.clip_models import get_model
 
         try:
             get_model(_settings(), body.model)  # refuses an unknown id, with the choices
@@ -2209,7 +2210,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         return _start(["resume", str(run_dir), "--until", "cast"], f"Redessiner {name}", run, run_dir)
 
     def _redraw_plan(run_dir: Path, name: str) -> Plan:
-        from ..costs import estimate_images
+        from ..core.costs import estimate_images
 
         raw = editing.read_script(run_dir)
         shots = [
@@ -2348,7 +2349,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.post("/api/voices/test", response_model=JobView)
     def test_voice(body: VoiceTest) -> Response | JobView:
-        from ..costs import Estimate, elevenlabs_usd
+        from ..core.costs import Estimate, elevenlabs_usd
         from ..voice_generator import VoiceGenerator, compose_take
         from ..voices import SAMPLE
 
@@ -2401,7 +2402,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     @app.post("/api/music/generated/generate", response_model=JobView)
     def music_generate(body: MusicGenerate) -> Response | JobView:
         from .. import music_generator
-        from ..costs import estimate_music
+        from ..core.costs import estimate_music
 
         settings = _voice_settings()
         try:

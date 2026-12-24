@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import run_state as rs
+from ..core import run_state as rs
 from ..motion_writer import write_json_atomic
 from ..visuals import CREDITS, scene_image
 from ..visuals.images import sha256

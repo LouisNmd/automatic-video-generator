@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline import config
 from video_pipeline.check import report
-from video_pipeline.config import Settings, find_env_file, find_project_root, load_env_file, missing_setting
+from video_pipeline.core import config
+from video_pipeline.core.config import Settings, find_env_file, find_project_root, load_env_file, missing_setting
 
 
 def test_env_file_is_found_in_the_data_folder_then_the_project_then_the_current_folder(tmp_path: Path) -> None:
@@ -68,7 +68,8 @@ def test_check_flags_lookalike_files_typos_and_masks_keys(tmp_path: Path, monkey
 
 
 def test_missing_ffmpeg_is_reported_without_homebrew(monkeypatch: pytest.MonkeyPatch) -> None:
-    from video_pipeline import check, tools
+    from video_pipeline import check
+    from video_pipeline.core import tools
 
     monkeypatch.setattr(tools, "find_tool", lambda name: None)
     monkeypatch.setattr(check, "missing_tools", tools.missing_tools)

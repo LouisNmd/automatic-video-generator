@@ -16,8 +16,8 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import events
-from .config import Settings
+from .core import events
+from .core.config import Settings
 from .llm import LLMClient
 
 Verdict = Literal["confirmed", "doubtful", "false", "unverified"]

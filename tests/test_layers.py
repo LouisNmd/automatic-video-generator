@@ -12,14 +12,14 @@ import pytest
 
 pytest.importorskip("cv2")
 
-from video_pipeline import costs
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
 from video_pipeline.layers import analysis, checks, marks
 from video_pipeline.layers import prompts as layer_prompts
 from video_pipeline.layers.compose import CANVAS, compose_still
 from video_pipeline.layers.generator import LAYERS_DIR, LayerGenerator, load_marks
 from video_pipeline.layers.models import Mark, Marks
-from video_pipeline.script_models import Script
 from video_pipeline.visuals import KeyframeGenerator
 from video_pipeline.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
 from video_pipeline.visuals.images import sha256
@@ -638,7 +638,7 @@ def test_a_rerun_does_not_pay_again_what_was_done_or_flagged(run: tuple[Path, Pa
 
 @pytest.mark.slow
 def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tuple[Path, Path]) -> None:
-    from video_pipeline import events
+    from video_pipeline.core import events
 
     _, visuals = run
     seen: list[dict[str, Any]] = []

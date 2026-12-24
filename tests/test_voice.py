@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.config import Settings
-from video_pipeline.timeline import WordTiming
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import WordTiming
 from video_pipeline.utils import probe_duration
 from video_pipeline.voice_generator import Alignment, VoiceGenerator, compose_take, split_take
 

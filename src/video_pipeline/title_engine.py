@@ -26,14 +26,14 @@ from typing import Literal, TypeVar
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import costs
-from . import run_state as rs
-from .config import Settings
+from .core import costs
+from .core import run_state as rs
+from .core.config import Settings
+from .core.script_models import Script, spoken_words
 from .fact_checker import FactCheckReport
 from .hook_engine import EMPTY_ANNOUNCES, LEGEND, NEAR_DUPLICATE, unsaid_details
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .script_models import Script, spoken_words
 
 __all__ = ["TitleError", "TitlesFile", "filter_problems", "read_titles", "run_titles"]
 

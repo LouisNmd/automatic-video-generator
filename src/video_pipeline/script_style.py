@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .numbers_fr import _Atom, _Parser, _split
-from .script_models import hook_sentence
+from .core.numbers_fr import _Atom, _Parser, _split
+from .core.script_models import hook_sentence
 from .script_rewrite import Rewrite, SceneRewrite
 
 _SENTENCE_START = re.compile(r"(^|[.!?…:«]\s*)$")

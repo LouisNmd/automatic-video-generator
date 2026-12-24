@@ -9,8 +9,8 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from . import config
-from .tools import FFMPEG_HELP, find_tool, missing_tools
+from .core import config
+from .core.tools import FFMPEG_HELP, find_tool, missing_tools
 
 __all__ = ["FFMPEG_HELP", "KEYS", "ffmpeg_report", "missing_tools", "report", "run"]
 

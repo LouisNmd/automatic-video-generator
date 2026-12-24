@@ -12,11 +12,11 @@ import pytest
 from video_pipeline import ambience, sfx_generator, validation
 from video_pipeline.assembler import Assembler
 from video_pipeline.captions import build_ass
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import SceneTiming, Timeline
 from video_pipeline.effects import Background
 from video_pipeline.publishing.base import PostContent
 from video_pipeline.quality import collect
-from video_pipeline.timeline import SceneTiming, Timeline
 
 from .conftest import make_tone, requires_ffmpeg
 

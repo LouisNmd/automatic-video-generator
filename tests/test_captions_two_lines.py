@@ -1,8 +1,8 @@
 """Two lines of captions shown together (#315)."""
 
 from video_pipeline.captions import build_ass, group_lines, group_words, height_problem
-from video_pipeline.config import Settings
-from video_pipeline.timeline import WordTiming
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import WordTiming
 
 
 def _words(text: str) -> list[WordTiming]:

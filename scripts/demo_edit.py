@@ -19,13 +19,13 @@ import tempfile
 import time
 from pathlib import Path
 
-from video_pipeline import run_state as rs
 from video_pipeline.captions import CaptionsGenerator
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
+from video_pipeline.core.tools import ffmpeg
 from video_pipeline.effects import AssemblyOptions, build_effects
 from video_pipeline.scene_render import assemble_from_segments
-from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.tools import ffmpeg
 
 TEXTS = [
     "Il perd tout en une nuit.",

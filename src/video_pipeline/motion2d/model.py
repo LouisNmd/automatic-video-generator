@@ -11,7 +11,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..config import app_support_dir
+from ..core.config import app_support_dir
 
 __all__ = ["DEPTH", "FIGURES", "METHOD_VERSION", "MODELS", "Model", "model_path", "models_available", "models_dir"]
 

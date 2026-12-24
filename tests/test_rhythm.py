@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from video_pipeline.config import Settings
-from video_pipeline.rhythm import (
+from video_pipeline.core.config import Settings
+from video_pipeline.core.rhythm import (
     PAYOFF_MAX_SCENES,
     connectors_in,
     emphasis_problems,
@@ -17,8 +17,8 @@ from video_pipeline.rhythm import (
     rhythm_problems,
     sequel_problems,
 )
+from video_pipeline.core.script_models import Scene, Script, validate_script
 from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_models import Scene, Script, validate_script
 from video_pipeline.script_review import SYSTEM
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))

@@ -26,7 +26,7 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..run_lock import is_locked
+from ..core.run_lock import is_locked
 from .keys import KEY_NAMES, worker_environment
 from .store import settings_path
 

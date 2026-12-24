@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
-from video_pipeline.run_state import RunState
+from video_pipeline.core.run_state import RunState
 
 from .test_ambience import _run
 from .test_app_actions import app  # noqa: F401

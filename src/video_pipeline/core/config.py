@@ -30,7 +30,7 @@ from dotenv import dotenv_values
 from loguru import logger
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
-from . import user_folders
+from .. import user_folders
 
 SETTINGS_FILE = "config/settings.yaml"
 
@@ -54,7 +54,7 @@ def find_project_root(cwd: Path | None = None) -> Path:
     else the current folder or one of its parents (package installed elsewhere)."""
     if os.getenv("VIDEO_GEN_ROOT"):
         return Path(os.environ["VIDEO_GEN_ROOT"]).expanduser()
-    code_root = Path(__file__).resolve().parents[2]
+    code_root = Path(__file__).resolve().parents[3]
     if _is_project(code_root):
         return code_root
     cwd = cwd or Path.cwd()

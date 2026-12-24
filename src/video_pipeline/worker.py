@@ -28,8 +28,8 @@ from typing import IO, Any
 
 from loguru import logger
 
-from . import events
-from .config import SECRET_FIELDS, Settings, load_settings
+from .core import events
+from .core.config import SECRET_FIELDS, Settings, load_settings
 from .utils import setup_logging
 
 

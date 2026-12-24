@@ -19,12 +19,12 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from .config import Settings
+from .core.config import Settings
+from .core.prompt_files import load_system_prompt
+from .core.run_state import ANGLE_MAX_LENGTH, CONTEXT_MAX_LENGTH, MANIFEST
+from .core.script_models import Emotion
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .prompt_files import load_system_prompt
-from .run_state import ANGLE_MAX_LENGTH, CONTEXT_MAX_LENGTH, MANIFEST
-from .script_models import Emotion
 from .script_style import capitalised, numbers_in
 
 #: The last list of themes, in the working folder.

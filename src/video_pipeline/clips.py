@@ -36,10 +36,10 @@ from loguru import logger
 from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from . import costs, events
 from .archive import records
-from .clip_models import ClipModel, get_model
-from .config import Settings
+from .core import costs, events
+from .core.clip_models import ClipModel, get_model
+from .core.config import Settings
 from .utils import probe_duration
 from .visuals import CREDITS, load_script
 from .visuals.images import sha256

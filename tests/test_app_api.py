@@ -14,9 +14,9 @@ from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
 
 from video_pipeline import image_texts
-from video_pipeline import run_state as rs
 from video_pipeline.app import jobs, keys, store, updates
 from video_pipeline.app.server import TOKEN_HEADER, AppContext, create_app
+from video_pipeline.core import run_state as rs
 from video_pipeline.image_texts import Proposal, ProposedText
 from video_pipeline.visuals import load_script
 from video_pipeline.visuals.prompts import common_prompt, keyframe_prompt
@@ -277,7 +277,7 @@ def test_local_server_starts_on_a_random_port(support: Path) -> None:
 def test_costs_page_totals_by_month_service_run_and_csv(client: tuple[TestClient, AppContext, Path]) -> None:
     from datetime import date
 
-    from video_pipeline.costs import COSTS, CostEntry
+    from video_pipeline.core.costs import COSTS, CostEntry
 
     http, _, tmp_path = client
     workdir = tmp_path / "w"

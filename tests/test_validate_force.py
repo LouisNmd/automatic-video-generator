@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from video_pipeline import run_state as rs
 from video_pipeline.clips import ClipGenerator, ClipsIndex
+from video_pipeline.core import run_state as rs
 from video_pipeline.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.main import build_parser, run_command
 from video_pipeline.pipeline import Pipeline

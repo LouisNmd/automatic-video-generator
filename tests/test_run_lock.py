@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.run_lock import LOCK_FILE, RunLockedError, is_locked, run_lock
+from video_pipeline.core.run_lock import LOCK_FILE, RunLockedError, is_locked, run_lock
 
 
 def test_second_lock_is_refused_then_released(tmp_path: Path) -> None:
@@ -53,7 +53,7 @@ def test_lock_is_reentrant_in_the_same_thread(tmp_path: Path) -> None:
 def test_another_process_is_refused(tmp_path: Path) -> None:
     code = (
         "import sys; from pathlib import Path\n"
-        "from video_pipeline.run_lock import run_lock, RunLockedError\n"
+        "from video_pipeline.core.run_lock import run_lock, RunLockedError\n"
         "try:\n"
         "    with run_lock(Path(sys.argv[1])): pass\n"
         "except RunLockedError: sys.exit(3)\n"

@@ -15,10 +15,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from . import run_state as rs
-from .config import Settings
+from .core import run_state as rs
+from .core.config import Settings
+from .core.timeline import Timeline, WordTiming
 from .motion_writer import write_json_atomic
-from .timeline import Timeline, WordTiming
 from .transitions import limit_transitions
 
 #: A key word is a word or a short group.

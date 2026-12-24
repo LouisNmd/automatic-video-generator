@@ -12,11 +12,11 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
 from video_pipeline.layers.checks import check_layer
 from video_pipeline.layers.generator import LayerGenerator
 from video_pipeline.motion2d import recipes as R
-from video_pipeline.script_models import Script
 
 from .test_layers import make_script
 

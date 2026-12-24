@@ -11,8 +11,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.run_lock import run_lock
 from video_pipeline.motion2d.thumbnail import create
 from video_pipeline.publishing import PostContent
 from video_pipeline.publishing.cover import COVER, COVER_CHOICE, Choices, default_cover
@@ -25,7 +26,6 @@ from video_pipeline.publishing.kit import (
     utf16_length,
 )
 from video_pipeline.publishing.marks import mark_published, unmark_published
-from video_pipeline.run_lock import run_lock
 
 from .conftest import make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
@@ -125,7 +125,7 @@ def test_kit_route_and_marks(app: App) -> None:  # noqa: F811
 
 
 def test_publish_stage_follows_the_marks(app: App) -> None:  # noqa: F811
-    from video_pipeline.config import Settings
+    from video_pipeline.core.config import Settings
     from video_pipeline.validation import stage_states
 
     _, _, workdir = app

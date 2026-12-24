@@ -17,12 +17,13 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from . import __version__, costs, task_log
-from . import run_state as rs
-from .config import Settings, data_root
-from .redact import redact
-from .scene2d_choices import load_choices, resolved_mode
-from .tools import ffmpeg
+from . import __version__
+from .core import costs, task_log
+from .core import run_state as rs
+from .core.config import Settings, data_root
+from .core.redact import redact
+from .core.scene2d_choices import load_choices, resolved_mode
+from .core.tools import ffmpeg
 
 __all__ = ["MAX_CHARS", "BugReport", "build_report"]
 

@@ -21,13 +21,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, computed_field
 
-from . import costs
-from . import run_state as rs
 from .ambience import Task
-from .config import Settings, with_duration
+from .core import costs
+from .core import run_state as rs
+from .core.config import Settings, with_duration
+from .core.script_models import MAX_CAST
 from .fact_checker import FactCheckReport, changed_scenes, script_hash
 from .review import load_timeline
-from .script_models import MAX_CAST
 from .silent_edits import heard_texts
 from .visuals import CAST_DIR, KeyframeGenerator, load_script, scene_image
 from .voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
@@ -132,7 +132,7 @@ def _add_review(plan: Plan, settings: Settings) -> None:
 
 def _add_duration_impact(plan: Plan, settings: Settings) -> None:
     """What a video of this duration costs after the script: scenes, key frames and, if animated, the clips."""
-    from .clip_models import get_model
+    from .core.clip_models import get_model
 
     low, high = settings.project.target_duration_seconds
     min_scenes, max_scenes = settings.project.scene_count
@@ -293,8 +293,8 @@ def plan_run(
     # Clips (paid): only when the action makes them.
     wants_clips = action in ("animate", "assemble") or "clips" in force
     if wants_clips and settings.clips.enabled:
-        from .clip_models import get_model
         from .clips import ClipGenerator
+        from .core.clip_models import get_model
 
         timeline = load_timeline(run_dir)
         durations = [scene.duration for scene in timeline.scenes] if timeline else []

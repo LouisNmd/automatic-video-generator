@@ -7,7 +7,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from ..tools import ffmpeg, ffprobe
+from ..core.tools import ffmpeg, ffprobe
 from ..utils import escape_filter_path
 
 

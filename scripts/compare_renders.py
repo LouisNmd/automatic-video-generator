@@ -40,7 +40,7 @@ def _render(tree: Path, out: Path) -> None:
 def _checksums(video: Path) -> list[str]:
     """One line per decoded frame and audio packet; the header names the FFmpeg version, not the pictures."""
     sys.path.insert(0, str(ROOT / "src"))
-    from video_pipeline.tools import ffmpeg
+    from video_pipeline.core.tools import ffmpeg
 
     found = subprocess.run(
         [ffmpeg(), "-v", "error", "-i", str(video), "-f", "framemd5", "-"], check=True, capture_output=True, text=True

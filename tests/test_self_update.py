@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from video_pipeline import __version__
 from video_pipeline.app import self_update, updates
 from video_pipeline.app.self_update import BUNDLE_ID, SelfUpdater, System, UpdateError
-from video_pipeline.run_lock import run_lock
+from video_pipeline.core.run_lock import run_lock
 
 SCRIPT = Path(self_update.__file__).with_name("swap.sh")
 
@@ -364,7 +364,7 @@ def test_routes(support: Path, installed: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_an_older_version_reads_settings_written_by_a_newer_one(tmp_path: Path) -> None:
-    from video_pipeline.config import load_app_settings
+    from video_pipeline.core.config import load_app_settings
 
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"a_setting_of_tomorrow": True, "voice": {"of_tomorrow": 1}}))

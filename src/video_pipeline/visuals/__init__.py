@@ -27,10 +27,10 @@ from typing import Any
 from loguru import logger
 from pydantic import ValidationError
 
-from .. import costs, events
-from ..config import Settings, resource_path
-from ..scene2d_choices import load_choices, resolved_mode
-from ..script_models import Script
+from ..core import costs, events
+from ..core.config import Settings, resource_path
+from ..core.scene2d_choices import load_choices, resolved_mode
+from ..core.script_models import Script
 from . import history
 from .ai_image import GeminiImageGenerator
 from .images import add_label, sha256

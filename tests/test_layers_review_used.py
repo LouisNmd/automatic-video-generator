@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.layers_review import layers_review
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
 from video_pipeline.layers.generator import LayerGenerator
-from video_pipeline.scene2d_choices import Choices, SceneChoice, save_choices
 
 from .test_engine2d_api import _drawn_run
 

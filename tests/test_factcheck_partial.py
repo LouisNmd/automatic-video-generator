@@ -13,10 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from video_pipeline import run_state as rs
 from video_pipeline.app import editing
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.run_lock import run_lock
 from video_pipeline.fact_checker import (
     ClaimCheck,
     FactChecker,
@@ -26,7 +27,6 @@ from video_pipeline.fact_checker import (
     script_hash,
 )
 from video_pipeline.planning import plan_run
-from video_pipeline.run_lock import run_lock
 from video_pipeline.validation import revalidate_after_edit, stage_states
 
 from .test_app_actions import app  # noqa: F401
@@ -354,7 +354,7 @@ def test_revalidate_after_edit_only_touches_a_validated_stage(
 
 
 def test_the_fact_check_announces_its_search_then_its_report() -> None:
-    from video_pipeline import events
+    from video_pipeline.core import events
 
     class Llm:
         def research(self, *_: Any, **__: Any) -> tuple[str, list[dict[str, str]]]:

@@ -11,11 +11,11 @@ import numpy as np
 import pytest
 
 from video_pipeline import check, motion2d
-from video_pipeline.config import Settings
+from video_pipeline.core.config import Settings
+from video_pipeline.core.tools import ffprobe
 from video_pipeline.motion2d import curves, diagnostic
 from video_pipeline.motion2d.layer import Canvas
 from video_pipeline.motion2d.writer import FrameWriter
-from video_pipeline.tools import ffprobe
 
 from .conftest import pixel_at, requires_ffmpeg
 

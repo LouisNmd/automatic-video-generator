@@ -25,11 +25,11 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .. import caption_widths
-from ..config import resource_path
+from ..core.config import resource_path
+from ..core.tools import ffmpeg
 from ..motion2d.model import METHOD_VERSION, models_available
 from ..motion_writer import write_json_atomic
 from ..title_engine import read_titles
-from ..tools import ffmpeg
 from ..utils import escape_filter_path
 from ..visuals import scene_image
 

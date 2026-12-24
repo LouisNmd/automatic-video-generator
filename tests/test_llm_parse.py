@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from video_pipeline import costs
-from video_pipeline.config import LLMConfig, Settings
+from video_pipeline.core import costs
+from video_pipeline.core.config import LLMConfig, Settings
 from video_pipeline.llm import LLMClient
 
 

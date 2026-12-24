@@ -12,7 +12,7 @@ from __future__ import annotations
 import requests
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
-from .config import Settings
+from .core.config import Settings
 
 #: The limits of the API for the length of a sound (seconds).
 MIN_SECONDS, MAX_SECONDS = 0.5, 30.0

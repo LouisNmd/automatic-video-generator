@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from video_pipeline import run_state as rs
 from video_pipeline.app import editing
-from video_pipeline.config import ProjectConfig, Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import ProjectConfig, Settings
 from video_pipeline.planning import plan_new_video
 from video_pipeline.script_rewrite import RewriteAnswer
 from video_pipeline.script_style import fact_problem, numbers_in

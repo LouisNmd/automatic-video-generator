@@ -30,10 +30,10 @@ from typing import Any
 
 from loguru import logger
 
-from .. import costs, events
-from ..config import Settings, resource_path
-from ..script_models import Script
-from ..staging import Recipe
+from ..core import costs, events
+from ..core.config import Settings, resource_path
+from ..core.script_models import Script
+from ..core.staging import Recipe
 from ..visuals import CAST_DIR, KeyframeGenerator, history, load_script
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label, sha256

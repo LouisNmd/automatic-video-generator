@@ -17,11 +17,11 @@ from typing import Any, Literal
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import run_state as rs
-from .config import Settings
+from .core import run_state as rs
+from .core.config import Settings
+from .core.script_models import spoken_words
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .script_models import spoken_words
 
 IssueKind = Literal[
     "who",

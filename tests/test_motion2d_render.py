@@ -14,17 +14,17 @@ pytest.importorskip("cv2")
 import cv2
 import numpy as np
 
-from video_pipeline import run_state as rs
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.scene2d_choices import Choices, SceneChoice, load_choices, save_choices
+from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.layers.generator import LayerGenerator, load_marks
 from video_pipeline.layers.models import LayerEntry
 from video_pipeline.motion2d import ENGINE_VERSION
 from video_pipeline.motion2d.recipes import RECIPES, SceneInputs, renderer
 from video_pipeline.motion2d.render import is_2d, two_d_scenes
 from video_pipeline.motion2d.table import CANVAS, cover
-from video_pipeline.scene2d_choices import Choices, SceneChoice, load_choices, save_choices
 from video_pipeline.scene_render import SEGMENTS_DIR, SegmentsIndex, load_inputs, render_scene
-from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.visuals import load_script
 
 from . import test_layers_drawings as d
@@ -77,7 +77,7 @@ def drawn(run: tuple[Path, Path]) -> tuple[Settings, Path]:  # noqa: F811
 def _frame_count(path: Path) -> int:
     import subprocess
 
-    from video_pipeline.tools import ffprobe
+    from video_pipeline.core.tools import ffprobe
 
     out = subprocess.run(
         [ffprobe(), "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",

@@ -23,8 +23,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from video_pipeline.config import load_settings
-from video_pipeline.script_models import Script
+from video_pipeline.core.config import load_settings
+from video_pipeline.core.script_models import Script
 from video_pipeline.shot_review import ShotReviewer
 from video_pipeline.visuals import load_script
 

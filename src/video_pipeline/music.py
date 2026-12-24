@@ -25,7 +25,7 @@ from loguru import logger
 from pydantic import BaseModel, ValidationError
 
 from . import user_folders
-from .config import Settings, data_path, resource_path
+from .core.config import Settings, data_path, resource_path
 
 NONE = "none"
 MINE = "mine"

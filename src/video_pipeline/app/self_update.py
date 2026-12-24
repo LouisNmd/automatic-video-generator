@@ -30,8 +30,8 @@ from loguru import logger
 from pydantic import BaseModel
 
 from .. import __version__
-from ..config import resource_path
-from ..run_lock import is_locked
+from ..core.config import resource_path
+from ..core.run_lock import is_locked
 from . import store, updates
 
 BUNDLE_ID = "io.github.louisnmd.videogenerator"

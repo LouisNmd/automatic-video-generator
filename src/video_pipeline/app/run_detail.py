@@ -17,27 +17,27 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
 from ..ambience import short_sounds
 from ..archive import records
 from ..archive.records import Record as ArchiveRecord
 from ..captions import reading_speed
 from ..clip_motion import hook_motion_warning
-from ..config import Settings, round_duration
+from ..core import run_state as rs
+from ..core.config import Settings, round_duration
+from ..core.run_lock import is_locked
+from ..core.script_models import Script
+from ..core.timeline import Timeline
 from ..fact_checker import VERDICT_LABELS
 from ..image_texts import PROPOSALS, TRANSLATIONS
 from ..preview_state import PreviewState
 from ..proofreader import PROOFREADING, ProofreadingRecord, refusal, texts_hash
 from ..publishing.base import normalize_hashtags
 from ..quality import SOURCES_URL, QualityWarning, collect
-from ..run_lock import is_locked
 from ..scene_structure import SceneStructure, structure
 from ..scene_validation import ScenePartState, costs_by_scene, next_scene_to_validate, scene_states
-from ..script_models import Script
 from ..script_rewrite import REWRITE, Rewrite, apply_rewrite
 from ..silent_edits import silent_equivalent
 from ..silent_voice import voice_impact
-from ..timeline import Timeline
 from ..validation import StageState, for_screen, screen_label, stage_states
 from ..visuals import CAST_DIR, CREDITS, history, load_script, scene_image
 from ..visuals import INDEX as VISUALS_INDEX
@@ -364,7 +364,7 @@ def _json(path: Path, problems: list[str]) -> Any:
 
 def _animation_shown(run_dir: Path, index: int, raw: dict[str, Any], scene: SceneView) -> bool:
     """Whether the paid clip settings of a scene are shown (see ``SceneView.animation_shown``)."""
-    from ..scene2d_choices import choice_of
+    from ..core.scene2d_choices import choice_of
 
     if not raw.get("staging"):
         return True
@@ -838,7 +838,7 @@ def _quality(
 
 def _assembly_outdated(run_dir: Path, settings: Settings, detail: RunDetail) -> bool:
     """True when the edit choices are no longer those the final video was assembled with (#230)."""
-    from ..run_state import RunState
+    from ..core.run_state import RunState
     from ..validation import edit_fingerprint
 
     if detail.final is None:

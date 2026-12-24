@@ -31,25 +31,21 @@ from video_pipeline import (
     planning,
     preview_state,
     proofreader,
-    scene2d_choices,
     scene2d_effects,
     scene_render,
     scene_validation,
     script_review,
     shot_review,
-    task_log,
     theme_suggester,
-    timeline,
     title_engine,
     validation,
-)
-from video_pipeline import (
-    run_state as rs,
 )
 from video_pipeline.app import run_detail, store
 from video_pipeline.archive import records
 from video_pipeline.clips import ClipGenerator
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core import scene2d_choices, task_log, timeline
+from video_pipeline.core.config import Settings
 from video_pipeline.layers import beam_place
 from video_pipeline.layers.generator import LayerGenerator
 from video_pipeline.motion2d import render as render2d
@@ -163,7 +159,7 @@ def _keys(settings: Settings, run_dir: Path) -> dict[str, Any]:
 
 
 def _default_model(settings: Settings) -> Any:
-    from video_pipeline.clip_models import get_model
+    from video_pipeline.core.clip_models import get_model
 
     return get_model(settings, None)
 

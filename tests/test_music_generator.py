@@ -14,9 +14,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import costs, music, music_generator
+from video_pipeline import music, music_generator
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core.config import Settings
 
 from .test_app_actions import app, wait  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401

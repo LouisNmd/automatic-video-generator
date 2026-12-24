@@ -13,11 +13,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
-from ..config import Settings
+from ..core import run_state as rs
+from ..core.config import Settings
+from ..core.scene2d_choices import load_choices, resolved_mode
 from ..layers.generator import LAYERS_DIR, LayerGenerator
 from ..layers.models import LEGACY_KINDS, layer_name
-from ..scene2d_choices import load_choices, resolved_mode
 from ..visuals.images import sha256
 
 __all__ = ["ReviewItem", "layers_review"]

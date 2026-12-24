@@ -7,14 +7,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import costs
-from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings, resource_path
+from video_pipeline.core import costs
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings, resource_path
+from video_pipeline.core.prompt_files import load_system_prompt
+from video_pipeline.core.script_models import Script
 from video_pipeline.layers import prompts
 from video_pipeline.layers.generator import LayerEntry, LayerGenerator, LayersIndex
-from video_pipeline.prompt_files import load_system_prompt
-from video_pipeline.script_models import Script
 from video_pipeline.shot_review import ShotReview, ShotReviewer, exclusions
 from video_pipeline.validation import stage_states, validate_stage
 from video_pipeline.visuals.images import sha256

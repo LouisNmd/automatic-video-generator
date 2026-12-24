@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from video_pipeline.app.editing import ScenePatch, ScriptPatch, ShotPatch, apply_patch
-from video_pipeline.script_models import Script
+from video_pipeline.core.script_models import Script
 
 EXAMPLE: dict[str, Any] = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
 

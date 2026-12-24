@@ -12,8 +12,8 @@ import pytest
 from video_pipeline import captions
 from video_pipeline.app import store
 from video_pipeline.caption_widths import ass_size, text_width
-from video_pipeline.config import Settings
-from video_pipeline.tools import ffmpeg
+from video_pipeline.core.config import Settings
+from video_pipeline.core.tools import ffmpeg
 
 from .conftest import requires_ffmpeg
 

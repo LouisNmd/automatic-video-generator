@@ -14,16 +14,16 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import costs
-from video_pipeline import run_state as rs
 from video_pipeline.app import run_detail
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import costs
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import ESSENTIALS_COUNT, Script, validate_script
 from video_pipeline.llm import LLMClient
 from video_pipeline.pipeline import Pipeline
 from video_pipeline.planning import plan_new_video
 from video_pipeline.script_generator import ScriptGenerator
-from video_pipeline.script_models import ESSENTIALS_COUNT, Script, validate_script
 from video_pipeline.script_review import (
     KIND_LABELS,
     Review,
@@ -577,7 +577,7 @@ def test_a_misleading_title_is_a_finding_like_the_others() -> None:
 
 
 def _phases(tmp_path: Path, llm: WritingLLM, settings: Settings | None = None) -> list[str]:
-    from video_pipeline import events
+    from video_pipeline.core import events
 
     seen: list[str] = []
     with events.listening(lambda e: seen.append(str(e["phase"])) if e["type"] == "progress" and "phase" in e else None):
@@ -590,7 +590,7 @@ def test_phases_of_a_clear_script_are_writing_then_review(tmp_path: Path) -> Non
 
 
 def test_phases_after_a_refused_script_start_a_new_writing_with_its_attempt_number(tmp_path: Path) -> None:
-    from video_pipeline import events
+    from video_pipeline.core import events
 
     broken = Script.model_validate({**_generated(), "scenes": _generated()["scenes"][:2]})
     details: list[tuple[str, str]] = []
@@ -606,7 +606,7 @@ def test_without_a_listener_nothing_is_emitted_and_the_result_is_the_same(tmp_pa
 
 
 def test_a_progress_event_without_phase_has_no_phase_key() -> None:
-    from video_pipeline import events
+    from video_pipeline.core import events
 
     seen: list[dict[str, Any]] = []
     with events.listening(seen.append):

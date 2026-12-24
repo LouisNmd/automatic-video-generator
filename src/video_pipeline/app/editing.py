@@ -14,11 +14,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from .. import run_state as rs
-from ..config import Settings
-from ..effects import emphasis_problem
-from ..publishing.base import normalize_hashtags
-from ..script_models import (
+from ..core import run_state as rs
+from ..core.config import Settings
+from ..core.script_models import (
     EMOTIONS,
     Camera,
     Staging,
@@ -27,6 +25,8 @@ from ..script_models import (
     first_sentence,
     validate_script,
 )
+from ..effects import emphasis_problem
+from ..publishing.base import normalize_hashtags
 from ..silent_voice import VoiceImpact
 from ..visuals import CAST_DIR, history, load_script
 from ..visuals.models import ImageEntry

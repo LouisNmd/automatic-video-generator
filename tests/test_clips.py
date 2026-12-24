@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 import requests
 
-from video_pipeline import run_state as rs
 from video_pipeline.clips import (
     ClipAPIError,
     ClipGenerator,
@@ -16,9 +15,10 @@ from video_pipeline.clips import (
     clip_length,
     make_client,
 )
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
+from video_pipeline.core.script_models import Script
 from video_pipeline.publishing import PostContent
-from video_pipeline.script_models import Script
 from video_pipeline.utils import probe_duration
 from video_pipeline.visuals.prompts import motion_prompt
 

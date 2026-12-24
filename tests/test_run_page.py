@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from video_pipeline import run_state as rs
 from video_pipeline.app.run_detail import build_detail, watch_run
 from video_pipeline.app.server import AppContext
-from video_pipeline.config import Settings
+from video_pipeline.core import run_state as rs
+from video_pipeline.core.config import Settings
 from video_pipeline.fact_checker import script_hash
 from video_pipeline.visuals.images import sha256
 
@@ -244,7 +244,7 @@ def test_run_names_are_plain_folder_names(name: str) -> None:
 def test_run_detail_reports_captions_read_too_fast(tmp_path: Path) -> None:
     """#106: the Voix and Montage stages list the caption groups that stay on screen too briefly."""
     from video_pipeline.app.run_detail import build_detail
-    from video_pipeline.config import Settings
+    from video_pipeline.core.config import Settings
 
     run = full_run(tmp_path / "output")
     timeline = json.loads((run / rs.TIMELINE).read_text(encoding="utf-8"))
