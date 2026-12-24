@@ -13,7 +13,7 @@ Ticket #215. Question : les tests **voient-ils** une vraie régression ? La couv
 
 | Module | Tests utilisés | Mutants | Détectés avant | Détectés après | Survivants après |
 |---|---|---|---|---|---|
-| `rhythm.py` | `test_rhythm`, `test_pacing` | 30 (tous) | 25 (83 %) | **30 (100 %)** | 0 |
+| `rhythm.py` | `test_rhythm` | 30 (tous) | 25 (83 %) | **30 (100 %)** | 0 |
 | `camera.py` | `test_camera` sauf le rendu réel | 70 | 54 (77 %) | 68 (97 %) | 2 |
 | `costs.py` | `test_costs`, `test_costs_monthly`, `test_balances` | 70 | 25 (36 %) | 53 (76 %) | 17, tous équivalents (voir plus bas) |
 | `validation.py` | `test_validation`, `test_scene_validation` | 70 | 44 (63 %) | 58 (83 %) | 12 (un lot de plus tué ensuite, non remesuré) |
@@ -23,7 +23,6 @@ Les derniers tests ajoutés (`_hook_skipped`, empreinte de l'étape clips, `trig
 
 ## Trous réels trouvés et comblés
 
-- **`rhythm.pacing_problems`** (rythme varié, #116) : seuil exact (écart = 2 accepté, 1 refusé), seules les scènes `stakes` comptent dans la moyenne, aucune scène `stakes`, pas de chute, chute en première position, texte exact du message.
 - **`camera.py`** : `moves`, `static_zoom`, horloge et rampe sans image d'impact, amplitudes exactes quand la borne de vitesse n'est pas atteinte, rétrécissement minimal, durée de la pause d'une scène qui recule, poussée ralentie dans la place restante.
 - **`costs.py`** : un million de jetons coûtent exactement leur prix ; famille de modèle ; effets sonores et musique (secondes × tarif / 60, arrondi à 2 décimales de la quantité) ; Gemini ne compte que les jetons texte et les pensées ; quantités enregistrées ; **les estimations affichées avant de payer** (jetons supposés pinglés par un test de caractérisation) ; `research()` : chaque tour de recherche mis en pause est facturé et enregistré, sources classées.
 - **`validation.py`** : étape suivante, nommage des scènes (1-based), choix automatiques du montage, `_selection_made`, `revalidate_after_edit`, accroche (revérification, affirmation contestée, acceptation enregistrée), `_hook_skipped`, empreinte de l'étape clips, valeurs historiques de l'empreinte du montage.
@@ -68,5 +67,5 @@ Aucun test ajouté pour ces lignes hors `research()` : elles ne protègent ni un
 
 ```
 python scripts/mutation_check.py src/video_pipeline/rhythm.py \
-    --tests tests/test_rhythm.py tests/test_pacing.py --count 60 --seed 1
+    --tests tests/test_rhythm.py --count 60 --seed 1
 ```

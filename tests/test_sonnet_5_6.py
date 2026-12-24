@@ -69,7 +69,7 @@ def test_every_sonnet_use_is_5_6_by_default_and_haiku_stays() -> None:
     assert settings.proofreading.model == "claude-haiku-5-5" and settings.llm.effort == "high"
 
 
-@pytest.mark.parametrize("method", ["parse", "complete", "research"])
+@pytest.mark.parametrize("method", ["parse", "research"])
 def test_the_effort_is_sent_to_sonnet_and_never_to_haiku(method: str) -> None:
     llm, bodies = _client(Settings(), [(ANSWER, "end_turn")] * 2)
     _call(llm, method)
@@ -83,8 +83,8 @@ def test_a_chosen_effort_is_the_one_sent() -> None:
     settings = Settings()
     settings.llm.effort = "medium"
     llm, bodies = _client(settings, [(ANSWER, "end_turn")])
-    llm.complete("s", "u")
-    assert bodies[0]["output_config"] == {"effort": "medium"}
+    llm.parse("s", "u", Box)
+    assert bodies[0]["output_config"]["effort"] == "medium"
 
 
 @pytest.mark.parametrize(

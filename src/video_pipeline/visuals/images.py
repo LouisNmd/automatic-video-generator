@@ -41,23 +41,6 @@ def image_size(path: Path) -> tuple[int, int]:
     return int(stream["width"]), int(stream["height"])
 
 
-def make_thumb(source: Path, target: Path, size: int = 512) -> Path:
-    """Small JPEG (at most ``size`` px a side) for the judge and the contact sheet."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    _ffmpeg(
-        "-i",
-        str(source),
-        "-vf",
-        f"scale='min({size},iw)':'min({size},ih)':force_original_aspect_ratio=decrease",
-        "-frames:v",
-        "1",
-        "-q:v",
-        "4",
-        str(target),
-    )
-    return target
-
-
 def _drawtext_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace("%", "\\%")
 

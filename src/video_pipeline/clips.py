@@ -1,14 +1,9 @@
 """Animated clips: each key frame becomes the first frame of a short silent clip (MAGI-2).
 
-Two providers serve the same model at the same price (``clips.provider``):
-
-- ``wavespeed`` (WaveSpeedAI, the default): the key frame is first uploaded to
-  WaveSpeed's media storage (free, kept 7 days), then its URL is sent as the
-  first frame.
-- ``sandai`` (Sand AI, the model's maker): its Ark-compatible API is the only
-  one of its interfaces that takes an image as the *first frame*
-  (``role: first_frame``); the key frame is sent inline as a data URL. Sand AI
-  did not sell credits yet in December 2026.
+Clips are made by WaveSpeedAI: the key frame is first uploaded to its media
+storage (free, kept 7 days), then its URL is sent as the first frame. Until
+#452 Sand AI could be chosen too: its finished clips are still used, and a task
+it was still making is never made again elsewhere by itself.
 
 Creating a task is billed and **not idempotent**: it is never resent
 automatically after a timeout or a server error, only after a 429 (the
@@ -19,13 +14,12 @@ resumed with the provider that created it.
 
 A clip is generated again only when its key frame, its motion prompt or the
 model changes, or when it is too short for its scene even slowed down to
-``clips.min_speed``. Switching provider does not pay again for finished clips.
+``clips.min_speed``.
 A clip dropped in ``clips/`` by hand is kept.
 """
 
 from __future__ import annotations
 
-import base64
 import copy
 import hashlib
 import math
@@ -53,7 +47,9 @@ from .visuals.prompts import motion_prompt
 
 INDEX = "index.json"
 _VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
-PROVIDERS = ("wavespeed", "sandai")
+PROVIDERS = ("wavespeed",)
+#: A provider removed by #452: old runs still name it (``ClipEntry.provider``).
+SAND_AI = "sandai"
 
 
 class ClipAPIError(RuntimeError):
@@ -61,10 +57,6 @@ class ClipAPIError(RuntimeError):
         super().__init__(f"{code or status} : {message}".strip())
         self.status = status
         self.code = code
-
-
-#: Former name, when Sand AI was the only provider.
-SandAPIError = ClipAPIError
 
 
 class ClipStillRunning(RuntimeError):
@@ -84,7 +76,7 @@ def _read_retryable(error: BaseException) -> bool:
 class ClipClient:
     """What the clip generator needs from a provider: create a task, wait for it, download the video."""
 
-    #: Value of ``clips.provider``, saved with each task so it is resumed with the same provider.
+    #: Saved with each task so it is resumed with the same provider.
     name = ""
     #: Shown to the user when the key is missing.
     label = ""
@@ -164,101 +156,6 @@ class ClipClient:
         return target
 
 
-class SandClient(ClipClient):
-    """Minimal client of Sand AI's Ark-compatible video generation API."""
-
-    name = "sandai"
-    label = "Sand AI"
-    key_env = "SAND_API_KEY"
-
-    _FAILED = ("failed", "expired", "cancelled", "canceled")
-
-    def _requests_per_minute(self) -> float:
-        return self.settings.clips.sandai.requests_per_minute
-
-    @property
-    def api_key(self) -> str:
-        return self.settings.sand_api_key
-
-    def key_parts(self) -> list[str]:
-        return [str(self.settings.clips.sandai.enhance_prompt)]
-
-    @property
-    def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
-
-    @staticmethod
-    def _check(resp: requests.Response) -> dict[str, Any]:
-        if resp.status_code >= 400:
-            try:
-                error = resp.json().get("error") or {}
-            except ValueError:
-                error = {}
-            raise ClipAPIError(resp.status_code, str(error.get("code", "")), str(error.get("message", resp.text[:300])))
-        data: dict[str, Any] = resp.json()
-        return data
-
-    @staticmethod
-    def data_url(path: Path) -> str:
-        mime = mimetypes.guess_type(path.name)[0] or "image/png"
-        return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
-
-    @retry(
-        retry=retry_if_exception(_rate_limited),
-        stop=stop_after_attempt(4),
-        wait=wait_exponential(multiplier=10, min=10, max=60),
-        reraise=True,
-    )
-    def create(self, prompt: str, first_frame: Path, duration: int) -> str:
-        cfg = self.settings.clips.sandai
-        body: dict[str, Any] = {
-            "model": self.settings.clips.model,
-            "content": [
-                {"type": "text", "text": prompt},
-                {"type": "image_url", "role": "first_frame", "image_url": {"url": self.data_url(first_frame)}},
-            ],
-            "duration": duration,
-            "ratio": "9:16",
-            "resolution": "1080p",
-            "generate_audio": False,
-        }
-        if cfg.enhance_prompt is not None:
-            body["enhance_prompt"] = cfg.enhance_prompt
-        self._throttle("create")
-        resp = requests.post(
-            f"{cfg.base_url}/contents/generations/tasks", headers=self._headers, json=body, timeout=120
-        )
-        return str(self._check(resp)["id"])
-
-    @retry(
-        retry=retry_if_exception(_read_retryable),
-        stop=stop_after_attempt(5),
-        wait=wait_exponential(multiplier=10, min=10, max=60),
-        reraise=True,
-    )
-    def get(self, task_id: str) -> dict[str, Any]:
-        self._throttle("get")
-        resp = requests.get(
-            f"{self.settings.clips.sandai.base_url}/contents/generations/tasks/{task_id}",
-            headers=self._headers,
-            timeout=60,
-        )
-        return self._check(resp)
-
-    def poll(self, task_id: str) -> tuple[str, str]:
-        task = self.get(task_id)
-        status = str(task.get("status", ""))
-        if status == "succeeded":
-            url = (task.get("content") or {}).get("video_url")
-            if not url:
-                return "failed", f"NoVideo : tâche {task_id} terminée sans vidéo"
-            return "done", str(url)
-        if status in self._FAILED:
-            error = task.get("error") or {}
-            return "failed", f"{error.get('code', status)} : {error.get('message', status)}"
-        return "running", status
-
-
 class WaveSpeedClient(ClipClient):
     """Minimal client of WaveSpeedAI's API (``POST /<model>``, then ``GET /predictions/<id>/result``)."""
 
@@ -283,8 +180,7 @@ class WaveSpeedClient(ClipClient):
         return self.settings.wavespeed_api_key
 
     def key_parts(self) -> list[str]:
-        # WaveSpeed never rewrites the prompt: same clip as Sand AI with enhance_prompt false,
-        # so switching provider does not pay again for finished clips.
+        # Kept in the key: the clips already made, here or by Sand AI without prompt rewriting, stay up to date.
         return [str(False)]
 
     @property
@@ -402,15 +298,11 @@ class WaveSpeedClient(ClipClient):
 
 
 def make_client(settings: Settings, model: ClipModel | None = None) -> ClipClient:
-    """The client of ``model``'s provider (of ``clips.provider`` for the default model)."""
-    provider = (model.provider if model is not None else settings.clips.provider).strip().lower()
+    """The client of ``model``'s provider."""
+    provider = model.provider if model is not None else "wavespeed"
     if provider == "wavespeed":
         return WaveSpeedClient(settings, model=model)
-    if provider == "sandai":
-        return SandClient(settings, model=model)
-    raise ValueError(
-        f"clips.provider inconnu : {settings.clips.provider!r} (valeurs possibles : {', '.join(PROVIDERS)})"
-    )
+    raise ValueError(f"Fournisseur de clips inconnu : {provider!r}")
 
 
 class ClipEntry(BaseModel):
@@ -420,8 +312,8 @@ class ClipEntry(BaseModel):
     key: str
     status: Literal["pending", "done", "manual"] = "pending"
     task_id: str = ""
-    #: Provider of the task (``clips.provider``); before WaveSpeed, every task was Sand AI's.
-    provider: str = "sandai"
+    #: Provider of the task. An entry without it is older than WaveSpeed: Sand AI's.
+    provider: str = SAND_AI
     #: Duration asked to the model (whole seconds) and real duration of the file.
     requested: int = 0
     duration: float = 0.0
@@ -463,6 +355,17 @@ def clip_file(output_dir: Path, index: int) -> Path | None:
 def _same_clip(entry: ClipEntry, key: str, base: str) -> bool:
     """Made from the same prompt and key frame (whatever the model), or with exactly these settings."""
     return entry.key == key or (entry.base != "" and entry.base == base)
+
+
+#: Shown for a scene whose task Sand AI had not finished: asking WaveSpeed for it would pay the same clip twice.
+SAND_PENDING = (
+    "tâche restée en attente chez Sand AI, qui n'est plus pris en charge : elle n'est pas relancée ailleurs. "
+    "Refaites ce clip (« Régénérer », payant à nouveau) ou retirez la scène de l'animation"
+)
+
+
+def _left_at_sand(entry: ClipEntry | None) -> bool:
+    return entry is not None and entry.status == "pending" and bool(entry.task_id) and entry.provider == SAND_AI
 
 
 class ClipGenerator:
@@ -571,6 +474,9 @@ class ClipGenerator:
                 if entry is not None and entry.status == "done" and _same_clip(entry, key, base) and long_enough:
                     events.scene("clips", i, "reused")
                     continue
+            if _left_at_sand(entry) and i not in force:
+                blocked[i] = SAND_PENDING
+                continue
             if entry is not None and entry.status == "pending" and entry.task_id and i not in force:
                 pending_model = entry.model or self.settings.clips.model
                 if entry.base == base and pending_model != model_i.id:
@@ -592,8 +498,8 @@ class ClipGenerator:
                 client = self.client_for(model_i)
                 if not client.available:
                     raise ValueError(
-                        f"{client.key_env} manquant : ajoutez votre clé {client.label} dans .env "
-                        f"(clips.provider: {client.name}), ou désactivez les clips (clips.enabled: false) "
+                        f"{client.key_env} manquant : ajoutez votre clé {client.label} dans .env, "
+                        "ou désactivez les clips (clips.enabled: false) "
                         "pour garder les images clés fixes"
                     )
             seconds_asked = sum(entry[2] for entry in todo.values())
@@ -666,6 +572,8 @@ class ClipGenerator:
                 )
                 if entry is not None and entry.status == "done" and _same_clip(entry, key, base) and long_enough:
                     continue
+            if _left_at_sand(entry):
+                continue  # blocked by generate(), like below
             if (
                 entry is not None
                 and entry.status == "pending"

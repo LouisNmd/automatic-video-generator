@@ -374,13 +374,12 @@ def validate_script(
 
     problems += _beat_problems(script)
     if require_motion:
-        from .rhythm import pacing_problems, rhythm_problems  # lazy: effects → motion_writer → this module
+        from .rhythm import rhythm_problems  # lazy: effects → motion_writer → this module
 
         problems += essentials_problems(script)
         if script.emotion is None:
             problems.append("emotion absente : choisis awe, surprise ou tension avant d'écrire le script")
         problems += rhythm_problems(script, project.max_key_words)
-        problems += pacing_problems(script, project.pacing)
 
     if script.scenes:
         hook = first_sentence(script.scenes[0].text)

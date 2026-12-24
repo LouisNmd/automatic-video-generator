@@ -368,9 +368,7 @@ def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
     """The assembly settings that change the edit, with the music levels as older versions hashed them (#327)."""
     # The music folder is left out: only the file it gives (music_file) changes the edit.
     # The background sounds (#276) count only when one is used: their settings alone change nothing.
-    data = cfg.model_dump(
-        exclude={"music_folder", "from_segments", "ambience", "transition_frames", "motion2d_zoom", "motion2d_depth"}
-    )
+    data = cfg.model_dump(exclude={"music_folder", "ambience", "transition_frames", "motion2d_zoom", "motion2d_depth"})
     data["music_volume"] = _level(cfg.music_volume, 0.15, 0.3)
     data["ducking"]["threshold"] = _level(cfg.ducking.threshold, 0.05, 0.1)
     data["ducking"]["ratio"] = _level(cfg.ducking.ratio, 8.0, 3.0)
@@ -500,8 +498,8 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
     cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
     if isinstance(cached, dict) and cached.get("key") and texts:
         generator = VoiceGenerator(settings)
-        key = generator._take_key(generator.take_text(heard_texts(cached, texts), scene_beats(raw.get("scenes", []))))
-        if cached["key"] != key:
+        beats = scene_beats(raw.get("scenes", []))
+        if not generator.take_matches(cached["key"], heard_texts(cached, texts), beats):
             reasons["voice"] = "le texte a changé : toute la voix est à refaire"
     try:
         cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR, None)

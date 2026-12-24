@@ -6,165 +6,23 @@ import json
 import subprocess
 from pathlib import Path
 
-from loguru import logger
-
 from .camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
 from .config import Settings, resource_path
-from .effects import Background, Effects, SceneEffects
+from .effects import Background, SceneEffects
 from .tools import ffmpeg, ffprobe
-from .utils import escape_filter_path, probe_duration
+from .utils import escape_filter_path
 
 
 class Assembler:
-    """Assemble the final video: one clip (or one still with Ken Burns) per scene, captions, music."""
+    """The FFmpeg filters and commands of the final video: each scene's picture, the captions, the audio mix."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def assemble(
-        self,
-        visuals: list[Path],
-        durations: list[float],
-        voice_path: Path,
-        captions_path: Path,
-        output_path: Path,
-        music_path: Path | None = None,
-        clips: list[Path | None] | None = None,
-        effects: Effects | None = None,
-        music_start: float = 0.0,
-        music_gain_db: float = 0.0,
-        backgrounds: list[Background] | None = None,
-    ) -> Path:
-        """Build the final MP4.
-
-        Args:
-            visuals: one image per scene, in order (shown when the scene has no clip).
-            durations: how long each image stays on screen, in seconds.
-            voice_path: voice-over audio.
-            captions_path: ASS subtitles burnt into the video.
-            output_path: where to write the MP4.
-            music_path: optional background music (looped if too short), starting at ``music_start`` seconds.
-            music_gain_db: fixed gain applied to the music before its volume and the ducking (the user's own music,
-                brought to the level of the shipped tracks, #150); 0 = none.
-            clips: animated clip of each scene (None for a scene shown as a still).
-            effects: flashes and camera moves (:func:`effects.build_effects`); None = only the cuts'
-                punch-in. No effect changes the duration of a scene nor the instant of a cut.
-        """
-        clips = clips or [None] * len(visuals)
-        if not len(visuals) == len(durations) == len(clips):
-            raise ValueError(f"{len(visuals)} visuels pour {len(durations)} durées de scène")
-        if not visuals:
-            raise ValueError("Aucun visuel à assembler")
-
-        stills_dir = output_path.parent / ".render"
-        stills_dir.mkdir(exist_ok=True)
-        sources: list[Path] = []
-        clip_durations: list[float | None] = []
-        for i, (visual, clip) in enumerate(zip(visuals, clips, strict=True)):
-            if clip is not None:
-                sources.append(clip)
-                clip_durations.append(probe_duration(clip))
-            else:
-                sources.append(self.prepare_still(visual, stills_dir / f"still_{i:02d}.jpg"))
-                clip_durations.append(None)
-        cmd = self.build_command(
-            sources,
-            durations,
-            voice_path,
-            captions_path,
-            output_path,
-            music_path,
-            clip_durations,
-            effects,
-            music_start,
-            music_gain_db,
-            backgrounds,
-        )
-        logger.info("Starting FFmpeg assembly")
-        logger.debug(f"FFmpeg command: {' '.join(cmd)}")
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            logger.error(f"FFmpeg failed: {result.stderr[-3000:]}")
-            raise RuntimeError("FFmpeg assembly failed")
-
-        logger.info(f"Final video saved to {output_path}")
-        return output_path
-
-    def build_command(
-        self,
-        visuals: list[Path],
-        durations: list[float],
-        voice_path: Path,
-        captions_path: Path,
-        output_path: Path,
-        music_path: Path | None = None,
-        clip_durations: list[float | None] | None = None,
-        effects: Effects | None = None,
-        music_start: float = 0.0,
-        music_gain_db: float = 0.0,
-        backgrounds: list[Background] | None = None,
-    ) -> list[str]:
-        """Return the full FFmpeg command line (exposed for tests).
-
-        ``clip_durations[i]`` is the length of scene ``i``'s clip, or None when
-        ``visuals[i]`` is a still image.
-        """
-        fps = self.settings.assembler.fps
-        has_music = music_path is not None and music_path.exists()
-        clip_durations = clip_durations or [None] * len(visuals)
-
-        cmd = [ffmpeg(), "-y", "-i", str(voice_path)]
-        for visual, duration, clip_duration in zip(visuals, durations, clip_durations, strict=True):
-            if clip_duration is not None:
-                cmd += ["-i", str(visual)]
-                continue
-            # -t bounds each looped image: without it the first image never ends
-            # and concat would show it for the whole video.
-            cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{duration:.3f}", "-i", str(visual)]
-        if has_music:
-            cmd += ["-stream_loop", "-1"]
-            if music_start > 0:
-                cmd += ["-ss", f"{music_start:.3f}"]
-            cmd += ["-i", str(music_path)]
-        backgrounds = backgrounds or []
-        for background in backgrounds:
-            cmd += ["-i", str(background.path)]
-
-        cmd += [
-            "-filter_complex",
-            self._build_filter_complex(
-                durations, captions_path, has_music, clip_durations, effects, music_gain_db, backgrounds
-            ),
-            "-map",
-            "[vout]",
-            "-map",
-            "[aout]",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "medium",
-            "-crf",
-            "20",
-            "-r",
-            str(fps),
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-movflags",
-            "+faststart",
-            "-t",
-            f"{sum(durations):.3f}",
-            str(output_path),
-        ]
-        return cmd
-
     # ------------------------------------------------------------ from segments (#163)
 
     def captions_filter(self, captions_path: Path) -> str:
-        """The ``ass`` filter that burns the captions (same fonts folder as the one-pass assembly)."""
+        """The ``ass`` filter that burns the captions (with the fonts shipped with the app)."""
         subtitles = f"ass=filename={escape_filter_path(captions_path)}"
         fonts_dir = resource_path(self.settings.captions.fonts_dir)
         if fonts_dir.is_dir():
@@ -405,7 +263,7 @@ class Assembler:
         """The audio graph, ending on ``[aout]``: voice, music (gain, fades, ducking) and the background sounds of
         the scenes (#276), mixed in one pass. Without background sound the graph is the one of the music alone.
 
-        Shared by the one-pass assembly and the assembly from segments (#163): the inputs are told by index.
+        The inputs are told by index.
         """
         cfg = self.settings.assembler
         voice_volume = cfg.voice_volume
@@ -465,40 +323,3 @@ class Assembler:
             filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[aout]")
 
         return filters
-
-    def _build_filter_complex(
-        self,
-        durations: list[float],
-        captions_path: Path,
-        has_music: bool,
-        clip_durations: list[float | None] | None = None,
-        effects: Effects | None = None,
-        music_gain_db: float = 0.0,
-        backgrounds: list[Background] | None = None,
-    ) -> str:
-        n = len(durations)
-        clip_durations = clip_durations or [None] * n
-
-        filters = []
-        for i, (d, clip_duration) in enumerate(zip(durations, clip_durations, strict=True)):
-            fx = effects.scenes[i] if effects is not None and i < len(effects.scenes) else None
-            chain = (
-                self._scene_filter(i, d, fx) if clip_duration is None else self._clip_filter(d, clip_duration, i, fx)
-            )
-            filters.append(f"[{i + 1}:v]{chain}[v{i}]")
-        concat_inputs = "".join(f"[v{i}]" for i in range(n))
-        filters.append(f"{concat_inputs}concat=n={n}:v=1:a=0[base]")
-
-        filters.append(f"[base]{self.captions_filter(captions_path)}[vout]")
-
-        filters += self._audio_filters(
-            sum(durations),
-            has_music,
-            music_gain_db,
-            voice_input=0,
-            music_input=n + 1,
-            backgrounds=backgrounds,
-            ambience_input=n + 1 + has_music,
-        )
-
-        return ";".join(filters)

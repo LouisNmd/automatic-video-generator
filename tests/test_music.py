@@ -20,6 +20,7 @@ from video_pipeline.utils import probe_duration
 from video_pipeline.validation import stage_states
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
+from .render_video import render_video
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support  # noqa: F401
 from .test_run_page import full_run
@@ -171,16 +172,8 @@ def test_the_music_choice_is_part_of_the_assembly_options(tmp_path: Path) -> Non
 
 
 def _command(tmp_path: Path, music: Path | None, start: float = 0.0) -> list[str]:
-    return Assembler(Settings()).build_command(
-        [tmp_path / "a.png"],
-        [10.0],
-        tmp_path / "voice.mp3",
-        tmp_path / "c.ass",
-        tmp_path / "o.mp4",
-        music,
-        None,
-        None,
-        start,
+    return Assembler(Settings()).build_mux_command(
+        tmp_path / "video.mp4", tmp_path / "voice.mp3", tmp_path / "o.mp4", 10.0, music, start
     )
 
 
@@ -218,9 +211,9 @@ def test_music_never_changes_the_duration(tmp_path: Path) -> None:
     captions.write_text(Path("examples/captions_example.ass").read_text(encoding="utf-8"), encoding="utf-8")
     settings = Settings()
     settings.assembler.ken_burns = False
-    plain = Assembler(settings).assemble([image], [4.0], voice, captions, tmp_path / "plain.mp4")
-    with_music = Assembler(settings).assemble(
-        [image], [4.0], voice, captions, tmp_path / "music.mp4", music, None, None, 0.5
+    plain = render_video(settings, [image], [4.0], voice, captions, tmp_path / "plain.mp4")
+    with_music = render_video(
+        settings, [image], [4.0], voice, captions, tmp_path / "music.mp4", music=music, music_start=0.5
     )
     assert probe_duration(with_music) == pytest.approx(probe_duration(plain), abs=0.1)
 

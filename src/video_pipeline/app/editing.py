@@ -12,7 +12,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from .. import run_state as rs
 from ..config import Settings
@@ -351,7 +351,3 @@ def delete_image(stem: Path, visuals_dir: Path | None = None) -> bool:
             path.unlink()
             removed = True
     return removed
-
-
-def validation_errors(error: ValidationError) -> str:
-    return " ; ".join(f"{'.'.join(map(str, e['loc']))} : {e['msg']}" for e in error.errors())

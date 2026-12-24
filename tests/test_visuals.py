@@ -11,7 +11,7 @@ import requests
 from video_pipeline.config import Settings
 from video_pipeline.publishing import PostContent
 from video_pipeline.script_models import Script
-from video_pipeline.visuals import CONTACT_SHEET, CREDITS, KeyframeGenerator, load_script
+from video_pipeline.visuals import CREDITS, KeyframeGenerator, load_script
 from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.visuals.models import MANUAL
 from video_pipeline.visuals.prompts import character_prompt, keyframe_prompt, scene_cast
@@ -175,8 +175,6 @@ def test_cast_first_then_every_scene_with_its_references(
     assert by_name["scene_06"] == ["edward.png", "baldwin.png"]
     assert by_name["scene_05"] == []
     assert (tmp_path / "visuals" / "cast" / "edward.png").exists()
-    sheet = (tmp_path / "visuals" / CONTACT_SHEET).read_text(encoding="utf-8")
-    assert "Stanley Baldwin" in sheet and "Prompt envoyé" in sheet and "regenerate" in sheet
     assert "générées par IA" in (tmp_path / CREDITS).read_text(encoding="utf-8")
 
     # Nothing changed: nothing is drawn again.

@@ -27,6 +27,7 @@ from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
+from loguru import logger
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from . import user_folders
@@ -175,9 +176,6 @@ class ProjectConfig(BaseModel):
     #: The hook (first scene) must land in about 3 seconds.
     max_hook_words: int = 12
     aspect_ratio: str = "9:16"
-    #: ``regular``: scenes of similar length; ``varied``: shorter scenes in the stakes, a longer one just before the
-    #: payoff (a test, #116: the lengths of neighbouring shots of popular films are correlated, no optimum is known).
-    pacing: Literal["regular", "varied"] = "regular"
     #: How the person wants the narrator to write (#369), used by every writing call. Empty = no wish of their own.
     writing_style: str = Field(default=DEFAULT_WRITING_STYLE, json_schema_extra={"x-multiline": True})
     #: A second call rewrites the style of a new script, never its facts.
@@ -292,9 +290,6 @@ class VoiceConfig(BaseModel):
     #: Lower = more expressive and varied, higher = steadier (and flatter).
     stability: float = 0.4
     similarity_boost: float = 0.75
-    #: A blank line between two beats of the story (a slightly longer breath at an event boundary, #117, a test).
-    #: Part of the take's cache key; ElevenLabs may or may not honour it.
-    beat_pauses: bool = False
 
 
 #: Drawing style shared by every image (from the "Cartoon History" format). Keep it the same from one
@@ -327,19 +322,8 @@ class VisualsConfig(BaseModel):
     blur_above_ratio: float = 0.8
 
 
-class SandAIConfig(BaseModel):
-    """Sand AI, the maker of MAGI-2 (``SAND_API_KEY``). Top-ups were not open yet in December 2026."""
-
-    #: Sand AI's Ark-compatible API: the only one of its APIs that takes an image as the first frame.
-    base_url: str = "https://api.sand.ai/compatible/ark/api/v3"
-    #: None: the model's default. False keeps the shot closer to what the script describes.
-    enhance_prompt: bool | None = False
-    #: The API allows 20 creations and 20 reads a minute.
-    requests_per_minute: float = 18
-
-
 class WaveSpeedConfig(BaseModel):
-    """WaveSpeedAI, a reseller serving the same MAGI-2 at the same price (``WAVESPEED_API_KEY``)."""
+    """WaveSpeedAI, which makes the clips (``WAVESPEED_API_KEY``)."""
 
     base_url: str = "https://api.wavespeed.ai/api/v3"
     #: Clip creations a minute. A new account ("Bronze") is allowed 5 a minute and 2 running at once;
@@ -352,11 +336,8 @@ class ClipsConfig(BaseModel):
 
     #: False: the key frames are shown as stills with a Ken Burns effect (no cost).
     enabled: bool = True
-    #: "wavespeed" (WaveSpeedAI) or "sandai" (Sand AI directly). Same model, same price.
-    provider: Literal["wavespeed", "sandai"] = "wavespeed"
     #: Name of the model, used in the credits and in the cache key of the clips.
     model: str = "magi-2"
-    sandai: SandAIConfig = Field(default_factory=SandAIConfig)
     wavespeed: WaveSpeedConfig = Field(default_factory=WaveSpeedConfig)
     #: scene : the clip animates the scene's motion from its first frame; legacy : the previous small-movement prompt.
     motion_style: Literal["scene", "legacy"] = "scene"
@@ -367,14 +348,14 @@ class ClipsConfig(BaseModel):
     margin: float = 0.3
     #: A clip shorter than its scene is slowed down to this speed at most (0.8 = 80 %), then its last frame is held.
     min_speed: float = 0.8
-    #: Clips generated at the same time (Sand AI allows 5 per organisation by default).
+    #: Clips generated at the same time (5 at most).
     max_workers: int = 4
     #: Seconds between two status checks of one clip.
     poll_interval: float = 10.0
     #: Minutes to wait for one clip before giving up (the task keeps running; resume picks it up).
     timeout_minutes: float = 20.0
     #: Price per generated second (USD): cost shown before generating and recorded per clip
-    #: (MAGI-2, same price at WaveSpeedAI and Sand AI, 4 to 30 s; checked on 8 December 2026).
+    #: (MAGI-2, 4 to 30 s; checked on 8 December 2026).
     price_per_second: float = 0.08
     #: Mean frame-to-frame difference (grey, 0-255) of the hook clip's first second under which the Animation stage
     #: warns that it hardly moves (#110). 0 switches the warning off. A first guess: adjust it on real clips.
@@ -483,9 +464,6 @@ class AssemblerConfig(BaseModel):
     voice_volume: float = 1.0
     fps: int = 30
     resolution: str = "1080x1920"
-    #: Assemble the final video from the cached scene segments (#162, #163) instead of one FFmpeg pass.
-    #: False = the one-pass assembly, unchanged. Never in the edit fingerprint: switching it revalidates nothing.
-    from_segments: bool = True
 
     @field_validator("music_folder")
     @classmethod
@@ -634,7 +612,6 @@ class Settings(BaseModel):
     elevenlabs_voice_id: str = _env("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
     use_elevenlabs: bool = _env_bool("USE_ELEVENLABS", "true")
     gemini_api_key: str = _env("GEMINI_API_KEY")
-    sand_api_key: str = _env("SAND_API_KEY")
     wavespeed_api_key: str = _env("WAVESPEED_API_KEY")
     output_dir: Path = _env_path("OUTPUT_DIR", "output")
     temp_dir: Path = _env_path("TEMP_DIR", "temp")
@@ -672,7 +649,6 @@ SECRET_FIELDS = (
     "anthropic_admin_key",
     "elevenlabs_api_key",
     "gemini_api_key",
-    "sand_api_key",
     "wavespeed_api_key",
 )
 
@@ -727,6 +703,31 @@ def _resolve_dirs(settings: Settings) -> Settings:
     return settings
 
 
+#: Options removed in #452: section, key, the value that asked for the removed behaviour, what happens now.
+_REMOVED_OPTIONS: tuple[tuple[str, str, object, str], ...] = (
+    ("clips", "provider", "sandai", "le fournisseur Sand AI a été retiré : les clips passent par WaveSpeedAI"),
+    ("assembler", "from_segments", False, "le montage en une passe a été retiré : montage à partir des scènes"),
+    ("project", "pacing", "varied", "le rythme « varied » a été retiré : rythme régulier"),
+    ("voice", "beat_pauses", True, "les pauses de voix entre temps du récit ont été retirées"),
+)
+_warned: set[tuple[str, str, str]] = set()
+
+
+def _warn_removed_options(data: object, source: object) -> None:
+    """Say, once per file and option, that an old settings file asks for something that no longer exists.
+
+    The file still loads (unknown keys are ignored). Only a value that asked for the removed behaviour is reported:
+    the app's ``settings.json`` holds every default, which changes nothing for anyone.
+    """
+    if not isinstance(data, dict):
+        return
+    for section, key, asked, outcome in _REMOVED_OPTIONS:
+        holder = data.get(section)
+        if isinstance(holder, dict) and holder.get(key) == asked and (str(source), section, key) not in _warned:
+            _warned.add((str(source), section, key))
+            logger.warning(f"Réglage {section}.{key} ignoré ({source}) : {outcome}.")
+
+
 def load_settings(config_path: str | Path | None = None, settings_json: str | Path | None = None) -> Settings:
     """Load the settings, again on every call (nothing is cached between two calls).
 
@@ -754,6 +755,7 @@ def load_settings(config_path: str | Path | None = None, settings_json: str | Pa
     if path.exists():
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
+    _warn_removed_options(data, path)
     settings = Settings(**data)
     settings._source = str(path)
     return _resolve_dirs(_with_app_settings(settings))
@@ -779,6 +781,7 @@ def load_app_settings(path: str | Path | None = None) -> Settings:
             raise ValueError(f"Réglages illisibles ({path}) : {e}") from e
     for name in SECRET_FIELDS:
         data.pop(name, None)
+    _warn_removed_options(data, path)
     return _resolve_dirs(Settings.model_validate(data))
 
 

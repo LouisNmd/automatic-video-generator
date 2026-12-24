@@ -204,23 +204,6 @@ def test_a_clip_wins_over_the_drawing_and_the_classic_path_is_untouched(
     assert not is_2d(run_dir, 1, True)
 
 
-def test_one_pass_assembly_is_refused_when_a_scene_is_drawn_by_the_2d_engine(
-    drawn: tuple[Settings, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from video_pipeline.pipeline import Pipeline
-    from video_pipeline.run_state import RunState
-
-    settings, run_dir = drawn
-    settings.assembler.from_segments = False
-    pipeline = Pipeline(settings)
-    timeline = Timeline.load(run_dir / rs.TIMELINE)
-    monkeypatch.setattr(RunState, "load", classmethod(lambda cls, run_dir: object()))
-    monkeypatch.setattr(pipeline, "_full_refresh", lambda *a, **k: (timeline, []))
-    monkeypatch.setattr(pipeline, "_step_clips", lambda *a, **k: [None] * 7)
-    with pytest.raises(ValueError, match=r"moteur 2D.*from_segments"):
-        pipeline._assemble(run_dir, False)
-
-
 @pytest.mark.slow
 def test_the_demo_script_draws_every_recipe() -> None:
     import importlib.util

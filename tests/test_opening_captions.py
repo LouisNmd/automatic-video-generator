@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.assembler import Assembler
 from video_pipeline.captions import (
     CaptionsGenerator,
     build_ass,
@@ -26,6 +25,7 @@ from video_pipeline.validation import _edit_choices
 from video_pipeline.voice_generator import probe_duration
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
+from .render_video import render_video
 
 
 def _words(text: str, start: float, step: float = 0.4) -> list[WordTiming]:
@@ -216,9 +216,8 @@ def test_the_first_half_second_shows_the_sentence_and_the_length_and_cuts_do_not
     # The same words as the groups of two words only, as before this ticket.
     old = tmp_path / "old.ass"
     old.write_text(build_ass(timeline.words, settings.captions, settings.assembler.size), encoding="utf-8")
-    assembler = Assembler(settings)
-    new_video = assembler.assemble([image], [4.0], voice, with_opening, tmp_path / "new.mp4")
-    old_video = assembler.assemble([image], [4.0], voice, old, tmp_path / "old.mp4")
+    new_video = render_video(settings, [image], [4.0], voice, with_opening, tmp_path / "new.mp4")
+    old_video = render_video(settings, [image], [4.0], voice, old, tmp_path / "old.mp4")
     assert probe_duration(new_video) == pytest.approx(probe_duration(old_video), abs=0.05)
     assert _frame_white(new_video, 0.05) > 1500, "the sentence is there from the first moments"
     assert _frame_white(old_video, 0.05) < _frame_white(new_video, 0.05), "the old captions showed nothing at 0.1 s"

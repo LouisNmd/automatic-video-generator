@@ -167,30 +167,30 @@ def test_assemble_writes_the_final_video(pipeline: tuple[Pipeline, dict[str, lis
 @pytest.mark.slow
 @requires_ffmpeg
 def test_clips_are_made_on_animate_and_reused_by_assemble(pipeline: tuple[Pipeline, dict[str, list[Any]]]) -> None:
-    from .test_clips import FakeSand
+    from .test_clips import FakeClips
 
     pipe, _ = pipeline
     pipe.settings.clips.enabled = True
-    pipe.settings.sand_api_key = "sk"
-    sand = FakeSand(pipe.settings)
-    pipe.clips.client = sand
+    pipe.settings.wavespeed_api_key = "sk"
+    maker = FakeClips(pipe.settings)
+    pipe.clips.client = maker
     run_dir = pipe.generate_assets("sujet")
-    assert sand.created == [], "clips are paid: never made before the human check"
+    assert maker.created == [], "clips are paid: never made before the human check"
 
     # One scene to try the model: only that clip is paid, even though the others have none yet.
     pipe.resume(run_dir, force={"clips": {1}})
-    assert sand.scenes() == ["scene_01"]
+    assert maker.scenes() == ["scene_01"]
     assert rs.RunState.load(run_dir).steps["clips"].detail == "1/3 clips"
 
     pipe.animate(run_dir)
-    assert sand.scenes(1) == ["scene_00", "scene_02"]
+    assert maker.scenes(1) == ["scene_00", "scene_02"]
     assert rs.RunState.load(run_dir).steps["clips"].detail == "3/3 clips"
 
     pipe.resume(run_dir, force={"clips": {1}})
-    assert sand.scenes(3) == ["scene_01"]
+    assert maker.scenes(3) == ["scene_01"]
 
     output = pipe.assemble(run_dir)
-    assert len(sand.created) == 4
+    assert len(maker.created) == 4
     r, g, b = pixel_at(output, 0.3, y=960)
     assert g > 100 and r < 60 and b < 60, "the green clip is shown, not the key frame"
 
@@ -202,22 +202,22 @@ def test_animate_can_pick_scenes_and_assemble_keeps_the_others_still(
 ) -> None:
     from video_pipeline.clips import ClipGenerator
 
-    from .test_clips import FakeSand
+    from .test_clips import FakeClips
 
     pipe, _ = pipeline
     pipe.settings.clips.enabled = True
-    pipe.settings.sand_api_key = "sk"
-    sand = FakeSand(pipe.settings)
-    pipe.clips.client = sand
+    pipe.settings.wavespeed_api_key = "sk"
+    maker = FakeClips(pipe.settings)
+    pipe.clips.client = maker
     run_dir = pipe.generate_assets("sujet")
 
     pipe.animate(run_dir, scenes={1})
-    assert sand.scenes() == ["scene_01"]
+    assert maker.scenes() == ["scene_01"]
     assert ClipGenerator.selection(run_dir / rs.CLIPS_DIR) == [1]
 
     pipe.assemble(run_dir)
-    assert len(sand.created) == 1, "assemble does not pay for the scenes left as stills"
+    assert len(maker.created) == 1, "assemble does not pay for the scenes left as stills"
 
     pipe.animate(run_dir, select_all=True)
     assert ClipGenerator.selection(run_dir / rs.CLIPS_DIR) is None
-    assert sand.scenes(1) == ["scene_00", "scene_02"]
+    assert maker.scenes(1) == ["scene_00", "scene_02"]

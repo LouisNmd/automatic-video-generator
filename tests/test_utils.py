@@ -6,19 +6,9 @@ from pathlib import Path
 import pytest
 
 from video_pipeline.config import load_settings
-from video_pipeline.llm import extract_json
 from video_pipeline.utils import escape_filter_path
 
 from .conftest import requires_ffmpeg
-
-
-def test_extract_json_ignores_text_around() -> None:
-    assert extract_json('Voici :\n{"a": 1}\nFin') == {"a": 1}
-
-
-def test_extract_json_raises_value_error() -> None:
-    with pytest.raises(ValueError):
-        extract_json("pas de json")
 
 
 def test_env_is_read_when_settings_are_loaded(monkeypatch: pytest.MonkeyPatch) -> None:

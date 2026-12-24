@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 
 from video_pipeline import run_state as rs
 from video_pipeline.app.server import AppContext
-from video_pipeline.assembler import Assembler
 from video_pipeline.captions import build_ass
 from video_pipeline.config import Settings
 from video_pipeline.effects import AssemblyOptions
@@ -139,7 +138,7 @@ def test_frame_counts_come_from_the_cumulative_bounds_and_never_drift() -> None:
 
 @pytest.mark.slow
 @requires_ffmpeg
-def test_a_segment_has_exactly_its_frames_and_the_sum_matches_the_one_pass_render(tmp_path: Path) -> None:
+def test_a_segment_has_exactly_its_frames(tmp_path: Path) -> None:
     settings = _settings()
     run = _run(tmp_path)
     inputs = load_inputs(settings, run)
@@ -147,14 +146,6 @@ def test_a_segment_has_exactly_its_frames_and_the_sum_matches_the_one_pass_rende
     assert [_frames(s.path) for s in segments] == inputs.frames == [s.frames for s in segments]
     total = sum(_frames(s.path) for s in segments)
     assert total == round(sum(DURATIONS) * settings.assembler.fps)
-
-    # The render of today, in one pass: the same number of frames, to the frame.
-    images = [run / "visuals" / f"scene_{i:02d}.png" for i in range(len(DURATIONS))]
-    ass = run / "c.ass"
-    ass.write_text("[Script Info]\nScriptType: v4.00+\n", encoding="utf-8")
-    final = run / "final.mp4"
-    Assembler(settings).assemble(images, DURATIONS, run / rs.VOICE, ass, final, effects=inputs.effects)
-    assert abs(_frames(final) - total) <= 1
 
 
 @pytest.mark.slow

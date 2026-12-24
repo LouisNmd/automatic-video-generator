@@ -1,7 +1,7 @@
 """Render one scene on its own, as a cached video segment, and preview it with its voice and sounds (#162).
 
-The final video is still made in one FFmpeg pass by :class:`assembler.Assembler`; nothing here changes it. A
-**segment** is what that pass draws for one scene (image or clip, camera, punch-in, flash,
+The final video is made from **segments** (#163), with the filters of :class:`assembler.Assembler`. A segment
+is the picture of one scene (image or clip, camera, punch-in, flash,
 blurred background): video only, always encoded the same way so the segments can be joined without re-encoding.
 
 * **Exact length, no drift.** The frames of a scene come from the cumulative bounds of the voice,
@@ -12,7 +12,7 @@ blurred background): video only, always encoded the same way so the segments can
   and no other. Same key = no FFmpeg call.
 * **Captions are not in the segment.** A caption event stays on screen until the next group starts, so the last
   words of a scene stay up in the silence that follows, after the cut (see ``tests/test_scene_render.py``):
-  burning them in would cut them at the border. They stay in the final pass.
+  burning them in would cut them at the border. They are burnt into the joined video.
 * **Preview.** The segment, the slice of the voice of the scene and the sounds that fall in it, placed as in the
   final video; no music (a global choice, judged on the whole video).
 """
@@ -348,13 +348,12 @@ def assemble_from_segments(
     music_start: float = 0.0,
     music_gain_db: float = 0.0,
 ) -> Path:
-    """The final video from the scene segments (#163): the same montage as the one-pass assembly.
+    """The final video from the scene segments (#163): its only assembly since #452.
 
     1. every scene has an up-to-date segment (only the stale ones are drawn, nothing is paid);
     2. the segments are joined and the captions burnt in, in one video encoding at the final quality (cached in
        ``segments/captioned.mp4``: redone only when a segment or the captions change);
-    3. the whole audio is mixed in one pass (voice, music with ducking, sounds, the logic of the one-pass
-       assembly) under that video, which is copied.
+    3. the whole audio is mixed in one pass (voice, music with ducking, sounds) under that video, which is copied.
 
     Raises:
         RuntimeError: when FFmpeg fails.

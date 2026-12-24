@@ -62,9 +62,8 @@ class Alignment:
 def compose_take(texts: list[str], direction: str = "", beats: list[str | None] | None = None) -> str:
     """Text of the single take: the direction tag, then one scene per line.
 
-    With ``beats`` (one per scene), a blank line replaces the line break where the beat changes: a slightly longer
-    breath between two parts of the story. A missing beat never adds a pause. The scene texts are untouched, so
-    ``split_take`` still finds each of them.
+    ``beats`` (one per scene) only rebuilds the text of a take made with the removed ``voice.beat_pauses`` option
+    (#452), where a blank line replaced the line break at each change of beat: see :meth:`VoiceGenerator.take_matches`.
     """
     stripped = [text.strip() for text in texts]
     body = ""
@@ -212,12 +211,22 @@ class VoiceGenerator:
         voice = self.settings.voice
         return voice.direction if expressive_model(voice.elevenlabs_model) else ""
 
-    def take_text(self, texts: list[str], beats: list[str | None] | None = None) -> str:
-        """The text sent as one take: the pauses between beats only when ``voice.beat_pauses`` is on."""
-        on = self.settings.voice.beat_pauses
-        return compose_take(texts, self.direction, beats if on else None)
+    def take_text(self, texts: list[str]) -> str:
+        """The text sent as one take."""
+        return compose_take(texts, self.direction)
 
-    def _take_key(self, text: str) -> str:
+    def take_matches(self, key: object, texts: list[str], beats: list[str | None] | None = None) -> bool:
+        """Whether the cached take ``key`` reads ``texts`` with the voice settings of today.
+
+        A take made with the removed ``voice.beat_pauses`` option (#452) has its own key: it is still recognised, so
+        a video made with it keeps its voice and never pays for another one.
+        """
+        if key == self._take_key(self.take_text(texts)):
+            return True
+        paused = compose_take(texts, self.direction, beats)
+        return key == self._take_key(paused, "beat_pauses")
+
+    def _take_key(self, text: str, *legacy: str) -> str:
         voice = self.settings.voice
         params = [
             self.settings.elevenlabs_voice_id,
@@ -227,8 +236,7 @@ class VoiceGenerator:
             voice.similarity_boost,
             voice.speed,
         ]
-        if voice.beat_pauses:
-            params.append("beat_pauses")  # only when on, so the keys of existing takes do not change
+        params.extend(legacy)
         raw = json.dumps(["elevenlabs-take", params, text], ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -241,10 +249,10 @@ class VoiceGenerator:
         cached = json.loads(data_path.read_text(encoding="utf-8")) if data_path.exists() else {}
         # A silent correction (#302) keeps the take read from the earlier text.
         heard = heard_texts(cached, texts)
-        reused = not force and audio.exists() and cached.get("key") == self._take_key(self.take_text(heard, beats))
+        reused = not force and audio.exists() and self.take_matches(cached.get("key"), heard, beats)
         if not reused:
             heard = texts
-        text = self.take_text(heard, beats)
+        text = self.take_text(heard)
         key = self._take_key(text)
         if reused:
             logger.info("Voix inchangée : prise ElevenLabs réutilisée")

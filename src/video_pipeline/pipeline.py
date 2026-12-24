@@ -317,24 +317,8 @@ class Pipeline:
         state = RunState.load(run_dir)
         clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
-        if not self.settings.assembler.from_segments:
-            from .motion2d.render import two_d_scenes
-
-            drawn = two_d_scenes(run_dir, len(timeline.scenes), {i for i, c in enumerate(clips) if c is not None})
-            if drawn:
-                numbers = ", ".join(str(i + 1) for i in drawn)
-                raise ValueError(
-                    f"Les scènes {numbers} sont dessinées par le moteur 2D : elles n'existent qu'en segments. "
-                    "Remettez `assembler.from_segments: true` (ou refaites ces scènes avec des images fixes)."
-                )
-
         output = run_dir / rs.FINAL
         options = AssemblyOptions.load(run_dir)
-        if options.transition_scenes and not self.settings.assembler.from_segments:
-            raise ValueError(
-                "Les transitions entre scènes demandent le montage par scènes : remettez "
-                "`assembler.from_segments: true`, ou retirez les transitions au Montage."
-            )
         music = resolve_music(self.settings, options.music)
         if music.warning:
             logger.warning(f"Musique : {music.warning}")
@@ -358,23 +342,7 @@ class Pipeline:
             run_dir,
             state,
             "assemble",
-            lambda: (
-                assemble_from_segments(self.settings, run_dir, output, music.path, music.start, music_gain)
-                if self.settings.assembler.from_segments
-                else self.assembler.assemble(
-                    self._stills(visuals),
-                    [scene.duration for scene in timeline.scenes],
-                    run_dir / rs.VOICE,
-                    run_dir / rs.CAPTIONS,
-                    output,
-                    music.path,
-                    clips,
-                    edit,
-                    music.start,
-                    music_gain,
-                    ambience.backgrounds(run_dir, timeline),
-                )
-            ),
+            lambda: assemble_from_segments(self.settings, run_dir, output, music.path, music.start, music_gain),
             lambda _: f"{timeline.duration:.1f}s",
         )
         self._record_assembly(run_dir)
@@ -407,17 +375,6 @@ class Pipeline:
             lines.append(line)
         if lines or path.exists():
             path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-
-    @staticmethod
-    def _stills(visuals: list[Path | None]) -> list[Path]:
-        """The images of the classic assembly: a scene without key frame (2D engine, #271) cannot be shown by it."""
-        missing = [str(i + 1) for i, frame in enumerate(visuals) if frame is None]
-        if missing:
-            raise ValueError(
-                f"Scènes {', '.join(missing)} : pas d'image clé, et le montage classique en a besoin. "
-                "Activez assembler.from_segments (moteur 2D) ou dessinez l'image clé de ces scènes."
-            )
-        return [frame for frame in visuals if frame is not None]
 
     def _full_refresh(self, run_dir: Path, accept_factcheck: bool) -> tuple[Timeline, list[Path | None]]:
         timeline, visuals = self._refresh(run_dir, {}, accept_factcheck)
@@ -970,21 +927,6 @@ class Pipeline:
         except (OSError, ValueError, AttributeError):
             return []
         return [scene for scene in scenes if isinstance(scene, dict)]
-
-    @staticmethod
-    def _essential_scenes(run_dir: Path) -> set[int]:
-        """The scenes that say an essential piece of information (tolerant: none when the script has no essentials)."""
-        try:
-            essentials = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("essentials", [])
-            return {
-                int(i)
-                for item in essentials
-                if isinstance(item, dict)
-                for i in item.get("scenes", [])
-                if isinstance(i, int)
-            }
-        except (OSError, ValueError, AttributeError, TypeError):
-            return set()
 
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.

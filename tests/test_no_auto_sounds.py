@@ -52,15 +52,10 @@ def test_old_settings_with_the_removed_groups_still_load() -> None:
 def test_a_key_word_gets_no_push_and_the_command_has_no_sound_input() -> None:
     settings = _settings()
     effects = build_effects(settings, _timeline(), _scenes({2: "soudain"}), AssemblyOptions(flash_scenes=[1]))
-    cmd = Assembler(settings).build_command(
-        [Path(f"{i}.png") for i in range(len(DURATIONS))],
-        DURATIONS,
-        Path("v.mp3"),
-        Path("c.ass"),
-        Path("o.mp4"),
-        effects=effects,
-    )
-    graph = cmd[cmd.index("-filter_complex") + 1]
-    assert cmd.count("-i") == len(DURATIONS) + 1, "the voice and the images, nothing else"
+    assembler = Assembler(settings)
+    cmd = assembler.build_mux_command(Path("video.mp4"), Path("v.mp3"), Path("o.mp4"), sum(DURATIONS))
+    chains = [assembler._scene_filter(i, d, effects.scenes[i]) for i, d in enumerate(DURATIONS)]
+    graph = ";".join([*chains, cmd[cmd.index("-filter_complex") + 1]])
+    assert cmd.count("-i") == 2, "the video and the voice, nothing else"
     assert "adelay" not in graph and "[aout]" in graph
     assert "(on-" not in graph, "the camera does not push on the key word"

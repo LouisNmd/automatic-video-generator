@@ -80,7 +80,6 @@ KEYS: tuple[KeySpec, ...] = (
         "Console : un compte individuel ne peut pas créer de clé Admin.",
         "https://platform.claude.com/settings/admin-keys",
     ),
-    KeySpec("SAND_API_KEY", "Sand AI", "Clips animés MAGI-2 (autre fournisseur)", "https://platform.sand.ai/"),
 )
 KEY_NAMES = tuple(spec.name for spec in KEYS)
 #: Account of the single entry, and of its spare copy while it is replaced.

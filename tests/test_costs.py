@@ -19,7 +19,7 @@ from video_pipeline.visuals.ai_image import GeminiImageGenerator
 from video_pipeline.voice_generator import VoiceGenerator
 
 from .conftest import requires_ffmpeg
-from .test_clips import FakeSand, _example, _keyframes, _settings
+from .test_clips import FakeClips, _example, _keyframes, _settings
 from .test_visuals import FakeResponse
 
 
@@ -99,7 +99,7 @@ def test_llm_calls_are_recorded_in_the_run_of_the_current_step(tmp_path: Path) -
     run = tmp_path / "20261208_run"
     run.mkdir()
     with costs.context(run, "script"):
-        assert client.complete("system", "user") == "ok"
+        assert client.research("system", "user", max_searches=1)[0] == "ok"
     (entry,) = _entries(run / costs.COSTS)
     assert entry["run"] == "20261208_run" and entry["step"] == "script" and entry["service"] == "claude"
 
@@ -191,23 +191,23 @@ def test_a_price_given_by_the_api_wins(data: Path, tmp_path: Path, monkeypatch: 
 @requires_ffmpeg
 def test_a_resumed_clip_task_is_counted_once(tmp_path: Path) -> None:
     settings = _settings()
-    sand = FakeSand(settings)
-    gen = ClipGenerator(settings, client=sand)
+    maker = FakeClips(settings)
+    gen = ClipGenerator(settings, client=maker)
     script = _example()
     count = len(script["scenes"])
     frames = _keyframes(tmp_path, count)
-    sand.still_running = {"scene_01-1"}
+    maker.still_running = {"scene_01-1"}
     with pytest.raises(RuntimeError):
         gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
-    sand.still_running = set()
+    maker.still_running = set()
     gen.generate(script, frames, [3.0] * count, tmp_path / "clips")
 
     entries = _entries(tmp_path / costs.COSTS)
-    assert len(entries) == count == len(sand.created)
-    assert {e["request_id"] for e in entries} == {task for task, _ in sand.created}
-    seconds = sum(length for _, length in sand.created)
+    assert len(entries) == count == len(maker.created)
+    assert {e["request_id"] for e in entries} == {task for task, _ in maker.created}
+    seconds = sum(length for _, length in maker.created)
     assert sum(e["usd"] for e in entries) == pytest.approx(seconds * 0.08)
-    assert all(e["service"] == "sandai" and e["run"] == tmp_path.name for e in entries)
+    assert all(e["service"] == "wavespeed" and e["run"] == tmp_path.name for e in entries)
 
 
 # ------------------------------------------------------------------ robustness

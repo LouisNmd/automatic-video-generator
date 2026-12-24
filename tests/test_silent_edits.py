@@ -8,7 +8,7 @@ from video_pipeline.config import Settings
 from video_pipeline.silent_edits import heard_texts, retext, silent_equivalent, why_not
 from video_pipeline.silent_voice import keep_voice, voice_impact
 from video_pipeline.timeline import SceneTiming, Timeline, WordTiming
-from video_pipeline.voice_generator import VoiceGenerator, scene_beats
+from video_pipeline.voice_generator import VoiceGenerator
 
 
 @pytest.mark.parametrize(
@@ -58,7 +58,7 @@ def test_a_silent_correction_keeps_the_take_and_moves_the_captions(tmp_path):
     before = {"scenes": [{"text": "Des puit partout."}]}
     after = {"scenes": [{"text": "Des puits partout."}]}
     generator = VoiceGenerator(settings.state_view())
-    key = generator._take_key(generator.take_text(["Des puit partout."], scene_beats(before["scenes"])))
+    key = generator._take_key(generator.take_text(["Des puit partout."]))
     (tmp_path / "voice").mkdir()
     take = tmp_path / "voice" / "take.json"
     take.write_text(json.dumps({"key": key}), encoding="utf-8")

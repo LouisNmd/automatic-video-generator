@@ -11,8 +11,7 @@
 generated again only when its prompt, its model or one of its reference
 images changes, or when it is regenerated on purpose. An image dropped in
 ``visuals/`` by hand is always kept; a reference image replaced by hand is
-used for the next key frames of that character. ``visuals/contact_sheet.html``
-shows the cast and every key frame for review.
+used for the next key frames of that character.
 """
 
 from __future__ import annotations
@@ -34,12 +33,11 @@ from ..scene2d_choices import load_choices, resolved_mode
 from ..script_models import Script
 from . import history
 from .ai_image import GeminiImageGenerator
-from .contact_sheet import CONTACT_SHEET, write_contact_sheet
 from .images import add_label, sha256
 from .models import COMPOSED, MANUAL, ImageEntry, VisualsIndex
 from .prompts import character_prompt, keyframe_prompt, scene_cast
 
-__all__ = ["CAST_DIR", "CONTACT_SHEET", "CREDITS", "INDEX", "KeyframeGenerator", "load_script", "scene_image"]
+__all__ = ["CAST_DIR", "CREDITS", "INDEX", "KeyframeGenerator", "load_script", "scene_image"]
 
 INDEX = "index.json"
 CREDITS = "credits.txt"
@@ -78,6 +76,10 @@ def load_script(script: dict[str, Any]) -> Script:
 
 def _key(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+#: Written by earlier versions (removed in #452): still moved aside with the images of the old format.
+_OLD_CONTACT_SHEET = "contact_sheet.html"
 
 
 class KeyframeGenerator:
@@ -164,11 +166,10 @@ class KeyframeGenerator:
             del index.cast[name]
         self.save_index(output_dir, index)
         self._write_credits(output_dir)
-        sheet = write_contact_sheet(output_dir, script, index, self.settings.visuals.style)
         logger.info(
             f"Visuels : {len(cast_jobs)} personnages et {len(scene_jobs)} images clés générés, "
             f"{len(script.scenes) - len(scene_jobs) - len(skipped)} inchangés, {len(skipped)} en moteur 2D (sans image "
-            f"clé). Planche contact : {sheet}"
+            "clé)."
         )
         if errors:
             raise RuntimeError(
@@ -335,7 +336,7 @@ class KeyframeGenerator:
         archive = output_dir / "archives"
         archive.mkdir(exist_ok=True)
         for item in list(output_dir.iterdir()):
-            if item.name.startswith("scene_") or item.name in (INDEX, CONTACT_SHEET, "candidates"):
+            if item.name.startswith("scene_") or item.name in (INDEX, _OLD_CONTACT_SHEET, "candidates"):
                 shutil.move(str(item), str(archive / item.name))
         logger.warning(f"Images d'archive de l'ancien format déplacées dans {archive}")
 

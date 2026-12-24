@@ -246,11 +246,12 @@ def plan_run(
     if settings.use_elevenlabs and settings.elevenlabs_api_key:
         generator = VoiceGenerator(settings)
         cached = _load(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
-        take = generator.take_text(heard_texts(cached, texts), scene_beats(raw.get("scenes", [])))
+        heard = heard_texts(cached, texts)
+        take = generator.take_text(heard)
         if (
             voice_changes
             or not (run_dir / rs.VOICE_DIR / TAKE).exists()
-            or cached.get("key") != generator._take_key(take)
+            or not generator.take_matches(cached.get("key"), heard, scene_beats(raw.get("scenes", [])))
         ):
             plan.add(
                 "voice", f"Voix : toute la prise ({len(take)} caractères)", costs.estimate_voice(settings, len(take))
