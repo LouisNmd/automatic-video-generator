@@ -266,6 +266,11 @@ def spoken_words(text: str) -> list[str]:
     return _AUDIO_TAG.sub("", text).split()
 
 
+def hook_word_count(text: str) -> int:
+    """The words of an accroche: the « ? » or « : » that French writes apart is not one of them (#442)."""
+    return sum(any(c.isalnum() for c in word) for word in spoken_words(text))
+
+
 def word_count(script: Script) -> int:
     return sum(len(spoken_words(scene.text)) for scene in script.scenes)
 
@@ -379,7 +384,7 @@ def validate_script(
 
     if script.scenes:
         hook = first_sentence(script.scenes[0].text)
-        hook_words = len(spoken_words(hook))
+        hook_words = hook_word_count(hook)
         if hook_words > project.max_hook_words:
             problems.append(f"le hook (première phrase) fait {hook_words} mots, maximum {project.max_hook_words}")
         if _YEAR.search(hook):

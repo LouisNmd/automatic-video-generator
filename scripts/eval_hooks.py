@@ -1,19 +1,18 @@
-"""Evaluate the hook judge on hooks Louis already judged (ticket #188). PAYING: never run by the tests or the CI.
+"""Evaluate the hook engine on what Louis judged (#442). PAYING: never run by the tests or the CI.
 
-Run it by hand, with a real ``ANTHROPIC_API_KEY`` (about 0.40 $)::
+Run it by hand, with a real ``ANTHROPIC_API_KEY``. Without ``--yes`` it only says what it would cost::
 
-    python scripts/eval_hooks.py --out eval_hooks.md
+    python scripts/eval_hooks.py judges --yes        # the judges against the 54 judged sentences -> eval_hooks.md
+    python scripts/eval_hooks.py generate --yes      # real hooks for 6 new stories -> eval_hooks_new.md
 
-For each of the hooks below, with a short summary of its story, the judge (the « viewer » reading, then the
-« author » check) says whether the hook would be kept or refused and why. The report then compares the three
-**published** hooks pairwise, in both orders, to see where the judge puts the one that kept 44.2 % of the viewers.
+``judges``: each sentence goes through the free filters, then the « viewer » reading and the « author » check. The
+report gives the disagreements with Louis and the share of agreement on his clear « oui » and « non » (the target
+is 80 %). ``generate``: the whole engine on stories he has not judged, three finalists each, for him to judge.
 
-What is expected: the hooks Louis found good, best or excellent pass the refusals (except the country name of the
-last one), the ones he refused do not, and the Zanzibar war is ranked last of the three published hooks. The gap
-between the two others is too small to be a test.
+The stories are short summaries written from memory: they are only there to judge sentences, never to make a video.
 
-**These judged sentences must never enter a prompt** (neither in ``hook_engine.py`` nor in
-``prompts/``): otherwise this evaluation proves nothing. A test checks it.
+**The judged sentences must never enter a prompt** (neither in ``hook_engine.py`` nor in ``prompts/``): otherwise
+this evaluation proves nothing. A test checks it.
 """
 
 from __future__ import annotations
@@ -22,106 +21,336 @@ import argparse
 import sys
 from pathlib import Path
 
-from video_pipeline.config import load_settings
+from video_pipeline import costs
+from video_pipeline.config import Settings, load_settings
+from video_pipeline.fact_checker import ClaimCheck, FactCheckReport
 from video_pipeline.hook_engine import (
-    AuthorCheck,
-    Form,
     HookEngine,
     HookEntry,
-    ViewerReading,
     author_problems,
-    pick_finalists,
+    text_problems,
     viewer_problems,
 )
-from video_pipeline.script_models import Shot, Staging
+from video_pipeline.script_models import Script, Shot, Staging
 
-STORIES = {
-    "Zanzibar": (
-        "Le 27 août 1896, à Zanzibar, un sultan meurt. Son cousin prend le palais ; la marine britannique exige son "
-        "départ. À 9 h, elle ouvre le feu sur le palais. Trente-huit minutes plus tard, c'est fini, le sultan "
-        "s'enfuit : la guerre est la plus courte de l'histoire."
+#: Stories of the judged sentences.
+STORIES: dict[str, tuple[str, ...]] = {
+    "darwin": (
+        "En 1862, Charles Darwin reçoit de Madagascar une orchidée dont le nectar est caché "
+        "au fond d'un très long tube.",
+        "Il affirme qu'un papillon doté d'une trompe aussi longue existe forcément, sans l'avoir jamais vu.",
+        "Beaucoup se moquent de sa théorie.",
+        "Quarante ans plus tard, on découvre ce papillon à Madagascar.",
     ),
-    "Pline": (
-        "En 79, le Vésuve entre en éruption. Pline l'Ancien, chef de la flotte romaine, part en bateau vers la côte "
-        "pour secourir des habitants et observer le phénomène ; les cendres l'empêchent d'accoster, il meurt."
+    "semmelweis": (
+        "En 1847, à Vienne, les femmes meurent bien plus après l'accouchement chez les "
+        "médecins que chez les sages-femmes.",
+        "Certaines préfèrent accoucher dans la rue plutôt qu'à l'hôpital.",
+        "Le docteur Semmelweis comprend que les médecins sortent des autopsies les mains sales.",
+        "Il leur demande de se laver les mains, et les morts s'effondrent.",
+        "On le prend pourtant pour un fou.",
     ),
-    "Ératosthène": (
-        "Vers 240 av. J.-C., Ératosthène apprend qu'à midi, un jour par an, le soleil éclaire le fond d'un puits à "
-        "Syène. Le même jour, à Alexandrie, un bâton projette une ombre. L'angle et la distance lui donnent la "
-        "circonférence de la Terre."
+    "melasse": (
+        "En 1919, à Boston, un immense réservoir de mélasse explose en plein quartier.",
+        "Une vague de sirop de plusieurs mètres emporte les maisons et tue vingt et une personnes.",
+        "Le réservoir fuyait depuis longtemps : l'entreprise l'avait repeint en marron pour le cacher.",
     ),
-    "Newton": (
-        "En 1666, Isaac Newton ferme ses volets et y perce un trou. Un rayon de soleil traverse un prisme de verre et "
-        "s'étale en bandes de couleur sur le mur. Avec un second prisme, il montre que ces couleurs sont déjà dans la "
-        "lumière blanche."
+    "onoda": (
+        "En 1945, la guerre finit, mais le soldat japonais Hiroo Onoda, caché aux Philippines, refuse d'y croire.",
+        "Il continue à se battre dans la jungle pendant vingt-neuf ans.",
+        "Seul son ancien commandant peut lui ordonner d'arrêter.",
+        "En 1974, celui-ci vient, et Onoda pose son arme.",
+    ),
+    "joconde": (
+        "En 1911, un ouvrier italien se cache dans le Louvre et sort avec la Joconde sous sa blouse.",
+        "Pendant une journée, personne ne remarque sa disparition.",
+        "Quand le vol est connu, des milliers de gens viennent voir le mur vide.",
+        "Le tableau est retrouvé deux ans plus tard.",
+    ),
+    "danse": (
+        "En 1518, à Strasbourg, une femme se met à danser dans la rue et ne peut plus s'arrêter pendant des jours.",
+        "Des dizaines de personnes dansent bientôt avec elle.",
+        "Pour les soigner, la ville paie des musiciens, ce qui aggrave tout.",
+    ),
+    "koepcke": (
+        "En 1971, un avion explose au-dessus du Pérou et Juliane Koepcke, dix-sept ans, tombe de trois mille mètres.",
+        "Attachée à son siège, elle survit à la chute.",
+        "Seule survivante, elle marche neuf jours dans la jungle avant d'être sauvée.",
+    ),
+    "gage": (
+        "En 1848, une explosion envoie une barre de fer à travers le crâne de l'ouvrier Phineas Gage.",
+        "Il reste conscient, parle, et survit.",
+        "Mais ses amis ne le reconnaissent plus : son caractère a changé.",
+    ),
+    "mincemeat": (
+        "En 1943, les Britanniques veulent faire croire à Hitler qu'ils vont débarquer en Grèce.",
+        "Ils habillent un mort en officier, lui glissent de faux plans secrets et une fausse fiancée.",
+        "La mer le rejette en Espagne, et les Allemands tombent dans le piège.",
+    ),
+    "petrov": (
+        "En 1983, en pleine nuit, l'écran de l'officier soviétique Stanislav Petrov annonce une attaque nucléaire.",
+        "Il doit la signaler pour que son pays riposte.",
+        "Il décide qu'il s'agit d'une erreur et ne le fait pas.",
+        "Il avait raison : des reflets du soleil avaient trompé les satellites.",
+    ),
+    "marshall": (
+        "En 1984, le médecin Barry Marshall affirme que les ulcères viennent d'une bactérie, et personne ne le croit.",
+        "Il avale un bouillon plein de ces bactéries et tombe malade.",
+        "Sa théorie est prouvée, et il reçoit le prix Nobel.",
+    ),
+    "vasa": (
+        "En 1628, le Vasa, le plus beau navire de guerre du roi de Suède, quitte le port de Stockholm.",
+        "Vingt minutes après son départ, un coup de vent le couche et il coule.",
+        "Il était trop haut et portait trop de canons.",
+    ),
+    "truie": (
+        "En 1386, à Falaise, une truie qui a tué un enfant est jugée par un tribunal comme une personne.",
+        "Elle est condamnée, puis pendue en public.",
+        "Au Moyen Âge, on fait ainsi des procès aux animaux.",
+    ),
+    "jessop": (
+        "Violet Jessop, femme de chambre, survit en 1912 au naufrage du Titanic.",
+        "Quatre ans plus tard, elle travaille sur le Britannic, son navire jumeau.",
+        "Il coule à son tour, et elle survit encore.",
+    ),
+    "lustig": (
+        "En 1925, l'escroc Victor Lustig lit que la tour Eiffel coûte cher à entretenir.",
+        "Il se fait passer pour un fonctionnaire et la vend à un ferrailleur.",
+        "L'homme, honteux, ne porte pas plainte.",
+    ),
+    "lacks": (
+        "En 1951, Henrietta Lacks meurt d'un cancer, mais un médecin a prélevé ses cellules sans le lui dire.",
+        "Elles continuent à se multiplier en laboratoire, encore aujourd'hui.",
+        "Elles ont servi à mettre au point des vaccins.",
+    ),
+    "radium": (
+        "Vers 1917, aux États-Unis, des ouvrières peignent des cadrans de montres avec une peinture au radium.",
+        "On leur dit qu'elle est sans danger, et elles affinent leur pinceau avec les lèvres.",
+        "Le poison ronge leurs os, et beaucoup en meurent.",
     ),
 }
 
-# (story, hook, Louis's opinion). Louis's own words, not the model's.
-JUDGED = [
-    ("Zanzibar", "Il ne croit pas qu'ils vont tirer.", "refusée : sujets non identifiables"),
-    ("Zanzibar", "Cette guerre a duré moins d'une heure.", "réserve : trop d'indice sur la conclusion"),
-    ("Zanzibar", "Le matin, un sultan. L'après-midi, un autre.", "réserve : trop vague"),
-    ("Pline", "Ils s'attachent des oreillers sur la tête.", "bonne, si le détail est dans l'histoire"),
-    ("Pline", "Tout le monde fuit. Lui fonce vers le volcan.", "bonne"),
-    ("Pline", "Son pilote veut faire demi-tour. Il refuse.", "meilleure des trois"),
-    ("Ératosthène", "Un bâton et une ombre. Il mesure la Terre.", "réserve : dénouement annoncé"),
-    ("Ératosthène", "Il mesure la Terre sans quitter l'Égypte.", "excellente, sauf le nom de pays"),
-    ("Ératosthène", "Une fois par an, l'ombre disparaît de ce puits.", "refusée : mystère trop faible"),
-    ("Newton", "D'où viennent les couleurs qui sortent d'un morceau de verre ?", "refusée : question de cours"),
-    ("Newton", "Qu'est-ce qui a poussé Newton à percer ses volets ?", "bonne"),
-]
-PUBLISHED = [
-    ("Pourquoi ce savant a-t-il foncé vers un volcan en éruption ?", "67,9 %"),
-    ("Comment mesurer la terre entière avec une simple ombre ?", "63,4 %"),
-    ("Une guerre entière plus courte qu'un épisode de série", "44,2 %"),
-]
+#: (number, story, sentence, Louis's opinion). His opinions, not the model's (24 December 2026).
+JUDGED: tuple[tuple[int, str, str, str], ...] = (
+    (1, "darwin", "Darwin décrit un papillon que personne n'a jamais vu.", "oui"),
+    (2, "darwin", "Pourquoi cette fleur cache-t-elle son nectar si loin ?", "non"),
+    (3, "darwin", "On se moque de Darwin à cause d'une fleur.", "non"),
+    (4, "semmelweis", "Ces femmes préfèrent accoucher dans la rue qu'à l'hôpital.", "oui"),
+    (5, "semmelweis", "Pourquoi meurt-on plus avec un médecin qu'avec une sage-femme ?", "non"),
+    (6, "semmelweis", "Il demande aux médecins de se laver les mains. On le prend pour un fou.", "oui"),
+    (7, "melasse", "Une vague de sirop détruit tout un quartier.", "oui"),
+    (8, "melasse", "Comment peut-on se noyer dans du sucre ?", "non"),
+    (9, "melasse", "Le réservoir fuit de partout. Alors on le repeint en marron.", "non"),
+    (10, "onoda", "La guerre est finie depuis vingt-neuf ans. Lui se bat encore.", "oui"),
+    (11, "onoda", "Pourquoi ce soldat refuse-t-il de croire à la paix ?", "faible"),
+    (12, "onoda", "Un seul homme au monde peut lui faire poser son arme.", "oui"),
+    (13, "joconde", "La Joconde a disparu, et personne ne le remarque.", "oui"),
+    (14, "joconde", "Pourquoi des milliers de gens viennent-ils admirer un mur vide ?", "réserve"),
+    (15, "joconde", "Il sort du Louvre avec la Joconde sous sa blouse.", "oui"),
+    (16, "danse", "Elle danse depuis des jours, et elle ne peut plus s'arrêter.", "oui"),
+    (17, "danse", "Pourquoi soigner des malades avec un orchestre ?", "réserve"),
+    (18, "danse", "Une femme danse. Le lendemain, toute la rue danse avec elle.", "non"),
+    (19, "darwin", "Comment Darwin a-t-il décrit une espèce que personne n'avait jamais vue ?", "oui"),
+    (20, "danse", "Pour soigner ces danseurs, la ville leur paie un orchestre.", "oui"),
+    (21, "joconde", "La Joconde est volée, et la foule vient voir le mur vide.", "non"),
+    (22, "koepcke", "Elle tombe d'un avion à trois mille mètres, et elle survit.", "oui"),
+    (23, "koepcke", "Comment cette adolescente a-t-elle survécu à une chute de trois mille mètres ?", "oui"),
+    (24, "koepcke", "Seule survivante du crash, elle doit encore traverser la jungle.", "oui"),
+    (25, "gage", "Une barre de fer lui traverse le crâne, et il reste conscient.", "à corriger"),
+    (26, "gage", "Il survit à l'accident, mais ses amis ne le reconnaissent plus.", "non"),
+    (27, "gage", "Pourquoi cet ouvrier n'est-il plus le même homme après son accident ?", "non"),
+    (28, "mincemeat", "Pour tromper Hitler, les Britanniques recrutent un mort.", "à corriger"),
+    (29, "mincemeat", "Pourquoi des espions inventent-ils une fiancée à un cadavre ?", "faible"),
+    (30, "mincemeat", "Ce cadavre porte des plans secrets, et tout est faux.", "non"),
+    (31, "petrov", "Son écran annonce une attaque nucléaire, et il décide de ne pas y croire.", "non"),
+    (32, "petrov", "Pourquoi cet officier soviétique ignore-t-il une alerte nucléaire ?", "à corriger"),
+    (33, "petrov", "Cette nuit-là, la guerre nucléaire dépend d'un seul homme.", "à corriger"),
+    (34, "marshall", "Ce médecin avale des bactéries pour prouver qu'il a raison.", "à corriger"),
+    (35, "marshall", "Personne ne le croit, alors il se rend malade exprès.", "à corriger"),
+    (36, "marshall", "Comment ce médecin a-t-il gagné un Nobel en s'empoisonnant ?", "à corriger"),
+    (37, "gage", "Une barre de fer lui traverse le crâne, et il survit.", "oui"),
+    (38, "mincemeat", "Pour tromper Hitler, les Britanniques envoient un mort en mission.", "oui"),
+    (39, "petrov", "Son écran annonce une attaque nucléaire, mais il refuse d'y croire.", "oui"),
+    (40, "petrov", "Cette nuit-là, un seul officier a peut-être évité la guerre nucléaire.", "oui"),
+    (41, "marshall", "Ce médecin avale des bactéries pour prouver sa théorie.", "oui"),
+    (42, "marshall", "Comment ce médecin a-t-il gagné un Nobel en se rendant malade ?", "oui"),
+    (43, "vasa", "Ce navire de guerre géant coule vingt minutes après son départ.", "oui"),
+    (44, "vasa", "Comment le plus beau navire du roi a-t-il coulé dès sa première sortie ?", "à corriger"),
+    (45, "truie", "Cette truie est jugée, condamnée, puis pendue en public.", "oui"),
+    (46, "truie", "Pourquoi un tribunal du Moyen Âge a-t-il condamné une truie à mort ?", "oui"),
+    (47, "jessop", "Elle survit au naufrage du Titanic, puis à celui de son jumeau.", "oui"),
+    (48, "jessop", "Comment cette femme a-t-elle survécu à deux naufrages géants ?", "non"),
+    (49, "lustig", "Cet escroc a vendu la tour Eiffel à un ferrailleur.", "oui"),
+    (50, "lustig", "Comment cet homme a-t-il réussi à vendre la tour Eiffel ?", "oui"),
+    (51, "lacks", "Cette femme est morte en 1951, mais ses cellules vivent encore.", "oui"),
+    (52, "lacks", "Pourquoi les cellules de cette femme refusent-elles de mourir ?", "oui"),
+    (53, "radium", "On leur jure que cette peinture est sans danger, mais elle les tue.", "non"),
+    (54, "radium", "Pour peindre des montres, ces ouvrières avalent du poison sans le savoir.", "oui"),
+)
+
+#: Stories Louis has not judged, for a real generation.
+NEW_STORIES: dict[str, tuple[str, ...]] = {
+    "Les émeus": (
+        "En 1932, en Australie, des milliers d'émeus, de grands oiseaux, ravagent les champs de blé des fermiers.",
+        "Le gouvernement envoie des soldats armés de mitrailleuses.",
+        "Les émeus se dispersent, courent très vite et encaissent les balles.",
+        "Après des semaines, l'armée abandonne : les oiseaux ont gagné.",
+    ),
+    "Le procès du cadavre": (
+        "En 897, à Rome, le pape Étienne VI fait juger son prédécesseur, le pape Formose, mort depuis des mois.",
+        "Le corps est déterré, habillé et assis sur un trône face à ses juges.",
+        "Il est déclaré coupable, et son corps est jeté dans le Tibre.",
+        "Quelques mois plus tard, le peuple renverse Étienne VI, qui meurt étranglé en prison.",
+    ),
+    "Le cœur de Forssmann": (
+        "En 1929, un jeune médecin allemand, Werner Forssmann, veut atteindre le cœur par une veine.",
+        "Son chef le lui interdit, car tout le monde pense que cela tue.",
+        "Il pousse lui-même un tube dans son bras jusqu'à son cœur, puis va se faire radiographier.",
+        "Des années plus tard, il reçoit le prix Nobel.",
+    ),
+    "Le marchand de glace": (
+        "En 1833, l'Américain Frederic Tudor charge un bateau de glace découpée dans un lac et l'envoie en Inde.",
+        "Le voyage dure quatre mois et passe deux fois l'équateur.",
+        "Protégée par de la sciure, une grande partie de la glace arrive entière à Calcutta.",
+        "Tudor devient très riche.",
+    ),
+    "Le tonneau du Niagara": (
+        "En 1901, Annie Taylor, une institutrice ruinée de soixante-trois ans, s'enferme dans un tonneau.",
+        "On le jette dans la rivière, juste au-dessus des chutes du Niagara.",
+        "Elle est la première personne à les descendre ainsi et à survivre.",
+        "Elle espérait la fortune, et meurt pauvre.",
+    ),
+    "L'empereur Norton": (
+        "En 1859, à San Francisco, un commerçant ruiné, Joshua Norton, se proclame empereur des États-Unis.",
+        "Les habitants jouent le jeu : des restaurants le servent et des commerces acceptent ses billets.",
+        "Il signe des décrets que les journaux publient.",
+        "À sa mort, des milliers de personnes suivent son enterrement.",
+    ),
+}
+
+#: A judge call: the sizes the estimate of the engine uses.
+_VIEWER_TOKENS, _AUTHOR_TOKENS = (800, 300), (4_000, 500)
+
+
+def story_of(title: str, sentences: tuple[str, ...]) -> tuple[Script, FactCheckReport]:
+    """A story as the engine reads it: a script and a fact-check that confirms each sentence."""
+    shot = {
+        "frame": "(image non précisée)",
+        "motion": "(non précisé)",
+        "characters": [],
+        "camera": "static",
+        "light": "",
+    }
+    beats = ["hook", *["context"] * (len(sentences) - 2), "payoff"]
+    script = Script.model_validate(
+        {
+            "title": title,
+            "hook": sentences[0],
+            "setting": "",
+            "palette": "warm",
+            "cast": [],
+            "description": "",
+            "hashtags": [],
+            "scenes": [
+                {"text": text, "beat": beat, "shot": shot, "claims": [text]}
+                for text, beat in zip(sentences, beats, strict=True)
+            ],
+        }
+    )
+    checks = [
+        ClaimCheck(scene=i, claim=text, verdict="confirmed", explanation="", correction="", source_numbers=[])
+        for i, text in enumerate(sentences)
+    ]
+    return script, FactCheckReport(script_hash="eval", checks=checks, sources=[])
 
 
 def _entry(n: int, text: str) -> HookEntry:
-    """No image is known for these sentences: the judge reads them with a neutral, empty description."""
+    """No image is known for these sentences: the judges read them with a neutral description."""
     shot = Shot(frame="(image non précisée)", motion="(non précisé)", characters=[], camera="static", light="")
     staging = Staging(subject="character", action="none", framing="medium", decor="", object="", target="")
-    form: Form = "question" if text.endswith("?") else "statement"
+    form = "question" if text.endswith("?") else "statement"
     return HookEntry(id=n, text=text, family="current", form=form, shot=shot, staging=staging)
+
+
+def judge(engine: HookEngine, story: str, n: int, text: str) -> list[str]:
+    """Why the engine would refuse the sentence, empty when it keeps it."""
+    reasons = text_problems(text, engine.settings)
+    if reasons:
+        return [f"filtre : {r}" for r in reasons]
+    script, report = story_of(story, STORIES[story])
+    entry = _entry(n, text)
+    entry.viewer = engine.read_as_viewer(entry)
+    reasons = [f"spectateur : {r}" for r in viewer_problems(entry.viewer)]
+    if reasons:
+        return reasons
+    return [f"auteur : {r}" for r in author_problems(engine.check_as_author(entry, script, report))]
+
+
+def judge_report(engine: HookEngine) -> str:
+    rows, agreed, clear = [], 0, 0
+    for n, story, text, opinion in JUDGED:
+        reasons = judge(engine, story, n, text)
+        kept = not reasons
+        if opinion in ("oui", "non"):
+            clear += 1
+            agreed += kept == (opinion == "oui")
+        if opinion not in ("oui", "non") or kept != (opinion == "oui"):
+            why = " ; ".join(reasons) or "gardée"
+            rows.append(f"| {n} | {text} | {opinion} | {'gardée' if kept else 'refusée'} | {why} |")
+    share = round(100 * agreed / clear)
+    return "\n".join(
+        [
+            "# Les juges face aux avis de Louis",
+            "",
+            f"Accord sur les « oui » et « non » francs : {agreed} sur {clear} ({share} %, objectif 80 %).",
+            "Les autres avis (réserve, faible, à corriger) sont listés sans être comptés.",
+            "",
+            "| N° | Accroche | Louis | Moteur | Motifs |",
+            "|---|---|---|---|---|",
+            *rows,
+        ]
+    )
+
+
+def generate_report(engine: HookEngine) -> str:
+    lines = ["# Nouvelles accroches à juger", ""]
+    for title, sentences in NEW_STORIES.items():
+        script, report = story_of(title, sentences)
+        result = engine.run(script.model_dump(mode="json"), report)
+        lines += [f"## {title}", "", f"Fait le plus fort selon le moteur : {result.strongest_fact}", ""]
+        finalists = sorted((e for e in result.entries if e.status == "finalist"), key=lambda e: e.rank or 0)
+        lines += [f"{e.rank}. {e.text}" for e in finalists] or [f"Aucune finaliste : {result.reason}"]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def estimate(settings: Settings, mode: str) -> float:
+    """At most, in dollars."""
+    if mode == "generate":
+        return len(NEW_STORIES) * costs.estimate_hook(settings).usd_high
+    one = sum(
+        costs.claude_usd(settings, settings.hook.model, {"input_tokens": i, "output_tokens": o})
+        for i, o in (_VIEWER_TOKENS, _AUTHOR_TOKENS)
+    )
+    return len(JUDGED) * one
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--out", type=Path, default=Path("eval_hooks.md"))
+    parser.add_argument("mode", choices=("judges", "generate"))
+    parser.add_argument("--yes", action="store_true", help="paie les appels à Claude")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     settings = load_settings()
+    print(f"Coût estimé : jusqu'à {estimate(settings, args.mode):.2f} $ ({settings.hook.model}).", file=sys.stderr)
+    if not args.yes:
+        print("Rien n'a été appelé. Relancez avec --yes pour payer ces appels.", file=sys.stderr)
+        return
     engine = HookEngine(settings)
-    lines = ["# Évaluation du juge d'accroche", ""]
-    for n, (story, text, opinion) in enumerate(JUDGED):
-        entry = _entry(n, text)
-        viewer: ViewerReading = engine.read_as_viewer(entry)
-        entry.viewer = viewer
-        refusals = viewer_problems(viewer)
-        lines += [f"## {story} : « {text} »", f"Avis de Louis : {opinion}", "", f"Histoire : {STORIES[story]}", ""]
-        lines.append(f"Spectateur : {viewer.question or '(aucune question)'} | fin imaginée : {viewer.imagined_ending}")
-        lines.append(f"Refus du spectateur : {refusals or 'aucun'}")
-        author: AuthorCheck = engine.llm.parse(
-            "Tu es l'auteur de cette vidéo. Compare l'accroche et ce que comprend le spectateur avec l'histoire.",
-            f"Histoire : {STORIES[story]}\nAccroche : {text}\nFin imaginée : {viewer.imagined_ending}\n"
-            f"Image seule : {viewer.guess_from_image_alone}",
-            AuthorCheck,
-            model=settings.hook.model,
-        )
-        lines += [f"Refus de l'auteur : {author_problems(author, entry.form) or 'aucun'}", ""]
-    points = {i: 0 for i in range(len(PUBLISHED))}
-    entries = [_entry(i, text) for i, (text, _) in enumerate(PUBLISHED)]
-    for i, a in enumerate(entries):
-        for b in entries[i + 1 :]:
-            for first, second in ((a, b), (b, a)):
-                points[(first if engine.compare(first, second) == "A" else second).id] += 1
-    lines += ["## Les trois accroches publiées", ""]
-    for i, (text, stayed) in enumerate(PUBLISHED):
-        lines.append(f"- {text} — restés : {stayed} — points du juge : {points[i]}")
-    ranked = pick_finalists(sorted(entries, key=lambda e: (-points[e.id], e.id)))
-    lines += ["", f"Dernière selon le juge : {ranked[-1].text}", "(attendu : la guerre de Zanzibar)"]
-    args.out.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Rapport écrit dans {args.out}", file=sys.stderr)
+    judges = args.mode == "judges"
+    out = args.out or Path("eval_hooks.md" if judges else "eval_hooks_new.md")
+    out.write_text(judge_report(engine) if judges else generate_report(engine), encoding="utf-8")
+    print(f"Rapport écrit dans {out}", file=sys.stderr)
 
 
 if __name__ == "__main__":

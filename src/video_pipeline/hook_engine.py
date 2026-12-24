@@ -2,7 +2,8 @@
 
 Today one hook is written in the same call as the whole script. The reading of #109 finds a hook that is *wrong*
 (no question, unclear without sound, inexact); nothing finds one that is *correct but bland*. This module writes many
-candidates from the facts that the fact-check confirmed, filters them with code (free), asks a judge who sees only
+candidates from the facts that the fact-check confirmed (rules shared with the script, ``prompts/hook_rules.txt``),
+filters them with code (free), asks a judge who sees only
 the sentence and the image what he understands and wonders, checks them against the real story, and ranks the
 survivors two by two, in both orders.
 
@@ -30,7 +31,8 @@ from .config import Settings
 from .fact_checker import ClaimCheck, FactCheckReport
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
-from .script_models import Scene, Script, Shot, Staging, hook_sentence, spoken_words, staging_problems
+from .prompt_files import include_shared, strip_prompt_comments
+from .script_models import Scene, Script, Shot, Staging, hook_sentence, hook_word_count, spoken_words, staging_problems
 from .script_style import capitalised, numbers_in
 
 Family = Literal[
@@ -66,14 +68,6 @@ FAMILY_LABELS: dict[str, str] = {
 }
 Form = Literal["question", "statement"]
 
-#: Candidates that must be of the priority family, and direct questions among them (form, whatever the family):
-#: mostly questions (#370). ``MIN_QUESTIONS`` is out of ``QUESTIONS_OUT_OF`` candidates, scaled to the setting.
-MIN_DEFIES_SENSE = 2
-MIN_QUESTIONS = 9
-QUESTIONS_OUT_OF = 12
-#: Questions among the finalists, when enough of them survive.
-FINALIST_QUESTIONS = 2
-MIN_FAMILIES = 5
 #: Cost guards: at most this many survivors go through the (long) author check, and into the pairwise ranking.
 MAX_AUTHOR_CHECKS = 8
 MAX_RANKED = 6
@@ -93,6 +87,10 @@ LEGEND = (
     "on raconte que",
     "d'apres la tradition",
 )
+_MONTHS = "janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre"
+#: A full date, or a year that opens the sentence; a year elsewhere may be the surprise itself (#442). On ``_plain``.
+FULL_DATE = re.compile(rf"\b(?:1er|\d{{1,2}}) (?:{_MONTHS}) (?:1\d{{3}}|20\d{{2}})\b")
+LEADING_YEAR = re.compile(r"^\W*(?:(?:en|l'an|l'annee) (?:1\d{3}|20\d{2})\b|(?:1\d{3}|20\d{2}) ?[,:])")
 GREETINGS = re.compile(r"\b(bonjour|salut|bonsoir|coucou|hello|bienvenue)\b", re.IGNORECASE)
 EMPTY_ANNOUNCES = re.compile(
     r"va vous surprendre|vous allez (?:être |etre )?(?:surpris|choqué|choque|stupéfait)|"
@@ -153,6 +151,9 @@ class Candidate(BaseModel):
 
 
 class CandidateBatch(BaseModel):
+    # Written before the candidates (#442): the model looks for the strongest fact first.
+    strongest_fact: str = Field(description="LE fait du récit qu'une personne d'aujourd'hui croirait impossible.")
+    broken_belief: str = Field(description="L'évidence du spectateur que ce fait contredit.")
     candidates: list[Candidate]
 
 
@@ -164,10 +165,6 @@ class ViewerReading(BaseModel):
         description="Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »)."
     )
     question: str = Field(description="La question que tu te poses. Vide si aucune.")
-    ordinary_explanations: list[str] = Field(description="Trois explications ordinaires, même banales.")
-    explanations_effortless: bool = Field(
-        description="true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague."
-    )
     imagined_ending: str = Field(description="La fin que tu imagines, en une phrase.")
     guess_from_image_alone: str = Field(description="Ce que tu devines avec l'image SEULE, sans la phrase.")
     humor: bool = Field(description="true s'il y a de l'humour dans la phrase ou l'image.")
@@ -185,6 +182,31 @@ class ViewerReading(BaseModel):
         default=False, description="true si la phrase est lourde ou peu naturelle quand on la dit à voix haute."
     )
     clumsy_word: str = Field(default="", description="Si clumsy : le mot ou le passage qui gêne. Sinon vide.")
+    ordinary_event: bool = Field(
+        default=False,
+        description=(
+            "true si un évènement banal peut donner exactement cette phrase : rien d'extraordinaire n'y est nommé."
+        ),
+    )
+    ordinary_event_which: str = Field(default="", description="Si ordinary_event : lequel. Sinon vide.")
+    sounds_like_lesson: bool = Field(
+        default=False,
+        description="true si on croit à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie.",
+    )
+    misleading_word: bool = Field(
+        default=False, description="true si un mot évoque autre chose que son sens dans cette phrase."
+    )
+    misleading_word_which: str = Field(default="", description="Si misleading_word : ce mot. Sinon vide.")
+    unclear_link: bool = Field(
+        default=False, description="true si les deux parties de la phrase semblent sans rapport."
+    )
+    unknown_reference: bool = Field(
+        default=False,
+        description=(
+            "true si la phrase suppose connue une personne ou une chose que tu ne peux pas identifier (« le roi »)."
+        ),
+    )
+    unknown_reference_which: str = Field(default="", description="Si unknown_reference : laquelle. Sinon vide.")
 
 
 class AuthorCheck(BaseModel):
@@ -195,12 +217,6 @@ class AuthorCheck(BaseModel):
     shows_cause: bool = Field(
         description="true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte."
     )
-    gives_result_and_means: bool = Field(
-        description=(
-            "true si la phrase donne à la fois le résultat ET le moyen (« il mesure la Terre » laisse le comment "
-            "ouvert ; y ajouter le moyen le referme)."
-        )
-    )
     false_alone: bool = Field(
         description="true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux."
     )
@@ -208,9 +224,19 @@ class AuthorCheck(BaseModel):
     answered_with_edits: bool = Field(
         description="true si le récit contient la réponse une fois les retouches proposées appliquées."
     )
-    closes_link: bool = Field(
+    explanation_given: bool = Field(
         default=False,
-        description="true si la phrase dit COMMENT le moyen produit le résultat : il n'y a plus rien à découvrir.",
+        description=(
+            "true si la phrase donne le COMMENT, le POURQUOI ou la ruse : il n'y a plus rien à découvrir. Dire "
+            "l'issue, ou un acte et son but, ne suffit pas."
+        ),
+    )
+    weaker_fact: bool = Field(
+        default=False, description="true si le récit contient un fait nettement plus surprenant que celui de la phrase."
+    )
+    weaker_fact_which: str = Field(default="", description="Si weaker_fact : ce fait. Sinon vide.")
+    side_subject: bool = Field(
+        default=False, description="true si la phrase porte sur un point secondaire de la vidéo."
     )
     adds_detail: bool = Field(
         default=False,
@@ -223,7 +249,7 @@ class AuthorCheck(BaseModel):
 
 
 class PairChoice(BaseModel):
-    stays: Literal["A", "B"] = Field(description="Laquelle te fait rester ?")
+    stays: Literal["A", "B"] = Field(description="Laquelle te surprend le plus ?")
     reason: str = Field(default="", description="En une phrase.")
 
 
@@ -279,6 +305,9 @@ class HookResult(BaseModel):
     entries: list[HookEntry] = Field(default_factory=list)
     finalists: list[int] = Field(default_factory=list)
     weak_subject: bool = False
+    #: What the candidates were written from (#442); empty in older files.
+    strongest_fact: str = ""
+    broken_belief: str = ""
     #: How many candidates each reason refused: to watch the new rules, never to block.
     refusal_counts: dict[str, int] = Field(default_factory=dict)
     reason: str = ""
@@ -348,32 +377,41 @@ def _find_claim(report: FactCheckReport, scene: int, claim: str) -> ClaimCheck |
 # ------------------------------------------------------------------ filters (code, free)
 
 
+def text_problems(text: str, settings: Settings) -> list[str]:
+    """What the sentence alone is refused for, whatever the story: French reasons, empty when it passes."""
+    problems: list[str] = []
+    words = hook_word_count(text)
+    limit = settings.project.max_hook_words
+    if words > limit:
+        problems.append(f"{words} mots, maximum {limit}")
+    if not text.strip():
+        problems.append("phrase vide")
+    plain = _plain(text)
+    if FULL_DATE.search(plain) or LEADING_YEAR.search(plain):
+        problems.append("contient une date complète ou commence par une année")
+    if GREETINGS.search(text):
+        problems.append("salutation")
+    if EMPTY_ANNOUNCES.search(text):
+        problems.append("annonce vide (« va vous surprendre »…)")
+    return problems
+
+
+def near_duplicate(a: str, b: str) -> bool:
+    """The two sentences share so many words that they are the same one."""
+    first, second = _words(a), _words(b)
+    return len(first & second) / max(1, min(len(first), len(second))) >= NEAR_DUPLICATE
+
+
 def filter_problems(
     entry: HookEntry, report: FactCheckReport, settings: Settings, earlier: list[HookEntry]
 ) -> list[str]:
     """Why a candidate is refused before any judge is paid: French reasons, empty when it passes."""
-    problems: list[str] = []
-    words = len(spoken_words(entry.text))
-    limit = settings.project.max_hook_words
-    if words > limit:
-        problems.append(f"{words} mots, maximum {limit}")
-    if not entry.text.strip():
-        problems.append("phrase vide")
-    if re.search(r"\b(1[0-9]{3}|20[0-9]{2})\b", entry.text):
-        problems.append("contient une année")
-    if GREETINGS.search(entry.text):
-        problems.append("salutation")
-    if EMPTY_ANNOUNCES.search(entry.text):
-        problems.append("annonce vide (« va vous surprendre »…)")
+    problems = text_problems(entry.text, settings)
     problems += _claim_problems(entry, report)
     scene = Scene(text=entry.text, beat="hook", shot=entry.shot, claims=[entry.claim], staging=entry.staging)
     problems += [p.replace("scène 1 : ", "") for p in staging_problems(0, scene)]
-    if entry.staging.subject in ("object", "scenery"):
-        problems.append("une accroche montre quelqu'un, pas un objet ni un décor seul")
-    words_here = _words(entry.text)
     for other in earlier:
-        shared = len(words_here & _words(other.text)) / max(1, min(len(words_here), len(_words(other.text))))
-        if other.status != "refused" and shared >= NEAR_DUPLICATE:
+        if other.status != "refused" and near_duplicate(entry.text, other.text):
             problems.append(f"presque identique à la candidate {other.id + 1}")
             break
     return problems
@@ -435,85 +473,72 @@ def spoken_story(script: Script) -> list[str]:
 
 # ------------------------------------------------------------------ prompts
 
-CANDIDATES_SYSTEM = (
-    "Tu écris des accroches pour une vidéo verticale de 35 à 50 secondes sur un fait historique, racontée en "
-    "français. L'accroche est la première phrase, lue sur la première image. Le spectateur décide de rester en "
-    "quelques secondes, souvent sans le son.\n\n"
-    "Tu reçois : le récit, la liste des affirmations vérifiées et le nombre de candidates. Le récit est ta SEULE "
-    "matière : chaque nom, nombre, lieu, geste et objet de l'accroche est dit par la voix dans au moins une scène, que "
-    "tu cites dans `script_evidence` (scène et passage recopié). La liste des affirmations sert seulement à écarter ce "
-    "qui n'est pas sûr. Une affirmation « douteuse » ne se dit que si la phrase dit elle-même « selon la légende » ou "
-    "l'équivalent. Les affirmations fausses ou non vérifiées sont interdites.\n\n"
-    "Règles :\n"
-    "- Une seule phrase, {max_words} mots au plus, sans année, sans salutation, sans annonce vide (« va vous "
-    "surprendre »).\n"
-    "- Famille prioritaire `defies_sense` : un personnage fait quelque chose qui défie le bon sens, sans que l'on "
-    "sache pourquoi ni comment. Au moins {min_defies} candidates de cette famille.\n"
-    "- Fais passer l'enjeu : l'intention d'un geste, la tension d'une expérience, l'écart entre ce qu'on voit et ce "
-    "qu'on en conclut. Pars d'un geste ou d'un objet précis du récit.\n"
-    "- Jamais de question de cours (définition, origine, culture générale : « qu'est-ce que… ? », « d'où vient… ? », "
-    "« à quoi sert… ? »).\n"
-    "- Un contraste net entre deux éléments concrets du récit (le moyen et le résultat) est bienvenu dans une "
-    "question, tant que le lien entre eux reste à découvrir ; dans une affirmation, il est refusé.\n"
-    "- Une phrase fluide, naturelle à voix haute : sujet et verbe proches, pas de relatives enchaînées, pas de jargon, "
-    "pas de familiarité gratuite. Varie les formes de question. Une question ne suppose rien de faux.\n"
-    "- Les retouches (`edits`) ne servent qu'aux raccords (la scène 2, la chute) : elles n'ajoutent aucun fait.\n"
-    "- Au moins {min_questions} candidates sont des questions directes (`form: question`), quelle que soit la famille.\n"  # noqa: E501
-    "- Au moins {min_families} familles différentes parmi : defies_sense, strange_gesture, impossible_figure, "
-    "contradiction, effect_before_cause, imminent_danger, mysterious_object, hidden_intent.\n"
-    "- Une personne ou un groupe que l'on peut identifier. Pas d'humour. Pas de formule récurrente d'une candidate à "
-    "l'autre. Un nom célèbre est permis s'il a un sens pour le spectateur.\n"
-    "- Aucune omission trompeuse : quelqu'un qui ne verrait que l'accroche ne doit rien croire de faux.\n"
-    "- Ne donne ni la cause ni le dénouement, et dans une affirmation jamais à la fois le résultat et le moyen. "
-    "Ouvrir sur l'image du retournement est permis, sans donner l'issue.\n"
-    "- Chaque candidate est une seule scène : donne le plan (`shot`) et la mise en scène (`staging`) de la scène 0, "
-    "le bruit lié à l'action, la question ouverte, "
-    "le numéro de la scène du récit qui y répond, et les retouches que le récit demanderait (scène, avant, après, "
-    "indispensable ou non).\n"
-    "- L'image est fixe : montre l'instant le plus fort, seuls la lumière et le décor vivent.\n"
-    "Écris exactement {count} candidates."
-)
+CANDIDATES_SYSTEM = """\
+Tu écris l'accroche d'une vidéo verticale sur une histoire vraie, racontée en français. C'est la première phrase, lue \
+sur la première image, souvent sans le son.
+
+Avant d'écrire, trouve LE fait de ce récit qu'une personne d'aujourd'hui croirait impossible. Écris-le dans \
+`strongest_fact`, avec l'évidence qu'il contredit dans `broken_belief`. Toutes les candidates partent de ce fait, ou \
+d'un autre aussi fort ; jamais d'un détail.
+
+{hook_rules}
+
+{max_words} mots au plus, une seule phrase. Une année seulement si elle crée elle-même la surprise. Ni salutation, ni \
+annonce vide, ni humour. Un nom célèbre est permis s'il a un sens pour le spectateur.
+Exemple sur une autre histoire : « Il franchit la ligne en tête du marathon après un trajet en voiture. »
+
+La matière :
+- Le récit est ta SEULE matière : chaque nom, nombre, lieu, geste et objet de l'accroche est dit par la voix dans au \
+moins une scène, que tu cites dans `script_evidence` (scène et passage recopié). La liste des affirmations sert \
+seulement à écarter ce qui n'est pas sûr. Une affirmation « douteuse » ne se dit que si la phrase dit elle-même \
+« selon la légende » ou l'équivalent. Les affirmations fausses ou non vérifiées sont interdites.
+- Les retouches (`edits`) ne servent qu'aux raccords (la scène 2, la chute) : elles n'ajoutent aucun fait.
+- Chaque candidate est une seule scène : donne le plan (`shot`) et la mise en scène (`staging`) de la scène 0, le \
+bruit lié à l'action, la question ouverte, le numéro de la scène du récit qui y répond, et les retouches que le \
+récit demanderait (scène, avant, après, indispensable ou non).
+- L'image est fixe : montre l'instant le plus fort, seuls la lumière et le décor vivent.
+
+Le plan :
+{image_rules}
+
+Écris exactement {count} candidates, dont au moins une question (`form: question`) et une affirmation."""
 
 VIEWER_SYSTEM = (
     "Tu fais défiler des vidéos sur ton téléphone. Tu vois une image et tu lis une phrase, rien d'autre : tu ne "
     "connais ni le sujet, ni le titre, ni la suite. Réponds honnêtement, comme un spectateur curieux et pressé. "
     "Qui est dans la phrase ? Combien de personnes ou de groupes ne sais-tu pas identifier ? Quelle question te "
-    "poses-tu ? Donne trois explications ordinaires ; dis si elles te sont venues sans effort. Quelle fin imagines-tu ? "  # noqa: E501
-    "Que devines-tu avec l'image seule ? Y a-t-il de l'humour ? Un nom de pays actuel désigne-t-il ici un territoire "
-    "ancien ? Est-ce une question de cours ? La phrase est-elle lourde à dire à voix haute, et sur quel mot ?"
+    "poses-tu ? Quelle fin imagines-tu ? Que devines-tu avec l'image seule ? Y a-t-il de l'humour ? Un nom de pays "
+    "actuel désigne-t-il ici un territoire ancien ? Est-ce une question de cours ? La phrase est-elle lourde à dire à "
+    "voix haute, et sur quel mot ? Un évènement banal pourrait-il donner exactement cette phrase, et lequel ? "
+    "Croirais-tu à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie ? Un mot évoque-t-il autre "
+    "chose que son sens ici ? Les deux parties de la phrase semblent-elles sans rapport ? La phrase suppose-t-elle "
+    "connue une personne ou une chose ?"
 )
 
 AUTHOR_SYSTEM = (
     "Tu es l'auteur de cette vidéo : tu connais le récit et la vérification des faits. Un spectateur qui n'a vu que "
     "l'accroche et l'image décrit ce qu'il comprend et imagine. Compare avec le récit et réponds oui ou non à chaque "
-    "question : sa fin imaginée est-elle la vraie chute ? Ce qu'il devine avec l'image seule est-il la vraie chute ? La "  # noqa: E501
-    "phrase ou l'image montre-t-elle la cause de l'acte, alors que c'est la question ouverte ? La phrase donne-t-elle "
-    "à la fois le résultat et le moyen (« il mesure la Terre » laisse le comment ouvert ; y ajouter le moyen le "
-    "referme) ? Quelqu'un qui ne verrait que l'accroche croirait-il quelque chose de faux ? Le récit contient-il la "
-    "réponse à la question ouverte, avec et sans les retouches proposées ? Une question qui oppose le moyen et le "
-    "résultat ne montre pas la cause tant qu'elle ne dit pas comment l'un produit l'autre. Une question qui suppose "
-    "quelque chose de faux fait croire du faux. L'accroche cite-t-elle un détail qu'aucune scène ne dit ? Une "
-    "retouche ajoute-t-elle un fait ? Tu juges l'accroche, pas le récit."
+    "question : sa fin imaginée est-elle la vraie chute ? Ce qu'il devine avec l'image seule est-il la vraie chute ? "
+    "La phrase ou l'image montre-t-elle la cause de l'acte, alors que c'est la question ouverte ? La phrase "
+    "donne-t-elle le comment, le pourquoi ou la ruse ? Dire l'issue est permis, et un acte avec son but aussi : "
+    "seule l'explication referme la question. Quelqu'un qui ne verrait que l'accroche croirait-il quelque chose de "
+    "faux ? Le récit contient-il un fait nettement plus surprenant que celui de la phrase, et lequel ? La phrase "
+    "porte-t-elle sur un point secondaire de la vidéo ? Le récit contient-il la réponse à la question ouverte, avec "
+    "et sans les retouches proposées ? Une question qui suppose quelque chose de faux fait croire du faux. "
+    "L'accroche cite-t-elle un détail qu'aucune scène ne dit ? Une retouche ajoute-t-elle un fait ? Tu juges "
+    "l'accroche, pas le récit."
 )
 
 PAIR_SYSTEM = (
     "Tu fais défiler des vidéos. Deux accroches (phrase + image) te sont proposées, A et B. Tu ne connais ni le sujet "
-    "ni la suite. Laquelle te fait rester ? À envie égale, choisis la phrase la plus naturelle à dire. Réponds A ou B, "
-    "même si la différence est mince."
+    "ni la suite. Laquelle te surprend le plus ? À surprise égale, choisis la phrase la plus naturelle à dire. Réponds "
+    "A ou B, même si la différence est mince."
 )
 
 
-def min_questions(candidates: int) -> int:
-    return max(1, round(candidates * MIN_QUESTIONS / QUESTIONS_OUT_OF))
-
-
 def candidates_prompt(script: Script, material: list[MaterialItem], settings: Settings) -> tuple[str, str]:
-    system = CANDIDATES_SYSTEM.format(
-        max_words=settings.project.max_hook_words,
-        min_defies=MIN_DEFIES_SENSE,
-        min_questions=min_questions(settings.hook.candidates),
-        min_families=MIN_FAMILIES,
-        count=settings.hook.candidates,
+    system = strip_prompt_comments(include_shared(CANDIDATES_SYSTEM)).format(
+        max_words=settings.project.max_hook_words, count=settings.hook.candidates
     )
     story = "\n".join(f"Scène {i} : {' '.join(spoken_words(s.text))}" for i, s in enumerate(script.scenes))
     facts = "\n".join(f"- scène {m.scene} [{m.verdict}] {m.claim}" for m in material)
@@ -541,13 +566,13 @@ class HookEngine:
 
     # -- steps -----------------------------------------------------------------
 
-    def write_candidates(self, script: Script, material: list[MaterialItem]) -> list[Candidate]:
+    def write_candidates(self, script: Script, material: list[MaterialItem]) -> CandidateBatch:
         system, user = candidates_prompt(script, material, self.settings)
         try:
             batch = self.llm.parse(system, user, CandidateBatch, model=self.model)
         except Exception as e:
             raise HookError(f"Les accroches n'ont pas pu être écrites : {e}") from e
-        return batch.candidates
+        return batch
 
     def read_as_viewer(self, entry: HookEntry) -> ViewerReading:
         """The judge gets the sentence and the image, **never** the script, the title, the subject or the family."""
@@ -592,7 +617,9 @@ class HookEngine:
             raise HookError(
                 "Aucune affirmation confirmée dans la vérification des faits : rien d'où partir pour une accroche."
             )
-        entries = self._entries(script, self.write_candidates(script, result.material))
+        batch = self.write_candidates(script, result.material)
+        result.strongest_fact, result.broken_belief = batch.strongest_fact, batch.broken_belief
+        entries = self._entries(script, batch.candidates)
         result.entries = entries
         self._filter(entries, report, spoken_story(script))
         self._judge_as_viewer(entries, result)
@@ -691,7 +718,7 @@ class HookEngine:
                 self._refuse(entry, "author", [f"le contrôle n'a pas pu répondre : {e}"])
                 result.warnings.append(f"candidate {entry.id + 1} : réponse du contrôle inutilisable")
                 continue
-            problems = author_problems(entry.author, entry.form)
+            problems = author_problems(entry.author)
             if problems:
                 self._refuse(entry, "author", problems)
 
@@ -741,8 +768,19 @@ def viewer_problems(reading: ViewerReading) -> list[str]:
         problems.append("plus d'une personne impossible à identifier (« il » et « ils »)")
     if not reading.question.strip():
         problems.append("aucune question ne se pose")
-    if reading.explanations_effortless:
-        problems.append("trois explications ordinaires trouvées sans effort : trop vague")
+    if reading.ordinary_event:
+        which = reading.ordinary_event_which.strip()
+        problems.append("un évènement banal donne la même phrase" + (f" : {which}" if which else ""))
+    if reading.sounds_like_lesson:
+        problems.append("on croit à une vidéo de sciences ou de conseils, pas à une histoire vraie")
+    if reading.misleading_word:
+        word = reading.misleading_word_which.strip()
+        problems.append("un mot évoque autre chose" + (f" : « {word} »" if word else ""))
+    if reading.unclear_link:
+        problems.append("les deux parties de la phrase semblent sans rapport")
+    if reading.unknown_reference:
+        which = reading.unknown_reference_which.strip()
+        problems.append("suppose connu ce qui ne l'est pas" + (f" : « {which} »" if which else ""))
     if reading.humor:
         problems.append("de l'humour (décision : pas d'humour)")
     if reading.anachronistic_country:
@@ -755,19 +793,20 @@ def viewer_problems(reading: ViewerReading) -> list[str]:
     return problems
 
 
-def author_problems(check: AuthorCheck, form: str = "statement") -> list[str]:
+def author_problems(check: AuthorCheck) -> list[str]:
     """What the code decides from the author's answers (the story is the reference)."""
     problems: list[str] = []
-    if check.ending_matches_payoff:
-        problems.append("la fin imaginée par le spectateur est la vraie chute")
+    if check.explanation_given:
+        problems.append("la phrase donne le comment, le pourquoi ou la ruse : rien à découvrir")
     if check.image_gives_payoff:
         problems.append("l'image seule laisse deviner la chute")
     if check.shows_cause:
         problems.append("la phrase ou l'image montre la cause : c'est la question ouverte")
-    if form == "question" and check.closes_link:
-        problems.append("la question dit comment le moyen produit le résultat : rien à découvrir")
-    elif form != "question" and check.gives_result_and_means:
-        problems.append("la phrase donne à la fois le résultat et le moyen")
+    if check.weaker_fact:
+        which = check.weaker_fact_which.strip()
+        problems.append("un fait bien plus surprenant existe" + (f" : {which}" if which else ""))
+    if check.side_subject:
+        problems.append("porte sur un point secondaire de la vidéo")
     if check.adds_detail:
         problems.append("cite un détail qu'aucune scène ne dit")
     if check.edits_add_fact:
@@ -782,35 +821,17 @@ def author_problems(check: AuthorCheck, form: str = "statement") -> list[str]:
 
 
 def ranking_pool(alive: list[HookEntry]) -> list[HookEntry]:
-    """At most ``MAX_RANKED`` survivors, families taken in turn so that the ranking is not one family: stable order."""
-    if len(alive) <= MAX_RANKED:
-        return list(alive)
-    by_family: dict[str, list[HookEntry]] = {}
-    for entry in alive:
-        by_family.setdefault(entry.family, []).append(entry)
-    pool: list[HookEntry] = []
-    while len(pool) < MAX_RANKED:
-        for family in list(by_family):
-            if by_family[family] and len(pool) < MAX_RANKED:
-                pool.append(by_family[family].pop(0))
-    return sorted(pool, key=lambda e: e.id)
+    """At most ``MAX_RANKED`` survivors, in the order they were written."""
+    return alive[:MAX_RANKED]
 
 
 def pick_finalists(ordered: list[HookEntry]) -> list[HookEntry]:
-    """The best ``FINALISTS``, of different families when possible, then ``FINALIST_QUESTIONS`` questions if ranked."""
+    """The best ``FINALISTS``, without two nearly identical sentences: no quota of family or form (#442)."""
     chosen: list[HookEntry] = []
     for entry in ordered:
-        if len(chosen) < FINALISTS and entry.family not in {c.family for c in chosen}:
+        if len(chosen) < FINALISTS and not any(near_duplicate(entry.text, c.text) for c in chosen):
             chosen.append(entry)
-    for entry in ordered:
-        if len(chosen) < FINALISTS and entry not in chosen:
-            chosen.append(entry)
-    for question in [e for e in ordered if e.form == "question" and e not in chosen]:
-        others = [e for e in chosen if e.form != "question"]
-        if len(chosen) - len(others) >= FINALIST_QUESTIONS or not others:
-            break
-        chosen[chosen.index(max(others, key=ordered.index))] = question
-    return sorted(chosen, key=ordered.index)
+    return chosen
 
 
 # ------------------------------------------------------------------ files

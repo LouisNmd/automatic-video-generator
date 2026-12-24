@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, json, type FactcheckFixed, type RunDetail } from "../api/client";
 import { formatUsd } from "../format";
 import { useUnsaved } from "./drafts";
-import { spokenWords } from "./Editors";
+import { hookWords, spokenWords } from "./Editors";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { Button } from "../ui/Button";
@@ -50,7 +50,7 @@ function SceneFix({
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const limit = index === 0 ? detail.max_hook_words : detail.max_scene_words;
-  const words = spokenWords(text).length;
+  const words = (index === 0 ? hookWords : spokenWords)(text).length;
   const [agreed, setAgreed] = useState(false);
   const changed = text !== (scene?.text ?? "");
   const check = useLiveCheck(run, changed ? { scenes: [{ index, text }], cast: [] } : null);

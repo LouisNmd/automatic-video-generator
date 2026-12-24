@@ -22,7 +22,7 @@ from ..effects import emphasis_problem
 from ..fact_checker import FactCheckReport, changed_scenes
 from ..hook_engine import LEGEND, Edit, HookEntry, HookResult, _plain, filter_problems
 from ..motion_writer import write_json_atomic
-from ..script_models import first_sentence, hook_sentence, spoken_words
+from ..script_models import first_sentence, hook_sentence, hook_word_count
 from ..validation import revalidate_after_edit
 from . import editing
 
@@ -158,7 +158,7 @@ def preview(
     """
     _, _, choice, check = _build(run_dir, settings, kind, entry_id, text, accepted_edits)
     return Preview(
-        words=len(spoken_words(choice.text)),
+        words=hook_word_count(choice.text),
         max_words=settings.project.max_hook_words,
         check=check,
         warnings=choice.warnings,

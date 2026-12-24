@@ -464,12 +464,6 @@
             "title": "Answered With Edits",
             "type": "boolean"
           },
-          "closes_link": {
-            "default": false,
-            "description": "true si la phrase dit COMMENT le moyen produit le résultat : il n'y a plus rien à découvrir.",
-            "title": "Closes Link",
-            "type": "boolean"
-          },
           "edits_add_fact": {
             "default": false,
             "description": "true si une retouche proposée ajoute un fait que le récit ne dit pas.",
@@ -481,14 +475,15 @@
             "title": "Ending Matches Payoff",
             "type": "boolean"
           },
+          "explanation_given": {
+            "default": false,
+            "description": "true si la phrase donne le COMMENT, le POURQUOI ou la ruse : il n'y a plus rien à découvrir. Dire l'issue, ou un acte et son but, ne suffit pas.",
+            "title": "Explanation Given",
+            "type": "boolean"
+          },
           "false_alone": {
             "description": "true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux.",
             "title": "False Alone",
-            "type": "boolean"
-          },
-          "gives_result_and_means": {
-            "description": "true si la phrase donne à la fois le résultat ET le moyen (« il mesure la Terre » laisse le comment ouvert ; y ajouter le moyen le referme).",
-            "title": "Gives Result And Means",
             "type": "boolean"
           },
           "image_gives_payoff": {
@@ -506,13 +501,30 @@
             "description": "true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte.",
             "title": "Shows Cause",
             "type": "boolean"
+          },
+          "side_subject": {
+            "default": false,
+            "description": "true si la phrase porte sur un point secondaire de la vidéo.",
+            "title": "Side Subject",
+            "type": "boolean"
+          },
+          "weaker_fact": {
+            "default": false,
+            "description": "true si le récit contient un fait nettement plus surprenant que celui de la phrase.",
+            "title": "Weaker Fact",
+            "type": "boolean"
+          },
+          "weaker_fact_which": {
+            "default": "",
+            "description": "Si weaker_fact : ce fait. Sinon vide.",
+            "title": "Weaker Fact Which",
+            "type": "string"
           }
         },
         "required": [
           "ending_matches_payoff",
           "image_gives_payoff",
           "shows_cause",
-          "gives_result_and_means",
           "false_alone",
           "answered_in_story",
           "answered_with_edits"
@@ -8492,11 +8504,6 @@
             "title": "Clumsy Word",
             "type": "string"
           },
-          "explanations_effortless": {
-            "description": "true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague.",
-            "title": "Explanations Effortless",
-            "type": "boolean"
-          },
           "guess_from_image_alone": {
             "description": "Ce que tu devines avec l'image SEULE, sans la phrase.",
             "title": "Guess From Image Alone",
@@ -8512,13 +8519,29 @@
             "title": "Imagined Ending",
             "type": "string"
           },
-          "ordinary_explanations": {
-            "description": "Trois explications ordinaires, même banales.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Ordinary Explanations",
-            "type": "array"
+          "misleading_word": {
+            "default": false,
+            "description": "true si un mot évoque autre chose que son sens dans cette phrase.",
+            "title": "Misleading Word",
+            "type": "boolean"
+          },
+          "misleading_word_which": {
+            "default": "",
+            "description": "Si misleading_word : ce mot. Sinon vide.",
+            "title": "Misleading Word Which",
+            "type": "string"
+          },
+          "ordinary_event": {
+            "default": false,
+            "description": "true si un évènement banal peut donner exactement cette phrase : rien d'extraordinaire n'y est nommé.",
+            "title": "Ordinary Event",
+            "type": "boolean"
+          },
+          "ordinary_event_which": {
+            "default": "",
+            "description": "Si ordinary_event : lequel. Sinon vide.",
+            "title": "Ordinary Event Which",
+            "type": "string"
           },
           "question": {
             "description": "La question que tu te poses. Vide si aucune.",
@@ -8531,10 +8554,34 @@
             "title": "School Question",
             "type": "boolean"
           },
+          "sounds_like_lesson": {
+            "default": false,
+            "description": "true si on croit à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie.",
+            "title": "Sounds Like Lesson",
+            "type": "boolean"
+          },
+          "unclear_link": {
+            "default": false,
+            "description": "true si les deux parties de la phrase semblent sans rapport.",
+            "title": "Unclear Link",
+            "type": "boolean"
+          },
           "unidentified_people": {
             "description": "Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).",
             "title": "Unidentified People",
             "type": "integer"
+          },
+          "unknown_reference": {
+            "default": false,
+            "description": "true si la phrase suppose connue une personne ou une chose que tu ne peux pas identifier (« le roi »).",
+            "title": "Unknown Reference",
+            "type": "boolean"
+          },
+          "unknown_reference_which": {
+            "default": "",
+            "description": "Si unknown_reference : laquelle. Sinon vide.",
+            "title": "Unknown Reference Which",
+            "type": "string"
           },
           "who": {
             "description": "Qui est dans la phrase ? Une courte description.",
@@ -8546,8 +8593,6 @@
           "who",
           "unidentified_people",
           "question",
-          "ordinary_explanations",
-          "explanations_effortless",
           "imagined_ending",
           "guess_from_image_alone",
           "humor",

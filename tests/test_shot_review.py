@@ -13,7 +13,7 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.config import Settings, resource_path
 from video_pipeline.layers import prompts
 from video_pipeline.layers.generator import LayerEntry, LayerGenerator, LayersIndex
-from video_pipeline.script_generator import load_system_prompt
+from video_pipeline.prompt_files import load_system_prompt
 from video_pipeline.script_models import Script
 from video_pipeline.shot_review import ShotReview, ShotReviewer, exclusions
 from video_pipeline.validation import stage_states, validate_stage

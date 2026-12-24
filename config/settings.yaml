@@ -17,7 +17,7 @@ project:
   style_pass: true
   # [R4] mots clés dans toute la vidéo : choix éditorial (docs/attention-sources.md)
   max_key_words: 3
-  max_hook_words: 9      # le hook doit passer en ~3 s : 9 mots à ~2,7 mots par seconde (débit mesuré) [R1, niveau C]
+  max_hook_words: 12     # environ 4,5 s de voix à ~2,7 mots par seconde (débit mesuré) ; choix de Louis [R1, R18]
   aspect_ratio: "9:16"
 
 llm:

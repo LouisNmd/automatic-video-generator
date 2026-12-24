@@ -127,11 +127,11 @@ class OpeningLayout:
     warning: str | None
 
 
-def _wrap(lengths: list[int], chars_per_line: int) -> list[list[int]]:
+def _wrap(lengths: list[float], chars_per_line: int, space: float = 1) -> list[list[int]]:
     lines: list[list[int]] = [[]]
-    used = 0
+    used = 0.0
     for i, length in enumerate(lengths):
-        needed = length + (1 if lines[-1] else 0)
+        needed = length + (space if lines[-1] else 0)
         if lines[-1] and used + needed > chars_per_line:
             lines.append([])
             used = 0
@@ -155,7 +155,17 @@ def opening_layout(
     smallest = int(config.font_size * MIN_OPENING_SCALE)
     while True:
         lengths = [_length(w.text, config, font, i in keys) for i, w in enumerate(words)]
-        lines = _wrap(lengths, max(1, int(available / (CAP_WIDTH * font))))
+        # A « ? » or « : » that French writes apart stays on the line of its word, never alone on the next one.
+        groups: list[list[int]] = []
+        for i, word in enumerate(words):
+            if groups and not any(c.isalnum() for c in word.text):
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        space = _space(config, font)
+        sizes = [sum(lengths[i] for i in group) + space * (len(group) - 1) for group in groups]
+        wrapped = _wrap(sizes, max(1, int(available / (CAP_WIDTH * font))), space)
+        lines = [[i for g in line for i in groups[g]] for line in wrapped]
         if len(lines) <= MAX_OPENING_LINES or font <= smallest:
             break
         font = max(smallest, font - 4)
@@ -168,11 +178,23 @@ def opening_layout(
     return OpeningLayout(lines, font, warning)
 
 
-def _length(word: str, config: CaptionsConfig, font_size: int, key: bool) -> int:
-    """The room a word takes, counted in capital letters: a key word in its own font is measured in pixels."""
-    if not key or not config.emphasis_font:
+def _space(config: CaptionsConfig, font_size: int) -> float:
+    """The room a space takes, in the unit of ``_length``."""
+    return text_width(" ", font_size, config.font) / (CAP_WIDTH * font_size) if config.font == "Titan One" else 1
+
+
+def _length(word: str, config: CaptionsConfig, font_size: int, key: bool) -> float:
+    """The room a word takes, counted in capital letters of ``CAP_WIDTH``.
+
+    A key word in its own font and a Titan One word are measured in pixels: counting one capital per letter of
+    Titan One, much narrower, put a 12-word accroche on 4 or 5 lines (#442).
+    """
+    if key and config.emphasis_font:
+        width = key_width(_as_written(word), config.emphasis_font, _key_ass_size(config, font_size))
+    elif config.font == "Titan One":
+        return text_width(_clean(word), font_size, config.font) / (CAP_WIDTH * font_size)
+    else:
         return len(_clean(word))
-    width = key_width(_as_written(word), config.emphasis_font, _key_ass_size(config, font_size))
     return math.ceil(width / (CAP_WIDTH * font_size))
 
 

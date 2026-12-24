@@ -122,6 +122,18 @@ def test_nine_long_words_shrink_the_font_a_little_and_never_go_beyond_three_line
     assert sorted(i for line in layout.lines for i in line) == list(range(len(nine))), "never cut, nothing lost"
 
 
+def test_an_accroche_of_twelve_words_fits_in_three_lines() -> None:
+    settings = Settings()
+    for sentence in (
+        "Pourquoi un tribunal du Moyen Âge a-t-il condamné une truie à mort ?",
+        "Pour peindre des montres, ces ouvrières avalent du poison sans le savoir.",
+        "Comment cette adolescente a-t-elle survécu à une chute de trois mille mètres ?",
+    ):
+        layout = opening_layout(_words(sentence, 0.0), settings.captions, settings.assembler.size)
+        assert len(layout.lines) <= 3 and layout.warning is None
+        assert len(layout.lines[-1]) > 1, "no « ? » alone on the last line"
+
+
 def test_a_sentence_too_long_for_three_lines_is_kept_whole_with_a_warning() -> None:
     settings = Settings()
     timeline = _timeline("anticonstitutionnellement incontestablement extraordinairement " * 3 + "merveilleux.")

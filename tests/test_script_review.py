@@ -546,7 +546,7 @@ def test_the_hook_test_is_in_the_same_call_and_in_the_schema() -> None:
     llm = SpyLLM()
     ScriptReviewer(Settings(), llm).review(_generated())  # type: ignore[arg-type]
     assert len(llm.calls) == 1, "no extra call: the questions are part of the existing reading"
-    assert "UNE seule question" in SYSTEM and "sous-titre" in SYSTEM
+    assert "affirmation ou question" in SYSTEM and "sous-titre" in SYSTEM
     assert "hook" in Review.model_json_schema()["properties"]
 
 

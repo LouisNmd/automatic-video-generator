@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
@@ -32,8 +33,11 @@ from video_pipeline.hook_engine import (
     material_of,
     pick_finalists,
     run_hook,
+    text_problems,
     viewer_problems,
 )
+from video_pipeline.prompt_files import load_system_prompt
+from video_pipeline.script_generator import ScriptGenerator
 from video_pipeline.script_models import Script, Shot, Staging
 
 EXAMPLE = json.loads(Path("examples/script_example.json").read_text(encoding="utf-8"))
@@ -82,7 +86,7 @@ class FakeLLM:
         self.calls: list[tuple[str, str, str]] = []
         self.viewer = viewer or good_viewer()
         self.author = AuthorCheck(
-            ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False, gives_result_and_means=False,
+            ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False,
             false_alone=False, answered_in_story=True, answered_with_edits=True,
         )  # fmt: skip
         self.prefer: str | None = None
@@ -95,7 +99,9 @@ class FakeLLM:
         if schema.__name__ in self.fail:
             raise ValueError("Réponse structurée inutilisable (stop_reason=refusal)")
         if schema is CandidateBatch:
-            return CandidateBatch(candidates=self.texts)
+            return CandidateBatch(
+                strongest_fact="un roi renonce", broken_belief="un roi garde son trône", candidates=self.texts
+            )
         if schema is ViewerReading:
             return self.viewer
         if schema is AuthorCheck:
@@ -110,7 +116,6 @@ class FakeLLM:
 def good_viewer() -> ViewerReading:
     return ViewerReading(
         who="un homme", unidentified_people=0, question="Pourquoi garde-t-il cette clé ?",
-        ordinary_explanations=["une porte", "un héritage", "un trésor"], explanations_effortless=False,
         imagined_ending="il ouvre un coffre", guess_from_image_alone="un homme et une clé", humor=False,
         anachronistic_country=False,
     )  # fmt: skip
@@ -147,10 +152,10 @@ def test_material_keeps_confirmed_and_doubtful_claims_only() -> None:
     assert [m.claim for m in material_of(rep)] == ["a", "b"]
 
 
-def test_a_hook_longer_than_the_limit_is_refused_and_the_default_is_nine_words(settings: Settings) -> None:
-    assert settings.project.max_hook_words == 9
-    long = entry_of("Un homme porte une lourde clé de fer jusqu'à la mer froide", settings)
-    assert any("mots, maximum 9" in p for p in filter_problems(long, report(), settings, []))
+def test_a_hook_longer_than_the_limit_is_refused_and_the_default_is_twelve_words(settings: Settings) -> None:
+    assert settings.project.max_hook_words == 12
+    long = entry_of("Un homme porte une très lourde clé de fer jusqu'à la mer froide", settings)
+    assert any("mots, maximum 12" in p for p in filter_problems(long, report(), settings, []))
     short = entry_of("Il garde la clé.", settings)
     assert filter_problems(short, report(), settings, []) == []
 
@@ -159,6 +164,7 @@ def test_a_hook_longer_than_the_limit_is_refused_and_the_default_is_nine_words(s
     ("text", "reason"),
     [
         ("En 1896, il garde la clé.", "année"),
+        ("Il garde la clé depuis le 3 mai 1896.", "date complète"),
         ("Bonjour, il garde la clé.", "salutation"),
         ("Il garde la clé, ça va vous surprendre.", "annonce vide"),
         ("Vous n'allez pas croire cette clé.", "annonce vide"),
@@ -185,11 +191,19 @@ def test_a_doubtful_claim_needs_the_legend_in_the_sentence(settings: Settings) -
     assert filter_problems(legend, rep, settings, []) == []
 
 
-def test_a_hook_on_an_object_or_an_empty_decor_is_refused(settings: Settings) -> None:
+def test_an_object_or_a_decor_may_open_the_video_and_a_year_may_be_the_surprise(settings: Settings) -> None:
     for subject in ("object", "scenery"):
         still = entry_of("Il garde la clé.", settings)
-        still.staging = _staging(subject)
-        assert any("quelqu'un" in p for p in filter_problems(still, report(), settings, []))
+        still.staging = _staging(subject).model_copy(update={"object": "key"})
+        still.shot.characters = []
+        assert filter_problems(still, report(), settings, []) == []
+    year = entry_of("Il est mort en 1951, mais il garde la clé.", settings)
+    assert filter_problems(year, report(), settings, []) == []
+
+
+def test_the_punctuation_french_writes_apart_is_not_a_word(settings: Settings) -> None:
+    question = "Pourquoi un tribunal du Moyen Âge a-t-il condamné une truie à mort ?"
+    assert text_problems(question, settings) == []
 
 
 def test_two_almost_identical_sentences_keep_only_the_first(settings: Settings) -> None:
@@ -207,7 +221,11 @@ def test_the_viewer_refuses_each_listed_case() -> None:
     for field, value, text in (
         ("unidentified_people", 2, "plus d'une personne"),
         ("question", "  ", "aucune question"),
-        ("explanations_effortless", True, "trop vague"),
+        ("ordinary_event", True, "évènement banal"),
+        ("sounds_like_lesson", True, "sciences"),
+        ("misleading_word", True, "évoque autre chose"),
+        ("unclear_link", True, "sans rapport"),
+        ("unknown_reference", True, "suppose connu"),
         ("humor", True, "humour"),
         ("anachronistic_country", True, "pays"),
     ):
@@ -218,18 +236,21 @@ def test_the_viewer_refuses_each_listed_case() -> None:
 
 def test_the_author_refuses_each_listed_case() -> None:
     ok = AuthorCheck(
-        ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False, gives_result_and_means=False,
+        ending_matches_payoff=False, image_gives_payoff=False, shows_cause=False,
         false_alone=False, answered_in_story=True, answered_with_edits=False,
     )  # fmt: skip
     assert author_problems(ok) == []
     for field, text in (
-        ("ending_matches_payoff", "vraie chute"),
+        ("explanation_given", "comment"),
+        ("weaker_fact", "plus surprenant"),
+        ("side_subject", "secondaire"),
         ("image_gives_payoff", "image seule"),
         ("shows_cause", "cause"),
-        ("gives_result_and_means", "résultat et le moyen"),
         ("false_alone", "faux"),
     ):
         assert any(text in p for p in author_problems(ok.model_copy(update={field: True}))), field
+    # The outcome may be told: only the explanation closes the sentence (#442).
+    assert author_problems(ok.model_copy(update={"ending_matches_payoff": True})) == []
     nothing = ok.model_copy(update={"answered_in_story": False, "answered_with_edits": False})
     assert any("ne répond pas" in p for p in author_problems(nothing))
     assert author_problems(ok.model_copy(update={"answered_in_story": False, "answered_with_edits": True})) == []
@@ -339,24 +360,44 @@ def test_only_confirmed_claims_are_a_starting_point(settings: Settings) -> None:
         run_engine(settings, [cand("Il garde la clé.")], rep=report({"x": "false"}))
 
 
-def test_the_candidates_prompt_asks_for_the_families_questions_and_nine_words(settings: Settings) -> None:
-    _, fake = run_engine(settings, [cand("Il garde la clé.")])
+def test_the_candidates_prompt_carries_the_shared_rules_without_quota(settings: Settings) -> None:
+    result, fake = run_engine(settings, [cand("Il garde la clé.")])
     system = next(s for name, s, _ in fake.calls if name == "CandidateBatch")
-    assert "9 mots au plus" in system and "défie le bon sens" in system
-    assert "Au moins 2 candidates" in system and "Au moins 9 candidates sont des questions" in system
+    assert "12 mots au plus" in system and "l'explication, la ruse ou la cause, non" in system
+    assert "`strongest_fact`" in system and "au moins une question" in system
+    assert "Images fortes" in system and "{" not in system and ";;" not in system
+    assert "défie le bon sens" not in system and "familles" not in system
+    script_prompt = ScriptGenerator(settings, llm=fake)._load_system_prompt()  # type: ignore[arg-type]
+    rules = load_system_prompt("hook_rules.txt").strip()
+    assert rules in system and rules in script_prompt
+    assert "12 mots maximum" in script_prompt and "une question par défaut" not in script_prompt
+    assert (result.strongest_fact, result.broken_belief) == ("un roi renonce", "un roi garde son trône")
     user = next(u for name, _, u in fake.calls if name == "CandidateBatch")
     assert "[confirmed] Il garde la clé." in user and "Il a vingt ans." in user
 
 
-def test_finalists_have_different_families_when_possible_and_few_are_ranked() -> None:
-    def e(i: int, family: str) -> HookEntry:
+def test_the_finalists_are_the_three_best_without_twins_whatever_their_family_or_form() -> None:
+    def e(i: int, text: str) -> HookEntry:
         c = cand("Il garde la clé.")
-        return HookEntry(id=i, text=f"t{i}", family=family, form="statement", shot=c.shot, staging=c.staging)
+        return HookEntry(id=i, text=text, family="a", form="statement", shot=c.shot, staging=c.staging)
 
-    ordered = [e(1, "a"), e(2, "a"), e(3, "b"), e(4, "c")]
+    ordered = [e(1, "Un roi vend sa tour."), e(2, "Un roi vend sa tour !"), e(3, "Une vague de sirop."),
+               e(4, "Ce navire coule vite."), e(5, "Elle survit deux fois.")]  # fmt: skip
     assert [x.id for x in pick_finalists(ordered)] == [1, 3, 4]
-    assert [x.id for x in pick_finalists(ordered[:2])] == [1, 2]
     assert FINALISTS == 3 and MAX_RANKED >= FINALISTS and MAX_AUTHOR_CHECKS >= MAX_RANKED
+
+
+def test_an_older_hook_file_still_loads(tmp_path: Path, settings: Settings) -> None:
+    result, _ = run_engine(settings, [cand("Il garde la clé.")])
+    old = result.model_dump()
+    del old["strongest_fact"], old["broken_belief"]
+    viewer = next(x for x in old["entries"] if x["viewer"])
+    viewer["viewer"] |= {"ordinary_explanations": ["a"], "explanations_effortless": False}
+    for entry in old["entries"]:
+        if entry["author"]:
+            entry["author"] |= {"gives_result_and_means": False, "closes_link": False}
+    (tmp_path / rs.HOOK).write_text(json.dumps(old), encoding="utf-8")
+    assert HookResult.load(tmp_path) is not None
 
 
 # ------------------------------------------------------------------ files, costs, never touching the script
@@ -415,20 +456,39 @@ def test_every_call_is_recorded_at_the_hook_step_and_the_estimate_fits_the_budge
     assert 0 < estimate.usd_low <= estimate.usd_high <= 0.30, "the target is 0.30 $ per video at most"
 
 
+def _evaluation() -> Any:
+    spec = importlib.util.spec_from_file_location("eval_hooks", "scripts/eval_hooks.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_no_accepted_sentence_is_refused_by_a_free_filter(settings: Settings) -> None:
+    judged = _evaluation().JUDGED
+    assert len(judged) == 54
+    refused = [n for n, _, text, opinion in judged if opinion == "oui" and text_problems(text, settings)]
+    assert refused == [6], "two sentences, too long: the only exception"
+
+
 def test_the_judged_sentences_are_in_no_prompt() -> None:
     """The evaluation script is worthless if its sentences leak into a prompt."""
-    forbidden = [
+    forbidden = [text.rstrip(".?") for _, _, text, _ in _evaluation().JUDGED]
+    forbidden += [
         "Il ne croit pas qu'ils vont tirer", "Cette guerre a duré moins d'une heure", "Le matin, un sultan",
-        "Ils s'attachent des oreillers", "Tout le monde fuit. Lui fonce", "Son pilote veut faire demi-tour",
-        "Un bâton et une ombre", "sans quitter l'Égypte", "Une fois par an, l'ombre disparaît",
-        "foncé vers un volcan", "mesurer la terre entière", "plus courte qu'un épisode",
-        "D'où viennent les couleurs", "poussé Newton à percer",
+        "Ils s'attachent des oreillers", "foncé vers un volcan", "mesurer la terre entière",
     ]  # fmt: skip
     texts = [Path("src/video_pipeline/hook_engine.py").read_text(encoding="utf-8")]
     texts += [p.read_text(encoding="utf-8") for p in Path("prompts").glob("*.txt")]
     for text in texts:
         for sentence in forbidden:
             assert sentence not in text, sentence
+
+
+def test_every_story_of_the_evaluation_makes_a_readable_script() -> None:
+    evaluation = _evaluation()
+    for title, sentences in [*evaluation.STORIES.items(), *evaluation.NEW_STORIES.items()]:
+        evaluation.story_of(title, sentences)
 
 
 def test_the_script_model_still_loads_an_old_hook_longer_than_the_limit() -> None:

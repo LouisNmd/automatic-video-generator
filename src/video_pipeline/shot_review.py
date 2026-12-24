@@ -22,9 +22,9 @@ from .config import Settings
 from .image_texts import dropped, recipe_of
 from .llm import LLMClient
 from .motion_writer import write_json_atomic
+from .prompt_files import load_system_prompt
 from .rhythm import PEAK_BEATS
 from .scene2d_choices import load_choices
-from .script_generator import load_system_prompt
 from .script_models import Script, Shot, Staging, motion_problems, staging_problems
 from .staging import RECIPE_LABELS, candidates
 from .visuals import KeyframeGenerator, scene_image
