@@ -1,0 +1,10 @@
+Images fortes (pour `shot.frame`). Deux buts : l'image fait comprendre l'idée de la phrase, et il s'y passe quelque chose.
+;; [R26] [hypothèse] règles 2 à 5 : docs/attention-sources.md
+1. Test sans le son : quelqu'un qui voit l'image sans entendre la voix devine l'idée de la phrase. Demande-toi d'abord « qu'est-ce que cette phrase affirme ? », puis ce qui le montre.
+2. Un moyen visible, au choix : une action et son effet dans la même image, un contraste entre deux choses, une conséquence, une échelle, un obstacle. Des gens qui regardent, réfléchissent ou tiennent un objet ne suffisent pas, sauf si la phrase dit exactement cela.
+3. Une croyance ou une attente se montre par ce que les gens croient ou attendent : la démonstration qu'ils font, le geste qui le trace, l'écart entre l'attendu et l'obtenu.
+4. Le sommet du geste. L'image est fixe, le mouvement est donc dans la pose : corps penché, élancé ou en déséquilibre, bras tendus, vêtements et cheveux qui volent, objets qui tombent ou jaillissent. Décris l'instant PENDANT l'action, jamais avant ni après. N'écris ni flou de mouvement ni lignes de vitesse.
+5. Une situation mouvementée quand le récit la permet : lutte contre le vent, foule qui se presse, objet qui échappe, course, effort. Au moins la moitié des scènes à personnage montrent une action physique, dont l'accroche et le retournement. Un visage immobile en gros plan reste permis quand l'émotion est le sujet : c'est alors une émotion extrême, pas un air pensif.
+6. Une seule idée par image, lisible en 3 secondes, composée en hauteur.
+7. Rien d'inventé : on peut amplifier une pose, un cadrage, une réaction ; on n'ajoute ni évènement, ni accident, ni violence, ni objet que l'histoire exclut. Une croyance fausse n'est jamais montrée comme un fait établi : c'est la démonstration ou l'erreur qu'on montre. L'image ne révèle rien avant la voix. Une métaphore de la voix ne se dessine jamais au pied de la lettre.
+8. Aucun texte lisible, des cadrages variés, aucun détail décoratif.

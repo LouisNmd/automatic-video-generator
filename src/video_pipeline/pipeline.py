@@ -676,6 +676,25 @@ class Pipeline:
             events.step("thumbnail", "done", detail=target.name)
             return {"ok": True, "file": target.name}
 
+    def shot_review(self, run_dir: Path) -> dict[str, Any]:
+        """Read the images again (#434): writes ``shot_review.json``. Nothing is applied nor drawn."""
+        from .shot_review import ShotReviewer
+
+        run_dir = run_dir.resolve()
+        settings = rs.settings_of_run(run_dir, self.settings)
+        with events.listening(self.on_event), run_lock(run_dir, "shots"):
+            script = load_script(self._load_script(run_dir))
+            events.step("shots", "started")
+            try:
+                with costs.context(run_dir, "script"):
+                    result = ShotReviewer(settings).review(run_dir, script)
+            except Exception as e:
+                events.step("shots", "failed", error=str(e))
+                raise
+            weak = sum(not s.strong for s in result.scenes)
+            events.step("shots", "done", detail=f"{weak} image(s) à renforcer")
+            return {"weak": weak, **result.model_dump(mode="json")}
+
     def titles(self, run_dir: Path) -> dict[str, Any]:
         """Propose titles and thumbnail texts (#425): writes ``titles.json``, the script is never touched."""
         from .title_engine import TitleError, run_titles

@@ -63,7 +63,8 @@ class Shot(BaseModel):
 
     frame: str = Field(
         description=(
-            "En anglais : l'image de départ, comme une photo. Cadrage (extreme close-up, close-up, medium shot, "
+            "En anglais : l'image de départ, un instant saisi en pleine action. "
+            "Cadrage (extreme close-up, close-up, medium shot, "
             "wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action "
             "a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. "
             "Aucun texte lisible à l'image."
@@ -115,7 +116,8 @@ class Staging(BaseModel):
     action: Action = Field(
         description=(
             "Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas "
-            "d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence)."
+            "d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence). "
+            "L'image est fixe : la pose montre le sommet du geste."
         )
     )
     framing: Framing = Field(description="Taille à l'image : close_up (gros plan), medium (moyen), wide (large).")

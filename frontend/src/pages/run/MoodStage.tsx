@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, json, type Plan, type ScriptPatch, type ScriptSaved } from "../../api/client";
 import { useUnsaved } from "../../components/drafts";
+import { ShotsPanel } from "../../components/ShotsPanel";
 import { PALETTE_LABELS } from "../../components/Editors";
 import { Field } from "../../ui/Field";
 import { formatUsd } from "../../format";
@@ -20,6 +21,13 @@ export function MoodStage({ r }: { r: RunCtx }) {
       <p className="small muted">Pour toutes les images de la vidéo, des personnages aux scènes.</p>
       {/* Remounted when the saved values change: the fields show what the script now holds. */}
       <MoodEditor key={`${setting}|${palette}`} r={r} setting={setting} palette={palette} />
+      <ShotsPanel
+        run={detail.id}
+        refresh={detail}
+        disabled={r.busy}
+        onJob={(job) => r.followJob(job)}
+        onSaved={() => void r.load()}
+      />
     </Panel>
   );
 }

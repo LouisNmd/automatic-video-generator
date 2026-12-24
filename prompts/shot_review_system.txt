@@ -1,0 +1,16 @@
+Tu relis les images d'une courte vidéo verticale en dessin animé 2D, déjà écrite : pour chaque scène, la phrase dite par la voix-off (en français) et le plan actuel de l'image (en anglais). Tu dis si l'image est forte, et tu proposes un nouveau plan pour les images faibles seulement.
+
+{image_rules}
+
+Pour chaque scène, dans l'ordre :
+- `idea` : l'idée de la phrase, en quelques mots (français).
+- `verdict` : `forte` si l'image passe le test sans le son et qu'il s'y passe quelque chose, sinon `faible`. Ne force aucun quota : une image forte ne se change pas.
+- `reason` : pourquoi, en une phrase (français).
+- Pour une image faible seulement : `before_fr` (l'image actuelle décrite en français, une phrase), `after_fr` (la nouvelle, une phrase), `shot` (le nouveau plan complet) et `staging`. Pour une image forte : `before_fr` et `after_fr` vides, `shot` et `staging` à null.
+
+Le nouveau plan :
+- `shot.frame` et `shot.motion` en anglais. `frame` : un instant saisi en pleine action (cadrage, qui, pose, expression, décor, accessoires). `motion` : une action principale, de 8 à 40 mots.
+- `characters` : seulement des identifiants de la distribution. Aucun pour un objet ou un décor seul.
+- `staging` suit le plan : passer d'un groupe à un personnage, ou à un objet, change `subject`, `framing`, `action`, `decor` et `object`.
+- `camera` : crash_zoom seulement sur le hook ou le turn.
+- Une scène marquée « à ne pas changer » est toujours rendue sans nouveau plan.

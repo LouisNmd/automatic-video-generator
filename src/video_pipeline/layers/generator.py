@@ -240,7 +240,9 @@ class LayerGenerator:
     def _model_key(self) -> str:
         return f"{self.ai.model}|{self.settings.visuals.image_size}"
 
-    def _key(self, spec: LayerSpec, visuals_dir: Path, layers_dir: Path, index: LayersIndex) -> str | None:
+    def _key(
+        self, spec: LayerSpec, visuals_dir: Path, layers_dir: Path, index: LayersIndex, prompt: str | None = None
+    ) -> str | None:
         """The key of a drawing, or None when a reference does not exist yet."""
         shas: list[str] = []
         for character_id in spec.cast:
@@ -248,7 +250,7 @@ class LayerGenerator:
             if ref is None:
                 return None
             shas.append(sha256(ref))
-        return _key(self._model_key(), spec.prompt, *shas)
+        return _key(self._model_key(), spec.prompt if prompt is None else prompt, *shas)
 
     def _decide(
         self,
@@ -270,7 +272,10 @@ class LayerGenerator:
         if not path.exists() or entry is None:
             return "draw"
         key = self._key(spec, visuals_dir, layers_dir, index)
-        if key is None or entry.key != key:
+        if key is None or (
+            entry.key != key
+            and not (spec.former and entry.key == self._key(spec, visuals_dir, layers_dir, index, spec.former))
+        ):
             return "draw"
         return "keep"  # a drawing « to check » is kept like another (#275): the person decides
 

@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "AcceptRequest": {
+        "properties": {
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          }
+        },
+        "title": "AcceptRequest",
+        "type": "object"
+      },
       "AddVoice": {
         "properties": {
           "public_owner_id": {
@@ -6406,6 +6426,16 @@
               }
             ]
           },
+          "staging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Staging"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "anyOf": [
               {
@@ -7325,7 +7355,7 @@
             "type": "array"
           },
           "frame": {
-            "description": "En anglais : l'image de départ, comme une photo. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.",
+            "description": "En anglais : l'image de départ, un instant saisi en pleine action. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.",
             "title": "Frame",
             "type": "string"
           },
@@ -7348,6 +7378,74 @@
           "light"
         ],
         "title": "Shot",
+        "type": "object"
+      },
+      "ShotCard": {
+        "properties": {
+          "after_fr": {
+            "title": "After Fr",
+            "type": "string"
+          },
+          "before_fr": {
+            "title": "Before Fr",
+            "type": "string"
+          },
+          "idea": {
+            "title": "Idea",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "string"
+          },
+          "revertible": {
+            "title": "Revertible",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "strong": {
+            "title": "Strong",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text",
+          "idea",
+          "strong",
+          "reason",
+          "before_fr",
+          "after_fr",
+          "refused",
+          "status",
+          "ready",
+          "outdated",
+          "revertible"
+        ],
+        "title": "ShotCard",
         "type": "object"
       },
       "ShotPatch": {
@@ -7452,6 +7550,55 @@
           }
         },
         "title": "ShotView",
+        "type": "object"
+      },
+      "ShotsView": {
+        "properties": {
+          "excluded": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Excluded",
+            "type": "object"
+          },
+          "redraw_count": {
+            "default": 0,
+            "title": "Redraw Count",
+            "type": "integer"
+          },
+          "redraw_usd": {
+            "default": 0.0,
+            "title": "Redraw Usd",
+            "type": "number"
+          },
+          "scenes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShotCard"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "usd_high": {
+            "title": "Usd High",
+            "type": "number"
+          },
+          "usd_low": {
+            "title": "Usd Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "usd_low",
+          "usd_high"
+        ],
+        "title": "ShotsView",
         "type": "object"
       },
       "ShowCondition": {
@@ -7710,7 +7857,7 @@
         "description": "How a scene is told to the 2D engine: closed lists and short words, never a style or a recipe.\n\nThe recipe (« plan type ») is *deduced* from ``subject``, ``action`` and ``framing`` by ``staging.candidates``;\nit is never written in the script (a hand-made choice is a per-scene setting of the app).",
         "properties": {
           "action": {
-            "description": "Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence).",
+            "description": "Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence). L'image est fixe : la pose montre le sommet du geste.",
             "enum": [
               "moves",
               "arrives",
@@ -13671,6 +13818,241 @@
           }
         },
         "summary": "Save Scene Plan"
+      }
+    },
+    "/api/runs/{run}/shots": {
+      "get": {
+        "operationId": "get_shots_api_runs__run__shots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Shots"
+      }
+    },
+    "/api/runs/{run}/shots/accept": {
+      "post": {
+        "description": "Free. Nothing is drawn: the drawings of the changed scenes are then out of date.",
+        "operationId": "accept_api_runs__run__shots_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept"
+      }
+    },
+    "/api/runs/{run}/shots/review": {
+      "post": {
+        "operationId": "review_shots_api_runs__run__shots_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Shots"
+      }
+    },
+    "/api/runs/{run}/shots/{index}/keep": {
+      "post": {
+        "operationId": "keep_api_runs__run__shots__index__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep"
+      }
+    },
+    "/api/runs/{run}/shots/{index}/revert": {
+      "post": {
+        "description": "The plan of before the acceptance, scene by scene.",
+        "operationId": "revert_api_runs__run__shots__index__revert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revert"
       }
     },
     "/api/runs/{run}/stages/{stage}/run": {

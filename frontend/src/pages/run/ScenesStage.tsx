@@ -3,6 +3,8 @@ import { HistoryClear } from "../../components/HistoryClear";
 import { SceneBoard } from "../../components/SceneBoard";
 import type { RunCtx } from "./useRun";
 import { Button } from "../../ui/Button";
+import { Disclosure } from "../../ui/Disclosure";
+import { ShotsPanel } from "../../components/ShotsPanel";
 import { Panel } from "../../ui/Panel";
 
 /** « Scènes » (stages `keyframes` and `clips`): the scene board, or why it is not there yet. */
@@ -42,6 +44,15 @@ export function ScenesStage({ r }: { r: RunCtx }) {
             Personnages à valider : les scènes restent consultables. {goBefore}
           </p>
         ) : null}
+        <Disclosure title="Idées d'images">
+          <ShotsPanel
+            run={r.detail.id}
+            refresh={r.detail}
+            disabled={r.busy}
+            onJob={(job) => r.followJob(job)}
+            onSaved={() => void r.load()}
+          />
+        </Disclosure>
         <LayersReview
           run={r.detail.id}
           items={r.detail.layers_review ?? []}

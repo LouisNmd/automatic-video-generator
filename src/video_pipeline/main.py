@@ -226,6 +226,10 @@ def build_parser() -> argparse.ArgumentParser:
     tt.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     tt.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
 
+    sh = sub.add_parser("shots", help="Relire les images : idées plus fortes proposées, rien n'est appliqué (~0,10 $)")
+    sh.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    sh.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
+
     th = sub.add_parser("thumbnail", help="Faire la miniature (cover.png), gratuitement")
     th.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     th.add_argument("--scene", type=int, help="Scène à partir de 0 (défaut : un gros plan, sinon la première)")
@@ -315,6 +319,14 @@ def main(argv: list[str] | None = None) -> None:
             _print_hook(result)
         elif args.command == "thumbnail":
             print(f"Miniature écrite : {args.run_dir / result['file']}")
+        elif args.command == "shots" and not args.plan:
+            for scene in result["scenes"]:
+                if not scene["strong"]:
+                    after = (
+                        scene["after_fr"] if scene["shot"] else f"non proposée : {scene['refused'] or 'scène exclue'}"
+                    )
+                    print(f"- scène {scene['index'] + 1} ({scene['reason']}) : {after}")
+            print(f"{result['weak']} image(s) à renforcer. Rien n'est appliqué : acceptez dans l'application.")
         elif args.command == "titles" and not args.plan:
             for pair in result["finalists"]:
                 print(f"- {pair['title']}  |  miniature : {pair['thumbnail']}")
@@ -429,6 +441,13 @@ def run_command(
         if args.plan:
             return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
         return pipeline.titles(args.run_dir)
+    if args.command == "shots":
+        script = json.loads((args.run_dir / "script.json").read_text(encoding="utf-8"))
+        estimate = costs.estimate_shot_review(settings, len(script.get("scenes", [])))
+        logger.info(f"Images : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
+        if args.plan:
+            return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
+        return pipeline.shot_review(args.run_dir)
     if args.command == "regenerate":
         if args.step == "motion":
             if args.model:
