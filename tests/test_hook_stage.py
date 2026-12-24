@@ -288,7 +288,7 @@ def test_api_reads_the_finalists_chooses_and_asks_for_a_confirmation_to_recheck(
         plan.items.append(PlanItem(step="factcheck", label="Étape", count=1, usd_low=0.05, usd_high=0.05))
         return plan
 
-    monkeypatch.setattr("video_pipeline.app.hook_api.plan_stage", paid)
+    monkeypatch.setattr("video_pipeline.app.routes.hook.plan_stage", paid)
     again = http.post(f"/api/runs/{target.name}/hook/reverify", json={})
     assert again.status_code == 409 and again.json()["plan"]["items"], "paid: the plan, until confirmed"
     back = http.post(f"/api/runs/{target.name}/hook/revert")

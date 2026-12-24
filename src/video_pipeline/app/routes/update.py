@@ -6,8 +6,8 @@ from collections.abc import Callable
 
 from fastapi import FastAPI, HTTPException
 
-from . import updates
-from .self_update import Outcome, Progress, SelfUpdater, UpdateError
+from .. import updates
+from ..self_update import Outcome, Progress, SelfUpdater, UpdateError
 
 
 class UpdateView(updates.UpdateInfo):

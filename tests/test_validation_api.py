@@ -82,7 +82,7 @@ def _paid_plan(monkeypatch: pytest.MonkeyPatch) -> None:
         result.usd_low = result.usd_high = 0.05
         return result
 
-    monkeypatch.setattr("video_pipeline.app.server.plan_stage", plan)
+    monkeypatch.setattr("video_pipeline.app.routes.stages.plan_stage", plan)
 
 
 def test_a_paid_next_stage_asks_for_confirmation_and_validates_nothing(

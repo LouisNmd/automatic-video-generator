@@ -20,11 +20,11 @@ WATCHED = (
     "src/video_pipeline/app/self_update.py",
     "src/video_pipeline/app/swap.sh",
     "src/video_pipeline/app/updates.py",
-    "src/video_pipeline/app/update_api.py",
+    "src/video_pipeline/app/routes/update.py",
     "src/video_pipeline/app/launcher.py",
     "src/video_pipeline/app/store.py",
     "src/video_pipeline/main.py",
-    "src/video_pipeline/app/cli.py",
+    "src/video_pipeline/app/cli/*",
     "packaging/*",
     ".github/workflows/release.yml",
 )

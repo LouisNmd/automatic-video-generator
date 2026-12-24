@@ -9,16 +9,16 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ..core import run_files
-from ..core import run_state as rs
-from ..core.config import Settings
-from ..core.run_lock import RunLockedError, run_lock
-from ..core.script_models import Script
-from ..engines.titles.title_engine import AIMED_CHARS, Chosen, Pair, Refused, read_titles, text_hash
-from ..workflow import editing
-from ..workflow.estimates import estimate_titles
-from ..workflow.planning import Plan
-from .jobs import JobView
+from ...core import run_files
+from ...core import run_state as rs
+from ...core.config import Settings
+from ...core.script_models import Script
+from ...engines.titles.title_engine import AIMED_CHARS, Chosen, Pair, Refused, read_titles, text_hash
+from ...workflow import title_choice
+from ...workflow.estimates import estimate_titles
+from ...workflow.planning import Plan
+from ..context import answers
+from ..jobs import JobView
 
 
 class TitlesView(BaseModel):
@@ -54,7 +54,6 @@ def register(
     settings: Callable[[], Settings],
     start: Callable[..., JobView],
     needs_confirmation: Callable[[Plan], Any],
-    save_script: Callable[[Path, Settings, dict[str, Any], dict[str, Any]], Any],
 ) -> None:
     def view(run_dir: Path) -> TitlesView:
         cfg = rs.settings_of_run(run_dir, settings())
@@ -101,22 +100,6 @@ def register(
         title = None if body.title is None else body.title.strip()
         if title == "":
             raise HTTPException(422, "Le titre ne peut pas être vide.")
-        try:
-            with run_lock(run_dir, "titles"):
-                if title is not None:
-                    try:
-                        before = run_files.read_script(run_dir)
-                        raw = editing.apply_patch(before, editing.ScriptPatch(title=title))
-                    except ValueError as e:
-                        raise HTTPException(422, str(e)) from e
-                    if raw != before:
-                        save_script(run_dir, cfg, before, raw)
-                data = read_titles(run_dir)
-                if title is not None:
-                    data.chosen.title = title
-                if body.thumbnail is not None:
-                    data.chosen.thumbnail = " ".join(body.thumbnail.split()) or None
-                data.save(run_dir)
-        except RunLockedError as e:
-            raise HTTPException(409, str(e)) from e
+        with answers():
+            title_choice.choose(run_dir, cfg, title, body.thumbnail)
         return view(run_dir)

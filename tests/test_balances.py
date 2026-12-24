@@ -13,7 +13,8 @@ import requests
 from fastapi.testclient import TestClient
 from loguru import logger
 
-from video_pipeline.app import balances_api, keys
+from video_pipeline.app import keys
+from video_pipeline.app.balance_book import low_balance_warnings
 from video_pipeline.app.server import AppContext
 from video_pipeline.connectors import balances as bal
 from video_pipeline.core.config import Settings
@@ -166,23 +167,23 @@ def test_low_balance_warning_wording_and_unknown_balance() -> None:
     plan = Plan(action="animate")
     plan.add("clips", "Clips", _estimate(2.4))
     known = {"wavespeed": bal.Balance("wavespeed", "real", value=1.2)}
-    texts = balances_api.low_balance_warnings(plan, Settings(), known)
+    texts = low_balance_warnings(plan, Settings(), known)
     assert texts == [
         "Solde WaveSpeedAI : 1,20 $ ; ces clips coûtent environ 2,40 $. "
         "Rechargez avant de confirmer, sinon les clips échoueront."
     ]
-    assert balances_api.low_balance_warnings(plan, Settings(), {}) == []
+    assert low_balance_warnings(plan, Settings(), {}) == []
     enough = {"wavespeed": bal.Balance("wavespeed", "real", value=5.0)}
-    assert balances_api.low_balance_warnings(plan, Settings(), enough) == []
+    assert low_balance_warnings(plan, Settings(), enough) == []
 
 
 def test_elevenlabs_warning_compares_characters() -> None:
     plan = Plan(action="resume")
     plan.add("voice", "Voix", _estimate(0.8))  # 10 000 characters at 0.08 $/1000
     short = {"elevenlabs": bal.Balance("elevenlabs", "real", value=2000.0, unit="characters")}
-    assert "2000 caractères" in balances_api.low_balance_warnings(plan, Settings(), short)[0]
+    assert "2000 caractères" in low_balance_warnings(plan, Settings(), short)[0]
     long = {"elevenlabs": bal.Balance("elevenlabs", "real", value=20000.0, unit="characters")}
-    assert balances_api.low_balance_warnings(plan, Settings(), long) == []
+    assert low_balance_warnings(plan, Settings(), long) == []
 
 
 def _estimate(usd: float) -> Any:
@@ -200,7 +201,7 @@ def env(client: Env) -> Env:  # noqa: F811
 
 
 def _book(env: Env, monkeypatch: pytest.MonkeyPatch, session: Any) -> None:
-    monkeypatch.setattr("video_pipeline.app.balances_api.new_session", lambda: session)
+    monkeypatch.setattr("video_pipeline.app.balance_book.new_session", lambda: session)
 
 
 def _workdir(env: Env) -> Path:

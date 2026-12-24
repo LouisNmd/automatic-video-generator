@@ -33,20 +33,7 @@ PLACES: dict[str, str] = {
 UPWARD_TODAY: frozenset[str] = frozenset({})
 
 #: Files longer than MAX_FILE_LINES and functions longer than MAX_FUNCTION_LINES today.
-LONG_TODAY: frozenset[str] = frozenset(
-    {
-        "app/engine2d_api.py",
-        "app/engine2d_api.py::register",
-        "app/run_detail.py",
-        "app/run_detail.py::build_detail",
-        "app/server.py",
-        "app/server.py::create_app",
-        "app/shots_api.py::register",
-        "core/config.py",
-        "app/cli.py::build_parser",
-        "app/cli.py::run_command",
-    }
-)
+LONG_TODAY: frozenset[str] = frozenset({"core/config.py"})
 
 
 #: The libraries that reach a service, and who besides ``connectors`` may import them: the app's update of itself.

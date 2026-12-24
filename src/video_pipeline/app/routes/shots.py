@@ -9,19 +9,18 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ..core import run_files
-from ..core import run_state as rs
-from ..core.config import Settings
-from ..core.run_files import load_script
-from ..core.run_lock import RunLockedError, run_lock
-from ..core.script_models import Script
-from ..engines.images.image_texts import keep_french
-from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
-from ..engines.images.shot_review import SceneReview, ShotReview, exclusions, plan_fingerprint
-from ..workflow import editing
-from ..workflow.estimates import estimate_images, estimate_shot_review
-from ..workflow.planning import Plan, plan_redraw
-from .jobs import JobView
+from ...core import run_files
+from ...core import run_state as rs
+from ...core.config import Settings
+from ...core.run_files import load_script
+from ...core.script_models import Script
+from ...engines.images.layers.generator import LAYERS_DIR, LayerGenerator
+from ...engines.images.shot_review import ShotReview, exclusions, plan_fingerprint
+from ...workflow import shot_choices
+from ...workflow.estimates import estimate_images, estimate_shot_review
+from ...workflow.planning import Plan, plan_redraw
+from ..context import answers
+from ..jobs import JobView
 
 
 class ShotCard(BaseModel):
@@ -88,7 +87,6 @@ def register(
     settings: Callable[[], Settings],
     start: Callable[..., JobView],
     needs_confirmation: Callable[[Plan], Any],
-    save_script: Callable[..., Any],
 ) -> None:
     def read(run_dir: Path) -> tuple[dict[str, Any], Script]:
         try:
@@ -145,100 +143,25 @@ def register(
             return needs_confirmation(plan)
         return start(["shots", str(run_dir)], "Relire les images", run, run_dir)
 
-    def write(run_dir: Path, patches: list[editing.ScenePatch], before: dict[str, Any], clear: list[int]) -> None:
-        """One write, the same way as the editor. ``clear``: scenes that had no staging (going back)."""
-        cfg = rs.settings_of_run(run_dir, settings())
-        try:
-            raw = editing.apply_patch(before, editing.ScriptPatch(scenes=patches))
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from e
-        for index in clear:
-            raw["scenes"][index].pop("staging", None)
-        save_script(run_dir, cfg, before, raw, plans_only=True)
-
-    def patch_of(index: int, shot: dict[str, Any], staging: dict[str, Any] | None) -> editing.ScenePatch:
-        fields = {k: v for k, v in shot.items() if k in editing.ShotPatch.model_fields}
-        return editing.ScenePatch.model_validate({"index": index, "shot": fields, "staging": staging})
-
     @app.post("/api/runs/{run}/shots/accept", response_model=ShotsView)
     def accept(run: str, body: AcceptRequest) -> ShotsView:
         """Free. Nothing is drawn: the drawings of the changed scenes are then out of date."""
         run_dir = editable(run)
-        try:
-            with run_lock(run_dir, "shots"):
-                before, script = read(run_dir)
-                review = ShotReview.load(run_dir)
-                excluded = exclusions(run_dir, script)
-                chosen: list[SceneReview] = []
-                for record in review.scenes:
-                    if record.status != "pending" or record.shot is None or record.index >= len(script.scenes):
-                        continue
-                    if body.scenes is not None and record.index not in body.scenes:
-                        continue
-                    if record.index in excluded or record.fingerprint != plan_fingerprint(script, record.index):
-                        continue
-                    chosen.append(record)
-                if not chosen or (body.scenes is not None and len(chosen) < len(set(body.scenes))):
-                    raise HTTPException(
-                        409, "La scène a changé depuis cette proposition : relisez les images. Rien n'est enregistré."
-                    )
-                patches = [patch_of(r.index, r.shot or {}, r.staging) for r in chosen]
-                previous = {
-                    r.index: {
-                        "shot": script.scenes[r.index].shot.model_dump(mode="json", exclude_none=True),
-                        "staging": before["scenes"][r.index].get("staging"),
-                    }
-                    for r in chosen
-                }
-                write(run_dir, patches, before, [])
-                _, after = read(run_dir)
-                for record in chosen:
-                    record.status, record.previous = "accepted", previous[record.index]
-                    record.applied = plan_fingerprint(after, record.index)
-                    keep_french(run_dir, {after.scenes[record.index].shot.frame: record.after_fr})
-                review.save(run_dir)
-        except RunLockedError as e:
-            raise HTTPException(409, str(e)) from e
+        with answers():
+            shot_choices.accept(run_dir, rs.settings_of_run(run_dir, settings()), body.scenes)
         return view(run_dir)
-
-    def one(review: ShotReview, index: int) -> SceneReview:
-        record = review.of(index)
-        if record is None:
-            raise HTTPException(422, "Aucune proposition pour cette scène.")
-        return record
 
     @app.post("/api/runs/{run}/shots/{index}/keep", response_model=ShotsView)
     def keep(run: str, index: int) -> ShotsView:
         run_dir = editable(run)
-        review = ShotReview.load(run_dir)
-        record = one(review, index)
-        if record.status == "pending":
-            record.status = "kept"
-            review.save(run_dir)
+        with answers():
+            shot_choices.keep(run_dir, index)
         return view(run_dir)
 
     @app.post("/api/runs/{run}/shots/{index}/revert", response_model=ShotsView)
     def revert(run: str, index: int) -> ShotsView:
         """The plan of before the acceptance, scene by scene."""
         run_dir = editable(run)
-        try:
-            with run_lock(run_dir, "shots"):
-                before, script = read(run_dir)
-                review = ShotReview.load(run_dir)
-                record = one(review, index)
-                if (
-                    record.status != "accepted"
-                    or record.previous is None
-                    or index >= len(script.scenes)
-                    or record.applied != plan_fingerprint(script, index)
-                ):
-                    raise HTTPException(409, "La scène a changé depuis : l'ancien plan n'est plus remis.")
-                staging = record.previous.get("staging")
-                write(run_dir, [patch_of(index, record.previous["shot"], staging)], before, [] if staging else [index])
-                _, after = read(run_dir)
-                record.status, record.fingerprint = "pending", plan_fingerprint(after, index)
-                record.previous, record.applied = None, ""
-                review.save(run_dir)
-        except RunLockedError as e:
-            raise HTTPException(409, str(e)) from e
+        with answers():
+            shot_choices.revert(run_dir, rs.settings_of_run(run_dir, settings()), index)
         return view(run_dir)

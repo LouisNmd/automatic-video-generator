@@ -39,3 +39,8 @@ def test_without_a_tag_the_test_runs(monkeypatch: pytest.MonkeyPatch, capsys: py
     monkeypatch.setattr("sys.argv", ["needs_update_test.py"])
     module.main()
     assert capsys.readouterr().out.startswith("true\n")
+
+
+def test_every_watched_path_exists() -> None:
+    """A file moved without updating the list would silently stop testing the update."""
+    assert [pattern for pattern in module.WATCHED if not list(REPO.glob(pattern))] == []
