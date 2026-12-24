@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { RunDetail } from "../api/client";
 import { sceneNumber } from "../format";
 import { BEAT_LABELS, CAMERA_LABELS } from "../labels";
-import { spokenText, spokenWords } from "./Editors";
+import { hookWords, spokenText, spokenWords } from "./Editors";
 import { Button, LinkButton } from "../ui/Button";
 import { Disclosure } from "../ui/Disclosure";
 import { Badge } from "../ui/Badge";
@@ -60,7 +60,7 @@ export function ScriptReader({
   const boardless =
     !scenes.every((scene) => scene.states) || !(detail.stages ?? []).some((stage) => stage.stage === "cast");
   const names = new Map(cast.map((c) => [c.id, c.name || c.id]));
-  const counts = scenes.map((scene) => spokenWords(scene.text).length);
+  const counts = scenes.map((scene, i) => (i === 0 ? hookWords : spokenWords)(scene.text).length);
   const total = counts.reduce((sum, n) => sum + n, 0);
   const check = detail.script_check;
   const [low, high] = detail.target_duration ?? [];

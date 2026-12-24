@@ -6,11 +6,13 @@ import re
 from pathlib import Path
 
 from video_pipeline.config import Settings
-from video_pipeline.script_generator import ScriptGenerator, strip_prompt_comments
+from video_pipeline.prompt_files import strip_prompt_comments
+from video_pipeline.script_generator import ScriptGenerator
 
 REGISTRY = Path("docs/attention-sources.md").read_text(encoding="utf-8")
 PROMPT = Path("prompts/script_system.txt").read_text(encoding="utf-8")
 IMAGE_RULES = Path("prompts/image_rules.txt").read_text(encoding="utf-8")
+HOOK_RULES = Path("prompts/hook_rules.txt").read_text(encoding="utf-8")
 SETTINGS = Path("config/settings.yaml").read_text(encoding="utf-8")
 ROWS = set(re.findall(r"^\| (R\d+) \|", REGISTRY, flags=re.M))
 
@@ -19,8 +21,9 @@ def test_the_prompt_sent_to_claude_has_no_source_comment() -> None:
     settings = Settings()
     sent = ScriptGenerator(settings, llm=object())._load_system_prompt()  # type: ignore[arg-type]
     assert ";;" not in sent and "[R" not in sent
-    whole = PROMPT.replace("{image_rules}", IMAGE_RULES)
+    whole = PROMPT.replace("{image_rules}", IMAGE_RULES.rstrip("\n")).replace("{hook_rules}", HOOK_RULES.rstrip("\n"))
     kept = "\n".join(line for line in whole.split("\n") if not line.startswith(";;"))
+    kept = kept.replace("{max_hook_words}", str(settings.project.max_hook_words))
     assert sent == kept.replace("{max_key_words}", str(settings.project.max_key_words))
 
 

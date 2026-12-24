@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Sous-titres de la première scène** : la largeur des lettres Titan One est mesurée au lieu d'être surestimée, et une phrase de 12 mots tient en 3 lignes, le « ? » restant sur la ligne de son mot (#442).
+- **Accroche** : nouvelle consigne tirée de 115 jugements, commune à la recherche d'accroche et au script : le fait le plus fort, 12 mots au plus (un réglage resté à 9 passe à 12 une fois), l'issue permise mais pas l'explication, plus de quota de questions ni de familles ; un relecteur séparé (un appel de plus) écarte et réécrit les candidates avant les juges (#442).
 - **Fenêtres** : la barre d'action ne passe plus par-dessus les confirmations ; une nouvelle demande annule la précédente au lieu de l'écraser (#439).
 - **Rond d'attente** : un bouton qui appelle l'app montre qu'il attend (après 0,2 s), ignore le double clic et, pour une tâche longue reconnaissable, tourne jusqu'à la fin ; les « Chargement… » ont le même rond (#437).
 - **Thèmes mieux écrits** : ils sont écrits puis relus par Claude Sonnet (environ 0,05 à 0,15 $ pour 8, confirmé), avec un sujet complet, un angle et un contexte, sans reprendre une histoire déjà faite ; la dernière liste est gardée. « Nouvelle vidéo » a des champs séparés Sujet, Angle, Contexte et Émotion visée, et plus de champ de durée (celle des réglages) (#438).

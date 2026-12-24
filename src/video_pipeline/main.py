@@ -219,7 +219,7 @@ def build_parser() -> argparse.ArgumentParser:
     proof.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
     hk = sub.add_parser(
-        "hook", help="Chercher et classer des accroches (écrit hook.json, ne modifie pas le script ; ~0,30 $ au plus)"
+        "hook", help="Chercher et classer des accroches (écrit hook.json, ne modifie pas le script ; ~0,45 $ au plus)"
     )
     hk.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     hk.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from video_pipeline.config import Settings, resource_path
-from video_pipeline.script_generator import strip_prompt_comments
+from video_pipeline.prompt_files import strip_prompt_comments
 from video_pipeline.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
 
 _SENT = f"Un roi.\n{ANATOMY_RULE}\n{PORTRAIT_RULE}"

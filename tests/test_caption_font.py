@@ -74,3 +74,14 @@ def test_the_stored_reading_threshold_follows_once(tmp_path: Path, monkeypatch: 
     store.settings_path().write_text(stored, encoding="utf-8")
     store.migrate_settings()
     assert store.stored_settings_data()["captions"]["max_cps"] == 20  # chosen again: kept
+
+
+def test_the_stored_accroche_length_follows_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIDEO_GEN_APP_SUPPORT", str(tmp_path))
+    stored = json.dumps({"project": {"max_hook_words": 9}})
+    store.settings_path().write_text(stored, encoding="utf-8")
+    store.migrate_settings()
+    assert store.stored_settings_data()["project"]["max_hook_words"] == 12
+    store.settings_path().write_text(stored, encoding="utf-8")
+    store.migrate_settings()
+    assert store.stored_settings_data()["project"]["max_hook_words"] == 9  # chosen again: kept

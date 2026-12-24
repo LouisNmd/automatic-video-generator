@@ -11,30 +11,15 @@ from loguru import logger
 
 from . import events
 from . import run_state as rs
-from .config import Settings, resource_path, with_duration
+from .config import Settings, with_duration
 from .llm import LLMClient
+from .prompt_files import load_system_prompt
 from .rhythm import limit_key_words
 from .script_models import MAX_CAST, Emotion, Script, estimated_duration, first_sentence, validate_script
 from .script_review import Review, ScriptReviewer
 from .script_rewrite import RewriteAnswer, apply_rewrite, build_proposal
 from .script_style import guard_facts
 from .visuals import load_script
-
-PROMPT_COMMENT = ";;"
-
-
-def load_system_prompt(name: str) -> str:
-    """A prompt of ``prompts/`` as it is sent: without its comments, with the image rules it shares (#434)."""
-    text = resource_path(f"prompts/{name}").read_text(encoding="utf-8")
-    if "{image_rules}" in text:
-        text = text.replace("{image_rules}", resource_path("prompts/image_rules.txt").read_text(encoding="utf-8"))
-    return strip_prompt_comments(text)
-
-
-def strip_prompt_comments(text: str) -> str:
-    """Remove the lines that start with ``;;``: the sources of the rules (``docs/attention-sources.md``) are written
-    next to each rule in the prompt file, and never sent to the model."""
-    return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(PROMPT_COMMENT))
 
 
 @dataclass(frozen=True)
@@ -144,8 +129,8 @@ class ScriptGenerator:
             "information avant de t'en servir. AUCUN fait ajouté, retiré ou modifié : chiffres, dates, noms, causes "
             "et réserves (« selon la légende ») restent les mêmes, chaque information de `essentials` reste dite et "
             "chaque texte dit toujours ce que montre son plan. La scène d'index 0 peut changer, avec les règles de "
-            f"l'accroche ({settings.project.max_hook_words} mots maximum) : une question reste la même "
-            "question, avec le même élément cité. La limite de "
+            f"l'accroche ({settings.project.max_hook_words} mots maximum) : elle cite le même fait et reste une "
+            "question ou une affirmation. La limite de "
             f"{settings.project.max_scene_words} mots par scène et le total restent prioritaires. Indique dans "
             "`depends_on` les scènes qui ne vont pas l'une sans l'autre.\n\n"
             "Renvoie uniquement les scènes dont le texte change."
@@ -313,11 +298,14 @@ class ScriptGenerator:
             f"entre {round(low * rate)} et {round(high * rate)} mots au total "
             f"(voix-off de {low} à {high} secondes) ; "
             f"{settings.project.max_scene_words} mots maximum par scène ; "
-            f"le hook (première phrase) fait {settings.project.max_hook_words} mots maximum, sans date ; "
+            f"le hook (première phrase) fait {settings.project.max_hook_words} mots maximum, sans date complète ; "
             f"1 à {MAX_CAST} personnages dans cast ; les beats suivent l'ordre hook, context, stakes, turn, payoff."
             f"{chr(10) + pacing.rstrip() if pacing else ''}"
         )
 
     def _load_system_prompt(self) -> str:
         prompt = load_system_prompt("script_system.txt")
-        return prompt.replace("{max_key_words}", str(self.settings.project.max_key_words))
+        project = self.settings.project
+        return prompt.replace("{max_key_words}", str(project.max_key_words)).replace(
+            "{max_hook_words}", str(project.max_hook_words)
+        )

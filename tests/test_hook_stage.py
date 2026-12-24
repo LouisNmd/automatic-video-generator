@@ -208,10 +208,10 @@ def test_a_hand_edited_sentence_goes_through_the_free_filters_as_warnings(run: P
         Settings(),
         "edited",
         1,
-        text="En 1896, il garde cette clé de fer très lourde pour toujours.",
+        text="En 1896, il garde cette clé de fer très lourde pour toujours et à jamais.",
         accepted_edits=[0],
     )
-    assert any("année" in w for w in choice.warnings) and any("mots" in w for w in choice.warnings)
+    assert any("commence par une année" in w for w in choice.warnings) and any("mots" in w for w in choice.warnings)
 
 
 def test_an_invalid_script_after_the_choice_blocks_it(run: Path) -> None:
@@ -300,7 +300,7 @@ def test_api_reads_the_finalists_chooses_and_asks_for_a_confirmation_to_recheck(
 def test_preview_counts_words_and_checks_without_writing(run: Path) -> None:
     before = (run / rs.SCRIPT).read_bytes()
     found = hook_choice.preview(run, Settings(), "edited", 1, text="Il garde la clé de fer.", accepted_edits=[0])
-    assert found.words == 6 and found.max_words == 9 and found.check.valid and found.check.duration
+    assert found.words == 6 and found.max_words == 12 and found.check.valid and found.check.duration
     assert found.changed_scenes == [0, 2]
     assert (run / rs.SCRIPT).read_bytes() == before and not (run / hook_choice.HOOK_CHOICE).exists()
     with pytest.raises(ValueError, match="indispensable"):

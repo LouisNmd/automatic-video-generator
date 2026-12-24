@@ -59,7 +59,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "project.scene_count": ("Nombre de scènes (min, max)", ""),
     "project.words_per_second": ("Mots par seconde", "Sert à estimer la durée d'un script avant la voix."),
     "project.max_scene_words": ("Mots maximum par scène", ""),
-    "project.max_hook_words": ("Mots maximum de l'accroche", "L'accroche doit tenir en 3 secondes."),
+    "project.max_hook_words": ("Mots maximum de l'accroche", "12 mots font environ 4,5 secondes de voix."),
     "project.pacing": (
         "Rythme des scènes",
         "« regular » : scènes de longueur proche (défaut). « varied » (test) : scènes courtes dans la montée, une plus "
@@ -92,7 +92,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "review.model": ("Modèle de relecture", "Un modèle plus faible que celui du script rate les problèmes de clarté."),
     "titles.model": ("Modèle des titres", "Juger une tournure française demande plus que le petit modèle."),
     "titles.candidates": ("Paires écrites", "Titres et textes de miniature écrits par recherche, avant les juges."),
-    "hook.enabled": ("Chercher des accroches", "Une dizaine d'appels (~0,30 $ au plus par vidéo)."),
+    "hook.enabled": ("Chercher des accroches", "Une dizaine d'appels (~0,45 $ au plus par vidéo)."),
     "hook.model": ("Modèle de l'accroche", "Un juge plus faible laisse passer une accroche fade."),
     "hook.candidates": ("Accroches écrites", "12 par défaut, dont 4 au moins qui défient le bon sens."),
     "factcheck.enabled": ("Vérifier les faits", ""),

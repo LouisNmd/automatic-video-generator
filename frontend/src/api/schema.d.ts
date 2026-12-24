@@ -2606,12 +2606,6 @@ export interface components {
              */
             answered_with_edits: boolean;
             /**
-             * Closes Link
-             * @description true si la phrase dit COMMENT le moyen produit le résultat : il n'y a plus rien à découvrir.
-             * @default false
-             */
-            closes_link: boolean;
-            /**
              * Edits Add Fact
              * @description true si une retouche proposée ajoute un fait que le récit ne dit pas.
              * @default false
@@ -2623,20 +2617,27 @@ export interface components {
              */
             ending_matches_payoff: boolean;
             /**
+             * Explanation Given
+             * @description true si la phrase donne le COMMENT, le POURQUOI ou la ruse : il n'y a plus rien à découvrir. Dire l'issue, ou un acte et son but, ne suffit pas.
+             * @default false
+             */
+            explanation_given: boolean;
+            /**
              * False Alone
              * @description true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux.
              */
             false_alone: boolean;
             /**
-             * Gives Result And Means
-             * @description true si la phrase donne à la fois le résultat ET le moyen (« il mesure la Terre » laisse le comment ouvert ; y ajouter le moyen le referme).
-             */
-            gives_result_and_means: boolean;
-            /**
              * Image Gives Payoff
              * @description true si ce que l'image seule fait deviner est la vraie chute.
              */
             image_gives_payoff: boolean;
+            /**
+             * Misleading Time
+             * @description true si la phrase trompe sur la durée ou l'enchaînement des évènements.
+             * @default false
+             */
+            misleading_time: boolean;
             /**
              * Note
              * @description Une phrase qui explique le refus, s'il y en a un.
@@ -2648,6 +2649,30 @@ export interface components {
              * @description true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte.
              */
             shows_cause: boolean;
+            /**
+             * Side Subject
+             * @description true si la phrase porte sur un point secondaire de la vidéo.
+             * @default false
+             */
+            side_subject: boolean;
+            /**
+             * Unkept Promise
+             * @description true si une question en « comment » ou « pourquoi » annonce une explication absente du récit.
+             * @default false
+             */
+            unkept_promise: boolean;
+            /**
+             * Weaker Fact
+             * @description true si le récit contient un fait nettement plus surprenant que celui de la phrase.
+             * @default false
+             */
+            weaker_fact: boolean;
+            /**
+             * Weaker Fact Which
+             * @description Si weaker_fact : ce fait. Sinon vide.
+             * @default
+             */
+            weaker_fact_which: string;
         };
         /** BalanceInput */
         BalanceInput: {
@@ -3692,12 +3717,22 @@ export interface components {
              * @default
              */
             open_question: string;
+            /**
+             * Original
+             * @default
+             */
+            original: string;
             /** Points */
             points?: number | null;
             /** Rank */
             rank?: number | null;
             /** Reasons */
             reasons?: string[];
+            /**
+             * Rewrite
+             * @default
+             */
+            rewrite: string;
             script_evidence?: components["schemas"]["Evidence"] | null;
             shot: components["schemas"]["Shot"];
             /**
@@ -3721,7 +3756,7 @@ export interface components {
              * @default filters
              * @enum {string}
              */
-            stage: "filters" | "viewer" | "author" | "ranking";
+            stage: "filters" | "editor" | "viewer" | "author" | "ranking";
             staging: components["schemas"]["Staging"];
             /**
              * Status
@@ -6098,10 +6133,11 @@ export interface components {
              */
             clumsy_word: string;
             /**
-             * Explanations Effortless
-             * @description true si ces trois explications t'ont été trouvées sans effort : le mystère est trop vague.
+             * Flat
+             * @description true si la phrase explique tout sans rien faire ressentir.
+             * @default false
              */
-            explanations_effortless: boolean;
+            flat: boolean;
             /**
              * Guess From Image Alone
              * @description Ce que tu devines avec l'image SEULE, sans la phrase.
@@ -6109,7 +6145,7 @@ export interface components {
             guess_from_image_alone: string;
             /**
              * Humor
-             * @description true s'il y a de l'humour dans la phrase ou l'image.
+             * @description true seulement si la phrase fait une blague, un jeu de mots ou un trait d'esprit. Un fait cocasse ou absurde raconté sérieusement n'en est pas.
              */
             humor: boolean;
             /**
@@ -6118,10 +6154,41 @@ export interface components {
              */
             imagined_ending: string;
             /**
-             * Ordinary Explanations
-             * @description Trois explications ordinaires, même banales.
+             * Misleading Word
+             * @description true seulement si un mot fait comprendre une autre histoire que celle de la phrase. Un mot surprenant, fort ou imagé n'est pas trompeur.
+             * @default false
              */
-            ordinary_explanations: string[];
+            misleading_word: boolean;
+            /**
+             * Misleading Word Which
+             * @description Si misleading_word : ce mot. Sinon vide.
+             * @default
+             */
+            misleading_word_which: string;
+            /**
+             * Ordinary Answer
+             * @description true si c'est une question à laquelle une réponse banale vient aussitôt.
+             * @default false
+             */
+            ordinary_answer: boolean;
+            /**
+             * Ordinary Answer Which
+             * @description Si ordinary_answer : cette réponse. Sinon vide.
+             * @default
+             */
+            ordinary_answer_which: string;
+            /**
+             * Ordinary Event
+             * @description true si un évènement banal peut donner exactement cette phrase : rien d'extraordinaire n'y est nommé.
+             * @default false
+             */
+            ordinary_event: boolean;
+            /**
+             * Ordinary Event Which
+             * @description Si ordinary_event : lequel. Sinon vide.
+             * @default
+             */
+            ordinary_event_which: string;
             /**
              * Question
              * @description La question que tu te poses. Vide si aucune.
@@ -6134,10 +6201,34 @@ export interface components {
              */
             school_question: boolean;
             /**
+             * Sounds Like Lesson
+             * @description true si on croit à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie.
+             * @default false
+             */
+            sounds_like_lesson: boolean;
+            /**
+             * Unclear Link
+             * @description true si les deux parties de la phrase semblent sans rapport.
+             * @default false
+             */
+            unclear_link: boolean;
+            /**
              * Unidentified People
              * @description Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).
              */
             unidentified_people: number;
+            /**
+             * Unknown Reference
+             * @description true seulement si la phrase est incompréhensible sans connaître déjà quelqu'un ou quelque chose (« le roi » sans dire lequel ni rien montrer). « Ce médecin » ou « cette femme », montrés par l'image, ne comptent pas.
+             * @default false
+             */
+            unknown_reference: boolean;
+            /**
+             * Unknown Reference Which
+             * @description Si unknown_reference : laquelle. Sinon vide.
+             * @default
+             */
+            unknown_reference_which: string;
             /**
              * Who
              * @description Qui est dans la phrase ? Une courte description.

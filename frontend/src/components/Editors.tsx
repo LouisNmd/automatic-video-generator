@@ -85,6 +85,11 @@ export function spokenWords(text: string): string[] {
   return spokenText(text).split(/\s+/).filter(Boolean);
 }
 
+/** The words of an accroche, as the engine counts them: a « ? » written apart is not one. */
+export function hookWords(text: string): string[] {
+  return spokenWords(text).filter((word) => /[\p{L}\p{N}]/u.test(word));
+}
+
 /** The fields of one scene the editor changes. */
 interface SceneDraft {
   text: string;

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from .config import Settings
 from .llm import LLMClient
-from .script_generator import load_system_prompt
+from .prompt_files import load_system_prompt
 from .script_models import Script, Shot, Staging, motion_problems
 
 

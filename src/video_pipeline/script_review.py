@@ -41,7 +41,7 @@ KIND_LABELS: dict[str, str] = {
     "missing_link": "lien manquant",
     "unknown_word": "mot inconnu",
     "hook_payoff": "chute ou accroche",
-    "hook_question": "accroche : pas une seule question",
+    "hook_question": "accroche : explique déjà tout",
     "hook_silent": "accroche incompréhensible sans le son",
     "hook_school": "l'accroche est une question de cours",
     "hook_untrue": "accroche inexacte",
@@ -57,7 +57,7 @@ class ReviewIssue(BaseModel):
             "who : on ne sait pas de qui on parle ; missing_link : un lien de cause ou de suite manque ; "
             "unknown_word : un mot que le grand public ne connaît pas n'est pas expliqué ; "
             "hook_payoff : l'accroche ou la chute ne se rattache pas au récit ; "
-            "hook_question : l'accroche n'ouvre pas UNE seule question (aucune, plusieurs, ou elle y répond déjà) ; "
+            "hook_question : l'accroche donne déjà le comment ou le pourquoi, ou n'ouvre aucune question ; "
             "hook_silent : l'accroche ne se comprend pas lue seule, sans le son ; "
             "hook_untrue : l'accroche dit autre chose que ce que le récit raconte ; "
             "misleading : le titre affirme ce que la voix ne dit pas, ou l'accroche promet ou exagère ce que la suite "
@@ -80,19 +80,22 @@ class HookReading(BaseModel):
     """The scroll test of the hook (the first sentence of scene 0), answered in the same reading (ticket #109)."""
 
     single_question: HookCheck = Field(
-        description="L'accroche ouvre-t-elle UNE seule question à laquelle elle ne répond pas elle-même ?"
+        description=(
+            "L'accroche, affirmation ou question, laisse-t-elle ouvert le comment ou le pourquoi ? (dire l'issue est "
+            "permis, donner l'explication ou la ruse ne l'est pas)"
+        )
     )
     without_sound: HookCheck = Field(
         description=(
-            "Lue seule, comme un sous-titre sans le son, l'accroche se comprend-elle (sans s'appuyer sur le ton "
-            "de la voix ni sur une image) ?"
+            "Lue seule, comme un sous-titre sans le son, l'accroche se comprend-elle : ce qu'elle a d'extraordinaire "
+            "est nommé, rien n'est supposé connu, chaque mot n'a qu'un sens ?"
         )
     )
     not_school_question: HookCheck | None = Field(
         default=None,
         description=(
-            "L'accroche évite-t-elle la question de cours (définition, origine, culture générale : « qu'est-ce "
-            "que… ? », « d'où vient… ? ») ?"
+            "Sent-on une histoire vraie, et non un cours, une vidéo de sciences ou une question de cours (définition, "
+            "origine, culture générale) ?"
         ),
     )
     true_as_said: HookCheck = Field(
@@ -182,10 +185,11 @@ SYSTEM = (
     "et ce qu'il faudrait dire.\n\n"
     "Test de l'accroche (première phrase de la scène 0), à remplir dans `hook` : sur un fil défilant, le "
     "spectateur décide en quelques secondes, souvent sans le son. Réponds oui ou non, honnêtement : "
-    "1) l'accroche ouvre-t-elle UNE seule question, sans y répondre ? (aucune question, deux questions, ou une "
-    "réponse donnée tout de suite : non) ; 2) lue seule, comme un sous-titre, se comprend-elle sans le ton de la "
-    "voix ni image ? ; 3) le récit qui suit la confirme-t-il telle qu'elle est dite, sans exagération ni "
-    "contradiction ? Tu ne vérifies pas les faits eux-mêmes : seulement l'accord entre l'accroche et le récit.\n\n"
+    "1) affirmation ou question, l'accroche laisse-t-elle ouvert le comment ou le pourquoi ? (dire l'issue est "
+    "permis ; donner l'explication ou la ruse : non) ; 2) lue seule, comme un sous-titre, se comprend-elle : ce "
+    "qu'elle a d'extraordinaire est nommé, rien n'est supposé connu ? ; 3) le récit qui suit la confirme-t-il "
+    "telle qu'elle est dite, sans exagération, durée trompeuse, « comment » laissé sans explication ni contradiction ? "
+    "Tu ne vérifies pas les faits eux-mêmes : seulement l'accord entre l'accroche et le récit.\n\n"
     "Honnêteté : si le titre de la vidéo t'est donné après les scènes, il affirme peut-être plus que ce que la voix "
     "dit. Signale en « misleading » (scène 0) un titre qui affirme un fait que la voix ne dit pas ou dit autrement, "
     "ou qui promet plus que la vidéo ne tient. Signale aussi en « misleading » (scène de l'accroche) une accroche "
