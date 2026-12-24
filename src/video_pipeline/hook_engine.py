@@ -914,8 +914,8 @@ def author_problems(check: AuthorCheck, question: bool = True) -> list[str]:
     """What the code decides from the author's answers (the story is the reference).
 
     Two rules were replayed on real answers to Louis's sentences (#442). ``image_gives_payoff`` no longer refuses: the
-    outcome may be told or seen, only the explanation may not. A missing answer only refuses a ``question``: a
-    statement promises none.
+    outcome may be told or seen, only the explanation may not. A missing answer or an unkept promise only
+    refuses a ``question``: a statement promises none.
     """
     problems: list[str] = []
     if check.explanation_given:
@@ -927,7 +927,7 @@ def author_problems(check: AuthorCheck, question: bool = True) -> list[str]:
         problems.append("un fait bien plus surprenant existe" + (f" : {which}" if which else ""))
     if check.side_subject:
         problems.append("porte sur un point secondaire de la vidéo")
-    if check.unkept_promise:
+    if question and check.unkept_promise:
         problems.append("annonce une explication que le récit ne donne pas")
     if check.misleading_time:
         problems.append("trompe sur la durée ou l'enchaînement des évènements")

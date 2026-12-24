@@ -271,6 +271,7 @@ def test_the_author_refuses_each_listed_case() -> None:
     nothing = ok.model_copy(update={"answered_in_story": False, "answered_with_edits": False})
     assert any("ne répond pas" in p for p in author_problems(nothing))
     assert author_problems(nothing, question=False) == [], "a statement promises no answer"
+    assert author_problems(ok.model_copy(update={"unkept_promise": True}), question=False) == []
     assert author_problems(ok.model_copy(update={"image_gives_payoff": True})) == []
     assert author_problems(ok.model_copy(update={"answered_in_story": False, "answered_with_edits": True})) == []
 
