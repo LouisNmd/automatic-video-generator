@@ -17,7 +17,6 @@ from .clip_models import ClipModel, get_model
 from .config import Settings
 from .effects import key_words
 from .timeline import Timeline
-from .visuals import CONTACT_SHEET
 
 
 class ClipsEstimate(BaseModel):
@@ -98,8 +97,8 @@ def validation_checklist(run_dir: Path, settings: Settings) -> list[ChecklistIte
         ChecklistItem(id="voice", label="voice.mp3 → naturel et prononciation", file=rs.VOICE),
         ChecklistItem(
             id="visuals",
-            label=f"{rs.VISUALS_DIR}/{CONTACT_SHEET} → chaque image montre-t-elle ce que dit la voix ?",
-            file=f"{rs.VISUALS_DIR}/{CONTACT_SHEET}",
+            label=f"{rs.VISUALS_DIR}/ → chaque image montre-t-elle ce que dit la voix ?",
+            file=rs.VISUALS_DIR,
             detail="Les personnages restent-ils les mêmes d'un plan à l'autre ?",
         ),
         ChecklistItem(id="captions", label="captions.ass → lisibilité et synchronisation", file=rs.CAPTIONS),

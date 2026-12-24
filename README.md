@@ -201,12 +201,11 @@ Le script contient, en plus de la voix-off :
 Le pipeline :
 
 1. dessine chaque personnage une fois, en pied sur fond clair (`visuals/cast/<id>.png`) ;
-2. génère l'image clé de chaque scène (`visuals/scene_03.png`) à partir du plan, en envoyant à Gemini les images des personnages présents : ils gardent le même visage et les mêmes vêtements d'un plan à l'autre (jusqu'à 4 personnages) ;
-3. écrit `visuals/contact_sheet.html` : les personnages, chaque image clé avec son texte, son plan et le prompt envoyé.
+2. génère l'image clé de chaque scène (`visuals/scene_03.png`) à partir du plan, en envoyant à Gemini les images des personnages présents : ils gardent le même visage et les mêmes vêtements d'un plan à l'autre (jusqu'à 4 personnages).
 
 Le style de dessin (`visuals.style`) et le reste du prompt (palette, époque, « pas de texte à l'image ») sont ajoutés par le code : Claude n'écrit que ce qui change d'un plan à l'autre, et toutes les vidéos d'une page gardent le même style. Un prompt écrit à la main pour une scène ne remplace que ce qui est propre à cette image : le style commun, la palette, l'époque et le lieu sont toujours envoyés (#293). La fiche de scène montre le style commun, la description de l'image et le prompt complet envoyé à Gemini, avec « Copier ».
 
-Ouvrez la planche contact (`open output/…/visuals/contact_sheet.html` sur Mac). Pour changer une image :
+Les images se vérifient dans l'application (étape Images clés) ou dans le dossier `visuals/`. Pour changer une image :
 
 ```bash
 video-gen regenerate output/2026-... visuals --scene 3   # redessiner la scène 3
@@ -291,7 +290,7 @@ Le pipeline crée un dossier `output/{date}_{heure}_{sujet}/` contenant :
 - `factcheck.md` / `factcheck.json` (verdict et sources pour chaque affirmation)
 - `voice.mp3` (et `voice/scene_XX.mp3`, une piste par scène)
 - `timeline.json` (début, durée et mots minutés de chaque scène)
-- `visuals/` (`cast/` : un dessin par personnage ; une image clé par scène ; `contact_sheet.html` pour les valider ; `index.json` : ce qui a servi à générer chaque image)
+- `visuals/` (`cast/` : un dessin par personnage ; une image clé par scène  ; `index.json` : ce qui a servi à générer chaque image)
 - `credits.txt` (mention des images générées, reprise dans la légende publiée)
 - `captions.ass`
 
@@ -372,7 +371,7 @@ Avant de lancer l’assemblage, vérifiez :
    - Rythme et pauses naturelles
    - Pas de coupures bizarres
 
-3. **Visuels** (`visuals/contact_sheet.html`)
+3. **Visuels** (étape Images clés, ou dossier `visuals/`)
    - Chaque image clé montre ce que dit la voix
    - Les personnages gardent le même visage et les mêmes vêtements d'un plan à l'autre
    - Pas de texte ni de logo dans les images

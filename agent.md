@@ -23,7 +23,7 @@ Sujet → ScriptGenerator → Script JSON (personnages, scènes avec beat et pla
          KeyframeGenerator → Gemini : un dessin par personnage (référence),
 - Consigne portrait (#274) : ajoutée à l'envoi à Gemini (`ai_image.PORTRAIT_RULE`), absente des prompts enregistrés et des clés de cache ; pas sur les calques.
                              puis une image clé par scène avec les références
-                             + contact_sheet.html + credits.txt
+                             + credits.txt
                 ↓
          CaptionsGenerator → Fichier ASS kinetic (depuis la timeline)
                 ↓
@@ -61,7 +61,7 @@ Modules principaux :
 - `voice_generator` : ElevenLabs (Eleven v4, script lu en une seule prise puis découpé par scène grâce au minutage des caractères) + fallback edge-tts (une piste par scène)
 - `voices` : recherche, ajout et test de voix dans la bibliothèque ElevenLabs
 - `timeline` : minutage réel des scènes et des mots
-- `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `contact_sheet` (planche HTML), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles ; une scène dont `scene2d_choices.resolved_mode` vaut « 2d » n'a pas d'image clé, sauf `force`, et `generate` rend `None` à sa place, #271)
+- `visuals/` : `prompts` (prompts d'image construits depuis le script : style, palette, époque, références), `ai_image` (Gemini avec images de référence), `models` (`index.json`), `__init__` (`KeyframeGenerator` : personnages puis images clés, cache, images manuelles ; une scène dont `scene2d_choices.resolved_mode` vaut « 2d » n'a pas d'image clé, sauf `force`, et `generate` rend `None` à sa place, #271)
 - `clip_models` : catalogue des modèles d'animation (MAGI-2 depuis `settings.clips`, plus les modèles WaveSpeedAI de `EXTRA_MODELS`, chacun avec son chemin, ses durées, ses options fixes et son prix relevé à une date). `get_model()` refuse un identifiant inconnu.
 - `clips` : client WaveSpeedAI (`WaveSpeedClient` : image clé envoyée sur `media/uploads` puis URL en `image`), création jamais renvoyée automatiquement, tâches reprises depuis `clips/index.json` chez le fournisseur qui les a lancées (une tâche laissée chez Sand AI, retiré par #452, reste bloquée), et `ClipGenerator`
 - `clip_motion` (#110) : mouvement du clip du hook dans sa première seconde (ffmpeg, gratuit), avertissement `clips.hook_min_motion` ; pas de flash ni de fondu en scène 0.
