@@ -227,18 +227,7 @@ def plan_run(
     raw = read_json(run_dir / rs.SCRIPT)
     rewrite = "script" in force or not isinstance(raw, dict)
     if rewrite:
-        plan.add("script", "Nouveau script complet (Claude)", estimate_claude(settings, "script"))
-        _add_style(plan, settings)
-        rest = _plan_whole_run(settings)
-        for item in rest.items[1:]:
-            plan.items.append(item)
-            plan.usd_low += item.usd_low
-            plan.usd_high += item.usd_high
-        plan.notes.append("Nouveau script : tout ce qui suit sera refait (montant maximal estimé).")
-        if duration is not None:
-            _add_duration_impact(plan, settings)
-        if action in ("animate", "assemble"):
-            plan.notes.append("Les clips seront aussi refaits, après les images.")
+        _add_new_script(plan, settings, action, duration)
         return plan
     assert isinstance(raw, dict)
     texts = [str(scene.get("text", "")) for scene in raw.get("scenes", []) if isinstance(scene, dict)]
@@ -250,8 +239,41 @@ def plan_run(
         if "factcheck" in force or stale:
             _add_factcheck(plan, settings, raw, report, full="factcheck" in force)
 
+    voice_changes = _add_voice(plan, settings, run_dir, raw, texts, "voice" in force)
+    redrawn = _add_keyframes(plan, settings, run_dir, raw, len(texts), force)
+
+    # Clips (paid): only when the action makes them.
+    if (action in ("animate", "assemble") or "clips" in force) and settings.clips.enabled:
+        _add_clips(plan, settings, run_dir, raw, len(texts), force, voice_changes, redrawn, clip_model)
+    if not plan.items:
+        plan.notes.append("Rien de payant à refaire.")
+    return plan
+
+
+def _add_new_script(
+    plan: Plan, settings: Settings, action: Action, duration: tuple[int, int] | list[int] | None
+) -> None:
+    """A script written again: everything after it is redone, at most at this price."""
+    plan.add("script", "Nouveau script complet (Claude)", estimate_claude(settings, "script"))
+    _add_style(plan, settings)
+    rest = _plan_whole_run(settings)
+    for item in rest.items[1:]:
+        plan.items.append(item)
+        plan.usd_low += item.usd_low
+        plan.usd_high += item.usd_high
+    plan.notes.append("Nouveau script : tout ce qui suit sera refait (montant maximal estimé).")
+    if duration is not None:
+        _add_duration_impact(plan, settings)
+    if action in ("animate", "assemble"):
+        plan.notes.append("Les clips seront aussi refaits, après les images.")
+
+
+def _add_voice(
+    plan: Plan, settings: Settings, run_dir: Path, raw: dict[str, Any], texts: list[str], forced: bool
+) -> bool:
+    """The voice take, when it has to be read again; returns whether the voice changes."""
     # Voice: one take, redone entirely when anything changed.
-    voice_changes = "voice" in force
+    voice_changes = forced
     if settings.use_elevenlabs and settings.elevenlabs_api_key:
         generator = VoiceGenerator(settings)
         cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
@@ -271,19 +293,30 @@ def plan_run(
             voice_changes = True
     elif voice_changes or not (run_dir / rs.VOICE).exists():
         plan.add("voice", "Voix de secours edge-tts (gratuite)")
+    return voice_changes
 
+
+def _add_keyframes(
+    plan: Plan,
+    settings: Settings,
+    run_dir: Path,
+    raw: dict[str, Any],
+    count: int,
+    force: dict[str, set[int] | None],
+) -> set[int]:
+    """The characters and key frames to draw; returns the scenes drawn again."""
     # Key frames
     redrawn: set[int] = set()
     try:
         load_script(raw)
         cast, drawn = KeyframeGenerator(settings).plan(
-            raw, run_dir / rs.VISUALS_DIR, set(force["visuals"] or range(len(texts))) if "visuals" in force else None
+            raw, run_dir / rs.VISUALS_DIR, set(force["visuals"] or range(count)) if "visuals" in force else None
         )
     except ValueError as e:
         plan.notes.append(str(e))
         cast, drawn = [], []
     else:
-        forced = set(force["visuals"] or range(len(texts))) if "visuals" in force else None
+        forced = set(force["visuals"] or range(count)) if "visuals" in force else None
         note = _no_keyframe_note(raw, run_dir / rs.VISUALS_DIR, forced)
         if note:
             plan.notes.append(note)
@@ -300,68 +333,76 @@ def plan_run(
             len(drawn),
         )
         redrawn = set(drawn)
+    return redrawn
 
-    # Clips (paid): only when the action makes them.
-    wants_clips = action in ("animate", "assemble") or "clips" in force
-    if wants_clips and settings.clips.enabled:
-        timeline = load_timeline(run_dir)
-        durations = [scene.duration for scene in timeline.scenes] if timeline else []
-        if voice_changes or len(durations) != len(texts):
-            plan.notes.append("Les durées des clips seront recalculées après la nouvelle voix (estimation).")
-        frames = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(len(texts))]
-        chosen = force.get("clips")
-        only = set(chosen) if chosen else None
-        selected = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
-        if selected is not None and "clips" not in force:
-            if selected:
-                plan.notes.append(
-                    f"Seules les scènes {_scenes_text(sorted(selected))} sont animées (sélection du run) ; "
-                    "les autres restent des images fixes."
-                )
-            else:
-                plan.notes.append("Aucune scène n'est choisie pour l'animation : toutes restent des images fixes.")
-        clip_force = (set(chosen) if chosen else set(range(len(texts)))) if "clips" in force else set()
-        try:
-            clip_model_obj = get_model(settings, clip_model)
-            todo = ClipGenerator(settings).plan(
-                raw, frames, durations, run_dir / rs.CLIPS_DIR, clip_force, only, redrawn, model=clip_model_obj
-            )
-        except ValueError as e:
-            plan.notes.append(str(e))
-            todo = {}
-        if todo:
-            clip_gen = ClipGenerator(settings)
-            index = clip_gen.load_index(run_dir / rs.CLIPS_DIR)
-            by_model: dict[str, list[int]] = {}
-            models = {}
-            for i in sorted(todo):
-                model_i = clip_gen.model_for(index, i, clip_model_obj)
-                models[model_i.id] = model_i
-                by_model.setdefault(model_i.id, []).append(i)
-                plan.scenes.append(
-                    PlanScene(
-                        scene=i,
-                        model=model_i.id,
-                        label=model_i.label,
-                        seconds=todo[i],
-                        usd=round(todo[i] * model_i.price_per_second, 4),
-                    )
-                )
-            for model_id, scenes in by_model.items():
-                seconds = sum(todo[i] for i in scenes)
-                plan.add(
-                    "clips",
-                    f"Clips {models[model_id].label} : scènes {_scenes_text(scenes)} ({seconds} s)",
-                    estimate_clips(settings, seconds, models[model_id].price_per_second),
-                    len(scenes),
-                )
+
+def _add_clips(
+    plan: Plan,
+    settings: Settings,
+    run_dir: Path,
+    raw: dict[str, Any],
+    count: int,
+    force: dict[str, set[int] | None],
+    voice_changes: bool,
+    redrawn: set[int],
+    clip_model: str | None,
+) -> None:
+    """The clips the action would make, by model."""
+    timeline = load_timeline(run_dir)
+    durations = [scene.duration for scene in timeline.scenes] if timeline else []
+    if voice_changes or len(durations) != count:
+        plan.notes.append("Les durées des clips seront recalculées après la nouvelle voix (estimation).")
+    frames = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(count)]
+    chosen = force.get("clips")
+    only = set(chosen) if chosen else None
+    selected = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
+    if selected is not None and "clips" not in force:
+        if selected:
             plan.notes.append(
-                "Une tâche de clip est facturée dès sa création ; si vous arrêtez le suivi, elle continue chez le "
-                "fournisseur et sera reprise sans être payée deux fois."
+                f"Seules les scènes {_scenes_text(sorted(selected))} sont animées (sélection du run) ; "
+                "les autres restent des images fixes."
             )
-    if not plan.items:
-        plan.notes.append("Rien de payant à refaire.")
-    return plan
+        else:
+            plan.notes.append("Aucune scène n'est choisie pour l'animation : toutes restent des images fixes.")
+    clip_force = (set(chosen) if chosen else set(range(count))) if "clips" in force else set()
+    try:
+        clip_model_obj = get_model(settings, clip_model)
+        todo = ClipGenerator(settings).plan(
+            raw, frames, durations, run_dir / rs.CLIPS_DIR, clip_force, only, redrawn, model=clip_model_obj
+        )
+    except ValueError as e:
+        plan.notes.append(str(e))
+        todo = {}
+    if todo:
+        clip_gen = ClipGenerator(settings)
+        index = clip_gen.load_index(run_dir / rs.CLIPS_DIR)
+        by_model: dict[str, list[int]] = {}
+        models = {}
+        for i in sorted(todo):
+            model_i = clip_gen.model_for(index, i, clip_model_obj)
+            models[model_i.id] = model_i
+            by_model.setdefault(model_i.id, []).append(i)
+            plan.scenes.append(
+                PlanScene(
+                    scene=i,
+                    model=model_i.id,
+                    label=model_i.label,
+                    seconds=todo[i],
+                    usd=round(todo[i] * model_i.price_per_second, 4),
+                )
+            )
+        for model_id, scenes in by_model.items():
+            seconds = sum(todo[i] for i in scenes)
+            plan.add(
+                "clips",
+                f"Clips {models[model_id].label} : scènes {_scenes_text(scenes)} ({seconds} s)",
+                estimate_clips(settings, seconds, models[model_id].price_per_second),
+                len(scenes),
+            )
+        plan.notes.append(
+            "Une tâche de clip est facturée dès sa création ; si vous arrêtez le suivi, elle continue chez le "
+            "fournisseur et sera reprise sans être payée deux fois."
+        )
 
 
 def plan_ambience(settings: Settings, tasks: list[Task]) -> Plan:
