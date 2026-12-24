@@ -25,8 +25,9 @@ export function MoodStage({ r }: { r: RunCtx }) {
         run={detail.id}
         refresh={detail}
         disabled={r.busy}
+        working={r.working("shots")}
         onJob={(job) => r.followJob(job)}
-        onSaved={() => void r.load()}
+        onSaved={() => r.load()}
       />
     </Panel>
   );
@@ -101,7 +102,7 @@ function MoodEditor({ r, setting, palette }: { r: RunCtx; setting: string; palet
       {error ? <p className="error small">{error}</p> : null}
       {dirty ? (
         <div className="actions">
-          <Button variant="primary" disabled={r.busy} onClick={() => void save()}>
+          <Button variant="primary" disabled={r.busy} onClick={() => save()}>
             Enregistrer
           </Button>
           <Button onClick={reset}>Annuler</Button>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { ApiError, type Plan } from "../api/client";
 import { formatEur, formatUsd } from "../format";
 import { Button } from "../ui/Button";
+import { WaitingOnPerson } from "../ui/pending";
 import { Dialog } from "../ui/Dialog";
 import { Table } from "../ui/Table";
 
@@ -59,7 +60,9 @@ export function ConfirmProvider({ children, usdToEur = 0.925 }: { children: Reac
   return (
     <ConfirmContext.Provider value={ask}>
       <TextContext.Provider value={askText}>
-        <UnsavedContext.Provider value={askUnsaved}>{children}</UnsavedContext.Provider>
+        <UnsavedContext.Provider value={askUnsaved}>
+          <WaitingOnPerson.Provider value={!!request || !!unsaved}>{children}</WaitingOnPerson.Provider>
+        </UnsavedContext.Provider>
       </TextContext.Provider>
       {unsaved ? (
         <Dialog label="Modifications non enregistrées" onClose={() => answer("cancel")}>

@@ -103,8 +103,8 @@ def load_settings_for_app() -> Settings:
 def migrate_settings() -> None:
     """Follow defaults Louis chose to change: ``settings.json`` holds every value, the old defaults too.
 
-    Caption font (#322), reading speed threshold (#298), music level (#327) and themes model (#438). Each is moved once, so that
-    choosing the old value again afterwards is kept.
+    Caption font (#322), reading speed threshold (#298), music level (#327) and themes model (#438).
+    Each is moved once, so that choosing the old value again afterwards is kept.
     """
     config = load_config()
     done = (config.caption_font_migrated, config.reading_limit_migrated, config.music_level_migrated)

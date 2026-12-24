@@ -3,8 +3,11 @@ import type { RunCtx } from "./useRun";
 import { Button } from "../../ui/Button";
 
 interface BarButton {
+  /** The task this button started is running. */
+  busy?: boolean;
   label: string;
-  onClick: () => void;
+  /** Returns the promise of its call, so the button shows the wait (#437). */
+  onClick: () => unknown;
   disabled?: boolean;
 }
 
@@ -38,12 +41,14 @@ export function barPlan(r: RunCtx): BarPlan {
   const secondary: BarButton[] = [];
   const validate = (label: string, accept = false): BarButton => ({
     label,
-    onClick: () => void r.validateCurrent(accept),
+    onClick: () => r.validateCurrent(accept),
     disabled: busy,
   });
+  const stepOf = ({ keyframes: "visuals", cast: "visuals", voice: "voice", factcheck: "factcheck", hook: "hook", script: "script", assemble: "assemble", clips: "clips" } as Record<string, string>)[current] ?? current;
   const relaunch = (label: string): BarButton => ({
+    busy: r.working(stepOf),
     label: label + price,
-    onClick: () => void r.runStage(current),
+    onClick: () => r.runStage(current),
     disabled: busy,
   });
 
@@ -66,7 +71,7 @@ export function barPlan(r: RunCtx): BarPlan {
   const before = r.inBoard ? r.scenesBlocker : null;
   if (before && (state.status === "locked" || !r.showBoard)) {
     return {
-      primary: { label: `Aller à l'étape « ${before.label} »`, onClick: () => void r.go(before.stage), disabled: busy },
+      primary: { label: `Aller à l'étape « ${before.label} »`, onClick: () => r.go(before.stage), disabled: busy },
       secondary: [],
       why: `Validez d'abord « ${before.label} ».`,
     };
@@ -101,11 +106,11 @@ export function barPlan(r: RunCtx): BarPlan {
         }${blocker.stale_reason ? ` (${blocker.stale_reason})` : ""}.`
       : null;
     const goBlocker: BarButton | null = blocker
-      ? { label: `Aller à l'étape « ${blocker.label} »`, onClick: () => void r.go(blocker.stage), disabled: busy }
+      ? { label: `Aller à l'étape « ${blocker.label} »`, onClick: () => r.go(blocker.stage), disabled: busy }
       : null;
     const assembleButton: BarButton = {
       label: "Assembler la vidéo · gratuit",
-      onClick: () => void r.runStage("assemble").then(() => r.go("assemble")),
+      onClick: () => r.runStage("assemble").then(() => r.go("assemble")),
       disabled: busy || !open,
     };
     const scenes = r.detail.scenes ?? [];
@@ -132,7 +137,7 @@ export function barPlan(r: RunCtx): BarPlan {
     }
     const goAssemble: BarButton = {
       label: "Passer à l'assemblage",
-      onClick: () => void r.go("assemble"),
+      onClick: () => r.go("assemble"),
       disabled: busy || !open,
     };
     if (scenes.length > 0 && scenes.every(isDone)) {
@@ -155,7 +160,7 @@ export function barPlan(r: RunCtx): BarPlan {
             after === null
               ? goBlocker
                 ? goBlocker.onClick()
-                : void r.go("assemble")
+                : r.go("assemble")
               : r.setSceneIndex(after),
           disabled: busy,
         },
@@ -168,7 +173,7 @@ export function barPlan(r: RunCtx): BarPlan {
         ? `Valider la scène ${number}, la dernière`
         : `Valider la scène ${number} et passer à la ${after + 1}`;
     return {
-      primary: { label, onClick: () => void r.validateScene(shown.index), disabled: busy },
+      primary: { label, onClick: () => r.validateScene(shown.index), disabled: busy },
       secondary: open ? [assembleButton] : [],
       why,
     };
@@ -180,9 +185,10 @@ export function barPlan(r: RunCtx): BarPlan {
     // The whole take is read at once: redoing it is paid and says so before it starts.
     secondary.push({
       label: "Refaire la voix",
+      busy: r.working("voice"),
       disabled: busy,
       onClick: () =>
-        void r.runAction(
+        r.runAction(
           { action: "regenerate", step: "voice" },
           "Refaire la voix",
           "La voix est lue d'une seule prise : c'est toute la voix qui sera refaite, pas seulement une scène.",
@@ -192,7 +198,8 @@ export function barPlan(r: RunCtx): BarPlan {
   if (current === "script")
     secondary.push({
       label: "Relire",
-      onClick: () => void r.reviewScript(),
+      busy: r.working("review"),
+      onClick: () => r.reviewScript(),
       disabled: busy,
     });
 
@@ -260,7 +267,7 @@ export function barPlan(r: RunCtx): BarPlan {
         validate("Maintenir le texte", true),
         {
           label: "Corriger le script",
-          onClick: () => void r.go("script"),
+          onClick: () => r.go("script"),
           disabled: busy,
         },
       ],
@@ -307,6 +314,7 @@ export function ActionBar({ r }: { r: RunCtx }) {
           {plan.secondary.map((b) => (
             <Button
               key={b.label}
+              busy={b.busy}
               disabled={b.disabled}
               onClick={b.onClick}
             >
@@ -317,6 +325,7 @@ export function ActionBar({ r }: { r: RunCtx }) {
         </div>
         {plan.primary ? (
           <Button variant="primary"
+            busy={plan.primary.busy}
             disabled={plan.primary.disabled}
             onClick={plan.primary.onClick}
           >

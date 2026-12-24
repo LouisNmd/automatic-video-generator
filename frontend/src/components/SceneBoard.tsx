@@ -455,7 +455,7 @@ export function SceneBoard({
                 <Button
                   disabled={busy}
                   onClick={() =>
-                    void task("Dessiner les images manquantes", (confirmed) =>
+                    task("Dessiner les images manquantes", (confirmed) =>
                       api<JobView>(
                         `${base}/jobs`,
                         json("POST", { action: "regenerate", step: "visuals", scenes: missingImages, confirmed }),
@@ -472,7 +472,7 @@ export function SceneBoard({
                 <Button
                   disabled={busy}
                   onClick={() =>
-                    void task("Générer les bruitages manquants", (confirmed) =>
+                    task("Générer les bruitages manquants", (confirmed) =>
                       api<JobView>(`${base}/ambience/generate-missing`, json("POST", { confirmed })),
                     )
                   }
@@ -489,7 +489,7 @@ export function SceneBoard({
                   disabled={busy}
                   title="Dessine les calques manquants des scènes en moteur 2D, les compose, puis lance leur aperçu (une confirmation avant tout paiement)."
                   onClick={() =>
-                    void task("Lancer l'animation 2D des scènes", (confirmed) =>
+                    task("Lancer l'animation 2D des scènes", (confirmed) =>
                       api<JobView>(
                         `${base}/layers/draw`,
                         json("POST", { scenes: null, then_preview: true, confirmed }),
@@ -508,7 +508,7 @@ export function SceneBoard({
                 <Button
                   disabled={busy || !model?.key_set}
                   onClick={() =>
-                    void task("Générer les clips IA des scènes cochées", (confirmed) =>
+                    task("Générer les clips IA des scènes cochées", (confirmed) =>
                       api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
                     )
                   }
@@ -541,15 +541,15 @@ export function SceneBoard({
             Clips IA :
           </span>
           <span role="group" aria-labelledby="animate-choice" className="actions">
-            <Button size="small" disabled={busy} onClick={() => void selectScenes(null)}>
+            <Button size="small" disabled={busy} onClick={() => selectScenes(null)}>
               Toutes
             </Button>
-            <Button size="small" disabled={busy} onClick={() => void selectScenes([])}>
+            <Button size="small" disabled={busy} onClick={() => selectScenes([])}>
               Aucune
             </Button>
             <Button size="small"
               disabled={busy || scenes.every((s) => s.clip?.status !== "missing")}
-              onClick={() => void selectScenes(scenes.filter((s) => s.clip?.status === "missing").map((s) => s.index))}
+              onClick={() => selectScenes(scenes.filter((s) => s.clip?.status === "missing").map((s) => s.index))}
             >
               Seulement les scènes sans clip
             </Button>
@@ -559,7 +559,7 @@ export function SceneBoard({
               disabled={busy || !model?.key_set}
               title="Reprend la tâche déjà lancée chez le fournisseur : rien n'est payé deux fois."
               onClick={() =>
-                void task("Reprendre les clips en attente", (confirmed) =>
+                task("Reprendre les clips en attente", (confirmed) =>
                   api<JobView>(`${base}/jobs`, json("POST", { action: "animate", model: model?.id, confirmed })),
                 )
               }
@@ -676,7 +676,7 @@ export function SceneBoard({
           }}
           onError={onError}
           task={task}
-          onSelect={(checked) => void selectOne(scene.index, checked)}
+          onSelect={(checked) => selectOne(scene.index, checked)}
           ambience={ambience}
           onAmbience={setAmbience}
           archiveEnabled={detail.archive_enabled ?? false}
@@ -906,7 +906,7 @@ function ScenePanel({
         {extra}
         <div className="actions">
           {status === "validated" ? (
-            <Button size="small" disabled={busy} onClick={() => void flip(name, "reopen")}>
+            <Button size="small" disabled={busy} onClick={() => flip(name, "reopen")}>
               Rouvrir {PART_LABELS[name].toLowerCase()} de la scène {number}
             </Button>
           ) : null}
@@ -970,7 +970,7 @@ function ScenePanel({
         {scene.preview && scene.preview_stale && !drawing && !marksOpen ? (
           <p className="small muted">
             L'aperçu animé date d'avant la dernière modification.{" "}
-            <Button size="small" disabled={busy} onClick={() => void preview()}>
+            <Button size="small" disabled={busy} onClick={() => preview()}>
               Aperçu de la scène {number}
             </Button>
           </p>
@@ -1034,7 +1034,7 @@ function ScenePanel({
               onChange={(e) => setText(e.target.value)}
             />
             <div className="actions">
-              <Button variant="primary" size="small" onClick={() => void saveText()}>
+              <Button variant="primary" size="small" onClick={() => saveText()}>
                 Enregistrer le texte
               </Button>
               <Button size="small" onClick={() => setText(null)}>
@@ -1107,7 +1107,7 @@ function ScenePanel({
                         aria-label={`Modèle d'animation de la scène ${number}`}
                         value={scene.clip_model_choice ?? ""}
                         disabled={busy}
-                        onChange={(e) => void saveClip({ model: e.target.value || null })}
+                        onChange={(e) => saveClip({ model: e.target.value || null })}
                       >
                         <option value="">Modèle par défaut</option>
                         {models.map((m) => (
@@ -1127,7 +1127,7 @@ function ScenePanel({
                         max={model?.max_duration}
                         disabled={busy}
                         onChange={(e) => setDuration(e.target.value)}
-                        onBlur={() => void saveClip({ duration: duration === "" ? null : Number(duration) })}
+                        onBlur={() => saveClip({ duration: duration === "" ? null : Number(duration) })}
                       />
                     </label>
                     {warnings.map((w) => (
@@ -1159,7 +1159,7 @@ function ScenePanel({
                       <div className="actions">
                         <Button size="small"
                           disabled={busy || !scene.motion_prompt}
-                          onClick={() => void patchScript({ motion_prompt: "" })}
+                          onClick={() => patchScript({ motion_prompt: "" })}
                         >
                           Revenir au prompt d'animation généré
                         </Button>
@@ -1169,7 +1169,7 @@ function ScenePanel({
                       <Button size="small"
                         disabled={busy || (!!model && !model.key_set)}
                         onClick={() =>
-                          void task(`${hasClip ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
+                          task(`${hasClip ? "Refaire" : "Lancer"} le clip de la scène ${number}`, (confirmed) =>
                             api<JobView>(
                               `${base}/jobs`,
                               json("POST", {
@@ -1209,7 +1209,7 @@ function ScenePanel({
               draftKey={draftKey}
               onSaved={reload}
               onAsk={(title, body) =>
-                void task(title, (confirmed) =>
+                task(title, (confirmed) =>
                   api<JobView>(`${base}/scenes/${i}/image-text`, json("POST", { ...body, confirmed })),
                 )
               }
@@ -1222,11 +1222,11 @@ function ScenePanel({
             >
               {is2d ? null : (
                 <div className="actions">
-                  <Button size="small"
+                  <Button busy={drawing} size="small"
                     disabled={busy}
                     onClick={() => {
                       setComparedFrom((scene.versions ?? []).length);
-                      void task(
+                      return task(
                         `${scene.image ? "Redessiner l'image" : "Dessiner l'image clé"} de la scène ${number}`,
                         (confirmed) =>
                           api<JobView>(
@@ -1267,7 +1267,7 @@ function ScenePanel({
                 <div className="actions">
                   <Button size="small"
                     disabled={busy || !scene.image_prompt}
-                    onClick={() => void patchScript({ image_prompt: "" })}
+                    onClick={() => patchScript({ image_prompt: "" })}
                   >
                     Revenir au prompt généré
                   </Button>
@@ -1369,7 +1369,7 @@ function ScenePanel({
                 {i > 0 && assembly?.transition_suggestions?.includes(i) && !assembly.transition_scenes?.length ? (
                   <Button size="small"
                     disabled={busy}
-                    onClick={() => void saveAssembly({ transition_scenes: assembly.transition_suggestions })}
+                    onClick={() => saveAssembly({ transition_scenes: assembly.transition_suggestions })}
                   >
                     Transitions aux changements de partie
                   </Button>
@@ -1385,7 +1385,7 @@ function ScenePanel({
                 onError={onError}
               />
               <div className="actions">
-                <Button size="small" disabled={busy} onClick={() => void preview()}>
+                <Button size="small" disabled={busy} onClick={() => preview()}>
                   Aperçu de la scène {number}
                 </Button>
               </div>

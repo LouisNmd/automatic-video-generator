@@ -14,7 +14,7 @@ from . import run_state as rs
 from .config import Settings, resource_path, with_duration
 from .llm import LLMClient
 from .rhythm import limit_key_words
-from .script_models import Emotion, MAX_CAST, Script, estimated_duration, first_sentence, validate_script
+from .script_models import MAX_CAST, Emotion, Script, estimated_duration, first_sentence, validate_script
 from .script_review import Review, ScriptReviewer
 from .script_rewrite import RewriteAnswer, apply_rewrite, build_proposal
 from .script_style import guard_facts
@@ -232,7 +232,8 @@ class ScriptGenerator:
                 "Ne modifie que ce que la consigne demande, plus les raccords nécessaires."
             )
         prompt = (
-            f"{self._user_prompt(topic, brief, idea=idea)}\n\nVoici le script que tu as écrit (les index partent de 0) :\n"
+            f"{self._user_prompt(topic, brief, idea=idea)}\n\n"
+            "Voici le script que tu as écrit (les index partent de 0) :\n"
             f"{json.dumps(self._dump(script), ensure_ascii=False, indent=2)}\n\n"
             + "\n\n".join(asked)
             + "\n\nCohérence : relis tout le script avec tes nouvelles phrases et vérifie le raccord de chacune avec "

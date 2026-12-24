@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { useCallback, useEffect, useState } from "react";
 import { api, json, runFileUrl, type RunSummary } from "../api/client";
 import { StepBadges } from "../components/StepBadges";
@@ -53,7 +54,7 @@ export function RunsPage({ workdir }: { workdir: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    api<RunSummary[]>("/api/runs").then(
+    return api<RunSummary[]>("/api/runs").then(
       (list) => {
         setRuns(list);
         setError(null);
@@ -63,7 +64,7 @@ export function RunsPage({ workdir }: { workdir: string }) {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
     const timer = window.setInterval(load, 5000);
     return () => window.clearInterval(timer);
   }, [load]);
@@ -83,7 +84,7 @@ export function RunsPage({ workdir }: { workdir: string }) {
         Dossier de travail : <code>{workdir}</code>
       </p>
       {error ? <p className="error">{error}</p> : null}
-      {runs === null ? <p className="muted">Chargement…</p> : null}
+      {runs === null ? <p className="muted"><Spinner>Chargement…</Spinner></p> : null}
       {runs?.length === 0 ? (
         <EmptyState title={<>Aucune vidéo dans ce dossier pour l'instant (dossier « output » vide).</>} />
       ) : null}

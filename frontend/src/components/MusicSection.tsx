@@ -121,7 +121,7 @@ export function MusicSection() {
         <TextArea value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       </Field>
       <div className="actions">
-        <Button variant="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => void generate()}>
+        <Button variant="primary" disabled={busy || !prompt.trim() || !!library.unavailable} onClick={() => generate()}>
           {busy ? "Génération…" : trial ? "Une autre version" : "Générer"}
         </Button>
       </div>
@@ -131,7 +131,7 @@ export function MusicSection() {
           <Field label="Titre">
             <TextInput value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <Button disabled={busy || !title.trim()} onClick={() => void keep()}>
+          <Button disabled={busy || !title.trim()} onClick={() => keep()}>
             Garder cette musique
           </Button>
         </div>
@@ -144,7 +144,7 @@ export function MusicSection() {
           <li key={music.name}>
             <strong>{music.title}</strong> <span className="muted small">({Math.round(music.seconds)} s)</span>{" "}
             <audio controls preload="none" src={music.listen_url} aria-label={`Écouter ${music.title}`} />{" "}
-            <Button size="small" onClick={() => void remove(music.name)}>
+            <Button size="small" onClick={() => remove(music.name)}>
               Retirer
             </Button>
           </li>

@@ -74,7 +74,7 @@ function ImageTextField({
       value={draft ?? field.text}
       disabled={busy}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => void save()}
+      onBlur={() => save()}
     />
   );
   if (!field.french) return <Field label={field.label}>{english}</Field>;
@@ -290,8 +290,8 @@ export function ImagePlan({
           outdated={sent.proposal_outdated === true}
           number={number}
           busy={busy}
-          onAccept={() => void decide("accept")}
-          onReject={() => void decide("reject")}
+          onAccept={() => decide("accept")}
+          onReject={() => decide("reject")}
         />
       ) : null}
       {message ? <p className="small" role="status">{message}</p> : null}
@@ -304,7 +304,7 @@ export function ImagePlan({
               aria-label={`Cadrage de la scène ${number}`}
               value={camera}
               disabled={busy}
-              onChange={(e) => void onSave({ shot: { camera: e.target.value } })}
+              onChange={(e) => onSave({ shot: { camera: e.target.value } })}
             >
               {Object.entries(SHOT_CAMERAS).map(([k, label]) => (
                 <option key={k} value={k}>
@@ -418,7 +418,7 @@ export function MotionPlan({
       </Field>
       {draft !== saved ? (
         <p className="small">
-          <Button variant="primary" size="small" disabled={busy} onClick={() => void onSave({ shot: { motion: draft } })}>
+          <Button variant="primary" size="small" disabled={busy} onClick={() => onSave({ shot: { motion: draft } })}>
             Enregistrer l'animation
           </Button>{" "}
           <Button size="small" onClick={() => setDraft(saved)}>

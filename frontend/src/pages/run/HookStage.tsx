@@ -33,8 +33,9 @@ export function HookStage({ r }: { r: RunCtx }) {
           if (job) r.followJob(job);
           r.load();
         }}
-        search={() => void r.runStage("hook")}
-        keep={() => void r.validateCurrent(true)}
+        search={() => r.runStage("hook")}
+        searching={r.working("hook")}
+        keep={() => r.validateCurrent(true)}
       />
     </Panel>
   );

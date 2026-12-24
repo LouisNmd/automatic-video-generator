@@ -53,7 +53,9 @@ def evaluate() -> str:
     with tempfile.TemporaryDirectory() as tmp:
         settings.output_dir = Path(tmp) / "output"
         llm = LLMClient(settings)
-        user = f"Propose {COUNT} thèmes originaux de faits historiques insolites, à raconter en {low} à {high} secondes."
+        user = (
+            f"Propose {COUNT} thèmes originaux de faits historiques insolites, à raconter en {low} à {high} secondes."
+        )
         old = llm.parse(OLD_SYSTEM, user, OldList, model=OLD_MODEL)
         new = ThemeSuggester(settings, llm).suggest(COUNT)
     lines = ["# Thèmes : ancien moteur et nouveau", "", f"## Ancien ({OLD_MODEL})", ""]

@@ -4,6 +4,7 @@ import { useConfirmText } from "../components/Confirm";
 import { confirmLeaveAll } from "../components/drafts";
 import { ManualLink, megabytes, UpdateDialog } from "../components/UpdateDialog";
 import { Button } from "../ui/Button";
+import { Spinner } from "../ui/Spinner";
 import { Panel } from "../ui/Panel";
 
 /** Settings: look for a new version on demand, or go back to the one kept (#366). */
@@ -49,15 +50,16 @@ export function UpdateSection() {
   return (
     <Panel title="Mise à jour de l'app" level={3}>
       {update ? <p className="small muted">Version actuelle : {update.current}</p> : null}
+      {!update && !error ? <Spinner>Chargement…</Spinner> : null}
       <div className="actions">
-        <Button onClick={() => void check()}>Rechercher une mise à jour</Button>
+        <Button onClick={() => check()}>Rechercher une mise à jour</Button>
         {update?.available ? (
           <Button variant="primary" onClick={() => setOpen(true)}>
             Voir la version {update.latest}
           </Button>
         ) : null}
         {update?.previous_version ? (
-          <Button onClick={() => void rollback(update.previous_version!)}>
+          <Button onClick={() => rollback(update.previous_version!)}>
             Revenir à la version précédente ({update.previous_version}, {megabytes(update.previous_size ?? 0)})
           </Button>
         ) : null}

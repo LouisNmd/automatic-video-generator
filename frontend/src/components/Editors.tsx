@@ -152,7 +152,7 @@ export function TextsEditor({
   /** Gives back the text the script had before the first app edit, for this scene only. */
   const restoreText = (i: number) => {
     setError(null);
-    api<{ scenes?: { text?: string }[] }>(`/api/runs/${encodeURIComponent(run)}/script/original`).then(
+    return api<{ scenes?: { text?: string }[] }>(`/api/runs/${encodeURIComponent(run)}/script/original`).then(
       (original) => {
         const originalText = original.scenes?.[value.scenes[i].index]?.text;
         if (originalText === undefined) setError("Pas de texte d'origine pour cette scène");
@@ -214,7 +214,7 @@ export function TextsEditor({
       {notice ? <p className="small muted">{notice}</p> : null}
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <Button variant="primary" onClick={() => void save()} disabled={disabled || check?.valid === false}>
+        <Button variant="primary" onClick={() => save()} disabled={disabled || check?.valid === false}>
           Enregistrer les textes
         </Button>
         <Button onClick={onCancel}>Annuler</Button>
@@ -249,7 +249,7 @@ export function LookEditor({ run, value, onSaved, onCancel, disabled, beforeSave
       <p className="small muted">Changer l'apparence redessine le personnage et tous les plans où il apparaît.</p>
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <Button variant="primary" onClick={() => void save()} disabled={disabled}>
+        <Button variant="primary" onClick={() => save()} disabled={disabled}>
           Enregistrer
         </Button>
         <Button onClick={onCancel}>Annuler</Button>
@@ -306,7 +306,7 @@ export function ImageDrop({
       }}
     >
       {children}
-      <FileInput ref={input} accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void send(e.target.files?.[0])} />
+      <FileInput ref={input} accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => send(e.target.files?.[0])} />
       <LinkButton className="small" disabled={disabled} onClick={() => input.current?.click()}>
         {label}
       </LinkButton>

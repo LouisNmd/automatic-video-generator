@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { useEffect, useState } from "react";
 import { api, json, type KeyState } from "../api/client";
 import { Button } from "../ui/Button";
@@ -11,6 +12,7 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
 
   const load = () =>
     api<KeyState[]>("/api/keys").then(
@@ -43,7 +45,7 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
 
   const remove = (key: KeyState) => {
     if (!window.confirm(`Supprimer la clé ${key.label} du trousseau ?`)) return;
-    api<KeyState[]>(`/api/keys/${key.name}`, { method: "DELETE" }).then(
+    return api<KeyState[]>(`/api/keys/${key.name}`, { method: "DELETE" }).then(
       (list) => done(list, key.name),
       (e: Error) => setError(e.message),
     );
@@ -56,7 +58,8 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
         lancées par l'application les reçoivent.
       </p>
       {error ? <p className="error">{error}</p> : null}
-      {error && keys.length === 0 ? <Button onClick={() => void retry()}>Réessayer</Button> : null}
+      {error && keys.length === 0 ? <Button onClick={() => retry()}>Réessayer</Button> : null}
+      {!keys.length && !error ? <Spinner>Chargement…</Spinner> : null}
       <Table className="keys">
         <tbody>
           {keys.map((key) => (
@@ -73,7 +76,8 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      save(key.name);
+                      setSaving(key.name);
+                      void save(key.name).finally(() => setSaving(null));
                     }}
                   >
                     <TextInput
@@ -84,7 +88,7 @@ export function KeysSection({ onChange }: { onChange?: () => void }) {
                       value={drafts[key.name] ?? ""}
                       onChange={(e) => setDrafts((d) => ({ ...d, [key.name]: e.target.value }))}
                     />
-                    <Button type="submit" disabled={!(drafts[key.name] ?? "").trim()}>
+                    <Button type="submit" busy={saving === key.name} disabled={!(drafts[key.name] ?? "").trim()}>
                       Enregistrer
                     </Button>
                     {key.url ? (

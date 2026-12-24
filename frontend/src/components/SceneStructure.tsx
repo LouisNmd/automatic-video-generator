@@ -80,16 +80,16 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
                 <li key={`${scene.index}-${scene.text}`}>
                   <p>{scene.text || <em>Scène sans texte : écrivez-le avec « Modifier les textes ».</em>}</p>
                   <div className="actions">
-                    <Button size="small" disabled={busy || !position?.up} onClick={() => void send(`/${scene.index}/move`, json("POST", { direction: "up" }))} aria-label={`Monter la scène ${number}`}>
+                    <Button size="small" disabled={busy || !position?.up} onClick={() => send(`/${scene.index}/move`, json("POST", { direction: "up" }))} aria-label={`Monter la scène ${number}`}>
                       Monter
                     </Button>
-                    <Button size="small" disabled={busy || !position?.down} onClick={() => void send(`/${scene.index}/move`, json("POST", { direction: "down" }))} aria-label={`Descendre la scène ${number}`}>
+                    <Button size="small" disabled={busy || !position?.down} onClick={() => send(`/${scene.index}/move`, json("POST", { direction: "down" }))} aria-label={`Descendre la scène ${number}`}>
                       Descendre
                     </Button>
-                    <Button size="small" disabled={busy || !position || !!position.delete} title={position?.delete ?? undefined} onClick={() => void remove(scene)} aria-label={`Supprimer la scène ${number}`}>
+                    <Button size="small" disabled={busy || !position || !!position.delete} title={position?.delete ?? undefined} onClick={() => remove(scene)} aria-label={`Supprimer la scène ${number}`}>
                       Supprimer
                     </Button>
-                    <AddScene number={number} beats={beats} busy={busy} onAdd={(beat) => void send("", json("POST", { index: i + 1, beat }))} />
+                    <AddScene number={number} beats={beats} busy={busy} onAdd={(beat) => send("", json("POST", { index: i + 1, beat }))} />
                   </div>
                   {position?.delete ? <p className="small muted">{position.delete}</p> : null}
                   {!scene.shot?.frame || proposal?.scene === scene.index ? (
@@ -99,7 +99,7 @@ export function SceneStructure({ detail, busy, proposal, onPlan, onChanged, befo
                       busy={busy}
                       proposal={proposal?.scene === scene.index ? proposal : null}
                       onPlan={() => onPlan(scene.index)}
-                      onSave={(shot, staging) => void send(`/${scene.index}/plan`, json("PUT", { shot, staging }))}
+                      onSave={(shot, staging) => send(`/${scene.index}/plan`, json("PUT", { shot, staging }))}
                     />
                   ) : null}
                 </li>

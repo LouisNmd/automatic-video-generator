@@ -26,6 +26,7 @@ export function TitlesPanel({
   run,
   revision,
   disabled,
+  working,
   published,
   onJob,
   onSaved,
@@ -34,6 +35,8 @@ export function TitlesPanel({
   /** Changes when the script or the running task does: the block is read again. */
   revision: string;
   disabled?: boolean;
+  /** The reading or search started here is running. */
+  working?: boolean;
   published: boolean;
   onJob: (job: JobView) => void;
   onSaved: () => void;
@@ -103,11 +106,11 @@ export function TitlesPanel({
         {published ? <p className="small muted">La vidéo est marquée publiée : le titre en ligne ne change pas.</p> : null}
         <div className="actions">
           {dirty ? (
-            <Button variant="primary" disabled={disabled} onClick={() => void save()}>
+            <Button variant="primary" disabled={disabled} onClick={() => save()}>
               Enregistrer
             </Button>
           ) : null}
-          <Button disabled={disabled} onClick={() => void search()}>
+          <Button busy={working} disabled={disabled} onClick={() => search()}>
             Proposer des titres
             {/* No price rather than a crash when the answer has none. */}
             {view.usd_low != null && view.usd_high != null
@@ -138,13 +141,13 @@ export function TitlesPanel({
             Miniature : {pair.thumbnail} <span className="muted">({pair.angle})</span>
           </p>
           <div className="actions">
-            <Button disabled={disabled} onClick={() => void choose({ title: pair.title, thumbnail: pair.thumbnail })}>
+            <Button disabled={disabled} onClick={() => choose({ title: pair.title, thumbnail: pair.thumbnail })}>
               Choisir la paire
             </Button>
-            <Button disabled={disabled} onClick={() => void choose({ title: pair.title })}>
+            <Button disabled={disabled} onClick={() => choose({ title: pair.title })}>
               Titre seul
             </Button>
-            <Button disabled={disabled} onClick={() => void choose({ thumbnail: pair.thumbnail })}>
+            <Button disabled={disabled} onClick={() => choose({ thumbnail: pair.thumbnail })}>
               Miniature seule
             </Button>
           </div>

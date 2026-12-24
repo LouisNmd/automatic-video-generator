@@ -12,6 +12,7 @@ export function ProofreadingPanel({
   detail,
   busy,
   onRead,
+  checking,
   beforeSave,
   onSaved,
   open,
@@ -20,6 +21,8 @@ export function ProofreadingPanel({
   detail: RunDetail;
   busy: boolean;
   onRead: () => void;
+  /** The spelling check is running. */
+  checking?: boolean;
   beforeSave: () => Promise<boolean>;
   onSaved: (result: ScriptSaved) => void;
   open?: boolean;
@@ -87,11 +90,11 @@ export function ProofreadingPanel({
       <VoiceImpactNotice impact={impact} agreed={agreed} onChange={setAgreed} />
       {error ? <p className="error small">{error}</p> : null}
       <div className="actions">
-        <Button disabled={busy} onClick={onRead}>
+        <Button busy={checking} disabled={busy} onClick={onRead}>
           Relire l'orthographe
         </Button>
         {fixes.length ? (
-          <Button variant="primary" disabled={busy || !patch} onClick={() => void apply()}>
+          <Button variant="primary" disabled={busy || !patch} onClick={() => apply()}>
             Appliquer
           </Button>
         ) : null}

@@ -48,8 +48,13 @@ def suggest(tmp_path: Path, llm: FakeLLM, count: int = 3) -> Any:
 def test_two_calls_drop_the_ambiguous_and_refuse_a_reword_that_adds_a_fact(tmp_path: Path) -> None:
     llm = FakeLLM(
         {"themes": [KING, SHIP, CLOCK]},
-        {"readings": [reading(0, "ecarte"), reading(1, "corrige", subject="Des plongeurs trouvent un navire en 1901."),
-                      reading(2)]},
+        {
+            "readings": [
+                reading(0, "ecarte"),
+                reading(1, "corrige", subject="Des plongeurs trouvent un navire en 1901."),
+                reading(2),
+            ]
+        },
     )
     result = suggest(tmp_path, llm)
     assert len(llm.calls) == 2 and result.reviewed

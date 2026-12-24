@@ -24,9 +24,10 @@ export function PublishStage({ r }: { r: RunCtx }) {
           run={detail.id}
           revision={`${texts}|${r.busy}`}
           disabled={r.busy}
+          working={r.working("titles")}
           published={(detail.published ?? []).length > 0}
           onJob={(job) => r.followJob(job)}
-          onSaved={() => void r.load()}
+          onSaved={() => r.load()}
         />
         {/* Remounted once saved: the fields show what the script now holds (hashtags normalised). */}
         <PublishTexts

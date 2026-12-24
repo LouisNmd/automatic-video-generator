@@ -77,7 +77,7 @@ function AmbienceFields({
   const generate = () => {
     // A new draw when the sound already comes from this very text; else the text changed.
     const again = made && text.trim() === (sound.text ?? "");
-    void task(`${made ? "Régénérer" : "Générer"} le bruitage de la scène ${number}`, async (confirmed) => {
+    return task(`${made ? "Régénérer" : "Générer"} le bruitage de la scène ${number}`, async (confirmed) => {
       const job = await api<JobView>(again ? `${route}/regenerate` : route, json("POST", { text, confirmed }));
       setStarted("asked");
       return job;
@@ -130,11 +130,11 @@ function AmbienceFields({
               <Checkbox
                 checked={sound.enabled ?? true}
                 disabled={busy}
-                onChange={(e) => void change(json("PUT", { enabled: e.target.checked }))}
+                onChange={(e) => change(json("PUT", { enabled: e.target.checked }))}
               />{" "}
               Utiliser dans la vidéo
             </label>
-            <Button size="small" disabled={busy} onClick={() => void change({ method: "DELETE" })}>
+            <Button size="small" disabled={busy} onClick={() => change({ method: "DELETE" })}>
               Retirer
             </Button>
           </div>

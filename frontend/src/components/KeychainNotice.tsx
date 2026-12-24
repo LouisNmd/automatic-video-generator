@@ -12,7 +12,7 @@ export function KeychainNotice({ state, onDone }: { state: KeychainState; onDone
   const unlock = () => {
     setBusy(true);
     setFailure(null);
-    api<KeychainState>("/api/keychain/unlock", json("POST", {})).then(
+    return api<KeychainState>("/api/keychain/unlock", json("POST", {})).then(
       (next) => {
         setBusy(false);
         setCurrent(next);

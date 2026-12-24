@@ -24,6 +24,7 @@ export function outcomeText({ outcome, version, previous }: NonNullable<UpdateVi
 export function UpdateBanner() {
   const [update, setUpdate] = useState<UpdateView | null>(null);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<UpdateView>("/api/update").then(setUpdate, () => setUpdate(null));
   }, []);
@@ -32,12 +33,13 @@ export function UpdateBanner() {
   const failed = update.failed_version && update.failed_version === update.latest;
   return (
     <>
+      {error ? <p className="error small" role="alert">{error}</p> : null}
       {last ? (
         <Notice tone="attention">
           {outcomeText(last)}{" "}
           {last.outcome === "refused" ? <ManualLink url={update.url} /> : null}{" "}
           <LinkButton
-            onClick={() => void api<UpdateView>("/api/update/dismiss", json("POST", {})).then(setUpdate)}
+            onClick={() => api<UpdateView>("/api/update/dismiss", json("POST", {})).then(setUpdate, (e: Error) => setError(e.message))}
           >
             Fermer
           </LinkButton>

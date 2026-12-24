@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { ThumbnailBlock } from "./ThumbnailBlock";
 import type { JobView } from "../api/client";
 import { Notice } from "../ui/Notice";
@@ -265,7 +266,7 @@ export function PublishKit({
   );
 
   if (error && !kit) return <p className="error small">{error}</p>;
-  if (!kit) return <p className="muted small">Chargement…</p>;
+  if (!kit) return <p className="muted small"><Spinner>Chargement…</Spinner></p>;
   if (!kit.ready) return <p className="muted small">{kit.blocker}</p>;
   const cover = kit.cover;
   const platforms = kit.platforms ?? [];
@@ -293,11 +294,11 @@ export function PublishKit({
             </strong>
           </p>
           <div className="actions">
-            <Button onClick={() => void reveal("final")}>
+            <Button onClick={() => reveal("final")}>
               Afficher la vidéo dans le Finder
             </Button>
             {cover?.exported ? (
-              <Button onClick={() => void reveal("cover")}>
+              <Button onClick={() => reveal("cover")}>
                 Afficher la miniature dans le Finder
               </Button>
             ) : null}

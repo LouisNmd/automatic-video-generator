@@ -84,7 +84,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
         <>
           <p className="small">{scene.archive.credit_text}</p>
           <div className="actions">
-            <Button size="small" disabled={disabled} onClick={() => void remove()}>
+            <Button size="small" disabled={disabled} onClick={() => remove()}>
               Retirer l'archive
             </Button>
           </div>
@@ -94,10 +94,10 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
         <TextInput value={query} onChange={(e) => setQuery(e.target.value)} />
       </Field>
       <div className="actions">
-        <Button size="small" disabled={disabled || !query.trim()} onClick={() => void search(query)}>
+        <Button size="small" disabled={disabled || !query.trim()} onClick={() => search(query)}>
           Chercher une archive
         </Button>
-        <Button size="small" disabled={disabled} onClick={() => void propose()}>
+        <Button size="small" disabled={disabled} onClick={() => propose()}>
           Proposer des mots-clés (Claude)
         </Button>
       </div>
@@ -109,7 +109,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
               disabled={disabled}
               onClick={() => {
                 setQuery(words);
-                void search(words);
+                return search(words);
               }}
             >
               {words}
@@ -139,7 +139,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
                     Page sur Commons
                   </a>
                 </p>
-                <Button variant="primary" size="small" disabled={disabled} onClick={() => void choose(picture)}>
+                <Button variant="primary" size="small" disabled={disabled} onClick={() => choose(picture)}>
                   Utiliser cette image
                 </Button>
               </li>

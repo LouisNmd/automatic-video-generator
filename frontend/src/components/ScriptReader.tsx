@@ -35,6 +35,7 @@ export function ScriptReader({
   busy,
   onEdit,
   onReview,
+  reviewing,
   onRewriteDuration,
   reviewOpen,
   onToggleReview,
@@ -44,6 +45,8 @@ export function ScriptReader({
   onEdit: () => void;
   /** Reads the script again (paid: the page confirms the cost first). */
   onReview?: () => void;
+  /** The reading is running. */
+  reviewing?: boolean;
   /** Writes the script again for another duration (paid: the page confirms the plan first). */
   onRewriteDuration?: (duration: [number, number]) => void;
   /** « Relecture » is folded unless the page opens it (a review the person asked for). */
@@ -175,7 +178,7 @@ export function ScriptReader({
           <p className="small muted">Pas de relecture pour ce script.</p>
         )}
         {onReview ? (
-          <Button disabled={busy} onClick={onReview}>
+          <Button busy={reviewing} disabled={busy} onClick={onReview}>
             Relire
           </Button>
         ) : null}

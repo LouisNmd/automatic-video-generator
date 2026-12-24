@@ -69,7 +69,7 @@ export function PublishTexts({
         {published ? <p className="small muted">La publication déjà en ligne ne change pas.</p> : null}
         {error ? <p className="error small">{error}</p> : null}
         <div className="actions">
-          <Button variant="primary" disabled={disabled || !dirty} onClick={() => void save()}>
+          <Button variant="primary" disabled={disabled || !dirty} onClick={() => save()}>
             Enregistrer
           </Button>
           <Button

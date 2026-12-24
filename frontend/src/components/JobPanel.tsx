@@ -119,7 +119,7 @@ interface Props {
   /** Called once when the task ends (the page reloads the run). */
   onEnd?: (job: JobView) => void;
   /** Proposed actions after an error (fact-check blocked…). */
-  onResume?: (acceptFactcheck: boolean) => void;
+  onResume?: (acceptFactcheck: boolean) => unknown;
   /** Opens a scene (0-based index): the scenes to take up again in a drawing report are clickable. */
   onOpenScene?: (index: number) => void;
 }

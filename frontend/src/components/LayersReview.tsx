@@ -90,10 +90,10 @@ export function LayersReview({
                     {item.name || item.id} ({scenes.length > 1 ? "scènes" : "scène"} {scenes.join(", ")}) :{" "}
                     {(item.reasons ?? []).join(" ; ") || "refusé"}
                   </span>{" "}
-                  <Button size="small" disabled={busy} onClick={() => void keep(item)}>
+                  <Button size="small" disabled={busy} onClick={() => keep(item)}>
                     Garder ce dessin quand même
                   </Button>{" "}
-                  <Button size="small" disabled={busy} onClick={() => void redraw(item)}>
+                  <Button size="small" disabled={busy} onClick={() => redraw(item)}>
                     Redessiner
                   </Button>
                 </li>

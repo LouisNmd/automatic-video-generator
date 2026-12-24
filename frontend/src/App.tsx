@@ -1,3 +1,4 @@
+import { Spinner } from "./ui/Spinner";
 import { useEffect, useState } from "react";
 import icon from "../../assets/icon/icon.svg";
 import { api, json, type AppInfo, type KeychainState } from "./api/client";
@@ -45,7 +46,7 @@ export function App() {
   }, []);
 
   if (error) return <main className="center error">Impossible de joindre le moteur : {error}</main>;
-  if (!info || keychain === undefined) return <main className="center muted">Chargement…</main>;
+  if (!info || keychain === undefined) return <main className="center muted"><Spinner>Chargement…</Spinner></main>;
   if (keychain?.notice) return <KeychainNotice state={keychain} onDone={() => setKeychain(null)} />;
 
   if (!info.workdir) {
