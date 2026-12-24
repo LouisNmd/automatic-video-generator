@@ -22,14 +22,17 @@ project:
 
 llm:
   # Modèle utilisé pour écrire les scripts
-  model: "claude-sonnet-5-5"
+  model: "claude-sonnet-5-6"
   # Modèle (moins cher) utilisé pour suggérer des thèmes
-  suggest_model: "claude-sonnet-5-5"
+  suggest_model: "claude-sonnet-5-6"
+  # Effort de réflexion (low, medium, high, xhigh, max), jamais envoyé à Haiku. Sonnet 5.6 prendrait « medium »
+  # de lui-même ; « high » garde le niveau de Sonnet 5.5. La réflexion est facturée comme la réponse.
+  effort: high
   # Note : les modèles Claude 5.x refusent temperature/top_p (erreur 400).
   # max_tokens inclut la réflexion adaptative du modèle, d'où une marge large.
   max_tokens: 16000
   # Le script est la réponse la plus longue (personnages, scènes avec plans et mise en scène) et la réflexion du
-  # modèle compte dans la même limite : budget à part, appel en streaming (128000 au plus pour Sonnet 5.5).
+  # modèle compte dans la même limite : budget à part, appel en streaming (128000 au plus pour Sonnet 5.6).
   # Seuls les tokens réellement produits sont facturés : 64000 ≈ 0,64 $ au pire par essai.
   script_max_output_tokens: 64000
 
@@ -37,17 +40,17 @@ llm:
 # l'histoire, et signale ce qui reste flou (qui, lien, mot inconnu, chute). ~0,02 $ par passage.
 review:
   enabled: true
-  model: "claude-sonnet-5-5"  # pas plus faible que le modèle du script : un relecteur faible rate les problèmes
+  model: "claude-sonnet-5-6"  # pas plus faible que le modèle du script : un relecteur faible rate les problèmes
 
 # Moteur d'accroche (`video-gen hook RUN`, #188) : écrit hook.json, ne modifie jamais le script. ~0,30 $ par vidéo au plus.
 hook:
   enabled: true
-  model: "claude-sonnet-5-5"  # le modèle de relecture : un juge plus faible laisse passer une accroche fade
+  model: "claude-sonnet-5-6"  # le modèle de relecture : un juge plus faible laisse passer une accroche fade
   candidates: 12              # accroches écrites (dont 4 au moins « qui défie le bon sens » et 3 questions directes)
 
 factcheck:
   enabled: true
-  model: "claude-sonnet-5-5"
+  model: "claude-sonnet-5-6"
   max_searches: 8        # recherches web par script (10 $ / 1 000 recherches)
   block_on_false: true   # s'arrêter avant la voix si une affirmation est jugée fausse
 
@@ -189,9 +192,10 @@ assembler:
 # (tokens, caractères, images, secondes) × ces tarifs, dans costs.jsonl (run) ou à la racine des données.
 # Le prix des clips MAGI-2 est clips.price_per_second. Changez "version" quand vous modifiez un prix.
 pricing:
-  version: "2026-12-08"
+  version: "2026-12-24"
   claude:                      # $ par million de tokens (réflexion facturée comme la sortie)
-    claude-sonnet-5-5: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}
+    claude-sonnet-5-6: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}  # relevé le 24 décembre
+    claude-sonnet-5-5: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}  # anciennes dépenses
     claude-haiku-5-5:          # au-delà de 100 000 tokens de prompt, tarifs long_*
       {input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125, long_prompt_threshold: 100000,
        long_input: 0.50, long_output: 2.50, long_cache_read: 0.05, long_cache_write: 0.625}
@@ -224,7 +228,7 @@ proofreading:
 
 # Images d'archive de Wikimedia Commons, choisies à la main à l'écran des scènes (#305). Gratuit, sans clé.
 titles:                     # moteur de titres (Publication) : lancé à la main, 3 appels Claude
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   candidates: 12            # paires titre + texte de miniature écrites par recherche
 
 archive:

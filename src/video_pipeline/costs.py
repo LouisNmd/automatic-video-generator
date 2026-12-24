@@ -203,7 +203,7 @@ def claude_price(settings: Settings, model: str) -> ClaudePrice:
     if model in prices:
         return prices[model]
     family = next((name for name in prices if name.split("-")[1:2] == model.split("-")[1:2]), None)
-    return prices[family] if family else prices.get("claude-sonnet-5-5", next(iter(prices.values())))
+    return prices[family] if family else prices.get("claude-sonnet-5-6", next(iter(prices.values())))
 
 
 def claude_usd(settings: Settings, model: str, usage: Mapping[str, Any]) -> float:

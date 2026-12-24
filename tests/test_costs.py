@@ -71,7 +71,7 @@ def test_claude_tokens_and_web_searches_are_priced(data: Path) -> None:
     # 1000 × 2 $/M + 500 × 10 $/M + 2 searches × 10 $/1000
     assert entry["usd"] == pytest.approx(0.002 + 0.005 + 0.02)
     assert entry["quantity"] == {"input_tokens": 1000, "output_tokens": 500, "web_search_requests": 2}
-    assert entry["source"] == "tarif" and entry["pricing_version"] == "2026-12-08"
+    assert entry["source"] == "tarif" and entry["pricing_version"] == "2026-12-24"
     assert entry["run"] is None and entry["request_id"] == "msg_1"
 
 

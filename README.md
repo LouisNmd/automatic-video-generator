@@ -155,7 +155,7 @@ Copiez `.env.example` vers `.env`, remplissez-le, puis vérifiez avec `video-gen
 
 **Ressources et données.** Les fichiers fournis avec le code (prompts, polices, `config/settings.yaml` par défaut) restent dans le dépôt ; les données (runs, journaux, musique de fond, jetons de publication) vont dans le dossier de travail (`VIDEO_GEN_DATA`, la racine du dépôt par défaut : rien ne change si vous ne définissez pas cette variable). Un `config/settings.yaml` ou un `.env` placé dans le dossier de travail est prioritaire. `.env` et `settings.yaml` sont relus à chaque commande.
 
-Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes).
+Les modèles Claude se règlent dans `config/settings.yaml` (`llm.model` pour les scripts, `llm.suggest_model` pour les suggestions de thèmes). `llm.effort` (défaut `high`) fixe la durée de réflexion ; il n'est pas envoyé à Haiku.
 
 Si ElevenLabs échoue, le pipeline bascule sur edge-tts avec un avertissement, et `timeline.json` ainsi que `video-gen status` indiquent le moteur réellement utilisé.
 

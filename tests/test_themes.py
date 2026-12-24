@@ -88,7 +88,7 @@ def test_the_themes_model_moves_to_sonnet_once(support: Path) -> None:  # noqa: 
     old = {"llm": {"suggest_model": "claude-haiku-5-5"}}
     store.settings_path().write_text(json.dumps(old), encoding="utf-8")
     store.migrate_settings()
-    assert store.stored_settings_data()["llm"]["suggest_model"] == "claude-sonnet-5-5"
+    assert store.stored_settings_data()["llm"]["suggest_model"] == "claude-sonnet-5-6"
     store.settings_path().write_text(json.dumps(old), encoding="utf-8")
     store.migrate_settings()
     assert store.stored_settings_data() == old

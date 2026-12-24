@@ -28,6 +28,16 @@ def _cut_message(budget: int, answer_chars: int, thinking_chars: int) -> str:
     )
 
 
+#: Stop reasons after which a structured answer cannot be trusted, with what to tell the user.
+_UNUSABLE_STOPS = {
+    "schema_enforcement_failed": "La réponse de Claude ne respecte pas le format demandé. Relancez.",
+    "model_context_window_exceeded": (
+        "La demande et la réponse dépassent ce que Claude peut lire en une fois (fenêtre de contexte). "
+        "Raccourcissez le sujet ou l'angle, puis relancez."
+    ),
+}
+
+
 def _json_format(schema: type[BaseModel]) -> dict[str, Any]:
     """The ``output_config.format`` the SDK builds from ``output_format`` (same schema transformation)."""
     from anthropic.lib._parse._transform import transformed_json_schema
@@ -44,6 +54,13 @@ class LLMClient:
         self.settings = settings
         self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
+    def _output_config(self, model: str) -> dict[str, Any]:
+        """The effort to think with, sent explicitly: Sonnet 5.6 defaults to ``medium`` where 5.5 used ``high``.
+
+        Nothing for Haiku, whose behaviour must not change.
+        """
+        return {} if "haiku" in model else {"effort": self.settings.llm.effort}
+
     def _final(self, **request: Any) -> Any:
         """Send a request as a stream and return the whole message.
 
@@ -51,6 +68,8 @@ class LLMClient:
         required for operations that may take longer than 10 minutes »), whatever the answer's real length, and
         ``llm.max_tokens`` can be set higher in the app's settings. The answer and the billed usage are the same.
         """
+        if config := self._output_config(request["model"]):
+            request["output_config"] = config
         with self._client.messages.stream(**request) as stream:
             return stream.get_final_message()
 
@@ -99,7 +118,7 @@ class LLMClient:
             system=system,
             messages=cast(Any, [{"role": "user", "content": user}]),
             max_tokens=budget,
-            output_config=cast(Any, {"format": _json_format(schema)}),
+            output_config=cast(Any, {"format": _json_format(schema), **self._output_config(model)}),
         ) as stream:
             response = stream.get_final_message()
         costs.record_claude(self.settings, model, response)
@@ -111,6 +130,8 @@ class LLMClient:
                 f"{thinking} caractères de réflexion visibles, {len(answer)} caractères de réponse"
             )
             raise ValueError(_cut_message(budget, len(answer), thinking))
+        if response.stop_reason in _UNUSABLE_STOPS:
+            raise ValueError(_UNUSABLE_STOPS[response.stop_reason])
         if response.stop_reason == "refusal" or not answer:
             raise ValueError(f"Réponse structurée inutilisable (stop_reason={response.stop_reason})")
         return schema.model_validate_json(answer)
