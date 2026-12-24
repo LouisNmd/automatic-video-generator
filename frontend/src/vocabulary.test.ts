@@ -1,11 +1,11 @@
 import { CAMERA_LABELS } from "./labels";
-import { PART_STATUS_TEXT } from "./components/SceneBoard";
-import { STAGE_STATUS_TEXT } from "./components/Stepper";
+import { PART_STATUS_TEXT } from "./shared/board";
+import { STAGE_STATUS_TEXT } from "./features/runs/Stepper";
 import { STEP_LABELS } from "./format";
 
 // The text of the « Vidéo » page (#237): in French, with « vous », and without file names, options or setting names.
 const sources = import.meta.glob(
-  ["./components/*.tsx", "./pages/run/*.tsx", "./pages/RunPage.tsx", "!./**/*.test.tsx"],
+  ["./features/**/*.{ts,tsx}", "./shared/**/*.{ts,tsx}", "./pages/**/*.tsx", "!./**/*.test.{ts,tsx}"],
   { query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
 

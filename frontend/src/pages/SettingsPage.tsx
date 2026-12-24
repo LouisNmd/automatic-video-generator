@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { api, json, type AppInfo } from "../api/client";
-import { BugReportButton } from "../components/BugReportButton";
-import { InstallSection } from "./InstallSection";
-import { KeysSection } from "./KeysSection";
-import { ModelsSection } from "../components/ParallaxModels";
-import { SettingsFormSection } from "./SettingsFormSection";
-import { UpdateSection } from "./UpdateSection";
-import { WorkdirPicker } from "./WorkdirPicker";
+import { type AppInfo } from "../api/client";
+import { BugReportButton } from "../shared/BugReportButton";
+import { InstallSection } from "../features/settings/InstallSection";
+import { KeysSection } from "../features/settings/KeysSection";
+import { ModelsSection } from "../shared/ParallaxModels";
+import { SettingsFormSection } from "../features/settings/SettingsFormSection";
+import { UpdateSection } from "../features/update/UpdateSection";
+import { WorkdirPicker } from "../features/settings/WorkdirPicker";
 import { Button } from "../ui/Button";
 import { Panel } from "../ui/Panel";
+import { openFolder } from "../api/runs";
 
 export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: AppInfo) => void }) {
   const [openError, setOpenError] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
             bump();
           }}
         />
-        <Button onClick={() => api("/api/app/open", json("POST", {})).catch((e: Error) => setOpenError(e.message))}>Ouvrir dans le Finder</Button>
+        <Button onClick={() => openFolder().catch((e: Error) => setOpenError(e.message))}>Ouvrir dans le Finder</Button>
         {openError ? <p className="error small" role="alert">{openError}</p> : null}
       </Panel>
       <KeysSection onChange={bump} />

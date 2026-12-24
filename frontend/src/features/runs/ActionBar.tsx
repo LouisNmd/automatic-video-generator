@@ -1,0 +1,338 @@
+import { formatUsd } from "../../format";
+import type { RunCtx } from "../../shared/useRun";
+import { Button } from "../../ui/Button";
+
+interface BarButton {
+  /** The task this button started is running. */
+  busy?: boolean;
+  label: string;
+  /** Returns the promise of its call, so the button shows the wait (#437). */
+  onClick: () => unknown;
+  disabled?: boolean;
+}
+
+/** What the bar shows for the stage in front of the person: one main action, the others on its left, a reason when it cannot start. */
+export interface BarPlan {
+  primary: BarButton | null;
+  secondary: BarButton[];
+  /** Why the main action is disabled, or what the stage waits for (always text, never a colour only). */
+  why: string | null;
+}
+
+/**
+ * The actions of the stage shown (#227). The server says which stage is in which state; this only maps a state to
+ * the buttons of the table of the ticket: « Lancer » / « Relancer » is the main action while the stage is
+ * `ready`, `failed` or `stale`, « Valider… » while it is `to_validate`.
+ */
+export function barPlan(r: RunCtx): BarPlan {
+  const {
+    current,
+    currentState: state,
+    busy,
+    detail,
+    runCost,
+  } = r;
+  const none: BarPlan = { primary: null, secondary: [], why: null };
+  if (!current || !state) return none;
+  const price = runCost?.paid ? ` · ${formatUsd(runCost.usd_high)}` : "";
+  const waiting = busy
+    ? "Les actions reviennent à la fin de la tâche en cours."
+    : null;
+  const secondary: BarButton[] = [];
+  const validate = (label: string, accept = false): BarButton => ({
+    label,
+    onClick: () => r.validateCurrent(accept),
+    disabled: busy,
+  });
+  const stepOf = ({ keyframes: "visuals", cast: "visuals", voice: "voice", factcheck: "factcheck", hook: "hook", script: "script", assemble: "assemble", clips: "clips" } as Record<string, string>)[current] ?? current;
+  const relaunch = (label: string): BarButton => ({
+    busy: r.working(stepOf),
+    label: label + price,
+    onClick: () => r.runStage(current),
+    disabled: busy,
+  });
+
+  if (current === "publish") {
+    if (state.status === "locked")
+      return { ...none, why: "Validez d'abord l'assemblage." };
+    // « Terminer » is never blocked: a platform left undone is the person's choice (#232).
+    return {
+      primary: {
+        label: "Terminer",
+        onClick: () => {
+          window.location.hash = "#/";
+        },
+        disabled: false,
+      },
+      secondary: [],
+      why: "Publiez à la main : l'application n'envoie rien. Marquez ensuite chaque plateforme comme publiée.",
+    };
+  }
+  const before = r.inBoard ? r.scenesBlocker : null;
+  if (before && (state.status === "locked" || !r.showBoard)) {
+    return {
+      primary: { label: `Aller à l'étape « ${before.label} »`, onClick: () => r.go(before.stage), disabled: busy },
+      secondary: [],
+      why: `Validez d'abord « ${before.label} ».`,
+    };
+  }
+  if (state.status === "locked")
+    return { ...none, why: "Validez d'abord l'étape précédente." };
+  if (state.status === "skipped" && current === "mood")
+    return { ...none, why: "Les personnages sont déjà dessinés : rien à valider ici. Les réglages restent modifiables." };
+  if (state.status === "skipped")
+    return { ...none, why: "Cette étape ne s'applique pas à cette vidéo." };
+  if (state.status === "running")
+    return { ...none, why: "L'étape est en cours." };
+
+  const canValidate = r.canValidate;
+  const canRun = r.canRun;
+
+  // Scene board: the images and the animation are validated scene by scene; the video is assembled from here.
+  if (r.inBoard && !r.showBoard) return none; // the message is in the stage itself (ScenesStage)
+  if (r.inBoard) {
+    const assemble = r.stages.find((s) => s.stage === "assemble");
+    const open = !!assemble && assemble.status !== "locked";
+    // The assembly is locked while an earlier stage is not validated (a script edited after its validation, say):
+    // the bar says which one and takes the person there, instead of a grey button with no reason (#283).
+    const blocker = open
+      ? null
+      : (r.stages.find(
+          (s) => s.stage !== "assemble" && s.stage !== "publish" && s.status !== "validated" && s.status !== "skipped",
+        ) ?? null);
+    const blockedWhy = blocker
+      ? `L'assemblage est verrouillé : l'étape « ${blocker.label} » est ${
+          blocker.status === "stale" ? "à revalider" : blocker.status === "to_validate" ? "à valider" : "à faire"
+        }${blocker.stale_reason ? ` (${blocker.stale_reason})` : ""}.`
+      : null;
+    const goBlocker: BarButton | null = blocker
+      ? { label: `Aller à l'étape « ${blocker.label} »`, onClick: () => r.go(blocker.stage), disabled: busy }
+      : null;
+    const assembleButton: BarButton = {
+      label: "Assembler la vidéo · gratuit",
+      onClick: () => r.runStage("assemble").then(() => r.go("assemble")),
+      disabled: busy || !open,
+    };
+    const scenes = r.detail.scenes ?? [];
+    const shown = scenes.find((s) => s.index === r.sceneIndex) ?? null;
+    const isDone = (s: (typeof scenes)[number]) =>
+      Object.values(s.states ?? {}).every((p) => p.status === "validated" || p.status === "skipped");
+    const hint = "Raccourcis : ← → changent de scène, ⌘ Entrée valide, Espace lance la lecture.";
+    const why = waiting ?? hint;
+    const whyDone = waiting ?? blockedWhy ?? hint;
+    if (current === "keyframes" && canRun) {
+      return {
+        primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
+        secondary: open ? [assembleButton] : [],
+        why: waiting ?? (open ? null : "Validez d'abord toutes les scènes."),
+      };
+    }
+    if (r.sheet && shown) {
+      // Nothing is validated from the contact sheet: the bar only goes back to the scene (#235).
+      return {
+        primary: { label: `Revenir à la scène ${shown.index + 1}`, onClick: () => r.setSheet(false), disabled: false },
+        secondary: [],
+        why: waiting ?? "La planche sert à comparer les images : on valide une scène à la fois.",
+      };
+    }
+    const goAssemble: BarButton = {
+      label: "Passer à l'assemblage",
+      onClick: () => r.go("assemble"),
+      disabled: busy || !open,
+    };
+    if (scenes.length > 0 && scenes.every(isDone)) {
+      if (goBlocker) return { primary: goBlocker, secondary: [], why: whyDone };
+      return { primary: goAssemble, secondary: [assembleButton], why: whyDone };
+    }
+    if (!shown) return { primary: assembleButton, secondary: [], why: waiting ?? "Validez d'abord toutes les scènes." };
+    const number = shown.index + 1;
+    const after = shown.next_after ?? null;
+    if (isDone(shown)) {
+      return {
+        primary: {
+          label:
+            after === null
+              ? goBlocker
+                ? goBlocker.label
+                : "Passer à l'assemblage"
+              : `Aller à la scène ${after + 1}`,
+          onClick: () =>
+            after === null
+              ? goBlocker
+                ? goBlocker.onClick()
+                : r.go("assemble")
+              : r.setSceneIndex(after),
+          disabled: busy,
+        },
+        secondary: [],
+        why: after === null ? whyDone : why,
+      };
+    }
+    const label =
+      after === null
+        ? `Valider la scène ${number}, la dernière`
+        : `Valider la scène ${number} et passer à la ${after + 1}`;
+    return {
+      primary: { label, onClick: () => r.validateScene(shown.index), disabled: busy },
+      secondary: open ? [assembleButton] : [],
+      why,
+    };
+  }
+  if (
+    current === "voice" &&
+    (state.status === "to_validate" || state.status === "validated")
+  ) {
+    // The whole take is read at once: redoing it is paid and says so before it starts.
+    secondary.push({
+      label: "Refaire la voix",
+      busy: r.working("voice"),
+      disabled: busy,
+      onClick: () =>
+        r.runAction(
+          { action: "regenerate", step: "voice" },
+          "Refaire la voix",
+          "La voix est lue d'une seule prise : c'est toute la voix qui sera refaite, pas seulement une scène.",
+        ),
+    });
+  }
+  if (current === "script")
+    secondary.push({
+      label: "Relire",
+      busy: r.working("review"),
+      onClick: () => r.reviewScript(),
+      disabled: busy,
+    });
+
+  if (current === "assemble") {
+    if (state.status === "ready")
+      return {
+        primary: { ...relaunch(""), label: "Assembler la vidéo · gratuit" },
+        secondary,
+        why: waiting,
+      };
+    if (canValidate && state.status === "to_validate" && detail?.assembly_outdated) {
+      // The server says a choice changed after the assembly (#230): redo the video first.
+      return {
+        primary: relaunch("Réassembler"),
+        secondary: [validate("Valider tel quel"), ...secondary],
+        why: waiting,
+      };
+    }
+    if (canValidate && state.status === "to_validate") {
+      return {
+        primary: validate("Valider et passer à la publication"),
+        secondary: [relaunch("Réassembler"), ...secondary],
+        why: waiting,
+      };
+    }
+    return {
+      primary: canRun ? relaunch("Réassembler") : null,
+      secondary: canValidate ? [validate("Valider tel quel")] : [],
+      why: waiting,
+    };
+  }
+
+  if (current === "hook") {
+    if (state.status === "ready") {
+      return {
+        primary: relaunch("Chercher des accroches"),
+        secondary,
+        why:
+          waiting ?? "Vous pouvez aussi garder l'accroche actuelle, plus bas.",
+      };
+    }
+    const rest = canRun ? [relaunch("Proposer d'autres accroches")] : [];
+    if (state.status === "to_validate") {
+      return {
+        primary: validate("Valider l'accroche"),
+        secondary: [relaunch("Proposer d'autres accroches"), ...secondary],
+        why: waiting,
+      };
+    }
+    return {
+      primary: rest[0] ?? null,
+      secondary: canValidate ? [validate("Valider l'accroche")] : [],
+      why: waiting,
+    };
+  }
+
+  if (
+    current === "factcheck" &&
+    canValidate &&
+    (detail.factcheck?.false_count ?? 0) > 0
+  ) {
+    return {
+      primary: { ...validate("Valider"), disabled: true },
+      secondary: [
+        validate("Maintenir le texte", true),
+        {
+          label: "Corriger le script",
+          onClick: () => r.go("script"),
+          disabled: busy,
+        },
+      ],
+      why:
+        waiting ??
+        "Une affirmation est jugée fausse : corrigez le script ou maintenez le texte.",
+    };
+  }
+
+  if (state.status === "to_validate") {
+    return {
+      primary: validate("Valider"),
+      secondary,
+      why: waiting,
+    };
+  }
+  // Stale or to redo: the stage is started again (the server redoes only what changed); validating as it is stays possible.
+  if (canRun) {
+    return {
+      primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
+      secondary: [
+        ...(canValidate ? [validate("Valider tel quel")] : []),
+        ...secondary,
+      ],
+      why: waiting,
+    };
+  }
+  return {
+    primary: canValidate ? validate("Valider") : null,
+    secondary,
+    why: waiting,
+  };
+}
+
+/** The fixed bar at the bottom of the « Vidéo » page: secondary actions on the left, the one main action on the right. */
+export function ActionBar({ r }: { r: RunCtx }) {
+  if (r.stages.length === 0) return null;
+  const plan = barPlan(r);
+  if (!plan.primary && plan.secondary.length === 0 && !plan.why) return null;
+  return (
+    <section className="action-bar" aria-label="Actions de l'étape">
+      <div className="action-bar-inner">
+        <div className="action-bar-left">
+          {plan.secondary.map((b) => (
+            <Button
+              key={b.label}
+              busy={b.busy}
+              disabled={b.disabled}
+              onClick={b.onClick}
+            >
+              {b.label}
+            </Button>
+          ))}
+          {plan.why ? <span className="small muted">{plan.why}</span> : null}
+        </div>
+        {plan.primary ? (
+          <Button variant="primary"
+            busy={plan.primary.busy}
+            disabled={plan.primary.disabled}
+            onClick={plan.primary.onClick}
+          >
+            {plan.primary.label}
+          </Button>
+        ) : null}
+      </div>
+    </section>
+  );
+}

@@ -18,7 +18,7 @@ const RULES: [string, RegExp][] = [
 /** Kept by hand on purpose: what, where, why. */
 const EXCEPTIONS: { file: string; match: RegExp; why: string }[] = [
   {
-    file: "./components/Engine2DPanel.tsx",
+    file: "./features/scenes/MarkBoard.tsx",
     match: /<button\b(?=[\s\S]{0,200}?mark-dot)/g,
     why: "a mark placed on a picture: a dot of 1rem, not a button of the app",
   },

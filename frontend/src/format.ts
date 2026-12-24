@@ -45,3 +45,5 @@ export function formatUsd(value: number | null | undefined): string {
 export function formatEur(value: number): string {
   return `${value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
+
+export const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} Mo`;

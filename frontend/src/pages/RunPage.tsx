@@ -1,20 +1,20 @@
 import { Spinner } from "../ui/Spinner";
-import { DraftsContext } from "../components/drafts";
-import type { PlanProposal } from "../components/SceneStructure";
-import { JobPanel } from "../components/JobPanel";
-import { ActionBar } from "./run/ActionBar";
-import { AssembleStage } from "./run/AssembleStage";
-import { CastStage } from "./run/CastStage";
-import { FactcheckStage } from "./run/FactcheckStage";
-import { HookStage } from "./run/HookStage";
-import { MoodStage } from "./run/MoodStage";
-import { PublishStage } from "./run/PublishStage";
-import { ScenesStage } from "./run/ScenesStage";
-import { ScriptStage } from "./run/ScriptStage";
-import { StageBar } from "./run/StageBar";
-import { RunHeader } from "./run/RunHeader";
-import { VoiceStage } from "./run/VoiceStage";
-import { useRun, type RunCtx } from "./run/useRun";
+import { DraftsContext } from "../shared/drafts";
+import type { PlanProposal } from "../shared/board";
+import { JobPanel } from "../shared/JobPanel";
+import { ActionBar } from "../features/runs/ActionBar";
+import { AssembleStage } from "../features/montage/AssembleStage";
+import { CastStage } from "../features/cast/CastStage";
+import { FactcheckStage } from "../features/factcheck/FactcheckStage";
+import { HookStage } from "../features/hook/HookStage";
+import { MoodStage } from "../features/scenes/MoodStage";
+import { PublishStage } from "../features/publish/PublishStage";
+import { ScenesStage } from "../features/scenes/ScenesStage";
+import { ScriptStage } from "../features/script/ScriptStage";
+import { StageBar } from "../features/runs/StageBar";
+import { RunHeader } from "../features/runs/RunHeader";
+import { VoiceStage } from "../features/voice/VoiceStage";
+import { useRun, type RunCtx } from "../shared/useRun";
 
 /**
  * The « Vidéo » page (#225): a frame (header, stage bar, task, summary) and one component per stage. Only the
