@@ -58,6 +58,7 @@ Clair ou sombre suit macOS.
 - Une seule action `primary` par écran.
 - Un clic qui attend une réponse le montre : `onClick` rend la promesse de l'appel (jamais `void`), et `Button`
   affiche le rond après 200 ms, sauf pendant qu'une confirmation attend la personne. `busy` pour une tâche de la vidéo.
+  Le bouton s'élargit alors à droite pour le rond (un lien garde une marge à côté de lui).
 - Un bouton payant affiche son prix.
 - `danger` seulement pour supprimer.
 - Un état ne se dit jamais par la couleur seule : un mot ou une forme l'accompagne.
