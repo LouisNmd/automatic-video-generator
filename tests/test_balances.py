@@ -13,7 +13,8 @@ import requests
 from fastapi.testclient import TestClient
 from loguru import logger
 
-from video_pipeline.app import balances_api, keys
+from video_pipeline.app import keys
+from video_pipeline.app.routes import balances as balances_api
 from video_pipeline.app.server import AppContext
 from video_pipeline.connectors import balances as bal
 from video_pipeline.core.config import Settings
@@ -200,7 +201,7 @@ def env(client: Env) -> Env:  # noqa: F811
 
 
 def _book(env: Env, monkeypatch: pytest.MonkeyPatch, session: Any) -> None:
-    monkeypatch.setattr("video_pipeline.app.balances_api.new_session", lambda: session)
+    monkeypatch.setattr("video_pipeline.app.routes.balances.new_session", lambda: session)
 
 
 def _workdir(env: Env) -> Path:

@@ -135,20 +135,8 @@ from ..workflow.validation import (
     stage_states,
     validate_stage,
 )
-from . import (
-    ambience_api,
-    archive_api,
-    balances_api,
-    engine2d_api,
-    hook_api,
-    models_api,
-    self_update,
-    shots_api,
-    store,
-    titles_api,
-    update_api,
-)
 from . import keys as keystore
+from . import self_update, store
 from .bug_report import build_report
 from .clipboard import copy_to_clipboard
 from .costs_report import CostsReport, MonthlyCosts, monthly, report, to_csv
@@ -156,6 +144,15 @@ from .health import Check, installation_report
 from .jobs import Job, JobRegistry, JobView, RunBusyError, task_record, worker_env
 from .models_download import ModelDownloader
 from .publication import PublishKit, preview
+from .routes import ambience as ambience_api
+from .routes import archive as archive_api
+from .routes import balances as balances_api
+from .routes import engine2d as engine2d_api
+from .routes import hook as hook_api
+from .routes import models as models_api
+from .routes import shots as shots_api
+from .routes import titles as titles_api
+from .routes import update as update_api
 from .run_detail import RunDetail, build_detail, watch_run
 from .runs import RunSummary, list_runs, run_folder
 from .settings_form import SettingsForm, build_form

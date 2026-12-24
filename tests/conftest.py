@@ -108,7 +108,7 @@ def _no_balance_network(monkeypatch: pytest.MonkeyPatch) -> None:
         def get(self, *args: object, **kwargs: object) -> requests.Response:  # type: ignore[override]
             raise requests.ConnectionError("réseau coupé dans les tests")
 
-    monkeypatch.setattr("video_pipeline.app.balances_api.new_session", lambda: Offline())
+    monkeypatch.setattr("video_pipeline.app.routes.balances.new_session", lambda: Offline())
 
 
 @pytest.fixture(autouse=True)

@@ -16,11 +16,11 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..core import run_files
-from ..core import run_state as rs
-from ..core.beam_place import BeamPlacement, load_placement, save_placement
-from ..core.config import Settings
-from ..core.drawings import (
+from ...core import run_files
+from ...core import run_state as rs
+from ...core.beam_place import BeamPlacement, load_placement, save_placement
+from ...core.config import Settings
+from ...core.drawings import (
     CONFIDENCE_THRESHOLD,
     MARKED_KINDS,
     LayerEntry,
@@ -31,27 +31,27 @@ from ..core.drawings import (
     load_marks,
     marks_path,
 )
-from ..core.files import write_text_atomic
-from ..core.hashing import sha256_file
-from ..core.run_files import load_script
-from ..core.run_lock import RunLockedError, run_lock
-from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
-from ..core.script_models import Script
-from ..core.staging import RECIPE_LABELS, plan_recipes, reason
-from ..engines.clips.generator import ClipGenerator
-from ..engines.images.archive import records
-from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator, find_cast
-from ..engines.images.layers.marks import light_marks
-from ..engines.images.layers.refusals import RecheckResult, RefusalReport
-from ..engines.images.layers.refusals import report as refusal_report
-from ..engines.images.layers.stills import REPLACED_DIR
-from ..engines.montage.preview_state import PreviewState
-from ..engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
-from ..workflow import editing
-from ..workflow.planning import Plan, plan_layers
-from ..workflow.scene_validation import scene_states
-from .jobs import JobView
-from .layers_review import ReviewItem, layers_review
+from ...core.files import write_text_atomic
+from ...core.hashing import sha256_file
+from ...core.run_files import load_script
+from ...core.run_lock import RunLockedError, run_lock
+from ...core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
+from ...core.script_models import Script
+from ...core.staging import RECIPE_LABELS, plan_recipes, reason
+from ...engines.clips.generator import ClipGenerator
+from ...engines.images.archive import records
+from ...engines.images.layers.generator import LAYERS_DIR, LayerGenerator, find_cast
+from ...engines.images.layers.marks import light_marks
+from ...engines.images.layers.refusals import RecheckResult, RefusalReport
+from ...engines.images.layers.refusals import report as refusal_report
+from ...engines.images.layers.stills import REPLACED_DIR
+from ...engines.montage.preview_state import PreviewState
+from ...engines.motion2d.scene2d_effects import EFFECTS, INTENSITIES, BeamShape, normalize, read_seen
+from ...workflow import editing
+from ...workflow.planning import Plan, plan_layers
+from ...workflow.scene_validation import scene_states
+from ..jobs import JobView
+from ..layers_review import ReviewItem, layers_review
 
 __all__ = ["register"]
 
@@ -878,7 +878,7 @@ def register(
         import cv2
         import numpy as np
 
-        from ..engines.images.layers.analysis import save_png  # late too, same reason
+        from ...engines.images.layers.analysis import save_png  # late too, same reason
 
         decoded = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if decoded is None:
