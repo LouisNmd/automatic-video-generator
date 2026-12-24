@@ -30,6 +30,8 @@ Clair ou sombre suit macOS.
 - Espacements 4, 8, 12, 16, 24. Rayons 4 px (contrôles), 6 px (panneaux), 999 px (pastilles).
 - Hauteurs : bouton 30 px, petit bouton 26 px, champ 32 px.
 - Aucune ombre, sauf les fenêtres et les menus flottants. Police du système, aucune ajoutée.
+- Niveaux, de bas en haut : `--z-content`, `--z-bar` (barre d'action), `--z-menu`, `--z-modal` (fenêtres, rendues à
+  la racine du document). Aucun `z-index` en chiffre hors de `tokens.css`.
 - Le fond derrière une image reste neutre ; rien ne la couvre ni ne la teinte.
 
 ## Composants (`frontend/src/ui/`)

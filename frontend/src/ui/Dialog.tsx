@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -50,11 +51,13 @@ export function Dialog({
     }
   };
 
-  return (
+  // At the root of the document: inside a menu or a sticky block, its level would only count within it (#439).
+  return createPortal(
     <div className="modal-backdrop" onKeyDown={onKeyDown}>
       <div className={className ? `modal ${className}` : "modal"} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
