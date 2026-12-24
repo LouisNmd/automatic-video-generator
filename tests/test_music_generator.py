@@ -191,7 +191,6 @@ def test_a_title_is_a_clean_file_name(eleven: Settings, tmp_path: Path) -> None:
     assert music_generator.keep_music(eleven, sample.name, "../../etc/.passwd: *?").parent == tmp_path / "m"
     assert music_generator.clean_title("  ..Épique/ & Cie!  ") == "Épique Cie"
     assert music_generator.clean_title("///") == "Musique"
-    assert music_generator.proposed_title("Léger et curieux").startswith("Léger et curieux 20")
 
 
 def test_without_a_folder_the_caller_gives_one_or_it_is_an_error(eleven: Settings, tmp_path: Path) -> None:

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import math
 import re
-import unicodedata
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -517,23 +516,6 @@ def _opening_events(
         style = "Opening" if layout.font_size != config.font_size else "Default"
         events += _events(start, end, style, layout.font_size, layout.lines, rendered, keys, "", config, size)
     return events
-
-
-def printable_title(title: str) -> str:
-    """The title as the caption font can draw it: no emoji or symbol, no ASS control character, one line.
-
-    An older or hand-typed title may hold an emoji; Montserrat has none, libass would draw an empty box.
-    """
-    drawn = unicodedata.normalize("NFC", title)
-    kept = [
-        c
-        for c in drawn
-        if c not in "{}\\\ufe0f"
-        and unicodedata.category(c) not in {"Cs", "Cf", "Cn", "Cc"}
-        # Emoji and pictographs live above U+2000; the symbols of Latin text (° ©) are below and drawn by the font.
-        and not (unicodedata.category(c) in {"So", "Sk"} and ord(c) >= 0x2000)
-    ]
-    return " ".join("".join(kept).split())
 
 
 def _check_event(event: str) -> None:

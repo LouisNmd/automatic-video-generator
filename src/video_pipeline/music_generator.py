@@ -217,11 +217,6 @@ def clean_title(title: str) -> str:
     return re.sub(r"\s+", " ", text)[:80].strip(" .") or "Musique"
 
 
-def proposed_title(mood_or_prompt: str) -> str:
-    """The title offered on the screen: the mood (or ``Musique``) and today's date."""
-    return f"{clean_title(mood_or_prompt)} {datetime.now().date().isoformat()}"
-
-
 def keep_music(settings: Settings, sample: str, title: str, folder: Path | None = None) -> Path:
     """Copy a trial, as it is, into the music folder as ``<title>.mp3`` (and its note), never over a file.
 

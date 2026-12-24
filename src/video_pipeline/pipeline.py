@@ -928,21 +928,6 @@ class Pipeline:
             return []
         return [scene for scene in scenes if isinstance(scene, dict)]
 
-    @staticmethod
-    def _essential_scenes(run_dir: Path) -> set[int]:
-        """The scenes that say an essential piece of information (tolerant: none when the script has no essentials)."""
-        try:
-            essentials = json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")).get("essentials", [])
-            return {
-                int(i)
-                for item in essentials
-                if isinstance(item, dict)
-                for i in item.get("scenes", [])
-                if isinstance(i, int)
-            }
-        except (OSError, ValueError, AttributeError, TypeError):
-            return set()
-
     def _step_captions(self, run_dir: Path, state: RunState, timeline: Timeline) -> Path:
         # Cheap and fully derived from the timeline: always rebuilt.
         return self._run_step(

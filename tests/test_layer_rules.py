@@ -38,7 +38,7 @@ PLACES: dict[str, str] = {
             "theme_suggester script_generator script_review script_rewrite script_style scene_structure plan_writer "
             "motion_writer proofreader silent_edits silent_voice fact_checker hook_engine title_engine voice_generator "
             "voices visuals layers archive image_texts image_rewriter shot_review motion2d scene2d_effects clips "
-            "clip_motion music music_generator sfx_generator sfx_audio ambience loudness user_folders captions "
+            "clip_motion music music_generator sfx_generator ambience loudness user_folders captions "
             "caption_widths camera effects transitions assembler scene_render preview_state publishing"
         ),
         "engines",

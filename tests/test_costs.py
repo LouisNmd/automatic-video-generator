@@ -99,7 +99,7 @@ def test_llm_calls_are_recorded_in_the_run_of_the_current_step(tmp_path: Path) -
     run = tmp_path / "20261208_run"
     run.mkdir()
     with costs.context(run, "script"):
-        assert client.complete("system", "user") == "ok"
+        assert client.research("system", "user", max_searches=1)[0] == "ok"
     (entry,) = _entries(run / costs.COSTS)
     assert entry["run"] == "20261208_run" and entry["step"] == "script" and entry["service"] == "claude"
 
