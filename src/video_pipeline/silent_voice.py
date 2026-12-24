@@ -40,7 +40,7 @@ def _take(run_dir: Path) -> dict[str, Any] | None:
 
 def _valid(settings: Settings, cached: dict[str, Any], raw: dict[str, Any], texts: list[str]) -> bool:
     generator = VoiceGenerator(settings.state_view())
-    return bool(cached["key"] == generator._take_key(generator.take_text(texts, scene_beats(raw.get("scenes", [])))))
+    return generator.take_matches(cached["key"], texts, scene_beats(raw.get("scenes", [])))
 
 
 def _heard(settings: Settings, cached: dict[str, Any], before: dict[str, Any]) -> list[str] | None:
@@ -68,7 +68,7 @@ def voice_impact(
         reason = why_not(old, new) if old != new else None
         if reason:
             generator = VoiceGenerator(settings.state_view())
-            estimate = costs.estimate_voice(settings, len(generator.take_text(texts, scene_beats(after["scenes"]))))
+            estimate = costs.estimate_voice(settings, len(generator.take_text(texts)))
             price = f" (≈ {estimate.usd:.2f} $)".replace(".", ",")
             return VoiceImpact(
                 silent=False, message=f"La voix sera à refaire{price} : scène {i + 1}, {reason}.{recheck}"

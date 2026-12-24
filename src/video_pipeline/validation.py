@@ -498,8 +498,8 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
     cached = _json(run_dir / rs.VOICE_DIR / TAKE_DATA)
     if isinstance(cached, dict) and cached.get("key") and texts:
         generator = VoiceGenerator(settings)
-        key = generator._take_key(generator.take_text(heard_texts(cached, texts), scene_beats(raw.get("scenes", []))))
-        if cached["key"] != key:
+        beats = scene_beats(raw.get("scenes", []))
+        if not generator.take_matches(cached["key"], heard_texts(cached, texts), beats):
             reasons["voice"] = "le texte a changé : toute la voix est à refaire"
     try:
         cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR, None)
