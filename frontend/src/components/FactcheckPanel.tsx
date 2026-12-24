@@ -121,7 +121,7 @@ function SceneFix({
       <VoiceImpactNotice impact={changed ? (check?.voice ?? null) : null} agreed={agreed} onChange={setAgreed} />
       {error ? <p className="error small">{error}</p> : null}
       <div className="row">
-        <Button variant="primary" disabled={working || !text.trim()} onClick={() => void save()}>
+        <Button variant="primary" disabled={working || !text.trim()} onClick={() => save()}>
           Enregistrer
         </Button>
         <Button disabled={working} onClick={onClose}>

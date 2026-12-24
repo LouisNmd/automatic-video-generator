@@ -44,7 +44,7 @@ export function FactcheckStage({ r }: { r: RunCtx }) {
         busy={r.busy}
         beforeSave={r.guardEdit("factcheck")}
         saved={r.onFactcheckFixed}
-        recheck={() => void r.runStage("factcheck")}
+        recheck={() => r.runStage("factcheck")}
       />
         </>
       ) : null}

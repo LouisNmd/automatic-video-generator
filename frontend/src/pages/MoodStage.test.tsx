@@ -17,6 +17,7 @@ test("« Ambiance » says what will be redrawn before saving, and saves only the
   const r = {
     current: "mood",
     busy: false,
+    working: () => false,
     detail: { id: "r", setting: "Paris", palette: "warm" },
     guardEdit: () => async () => true,
     onSaved,

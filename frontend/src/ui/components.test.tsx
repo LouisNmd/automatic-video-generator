@@ -32,7 +32,7 @@ describe("composants partagés", () => {
       </>,
     );
     expect(screen.getByRole("button", { name: "Valider" }).getAttribute("type")).toBe("button");
-    expect(screen.getByRole("button", { name: "Envoi" }).getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("button", { name: "Envoi" }).getAttribute("aria-disabled")).toBe("true");
     for (const name of ["Envoi", "Non", "Valider", "Voir"]) fireEvent.click(screen.getByRole("button", { name }));
     expect(click).toHaveBeenCalledTimes(2);
   });

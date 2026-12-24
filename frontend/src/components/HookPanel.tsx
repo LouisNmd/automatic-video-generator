@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { useCallback, useEffect, useState } from "react";
 import {
   ApiError,
@@ -30,6 +31,8 @@ interface Props {
   changed: (job?: JobView) => void;
   /** Starts the search for hooks (paid: the page asks for the confirmation). */
   search: () => void;
+  /** The hook search is running. */
+  searching?: boolean;
   /** Validates the stage keeping a claim the check did not confirm (the person's explicit decision). */
   keep: () => void;
 }
@@ -102,7 +105,7 @@ function Card({
  * The « Accroche » stage: choose among the finalists on text, accept the edits of the other scenes one by one, check the
  * facts of the scenes that changed. The server computes everything (words, duration, cost, statuses): nothing here does.
  */
-export function HookPanel({ run, busy, version, beforeSave, changed, search, keep }: Props) {
+export function HookPanel({ run, busy, version, beforeSave, changed, search, searching, keep }: Props) {
   const ask = useConfirm();
   const [view, setView] = useState<HookView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +225,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
     }
   };
 
-  if (!view) return error ? <p className="error small">{error}</p> : <p className="small muted">Chargement…</p>;
+  if (!view) return error ? <p className="error small">{error}</p> : <p className="small muted"><Spinner>Chargement…</Spinner></p>;
   if (!view.enabled)
     return (
       <p className="small muted">
@@ -247,10 +250,10 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             fait lire comme par un spectateur, puis vous en présente trois. Vous pouvez aussi garder l'accroche actuelle.
           </p>
           <div className="actions">
-            <Button disabled={busy} onClick={search}>
+            <Button busy={searching} disabled={busy} onClick={search}>
               Chercher des accroches
             </Button>
-            <Button disabled={busy || working} onClick={() => void api(`${base}/choice`, json("PUT", { kind: "current" })).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
+            <Button disabled={busy || working} onClick={() => api(`${base}/choice`, json("PUT", { kind: "current" })).then(() => { void load(); changed(); }, (e: Error) => setError(e.message))}>
               Garder l'accroche actuelle
             </Button>
           </div>
@@ -351,10 +354,10 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             </ul>
           ) : null}
           <div className="actions">
-            <Button disabled={!pick || !!refusal || busy || working} onClick={() => void confirmChoice()}>
+            <Button disabled={!pick || !!refusal || busy || working} onClick={() => confirmChoice()}>
               {pick?.kind === "current" ? "Garder l'accroche actuelle" : "Choisir cette accroche"}
             </Button>
-            <Button disabled={busy} onClick={search}>
+            <Button busy={searching} disabled={busy} onClick={search}>
               Proposer d'autres accroches
             </Button>
           </div>
@@ -378,7 +381,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
               <p className="small warn">
                 Les scènes {(check.scenes ?? []).map((i) => i + 1).join(", ")} ont changé : leurs faits sont à revérifier avant de valider.
               </p>
-              <Button disabled={busy} onClick={() => void recheck()}>
+              <Button disabled={busy} onClick={() => recheck()}>
                 Revérifier les scènes modifiées ({(check.scenes ?? []).length})
               </Button>
             </>
@@ -400,7 +403,7 @@ export function HookPanel({ run, busy, version, beforeSave, changed, search, kee
             </div>
           ) : null}
           {view.can_revert ? (
-            <Button disabled={busy} onClick={() => void revert()}>
+            <Button disabled={busy} onClick={() => revert()}>
               Revenir au texte d'avant
             </Button>
           ) : null}

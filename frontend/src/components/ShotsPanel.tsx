@@ -16,6 +16,7 @@ export function ShotsPanel({
   run,
   refresh,
   disabled,
+  working,
   onJob,
   onSaved,
 }: {
@@ -23,6 +24,8 @@ export function ShotsPanel({
   /** Changes when the run does: the block is read again. */
   refresh: unknown;
   disabled?: boolean;
+  /** The reading or search started here is running. */
+  working?: boolean;
   onJob: (job: JobView) => void;
   onSaved: () => void;
 }) {
@@ -81,17 +84,17 @@ export function ShotsPanel({
       {c.status === "accepted" ? <p className="small">Nouvelle image acceptée.</p> : null}
       {c.ready ? (
         <div className="actions">
-          <Button size="small" disabled={disabled} onClick={() => void send("/accept", { scenes: [c.index] })}>
+          <Button size="small" disabled={disabled} onClick={() => send("/accept", { scenes: [c.index] })}>
             Accepter
           </Button>
-          <Button size="small" disabled={disabled} onClick={() => void send(`/${c.index}/keep`, {})}>
+          <Button size="small" disabled={disabled} onClick={() => send(`/${c.index}/keep`, {})}>
             Garder l'ancienne
           </Button>
         </div>
       ) : null}
       {c.revertible ? (
         <div className="actions">
-          <Button size="small" disabled={disabled} onClick={() => void send(`/${c.index}/revert`, {})}>
+          <Button size="small" disabled={disabled} onClick={() => send(`/${c.index}/revert`, {})}>
             Revenir à l'ancienne image
           </Button>
         </div>
@@ -107,11 +110,11 @@ export function ShotsPanel({
         n'est appliqué ni redessiné sans votre accord.
       </p>
       <div className="actions">
-        <Button disabled={disabled} onClick={() => void review()}>
+        <Button busy={working} disabled={disabled} onClick={() => review()}>
           Relire les images ({formatUsd(view.usd_low)} à {formatUsd(view.usd_high)})
         </Button>
         {waiting.length > 1 ? (
-          <Button disabled={disabled} onClick={() => void send("/accept", {})}>
+          <Button disabled={disabled} onClick={() => send("/accept", {})}>
             Tout accepter
           </Button>
         ) : null}

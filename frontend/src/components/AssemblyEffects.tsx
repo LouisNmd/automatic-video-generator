@@ -61,7 +61,7 @@ export function AssemblyEffects({
     setError(null);
     const body: Record<string, unknown> = { flash_scenes: flash };
     if (music !== undefined) body.music = music;
-    api<Assembly>(url, json("PUT", body)).then(
+    return api<Assembly>(url, json("PUT", body)).then(
       (next) => {
         setState(normalised(next));
         setSaved(true);

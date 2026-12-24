@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { DraftsContext } from "../components/drafts";
 import type { PlanProposal } from "../components/SceneStructure";
 import { JobPanel } from "../components/JobPanel";
@@ -22,7 +23,7 @@ import { useRun, type RunCtx } from "./run/useRun";
 export function RunPage({ id, stage, scene }: { id: string; stage?: string; scene?: number }) {
   const run = useRun(id, stage, scene);
   if (run.error) return <p className="error">{run.error}</p>;
-  if (!run.detail) return <p className="muted">Chargement…</p>;
+  if (!run.detail) return <p className="muted"><Spinner>Chargement…</Spinner></p>;
   const r = run as RunCtx;
   return (
     <DraftsContext.Provider value={r.drafts}>
@@ -48,7 +49,7 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
             r.load();
           }}
           onResume={(accept) =>
-            void r.runAction(
+            r.runAction(
               { action: "resume", accept_factcheck: accept },
               accept ? "Maintenir le texte malgré la vérification" : "Reprendre",
               accept ? "Les affirmations jugées fausses resteront dans la vidéo." : undefined,

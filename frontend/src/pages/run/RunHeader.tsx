@@ -1,3 +1,4 @@
+import { Spinner } from "../../ui/Spinner";
 import { useState } from "react";
 import { api, json, type CostsReport } from "../../api/client";
 import { AlertsButton, type Alert } from "../../components/AlertsButton";
@@ -65,7 +66,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
                 <p className="small muted">Aucun appel enregistré pour cette vidéo.</p>
               )
             ) : failed ? null : (
-              <p className="small muted">Chargement…</p>
+              <p className="small muted"><Spinner>Chargement…</Spinner></p>
             )}
             <p className="small">
               <a href="#/couts">Voir la page Coûts</a>
@@ -76,7 +77,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
         <BugReportButton run={r.id} scene={r.inBoard ? r.sceneIndex : null} />
         <Disclosure title="⋯" summaryProps={{ "aria-label": "Autres options de la vidéo" }}>
           <div className="run-pop">
-            <Button onClick={() => api("/api/app/open", json("POST", { run: detail.id }))}>Ouvrir dans le Finder</Button>
+            <Button onClick={() => api("/api/app/open", json("POST", { run: detail.id })).catch((e: Error) => r.setActionError(e.message))}>Ouvrir dans le Finder</Button>
             <p className="small muted">
               {detail.topic} · {formatDate(detail.created_at)}
               <br />

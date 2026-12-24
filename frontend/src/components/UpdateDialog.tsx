@@ -71,7 +71,7 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
 
   const busy = phase === "downloading" || phase === "checking";
   return (
-    <Dialog label="Mise à jour" onClose={closing ? undefined : busy ? () => void cancel() : onClose}>
+    <Dialog label="Mise à jour" onClose={closing ? undefined : busy ? () => cancel() : onClose}>
         <h3>
           Version {update.current} → {update.latest}
         </h3>
@@ -102,12 +102,12 @@ export function UpdateDialog({ update, onClose, poll = 500 }: { update: UpdateVi
         {closing ? null : (
           <div className="actions end">
             {busy ? (
-              <Button onClick={() => void cancel()}>Annuler</Button>
+              <Button onClick={() => cancel()}>Annuler</Button>
             ) : (
               <>
                 <Button onClick={onClose}>Plus tard</Button>
                 {update.can_install ? (
-                  <Button variant="primary" onClick={() => void (phase === "ready" ? install() : start())}>
+                  <Button variant="primary" onClick={() => (phase === "ready" ? install() : start())}>
                     Mettre à jour
                   </Button>
                 ) : null}

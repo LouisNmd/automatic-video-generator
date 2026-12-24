@@ -16,6 +16,7 @@ export function RewritePanel({
   instructions,
   onInstructions,
   onRewrite,
+  rewriting,
   beforeSave,
   onSaved,
 }: {
@@ -24,6 +25,8 @@ export function RewritePanel({
   instructions: string;
   onInstructions: (text: string) => void;
   onRewrite: (includePoints: boolean) => void;
+  /** The rewrite is running. */
+  rewriting?: boolean;
   beforeSave: () => Promise<boolean>;
   onSaved: (result: ScriptSaved) => void;
 }) {
@@ -77,7 +80,7 @@ export function RewritePanel({
           signalés
         </label>
       ) : null}
-      <Button disabled={busy || (!written && !found)} onClick={() => onRewrite(points)}>
+      <Button busy={rewriting} disabled={busy || (!written && !found)} onClick={() => onRewrite(points)}>
         Demander la réécriture
       </Button>
       {!written && !found ? <p className="small muted">Écrivez une consigne, ou relisez le script pour signaler des points.</p> : null}
@@ -115,7 +118,7 @@ export function RewritePanel({
                 La prononciation ne change pas : garder la voix
               </label>
             ) : null}
-            <Button disabled={busy} onClick={() => void accept(members[0])}>
+            <Button disabled={busy} onClick={() => accept(members[0])}>
               {members.length > 1 ? `Accepter ensemble les scènes ${numbers}` : `Accepter la scène ${numbers}`}
             </Button>
           </div>

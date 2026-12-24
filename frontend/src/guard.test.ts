@@ -60,4 +60,10 @@ describe("charte graphique", () => {
     const radii = [...sheets.matchAll(/border-radius:\s*([^;}]+)/g)].flatMap((m) => m[1].trim().split(/\s+/));
     expect(radii.filter((v) => !["0", "4px", "6px", "999px"].includes(v))).toEqual([]);
   });
+
+  it("un bouton ne jette pas la promesse de son clic (#437)", () => {
+    // `() => void save()` hides the wait from `Button`: no spinner, and a second click is possible.
+    const dropped = /(?:onClick(?:=\{|: )|search=\{|keep=\{|recheck=\{|onResume=\{|onAsk=\{)[^\n]*?=>\s*void [a-zA-Z(]/;
+    expect(screens.filter((f) => dropped.test(code(sources[f])))).toEqual([]);
+  });
 });

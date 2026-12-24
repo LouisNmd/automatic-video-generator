@@ -32,7 +32,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
   if (!r.inBoard) return null;
   const before = r.scenesBlocker;
   const goBefore = before ? (
-    <Button size="small" onClick={() => void r.go(before.stage)}>
+    <Button size="small" onClick={() => r.go(before.stage)}>
       Aller à l'étape « {before.label} »
     </Button>
   ) : null;
@@ -49,8 +49,9 @@ export function ScenesStage({ r }: { r: RunCtx }) {
             run={r.detail.id}
             refresh={r.detail}
             disabled={r.busy}
+            working={r.working("shots")}
             onJob={(job) => r.followJob(job)}
-            onSaved={() => void r.load()}
+            onSaved={() => r.load()}
           />
         </Disclosure>
         <LayersReview
@@ -65,12 +66,12 @@ export function ScenesStage({ r }: { r: RunCtx }) {
           detail={r.detail}
           busy={r.busy}
           proposal={r.proposal}
-          onRewrite={(scene, hint) => void r.rewriteMotion(scene, hint)}
+          onRewrite={(scene, hint) => r.rewriteMotion(scene, hint)}
           models={r.models}
           reload={r.load}
           onError={r.setActionError}
           onJob={(job) => r.followJob(job)}
-          onModels={() => void r.loadModels()}
+          onModels={() => r.loadModels()}
           drawing={drawing}
           drawingActive={r.working("visuals")}
           layerStatus={layerStatus}
@@ -79,7 +80,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
           onSelect={r.setSceneIndex}
           sheet={r.sheet}
           onSheet={r.setSheet}
-          onValidate={(index) => void r.validateScene(index)}
+          onValidate={(index) => r.validateScene(index)}
         />
         <HistoryClear run={r.detail.id} busy={r.busy} refresh={r.detail} onDone={r.load} onError={r.setActionError} />
       </>

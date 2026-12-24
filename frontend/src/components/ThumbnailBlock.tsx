@@ -140,7 +140,7 @@ export function ThumbnailBlock({
           {!cover.models_ready ? (
             <ModelsOffer
               offer={false}
-              onReady={() => void make()}
+              onReady={() => make()}
               text="Sans les outils de parallaxe, la miniature n'a que le titre, sans contour blanc."
             />
           ) : null}
@@ -148,7 +148,7 @@ export function ThumbnailBlock({
             <p className="small muted">La miniature est à refaire : le dessin ou les choix ont changé.</p>
           ) : null}
           <div className="actions">
-            <Button variant="primary" disabled={busy} onClick={() => void make()}>
+            <Button variant="primary" disabled={busy} onClick={() => make()}>
               {cover.exported ? "Mettre à jour" : "Créer la miniature"}
             </Button>
           </div>

@@ -50,13 +50,14 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           onEdit={() => r.setEditingTexts(true)}
           reviewOpen={r.opened.review}
           onToggleReview={(open) => r.setOpen("review", open)}
-          onRewriteDuration={(range) => void r.rewriteForDuration(range)}
+          onRewriteDuration={(range) => r.rewriteForDuration(range)}
+          reviewing={r.working("review")}
         />
         <SceneStructure
           detail={detail}
           busy={r.busy}
           proposal={r.planProposal}
-          onPlan={(scene) => void r.proposePlan(scene)}
+          onPlan={(scene) => r.proposePlan(scene)}
           onChanged={() => {
             r.setPlanProposal(null);
             void r.load();
@@ -68,14 +69,16 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           busy={r.busy}
           instructions={r.instructions}
           onInstructions={r.setInstructions}
-          onRewrite={(includePoints) => void r.rewriteScript(includePoints)}
+          onRewrite={(includePoints) => r.rewriteScript(includePoints)}
+          rewriting={r.working("rewrite")}
           beforeSave={r.guardEdit("script")}
           onSaved={r.onSaved}
         />
         <ProofreadingPanel
           detail={detail}
           busy={r.busy}
-          onRead={() => void r.proofreadScript()}
+          onRead={() => r.proofreadScript()}
+          checking={r.working("proofread")}
           open={r.opened.proofreading}
           onToggle={(open) => r.setOpen("proofreading", open)}
           beforeSave={r.guardEdit("script")}

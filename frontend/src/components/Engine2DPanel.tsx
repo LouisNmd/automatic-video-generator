@@ -666,8 +666,8 @@ export function Engine2DPanel({
               intensity={view.intensity}
               warning={view.effects_warning}
               disabled={busy}
-              onChange={(body) => void change("Changer les effets", body)}
-              onPreview={view.missing_drawings > 0 ? undefined : () => void launch()}
+              onChange={(body) => change("Changer les effets", body)}
+              onPreview={view.missing_drawings > 0 ? undefined : () => launch()}
             />
           ) : null}
           {beamUrl && view.beam ? (
@@ -677,7 +677,7 @@ export function Engine2DPanel({
               url={beamUrl}
               beam={view.beam}
               disabled={busy}
-              onSave={(placement) => void beam(placement)}
+              onSave={(placement) => beam(placement)}
             />
           ) : null}
           {view.still_kept ? (
@@ -704,13 +704,13 @@ export function Engine2DPanel({
           <div className="actions">
             <Button variant="primary" size="small"
               disabled={busy}
-              onClick={() => void launch()}
+              onClick={() => launch()}
             >
               {busy && taskText ? taskText : launchLabel}
             </Button>
             <Button size="small"
               disabled={busy || !pickedLayer}
-              onClick={() => pickedLayer && void redraw(pickedLayer)}
+              onClick={() => (pickedLayer ? redraw(pickedLayer) : undefined)}
             >
               Redessiner l'image
             </Button>
@@ -718,7 +718,7 @@ export function Engine2DPanel({
               {mine.some((l) => l.status === "refused") ? (
                 <Button size="small"
                   disabled={busy}
-                  onClick={() => void recheck()}
+                  onClick={() => recheck()}
                 >
                   Revérifier les dessins refusés (gratuit)
                 </Button>
@@ -733,7 +733,7 @@ export function Engine2DPanel({
                 <Button size="small"
                   disabled={busy}
                   onClick={() =>
-                    void change("Revenir au choix automatique", {
+                    change("Revenir au choix automatique", {
                       recipe: null,
                     })
                   }
@@ -744,7 +744,7 @@ export function Engine2DPanel({
               {view.still_kept ? (
                 <Button size="small"
                   disabled={busy}
-                  onClick={() => void replaceStill()}
+                  onClick={() => replaceStill()}
                 >
                   Utiliser l'image composée
                 </Button>
@@ -786,7 +786,7 @@ export function Engine2DPanel({
                       {l.reasons.join(" ; ") || "refusé"}{" "}
                       <Button size="small"
                         disabled={busy}
-                        onClick={() => void keep(l)}
+                        onClick={() => keep(l)}
                       >
                         Garder ce dessin quand même
                       </Button>
@@ -817,7 +817,7 @@ export function Engine2DPanel({
                     <MarkBoard
                       layer={l}
                       url={fileUrl(l)}
-                      onMove={(name, x, y) => void mark(l.id, name, x, y)}
+                      onMove={(name, x, y) => mark(l.id, name, x, y)}
                       onAdd={(x, y) =>
                         free && !busy && void mark(l.id, free, x, y)
                       }
@@ -856,7 +856,7 @@ export function Engine2DPanel({
                   {l.marks.length ? (
                     <Button size="small"
                       disabled={busy}
-                      onClick={() => void recalc(l.id)}
+                      onClick={() => recalc(l.id)}
                     >
                       Retirer les zones protégées
                     </Button>
@@ -880,7 +880,7 @@ export function Engine2DPanel({
                   layer={nextLayer}
                   url={fileUrl(nextLayer)}
                   only={next[1]}
-                  onMove={(name, x, y) => void mark(nextLayer.id, name, x, y)}
+                  onMove={(name, x, y) => mark(nextLayer.id, name, x, y)}
                 />,
               )}
             </div>
@@ -894,7 +894,7 @@ export function Engine2DPanel({
                       {nameOf(l)}{" "}
                       <Button size="small"
                         disabled={busy}
-                        onClick={() => void recalc(l.id)}
+                        onClick={() => recalc(l.id)}
                       >
                         Recalculer les repères de {nameOf(l)}
                       </Button>
@@ -903,7 +903,7 @@ export function Engine2DPanel({
                       <MarkBoard
                         layer={l}
                         url={fileUrl(l)}
-                        onMove={(name, x, y) => void mark(l.id, name, x, y)}
+                        onMove={(name, x, y) => mark(l.id, name, x, y)}
                       />,
                     )}
                   </div>

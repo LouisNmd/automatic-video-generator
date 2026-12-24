@@ -200,7 +200,7 @@ test("rechecking the changed scenes needs the cost to be confirmed", async () =>
 test("a weak subject is a warning with the reason, and the current hook can still be kept", async () => {
   serve({ ...baseView, weak_subject: true, reason: "Aucune accroche ne tient.", finalists: [], current_card: null });
   show();
-  expect((await screen.findByRole("status")).textContent).toContain("Aucune accroche ne tient.");
+  expect((await screen.findByText(/Aucune accroche ne tient\./)).closest("[role=status]")).toBeTruthy();
   expect(screen.getByText(/Aucune finaliste/)).toBeTruthy();
   expect(screen.getByRole("radio", { name: /Garder l'accroche actuelle/ })).toBeTruthy();
 });

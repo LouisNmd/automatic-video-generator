@@ -37,6 +37,7 @@ Clair ou sombre suit macOS.
 | Composant | Quand |
 |---|---|
 | `Button` | toute action. `primary`, `default`, `quiet` (action secondaire sans cadre), `danger` ; `size="small"` ; `busy` |
+| `Spinner` | une lecture en cours, seule ou avec « Chargement… » |
 | `LinkButton` | action écrite dans le texte (une vraie adresse reste un `<a>`) |
 | `TextInput`, `NumberInput`, `Select`, `TextArea`, `Slider` | saisie, dans un `Field` qui lui donne titre, aide et erreur |
 | `Checkbox`, `Radio` | choix, avec `label` |
@@ -53,6 +54,8 @@ Clair ou sombre suit macOS.
 ## À faire, à ne pas faire
 
 - Une seule action `primary` par écran.
+- Un clic qui attend une réponse le montre : `onClick` rend la promesse de l'appel (jamais `void`), et `Button`
+  affiche le rond après 200 ms, sauf pendant qu'une confirmation attend la personne. `busy` pour une tâche de la vidéo.
 - Un bouton payant affiche son prix.
 - `danger` seulement pour supprimer.
 - Un état ne se dit jamais par la couleur seule : un mot ou une forme l'accompagne.

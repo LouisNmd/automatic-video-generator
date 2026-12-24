@@ -87,7 +87,7 @@ function BugDialog({ run, scene, close }: { run?: string; scene: number | null; 
           <Button onClick={close}>
             Fermer
           </Button>
-          <Button variant="primary" disabled={!report} onClick={() => void copy()}>
+          <Button variant="primary" disabled={!report} onClick={() => copy()}>
             Copier
           </Button>
         </div>

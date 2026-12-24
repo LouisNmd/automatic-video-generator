@@ -8,7 +8,7 @@ export function StageBar({ r }: { r: RunCtx }) {
   return (
     <section className="card actions-bar" aria-label="Étape en cours">
       {stages.length ? (
-        <Stepper stages={r.viewStages} current={r.viewCurrent} onSelect={(name) => void r.go(name === "scenes" ? "keyframes" : name)} />
+        <Stepper stages={r.viewStages} current={r.viewCurrent} onSelect={(name) => r.go(name === "scenes" ? "keyframes" : name)} />
       ) : null}
       {currentState ? (
         <div className="stage-head">

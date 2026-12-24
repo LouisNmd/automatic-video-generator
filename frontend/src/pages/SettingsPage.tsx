@@ -11,6 +11,7 @@ import { Button } from "../ui/Button";
 import { Panel } from "../ui/Panel";
 
 export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: AppInfo) => void }) {
+  const [openError, setOpenError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const bump = () => setRefresh((n) => n + 1);
   return (
@@ -26,7 +27,8 @@ export function SettingsPage({ info, onInfo }: { info: AppInfo; onInfo: (info: A
             bump();
           }}
         />
-        <Button onClick={() => api("/api/app/open", json("POST", {}))}>Ouvrir dans le Finder</Button>
+        <Button onClick={() => api("/api/app/open", json("POST", {})).catch((e: Error) => setOpenError(e.message))}>Ouvrir dans le Finder</Button>
+        {openError ? <p className="error small" role="alert">{openError}</p> : null}
       </Panel>
       <KeysSection onChange={bump} />
       <InstallSection refresh={refresh} />

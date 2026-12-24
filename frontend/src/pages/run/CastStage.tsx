@@ -73,7 +73,7 @@ export function CastStage({ r }: { r: RunCtx }) {
                   <Button size="small" disabled={r.busy} onClick={() => r.setEditingLook(c.id)}>
                     Modifier le look
                   </Button>
-                  <Button size="small" disabled={r.busy || !c.image} onClick={() => void redraw(c.id)}>
+                  <Button size="small" busy={r.jobInfo?.scenes["visuals"]?.[c.id] === "started"} disabled={r.busy || !c.image} onClick={() => redraw(c.id)}>
                     Redessiner
                   </Button>
                 </div>

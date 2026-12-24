@@ -50,15 +50,16 @@ export function BalancesBlock() {
       {data?.admin_key_set ? (
         <p className="muted small">Clé Admin Claude renseignée : les dépenses réelles remplacent l'estimation locale.</p>
       ) : null}
-      <Button disabled={busy} onClick={() => void refresh()}>
+      <Button busy={busy} onClick={() => refresh()}>
         {busy ? "Lecture…" : "Actualiser"}
       </Button>
     </Panel>
   );
 }
 
-function BalanceCard({ balance, rate, onEnter }: { balance: Balance; rate: number; onEnter: (service: string, usd: number) => void }) {
+function BalanceCard({ balance, rate, onEnter }: { balance: Balance; rate: number; onEnter: (service: string, usd: number) => Promise<unknown> }) {
   const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
   const amount = Number(draft.replace(",", "."));
   const valid = draft.trim() !== "" && Number.isFinite(amount) && amount >= 0;
   const source = balance.source === "estimated" ? "estimé" : "réel";
@@ -105,8 +106,9 @@ function BalanceCard({ balance, rate, onEnter }: { balance: Balance; rate: numbe
           className="balance-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid) {
-              onEnter(balance.service, amount);
+            if (valid && !saving) {
+              setSaving(true);
+              void onEnter(balance.service, amount).finally(() => setSaving(false));
               setDraft("");
             }
           }}
@@ -115,7 +117,7 @@ function BalanceCard({ balance, rate, onEnter }: { balance: Balance; rate: numbe
             Solde lu sur la console ($){" "}
             <TextInput inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="12,50" />
           </label>
-          <Button type="submit" disabled={!valid}>
+          <Button type="submit" busy={saving} disabled={!valid}>
             Enregistrer
           </Button>{" "}
           {balance.console_url ? (

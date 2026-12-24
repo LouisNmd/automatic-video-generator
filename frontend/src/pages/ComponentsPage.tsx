@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { useState } from "react";
 import { Badge } from "../ui/Badge";
 import { Button, LinkButton } from "../ui/Button";
@@ -129,6 +130,13 @@ export function ComponentsPage() {
         <EmptyState title="Aucune vidéo" action={<Button variant="primary">Nouvelle vidéo</Button>}>
           <p>Les vidéos créées apparaîtront ici.</p>
         </EmptyState>
+      </Panel>
+      <Panel title="Attente">
+        <p>Un clic qui attend une réponse le montre.</p>
+        <div className="actions">
+          <Button onClick={() => new Promise((resolve) => window.setTimeout(resolve, 2000))}>Attendre 2 secondes</Button>
+          <Spinner>Chargement…</Spinner>
+        </div>
       </Panel>
       <Panel title="Fenêtre">
         <Button onClick={() => setOpen(true)}>Ouvrir une fenêtre</Button>

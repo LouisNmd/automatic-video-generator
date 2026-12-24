@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { useEffect, useMemo, useState } from "react";
 import { BalancesBlock } from "../components/BalancesBlock";
 import { MonthlyCostsChart } from "../components/MonthlyCostsChart";
@@ -78,6 +79,7 @@ export function CostsPage() {
       <BalancesBlock />
       <MonthlyCostsChart />
       {error ? <p className="error">{error}</p> : null}
+      {!data && !error ? <Spinner>Chargement…</Spinner> : null}
       {data ? (
         <>
           <section className="card">

@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, api, json, type AppInfo, type FoldersState, type SettingsForm } from "../api/client";
 import { fieldsOf, getPath, parseInput, setPath, type Field, type JsonSchema } from "../settingsSchema";
@@ -106,7 +107,7 @@ function FolderInput({ id, kind, value, onChange }: { id: string; kind: "music";
       <span className="row">
         <TextInput id={id} value={value} spellCheck={false} placeholder="/Users/vous/Musique/…" onChange={(e) => onChange(e.target.value)} />
         {canPick ? (
-          <Button onClick={() => void pick()}>
+          <Button onClick={() => pick()}>
             Choisir…
           </Button>
         ) : null}
@@ -227,7 +228,7 @@ export function SettingsFormSection() {
 
   const schema = form?.json_schema as JsonSchema | undefined;
   const fields = useMemo(() => (schema ? fieldsOf(schema, schema, "", form?.hidden ?? []) : []), [schema, form?.hidden]);
-  if (!form) return <p className="muted">Chargement des réglages…</p>;
+  if (!form) return <p className="muted"><Spinner>Chargement des réglages…</Spinner></p>;
   const general = fields.filter((f) => f.kind !== "group");
   const groups = fields.filter((f) => f.kind === "group");
 
@@ -274,7 +275,7 @@ export function SettingsFormSection() {
         {key === "assembler" ? (
           <div className="setting">
             <label>Importer une musique de fond (MP3, M4A ou WAV)</label>
-            <FileInput accept="audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav" onChange={(e) => void importMusic(e.target.files?.[0])} />
+            <FileInput accept="audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav" onChange={(e) => importMusic(e.target.files?.[0])} />
           </div>
         ) : null}
         <LinkButton className="small" onClick={() => reset(key)}>

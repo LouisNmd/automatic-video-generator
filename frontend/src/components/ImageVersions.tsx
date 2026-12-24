@@ -80,7 +80,7 @@ export function ImageVersions({
             <Button size="small" disabled={busy} onClick={onDismiss}>
               Garder la nouvelle
             </Button>
-            <Button size="small" disabled={busy} onClick={() => void restore(comparing)}>
+            <Button size="small" disabled={busy} onClick={() => restore(comparing)}>
               Reprendre l'ancienne
             </Button>
           </div>
@@ -107,7 +107,7 @@ export function ImageVersions({
             <div className="version-large">
               <img src={mediaUrl(run, shown.image)} alt={`Version du ${formatDate(shown.date)}`} />
               <div className="actions">
-                <Button size="small" disabled={busy} onClick={() => void restore(shown)}>
+                <Button size="small" disabled={busy} onClick={() => restore(shown)}>
                   Reprendre cette version
                 </Button>
                 <Button size="small" onClick={() => setViewed(null)}>

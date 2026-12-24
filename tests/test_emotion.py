@@ -88,7 +88,9 @@ def test_each_suggestion_tells_the_emotion_it_can_cause(tmp_path: Path) -> None:
     system = llm.prompts[0].lower()
     assert "émerveillement, surprise ou tension" in system and "pas de colère fabriquée" in system
     assert "emotion" in Theme.model_json_schema()["properties"]
-    assert Theme(title="T", subject="S", angle="A", context="C").emotion == "surprise", "an answer without emotion still loads"
+    assert Theme(title="T", subject="S", angle="A", context="C").emotion == "surprise", (
+        "an answer without emotion still loads"
+    )
 
 
 def test_the_run_detail_exposes_the_emotion(tmp_path: Path) -> None:

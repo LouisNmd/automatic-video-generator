@@ -72,7 +72,7 @@ export function HistoryClear({ run, scope, busy, refresh, onDone, onError }: Pro
     : `Vider l'historique des images (${versions} version${versions > 1 ? "s" : ""}, ${megabytes(bytes)})`;
   return (
     <div className="history-clear">
-      <Button size="small" disabled={busy || versions === 0} onClick={() => void clear()}>
+      <Button size="small" disabled={busy || versions === 0} onClick={() => clear()}>
         {label}
       </Button>
       {versions === 0 && !scope ? (

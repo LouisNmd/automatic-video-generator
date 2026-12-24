@@ -84,11 +84,11 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
             Fermer
           </Button>
         ) : busy ? (
-          <Button onClick={() => void ask("/api/models/cancel", {})}>Annuler</Button>
+          <Button onClick={() => ask("/api/models/cancel", {})}>Annuler</Button>
         ) : (
           <>
             <Button onClick={onClose}>Plus tard</Button>
-            <Button variant="primary" onClick={() => void ask("/api/models/download", {})}>
+            <Button variant="primary" onClick={() => ask("/api/models/download", {})}>
               Télécharger
             </Button>
           </>

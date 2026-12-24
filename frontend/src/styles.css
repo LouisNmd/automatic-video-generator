@@ -17,12 +17,22 @@ button.quiet:hover:not(:disabled) { border-color: var(--line-strong); }
 button.danger { color: var(--err); }
 button:hover:not(:disabled) { border-color: var(--muted); }
 button.primary:hover:not(:disabled) { border-color: var(--text); }
-button.busy { cursor: progress; }
-button.busy::before {
-  content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px;
+button[aria-disabled="true"] { cursor: progress; }
+/* Over the padding, so that the button keeps its width (#437). */
+button.busy { position: relative; }
+button.busy::after, .spinner::before {
+  content: ""; width: 8px; height: 8px; box-sizing: border-box;
   border: 2px solid currentColor; border-top-color: transparent; border-radius: 999px; animation: step-spin 1s linear infinite;
 }
-@media (prefers-reduced-motion: reduce) { button.busy::before { animation: none; } }
+button.busy::after { position: absolute; right: 1px; top: calc(50% - 4px); }
+button.link.busy::after { right: -11px; }
+.spinner { display: inline-flex; align-items: center; gap: 6px; }
+.spinner::before { width: 12px; height: 12px; }
+@keyframes wait-fade { 50% { opacity: 0.2; } }
+/* A slow fade instead of the turn: a still circle would look broken. */
+@media (prefers-reduced-motion: reduce) {
+  button.busy::after, .spinner::before { border-top-color: currentColor; animation: wait-fade 2s ease-in-out infinite; }
+}
 
 /* Form fields (#363): one style for the whole app. Stacked fields use <Field>, multi-line ones <TextArea>. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea {

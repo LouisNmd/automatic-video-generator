@@ -142,7 +142,7 @@ export function NewVideoPage() {
           <Field className="grow" label="Orientation (facultatif)">
             <TextInput value={seed} placeholder="ex : rois, inventions, Moyen Âge" onChange={(e) => setSeed(e.target.value)} />
           </Field>
-          <Button onClick={suggest} disabled={suggesting}>
+          <Button onClick={suggest} busy={suggesting}>
             {suggesting ? "Recherche…" : "Suggérer"}
           </Button>
         </div>
@@ -166,7 +166,7 @@ export function NewVideoPage() {
                 {t.emotion && EMOTION_LABELS[t.emotion] ? <Badge>{EMOTION_LABELS[t.emotion]}</Badge> : null}{" "}
                 <Badge>Non vérifié</Badge>
               </span>
-              <Button size="small" onClick={() => void chooseTheme(t)}>
+              <Button size="small" onClick={() => chooseTheme(t)}>
                 Choisir ce thème
               </Button>
             </li>
@@ -199,7 +199,7 @@ export function NewVideoPage() {
           </p>
         ) : null}
         <div className="actions">
-          <Button variant="primary" disabled={!form.topic.trim() || !!job} onClick={create}>
+          <Button variant="primary" busy={!!job} disabled={!form.topic.trim()} onClick={create}>
             Créer la vidéo
           </Button>
         </div>
