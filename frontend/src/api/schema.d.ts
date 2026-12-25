@@ -2517,6 +2517,8 @@ export interface components {
             flash_scenes: number[];
             /** Music */
             music?: string | null;
+            /** Pauses */
+            pauses?: string | null;
             /** Transition Scenes */
             transition_scenes?: number[] | null;
         };
@@ -2548,6 +2550,8 @@ export interface components {
              * @default soft
              */
             depth_default: string;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
             /**
              * Flash Scenes
              * @default []
@@ -2560,6 +2564,16 @@ export interface components {
              * @default none
              */
             music_default: string;
+            /**
+             * Pause Seconds
+             * @default 0
+             */
+            pause_seconds: number;
+            /**
+             * Pauses
+             * @default none
+             */
+            pauses: string;
             /**
              * Scenes
              * @default 0

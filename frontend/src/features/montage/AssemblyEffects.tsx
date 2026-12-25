@@ -4,6 +4,7 @@ import { type SceneView } from "../../api/client";
 import { sceneNumber } from "../../format";
 import { MusicPicker } from "./MusicPicker";
 import { LinkButton } from "../../ui/Button";
+import { Radio } from "../../ui/inputs";
 import { getAssembly, saveAssembly } from "../../api/scenes";
 
 interface Assembly {
@@ -13,6 +14,22 @@ interface Assembly {
   music_default: string;
   turn_scene: number | null;
   scenes: number;
+  pauses: string;
+  duration_seconds: number | null;
+  pause_seconds: number;
+}
+
+const PAUSES = [
+  ["none", "Aucune"],
+  ["light", "Légères"],
+  ["normal", "Normales"],
+  ["long", "Longues"],
+] as const;
+
+/** « 1 min 43 », or « 43 s » under a minute. */
+function length(seconds: number) {
+  const total = Math.round(seconds);
+  return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")}`;
 }
 
 /** A tolerant reading of the answer: a missing field means « nothing chosen » (the page never breaks on it). */
@@ -24,6 +41,9 @@ function normalised(loaded: Partial<Assembly>): Assembly {
     warnings: Array.isArray(loaded.warnings) ? loaded.warnings : [],
     turn_scene: loaded.turn_scene ?? null,
     scenes: loaded.scenes ?? 0,
+    pauses: loaded.pauses ?? "none",
+    duration_seconds: loaded.duration_seconds ?? null,
+    pause_seconds: loaded.pause_seconds ?? 0,
   };
 }
 
@@ -59,6 +79,18 @@ export function AssemblyEffects({
   }, [run]);
 
   if (!state) return error ? <p className="error small">{error}</p> : null;
+
+  const savePauses = (pauses: string) => {
+    setError(null);
+    return saveAssembly<Assembly>(run, { flash_scenes: state.flash_scenes, pauses }).then(
+      (next) => {
+        setState(normalised(next));
+        setSaved(true);
+        onSaved?.();
+      },
+      (e: Error) => setError(e.message),
+    );
+  };
 
   // `music` is only sent when it changes: a request without it leaves the choice of the video as it is.
   const save = (flash: number[], music?: string) => {
@@ -127,6 +159,24 @@ export function AssemblyEffects({
         </li>
       </ul>
       <p className="small muted">Les flashs se règlent dans chaque scène.</p>
+      <fieldset className="pauses" disabled={disabled}>
+        <legend>Pauses</legend>
+        {PAUSES.map(([value, label]) => (
+          <Radio
+            key={value}
+            name="pauses"
+            label={label}
+            checked={state.pauses === value}
+            onChange={() => savePauses(value)}
+          />
+        ))}
+        <p className="small muted">
+          Laisse le temps de comprendre avant la phrase suivante.
+          {state.duration_seconds != null
+            ? ` Durée de la vidéo : ${length(state.duration_seconds)}, dont ${Math.round(state.pause_seconds)} s de pauses.`
+            : ""}
+        </p>
+      </fieldset>
       <MusicPicker
         value={state.music}
         fallback={state.music_default}

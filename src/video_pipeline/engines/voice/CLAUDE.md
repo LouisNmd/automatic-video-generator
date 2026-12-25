@@ -11,3 +11,10 @@
 - A voice already paid is kept, even when an option that made it is gone (#452).
 
 **Run files**: `voice.mp3`, `voice/` (`take.json` is the cache), `timeline.json` (source of truth for pictures and captions, `core/timeline.py`).
+
+## Pauses (#498, `pauses.py`)
+
+- `voice.mp3` and `timeline.json` are rebuilt from `voice/base.mp3` (the voice as made) and `voice/base.json`; never pad what is already padded. `take.*` is never touched.
+- A silence is completed up to the target, inside a real silence of the sound: never at the scene boundary of the timeline (it can fall on the next word). No silence found: nothing added, logged.
+- `SceneTiming.pause` belongs to the scene that ends. Anything paid (clip, sound) is sized with `spoken_duration`.
+- The take key and the « Voix » fingerprint do not change; the edit fingerprint does (`AssemblyOptions.pauses`, absent = none).

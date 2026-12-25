@@ -8,8 +8,10 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from ...core import run_files
+from ...core import run_state as rs
 from ...core.assembly_options import AssemblyOptions
 from ...core.local_models import models_available
+from ...core.timeline import Timeline
 from ...engines.montage.transitions import suggestions
 from ...engines.sound.music import (
     resolve_music,
@@ -46,6 +48,11 @@ class AssemblyView(BaseModel):
     #: The general setting, and whether the two models are there (without it every scene is flat).
     depth_default: str = "soft"
     depth_available: bool = False
+    #: Pauses between scenes (#498): ``none``, ``light``, ``normal`` or ``long``.
+    pauses: str = "none"
+    #: Length of the voice as it is now, and the part of it that is added pauses; None without a voice.
+    duration_seconds: float | None = None
+    pause_seconds: float = 0.0
     #: French warnings about the choices (e.g. flashes removed to stay under 3 per second).
     warnings: list[str] = []
 
@@ -56,8 +63,15 @@ def _assembly_view(api: Api, run_dir: Path) -> AssemblyView:
         scenes = run_files.read_script(run_dir).get("scenes") or []
     except ValueError:
         scenes = []
+    try:
+        timeline: Timeline | None = Timeline.load(run_dir / rs.TIMELINE)
+    except (OSError, ValueError):
+        timeline = None
     turn = next((i for i, s in enumerate(scenes) if isinstance(s, dict) and s.get("beat") == "turn"), None)
     return AssemblyView(
+        pauses=options.pauses or "none",
+        duration_seconds=round(timeline.duration, 2) if timeline else None,
+        pause_seconds=round(sum(s.pause for s in timeline.scenes), 2) if timeline else 0.0,
         warnings=assembly_choice.warnings_of(run_dir, api.settings(), options),
         flash_scenes=options.flash_scenes,
         transition_scenes=options.transition_scenes or [],
@@ -85,5 +99,5 @@ def register(app: FastAPI, api: Api) -> None:
         applies them, and the stage Montage becomes « to redo »."""
         run_dir = api.editable(run)
         with answers():
-            assembly_choice.store(run_dir, body)
+            assembly_choice.store(run_dir, api.settings(), body)
         return _assembly_view(api, run_dir)

@@ -67,6 +67,14 @@ voice:
   stability: 0.4     # plus bas = plus expressif, plus haut = plus régulier (et plus plat)
   similarity_boost: 0.75
 
+# Pauses entre les scènes, ajoutées à la voix au montage (gratuit). Silence visé en secondes : on complète le silence
+# existant, on ne le raccourcit jamais. Rien après l'accroche.
+pauses:
+  default: "normal"   # none, light, normal ou long ; pour les nouvelles vidéos
+  light:  {same_beat: 0.75, beat_change: 1.0, before_payoff: 1.2}
+  normal: {same_beat: 0.9, beat_change: 1.3, before_payoff: 1.5}
+  long:   {same_beat: 1.2, beat_change: 1.7, before_payoff: 2.0}
+
 # Musiques générées avec Eleven Music (page « Voix et sons »), toujours instrumentales
 music:
   model: "music_v2_5"     # music_v2 ou music_v1 en repli

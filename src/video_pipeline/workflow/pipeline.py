@@ -45,6 +45,7 @@ from ..engines.script.script_rewrite import MAX_INSTRUCTIONS
 from ..engines.sound import ambience
 from ..engines.sound.loudness import music_gain as music_gain_for
 from ..engines.sound.music import MusicChoice, credit_line, resolve_music
+from ..engines.voice.pauses import apply_pauses, with_pauses
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 from . import first_image, pictures, report, validation, writing
@@ -150,6 +151,8 @@ class Pipeline:
                     context=context,
                     emotion=emotion,
                 ).save(run_dir)
+                # A new video takes the general pauses (#498).
+                AssemblyOptions(pauses=self.settings.pauses.default).save(run_dir)
                 events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
                 self.resume(run_dir, until=until)
@@ -364,6 +367,7 @@ class Pipeline:
         if found.missing_images:
             raise ValueError(f"Il manque l'image de {scene_names(found.missing_images)} : dessinez avant d'assembler.")
         script = self._load_script(run_dir)
+        apply_pauses(run_dir, self.settings)
         cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA)
         if isinstance(cached, dict) and cached.get("key"):
             texts = [str(scene.get("text", "")) for scene in script["scenes"]]
@@ -670,18 +674,13 @@ class Pipeline:
         return report
 
     def _step_voice(
-        self,
-        run_dir: Path,
-        state: RunState,
-        texts: list[str],
-        force: set[int],
-        scenes: list[Any],
+        self, run_dir: Path, state: RunState, texts: list[str], force: set[int], scenes: list[Any]
     ) -> Timeline:
         def run() -> Timeline:
             tones = scene_beats(scenes), scene_deliveries(scenes)
             timeline = self.voice_gen.generate(texts, run_dir / rs.VOICE_DIR, run_dir / rs.VOICE, force, *tones)
             timeline.save(run_dir / rs.TIMELINE)
-            return timeline
+            return with_pauses(run_dir, self.settings, timeline)
 
         return self._run_step(run_dir, state, "voice", run, lambda t: f"{t.voice_engine}, {t.duration:.1f}s")
 
@@ -735,7 +734,7 @@ class Pipeline:
             self._record(run_dir, state, "clips", "done", detail="désactivés (images fixes)")
             return [None] * len(visuals)
         script = self._load_script(run_dir)
-        durations = [scene.duration for scene in timeline.scenes]
+        durations = [scene.spoken_duration for scene in timeline.scenes]
         return self._run_step(
             run_dir,
             state,
