@@ -16,7 +16,7 @@ import numpy as np
 
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.core.drawings import LayerEntry, load_marks
+from video_pipeline.core.drawings import LayerEntry, Mark, Marks
 from video_pipeline.core.run_files import load_script
 from video_pipeline.core.scene2d_choices import Choices, SceneChoice, load_choices, save_choices
 from video_pipeline.core.segments import SEGMENTS_DIR, SegmentsIndex
@@ -188,10 +188,8 @@ def test_a_changed_marks_file_or_drawing_redoes_the_scene(drawn: tuple[Settings,
     index = LayerGenerator.load_index(run_dir / rs.VISUALS_DIR)
     entry = index.layers["lit:0"]
     layers_dir = run_dir / rs.VISUALS_DIR / "layers"
-    marks = load_marks(layers_dir, entry)
-    assert marks is not None
-    marks.points["light"].y = 0.9
-    (layers_dir / (Path(entry.file).stem + ".marks.json")).write_text(marks.model_dump_json(), encoding="utf-8")
+    zone = Marks(points={"person_1": Mark(x=0.5, y=0.5, confidence=1.0, source="click")})
+    (layers_dir / (Path(entry.file).stem + ".marks.json")).write_text(zone.model_dump_json(), encoding="utf-8")
     assert not render_scene(settings, run_dir, 0, inputs).reused
 
 

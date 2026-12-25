@@ -28,7 +28,7 @@ from ...core import drawings, events
 from ...core import run_state as rs
 from ...core.beam_place import load_placement
 from ...core.camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
-from ...core.drawings import LAYERS_DIR, MARKED_KINDS, LayersIndex, load_marks
+from ...core.drawings import LAYERS_DIR, LayersIndex, load_marks
 from ...core.hashing import sha256_file, sha256_json
 from ...core.local_models import METHOD_VERSION, models_available
 from ...core.run_files import load_script
@@ -105,16 +105,6 @@ def _protected_zones(index: LayersIndex, ids: list[str], layers_dir: Path) -> li
     return zones
 
 
-def _light(index: LayersIndex, ids: list[str], layers_dir: Path) -> tuple[float, float] | None:
-    """The source of a lit picture, from the mark of its drawing (part of the cache key through the marks file)."""
-    for layer_id in ids:
-        entry = index.layers[layer_id]
-        found = load_marks(layers_dir, entry) if entry.kind in MARKED_KINDS else None
-        if found is not None and "light" in found.points:
-            return found.points["light"].x, found.points["light"].y
-    return None
-
-
 def two_d_scenes(run_dir: Path, count: int, chosen_clips: set[int] | None = None) -> list[int]:
     """The scenes of a run that the 2D engine draws (those with accepted drawings and no clip)."""
     visuals = run_dir / rs.VISUALS_DIR
@@ -153,7 +143,6 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         images=images,
         decor_text=staging.decor,
         protect=_protected_zones(index, ids, visuals / "layers"),
-        light=_light(index, ids, visuals / "layers"),
         ambience=staging.ambience,
         chosen=None if chosen.effects is None else tuple(normalize(chosen.effects)),
         strength=(chosen.intensity or 100) / 100,

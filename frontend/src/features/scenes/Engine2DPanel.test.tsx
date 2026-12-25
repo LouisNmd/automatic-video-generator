@@ -21,7 +21,6 @@ const layer = (id: string, extra: Record<string, unknown> = {}) => ({
   version: "1",
   scenes: [1],
   marks: [],
-  to_check: [],
   ...extra,
 });
 
@@ -63,8 +62,7 @@ beforeEach(() => {
         scenes: [1, 4, 8],
       }),
     ],
-    to_check: [],
-    threshold: 0.4,
+      threshold: 0.4,
     drawn: true,
     missing_drawings: 0,
     draw_usd: 0,
@@ -173,7 +171,6 @@ test("the free actions are in one « Plus d'actions » menu, and « Escape » cl
   expect(summary.getAttribute("aria-expanded")).toBe("false");
   const menu = summary.closest("details") as HTMLDetailsElement;
   for (const name of [
-    "Vérifier les repères",
     "Revenir au choix automatique",
   ]) {
     expect(within(menu).getByRole("button", { name })).toBeTruthy();
@@ -252,63 +249,6 @@ test("a drawing being made shows the old image dimmed with a text, never an empt
   ).toHaveProperty("disabled", true);
 });
 
-test("a mark under the threshold shows « à vérifier » and asks to click the named element", async () => {
-  view = {
-    ...view,
-    layers: [
-      layer("decor:study", {
-        scenes: [1],
-        marks: [
-          {
-            name: "slot",
-            label: "la fente de l'urne",
-            x: 0.5,
-            y: 0.5,
-            confidence: 0.2,
-            source: "computed",
-            trusted: false,
-          },
-        ],
-      }),
-    ],
-    to_check: [["decor:study", "slot", "Cliquez sur la fente de l'urne"]],
-  };
-  panel();
-  expect(await screen.findByText("à vérifier")).toBeTruthy();
-  expect(screen.getByText("Cliquez sur la fente de l'urne")).toBeTruthy();
-  // Nothing to click on until it is asked for (#482).
-  expect(screen.queryByTestId("marks-decor:study")).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "Vérifier" }));
-  const board = screen.getByTestId("marks-decor:study");
-  board.getBoundingClientRect = () => ({
-    left: 0,
-    top: 0,
-    width: 200,
-    height: 100,
-    right: 200,
-    bottom: 100,
-    x: 0,
-    y: 0,
-    toJSON: () => ({}),
-  });
-  fireEvent.click(screen.getByAltText("Dessin decor:study"), {
-    clientX: 50,
-    clientY: 25,
-  });
-  await waitFor(() =>
-    expect(
-      calls.some((c) => c.url.endsWith("/layers/marks") && c.method === "PUT"),
-    ).toBe(true),
-  );
-  const put = calls.find((c) => c.url.endsWith("/layers/marks"))!;
-  expect(put.body).toMatchObject({
-    layer: "decor:study",
-    name: "slot",
-    x: 0.25,
-    y: 0.25,
-  });
-});
-
 test("a mark is moved with the mouse and with the arrow keys, coordinates relative to the drawing", async () => {
   const moves: [string, number, number][] = [];
   const l = layer("face:a", {
@@ -318,9 +258,6 @@ test("a mark is moved with the mouse and with the arrow keys, coordinates relati
         label: "l'œil",
         x: 0.4,
         y: 0.4,
-        confidence: 0.9,
-        source: "computed",
-        trusted: true,
       },
     ],
   });
@@ -355,26 +292,6 @@ test("a mark is moved with the mouse and with the arrow keys, coordinates relati
   fireEvent.pointerDown(dot);
   fireEvent.pointerUp(board, { clientX: 900, clientY: -50 });
   expect(moves[3].slice(1)).toEqual([1, 0]);
-});
-
-test("a hand-placed mark is named as such", () => {
-  const l = layer("face:a", {
-    marks: [
-      {
-        name: "eye",
-        label: "l'œil",
-        x: 0.4,
-        y: 0.4,
-        confidence: 1,
-        source: "click",
-        trusted: true,
-      },
-    ],
-  });
-  render(<MarkBoard layer={l as never} url={null} onMove={() => undefined} />);
-  expect(
-    screen.getByRole("button", { name: "Repère l'œil (à la main)" }),
-  ).toBeTruthy();
 });
 
 test("a run without a staging keeps the old screen", async () => {
@@ -698,8 +615,6 @@ test("a click on a whole picture places a protected zone, resized and removed fr
     label: "le personnage 1",
     x: 0.4,
     y: 0.6,
-    confidence: 1,
-    source: "click",
   };
   view = {
     ...view,
@@ -709,7 +624,7 @@ test("a click on a whole picture places a protected zone, resized and removed fr
         kind: "scene",
         scenes: [1],
         file: "visuals/layers/scene_1.png",
-        marks: [{ ...zone, trusted: true, radius: 0.15 }],
+        marks: [{ ...zone, radius: 0.15 }],
       }),
     ],
   };
@@ -779,34 +694,16 @@ test("an object scene left as a still image offers every plan, and picking one o
   );
 });
 
-test("every mark has a number and a line of legend saying its state in words (#270)", () => {
-  const mark = (name: string, label: string, extra: Record<string, unknown>) => ({
-    name,
-    label,
-    x: 0.4,
-    y: 0.4,
-    confidence: 0.9,
-    source: "computed",
-    trusted: true,
-    ...extra,
-  });
-  const l = layer("face:a", {
-    marks: [
-      mark("ground", "le sol", {}),
-      mark("neck", "le cou", { x: 0.42, confidence: 0.4, trusted: false }),
-      mark("head", "la tête", { y: 0.9, source: "click" }),
-    ],
+test("every protected zone has a number and a line of legend (#270)", () => {
+  const mark = (name: string, label: string, y: number) => ({ name, label, x: 0.4, y, radius: 0.15 });
+  const l = layer("scene:1", {
+    marks: [mark("person_1", "le personnage 1", 0.4), mark("person_2", "le personnage 2", 0.42)],
   });
   render(<MarkBoard layer={l as never} url={null} onMove={() => undefined} />);
   const lines = screen.getAllByRole("listitem").map((item) => item.textContent);
-  expect(lines).toEqual([
-    "le sol : sûr",
-    "le cou : peu fiable (confiance 40 %) : à vérifier",
-    "la tête : placé à la main",
-  ]);
-  expect(screen.getByRole("button", { name: "Repère le sol" }).textContent).toBe("1");
+  expect(lines).toEqual(["le personnage 1", "le personnage 2"]);
+  expect(screen.getByRole("button", { name: "Repère le personnage 1" }).textContent).toBe("1");
   // Two points close together do not put their numbers on the same side.
-  expect(screen.getByRole("button", { name: "Repère le cou" }).firstElementChild?.className).toContain("mark-left");
-  expect(screen.getByRole("button", { name: "Repère la tête (à la main)" }).className).toContain("mark-hand");
+  expect(screen.getByRole("button", { name: "Repère le personnage 2" }).firstElementChild?.className).toContain("mark-left");
 });
 

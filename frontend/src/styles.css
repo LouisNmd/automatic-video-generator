@@ -520,8 +520,6 @@ mark.emphasis { background: transparent; color: var(--accent-text); font-weight:
 
 /* Marks of a drawing (#270): the shape says the state too (round: computed, square: by hand, dashed: unsure). */
 .mark-dot { width: 1rem; height: 1rem; padding: 0; border-radius: 999px; border: 2px solid var(--mark-paper); background: var(--mark-ink); box-shadow: 0 0 0 1px var(--mark-ink); }
-.mark-dot.mark-hand { border-radius: 4px; }
-.mark-dot.mark-doubt { border: 2px dashed var(--mark-ink); background: var(--mark-paper); }
 .mark-number { position: absolute; font-size: 12px; font-weight: 700; line-height: 1.2; padding: 0 0.3rem; border-radius: 4px; background: var(--mark-ink); color: var(--mark-paper); pointer-events: none; }
 .mark-right { left: 100%; top: -0.2rem; margin-left: 0.15rem; }
 .mark-left { right: 100%; top: -0.2rem; margin-right: 0.15rem; }

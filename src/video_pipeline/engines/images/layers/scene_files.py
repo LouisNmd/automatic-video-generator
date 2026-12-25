@@ -11,7 +11,6 @@ from ....core.beam_place import load_placement, save_placement
 from ....core.drawings import (
     IN_PLACE,
     LAYERS_DIR,
-    LayerEntry,
     LayersIndex,
     SceneLayers,
     load_index,
@@ -28,7 +27,7 @@ from ..visuals import KeyframeGenerator, history
 from ..visuals.models import MANUAL, ImageEntry
 from .specs import LayerSpec
 
-__all__ = ["IMAGE_SUFFIXES", "drawing_of", "layer_key", "merge_scene", "register", "scene_versions"]
+__all__ = ["IMAGE_SUFFIXES", "layer_key", "merge_scene", "register", "scene_versions"]
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 #: Ids of the versions that come from before #475: they are listed under these names before the files are put
@@ -38,12 +37,6 @@ IN_PLACE_ID, DRAWING_ID, DRAWING_PREFIX = "still", "drawing", "d-"
 
 def layer_key(*parts: str) -> str:
     return sha256_text("\n".join(parts))[:16]
-
-
-def drawing_of(index: LayersIndex, scene: int) -> LayerEntry | None:
-    """The drawing registered for a scene, when there is one."""
-    mine = index.scenes.get(str(scene))
-    return index.layers.get(mine.layers[0]) if mine is not None and len(mine.layers) == 1 else None
 
 
 def register(
@@ -129,7 +122,6 @@ def merge_scene(visuals_dir: Path, scene: int) -> bool:
         swap_marks(layers_dir, entry, drawn, digest)
         entry.origin, entry.key, entry.refusals = "manual", "", []
     else:
-        entry.marks_key = layer_key(digest) if entry.marks_key is not None else None
         if placed is not None:
             save_placement(layers_dir, entry.file, placed)
     entry.sha256 = digest

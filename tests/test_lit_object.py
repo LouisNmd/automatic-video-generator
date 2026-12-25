@@ -10,7 +10,6 @@ pytest.importorskip("cv2")
 
 import numpy as np
 
-from video_pipeline.engines.images.layers.marks import light_marks
 from video_pipeline.engines.motion2d.recipes import SceneInputs, renderer
 
 
@@ -23,10 +22,7 @@ def _picture() -> np.ndarray[Any, Any]:
 @pytest.mark.parametrize("recipe", ["lit_object", "lit_character"])
 @pytest.mark.parametrize("decor", ["a dark oak desk lit by a candle at night", "a grassy hillside at midday"])
 def test_the_light_moves_the_same_way_on_every_run(recipe: str, decor: str) -> None:
-    mark = light_marks("left").points["light"]
-    inputs = SceneInputs(
-        recipe=recipe, frames=30, fps=30, images={recipe: _picture()}, decor_text=decor, light=(mark.x, mark.y)
-    )
+    inputs = SceneInputs(recipe=recipe, frames=30, fps=30, images={recipe: _picture()}, decor_text=decor)
     first, second = renderer(inputs), renderer(inputs)
     assert first(0).shape == (1920, 1080, 3)
     assert np.array_equal(first(12), second(12))

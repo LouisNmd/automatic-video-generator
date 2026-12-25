@@ -19,7 +19,7 @@ from video_pipeline.core.hashing import sha256_file
 from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
 from video_pipeline.core.scene_picture import shown_image
 from video_pipeline.core.script_models import Script
-from video_pipeline.engines.images.layers import analysis, checks, marks
+from video_pipeline.engines.images.layers import analysis, checks
 from video_pipeline.engines.images.layers import prompts as layer_prompts
 from video_pipeline.engines.images.layers.generator import LAYERS_DIR, LayerGenerator
 from video_pipeline.engines.images.layers.scene_files import merge_scene, scene_versions
@@ -207,7 +207,7 @@ def test_everything_is_drawn_once_paid_once_and_nothing_is_paid_again_on_a_rerun
 
 
 @pytest.mark.slow
-def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run: tuple[Path, Path]) -> None:
+def test_the_index_has_relative_paths_and_no_mark_is_computed(run: tuple[Path, Path]) -> None:
     _, visuals = run
     gen, _ = make()
     gen.generate(make_script(), visuals)
@@ -216,11 +216,7 @@ def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run
     assert str(visuals) not in raw and "/home" not in raw
     index = gen.load_index(visuals)
     assert all(e.file.startswith("../scene_") and (layers / e.file).exists() for e in index.layers.values())
-    profile = index.layers["lit:2"]
-    found = load_marks(layers, profile)
-    assert found is not None and found.points["light"].x == 1.0
-    assert (layers / "scene_02.marks.json").exists()
-    assert load_marks(layers, index.layers["decor:1"]) is None
+    assert not list(layers.glob("*.marks.json")), "a drawing has marks only once the person places zones"
     assert not list(layers.glob("*.try*.png")), "no temporary drawing is left"
 
 
@@ -371,7 +367,7 @@ def test_a_refused_drawing_is_neither_drawn_nor_paid_again_by_a_rerun(run: tuple
 
 
 @pytest.mark.slow
-def test_a_drawing_dropped_by_the_user_wins_and_its_mark_is_computed(run: tuple[Path, Path]) -> None:
+def test_a_drawing_dropped_by_the_user_wins_and_nothing_is_paid(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     layers = visuals / LAYERS_DIR
     analysis.save_png(visuals / "scene_02.png", d.decor(2))
@@ -380,7 +376,7 @@ def test_a_drawing_dropped_by_the_user_wins_and_its_mark_is_computed(run: tuple[
         report = gen.generate(make_script(), visuals)
     assert len(ai.calls) == 6 and "lit:2" in report.reused
     entry = gen.load_index(visuals).layers["lit:2"]
-    assert entry.origin == "manual" and load_marks(layers, entry) is not None
+    assert entry.origin == "manual" and load_marks(layers, entry) is None
     analysis.save_png(visuals / "scene_02.png", d.decor(4))  # replaced after the first run: also kept
     again, ai2 = make()
     again.generate(make_script(), visuals)
@@ -431,53 +427,6 @@ def refusal_codes(kind: Any, img: Any) -> list[str]:
 def test_only_a_whole_picture_with_nothing_to_move_is_refused() -> None:
     assert refusal_codes("decor", flat()) == refusal_codes("lit_character", flat()) == []
     assert refusal_codes("scene", flat()) == ["immobile"]
-
-
-# --------------------------------------------------------------------------- marks
-
-
-def test_the_light_mark_starts_on_the_side_of_the_light() -> None:
-    assert marks.light_marks("left").points["light"].x == 0.0
-    assert marks.light_marks("right").points["light"].x == 1.0
-
-
-def test_a_clicked_mark_is_never_recomputed_and_a_weak_mark_asks_for_a_click() -> None:
-    previous = Marks(
-        points={"hip": Mark(x=0.1, y=0.2, confidence=0.1, source="click"), "knee": Mark(x=0.3, y=0.3, confidence=0.9)}
-    )
-    fresh = Marks(points={"hip": Mark(x=0.5, y=0.5, confidence=0.2), "knee": Mark(x=0.4, y=0.4, confidence=0.9)})
-    merged = marks.merge(fresh, previous)
-    assert merged.points["hip"].x == 0.1 and merged.points["hip"].source == "click"
-    assert merged.points["knee"].x == 0.4
-    weak = Marks(
-        points={
-            "a": Mark(x=0, y=0, confidence=0.39),
-            "b": Mark(x=0, y=0, confidence=0.4),
-            "c": Mark(x=0, y=0, confidence=0.0, source="click"),
-        }
-    )
-    assert weak.untrusted() == ["a"]
-
-
-@pytest.mark.slow
-def test_a_click_survives_a_new_calculation_in_the_run(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    gen, _ = make()
-    gen.generate(make_script(), visuals)
-    layers = visuals / LAYERS_DIR
-    entry = gen.load_index(visuals).layers["lit:0"]
-    stored = load_marks(layers, entry)
-    assert stored is not None
-    stored.points["light"] = Mark(x=0.11, y=0.22, confidence=1.0, source="click")
-    (layers / "scene_00.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
-    entry.marks_key = None  # force the calculation again
-    index = gen.load_index(visuals)
-    index.layers["lit:0"] = entry
-    gen.save_index(visuals, index)
-    again, _ = make()
-    again.generate(make_script(), visuals)
-    kept = load_marks(layers, again.load_index(visuals).layers["lit:0"])
-    assert kept is not None and kept.points["light"].x == 0.11 and kept.points["light"].source == "click"
 
 
 # --------------------------------------------------------------------------- prompts and still image

@@ -2271,31 +2271,6 @@
             },
             "title": "Render Notes",
             "type": "array"
-          },
-          "threshold": {
-            "default": 0.4,
-            "title": "Threshold",
-            "type": "number"
-          },
-          "to_check": {
-            "items": {
-              "maxItems": 3,
-              "minItems": 3,
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "type": "array"
-            },
-            "title": "To Check",
-            "type": "array"
           }
         },
         "required": [
@@ -3476,13 +3451,6 @@
         "properties": {
           "layer": {
             "$ref": "#/components/schemas/LayerView"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Warnings",
-            "type": "array"
           }
         },
         "required": [
@@ -3692,13 +3660,6 @@
             "title": "Status",
             "type": "string"
           },
-          "to_check": {
-            "items": {
-              "type": "string"
-            },
-            "title": "To Check",
-            "type": "array"
-          },
           "version": {
             "anyOf": [
               {
@@ -3831,10 +3792,6 @@
       },
       "MarkView": {
         "properties": {
-          "confidence": {
-            "title": "Confidence",
-            "type": "number"
-          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -3854,14 +3811,6 @@
             ],
             "title": "Radius"
           },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          },
-          "trusted": {
-            "title": "Trusted",
-            "type": "boolean"
-          },
           "x": {
             "title": "X",
             "type": "number"
@@ -3875,10 +3824,7 @@
           "name",
           "label",
           "x",
-          "y",
-          "confidence",
-          "source",
-          "trusted"
+          "y"
         ],
         "title": "MarkView",
         "type": "object"

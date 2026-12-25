@@ -11,7 +11,6 @@ from ..core import run_state as rs
 from ..core.beam_place import BeamPlacement, save_placement
 from ..core.config import Settings
 from ..core.drawings import (
-    MARKED_KINDS,
     LayerEntry,
     LayersIndex,
     Mark,
@@ -27,7 +26,6 @@ from ..core.staging import RECIPE_LABELS, plan_recipes
 from ..engines.clips.generator import ClipGenerator
 from ..engines.images.archive import records
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
-from ..engines.images.layers.marks import light_marks
 from ..engines.images.layers.refusals import RecheckResult
 from ..engines.images.layers.scene_files import merge_scene
 from ..engines.motion2d.scene2d_effects import INTENSITIES, normalize
@@ -38,8 +36,6 @@ from .validation import keeping_validations
 ZONE_NAMES = tuple(f"person_{n}" for n in range(1, 5))
 #: Radius of a zone, relative to the height of the drawing: the default, the smallest and the largest.
 ZONE_RADIUS, ZONE_MIN, ZONE_MAX = 0.15, 0.03, 0.5
-#: The marks a person can place.
-MARK_NAMES = ("light", *ZONE_NAMES)
 
 
 def drawing_of_scene(visuals: Path, index: int, layers_index: LayersIndex) -> tuple[str, LayerEntry] | None:
@@ -57,7 +53,7 @@ def _atomic_marks(layers_dir: Path, entry: LayerEntry, marks: Marks) -> None:
 
 
 def move_mark(run_dir: Path, layer: str, name: str, x: float, y: float, radius: float | None) -> None:
-    """Store a mark placed by the user: marked « à la main », never recomputed over.
+    """Store a protected zone placed by the user on a whole picture.
 
     Raises:
         ValueError: coordinates outside 0 to 1 or an unknown drawing.
@@ -71,8 +67,7 @@ def move_mark(run_dir: Path, layer: str, name: str, x: float, y: float, radius: 
     entry = index.layers.get(layer)
     if entry is None:
         raise ValueError(f"Dessin inconnu : {layer}")
-    zone = name in ZONE_NAMES
-    if name not in MARK_NAMES or zone != (entry.kind == "scene"):
+    if name not in ZONE_NAMES or entry.kind != "scene":
         raise ValueError(f"Repère inconnu : {name}")
     if radius is not None and not ZONE_MIN <= radius <= ZONE_MAX:
         raise ValueError(f"La taille d'une zone est comprise entre {ZONE_MIN} et {ZONE_MAX} (hauteur = 1).")
@@ -80,10 +75,8 @@ def move_mark(run_dir: Path, layer: str, name: str, x: float, y: float, radius: 
     with run_lock(run_dir, "marks"):
         marks = load_marks(layers_dir, entry) or Marks()
         marks.points[name] = Mark(x=round(x, 5), y=round(y, 5), confidence=1.0, source="click")
-        if zone:
-            key = f"{name}_radius"
-            marks.values[key] = round(radius or marks.values.get(key, ZONE_RADIUS), 5)
-        marks.confidence = round(min(m.confidence if m.source == "computed" else 1.0 for m in marks.points.values()), 3)
+        key = f"{name}_radius"
+        marks.values[key] = round(radius or marks.values.get(key, ZONE_RADIUS), 5)
         _atomic_marks(layers_dir, entry, marks)
 
 
@@ -111,32 +104,21 @@ def place_beam(run_dir: Path, index: int, placement: BeamPlacement | None) -> No
             save_choices(visuals, choices)
 
 
-def recalculate_marks(run_dir: Path, settings: Settings, layer: str) -> None:
-    """Throw the clicked marks of a drawing away and compute them again (the only way a click is lost)."""
-    raw = run_files.read_script(run_dir)
-    load_script(raw)
+def remove_zones(run_dir: Path, layer: str) -> None:
+    """Remove the protected zones the person placed on a whole picture.
+
+    Raises:
+        ValueError: an unknown drawing, or one that has no zones.
+        RunLockedError: the run is busy.
+    """
     visuals = run_dir / rs.VISUALS_DIR
-    generator = LayerGenerator(settings)
-    specs, _used, _bad = generator.specs(raw, None, visuals)
-    by_id = {s.id: s for s in specs}
-    index = LayerGenerator.load_index(visuals)
-    entry = index.layers.get(layer)
-    if entry is None or layer not in by_id:
+    entry = LayerGenerator.load_index(visuals).layers.get(layer)
+    if entry is None:
         raise ValueError(f"Dessin inconnu : {layer}")
-    if by_id[layer].kind == "scene":
-        # Nothing is computed on a whole picture: « recalculer » removes the zones the person placed.
-        with run_lock(run_dir, "marks"):
-            marks_path(visuals / LAYERS_DIR, entry).unlink(missing_ok=True)
-        return
-    if by_id[layer].kind not in MARKED_KINDS:
-        raise ValueError("Ce dessin n'a pas de repères.")
-    layers_dir = visuals / LAYERS_DIR
+    if entry.kind != "scene":
+        raise ValueError("Ce dessin n'a pas de zones protégées.")
     with run_lock(run_dir, "marks"):
-        try:
-            fresh = light_marks(by_id[layer].side)
-        except Exception as e:  # an unreadable drawing: a French message, nothing is lost
-            raise ValueError(f"Repères non calculés : {e}") from e
-        _atomic_marks(layers_dir, entry, fresh)
+        marks_path(visuals / LAYERS_DIR, entry).unlink(missing_ok=True)
 
 
 def _set_selection(run_dir: Path, index: int, count: int, clip: bool) -> None:
@@ -211,12 +193,12 @@ def choose_engine(
             _set_selection(run_dir, index, len(script.scenes), mode == "clip")
 
 
-def keep_layer(run_dir: Path, settings: Settings, layer: str) -> list[str]:
-    """Keep a refused drawing as it is (#257); the warnings to read before trusting it."""
+def keep_layer(run_dir: Path, settings: Settings, layer: str) -> None:
+    """Keep a refused drawing as it is (#257)."""
     raw = run_files.read_script(run_dir)
     load_script(raw)
     with run_lock(run_dir, "layer-keep"):
-        return LayerGenerator(settings).keep(raw, run_dir / rs.VISUALS_DIR, layer).warnings
+        LayerGenerator(settings).keep(raw, run_dir / rs.VISUALS_DIR, layer)
 
 
 def recheck_layers(run_dir: Path, settings: Settings) -> RecheckResult:

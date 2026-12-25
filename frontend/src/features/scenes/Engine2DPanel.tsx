@@ -7,14 +7,13 @@ import {
   keepLayer,
   layerRefusals,
   placeMark,
-  recalculateMarks,
+  removeZones,
   recheckLayers,
   redrawLayers,
   setBeam,
 } from "../../api/engine2d";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
 import { formatUsd } from "../../format";
-import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/inputs";
 import { BeamBoard, type Placement } from "./BeamBoard";
@@ -156,9 +155,9 @@ export function Engine2DPanel({
     }
   };
 
-  const recalc = async (layer: string) => {
+  const unprotect = async (layer: string) => {
     try {
-      await recalculateMarks(run, layer);
+      await removeZones(run, layer);
       load();
     } catch (e) {
       fail(e);
@@ -169,11 +168,9 @@ export function Engine2DPanel({
   const keep = async (layer: Layer) => {
     onError(null);
     try {
-      const done = await keepLayer<Kept>(run, layer.id);
-      const warnings = done.warnings ?? [];
+      await keepLayer<Kept>(run, layer.id);
       setNote(
-        `${nameOf(layer)} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.` +
-          (warnings.length ? ` ${warnings.join(" ")}` : ""),
+        `${nameOf(layer)} : gardé tel quel, gratuitement. Vérifiez-le avec l'aperçu : un dessin refusé peut montrer un défaut.`,
       );
       load();
       reload();
@@ -247,11 +244,6 @@ export function Engine2DPanel({
   const layerById = (id: string) => view.layers.find((l) => l.id === id);
   const beamLayer = view.beam ? layerById(view.beam.layer) : undefined;
   const beamUrl = beamLayer ? fileUrl(beamLayer) : null;
-  const pending = view.to_check.filter(([id]) =>
-    view.layers.some((l) => l.id === id && l.scenes.includes(index)),
-  );
-  const next = pending[0];
-  const nextLayer = next ? layerById(next[0]) : undefined;
   const mine = view.layers.filter((l) => l.scenes.includes(index));
   const notDrawn = view.mode === "2d" && !view.drawn;
   const chosen = view.options.find((o) => o.recipe === view.recipe);
@@ -280,12 +272,7 @@ export function Engine2DPanel({
       className="board-part engine2d"
       aria-label={`Moteur 2D de la scène ${number}`}
     >
-      <h4>
-        Moteur 2D{" "}
-        {pending.length ? (
-          <Badge className="stage-stale">à vérifier</Badge>
-        ) : null}
-      </h4>
+      <h4>Moteur 2D</h4>
       <label className="small">
         Mode{" "}
         <Select
@@ -383,14 +370,6 @@ export function Engine2DPanel({
                   Revérifier les dessins refusés (gratuit)
                 </Button>
               ) : null}
-              {mine.some((l) => l.kind !== "scene" && l.file) ? (
-                <Button size="small"
-                  aria-pressed={placing === "marks"}
-                  onClick={() => setPlacing(placing === "marks" ? null : "marks")}
-                >
-                  Vérifier les repères
-                </Button>
-              ) : null}
               {view.recipe_manual ? (
                 <Button size="small"
                   disabled={busy}
@@ -425,15 +404,13 @@ export function Engine2DPanel({
           ) : null}
           <LayerMarks
             layers={mine}
-            next={next}
-            nextLayer={nextLayer}
             placing={placing}
             onPlace={setPlacing}
             busy={busy}
             marksHost={marksHost}
             fileUrl={fileUrl}
             onMark={mark}
-            onRecalculate={recalc}
+            onRemove={unprotect}
           />
           <LayerDetails
             run={run}
