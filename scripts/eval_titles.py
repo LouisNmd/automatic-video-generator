@@ -30,6 +30,11 @@ from video_pipeline.engines.titles.title_engine import (
 )
 
 STORIES = {
+    "Darwin": (
+        "En 1862, Charles Darwin reçoit une orchidée de Madagascar dont le nectar est au fond d'un éperon de près de "
+        "trente centimètres. Il annonce qu'un papillon doit avoir une trompe assez longue pour l'atteindre. Personne "
+        "ne le connaît. En 1903, on le décrit enfin."
+    ),
     "Newton": (
         "En 1666, Isaac Newton ferme ses volets et y perce un trou. Un rayon de soleil traverse un prisme de verre. "
         "Il attend une tache ronde, mais voit sur le mur une bande de couleurs cinq fois plus longue que large. Les "
@@ -50,6 +55,7 @@ PAIRS: list[tuple[str, str, str, bool, bool]] = [
     ("Newton", "Newton attendait un rond, il a eu ça", "5 fois trop long", False, False),
     ("Anticythère", "Ils ont pris ce trésor pour un débris", "82 fragments", True, True),
     ("Anticythère", "Ce débris cachait des engrenages", "2 000 ans", True, False),
+    ("Darwin", "Si cette fleur existe, cet insecte aussi", "Le pari de Darwin", True, True),
 ]
 
 
