@@ -276,6 +276,9 @@ test("a mark under the threshold shows « à vérifier » and asks to click the 
   panel();
   expect(await screen.findByText("à vérifier")).toBeTruthy();
   expect(screen.getByText("Cliquez sur la fente de l'urne")).toBeTruthy();
+  // Nothing to click on until it is asked for (#482).
+  expect(screen.queryByTestId("marks-decor:study")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Vérifier" }));
   const board = screen.getByTestId("marks-decor:study");
   board.getBoundingClientRect = () => ({
     left: 0,
@@ -711,7 +714,19 @@ test("a click on a whole picture places a protected zone, resized and removed fr
     ],
   };
   panel();
-  const board = await screen.findByTestId("marks-scene:1");
+  expect(await screen.findByText("1 personnage protégé")).toBeTruthy();
+  // Outside the placing mode there is no image to click, so nothing can be sent (#482).
+  expect(screen.queryByTestId("marks-scene:1")).toBeNull();
+  expect(screen.queryByAltText(/^Dessin /)).toBeNull();
+  expect(calls.every((c) => c.method === "GET")).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Protéger un personnage" }));
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByTestId("marks-scene:1")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Protéger un personnage" }));
+  await userEvent.click(screen.getByRole("button", { name: "Terminé" }));
+  expect(screen.queryByTestId("marks-scene:1")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Protéger un personnage" }));
+  const board = screen.getByTestId("marks-scene:1");
   expect(screen.getByTestId("zone-person_1").style.height).toBe("30%");
   fireEvent.click(board);
   await waitFor(() =>
