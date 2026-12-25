@@ -14,15 +14,16 @@ from typing import Any
 import pytest
 
 from video_pipeline.connectors.ffmpeg import probe_duration
+from video_pipeline.core import tools
 from video_pipeline.core.assembly_options import AssemblyOptions
-from video_pipeline.core.config import CaptionsConfig, Settings
+from video_pipeline.core.config import CaptionsConfig, Settings, resource_path
 from video_pipeline.core.emphasis import emphasis_problem, find_emphasis
 from video_pipeline.core.segments import Effects, SceneEffects
 from video_pipeline.core.text import normalize
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.montage.caption_widths import ass_size, descent, key_size
-from video_pipeline.engines.montage.captions import build_ass
+from video_pipeline.engines.montage.captions import CaptionsGenerator, build_ass
 from video_pipeline.engines.montage.effects import build_effects, key_words
 
 from .conftest import make_color_image, requires_ffmpeg
@@ -238,7 +239,9 @@ def test_the_other_words_keep_their_baseline_beside_a_key_word() -> None:
     ys = {int(y) for y in re.findall(r"\\pos\(540,(\d+)\)", marked)}
     big = key_size("Playball", main)
     lower = bottom + round(descent("Playball", big) - descent(settings.captions.font, main))
-    assert ys == {bottom - main, lower}
+    upper = min(ys)
+    assert max(ys) == lower
+    assert bottom - main - 25 < upper < bottom - main  # raised a little, only above a calligraphy (#477)
 
 
 def test_a_long_key_word_still_fits_the_screen() -> None:
@@ -273,7 +276,8 @@ def _yellow_rows(tmp_path: Path, content: str) -> tuple[int, int]:
 
 
 @requires_ffmpeg
-@pytest.mark.parametrize(("lines", "key"), [(1, 1), (2, 3), (2, 1)])
+# A calligraphy on the second line raises the first one (#477): (2, 3) is covered by the test of the inks.
+@pytest.mark.parametrize(("lines", "key"), [(1, 1), (2, 1)])
 def test_the_rendered_words_do_not_move_when_a_key_word_appears(tmp_path: Path, lines: int, key: int) -> None:
     settings = Settings()
     settings.captions.lines = lines
@@ -433,3 +437,65 @@ def test_the_flash_warning_is_singular_for_one_flash_and_plural_for_more() -> No
         "flash retirés en scènes 4, 5, 6 : pas plus de 3 flashs par seconde "
         "(sécurité pour les personnes photosensibles)"
     ]
+
+
+@pytest.mark.parametrize(("group", "expected"), [("soudain trois", [1, 2]), ("Un soudain trois", [0, 1, 2])])
+def test_every_word_of_a_key_group_is_found(group: str, expected: list[int]) -> None:
+    assert key_words(_scenes({0: group}), _timeline())[0] == {0: expected}
+
+
+def test_a_number_written_in_digits_is_in_the_font_when_part_of_the_group(tmp_path: Path) -> None:
+    words = [
+        WordTiming(text=t, start=i * 0.4, end=i * 0.4 + 0.3) for i, t in enumerate(["en", "mille", "neuf", "cent"])
+    ]
+    timeline = Timeline(
+        scenes=[SceneTiming(index=0, start=0, duration=2.0, words=words, text="", audio_path=str(tmp_path))],
+        voice_engine="test",
+    )
+    settings = Settings()
+    settings.captions.digits = True
+    CaptionsGenerator(settings).generate(timeline, tmp_path / "c.ass", [{"emphasis": "neuf cent"}])
+    written = (tmp_path / "c.ass").read_text(encoding="utf-8")
+    assert re.search(r"\\fnPlayball[^}]*\}1900", written)
+
+
+@requires_ffmpeg
+@pytest.mark.parametrize(
+    "text", [("la Tour", "Eiffel"), ("le savant naturaliste", "Charles Darwin"), ("Thomas Pesquet", "regarde")]
+)
+def test_two_lines_never_touch_beside_the_calligraphy(tmp_path: Path, text: tuple[str, str]) -> None:
+    """Each line is rendered alone: their inks must not share a row."""
+    settings = Settings()
+    settings.captions.lines = 2
+    settings.captions.words_per_group = 3
+    settings.captions.max_chars_per_group = 22
+    size = settings.assembler.size
+    spoken = f"{text[0]}, {text[1]}".split()
+    words = [WordTiming(text=t, start=i * 0.4, end=i * 0.4 + 0.3) for i, t in enumerate(spoken)]
+    keys = {
+        i
+        for i, w in enumerate(spoken)
+        if w.rstrip(",") in ["la", "Tour", "Eiffel", "Charles", "Darwin", "Thomas", "Pesquet"]
+    }
+    document = build_ass(words, settings.captions, size, keys)
+    head, events = document.split("Effect, Text\n")
+    upper, lower = events.splitlines()[:2]
+    rows = []
+    for event in (upper, lower):
+        (tmp_path / "one.ass").write_text(
+            head + "Effect, Text\n" + event.replace(r"{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}", "") + "\n"
+        )
+        rows.append(_ink_rows(tmp_path / "one.ass", size))
+    assert max(rows[0]) < min(rows[1])
+
+
+def _ink_rows(captions: Path, size: tuple[int, int]) -> list[int]:
+    fonts = resource_path("assets/fonts")
+    out = subprocess.run(
+        [tools.ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", f"color=black:s={size[0]}x{size[1]}:d=1",
+         "-vf", f"ass={captions}:fontsdir={fonts}", "-frames:v", "1",
+         "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout  # fmt: skip
+    return [y for y in range(size[1]) if max(out[y * size[0] : (y + 1) * size[0]]) > 60]
