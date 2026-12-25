@@ -193,6 +193,7 @@ export function ScenePanel({
   return (
     <article className="scene scene-panel" aria-label={`Scène ${number}`}>
       <div className="scene-media">
+        <div className="scene-frame">
         <div ref={setMarksHost} className="marks-host" />
         {marksOpen ? null : scene.preview && !scene.preview_stale && !drawing ? (
           <video
@@ -229,14 +230,12 @@ export function ScenePanel({
             {is2d ? "Pas d'image clé : cette scène est dessinée par le moteur 2D" : "Cette scène n'a pas d'image clé"}
           </span>
         )}
-        {scene.preview && scene.preview_stale && !drawing && !marksOpen ? (
-          <p className="small muted">
-            L'aperçu animé date d'avant la dernière modification.{" "}
-            <Button size="small" disabled={busy} onClick={() => preview()}>
-              Aperçu de la scène {number}
+          {scene.preview && scene.preview_stale && !drawing && !marksOpen ? (
+            <Button size="small" className="preview-again" disabled={busy} onClick={() => preview()}>
+              Aperçu à refaire · gratuit
             </Button>
-          </p>
-        ) : null}
+          ) : null}
+        </div>
       </div>
       <div className="scene-side">
         <header className="scene-head">

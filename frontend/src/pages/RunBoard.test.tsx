@@ -610,9 +610,44 @@ describe("Aperçu animé d'une scène (#288)", () => {
     current = withPreview(true);
     fake();
     show();
-    expect(await screen.findByText(/date d'avant la dernière modification/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Aperçu à refaire · gratuit" })).toBeTruthy();
     expect(screen.queryByLabelText("Aperçu animé de la scène 1")).toBeNull();
     expect(screen.getByRole("img", { name: "Image clé de la scène 1" })).toBeTruthy();
+  });
+});
+
+describe("Un seul cadre dans la fiche (#482)", () => {
+  const shown = () => document.querySelectorAll(".scene-media img, .scene-media video");
+  const detail = (stale: boolean | null) =>
+    makeDetail([
+      scene(
+        0,
+        { image: part("validated"), animation: part("skipped"), montage: part("ready") },
+        { image: { path: "visuals/scene_00.png", version: "2" }, ...(stale === null ? {} : { preview: { path: "segments/preview_00.mp4", version: "1" }, preview_stale: stale }) },
+      ),
+    ]);
+
+  it.each([null, false, true])("shows one image or one video (stale preview: %s), and one image while placing", async (stale) => {
+    engine2d = {
+      available: true,
+      mode: "2d",
+      to_check: [],
+      layers: [{ id: "scene:1", kind: "scene", scenes: [0], file: "visuals/scene_00.png", marks: [] }],
+    };
+    current = detail(stale);
+    fake();
+    show();
+    const protect = await screen.findByRole("button", { name: "Protéger un personnage" });
+    expect(screen.getByText("Aucun personnage protégé")).toBeTruthy();
+    expect(shown()).toHaveLength(1);
+    await userEvent.click(protect);
+    await waitFor(() => expect(screen.getByTestId("marks-scene:1").closest(".scene-media")).toBeTruthy());
+    await waitFor(() => expect(shown()).toHaveLength(1));
+    expect(screen.queryByRole("button", { name: "Aperçu à refaire · gratuit" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("marks-scene:1")).toBeNull());
+    expect(shown()).toHaveLength(1);
+    expect(calls).toHaveLength(0);
   });
 });
 

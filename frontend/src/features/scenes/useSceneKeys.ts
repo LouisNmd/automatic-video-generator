@@ -20,7 +20,8 @@ export function useSceneKeys({ scenes, scene, position, sheet, choose, onValidat
       const tag = target?.tagName ?? "";
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || target?.isContentEditable) return;
       if (document.querySelector('[role="dialog"], dialog[open]')) return;
-      if (event.altKey || sheet) return;
+      // An arrow that moved a mark being placed is used: it does not change the scene too (#482).
+      if (event.altKey || sheet || event.defaultPrevented) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         if (scene && !event.repeat) onValidate?.(scene.index);

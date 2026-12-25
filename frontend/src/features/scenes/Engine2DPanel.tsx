@@ -22,6 +22,7 @@ import { Effects } from "./Effects";
 import { complete, nameOf, type Kept, type Layer, type RawView, type Rechecked, type Report, type Result, type View } from "./engine2dModel";
 import { LayerDetails } from "./LayerDetails";
 import { LayerMarks } from "./LayerMarks";
+import type { Placing } from "./PlacingStage";
 import { LayerPicker } from "./LayerPicker";
 import { MoreActions } from "./MoreActions";
 import { PlanSelect } from "./PlanSelect";
@@ -71,7 +72,7 @@ export function Engine2DPanel({
   
   const number = index + 1;
   const [view, setView] = useState<View | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [placing, setPlacing] = useState<Placing | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [pick, setPick] = useState<string | null>(null);
@@ -92,17 +93,23 @@ export function Engine2DPanel({
   }, [busy, load]);
   const mode = view?.available ? view.mode : null;
   useEffect(() => onMode?.(mode), [mode, onMode]);
-  const marksShown =
-    !!view?.available &&
-    view.mode === "2d" &&
-    (checking ||
-      view.to_check.some(([id]) =>
-        view.layers.some((l) => l.id === id && l.scenes.includes(index)),
-      ));
+  // Placing changes the animation: it ends with « Terminé », Échap, another scene, or when there is nothing to place
+  // on any more (another mode, a drawing being made).
+  const making2d = Object.values(layerStatus).includes("started");
+  const marksShown = !!view?.available && view.mode === "2d" && !making2d && placing !== null;
+  if (placing !== null && (making2d || (view?.available && view.mode !== "2d"))) setPlacing(null);
   useEffect(() => {
     onMarksOpen?.(marksShown && marksHost !== null);
     return () => onMarksOpen?.(false);
   }, [marksShown, marksHost, onMarksOpen]);
+  useEffect(() => {
+    if (!marksShown) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector('[role="dialog"], dialog[open]')) setPlacing(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [marksShown]);
 
   if (!view || !view.available) return null;
 
@@ -338,6 +345,9 @@ export function Engine2DPanel({
               beam={view.beam}
               disabled={busy}
               onSave={(placement) => beam(placement)}
+              placing={placing === "beam"}
+              onPlacing={(on) => setPlacing(on ? "beam" : null)}
+              host={marksHost}
             />
           ) : null}
           {notDrawn ? (
@@ -373,12 +383,14 @@ export function Engine2DPanel({
                   Revérifier les dessins refusés (gratuit)
                 </Button>
               ) : null}
-              <Button size="small"
-                aria-pressed={checking}
-                onClick={() => setChecking(!checking)}
-              >
-                Vérifier les repères
-              </Button>
+              {mine.some((l) => l.kind !== "scene" && l.file) ? (
+                <Button size="small"
+                  aria-pressed={placing === "marks"}
+                  onClick={() => setPlacing(placing === "marks" ? null : "marks")}
+                >
+                  Vérifier les repères
+                </Button>
+              ) : null}
               {view.recipe_manual ? (
                 <Button size="small"
                   disabled={busy}
@@ -415,7 +427,8 @@ export function Engine2DPanel({
             layers={mine}
             next={next}
             nextLayer={nextLayer}
-            checking={checking}
+            placing={placing}
+            onPlace={setPlacing}
             busy={busy}
             marksHost={marksHost}
             fileUrl={fileUrl}

@@ -450,6 +450,14 @@ mark.emphasis { background: transparent; color: var(--accent-text); font-weight:
 .scene-media { position: sticky; top: 0.5rem; }
 .scene-media .scene-image, .scene-media .scene-preview { width: 100%; max-width: 270px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; display: block; }
 .scene-media .dimmed { opacity: 0.45; }
+/* One frame (#482): look at the image or the preview, or place something on it, at the same size. */
+.scene-frame { position: relative; max-width: 270px; }
+.scene-frame .preview-again { position: absolute; left: 0.4rem; right: 0.4rem; bottom: 0.4rem; }
+.placing-stage .mark-board, .placing-stage .beam-picture { outline: 2px solid var(--accent); outline-offset: 2px; cursor: crosshair; }
+.placing-stage .mark-board { display: block; max-width: 270px; }
+.placing-stage .beam-picture { display: block; }
+.placing-stage .mark-board img, .placing-stage .beam-picture img { width: 100%; border-radius: 6px; }
+.placing-how { margin: 0 0 0.4rem; font-weight: 600; }
 .scene-blocks { display: grid; gap: 0.6rem; }
 .board-block { margin: 0; }
 .scene-blocks .panel .panel { background: transparent; }
@@ -557,7 +565,6 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; }
 
 /* The beam of light over its drawing (#401): two strokes, dark under light, to be seen on any picture. */
 .beam-picture { position: relative; display: inline-block; max-width: min(100%, 270px); line-height: 0; }
-.beam-picture.placing { cursor: crosshair; }
 .beam-picture img { display: block; max-width: 100%; }
 .beam-picture svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .beam-picture polygon { fill: none; stroke: var(--mark-ink); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
