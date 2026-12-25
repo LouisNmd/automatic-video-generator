@@ -18,10 +18,10 @@ __all__ = ["ENGINE_VERSION", "MotionUnavailableError", "require"]
 #: 11 (#382 : plus de découpe ni de personnage déplacé). 12 (#394 : ciel par une fenêtre, fumée dessinée).
 #: 15 (#401 : faisceau détecté derrière une tête, plus de fausse bande pâle sur un mur ; 14 : ciel en dégradé, #402).
 #: 16 (#404 : bougies ; le sol ne passe plus pour une fenêtre). 17 (#468 : plus de « Lumière qui vacille »).
-#: 18 (#472 : lampes à pétrole).
+#: 18 (#472 : lampes à pétrole). 19 (#473 : fumée des lampes).
 #: À incrémenter à chaque retouche du code qui change une image rendue : elle entre dans la clé de cache
 #: des segments (#180), pour qu'un rendu périmé ne soit jamais réutilisé.
-ENGINE_VERSION = 18
+ENGINE_VERSION = 19
 
 
 class MotionUnavailableError(RuntimeError):
