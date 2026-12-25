@@ -25,6 +25,21 @@ export interface BarPlan {
  * `ready`, `failed` or `stale`, « Valider… » while it is `to_validate`.
  */
 export function barPlan(r: RunCtx): BarPlan {
+  const plan = stagePlan(r);
+  if (!r.current || !r.currentState || plan.primary || plan.secondary.length || plan.why) return plan;
+  // The bar is never empty (#480): a stage with nothing left to do leads to the next one.
+  const at = r.stages.findIndex((s) => s.stage === r.current);
+  const next = r.stages.slice(at + 1).find((s) => s.status !== "skipped") ?? null;
+  return {
+    primary: next
+      ? { label: `Passer à l'étape « ${next.label} »`, onClick: () => r.go(next.stage), disabled: r.busy }
+      : null,
+    secondary: [],
+    why: r.busy ? "Les actions reviennent à la fin de la tâche en cours." : "Étape validée.",
+  };
+}
+
+function stagePlan(r: RunCtx): BarPlan {
   const {
     current,
     currentState: state,
@@ -76,8 +91,16 @@ export function barPlan(r: RunCtx): BarPlan {
       why: `Validez d'abord « ${before.label} ».`,
     };
   }
-  if (state.status === "locked")
-    return { ...none, why: "Validez d'abord l'étape précédente." };
+  if (state.status === "locked") {
+    const at = r.stages.findIndex((s) => s.stage === current);
+    const first = r.stages.slice(0, Math.max(at, 0)).find((s) => s.status !== "validated" && s.status !== "skipped");
+    if (!first) return { ...none, why: "Validez d'abord l'étape précédente." };
+    return {
+      primary: { label: `Aller à l'étape « ${first.label} »`, onClick: () => r.go(first.stage), disabled: busy },
+      secondary: [],
+      why: waiting ?? `Validez d'abord « ${first.label} ».`,
+    };
+  }
   if (state.status === "skipped" && current === "mood")
     return { ...none, why: "Les personnages sont déjà dessinés : rien à valider ici. Les réglages restent modifiables." };
   if (state.status === "skipped")
@@ -89,7 +112,10 @@ export function barPlan(r: RunCtx): BarPlan {
   const canRun = r.canRun;
 
   // Scene board: the images and the animation are validated scene by scene; the video is assembled from here.
-  if (r.inBoard && !r.showBoard) return none; // the message is in the stage itself (ScenesStage)
+  if (r.inBoard && !r.showBoard) return {
+      ...none,
+      why: r.boardMode ? "Les scènes ne sont pas encore là : voir le message ci-dessus." : "Cette vidéo ne peut plus être modifiée ici.",
+    };
   if (r.inBoard) {
     const assemble = r.stages.find((s) => s.stage === "assemble");
     const open = !!assemble && assemble.status !== "locked";
@@ -204,31 +230,41 @@ export function barPlan(r: RunCtx): BarPlan {
     });
 
   if (current === "assemble") {
+    // Reassembling is always possible once a video exists: free, after an update of the app too (#480).
+    const again: BarButton = { ...relaunch("Réassembler"), label: price ? `Réassembler${price}` : "Réassembler · gratuit" };
+    const published = detail.published?.length ? "La vidéo déjà publiée ne change pas." : null;
+    const because = (reason: string | null) => waiting ?? ([reason, published].filter(Boolean).join(" ") || null);
     if (state.status === "ready")
       return {
         primary: { ...relaunch(""), label: "Assembler la vidéo · gratuit" },
         secondary,
-        why: waiting,
+        why: because(null),
+      };
+    if (state.status === "validated")
+      return {
+        primary: { label: "Passer à la publication", onClick: () => r.go("publish"), disabled: busy },
+        secondary: [again, ...secondary],
+        why: because(null),
       };
     if (canValidate && state.status === "to_validate" && detail?.assembly_outdated) {
       // The server says a choice changed after the assembly (#230): redo the video first.
       return {
-        primary: relaunch("Réassembler"),
+        primary: again,
         secondary: [validate("Valider tel quel"), ...secondary],
-        why: waiting,
+        why: because("Un réglage a changé depuis l'assemblage."),
       };
     }
     if (canValidate && state.status === "to_validate") {
       return {
         primary: validate("Valider et passer à la publication"),
-        secondary: [relaunch("Réassembler"), ...secondary],
-        why: waiting,
+        secondary: [again, ...secondary],
+        why: because(null),
       };
     }
     return {
-      primary: canRun ? relaunch("Réassembler") : null,
+      primary: canRun ? again : null,
       secondary: canValidate ? [validate("Valider tel quel")] : [],
-      why: waiting,
+      why: because(state.stale_reason ? `À réassembler : ${state.stale_reason}.` : null),
     };
   }
 

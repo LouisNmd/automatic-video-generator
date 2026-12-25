@@ -7,6 +7,7 @@
 - Première image : juste avant de dessiner la scène 1, un appel dédié imagine une image qui arrête le regard (environ 0,02 $, ligne « Première image » au devis). Une vidéo existante ne change que si vous redessinez cette image ; vos plans, prompts, images et clips ne sont jamais remplacés (#467).
 - **Saisie en français** : époque et lieu, apparence des personnages, animation, plan d'une scène ajoutée et musique s'écrivent en français ; l'anglais envoyé aux modèles est traduit à l'enregistrement (≈ 0,0001 $), seulement si le texte a changé. Une vidéo existante propose « Traduire en français » (#466).
 - Boutons en attente : le rond a la même marge à droite que le texte à gauche et ne touche plus le texte (#463).
+- **Montage** : « Réassembler · gratuit » reste toujours disponible quand une vidéo existe, et devient l'action principale dès qu'un réglage change, sans recharger la page ; la barre d'action n'est plus jamais vide (#480).
 
 ## 1.10.0 — décembre 2026
 

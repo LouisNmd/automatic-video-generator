@@ -37,6 +37,7 @@ export function AssemblyEffects({
   disabled,
   notMade = false,
   onOpenScene,
+  onSaved,
 }: {
   run: string;
   scenes: SceneView[];
@@ -45,6 +46,8 @@ export function AssemblyEffects({
   notMade?: boolean;
   /** Opens a scene in the board (the per-scene choices are made there). */
   onOpenScene?: (index: number) => void;
+  /** A choice was saved: the page reads the state of the stage again (#480). */
+  onSaved?: () => void;
 }) {
   const [state, setState] = useState<Assembly | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +69,7 @@ export function AssemblyEffects({
       (next) => {
         setState(normalised(next));
         setSaved(true);
+        onSaved?.();
       },
       (e: Error) => setError(e.message),
     );

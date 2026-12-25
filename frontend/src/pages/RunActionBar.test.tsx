@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -201,6 +202,7 @@ function fake() {
             notes: [],
           }),
         );
+      if (path.endsWith("/assembly") && method === "PUT") onAssemblySaved?.();
       if (path.endsWith("/assembly"))
         return new Response(
           JSON.stringify({
@@ -275,9 +277,12 @@ const show = (stage?: string) =>
 const bar = async () =>
   within(await screen.findByRole("region", { name: "Actions de l'étape" }));
 
+let onAssemblySaved: (() => void) | null = null;
+
 afterEach(cleanup);
 beforeEach(() => {
   runningJob = null;
+  onAssemblySaved = null;
   window.localStorage.clear();
   window.location.hash = "";
 });
@@ -303,8 +308,8 @@ describe("une seule action principale par étape et par état", () => {
     ["cast", "stale", "Relancer"],
     ["assemble", "ready", "Assembler la vidéo · gratuit"],
     ["assemble", "to_validate", "Valider et passer à la publication"],
-    ["assemble", "stale", "Réassembler"],
-    ["assemble", "failed", "Réassembler"],
+    ["assemble", "stale", "Réassembler · gratuit"],
+    ["assemble", "failed", "Réassembler · gratuit"],
     ["publish", "to_validate", "Terminer"],
   ];
   it.each(cases)("%s (%s)", async (name, status, label) => {
@@ -401,9 +406,7 @@ describe("« Autres actions » et « Ancienne vue » n'existent plus", () => {
     expect(
       screen.queryByRole("region", { name: "Tableau de scènes" }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("region", { name: "Actions de l'étape" }),
-    ).toBeNull();
+    expect((await bar()).getByText("Cette vidéo ne peut plus être modifiée ici.")).toBeTruthy();
   });
 });
 
@@ -412,7 +415,7 @@ describe("chaque situation de l'ancien « Reprendre » garde une issue visible",
     ["texte modifié", "script", "stale", "Relancer"],
     ["look modifié", "cast", "stale", "Relancer"],
     ["image déposée à la main", "keyframes", "stale", "Relancer"],
-    ["sous-titres à refaire", "assemble", "stale", "Réassembler"],
+    ["sous-titres à refaire", "assemble", "stale", "Réassembler · gratuit"],
     ["étape échouée", "voice", "failed", "Relancer"],
   ];
   it.each(redo)(
@@ -729,9 +732,9 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
     current = make(stagesAt("assemble", "to_validate"), boardScenes(), { final, assembly_outdated: true } as Partial<RunDetail>);
     fake();
     show("assemble");
-    expect(await screen.findByText(/Un réglage a changé depuis l'assemblage/)).toBeTruthy();
+    expect(await screen.findAllByText(/Un réglage a changé depuis l'assemblage/)).not.toHaveLength(0);
     const region = await bar();
-    expect(region.getByRole("button", { name: "Réassembler" }).className).toContain("primary");
+    expect(region.getByRole("button", { name: "Réassembler · gratuit" }).className).toContain("primary");
     expect(region.queryByRole("button", { name: /Valider et passer à la publication/ })).toBeNull();
     expect(region.getByRole("button", { name: "Valider tel quel" }).className).not.toContain("primary");
   });
@@ -779,5 +782,51 @@ describe("les étapes restent les mêmes (#372)", () => {
     expect((await screen.findAllByText(/Validez d'abord « /)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("region", { name: "Tableau de scènes" })).toBeNull();
     expect(screen.queryByText(/trop ancienne/)).toBeNull();
+  });
+});
+
+describe("la barre n'est jamais vide et « Réassembler » reste possible (#480)", () => {
+  const final = { path: "final.mp4", version: "v1" };
+  const statuses: StageState["status"][] = ["locked", "ready", "running", "failed", "to_validate", "validated", "stale"];
+  const names = ["script", "factcheck", "hook", "voice", "mood", "cast", "keyframes", "clips", "assemble", "publish"];
+
+  it.each(names.flatMap((name) => statuses.map((status) => [name, status] as const)))(
+    "%s %s : un bouton ou une phrase",
+    async (name, status) => {
+      current = make(stagesAt(name, status), boardScenes(), { final } as Partial<RunDetail>);
+      fake();
+      show(name);
+      const region = await screen.findByRole("region", { name: "Actions de l'étape" });
+      expect(region.textContent?.trim()).toBeTruthy();
+    },
+  );
+
+  it("montage validé : « Passer à la publication » en principal, « Réassembler » à côté, même après publication", async () => {
+    current = make(stagesAt("assemble", "validated"), boardScenes(), {
+      final,
+      published: [{}],
+    } as unknown as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    const region = await bar();
+    expect(region.getByRole("button", { name: "Passer à la publication" }).className).toContain("primary");
+    expect(region.getByRole("button", { name: "Réassembler · gratuit" }).className).not.toContain("primary");
+    expect(region.getByText("La vidéo déjà publiée ne change pas.")).toBeTruthy();
+  });
+
+  it("un choix de montage enregistré fait apparaître « Réassembler » en principal sans recharger la page", async () => {
+    current = make(stagesAt("assemble", "validated"), boardScenes(), { final } as Partial<RunDetail>);
+    fake();
+    onAssemblySaved = () => {
+      current = make(stagesAt("assemble", "to_validate"), boardScenes(), {
+        final,
+        assembly_outdated: true,
+      } as Partial<RunDetail>);
+    };
+    show("assemble");
+    fireEvent.click(await screen.findByRole("button", { name: /Ajouter un flash/ }));
+    await waitFor(async () =>
+      expect((await bar()).getByRole("button", { name: "Réassembler · gratuit" }).className).toContain("primary"),
+    );
   });
 });
