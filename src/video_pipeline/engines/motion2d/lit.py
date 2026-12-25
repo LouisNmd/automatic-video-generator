@@ -1,6 +1,6 @@
 """The lights of « Objet éclairé » (#310), also ticked on any animated plan (#381): a source, a light that lives.
 
-Ported from the prototype of #280 with the settings the user approved: a flame and its dust indoors or at night, the
+Ported from the prototype of #280 with the settings the user approved: a dust indoors or at night, the
 shadow of a cloud and a breathing vignette by day. Every effect is a pure function of the time with fixed seeds;
 frames stay ``uint8`` and the masks are computed at a quarter of the size.
 """
@@ -18,7 +18,7 @@ from .ambience import dust_motes
 from .layer import Image
 from .table import CANVAS
 
-__all__ = ["breathing", "cloud_shadow", "dust", "flame"]
+__all__ = ["breathing", "cloud_shadow", "dust"]
 
 W, H = CANVAS.width, CANVAS.height
 QW, QH = W // 4, H // 4
@@ -41,27 +41,6 @@ def _halo(x: float, y: float) -> Mask:
 def _enlarge(small: Mask) -> Image:
     full = cv2.resize(np.clip(small * 255, 0, 255).astype(np.uint8), (W, H), interpolation=cv2.INTER_LINEAR)
     return np.asarray(cv2.cvtColor(full, cv2.COLOR_GRAY2BGR), dtype=np.uint8)
-
-
-def flame(img: Image, light: tuple[float, float], outside: Image | None = None) -> Effect:
-    """The halo pulses like a flame, the brightest paint follows. Deep enough to be seen, below 3 Hz (#398).
-
-    ``outside``: 0/1 mask of what the flame does not reach, the sky seen through a window (#402).
-    """
-    bright = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (QW, QH), interpolation=cv2.INTER_AREA)
-    paint = np.clip((cv2.GaussianBlur(bright, (0, 0), 3).astype(np.float32) - 90) / 130, 0, 1)
-    mask = np.asarray(np.clip(_halo(*light) * (0.55 + 0.45 * paint) * 1.25, 0, 1), dtype=np.float32)
-    if outside is not None:
-        sky = cv2.resize(outside.astype(np.float32), (QW, QH), interpolation=cv2.INTER_AREA)
-        mask = np.asarray(mask * (1 - np.clip(cv2.GaussianBlur(sky, (0, 0), 1.0) * 1.2, 0, 1)), dtype=np.float32)
-    lit = cv2.multiply(img, _enlarge(mask), scale=1 / 255.0)
-    boost = cv2.merge([cv2.convertScaleAbs(lit[..., c], alpha=share) for c, share in enumerate(WARM)])
-
-    def apply(frame: Image, t: float) -> Image:
-        level = 0.55 * (0.65 * math.sin(TAU * 1.7 * t) + 0.35 * math.sin(TAU * 2.8 * t + 1.7))
-        return np.asarray(cv2.addWeighted(frame, 1.0, boost, level, 0), dtype=np.uint8)
-
-    return apply
 
 
 def dust(light: tuple[float, float], strength: float = 1.0) -> Effect:

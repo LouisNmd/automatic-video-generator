@@ -47,7 +47,6 @@ class Effect:
 #: The single registry. Its order is the order of the screen; the order of drawing is the engine's.
 EFFECTS = (
     Effect("dust", "Poussière", ADDED),
-    Effect("flicker", "Lumière qui vacille", ADDED),
     Effect("cloud_shadow", "Ombre de nuage", ADDED),
     Effect("vignette", "Respiration", ADDED),
     Effect("snow", "Neige", ADDED),
@@ -58,7 +57,7 @@ EFFECTS = (
     Effect("foliage", "Feuillage", DRAWN),
     Effect("clouds", "Nuages", DRAWN),
     Effect("birds", "Oiseaux", DRAWN),
-    Effect("windows", "Fenêtres allumées", DRAWN),
+    Effect("windows", "Lampes et fenêtres", DRAWN),
     Effect("smoke", "Fumée", DRAWN),
 )
 EFFECT_IDS = tuple(effect.id for effect in EFFECTS)

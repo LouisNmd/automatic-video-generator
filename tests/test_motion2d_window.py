@@ -186,7 +186,7 @@ def test_what_an_older_engine_found_is_forgotten(tmp_path: Path, monkeypatch: py
     assert scene2d_effects.read_seen(tmp_path, 0) is None
 
 
-@pytest.mark.parametrize("light", ["flicker", "vignette"])
+@pytest.mark.parametrize("light", ["vignette"])
 def test_a_light_leaves_no_ghost_of_the_clouds_that_moved(light: str) -> None:
     alone = Decor(_gradient_room(), "a study", lit=True, calm=True, duration=5.0, chosen=("clouds",))
     both = Decor(_gradient_room(), "a study", lit=True, calm=True, duration=5.0, chosen=("clouds", light))

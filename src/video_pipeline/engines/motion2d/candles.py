@@ -91,9 +91,9 @@ def find_flames(picture: Image) -> list[Flame]:
 class Candles:
     """The found flames of one picture, ready to be played."""
 
-    def __init__(self, picture: Image, flames: list[Flame], strength: float = 1.0, halo: float = 1.0) -> None:
-        """``strength``: the amplitude, never the speed. ``halo``: share of the halo (less under another flicker)."""
-        self.strength, self.halo = strength, halo
+    def __init__(self, picture: Image, flames: list[Flame], strength: float = 1.0) -> None:
+        """``strength``: the amplitude, never the speed."""
+        self.strength = strength
         height, width = picture.shape[:2]
         scale = width / 1080
 
@@ -212,7 +212,7 @@ class Candles:
                 + 0.15 * math.sin(TWO_PI * 0.6 * t + p)
             )
             field += one * np.float32(level)
-        field = cv2.resize(field * np.float32(self.strength * self.halo), self.glow_size)
+        field = cv2.resize(field * np.float32(self.strength), self.glow_size)
         light = cv2.merge([field * share for share in self.colour])
         region = out[self.glow_area]
         cv2.add(region, cv2.convertScaleAbs(np.maximum(light, 0)), dst=region)

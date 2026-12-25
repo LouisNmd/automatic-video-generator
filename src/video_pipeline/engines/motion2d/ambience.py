@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from typing import Any
 
 import cv2
@@ -55,6 +56,13 @@ _DAY_WORDS = (
 _LIGHT_WORDS = (
     "night", "dusk", "evening", "candle", "lantern", "lamp", "torch", "fire", "fireplace", "lit window", "lit windows"
 )  # fmt: skip
+#: The words of ``_LIGHT_WORDS`` that name a thing that shines and is not a candle (played by the candles).
+_LAMP_WORDS = tuple(w for w in _LIGHT_WORDS if w not in ("night", "dusk", "evening", "candle"))
+
+
+def names_a_lamp(text: str) -> bool:
+    """Whether the decor description names a lamp, a fire or a lit window (whole words, any case)."""
+    return _has_word(text.lower(), _LAMP_WORDS)
 
 
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
@@ -131,7 +139,7 @@ def flick(t: float, seed: float = 0.0) -> float:
     )
 
 
-def warm(img: Image) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+def warm(img: Image, flames: Sequence[tuple[int, int]] = ()) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
     """Lit windows and lamps (orange and bright): the pane (core) and its halo, 0 to 1."""
     hsv = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2HSV)
     mask = ((hsv[..., 0] > 8) & (hsv[..., 0] < 30) & (hsv[..., 1] > 95) & (hsv[..., 2] > 165)).astype(np.uint8)
@@ -151,7 +159,8 @@ def warm(img: Image) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
         if stats[i, cv2.CC_STAT_AREA] >= max(400, limit * 0.8)
         and _contrast(gray, labels == i, int(stats[i, cv2.CC_STAT_AREA])) >= MIN_LIGHT_CONTRAST
     ]
-    for i in sorted(set(lights) - _floors(img, labels, lights)):
+    candles = {int(labels[y, x]) for x, y in flames}
+    for i in sorted(set(lights) - _floors(img, labels, lights) - candles):
         area = stats[i, cv2.CC_STAT_AREA]
         zone = (labels == i).astype(np.float32)
         core = np.maximum(core, cv2.GaussianBlur(zone, (0, 0), 3))
@@ -195,12 +204,12 @@ class Glow:
         return np.asarray(out, dtype=np.uint8)
 
 
-def glow(img: Image, amp: float = 1.0) -> Glow:
-    """The flickering version of ``img`` (a BGR or BGRA decor)."""
+def glow(img: Image, amp: float = 1.0, flames: Sequence[tuple[int, int]] = ()) -> Glow:
+    """The flickering version of ``img`` (a BGR or BGRA decor), without the lights around the points ``flames``."""
     if amp <= 0:  # daylight: nothing flickers, the zones are not even looked for
         empty = np.zeros(img.shape[:2], np.float32)
         return Glow(img, empty, empty, 0.0)
-    core, halo = warm(img)
+    core, halo = warm(img, flames)
     return Glow(img, core, halo, amp)
 
 

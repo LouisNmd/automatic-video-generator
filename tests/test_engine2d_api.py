@@ -732,8 +732,8 @@ def test_the_effects_are_chosen_for_free_and_taken_back_in_one_call(
     done = http.put(_url(run, 0), json={"effects": chosen, "intensity": 150}).json()
     assert done["job"] is None and done["view"]["effects_manual"] is True
     ticked = [e["id"] for e in done["view"]["effects"] if e["checked"]]
-    assert ticked == ["dust", "flicker", "vignette", "beam"]
-    assert done["view"]["effects_warning"].startswith("4 effets")
+    assert ticked == ["dust", "vignette", "beam"]  # an old « flicker » choice is read and ignored (#468)
+    assert done["view"]["effects_warning"] is None  # three effects once « flicker » is gone
     assert load_choices(run / "visuals").scenes["0"].intensity == 150
     back = http.put(_url(run, 0), json={"effects": None, "intensity": None}).json()
     assert back["view"]["effects_manual"] is False and load_choices(run / "visuals").scenes == {}

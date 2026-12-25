@@ -22,13 +22,13 @@ import cv2
 import numpy as np
 from loguru import logger
 
-from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, rain_intensity
+from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, names_a_lamp, rain_intensity
 from .beam import BEAM_WORDS, Band, Beam, find_beams
 from .candles import Candles, Flame, find_flames
 from .drawn_smoke import DrawnSmoke
 from .foliage import Foliage, foliage_mask, has_foliage
 from .layer import Image
-from .lit import breathing, cloud_shadow, dust, flame
+from .lit import breathing, cloud_shadow, dust
 from .nature import Water, has_water, water_mask
 from .scene2d_effects import EFFECT_IDS, BeamShape, normalize
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds
@@ -251,12 +251,22 @@ class Decor:
         found: list[Flame] = self._cached("candles", lambda: find_flames(self.base))
         return found
 
+    def _flame_points(self) -> list[tuple[int, int]]:
+        return [(f.x + f.w // 2, f.y + f.h // 2) for f in self._flames()]
+
     def _lit_places(self) -> Image | None:
         found: Image | None = self._cached("dust", lambda: _lit_zones(self.base))
         return found
 
     def _windows(self) -> bool:
         return bool(self._cached("windows", lambda: glow(self.base, 1.0).box is not None))
+
+    def _lamp_shows(self, candles: bool) -> bool:
+        """In a lit plan, a drawn lamp or window lives by itself only when the decor names it and it is found (#468):
+        an orange sleeve with no lamp named stays still. A flame already played as a candle is not played twice."""
+        if not names_a_lamp(self.words):
+            return False
+        return glow(self.base, 1.0, self._flame_points() if candles else []).box is not None
 
     # ---------------------------------------------------------------------------------------------------- the choice
 
@@ -268,7 +278,9 @@ class Decor:
         if outdoors and self._flames():  # a tiny shape moves, by day or night and with no zone placed
             window.add("candles")
         if self.lit:
-            lit = {"cloud_shadow", "vignette"} if day else {"flicker", "dust"}
+            lit = {"cloud_shadow", "vignette"} if day else {"dust"}
+            if outdoors and self._lamp_shows("candles" in window):
+                lit.add("windows")
             if self.placed is not None and not self.underwater:
                 lit.add("beam")
             smoke = {"smoke"} if self._smoke_asked(ambience) and self._smoke_mask() is not None else set()
@@ -341,13 +353,14 @@ class Decor:
             if effect == "clouds" and self._cloud_mask() is None:
                 return "Pas de nuage trouvé dans le ciel."
         if effect == "windows" and not self._windows():
-            return "Aucune fenêtre allumée trouvée dans le dessin."
+            return "Aucune lampe ni fenêtre allumée trouvée dans le dessin."
         return None
 
     def _build(self, wanted: set[str], ambience: str) -> None:
         """Prepare the effects to play: nothing else is kept."""
         k, words, scale = self.strength, self.words, self.scale
-        self.glow = glow(self.base, 1.0 if "windows" in wanted else 0.0)
+        played = self._flame_points() if self.lit and "candles" in wanted else []
+        self.glow = glow(self.base, 1.0 if "windows" in wanted else 0.0, played)
         under = self.underwater and not self.calm
         self.under = Underwater(self.base.shape[:2], scale) if under else None
         self.water: Water | None = None
@@ -369,8 +382,8 @@ class Decor:
             behind = self.base.copy()
             self.smoke.clean(behind)  # the clouds pass where the smoke was drawn
         self.candles: Candles | None = None
-        if "candles" in wanted:  # under « Lumière qui vacille » the halos are held back, so as not to blink
-            self.candles = Candles(self.base, self._flames(), k, 0.6 if "flicker" in wanted else 1.0)
+        if "candles" in wanted:
+            self.candles = Candles(self.base, self._flames(), k)
         self.clouds: Clouds | None = None
         if "clouds" in wanted:
             self.clouds = Clouds(behind, self._sky(), self._cloud_mask(), scale)
@@ -381,14 +394,6 @@ class Decor:
             self.lights.append(_scaled(cloud_shadow(self.duration), k))
         if "vignette" in wanted:
             self.lights.append(_scaled(breathing(self.base, self.duration), min(k, VIGNETTE_MAX)))
-        if "flicker" in wanted:
-            sky = self._found_sky()
-            outside = sky.mask if sky is not None and sky.window else None
-            still = self.base
-            if self.candles is not None:  # the flicker must not keep the shape of the erased flames
-                still = self.base.copy()
-                self.candles.clean(still)
-            self.lights.append(_scaled(flame(still, self.light or _brightest(self.base), outside), k))
         self.beams = self._beams() if "beam" in wanted else []
         shown = min(1.0, 0.5 + 0.5 * k)  # a light snow or rain is also a little fainter
         self.snow = [
