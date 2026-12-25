@@ -1,4 +1,4 @@
-"""The living decor (#180): snow, rain, flickering windows, dust. Formulas of the time, fixed seeds.
+"""The living decor (#180): snow, rain, flickering windows. Formulas of the time, fixed seeds.
 
 Everything here is a pure function of the time (and of a seed written in the code): the same decor and the same
 instant give the same pixels. Nothing draws at random.
@@ -23,7 +23,6 @@ __all__ = [
     "Glow",
     "Rain",
     "Snow",
-    "dust_motes",
     "flick",
     "glow",
     "is_daytime",
@@ -348,21 +347,3 @@ class Rain:
         alpha = np.asarray(cv2.convertScaleAbs(alpha, alpha=self.op), dtype=np.uint8)
         color = cv2.merge([cv2.convertScaleAbs(alpha, alpha=c / 255) for c in self.color])
         frame[:] = cv2.add(cv2.multiply(frame, cv2.merge([255 - alpha] * 3), scale=1 / 255.0), color)
-
-
-def dust_motes(
-    canvas_shape: tuple[int, int], beam: NDArray[np.float32], t: float, seed: int = 7, count: int = 280
-) -> NDArray[np.uint8]:
-    """Specks of dust drifting in the lit zone (``beam``, 0 to 1), as one 8-bit mask. Fixed seed."""
-    bh, bw = canvas_shape
-    q = np.random.default_rng(seed).random((count, 6))
-    mask = np.zeros((bh, bw), np.uint8)
-    for x, y, a, k, v, e in q:
-        px = (x * bw + 26 * t * (v - 0.35) + 20 * math.sin(TWO_PI * (0.10 + 0.12 * k) * t + a * 6.28)) % bw
-        py = (y * bh - 20 * t * (0.4 + v) + 16 * math.sin(TWO_PI * (0.08 + 0.10 * e) * t + k * 6.28)) % bh
-        s = float(beam[int(py), int(px)]) * (0.55 + 0.45 * math.sin(TWO_PI * (0.3 + 0.4 * e) * t + a * 9))
-        if s > 0.04:
-            cv2.circle(
-                mask, (int(px * 8), int(py * 8)), int((1.6 + 2.6 * k) * 8), int(235 * min(1.0, s)), -1, cv2.LINE_AA, 3
-            )
-    return np.asarray(cv2.GaussianBlur(mask, (0, 0), 1.1), dtype=np.uint8)

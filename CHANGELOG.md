@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- Moteur 2D : la **poussière** ne se voit plus que dans la lumière (flamme, rayon, fenêtre, sinon les zones claires du dessin), sur trois plans de profondeur, et monte au-dessus d'une flamme (#478).
 - **Accroche** : les finalistes s'affichent dès la fin de la recherche (l'écran restait sur « Aucune recherche ») ; tant qu'aucune n'est choisie, la barre ne propose plus de repayer en bouton principal ; une recherche illisible est dite comme telle et conservée (#464).
 - Accroche : choisir une finaliste ne redemande plus la vérification des faits déjà payée ; votre propre phrase est gardée « non vérifiée » sans bloquer, avec un bouton facultatif « Vérifier cette phrase » ; changer d'avis repart du texte d'origine, sans frais (#465).
 - Première image : juste avant de dessiner la scène 1, un appel dédié imagine une image qui arrête le regard (environ 0,02 $, ligne « Première image » au devis). Une vidéo existante ne change que si vous redessinez cette image ; vos plans, prompts, images et clips ne sont jamais remplacés (#467).

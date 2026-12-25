@@ -22,15 +22,16 @@ import cv2
 import numpy as np
 from loguru import logger
 
-from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, names_a_lamp, rain_intensity
+from .ambience import RAIN_PROFILES, Rain, Snow, glow, is_daytime, names_a_lamp, rain_intensity
 from .beam import BEAM_WORDS, Band, Beam, find_beams
 from .candles import Candles, Flame, find_flames
 from .drawn_smoke import DrawnSmoke
+from .dust import Dust
 from .flame_glow import FlameGlow
 from .foliage import Foliage, foliage_mask, has_foliage
 from .lamp_smoke import LampSmoke, find_lamp_smoke
 from .layer import Image
-from .lit import breathing, cloud_shadow, dust
+from .lit import breathing, cloud_shadow
 from .nature import Water, has_water, water_mask
 from .scene2d_effects import EFFECT_IDS, BeamShape, normalize
 from .sky import Birds, Clouds, cloud_mask, has_birds, has_clouds
@@ -95,8 +96,6 @@ SNOW_PROFILES = (
 )
 #: Beyond this the vignette would swallow the picture.
 VIGNETTE_MAX = 1.3
-#: Specks in the lit zones of a picture at 100 %, and their pace (#398: seen, yet light).
-ZONE_DUST_COUNT, ZONE_DUST_PACE = 410, 2.5
 STILL_NOTE = (
     "Rien à animer dans ce décor : l'image reste fixe. Choisissez un autre type de plan, redessinez le décor, "
     "ou faites-en un clip IA."
@@ -152,7 +151,6 @@ class Decor:
         chosen: tuple[str, ...] | None = None,
         strength: float = 1.0,
         duration: float = 1.0,
-        light: tuple[float, float] | None = None,
         lit: bool = False,
         survey: bool = False,
         placed: Band | None = None,
@@ -169,7 +167,7 @@ class Decor:
         self.hole: Any = None if keep is None else keep > 0
         self.words = text.lower()
         self.calm, self.lit, self.chosen, self.strength = calm, lit, chosen, strength
-        self.duration, self.light = duration, light
+        self.duration = duration
         self.placed = placed
         self.depth_of = depth_of
         self.scale = self.base.shape[1] / 1080
@@ -436,14 +434,20 @@ class Decor:
             Rain(CANVAS, max(1, round(n * k)), width, length, speed, wind, op * shown, blur, seed=21 + i, night=night)
             for i, (n, width, length, speed, wind, op, blur) in enumerate(profiles)
         ]
-        self.dust: Image | None = None
-        self.specks: Callable[[Image, float], Image] | None = None
-        if "dust" in wanted:
-            zones = None if self.lit else self._lit_places()
-            if zones is not None:
-                self.dust = zones
-            else:
-                self.specks = dust(self.light or _brightest(self.base), k)
+        self.dust = self._dust() if "dust" in wanted else None
+
+    def _dust(self) -> Dust:
+        """The dust of the picture, gathered around the light that was found: flames, else a beam or a lit window."""
+        found = self._flames()
+        tallest = max((f.h for f in found), default=0)  # a speck of warm paint next to a real flame is no source
+        flames = [(f.x + f.w / 2, f.y + f.h / 2) for f in found if f.h >= 0.4 * tallest]
+        sources = flames
+        if not sources and not self.underwater:
+            sources = [(beam.band.x, beam.band.y) for beam in self._beams()]
+        if not sources and not is_daytime(self.words):
+            box = glow(self.base, 1.0).box
+            sources = [] if box is None else [((box[2] + box[3]) / 2, (box[0] + box[1]) / 2)]
+        return Dust(self.base, sources, flames, is_daytime(self.words), self.strength)
 
     # ------------------------------------------------------------------------------------------------------ playing
 
@@ -466,7 +470,6 @@ class Decor:
             or self.clouds
             or self.under
             or self.lights
-            or self.specks
         )
 
     def frame(self, t: float) -> Image:
@@ -507,17 +510,10 @@ class Decor:
             s.draw(out, t)
         for drops in self.rain:
             drops.draw(out, t)
-        if self.specks is not None:
-            out = self.specks(out, t)
-        if self.dust is not None:
-            beam = np.asarray(self.dust, dtype=np.float32) / np.float32(255)
-            count = max(1, round(ZONE_DUST_COUNT * self.strength))
-            specks = dust_motes(out.shape[:2], beam, t * ZONE_DUST_PACE, count=count)
-            if self.strength < 1.0:
-                specks = np.asarray(cv2.convertScaleAbs(specks, alpha=self.strength), dtype=np.uint8)
-            out[:] = cv2.add(out, cv2.merge([np.asarray(specks * 0.9, dtype=np.uint8)] * 3))
         if self.keep is not None:
             self._restore(out, t)
+        if self.dust is not None:  # in the air, in front of the protected characters too: it deforms nothing
+            self.dust.apply(out, t)
         return out
 
     def _restore(self, out: Image, t: float) -> None:
@@ -561,14 +557,6 @@ def _scaled(effect: Callable[[Image, float], Image], strength: float) -> Callabl
     if strength == 1.0:
         return effect
     return lambda frame, t: _mix(frame, effect(frame, t), strength)
-
-
-def _brightest(picture: Image) -> tuple[float, float]:
-    """The centre of the brightest zone, as shares of the picture: the light of a picture without a mark."""
-    size = (picture.shape[1] // 8, picture.shape[0] // 8)
-    small = cv2.resize(cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY), size, interpolation=cv2.INTER_AREA)
-    _low, _high, _from, (x, y) = cv2.minMaxLoc(cv2.GaussianBlur(small, (0, 0), 6))
-    return x / size[0], y / size[1]
 
 
 # ---------------------------------------------------------------------------------------------------- recipes
@@ -634,7 +622,7 @@ def _decor(
 
 def living_set(inputs: SceneInputs) -> Frame:
     """The decor alone: snow, drawn smoke, flickering windows, dust and moving water, with nothing else."""
-    decor = _decor(inputs, inputs.images["decor"], light=inputs.light)
+    decor = _decor(inputs, inputs.images["decor"])
     _tell(inputs, decor, "")
     return lambda i: decor.frame(i / inputs.fps)
 
@@ -649,7 +637,7 @@ def living_scene(inputs: SceneInputs) -> Frame:
     keep = _protection(picture.shape, inputs.protect)
     if keep is None:
         logger.warning("Aucune zone protégée sur le personnage : eau, feuillage, oiseaux et fumée restent immobiles.")
-    decor = _decor(inputs, picture, keep=keep, calm=keep is None, light=inputs.light)
+    decor = _decor(inputs, picture, keep=keep, calm=keep is None)
     hint = "" if keep is not None else " Protéger les personnages permet aussi d'animer l'eau et le feuillage."
     _tell(inputs, decor, hint)
     return lambda i: decor.frame(i / inputs.fps)
@@ -658,8 +646,7 @@ def living_scene(inputs: SceneInputs) -> Frame:
 def _lit(inputs: SceneInputs, drawing: Image, calm: bool) -> Frame:
     """A picture lit from outside: a flame and its dust, or a cloud and a vignette by day (#310)."""
     picture = decor_canvas(drawing, 1.0)
-    light = inputs.light or (0.0, 0.25)
-    decor = _decor(inputs, picture, drawing.shape, 1.0, light=light, lit=True, calm=calm)
+    decor = _decor(inputs, picture, drawing.shape, 1.0, lit=True, calm=calm)
     return lambda i: decor.frame(i / inputs.fps)
 
 

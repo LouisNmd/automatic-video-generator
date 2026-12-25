@@ -1,8 +1,6 @@
-"""The lights of « Objet éclairé » (#310), also ticked on any animated plan (#381): a source, a light that lives.
-
-Ported from the prototype of #280 with the settings the user approved: a dust indoors or at night, the
-shadow of a cloud and a breathing vignette by day. Every effect is a pure function of the time with fixed seeds;
-frames stay ``uint8`` and the masks are computed at a quarter of the size.
+"""The lights of a lit picture (#310), also ticked on any animated plan (#381): the shadow of a cloud and a breathing
+vignette by day. Every effect is a pure function of the time; frames stay ``uint8`` and the masks are computed at a
+quarter of the size. The dust has its own module (``dust.py``).
 """
 
 from __future__ import annotations
@@ -14,47 +12,21 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from .ambience import dust_motes
 from .layer import Image
 from .table import CANVAS
 
-__all__ = ["breathing", "cloud_shadow", "dust"]
+__all__ = ["breathing", "cloud_shadow"]
 
 W, H = CANVAS.width, CANVAS.height
 QW, QH = W // 4, H // 4
 TAU = 2 * math.pi
-#: Specks of the lit object at 100 %, and how much faster than ``dust_motes`` they drift (#398: seen, yet light).
-DUST_COUNT, DUST_PACE = 140, 3.0
-#: Warm tint of the light (BGR share of the added brightness).
-WARM = (0.60, 0.85, 1.0)
 Effect = Callable[[Image, float], Image]
 Mask = NDArray[np.float32]
-
-
-def _halo(x: float, y: float) -> Mask:
-    """Soft radial light (0 to 1) from the source, at a quarter of the size."""
-    ys, xs = np.mgrid[0:QH, 0:QW].astype(np.float32)
-    distance = np.hypot(xs - x * QW, ys - y * QH) / (0.95 * QW)
-    return np.asarray(np.exp(-(distance**2)), dtype=np.float32)
 
 
 def _enlarge(small: Mask) -> Image:
     full = cv2.resize(np.clip(small * 255, 0, 255).astype(np.uint8), (W, H), interpolation=cv2.INTER_LINEAR)
     return np.asarray(cv2.cvtColor(full, cv2.COLOR_GRAY2BGR), dtype=np.uint8)
-
-
-def dust(light: tuple[float, float], strength: float = 1.0) -> Effect:
-    """Specks of dust drifting where the light falls."""
-    count = max(1, round(DUST_COUNT * strength))
-    beam = np.asarray(np.clip(cv2.resize(_halo(*light), (W, H)) * 1.6, 0, 1), dtype=np.float32)
-
-    def apply(frame: Image, t: float) -> Image:
-        specks = dust_motes((H, W), beam, t * DUST_PACE, count=count)
-        level = min(1.0, strength)
-        layer = cv2.merge([cv2.convertScaleAbs(specks, alpha=level * share) for share in WARM])
-        return np.asarray(cv2.add(frame, layer), dtype=np.uint8)
-
-    return apply
 
 
 def cloud_shadow(duration: float) -> Effect:
