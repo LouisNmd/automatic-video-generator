@@ -3399,17 +3399,6 @@ export interface components {
             recipe_manual: boolean;
             /** Render Notes */
             render_notes?: string[];
-            /**
-             * Threshold
-             * @default 0.4
-             */
-            threshold: number;
-            /** To Check */
-            to_check?: [
-                string,
-                string,
-                string
-            ][];
         };
         /**
          * EngineChoice
@@ -3934,8 +3923,6 @@ export interface components {
         /** KeepResponse */
         KeepResponse: {
             layer: components["schemas"]["LayerView"];
-            /** Warnings */
-            warnings?: string[];
         };
         /** KeyState */
         KeyState: {
@@ -4018,8 +4005,6 @@ export interface components {
             scenes?: number[];
             /** Status */
             status: string;
-            /** To Check */
-            to_check?: string[];
             /** Version */
             version?: string | null;
         };
@@ -4073,18 +4058,12 @@ export interface components {
         };
         /** MarkView */
         MarkView: {
-            /** Confidence */
-            confidence: number;
             /** Label */
             label: string;
             /** Name */
             name: string;
             /** Radius */
             radius?: number | null;
-            /** Source */
-            source: string;
-            /** Trusted */
-            trusted: boolean;
             /** X */
             x: number;
             /** Y */

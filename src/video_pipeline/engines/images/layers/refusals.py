@@ -25,8 +25,6 @@ class KeepResult(BaseModel):
     """What happened when a refused drawing was kept as it is (free)."""
 
     layer: str
-    #: What to know before trusting it: marks not computed, legs not separable (French sentences).
-    warnings: list[str] = Field(default_factory=list)
 
 
 class RecheckResult(BaseModel):

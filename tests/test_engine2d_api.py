@@ -17,7 +17,6 @@ from fastapi.testclient import TestClient
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
-from video_pipeline.core.drawings import load_marks
 from video_pipeline.core.run_state import RunState
 from video_pipeline.core.scene2d_choices import load_choices
 from video_pipeline.core.staging import RECIPE_LABELS
@@ -67,7 +66,7 @@ def test_the_panel_shows_the_plan_with_its_reason_the_words_and_the_drawings(
     assert next(o for o in view["options"] if o["current"])["recipe"] == "lit_character"
     (layer,) = view["layers"]
     assert layer["kind"] == "lit_character" and layer["status"] == "accepted" and layer["scenes"] == [0]
-    assert layer["file"] == "visuals/scene_00.png" and [m["name"] for m in layer["marks"]] == ["light"]
+    assert layer["file"] == "visuals/scene_00.png" and layer["marks"] == []
 
 
 def test_an_old_script_without_a_description_keeps_the_old_screen(
@@ -172,59 +171,20 @@ def test_the_mode_never_deletes_a_clip_and_never_starts_one(
 
 
 @pytest.mark.slow
-def test_a_mark_outside_the_drawing_is_refused_and_a_hand_placed_mark_is_kept(
-    app: tuple[TestClient, AppContext, Path],  # noqa: F811
-) -> None:
-    http, _ctx, workdir = app
-    run = _drawn_run(workdir)
-    layer = "lit:0"
-    url = f"/api/runs/{run.name}/layers/marks"
-    for x, y in ((1.5, 0.5), (-0.1, 0.5), (0.5, 2)):
-        assert http.put(url, json={"layer": layer, "name": "light", "x": x, "y": y}).status_code == 422
-    assert http.put(url, json={"layer": "nope", "name": "light", "x": 0.5, "y": 0.5}).status_code == 422
-    assert http.put(url, json={"layer": layer, "name": "banana", "x": 0.5, "y": 0.5}).status_code == 422
-    ok = http.put(url, json={"layer": layer, "name": "light", "x": 0.31, "y": 0.62})
-    assert ok.status_code == 200, ok.text
-    visuals = run / "visuals"
-    # A new calculation never overwrites it; another picture has its own marks, and the first gets it back.
-    gen, ai = make()
-    ai.model = LayerGenerator(Settings()).ai.model
-    script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
-    gen.generate(script, visuals, None, False)
-    image = visuals / "scene_00.png"
-    first = image.read_bytes()
-    analysis.save_png(image, d.decor(4))  # another picture: the click says nothing about it
-    gen.generate(script, visuals, None, False)
-    other = load_marks(visuals / "layers", LayerGenerator.load_index(visuals).layers[layer])
-    assert other is not None and other.points["light"].source == "computed"
-    image.write_bytes(first)
-    gen.generate(script, visuals, None, False)
-    kept = load_marks(visuals / "layers", LayerGenerator.load_index(visuals).layers[layer])
-    assert kept is not None and kept.points["light"].source == "click" and kept.points["light"].x == 0.31
-    (shown,) = http.get(_url(run, 0)).json()["layers"][0]["marks"]
-    assert shown["source"] == "click" and shown["trusted"]
-    # « Recalculer » is the only way to lose a click.
-    again = http.post(f"{url}/recalculate", json={"layer": layer})
-    assert again.status_code == 200, again.text
-    fresh = load_marks(visuals / "layers", LayerGenerator.load_index(visuals).layers[layer])
-    assert fresh is not None and fresh.points["light"].source == "computed"
-
-
-@pytest.mark.slow
-def test_a_mark_under_the_threshold_is_listed_to_check_with_its_french_name(
+def test_an_old_light_mark_is_neither_shown_nor_placed(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
     layers_dir = run / "visuals" / "layers"
-    index = LayerGenerator.load_index(run / "visuals")
-    entry = index.layers["lit:0"]
-    marks = load_marks(layers_dir, entry)
-    assert marks is not None
-    marks.points["light"].confidence = 0.2
-    (layers_dir / (Path(entry.file).stem + ".marks.json")).write_text(marks.model_dump_json(), encoding="utf-8")
+    entry = LayerGenerator.load_index(run / "visuals").layers["lit:0"]
+    old = {"points": {"light": {"x": 0.0, "y": 0.25, "confidence": 0.2, "source": "computed"}}}
+    (layers_dir / (Path(entry.file).stem + ".marks.json")).write_text(json.dumps(old), encoding="utf-8")
     view = http.get(_url(run, 0)).json()
-    assert ["lit:0", "light", "la source de lumière"] in view["to_check"] and view["threshold"] == 0.4
+    assert view["layers"][0]["marks"] == [] and "to_check" not in view
+    url = f"/api/runs/{run.name}/layers/marks"
+    assert http.put(url, json={"layer": "lit:0", "name": "light", "x": 0.5, "y": 0.5}).status_code == 422
+    assert http.post(f"{url}/recalculate", json={"layer": "lit:0"}).status_code == 422
 
 
 @pytest.mark.slow

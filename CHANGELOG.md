@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- Le repère « lumière » et « Vérifier les repères » sont retirés : depuis la nouvelle poussière, ils n'avaient plus d'effet. Les zones protégées restent.
 - **Scènes de nuit** : les dessins montrent de préférence la source de la lumière (bougie, lampe, lanterne, feu…), adaptée à l'époque. Une vidéo existante ne change que si vous redessinez une scène (#470).
 - Sous-titres : un mot clé de plusieurs mots (« Charles Darwin ») est en calligraphie en entier, et deux lignes ne se touchent plus (#477).
 - Moteur 2D : la **poussière** ne se voit plus que dans la lumière (flamme, rayon, fenêtre, sinon les zones claires du dessin), sur trois plans de profondeur, et monte au-dessus d'une flamme (#478).

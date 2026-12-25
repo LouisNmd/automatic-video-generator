@@ -13,7 +13,6 @@ from ..core import run_state as rs
 from ..core.beam_place import load_placement
 from ..core.config import Settings
 from ..core.drawings import (
-    CONFIDENCE_THRESHOLD,
     LayerEntry,
     LayersIndex,
     layer_name,
@@ -41,7 +40,6 @@ NO_ZONE_NOTICE = (
 
 #: What the user is asked to click, in French, by mark name (« Clique sur … »).
 MARK_LABELS: dict[str, str] = {
-    "light": "la source de lumière",
     **{name: f"le personnage {n}" for n, name in enumerate(ZONE_NAMES, 1)},
 }
 
@@ -54,10 +52,6 @@ class MarkView(BaseModel):
     label: str
     x: float
     y: float
-    confidence: float
-    #: ``computed`` or ``click`` (« à la main »).
-    source: str
-    trusted: bool
     #: Size of a protected zone (relative to the height); None for a point mark.
     radius: float | None = None
 
@@ -77,8 +71,6 @@ class LayerView(BaseModel):
     #: The scene of the drawing (from 0).
     scenes: list[int] = Field(default_factory=list)
     marks: list[MarkView] = Field(default_factory=list)
-    #: Marks under the confidence threshold: the app asks to click them, one at a time.
-    to_check: list[str] = Field(default_factory=list)
 
 
 class RecipeOption(BaseModel):
@@ -129,9 +121,6 @@ class Engine2DView(BaseModel):
     reason: str | None = None
     options: list[RecipeOption] = Field(default_factory=list)
     layers: list[LayerView] = Field(default_factory=list)
-    #: ``[layer id, mark name, French label]`` of every mark that needs a click.
-    to_check: list[tuple[str, str, str]] = Field(default_factory=list)
-    threshold: float = CONFIDENCE_THRESHOLD
     #: True when every drawing of the current plan type is made and accepted: the engine can draw the scene. False
     #: means the preview and the video would show the still image instead (#2D, 16 Dec 2026).
     drawn: bool = False
@@ -236,11 +225,9 @@ def layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) -> 
             radius=found.values.get(f"{name}_radius") if found else None,
             x=m.x,
             y=m.y,
-            confidence=m.confidence,
-            source=m.source,
-            trusted=m.trusted,
         )
         for name, m in sorted((found.points if found else {}).items())
+        if name in ZONE_NAMES  # older runs also kept a « light » mark: nothing reads it any more
     ]
     return LayerView(
         id=layer_id,
@@ -252,7 +239,6 @@ def layer_view(run_dir: Path, layer_id: str, entries: dict[str, LayerEntry]) -> 
         version=version,
         scenes=list(entry.scenes),
         marks=marks,
-        to_check=[m.name for m in marks if not m.trusted],
     )
 
 
@@ -385,7 +371,6 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         reason=reason(staging, current) if current else None,
         options=options,
         layers=views,
-        to_check=[(v.id, name, MARK_LABELS.get(name, name)) for v in views for name in v.to_check],
         drawn=drawn,
         missing_drawings=mine.new_drawings if mine else 0,
         draw_usd=mine.usd_high if mine else 0.0,

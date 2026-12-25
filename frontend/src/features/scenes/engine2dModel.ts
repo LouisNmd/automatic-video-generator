@@ -18,14 +18,12 @@ export function complete(raw: RawView): View {
         reasons: l.reasons ?? [],
         scenes: l.scenes ?? [],
         marks: l.marks ?? [],
-        to_check: l.to_check ?? [],
       }) as Layer,
   );
   return {
     ...(raw as Required<RawView>),
     options: raw.options ?? [],
     effects: raw.effects ?? [],
-    to_check: raw.to_check ?? [],
     layers,
   };
 }

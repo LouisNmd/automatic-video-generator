@@ -82,8 +82,6 @@ class DrawRequest(BaseModel):
 
 class KeepResponse(BaseModel):
     layer: LayerView
-    #: What to know before trusting the drawing: marks not computed, legs not separable.
-    warnings: list[str] = Field(default_factory=list)
 
 
 def _settings_of(settings: Callable[[], Settings], run_dir: Path) -> Settings:
@@ -164,16 +162,16 @@ def _register_marks(
     def marks_recalculate(run: str, body: LayerRef) -> None:
         run_dir = editable(run)
         with answers():
-            engine2d_actions.recalculate_marks(run_dir, _settings_of(settings, run_dir), body.layer)
+            engine2d_actions.remove_zones(run_dir, body.layer)
 
     @app.put("/api/runs/{run}/layers/keep", response_model=KeepResponse)
     def layer_keep(run: str, body: LayerRef) -> KeepResponse:
         """Keep a refused drawing as it is (free, no ``confirmed``): the check is an opinion, not a lock (#257)."""
         run_dir = editable(run)
         with answers():
-            warnings = engine2d_actions.keep_layer(run_dir, _settings_of(settings, run_dir), body.layer)
+            engine2d_actions.keep_layer(run_dir, _settings_of(settings, run_dir), body.layer)
         view = layer_view(run_dir, body.layer, LayerGenerator.load_index(run_dir / rs.VISUALS_DIR).layers)
-        return KeepResponse(layer=view, warnings=warnings)
+        return KeepResponse(layer=view)
 
     @app.post("/api/runs/{run}/layers/recheck", response_model=RecheckResult)
     def layers_recheck(run: str) -> RecheckResult:

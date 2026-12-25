@@ -12,7 +12,7 @@ export const setBeam = <T>(run: string, scene: number, placement: object | null)
 
 export const layerImageUrl = (run: string, layer: string) => `${layersUrl(run)}/image?layer=${encodeURIComponent(layer)}`;
 export const placeMark = (run: string, mark: object) => api(`${layersUrl(run)}/marks`, json("PUT", mark));
-export const recalculateMarks = (run: string, layer: string) =>
+export const removeZones = (run: string, layer: string) =>
   api(`${layersUrl(run)}/marks/recalculate`, json("POST", { layer }));
 export const keepLayer = <T>(run: string, layer: string) => api<T>(`${layersUrl(run)}/keep`, json("PUT", { layer }));
 export const recheckLayers = <T>(run: string) => api<T>(`${layersUrl(run)}/recheck`, json("POST", {}));

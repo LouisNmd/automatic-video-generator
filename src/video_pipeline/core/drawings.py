@@ -17,9 +17,6 @@ from pydantic import BaseModel, Field
 
 from .files import write_text_atomic
 
-#: A mark below this confidence is not trusted: the app asks the user for a click (#181).
-CONFIDENCE_THRESHOLD = 0.40
-
 #: What a drawing is. The kind decides its prompt, its checks and its marks.
 LayerKind = Literal[
     "lit_character",  # the characters in their place, lit from one side (#382)
@@ -44,29 +41,22 @@ LEGACY_KINDS: frozenset[str] = frozenset(
     {"profile", "standing", "walker", "face", "face_closed", "crowd", "hand_held", "hand_open", "decor_object"}
 )
 
-#: The drawings with a computed mark: the source of the light.
-MARKED_KINDS: frozenset[str] = frozenset({"lit_character", "lit_object"})
-
 #: ``kept``: refused by the automatic check, kept as it is by the person (#257): the check is then an opinion.
 Origin = Literal["generated", "manual", "kept"]
 MarkSource = Literal["computed", "click"]
 
 
 class Mark(BaseModel):
-    """A point of a drawing, with how much it can be trusted. A clicked mark is never recomputed."""
+    """A point the person placed on a drawing. ``confidence`` and ``source`` are read from the files of older runs."""
 
     x: float
     y: float
     confidence: float = Field(ge=0, le=1)
     source: MarkSource = "computed"
 
-    @property
-    def trusted(self) -> bool:
-        return self.source == "click" or self.confidence >= CONFIDENCE_THRESHOLD
-
 
 class Marks(BaseModel):
-    """Marks computed from one drawing (or from a pair), written once next to it as ``<name>.json``."""
+    """The marks of one drawing, next to it as ``<name>.marks.json``."""
 
     #: Named points: ``crotch``, ``hip``, ``knee``, ``ankle``, ``eye_left``, ``neck``, ``object``, ``target``…
     points: dict[str, Mark] = Field(default_factory=dict)
@@ -76,10 +66,6 @@ class Marks(BaseModel):
     flags: dict[str, bool] = Field(default_factory=dict)
     #: Overall confidence of the marks of this drawing (the lowest of its points).
     confidence: float = Field(default=1.0, ge=0, le=1)
-
-    def untrusted(self) -> list[str]:
-        """Names of the points that need a click."""
-        return sorted(name for name, mark in self.points.items() if not mark.trusted)
 
 
 class LayerEntry(BaseModel):
@@ -96,8 +82,6 @@ class LayerEntry(BaseModel):
     #: Why the automatic check refused the drawing, in French, once the second try was also refused. A drawing
     #: ``kept`` by the person keeps its reasons, as an opinion.
     refusals: list[str] = Field(default_factory=list)
-    #: What the marks were computed from (hashes of the drawings): same key, nothing to compute again.
-    marks_key: str | None = None
     #: Names of the scenes (indexes) that use this drawing.
     scenes: list[int] = Field(default_factory=list)
 
@@ -194,7 +178,6 @@ def swap_marks(layers_dir: Path, entry: LayerEntry, previous: str | None, curren
     else:
         path.unlink(missing_ok=True)
     write_text_atomic(kept_path, kept.model_dump_json(indent=2), make_parents=True)
-    entry.marks_key = None
 
 
 def load_index(visuals_dir: Path) -> LayersIndex:

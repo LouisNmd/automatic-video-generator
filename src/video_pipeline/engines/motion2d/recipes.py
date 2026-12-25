@@ -64,7 +64,6 @@ class SceneInputs:
     protect: list[tuple[float, float, float]] = field(default_factory=list)
 
     #: Where the source of a lit picture is (relative x, y), from the mark of its drawing (#310).
-    light: tuple[float, float] | None = None
     #: ``staging.ambience`` of the script: ``none``, ``snow``, ``dust`` or ``smoke`` (#380).
     ambience: str = "none"
     #: The effects ticked by hand (#381), None for the engine's own; and their strength, 1.0 = the engine's.

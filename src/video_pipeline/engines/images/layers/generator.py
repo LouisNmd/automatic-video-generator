@@ -32,14 +32,10 @@ from ....core.config import Settings, resource_path
 from ....core.drawings import (
     IN_PLACE,
     LAYERS_DIR,
-    MARKED_KINDS,
     LayerEntry,
     LayersIndex,
-    load_marks,
-    marks_path,
     swap_marks,
 )
-from ....core.files import write_text_atomic
 from ....core.hashing import sha256_file
 from ....core.run_files import load_script, scene_image
 from ....core.script_models import Script
@@ -48,10 +44,9 @@ from ..visuals import CAST_DIR, KeyframeGenerator, history
 from ..visuals.ai_image import GeminiImageGenerator
 from ..visuals.images import add_label
 from ..visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
-from . import marks as marks_mod
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
 from .report import LayersPlan, LayersReport
-from .scene_files import IMAGE_SUFFIXES, drawing_of, layer_key, merge_scene, register
+from .scene_files import IMAGE_SUFFIXES, layer_key, merge_scene, register
 from .specs import LayerError, LayerSpec, planned_recipes, scene_specs
 
 if TYPE_CHECKING:
@@ -244,7 +239,6 @@ class LayerGenerator:
         index = self.load_index(visuals_dir)
         report = LayersReport(unplayable=unplayable)
         report.scenes_of = {s.id: sorted(s.scenes) for s in specs}
-        by_id = {s.id: s for s in specs}
         total = len(self.plan(raw_script, visuals_dir, scenes, redraw).new)  # for « dessin k / N »
         jobs: list[LayerSpec] = []
         for spec in specs:
@@ -264,7 +258,6 @@ class LayerGenerator:
                     report.refused[spec.id] = entry.refusals
         self._run_jobs(jobs, raw_script, visuals_dir, layers_dir, index, report, total)
         self.save_index(visuals_dir, index)
-        self._marks_pass(by_id, layers_dir, index)
         register(self.recipes(load_script(raw_script), visuals_dir), used, specs, visuals_dir, index)
         self.save_index(visuals_dir, index)
         report.flagged = self._flagged(report, layers_dir, index)
@@ -349,10 +342,7 @@ class LayerGenerator:
             scenes=sorted(spec.scenes),
         )
         if previous is not None:
-            entry.marks_key = previous.marks_key
             swap_marks(layers_dir, entry, previous.sha256, digest)
-        elif (same := drawing_of(index, number)) is not None and same.sha256 == digest:
-            entry.marks_key = same.marks_key  # another plan type of the same picture: its marks stay
         index.layers[spec.id] = entry
 
     def sync_scene(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> None:
@@ -379,7 +369,6 @@ class LayerGenerator:
                 entry.file = IN_PLACE + found.name
             if (layers_dir / entry.file).is_file() and entry.sha256 != sha256_file(layers_dir / entry.file):
                 self._adopt(spec, visuals_dir, index)
-        self._marks_pass({s.id: s for s in specs}, layers_dir, index)
         register(self.recipes(load_script(raw_script), visuals_dir), used, specs, visuals_dir, index)
         self.save_index(visuals_dir, index)
 
@@ -490,7 +479,6 @@ class LayerGenerator:
         )
         previous = index.layers.get(spec.id)
         if previous is not None:
-            entry.marks_key = previous.marks_key
             swap_marks(layers_dir, entry, previous.sha256, digest)
         return entry
 
@@ -516,7 +504,7 @@ class LayerGenerator:
     def keep(self, raw_script: dict[str, Any], visuals_dir: Path, layer_id: str) -> KeepResult:
         """Keep a refused drawing as it is (free): the check becomes an opinion, not a lock.
 
-        The drawing becomes ``kept``: usable, its marks computed like those of an accepted one, its reasons kept to be
+        The drawing becomes ``kept``: usable, its reasons kept to be
         shown. It is never drawn again by ``generate``; only an explicit redraw replaces it (the old file goes to the
         history).
 
@@ -539,15 +527,7 @@ class LayerGenerator:
             entry.origin = "kept"
             entry.sha256 = sha256_file(path)
             self.save_index(visuals_dir, index)
-        warnings: list[str] = []
-        self._marks_pass(by_id, layers_dir, index)
-        found = load_marks(layers_dir, entry)
-        if found is None and by_id[layer_id].kind in MARKED_KINDS:
-            warnings.append(
-                "Les repères de ce dessin n'ont pas pu être calculés : placez-les à la main dans le panneau."
-            )
-        self.save_index(visuals_dir, index)
-        return KeepResult(layer=layer_id, warnings=warnings)
+        return KeepResult(layer=layer_id)
 
     def recheck(self, raw_script: dict[str, Any], visuals_dir: Path) -> RecheckResult:
         """Check the refused drawings again with the current rules, on the files already there (free, no call).
@@ -560,7 +540,6 @@ class LayerGenerator:
         from .checks import inspect_layer
 
         specs, _, _ = self.specs(raw_script, None, visuals_dir)
-        by_id = {s.id: s for s in specs}
         layers_dir = visuals_dir / LAYERS_DIR
         index = self.load_index(visuals_dir)
         result = RecheckResult()
@@ -583,29 +562,6 @@ class LayerGenerator:
                 entry.refusals = []
                 result.accepted.append(spec.id)
         self.save_index(visuals_dir, index)
-        if result.accepted:
-            self._marks_pass(by_id, layers_dir, index)
-            self.save_index(visuals_dir, index)
         return result
-
-    # ------------------------------------------------------------------ marks
-
-    def _marks_pass(self, specs: dict[str, LayerSpec], layers_dir: Path, index: LayersIndex) -> None:
-        """Compute the mark of every lit drawing that changed. A clicked mark is kept."""
-        for spec in specs.values():
-            entry = index.layers.get(spec.id)
-            if spec.kind not in MARKED_KINDS or entry is None or not (layers_dir / entry.file).exists():
-                continue
-            key = layer_key(sha256_file(layers_dir / entry.file))
-            if entry.marks_key == key and marks_path(layers_dir, entry).exists():
-                continue
-            try:
-                fresh = marks_mod.light_marks(spec.side)
-            except Exception as e:  # a drawing the analysis cannot read must not stop the others
-                logger.warning(f"{spec.id} : repères non calculés ({e})")
-                continue
-            fresh = marks_mod.merge(fresh, load_marks(layers_dir, entry))
-            write_text_atomic(marks_path(layers_dir, entry), fresh.model_dump_json(indent=2), make_parents=True)
-            entry.marks_key = key
 
     # ------------------------------------------------------------------ files

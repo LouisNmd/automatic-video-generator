@@ -2,15 +2,12 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { Button } from "../../ui/Button";
 import { RangeInput } from "../../ui/inputs";
-import { ZONES, nameOf, type Layer } from "./engine2dModel";
+import { ZONES, type Layer } from "./engine2dModel";
 import { MarkBoard } from "./MarkBoard";
 import { PlacingStage, type Placing } from "./PlacingStage";
 
 interface Props {
   layers: Layer[];
-  /** The mark the server asks to click, and its drawing. */
-  next: [string, string, string] | undefined;
-  nextLayer: Layer | undefined;
   placing: Placing | null;
   onPlace: (placing: Placing | null) => void;
   busy: boolean;
@@ -18,30 +15,27 @@ interface Props {
   marksHost: HTMLElement | null;
   fileUrl: (layer: Layer) => string | null;
   onMark: (layer: string, name: string, x: number, y: number, radius?: number) => Promise<void>;
-  onRecalculate: (layer: string) => Promise<void>;
+  onRemove: (layer: string) => Promise<void>;
 }
 
 const protectedText = (count: number) =>
   count === 0 ? "Aucun personnage protégé" : `${count} personnage${count > 1 ? "s" : ""} protégé${count > 1 ? "s" : ""}`;
 
-/** The points placed on the image: protected zones and the marks to check. The panel only says what is there; the
+/** The protected zones placed on the image. The panel only says what is there; the
  * image itself is changed in the placing mode, never by a click made to look at it (#482). */
 export function LayerMarks({
   layers: mine,
-  next,
-  nextLayer,
   placing,
   onPlace,
   busy,
   marksHost,
   fileUrl,
   onMark: mark,
-  onRecalculate: recalc,
+  onRemove: remove,
 }: Props) {
   const inFrame = (node: ReactNode) => (marksHost ? createPortal(node, marksHost) : node);
   const done = () => onPlace(null);
   const whole = mine.filter((l) => l.kind === "scene" && l.file);
-  const ask = next ? (next[2].startsWith("Cliquez") ? next[2] : `Cliquez sur ${next[2]}`) : null;
   return (
     <>
       {whole.map((l) => {
@@ -78,7 +72,7 @@ export function LayerMarks({
                       </label>
                     ))}
                     {l.marks.length ? (
-                      <Button size="small" disabled={busy} onClick={() => recalc(l.id)}>
+                      <Button size="small" disabled={busy} onClick={() => remove(l.id)}>
                         Retirer les zones protégées
                       </Button>
                     ) : null}
@@ -88,46 +82,6 @@ export function LayerMarks({
           </div>
         );
       })}
-      {ask && nextLayer ? (
-        <div className="marks-ask" role="group" aria-label="Repère à vérifier">
-          <p className="small warn">
-            {ask}{" "}
-            <Button size="small" disabled={busy} aria-pressed={placing === "marks"} onClick={() => onPlace("marks")}>
-              Vérifier
-            </Button>
-          </p>
-        </div>
-      ) : null}
-      {placing === "marks"
-        ? inFrame(
-            next && nextLayer ? (
-              <PlacingStage instruction={ask!} onDone={done}>
-                <MarkBoard
-                  layer={nextLayer}
-                  url={fileUrl(nextLayer)}
-                  only={next[1]}
-                  onMove={(name, x, y) => mark(nextLayer.id, name, x, y)}
-                />
-              </PlacingStage>
-            ) : (
-              <PlacingStage instruction="Déplacez un repère à la souris, ou choisissez-le puis utilisez les flèches." onDone={done}>
-                {mine
-                  .filter((l) => l.kind !== "scene" && l.file)
-                  .map((l) => (
-                    <div key={l.id} className="marks-check">
-                      <p>
-                        {nameOf(l)}{" "}
-                        <Button size="small" disabled={busy} onClick={() => recalc(l.id)}>
-                          Recalculer les repères de {nameOf(l)}
-                        </Button>
-                      </p>
-                      <MarkBoard layer={l} url={fileUrl(l)} onMove={(name, x, y) => mark(l.id, name, x, y)} />
-                    </div>
-                  ))}
-              </PlacingStage>
-            ),
-          )
-        : null}
     </>
   );
 }
