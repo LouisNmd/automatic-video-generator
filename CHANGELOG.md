@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.11.0 — décembre 2026
 
 - **Scènes de nuit** : les dessins montrent de préférence la source de la lumière (bougie, lampe, lanterne, feu…), adaptée à l'époque. Une vidéo existante ne change que si vous redessinez une scène (#470).
 - Sous-titres : un mot clé de plusieurs mots (« Charles Darwin ») est en calligraphie en entier, et deux lignes ne se touchent plus (#477).
