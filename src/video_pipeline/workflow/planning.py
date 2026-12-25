@@ -24,6 +24,7 @@ from ..core import costs
 from ..core import run_state as rs
 from ..core.clip_models import get_model
 from ..core.config import Settings, with_duration
+from ..core.delivery import scene_deliveries
 from ..core.files import read_json
 from ..core.run_files import load_script, scene_image
 from ..core.script_models import MAX_CAST
@@ -33,7 +34,7 @@ from ..engines.hook.filters import MAX_AUTHOR_CHECKS, MAX_RANKED
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.sound.ambience import Task
 from ..engines.voice.silent_edits import heard_texts
-from ..engines.voice.voice_generator import TAKE, TAKE_DATA, VoiceGenerator, scene_beats
+from ..engines.voice.voice_generator import TAKE, TAKE_DATA, VoiceGenerator, expressive_model, scene_beats
 from . import first_image
 from .estimates import (
     Estimate,
@@ -51,6 +52,9 @@ from .review import load_timeline
 
 Action = Literal["generate", "resume", "regenerate", "animate", "assemble", "layers", "ambience"]
 STEPS = ("script", "factcheck", "voice", "visuals", "captions", "clips")
+
+#: What the intonation tags of a new script add to its take (#499).
+DELIVERY_CHARACTERS = 300
 
 
 class PlanItem(BaseModel):
@@ -201,7 +205,10 @@ def _plan_whole_run(settings: Settings) -> Plan:
             "Vérification des faits (Claude + recherche web)",
             estimate_claude(settings, "factcheck"),
         )
-    plan.add("voice", f"Voix : environ {words * 6} caractères", estimate_voice(settings, words * 6))
+    characters = words * 6
+    if expressive_model(settings.voice.elevenlabs_model):
+        characters += DELIVERY_CHARACTERS
+    plan.add("voice", f"Voix : environ {characters} caractères", estimate_voice(settings, characters))
     if settings.visuals.first_image:
         plan.add("first_image", "Première image", estimate_first_image(settings))
     images = estimate_images(settings, scenes + MAX_CAST)
@@ -290,11 +297,12 @@ def _add_voice(
         generator = VoiceGenerator(settings)
         cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA) or {}
         heard = heard_texts(cached, texts)
-        take = generator.take_text(heard)
+        deliveries = scene_deliveries(raw.get("scenes", []))
+        take = generator.take_text(heard, deliveries)
         if (
             voice_changes
             or not (run_dir / rs.VOICE_DIR / TAKE).exists()
-            or not generator.take_matches(cached.get("key"), heard, scene_beats(raw.get("scenes", [])))
+            or not generator.take_matches(cached.get("key"), heard, scene_beats(raw.get("scenes", [])), deliveries)
         ):
             plan.add(
                 "voice",

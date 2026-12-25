@@ -603,3 +603,10 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; }
   flex: 1;
   min-width: 260px;
 }
+
+.delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

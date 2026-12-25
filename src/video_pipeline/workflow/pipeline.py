@@ -23,6 +23,7 @@ from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
 from ..core.clip_models import ClipModel, get_model
 from ..core.config import Settings, check_duration
+from ..core.delivery import scene_deliveries
 from ..core.files import read_json
 from ..core.run_files import checked_script, raw_scenes
 from ..core.run_lock import run_lock
@@ -367,7 +368,10 @@ class Pipeline:
         if isinstance(cached, dict) and cached.get("key"):
             texts = [str(scene.get("text", "")) for scene in script["scenes"]]
             if not VoiceGenerator(self.settings).take_matches(
-                cached["key"], heard_texts(cached, texts), scene_beats(script["scenes"])
+                cached["key"],
+                heard_texts(cached, texts),
+                scene_beats(script["scenes"]),
+                scene_deliveries(script["scenes"]),
             ):
                 raise ValueError("La voix est à refaire : relancez l'étape « Voix » avant d'assembler.")
         inputs = load_inputs(self.settings, run_dir)
@@ -425,9 +429,7 @@ class Pipeline:
         if until == "factcheck":
             return None, []
         texts = [scene["text"] for scene in script["scenes"]]
-        timeline = self._step_voice(
-            run_dir, state, texts, self._scenes(force, "voice", len(texts)), scene_beats(script["scenes"])
-        )
+        timeline = self._step_voice(run_dir, state, texts, self._scenes(force, "voice", len(texts)), script["scenes"])
         if until == "voice":
             self._step_captions(run_dir, state, timeline)
             return timeline, []
@@ -673,10 +675,11 @@ class Pipeline:
         state: RunState,
         texts: list[str],
         force: set[int],
-        beats: list[str | None] | None = None,
+        scenes: list[Any],
     ) -> Timeline:
         def run() -> Timeline:
-            timeline = self.voice_gen.generate(texts, run_dir / rs.VOICE_DIR, run_dir / rs.VOICE, force, beats)
+            tones = scene_beats(scenes), scene_deliveries(scenes)
+            timeline = self.voice_gen.generate(texts, run_dir / rs.VOICE_DIR, run_dir / rs.VOICE, force, *tones)
             timeline.save(run_dir / rs.TIMELINE)
             return timeline
 

@@ -1,6 +1,7 @@
 import { Elapsed, WaveLoading } from "../../shared/Loading";
 import { PreviewPlayer } from "../../shared/PreviewPlayer";
 import { VoicePlayer } from "./VoicePlayer";
+import { DeliveryRecall } from "../../shared/Delivery";
 import type { RunCtx } from "../../shared/useRun";
 import { Disclosure } from "../../ui/Disclosure";
 import { Panel } from "../../ui/Panel";
@@ -18,6 +19,7 @@ export function VoiceStage({ r }: { r: RunCtx }) {
           </p>
         </div>
       ) : null}
+      <DeliveryRecall detail={r.detail} />
       <VoicePlayer run={r.detail.id} detail={r.detail} seekRef={r.seek} />
       {r.detail.voice ? (
         <Disclosure className="preview-details" title="Juger le rythme avant de payer les images" summaryProps={{ "className": "small" }}>

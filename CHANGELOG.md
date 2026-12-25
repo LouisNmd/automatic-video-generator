@@ -3,6 +3,7 @@
 ## Non publié
 
 - Titres : le juge ne reproche plus à un titre d'intriguer, un titre et sa miniature sont jugés séparément, et un titre écarté peut être choisi en un clic (#496).
+- Voix : une intonation par scène (Intrigué, Stupéfait, Tension, Grave, Émerveillé), proposée par Claude, modifiable avant de payer la voix et à écouter phrase par phrase ; la voix en place se teste en haut de « Voix et sons » (#499).
 
 ## 1.11.0 — décembre 2026
 

@@ -70,6 +70,8 @@ class SceneView(BaseModel):
     beat: str | None = None
     shot: ShotView | None = None
     claims: list[str] = Field(default_factory=list)
+    #: How the voice says it (#499): ``neutral`` or an id of ``RunDetail.deliveries``.
+    delivery: str = "neutral"
     #: The key word of the scene, if it has one (coloured in the captions, underlined by a zoom and a sound).
     emphasis: str | None = None
     image: Media | None = None
@@ -224,6 +226,11 @@ class ProofreadingView(BaseModel):
     outdated: bool = False
 
 
+class DeliveryChoice(BaseModel):
+    id: str
+    label: str
+
+
 class RunDetail(BaseModel):
     id: str
     #: The French of ``setting``, when known (#466).
@@ -243,6 +250,9 @@ class RunDetail(BaseModel):
     archive_enabled: bool = False
     #: Whether scenes may be added, removed or moved (#300), and what each one allows.
     structure: SceneStructure | None = None
+    #: The intonations a scene may have (#499), and whether the voice in use plays them.
+    deliveries: list[DeliveryChoice] = Field(default_factory=list)
+    delivery_supported: bool = True
     #: Time and place of the story, and the palette ("warm" / "cold"), as the script has them.
     setting: str | None = None
     palette: str | None = None

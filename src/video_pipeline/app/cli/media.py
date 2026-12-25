@@ -13,6 +13,7 @@ from loguru import logger
 from ...connectors import elevenlabs
 from ...core import run_state as rs
 from ...core.config import Settings
+from ...core.delivery import DELIVERIES
 from ...core.run_lock import run_lock
 from ...engines.images.layers import refusals
 from ...engines.sound import ambience, music_generator
@@ -81,7 +82,9 @@ def _voices(settings: Settings, args: argparse.Namespace) -> dict[str, Any]:
         print(f"Pour l'écouter avec vos réglages : video-gen voices --test {voice_id}")
         return {"voice_id": voice_id}
     if args.test:
-        sample = voices.voice_sample(settings, args.test, voices.samples_dir(settings), args.text or voices.SAMPLE)
+        sample = voices.voice_sample(
+            settings, args.test, voices.samples_dir(settings), args.text or voices.SAMPLE, args.delivery
+        )
         print(f"Extrait ({settings.voice.elevenlabs_model}) : {sample}")
         return {"sample": sample.name, "model": settings.voice.elevenlabs_model}
     found = elevenlabs.search_voices(settings, "female" if args.female else "male", args.search, args.count)
@@ -168,6 +171,7 @@ def add_voices(sub: Subparsers) -> None:
     voc.add_argument("--add", nargs=2, metavar=("OWNER_ID", "VOICE_ID"), help="Ajouter une voix de la liste au compte")
     voc.add_argument("--test", metavar="VOICE_ID", help="Lire un extrait avec cette voix et les réglages actuels")
     voc.add_argument("--text", help="Texte de l'extrait (avec --test)")
+    voc.add_argument("--delivery", choices=sorted(DELIVERIES), help="Intonation de l'extrait (avec --test)")
 
 
 def add_music(sub: Subparsers) -> None:

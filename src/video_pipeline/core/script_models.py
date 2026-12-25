@@ -13,10 +13,11 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from .config import Settings
+from .delivery import Delivery, known
 
 #: Story beats, in order. Every scene belongs to one; the video goes through them in this order.
 Beat = Literal["hook", "context", "stakes", "turn", "payoff"]
@@ -174,6 +175,20 @@ class Scene(BaseModel):
     motion_prompt: Annotated[str | None, SkipJsonSchema()] = None
     #: Key word of the scene (a word or a group of 3 at most, as written in ``text``): written in its own font in the
     #: captions (#376). A few scenes only have one, written by Claude or by hand.
+    #: How the voice says the scene (#499); None = neutral. Never part of ``text``.
+    delivery: Delivery | None = Field(
+        default=None,
+        description=(
+            "Intonation de la voix pour cette scène : intrigued, astonished, tense, somber ou awed. null = neutre, "
+            "le cas de la plupart des scènes."
+        ),
+    )
+
+    @field_validator("delivery", mode="before")
+    @classmethod
+    def _unknown_is_neutral(cls, value: object) -> str | None:
+        return known(value)
+
     emphasis: str | None = Field(
         default=None,
         description=(

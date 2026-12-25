@@ -79,6 +79,7 @@ Rythme :
 - Les mots de relance comptent dans la limite de mots de la scène : une relance ne rallonge jamais une scène au-delà de la limite.
 ;; [R4] signalisation (méta-analyse) ; « {max_key_words} au plus » : choix éditorial
 - `emphasis` : 0 à {max_key_words} mots clés dans TOUTE la vidéo, sur les moments les plus forts (un chiffre qui surprend, le retournement, la chute) ; `null` partout ailleurs. Un mot clé est un mot (ou un groupe de 3 mots au plus) recopié EXACTEMENT comme il est écrit dans `text`.
+- `delivery` : l'intonation de la voix, sur 4 à 6 scènes seulement ; `null` (neutre) partout ailleurs. Choisis selon ce que DIT la phrase, pas selon sa place : intrigued (une question, un mystère), astonished (une exclamation, une découverte qui sidère), tense (une annonce risquée, un retournement qui se prépare), somber (une mort, une perte), awed (un émerveillement). Jamais plus de deux scènes jouées de suite ; l'accroche et la chute en priorité ; dans le doute, neutre.
 
 Écriture pour la voix :
 ;; [R6] ton oral (personnalisation) ; [R5] le plan montre ce que dit la voix, au même moment

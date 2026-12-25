@@ -13,6 +13,7 @@ from ...connectors.claude import LLMClient
 from ...core import events
 from ...core import run_state as rs
 from ...core.config import Settings, with_duration
+from ...core.delivery import Delivery, limit_deliveries
 from ...core.french_texts import keep_french, written_french
 from ...core.prompt_files import load_system_prompt
 from ...core.rhythm import limit_key_words
@@ -82,6 +83,9 @@ class ScriptGenerator:
                 )
             script = self.llm.parse(system, prompt, Script, max_tokens=settings.llm.script_max_output_tokens)
             limit_key_words(script, settings.project.max_key_words)
+            played = limit_deliveries([s.delivery for s in script.scenes], [s.beat for s in script.scenes])
+            for scene, delivery in zip(script.scenes, played, strict=True):
+                scene.delivery = cast(Delivery | None, delivery)
             problems = validate_script(script, settings, require_motion=True)
             if not problems:
                 break
@@ -244,7 +248,11 @@ class ScriptGenerator:
 
     @staticmethod
     def _dump(script: Script) -> dict[str, Any]:
-        return script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
+        data = script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
+        for scene in data["scenes"]:
+            if not scene.get("delivery"):
+                scene.pop("delivery", None)  # neutral is the absence of the field
+        return data
 
     def _user_prompt(
         self, topic: str, brief: str = "", settings: Settings | None = None, idea: Idea | None = None

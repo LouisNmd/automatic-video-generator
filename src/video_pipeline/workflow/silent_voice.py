@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from ..core import run_state as rs
 from ..core.config import Settings
+from ..core.delivery import scene_deliveries
 from ..core.files import write_json_atomic
 from ..core.timeline import Timeline
 from ..engines.montage.captions import CaptionsGenerator
@@ -40,7 +41,8 @@ def _take(run_dir: Path) -> dict[str, Any] | None:
 
 def _valid(settings: Settings, cached: dict[str, Any], raw: dict[str, Any], texts: list[str]) -> bool:
     generator = VoiceGenerator(settings.state_view())
-    return generator.take_matches(cached["key"], texts, scene_beats(raw.get("scenes", [])))
+    scenes = raw.get("scenes", [])
+    return generator.take_matches(cached["key"], texts, scene_beats(scenes), scene_deliveries(scenes))
 
 
 def _heard(settings: Settings, cached: dict[str, Any], before: dict[str, Any]) -> list[str] | None:
@@ -58,17 +60,24 @@ def voice_impact(
     """None when there is nothing to say: no paid voice, no change of text, or a text the take already reads."""
     cached = _take(run_dir)
     texts = _texts(after)
-    if cached is None or texts == _texts(before):
+    tones = scene_deliveries(after.get("scenes", []))
+    retoned = tones != scene_deliveries(before.get("scenes", []))
+    if cached is None or (texts == _texts(before) and not retoned):
         return None
     heard = _heard(settings, cached, before)
     if heard is None or len(heard) != len(texts) or _valid(settings, cached, after, heard_texts(cached, texts)):
         return None
+    if retoned:
+        generator = VoiceGenerator(settings.state_view())
+        estimate = estimate_voice(settings, len(generator.take_text(texts, tones)))
+        price = f" (≈ {estimate.usd:.2f} $)".replace(".", ",")
+        return VoiceImpact(silent=False, message=f"La voix sera à refaire{price} : une intonation a changé.")
     recheck = " Le fact-check des scènes modifiées sera à refaire." if settings.factcheck.enabled else ""
     for i, (old, new) in enumerate(zip(heard, texts, strict=True)):
         reason = why_not(old, new) if old != new else None
         if reason:
             generator = VoiceGenerator(settings.state_view())
-            estimate = estimate_voice(settings, len(generator.take_text(texts)))
+            estimate = estimate_voice(settings, len(generator.take_text(texts, tones)))
             price = f" (≈ {estimate.usd:.2f} $)".replace(".", ",")
             return VoiceImpact(
                 silent=False, message=f"La voix sera à refaire{price} : scène {i + 1}, {reason}.{recheck}"

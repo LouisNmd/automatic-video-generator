@@ -20,6 +20,7 @@ from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
 from ..core.clip_index import INDEX as CLIPS_INDEX
 from ..core.config import Settings, round_duration
+from ..core.delivery import DELIVERIES, NEUTRAL, NEUTRAL_LABEL, known
 from ..core.drawings import INDEX as LAYERS_INDEX
 from ..core.drawings import LAYERS_DIR
 from ..core.french_texts import french_of
@@ -63,6 +64,7 @@ from ..engines.sound.ambience import short_sounds
 from ..engines.sound.music import resolve_music
 from ..engines.titles.title_engine import TITLES_FILE
 from ..engines.voice.silent_edits import silent_equivalent
+from ..engines.voice.voice_generator import expressive_model
 from ..workflow.editing import check_script
 from ..workflow.fingerprints import edit_fingerprint
 from ..workflow.hook_choice import HOOK_BEFORE
@@ -79,6 +81,7 @@ from .run_views import (
     CastView,
     ClaimView,
     ClipView,
+    DeliveryChoice,
     EssentialView,
     FactcheckView,
     FitView,
@@ -356,6 +359,7 @@ def _scene_view(run_dir: Path, settings: Settings, i: int, raw: dict[str, Any], 
         beat=raw.get("beat"),
         shot=_shot_view(run_dir, shot) if isinstance(shot, dict) else None,
         claims=[str(c) for c in raw.get("claims") or []],
+        delivery=known(raw.get("delivery")) or NEUTRAL,
         emphasis=raw.get("emphasis") or None,
         image=media(run_dir, image),
         image_kind=_kind(image, entry),
@@ -605,6 +609,9 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
         target_duration=list(own_duration),
         max_scene_words=settings.project.max_scene_words,
         max_hook_words=settings.project.max_hook_words,
+        deliveries=[DeliveryChoice(id=NEUTRAL, label=NEUTRAL_LABEL)]
+        + [DeliveryChoice(id=key, label=label) for key, (label, _) in DELIVERIES.items()],
+        delivery_supported=settings.use_elevenlabs and expressive_model(settings.voice.elevenlabs_model),
         voice=media(run_dir, run_dir / rs.VOICE),
         final=media(run_dir, run_dir / rs.FINAL),
     )

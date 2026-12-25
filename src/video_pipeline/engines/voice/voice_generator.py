@@ -31,6 +31,7 @@ from ...connectors import ffmpeg as ffmpeg_runner
 from ...connectors.ffmpeg import probe_duration
 from ...core import costs, events
 from ...core.config import Settings, missing_setting
+from ...core.delivery import DELIVERIES
 from ...core.hashing import sha256_text
 from ...core.timeline import SceneTiming, Timeline, WordTiming, estimate_words, words_from_characters
 from ...core.tools import ffmpeg
@@ -55,13 +56,29 @@ class Alignment:
         return Alignment(self.characters, [t / factor for t in self.starts], [t / factor for t in self.ends])
 
 
-def compose_take(texts: list[str], direction: str = "", beats: list[str | None] | None = None) -> str:
+def compose_take(
+    texts: list[str],
+    direction: str = "",
+    beats: list[str | None] | None = None,
+    deliveries: list[str | None] | None = None,
+) -> str:
     """Text of the single take: the direction tag, then one scene per line.
 
     ``beats`` (one per scene) only rebuilds the text of a take made with the removed ``voice.beat_pauses`` option
     (#452), where a blank line replaced the line break at each change of beat: see :meth:`VoiceGenerator.take_matches`.
     """
     stripped = [text.strip() for text in texts]
+    if deliveries and any(deliveries):
+        tagged = []
+        for i, text in enumerate(stripped):
+            delivery = deliveries[i] if i < len(deliveries) else None
+            if delivery:
+                text = f"{DELIVERIES[delivery][1]} {text}"
+            elif i and i <= len(deliveries) and deliveries[i - 1] and direction.strip():
+                # A tag may keep acting on what follows: the general direction is said again after a played scene.
+                text = f"{direction.strip()} {text}"
+            tagged.append(text)
+        stripped = tagged
     body = ""
     for i, text in enumerate(stripped):
         body += text
@@ -169,6 +186,7 @@ class VoiceGenerator:
         output_path: Path,
         force: set[int] | None = None,
         beats: list[str | None] | None = None,
+        deliveries: list[str | None] | None = None,
     ) -> Timeline:
         """Voice ``texts`` into ``output_path`` and return the timings of every scene and word.
 
@@ -183,7 +201,7 @@ class VoiceGenerator:
         if self.settings.use_elevenlabs:
             if self.settings.elevenlabs_api_key:
                 try:
-                    timeline = self._single_take(texts, scenes_dir, output_path, bool(force), beats)
+                    timeline = self._single_take(texts, scenes_dir, output_path, bool(force), beats, deliveries)
                     logger.info(f"Voix ElevenLabs ({self.settings.voice.elevenlabs_model}, {timeline.duration:.1f}s)")
                     return timeline
                 except Exception as e:
@@ -207,18 +225,28 @@ class VoiceGenerator:
         voice = self.settings.voice
         return voice.direction if expressive_model(voice.elevenlabs_model) else ""
 
-    def take_text(self, texts: list[str]) -> str:
-        """The text sent as one take."""
-        return compose_take(texts, self.direction)
+    def take_text(self, texts: list[str], deliveries: list[str | None] | None = None) -> str:
+        """The text sent as one take. Intonations are ignored by a model without audio tags."""
+        if not expressive_model(self.settings.voice.elevenlabs_model):
+            deliveries = None
+        return compose_take(texts, self.direction, deliveries=deliveries)
 
-    def take_matches(self, key: object, texts: list[str], beats: list[str | None] | None = None) -> bool:
+    def take_matches(
+        self,
+        key: object,
+        texts: list[str],
+        beats: list[str | None] | None = None,
+        deliveries: list[str | None] | None = None,
+    ) -> bool:
         """Whether the cached take ``key`` reads ``texts`` with the voice settings of today.
 
         A take made with the removed ``voice.beat_pauses`` option (#452) has its own key: it is still recognised, so
         a video made with it keeps its voice and never pays for another one.
         """
-        if key == self._take_key(self.take_text(texts)):
+        if key == self._take_key(self.take_text(texts, deliveries)):
             return True
+        if deliveries and any(deliveries):
+            return False
         paused = compose_take(texts, self.direction, beats)
         return key == self._take_key(paused, "beat_pauses")
 
@@ -237,7 +265,13 @@ class VoiceGenerator:
         return sha256_text(raw)
 
     def _single_take(
-        self, texts: list[str], scenes_dir: Path, output_path: Path, force: bool, beats: list[str | None] | None = None
+        self,
+        texts: list[str],
+        scenes_dir: Path,
+        output_path: Path,
+        force: bool,
+        beats: list[str | None] | None = None,
+        deliveries: list[str | None] | None = None,
     ) -> Timeline:
         audio = scenes_dir / TAKE
         data_path = scenes_dir / TAKE_DATA
@@ -245,10 +279,10 @@ class VoiceGenerator:
         cached = json.loads(data_path.read_text(encoding="utf-8")) if data_path.exists() else {}
         # A silent correction (#302) keeps the take read from the earlier text.
         heard = heard_texts(cached, texts)
-        reused = not force and audio.exists() and self.take_matches(cached.get("key"), heard, beats)
+        reused = not force and audio.exists() and self.take_matches(cached.get("key"), heard, beats, deliveries)
         if not reused:
             heard = texts
-        text = self.take_text(heard)
+        text = self.take_text(heard, deliveries)
         key = self._take_key(text)
         if reused:
             logger.info("Voix inchangée : prise ElevenLabs réutilisée")
@@ -261,6 +295,8 @@ class VoiceGenerator:
             audio_bytes, alignment = self.synthesize(text, self.settings.elevenlabs_voice_id)
             alignment = self._write_take(audio_bytes, alignment, audio)
             data: dict[str, Any] = {"key": key, "model": self.settings.voice.elevenlabs_model}
+            if deliveries and any(deliveries):
+                data["deliveries"] = deliveries
             if alignment is not None:
                 data |= {"characters": alignment.characters, "starts": alignment.starts, "ends": alignment.ends}
             data_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

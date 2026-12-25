@@ -1,11 +1,12 @@
 import { useState } from "react";
-import type { RunDetail } from "../../api/client";
+import type { RunDetail, ScriptSaved } from "../../api/client";
 import { sceneNumber } from "../../format";
 import { BEAT_LABELS, CAMERA_LABELS } from "../../labels";
 import { hookWords, spokenText, spokenWords } from "../../shared/Editors";
 import { Button, LinkButton } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
 import { Badge } from "../../ui/Badge";
+import { DeliveryPicker } from "../../shared/Delivery";
 
 /** The text of a scene with its key word picked out (case and accents do not matter: the same rule as the edit). */
 function highlighted(text: string, emphasis: string | null | undefined) {
@@ -39,6 +40,8 @@ export function ScriptReader({
   onRewriteDuration,
   reviewOpen,
   onToggleReview,
+  beforeSave,
+  onSaved,
 }: {
   detail: RunDetail;
   busy: boolean;
@@ -52,6 +55,9 @@ export function ScriptReader({
   /** « Relecture » is folded unless the page opens it (a review the person asked for). */
   reviewOpen?: boolean;
   onToggleReview?: (open: boolean) => void;
+  /** For what is saved from the reading: the intonation of a scene. */
+  beforeSave?: () => Promise<boolean>;
+  onSaved?: (result: ScriptSaved) => void;
 }) {
   const [kept, setKept] = useState(false); // « Garder ce script »: a display choice, nothing is sent
   const scenes = detail.scenes ?? [];
@@ -204,6 +210,9 @@ export function ScriptReader({
       ) : null}
 
       <h4>Scènes</h4>
+      {detail.delivery_supported === false ? (
+        <p className="small muted">Intonations ignorées : le modèle de voix utilisé, ou la voix de secours, ne les joue pas.</p>
+      ) : null}
       <ol className="script-scenes">
         {scenes.map((scene, i) => (
           <li
@@ -226,6 +235,9 @@ export function ScriptReader({
               </Badge>
             ))}
             <p className="spoken">{highlighted(spokenText(scene.text), scene.emphasis)}</p>
+            {(detail.deliveries ?? []).length ? (
+              <DeliveryPicker detail={detail} scene={scene} busy={busy} beforeSave={beforeSave} onSaved={onSaved} />
+            ) : null}
             {(scene.shot?.characters ?? []).length ? (
               <p className="small muted">
                 Avec : {(scene.shot?.characters ?? []).map((id) => names.get(id) ?? id).join(", ")}
