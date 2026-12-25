@@ -22,6 +22,39 @@ function Length({ text, aimed }: { text: string; aimed: number }) {
   );
 }
 
+/** The three ways to take a pair; a half that is missing has no button. */
+function PairButtons({
+  title,
+  thumbnail,
+  disabled,
+  choose,
+}: {
+  title: string;
+  thumbnail: string;
+  disabled?: boolean;
+  choose: (choice: Choice) => void;
+}) {
+  return (
+    <div className="actions">
+      {title && thumbnail ? (
+        <Button disabled={disabled} onClick={() => choose({ title, thumbnail })}>
+          Choisir la paire
+        </Button>
+      ) : null}
+      {title ? (
+        <Button disabled={disabled} onClick={() => choose({ title })}>
+          Titre seul
+        </Button>
+      ) : null}
+      {thumbnail ? (
+        <Button disabled={disabled} onClick={() => choose({ thumbnail })}>
+          Miniature seule
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** « Titre » (#425): the current title and thumbnail text, and pairs proposed on a paid click. */
 export function TitlesPanel({
   run,
@@ -135,23 +168,17 @@ export function TitlesPanel({
       ) : null}
       {finalists.map((pair) => (
         <div key={pair.id} className="title-pair">
-          <p>
-            <strong>{pair.title}</strong> <Length text={pair.title} aimed={view.aimed_chars ?? 40} />
-          </p>
+          {pair.title ? (
+            <p>
+              <strong>{pair.title}</strong> <Length text={pair.title} aimed={view.aimed_chars ?? 40} />
+            </p>
+          ) : null}
           <p className="small">
-            Miniature : {pair.thumbnail} <span className="muted">({pair.angle})</span>
+            {pair.thumbnail ? `Miniature : ${pair.thumbnail} ` : ""}
+            <span className="muted">({pair.angle})</span>
           </p>
-          <div className="actions">
-            <Button disabled={disabled} onClick={() => choose({ title: pair.title, thumbnail: pair.thumbnail })}>
-              Choisir la paire
-            </Button>
-            <Button disabled={disabled} onClick={() => choose({ title: pair.title })}>
-              Titre seul
-            </Button>
-            <Button disabled={disabled} onClick={() => choose({ thumbnail: pair.thumbnail })}>
-              Miniature seule
-            </Button>
-          </div>
+          {pair.note ? <p className="small muted">À vérifier, {pair.note}</p> : null}
+          <PairButtons title={pair.title} thumbnail={pair.thumbnail} disabled={disabled} choose={choose} />
         </div>
       ))}
       {refused.length ? (
@@ -159,7 +186,8 @@ export function TitlesPanel({
           <ul>
             {refused.map((r, i) => (
               <li key={i} className="small">
-                {r.title} / {r.thumbnail} : <span className="muted">{r.reason}</span>
+                {[r.title, r.thumbnail].filter(Boolean).join(" / ")} : <span className="muted">{r.reason}</span>
+                <PairButtons title={r.title} thumbnail={r.thumbnail} disabled={disabled} choose={choose} />
               </li>
             ))}
           </ul>

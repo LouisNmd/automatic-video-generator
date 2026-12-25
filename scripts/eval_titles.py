@@ -25,7 +25,7 @@ from video_pipeline.engines.titles.title_engine import (
     Candidate,
     ColdBatch,
     VerdictBatch,
-    reader_problems,
+    read_faults,
     reader_prompt,
 )
 
@@ -78,9 +78,13 @@ def evaluate() -> str:
         for i, c in theirs:
             _, _, _, title_ok, thumb_ok = PAIRS[i]
             reading, verdict = readings.get(i), verdicts.get(i)
-            problems = reader_problems(reading) if reading else ["non jugée"]
-            title_kept = not any(p.startswith("titre") for p in problems)
-            thumb_kept = not any(p.startswith(("miniature", "chiffre")) for p in problems)
+            faults = read_faults(c, reading) if reading else (None, None)
+            # A doubt counts as a « no » here: the pair is still proposed, but after the others.
+            title_kept, thumb_kept = (reading is not None and fault is None for fault in faults)
+            said = [
+                f"{half} : {fault.reason}" for half, fault in zip(("titre", "miniature"), faults, strict=True) if fault
+            ]
+            problems = said if reading else ["non jugée"]
             kept = verdict is not None and verdict.keep
             ours = (title_kept and kept, thumb_kept and kept)
             agree = ours == (title_ok, thumb_ok)

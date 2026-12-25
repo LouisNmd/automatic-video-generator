@@ -4359,7 +4359,10 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** Pair */
+        /**
+         * Pair
+         * @description A proposal. One half may be empty: the other one was broken.
+         */
         Pair: {
             /**
              * Angle
@@ -4368,6 +4371,11 @@ export interface components {
             angle: string;
             /** Id */
             id: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
             /** Thumbnail */
             thumbnail: string;
             /** Title */

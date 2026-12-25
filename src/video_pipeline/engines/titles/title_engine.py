@@ -3,11 +3,15 @@
 Three grouped Claude calls, never one per candidate:
 
 1. an **author** writes pairs, each with the passage of the script it rests on;
-2. a **cold reader** gets the pairs and nothing else (no script, no subject, no passage): what does he understand, would
-   a French speaker say it, what does a number count? Kept apart on purpose: a judge who knows the story understands
-   everything;
+2. a **cold reader** gets the pairs and nothing else (no script, no subject, no passage) and looks for what is
+   *broken*, not for what is left unsaid (#496): a title is there to raise a question. Kept apart on purpose: a judge
+   who knows the story understands everything;
 3. the **author** reads the survivors again with the script and the facts: false, exaggerated, beside the point or
    giving the ending away is dropped; the rest is ranked.
+
+Each half of a pair is judged on its own: a sound title survives a broken thumbnail text and is proposed alone. A
+fault only counts when the reader quotes the words, and « not natural » also needs his rewriting; that one is a doubt,
+which ranks the pair after the others, never a refusal.
 
 Free filters run before any judge. It writes ``titles.json`` and never changes the script: the person chooses. No
 score and no promise of views. A failed judge stops the search: pairs that were not judged are never shown.
@@ -94,15 +98,29 @@ class CandidateBatch(BaseModel):
     pairs: list[Candidate]
 
 
+Fault = Literal["none", "nonsense", "misleading", "unnatural", "orphan_number"]
+#: The only faults there are. ``unnatural`` is a doubt; the three others drop the half.
+FAULT_LABELS: dict[str, str] = {
+    "nonsense": "les mots mis ensemble n'ont pas de sens",
+    "misleading": "on comprend une autre histoire",
+    "unnatural": "tournure à vérifier",
+    "orphan_number": "nombre dont on ne sait pas ce qu'il compte",
+}
+DOUBT = "unnatural"
+
+
 class ColdReading(BaseModel):
     id: int
     title_meaning: str = Field(description="Ce que tu comprends du titre seul, en une phrase.")
-    title_obscure: str = Field(description="Ce qui reste obscur dans le titre, ou vide.")
-    title_natural: bool = Field(description="Un Français le dirait-il ainsi à voix haute ?")
+    title_question: str = Field(description="La question que le titre donne envie de poser. Une qualité.")
+    title_fault: Fault = Field(description="Le défaut du titre, ou none. Dans le doute, none.")
+    title_fault_words: str = Field(description="Les mots exacts du titre en cause, recopiés, ou vide.")
+    title_rewrite: str = Field(description="Si unnatural : comment un Français dirait la même chose, sinon vide.")
     thumbnail_meaning: str = Field(description="Ce que tu comprends du texte de miniature, lu avec son titre.")
-    thumbnail_obscure: str = Field(description="Ce qui reste obscur, ou vide.")
-    thumbnail_natural: bool = Field(description="Un Français le dirait-il ainsi à voix haute ?")
-    unexplained_number: str = Field(description="Un chiffre dont la paire ne dit pas ce qu'il compte, ou vide.")
+    thumbnail_question: str = Field(description="La question que la miniature donne envie de poser. Une qualité.")
+    thumbnail_fault: Fault = Field(description="Le défaut de la miniature, ou none. Dans le doute, none.")
+    thumbnail_fault_words: str = Field(description="Les mots exacts de la miniature en cause, recopiés, ou vide.")
+    thumbnail_rewrite: str = Field(description="Si unnatural : comment un Français dirait la même chose, sinon vide.")
 
 
 class ColdBatch(BaseModel):
@@ -125,10 +143,14 @@ class VerdictBatch(BaseModel):
 
 
 class Pair(BaseModel):
+    """A proposal. One half may be empty: the other one was broken."""
+
     id: int
     title: str
     thumbnail: str
     angle: str = ""
+    #: What the reader doubted, or why one half is missing (French).
+    note: str = ""
 
 
 class Refused(BaseModel):
@@ -270,8 +292,10 @@ WRITE_SYSTEM = (
     "répètent pas la même chose.\n\nRègles :\n"
     f"- Titre : vise {AIMED_CHARS} caractères, jamais plus de {MAX_CHARS}. Les mots importants au début. Exact.\n"
     f"- Miniature : {THUMBNAIL_WORDS[0]} à {THUMBNAIL_WORDS[1]} mots, casse normale, sans point final.\n"
-    "- Compris seul : quelqu'un qui n'a pas vu la vidéo comprend chaque mot. Aucun raccourci qui ne s'éclaire "
-    "qu'après avoir vu la scène.\n"
+    "- Compris seul : quelqu'un qui n'a pas vu la vidéo comprend la phrase, pas forcément à quoi elle se "
+    "rapporte. Aucun raccourci qui la rend incompréhensible avant la scène.\n"
+    "- Le titre peut résumer le thème ou l'enjeu (un défi, une condition, une contradiction), sans nommer tous "
+    "ses éléments.\n"
     "- Dit par un humain : une tournure que personne ne dirait à voix haute est mauvaise, même juste.\n"
     "- L'histoire, pas un détail : le texte porte sur le cœur du récit, pas sur une mesure ou un geste d'une scène.\n"
     "- Un chiffre a un sujet : on sait, dans la paire, ce qu'il compte. Jamais un chiffre ajouté pour en avoir un.\n"
@@ -285,15 +309,23 @@ WRITE_SYSTEM = (
 
 READER_SYSTEM = (
     "Tu es français, tu fais défiler des vidéos sur ton téléphone. Tu vois des titres et des textes de miniature de "
-    "vidéos dont tu ne sais rien. Pour chaque paire, juge d'abord le titre seul, sans regarder la miniature, puis le "
-    "texte de miniature lu avec son titre. Sois honnête et exigeant : dis ce que tu comprends, ce qui reste obscur, "
-    "si un Français le dirait ainsi à voix haute, et si un chiffre reste sans sujet. Ne devine pas charitablement."
+    "vidéos dont tu ne sais rien, et c'est normal : un titre donne envie de savoir, il n'explique pas. Ne lui "
+    "reproche jamais ce que la vidéo expliquera : qui, quoi, lequel, pourquoi, comment, ni la fin.\n\n"
+    "« Cette », « ce », « il » ou « ils » peuvent désigner quelqu'un ou quelque chose que la vidéo montrera : c'est "
+    "normal. Une condition, une phrase sans verbe ou une formule courte sont permises.\n\n"
+    "Pour chaque paire, lis d'abord le titre seul, puis le texte de miniature avec son titre. Dis ce que tu "
+    "comprends, puis la question que tu te poses. Ne signale un défaut que si la phrase est cassée : mots qui ne "
+    "vont pas ensemble (nonsense), sens trompeur (misleading), tournure que tu dirais autrement (unnatural : écris "
+    "alors comment), nombre dont on ne sait pas ce qu'il compte (orphan_number). Cite les mots en cause. Dans le "
+    "doute, il n'y a pas de défaut."
 )
 
 AUTHOR_SYSTEM = (
     "Tu es l'auteur de la vidéo : tu connais le récit et la vérification des faits. Parmi les paires proposées, "
     "écarte celles qui sont fausses, exagérées, portent sur un détail accessoire ou donnent la chute (même "
-    "reformulée). Note et classe celles que tu gardes. Rends un verdict pour chaque paire."
+    "reformulée). Ne pas dire la fin est voulu, et une question que le titre laisse ouverte n'est pas un défaut. "
+    "Une paire peut n'avoir qu'un titre ou qu'une miniature : juge ce qu'elle a. Note et classe celles que tu "
+    "gardes. Rends un verdict pour chaque paire."
 )
 
 
@@ -310,29 +342,58 @@ def write_prompt(script: Script, report: FactCheckReport | None, settings: Setti
 
 def reader_prompt(pairs: list[tuple[int, Candidate]]) -> str:
     """The pairs and nothing else."""
-    return "\n\n".join(f"Paire {i}\nTitre : {c.title}\nMiniature : {c.thumbnail}" for i, c in pairs)
+    return "\n\n".join(
+        f"Paire {i}\nTitre : {c.title or '(aucun)'}\nMiniature : {c.thumbnail or '(aucune)'}" for i, c in pairs
+    )
 
 
-def reader_problems(reading: ColdReading) -> list[str]:
-    problems: list[str] = []
-    for label, obscure, natural in (
-        ("titre", reading.title_obscure, reading.title_natural),
-        ("miniature", reading.thumbnail_obscure, reading.thumbnail_natural),
-    ):
-        if obscure.strip():
-            problems.append(f"{label} obscur : {obscure.strip()}")
-        if not natural:
-            problems.append(f"{label} : tournure que personne ne dirait")
-    if reading.unexplained_number.strip():
-        problems.append(f"chiffre sans sujet : {reading.unexplained_number.strip()}")
-    return problems
+def _spelled(text: str) -> str:
+    return f" {' '.join(re.findall(r'[a-z0-9]+', plain(text)))} "
 
 
-def pick(kept: list[tuple[Candidate, Verdict]]) -> list[Candidate]:
-    """The best of different angles; at equal quality a title a phone may cut comes after."""
-    ordered = sorted(kept, key=lambda cv: (-cv[1].quality, len(cv[0].title) > AIMED_CHARS, cv[1].rank))
+class Finding(BaseModel):
+    """A fault that holds, in French."""
+
+    reason: str
+    #: Ranks the pair after the others instead of dropping the half.
+    doubt: bool = False
+
+
+def _finding(text: str, fault: Fault, words: str, rewrite: str) -> Finding | None:
+    """The fault of one half, ignored when it does not quote the text, or says « unnatural » without a better way."""
+    quoted = _spelled(words)
+    if fault == "none" or not quoted.strip() or quoted not in _spelled(text):
+        return None
+    reason = f"{FAULT_LABELS[fault]} (« {words.strip()} »)"
+    if fault != DOUBT:
+        return Finding(reason=reason)
+    better = _spelled(rewrite)
+    if not better.strip() or better in (_spelled(text), quoted):
+        return None
+    return Finding(reason=f"{reason}, on dirait plutôt « {rewrite.strip()} »", doubt=True)
+
+
+def read_faults(candidate: Candidate, reading: ColdReading) -> tuple[Finding | None, Finding | None]:
+    """The faults of the title and of the thumbnail text, each on its own."""
+    return (
+        _finding(candidate.title, reading.title_fault, reading.title_fault_words, reading.title_rewrite),
+        _finding(
+            candidate.thumbnail, reading.thumbnail_fault, reading.thumbnail_fault_words, reading.thumbnail_rewrite
+        ),
+    )
+
+
+def pick(kept: list[tuple[Candidate, Verdict]], doubted: set[int] | None = None) -> list[Candidate]:
+    """The best of different angles. ``doubted`` (positions in ``kept``) only fill the places left; at equal quality a
+    half pair comes after a whole one, and a title a phone may cut after a short one."""
+
+    def order(item: tuple[int, tuple[Candidate, Verdict]]) -> tuple[bool, int, bool, bool, int]:
+        number, (candidate, verdict) = item
+        half = not (candidate.title and candidate.thumbnail)
+        return number in (doubted or set()), -verdict.quality, half, len(candidate.title) > AIMED_CHARS, verdict.rank
+
     chosen: list[Candidate] = []
-    for candidate, _ in ordered:
+    for _, (candidate, _verdict) in sorted(enumerate(kept), key=order):
         if len(chosen) < FINALISTS and candidate.angle not in {c.angle for c in chosen}:
             chosen.append(candidate)
     return chosen
@@ -372,13 +433,28 @@ def search(script: Script, report: FactCheckReport | None, settings: Settings, l
     cold = ask(READER_SYSTEM, reader_prompt(passed), ColdBatch, "Le lecteur n'a pas pu juger")
     readings = {r.id: r for r in cold.readings}
     understood: list[tuple[int, Candidate]] = []
+    notes: dict[int, str] = {}
+    doubts: set[int] = set()
     for number, candidate in passed:
         reading = readings.get(number)
-        problems = ["non jugée par le lecteur"] if reading is None else reader_problems(reading)
-        if problems:
-            refuse(candidate, "reader", " ; ".join(problems))
-        else:
-            understood.append((number, candidate))
+        if reading is None:
+            refuse(candidate, "reader", "non jugée par le lecteur")
+            continue
+        faults = read_faults(candidate, reading)
+        said = [f"{half} : {fault.reason}" for half, fault in zip(("titre", "miniature"), faults, strict=True) if fault]
+        broken = [fault is not None and not fault.doubt for fault in faults]
+        if any(broken):
+            refuse(candidate, "reader", " ; ".join(said))  # the whole pair stays at hand, with its reason
+        if all(broken):
+            continue
+        if broken[0]:
+            candidate = candidate.model_copy(update={"title": ""})
+        if broken[1]:
+            candidate = candidate.model_copy(update={"thumbnail": ""})
+        if any(fault is not None and fault.doubt for fault in faults):
+            doubts.add(number)
+        notes[number] = " ; ".join(said)
+        understood.append((number, candidate))
     if not understood:
         return found
 
@@ -388,18 +464,22 @@ def search(script: Script, report: FactCheckReport | None, settings: Settings, l
     judged = ask(AUTHOR_SYSTEM, user, VerdictBatch, "L'auteur n'a pas pu juger")
     verdicts = {v.id: v for v in judged.verdicts}
     kept: list[tuple[Candidate, Verdict]] = []
+    numbers: list[int] = []
     for number, candidate in understood:
         verdict = verdicts.get(number)
         if verdict is None or not verdict.keep:
             refuse(candidate, "author", (verdict.reason if verdict else "") or "non retenue par l'auteur")
         else:
             kept.append((candidate, verdict))
-    chosen = pick(kept)
+            numbers.append(number)
+    chosen = pick(kept, {i for i, number in enumerate(numbers) if number in doubts})
     for candidate, _ in kept:
         if candidate not in chosen:
             refuse(candidate, "author", "moins bien classée qu'une paire du même angle ou que les trois retenues")
+    of = {id(candidate): number for (candidate, _), number in zip(kept, numbers, strict=True)}
     found.finalists = [
-        Pair(id=i, title=c.title, thumbnail=c.thumbnail, angle=ANGLE_LABELS[c.angle]) for i, c in enumerate(chosen)
+        Pair(id=i, title=c.title, thumbnail=c.thumbnail, angle=ANGLE_LABELS[c.angle], note=notes[of[id(c)]])
+        for i, c in enumerate(chosen)
     ]
     return found
 
