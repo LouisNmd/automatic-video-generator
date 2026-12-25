@@ -27,6 +27,7 @@ from .beam import BEAM_WORDS, Band, Beam, find_beams
 from .candles import Candles, Flame, find_flames
 from .drawn_smoke import DrawnSmoke
 from .foliage import Foliage, foliage_mask, has_foliage
+from .lamp_smoke import LampSmoke, find_lamp_smoke
 from .layer import Image
 from .lit import breathing, cloud_shadow, dust
 from .nature import Water, has_water, water_mask
@@ -178,7 +179,7 @@ class Decor:
             found = {i: self._missing(i) for i in EFFECT_IDS}
             self.seen = (normalize(automatic), {i: why for i, why in found.items() if why is not None})
         self._build(wanted, ambience)
-        self.smoke_missing = chosen is None and ambience == "smoke" and self.smoke is None
+        self.smoke_missing = chosen is None and ambience == "smoke" and self.smoke is None and not self.lamp_smokes
         self._found = {}  # only the masks of the effects that are played stay in memory
 
     # ------------------------------------------------------------------------------------------- what is in the picture
@@ -206,6 +207,18 @@ class Decor:
     def _smoke_mask(self) -> Any:
         sky = self._found_sky()
         return None if sky is None or self.underwater or sky.smoke is None or not sky.smoke.any() else sky.smoke
+
+    def _lamp_smokes(self) -> list[LampSmoke]:
+        """The smoke drawn above the oil lamps (#473)."""
+
+        def find() -> list[LampSmoke]:
+            if self.underwater:
+                return []
+            keep = None if self.keep is None else np.asarray(self.keep, dtype=np.uint8)
+            found = (find_lamp_smoke(self.base, f, self.strength, keep) for f in self._flames() if f.glass)
+            return [smoke for smoke in found if smoke is not None]
+
+        return list(self._cached("lamp_smoke", find))
 
     def _cloud_mask(self) -> Any:
         def find() -> Any:
@@ -279,6 +292,8 @@ class Decor:
         window = self._window_life()
         if outdoors and self._flames():  # a tiny shape moves, by day or night and with no zone placed
             window.add("candles")
+        if self._lamp_smokes():  # it moves as soon as it is found, like the flame under it
+            window.add("smoke")
         if self.lit:
             lit = {"cloud_shadow", "vignette"} if day else {"dust"}
             if outdoors and self._lamp_shows("candles" in window):
@@ -341,7 +356,8 @@ class Decor:
                 return "Sous l'eau, cet effet n'existe pas."
             return None if self._flames() else "Aucune flamme trouvée dans le dessin."
         if effect == "smoke":
-            return None if self._smoke_mask() is not None else "Aucune fumée trouvée dans le dessin."
+            found_smoke = self._smoke_mask() is not None or self._lamp_smokes()
+            return None if found_smoke else "Aucune fumée trouvée dans le dessin."
         if effect == "beam":
             return None if self._beams() else "Aucun faisceau trouvé dans le dessin."
         if effect == "water":
@@ -379,7 +395,8 @@ class Decor:
             self.birds = Birds(self._sky(), self.base.shape[:2], scale, count=max(1, round(4 * k)))
         self.smoke: DrawnSmoke | None = None
         behind = self.base
-        if "smoke" in wanted:
+        self.lamp_smokes = self._lamp_smokes() if "smoke" in wanted else []
+        if "smoke" in wanted and self._smoke_mask() is not None:
             self.smoke = DrawnSmoke(self.base, self._sky(), self._smoke_mask(), scale, k)
             behind = self.base.copy()
             self.smoke.clean(behind)  # the clouds pass where the smoke was drawn
@@ -427,6 +444,7 @@ class Decor:
             or self.snow
             or self.rain
             or self.smoke
+            or self.lamp_smokes
             or self.dust is not None
             or self.beams
             or self.candles
@@ -447,6 +465,8 @@ class Decor:
             self.under.apply(out, t)
         if self.smoke is not None:
             self.smoke.clean(out)
+        for thread in self.lamp_smokes:
+            thread.clean(out)
         for ray in self.beams:
             ray.clean(out)
         if self.candles is not None:
@@ -455,6 +475,8 @@ class Decor:
             self.clouds.apply(out, t)
         if self.smoke is not None:
             self.smoke.draw(out, t)
+        for thread in self.lamp_smokes:
+            thread.draw(out, t)
         if self.water is not None:
             self.water.apply(out, t)
         if self.foliage is not None:
