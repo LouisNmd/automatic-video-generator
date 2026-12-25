@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from ...connectors import elevenlabs
 from ...core.costs import elevenlabs_usd
-from ...engines.voice.voice_generator import VoiceGenerator, compose_take
+from ...engines.voice import voices
 from ...engines.voice.voices import SAMPLE
 from ...workflow.estimates import (
     Estimate,
@@ -45,8 +45,11 @@ class AddVoice(BaseModel):
 
 
 class VoiceTest(BaseModel):
-    voice_id: str
+    #: None = the voice in use.
+    voice_id: str | None = None
     text: str | None = None
+    #: Intonation to hear the text with (#499).
+    delivery: str | None = None
     confirmed: bool = False
 
 
@@ -82,14 +85,20 @@ def register(app: FastAPI, api: Api) -> None:
 
         settings = api.settings()
         text = (body.text or "").strip() or SAMPLE
-        characters = len(compose_take([text], VoiceGenerator(settings).direction))
-        if not body.confirmed:
+        voice_id = body.voice_id or settings.elevenlabs_voice_id
+        sent = voices.sample_text(settings, text, body.delivery)
+        characters = len(sent)
+        paid = voices.sample_path(settings, voice_id, voices.samples_dir(settings), sent).is_file()
+        if not body.confirmed and not paid:
             plan = Plan(action="test de voix")
             usd = round(elevenlabs_usd(settings, settings.voice.elevenlabs_model, characters), 4)
             estimate = Estimate(usd_low=usd, usd_high=usd, detail=settings.voice.elevenlabs_model)
             plan.add("voice", f"Extrait ElevenLabs de {characters} caractères avec vos réglages", estimate)
             return api.needs_confirmation(plan)
-        return api.start(["voices", "--test", body.voice_id, "--text", text], "Test de voix")
+        command = ["voices", "--test", voice_id, "--text", text]
+        if body.delivery:
+            command += ["--delivery", body.delivery]
+        return api.start(command, "Test de voix")
 
 
 def register_samples(app: FastAPI, api: Api) -> None:

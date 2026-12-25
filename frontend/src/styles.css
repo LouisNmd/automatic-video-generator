@@ -604,6 +604,13 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; }
   min-width: 260px;
 }
 
+.delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .pauses {
   border: 0;
   margin: 0;

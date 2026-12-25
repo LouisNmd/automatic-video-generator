@@ -3219,6 +3219,13 @@ export interface components {
             /** Model */
             model: string;
         };
+        /** DeliveryChoice */
+        DeliveryChoice: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** Done */
         Done: {
             /**
@@ -5073,6 +5080,13 @@ export interface components {
             cost_usd?: number | null;
             /** Created At */
             created_at?: string | null;
+            /** Deliveries */
+            deliveries?: components["schemas"]["DeliveryChoice"][];
+            /**
+             * Delivery Supported
+             * @default true
+             */
+            delivery_supported: boolean;
             /** Description */
             description?: string | null;
             /** Duration */
@@ -5298,6 +5312,8 @@ export interface components {
             claims?: string[] | null;
             /** Decor */
             decor?: string | null;
+            /** Delivery */
+            delivery?: string | null;
             /** Emphasis */
             emphasis?: string | null;
             /** Image Prompt */
@@ -5465,6 +5481,11 @@ export interface components {
             };
             /** Cost Usd */
             cost_usd?: number | null;
+            /**
+             * Delivery
+             * @default neutral
+             */
+            delivery: string;
             /** Duration */
             duration?: number | null;
             /** Emphasis */
@@ -6355,10 +6376,12 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Delivery */
+            delivery?: string | null;
             /** Text */
             text?: string | null;
             /** Voice Id */
-            voice_id: string;
+            voice_id?: string | null;
         };
         /** Word */
         Word: {

@@ -1967,6 +1967,24 @@
         "title": "DefaultClipModel",
         "type": "object"
       },
+      "DeliveryChoice": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "DeliveryChoice",
+        "type": "object"
+      },
       "Done": {
         "properties": {
           "detail": {
@@ -5878,6 +5896,18 @@
             ],
             "title": "Created At"
           },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChoice"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
+          "delivery_supported": {
+            "default": true,
+            "title": "Delivery Supported",
+            "type": "boolean"
+          },
           "description": {
             "anyOf": [
               {
@@ -6535,6 +6565,17 @@
             ],
             "title": "Decor"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery"
+          },
           "emphasis": {
             "anyOf": [
               {
@@ -6989,6 +7030,11 @@
               }
             ],
             "title": "Cost Usd"
+          },
+          "delivery": {
+            "default": "neutral",
+            "title": "Delivery",
+            "type": "string"
           },
           "duration": {
             "anyOf": [
@@ -8954,6 +9000,17 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery"
+          },
           "text": {
             "anyOf": [
               {
@@ -8966,13 +9023,17 @@
             "title": "Text"
           },
           "voice_id": {
-            "title": "Voice Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
           }
         },
-        "required": [
-          "voice_id"
-        ],
         "title": "VoiceTest",
         "type": "object"
       },

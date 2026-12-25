@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from ..core import run_files
 from ..core import run_state as rs
 from ..core.config import Settings
+from ..core.delivery import DELIVERIES, NEUTRAL
 from ..core.emphasis import emphasis_problem
 from ..core.files import write_json_atomic
 from ..core.run_files import load_script
@@ -67,6 +68,8 @@ class ScenePatch(BaseModel):
     claims: list[str] | None = None
     #: Key word of the scene (a word or a group of 3 at most, as written in the text); ``""`` removes it.
     emphasis: str | None = None
+    #: How the voice says the scene (#499): an id of ``core.delivery``, or ``neutral`` / ``""``.
+    delivery: str | None = None
     #: Place and object of the 2D plan (``staging``), in English: texts only, the closed lists are not edited here.
     decor: str | None = None
     object: str | None = None
@@ -183,6 +186,13 @@ def apply_patch(raw: dict[str, Any], patch: ScriptPatch) -> dict[str, Any]:
             if problem:
                 raise ValueError(f"Scène {change.index + 1} : {problem}.")
             scene["emphasis"] = word or None
+        if change.delivery is not None:
+            if change.delivery in ("", NEUTRAL):
+                scene.pop("delivery", None)
+            elif change.delivery in DELIVERIES:
+                scene["delivery"] = change.delivery
+            else:
+                raise ValueError(f"Scène {change.index + 1} : intonation inconnue « {change.delivery} ».")
         if change.image_prompt is not None:
             scene["image_prompt"] = change.image_prompt.strip() or None
         if change.motion_prompt is not None:
@@ -212,6 +222,16 @@ def outside_script(before: dict[str, Any], after: dict[str, Any]) -> bool:
     """True when something changed, and only fields edited from « Ambiance » or « Publication »."""
     kept = [{k: v for k, v in raw.items() if k not in _OTHER_STAGE_FIELDS} for raw in (before, after)]
     return before != after and kept[0] == kept[1]
+
+
+def only_deliveries(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """True when nothing but intonations changed: the text and the facts are what was validated (#499)."""
+
+    def without(raw: dict[str, Any]) -> dict[str, Any]:
+        scenes = [{k: v for k, v in s.items() if k != "delivery"} for s in raw.get("scenes") or []]
+        return {**raw, "scenes": scenes}
+
+    return before != after and without(before) == without(after)
 
 
 def check_script(raw: dict[str, Any], settings: Settings) -> ScriptCheck:
@@ -297,7 +317,7 @@ def save_edited(
     # The fingerprint of « Script » is the whole file: a change made from « Ambiance » or « Publication » must not
     # send it back to « to redo » (#407). Read before writing: a script already stale stays so.
     # ``plans_only``: images accepted from « Ambiance » or « Scènes » (#434), no spoken text changes.
-    keeps_script = (plans_only or outside_script(before, raw)) and any(
+    keeps_script = (plans_only or outside_script(before, raw) or only_deliveries(before, raw)) and any(
         view.stage == "script" and view.status == "validated" for view in stage_states(run_dir, settings)
     )
     keep_original(run_dir)

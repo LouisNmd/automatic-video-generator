@@ -28,7 +28,7 @@ const scene = (index: number, text: string, beat: string, extra: object = {}) =>
   shot: { frame: "Le roi devant un trône", motion: "Il se lève", camera: "slow_push_in", light: "bougies", characters: ["roi"] },
   image_kind: "missing",
   selected: true,
-  animation_shown: true, preview_stale: false,
+  animation_shown: true, preview_stale: false, delivery: "neutral",
   words: [],
   ...extra,
 });
@@ -332,4 +332,31 @@ test("« Réécrire en X s » asks for the plan, then starts the rewrite with th
   await waitFor(() => expect(bodies).toHaveLength(2));
   expect(bodies[0]).toMatchObject({ action: "regenerate", step: "script", duration: [70, 80], confirmed: false });
   expect(bodies[1]).toMatchObject({ confirmed: true });
+});
+
+test("an intonation is chosen per scene: the price of the voice is said before anything is saved (#499)", async () => {
+  current = detail("to_validate", {
+    delivery_supported: true,
+    deliveries: [
+      { id: "neutral", label: "Neutre" },
+      { id: "tense", label: "Tension" },
+    ],
+  });
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/script/check"))
+      return new Response(
+        JSON.stringify({ valid: true, problems: [], duration: null, voice: { silent: false, message: "La voix sera à refaire (≈ 0,13 $) : une intonation a changé." } }),
+        { status: 200 },
+      );
+    return base(url, init);
+  }) as typeof fetch;
+  const user = userEvent.setup();
+  open();
+  const first = await screen.findByLabelText("Scène 1 du script");
+  await user.selectOptions(within(first).getByRole("combobox"), "tense");
+  expect(await screen.findByText(/La voix sera à refaire/)).toBeTruthy();
+  expect(saves).toBe(0);
+  await user.click(screen.getByRole("button", { name: "Changer" }));
+  await waitFor(() => expect(saves).toBe(1));
 });

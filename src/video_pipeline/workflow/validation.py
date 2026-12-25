@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 from ..core import run_state as rs
 from ..core.config import Settings
+from ..core.delivery import scene_deliveries
 from ..core.files import read_json
 from ..core.run_state import STAGES, RunState, Validation
 from ..engines.factcheck.fact_checker import changed_scenes, script_hash
@@ -200,8 +201,12 @@ def _redo_reasons(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> dic
     if isinstance(cached, dict) and cached.get("key") and texts:
         generator = VoiceGenerator(settings)
         beats = scene_beats(raw.get("scenes", []))
-        if not generator.take_matches(cached["key"], heard_texts(cached, texts), beats):
-            reasons["voice"] = "le texte a changé : toute la voix est à refaire"
+        heard = heard_texts(cached, texts)
+        deliveries = scene_deliveries(raw.get("scenes", []))
+        if not generator.take_matches(cached["key"], heard, beats, deliveries):
+            changed_tone = deliveries != cached.get("deliveries", [None] * len(deliveries))
+            what = "une intonation a changé" if changed_tone else "le texte a changé"
+            reasons["voice"] = f"{what} : toute la voix est à refaire"
     try:
         cast, drawn = KeyframeGenerator(settings).plan(raw, run_dir / rs.VISUALS_DIR, None)
     except ValueError:

@@ -66,6 +66,33 @@
   "context": "",
   "cost_usd": 0.789,
   "created_at": "2026-12-01T10:00:00",
+  "deliveries": [
+   {
+    "id": "neutral",
+    "label": "Neutre"
+   },
+   {
+    "id": "intrigued",
+    "label": "Intrigué"
+   },
+   {
+    "id": "astonished",
+    "label": "Stupéfait"
+   },
+   {
+    "id": "tense",
+    "label": "Tension"
+   },
+   {
+    "id": "somber",
+    "label": "Grave"
+   },
+   {
+    "id": "awed",
+    "label": "Émerveillé"
+   }
+  ],
+  "delivery_supported": true,
   "description": "Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.",
   "duration": 12.67,
   "emotion": "surprise",
@@ -230,6 +257,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.067,
+    "delivery": "neutral",
     "duration": 5.609999999999999,
     "emphasis": null,
     "image": {
@@ -340,6 +368,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.067,
+    "delivery": "neutral",
     "duration": 1.1400000000000006,
     "emphasis": null,
     "image": {
@@ -437,6 +466,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.067,
+    "delivery": "neutral",
     "duration": 1.2599999999999998,
     "emphasis": null,
     "image": {
@@ -531,6 +561,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.067,
+    "delivery": "neutral",
     "duration": 1.08,
     "emphasis": null,
     "image": {
@@ -625,6 +656,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.067,
+    "delivery": "neutral",
     "duration": 1.0199999999999996,
     "emphasis": null,
     "image": {
@@ -717,6 +749,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.067,
+    "delivery": "neutral",
     "duration": 1.620000000000001,
     "emphasis": null,
     "image": {
@@ -820,6 +853,7 @@
      "visuals": 0.067
     },
     "cost_usd": 0.387,
+    "delivery": "neutral",
     "duration": 0.9393879999999992,
     "emphasis": null,
     "image": {

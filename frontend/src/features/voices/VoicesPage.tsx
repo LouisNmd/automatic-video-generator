@@ -84,7 +84,11 @@ export function VoicesPage() {
         <Notice tone="attention">La voix par défaut (« Adam ») est américaine et sonne plat en français : choisissez une voix française native ci-dessous.</Notice>
       ) : (
         <p className="small">
-          Voix utilisée : <code>{current}</code>
+          Voix utilisée : <code>{current}</code>{" "}
+          <Button disabled={testing !== null} onClick={() => test(current)}>
+            {testing === current ? "Test en cours…" : "Tester avec mes réglages"}
+          </Button>
+          {samples[current] ? <audio controls autoPlay src={samples[current]} /> : null}
         </p>
       )}
       <section className="card">

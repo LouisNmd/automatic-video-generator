@@ -52,6 +52,8 @@ export function ScriptStage({ r }: { r: RunCtx }) {
           onToggleReview={(open) => r.setOpen("review", open)}
           onRewriteDuration={(range) => r.rewriteForDuration(range)}
           reviewing={r.working("review")}
+          beforeSave={r.guardEdit("script")}
+          onSaved={r.onSaved}
         />
         <SceneStructure
           detail={detail}
