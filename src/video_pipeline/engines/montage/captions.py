@@ -48,7 +48,7 @@ class CaptionsGenerator:
         """``scenes``: the scenes of ``script.json`` (raw), whose ``emphasis`` word is shown apart."""
         emphasized, _warnings = key_words(scenes or [], timeline)
         shown, sources = displayed(timeline, self.settings.captions)
-        key = set(emphasized.values())
+        key = {n for group in emphasized.values() for n in group}
         content = build_ass(
             shown.words,
             self.settings.captions,
@@ -441,9 +441,10 @@ def _events(
         main = ass_size(config.font, font)
         big = _key_ass_size(config, font)
         events = []
+        raised = _raises(lines, rendered, keys, main, big)
         for row, line in enumerate(lines):
             below = len(lines) - 1 - row
-            y = size[1] - config.margin_v - below * main
+            y = size[1] - config.margin_v - below * main - raised[row]
             if keys.intersection(line):
                 y += round(max(0.0, descent(config.emphasis_font, big) - descent(config.font, main)))
             text = rendered[line[0]]
@@ -456,6 +457,32 @@ def _events(
     for event in events:
         _check_event(event)
     return events
+
+
+#: Room the letters take above and under the baseline, as shares of the ASS size, measured on libass renders (#477):
+#: the capitals of the main font; the calligraphy (higher with an accented capital); its tails or their absence.
+_PLAIN_TOP, _KEY_TOP, _KEY_TOP_ACCENT, _KEY_TAIL, _KEY_FLAT = 0.88, 0.57, 0.69, 0.21, 0.04
+_TAILS = re.compile(r"[fgjpqyzçGJQY(),;]")
+_ASS_TAGS = re.compile(r"\{[^}]*\}")
+
+
+def _raises(lines: list[list[int]], rendered: list[str], keys: set[int], main: int, big: int) -> list[int]:
+    """How far up each line must go so that no calligraphy below it touches it. The last one never moves."""
+    raised = [0] * len(lines)
+    for row in range(len(lines) - 2, -1, -1):
+        upper, lower = lines[row], lines[row + 1]
+        extra = 0.0
+        if keys.intersection(lower):  # a calligraphy above plain words leaves every line where it is (#376)
+            written = " ".join(_ASS_TAGS.sub("", rendered[j]) for j in lower if j in keys)
+            accented = any(c.isupper() and not c.isascii() for c in written)
+            top = max(_PLAIN_TOP * main, (_KEY_TOP_ACCENT if accented else _KEY_TOP) * big)
+            tail = _KEY_FLAT * big
+            written = " ".join(_ASS_TAGS.sub("", rendered[j]) for j in upper if j in keys)
+            if _TAILS.search(written):
+                tail = _KEY_TAIL * big
+            extra = max(0.0, top + tail + 2 - main)
+        raised[row] = raised[row + 1] + round(extra)
+    return raised
 
 
 def _group_font(lines: list[list[WordTiming]], config: CaptionsConfig, size: tuple[int, int], keys: set[int]) -> int:

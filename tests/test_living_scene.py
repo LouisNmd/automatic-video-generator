@@ -17,6 +17,7 @@ from video_pipeline.core.script_models import Script
 from video_pipeline.engines.images.layers.checks import check_layer
 from video_pipeline.engines.images.layers.generator import LayerGenerator
 from video_pipeline.engines.motion2d import recipes as R
+from video_pipeline.engines.motion2d.dust import Dust
 
 from .test_layers import make_script
 
@@ -61,7 +62,9 @@ def _disc(zone: tuple[float, float, float]) -> np.ndarray[Any, Any]:
     return np.asarray(keep == 255)
 
 
-def test_nothing_changes_inside_a_protected_zone_while_the_rest_moves() -> None:
+def test_nothing_changes_inside_a_protected_zone_while_the_rest_moves(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Since #478 the dust is in the air, in front of the characters: it is left out here (test_motion2d_dust.py).
+    monkeypatch.setattr(Dust, "apply", lambda *_: None)
     frame = R.renderer(scene_inputs([ZONE]))
     base = R.decor_canvas(picture())
     inside = _disc(ZONE)

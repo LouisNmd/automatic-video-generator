@@ -11,7 +11,7 @@ from typing import Any
 
 from ...core.assembly_options import AssemblyOptions
 from ...core.config import Settings
-from ...core.emphasis import find_emphasis
+from ...core.emphasis import emphasis_words, find_emphasis
 from ...core.segments import Effects, SceneEffects
 from ...core.timeline import Timeline
 from .transitions import limit_transitions
@@ -56,9 +56,10 @@ def limit_flashes(flash_scenes: list[int], starts: list[float]) -> tuple[list[in
     ]
 
 
-def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[int, int], list[str]]:
-    """Scene index → index (in ``timeline.words``) of its key word, and a warning for each one not found."""
-    found: dict[int, int] = {}
+def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[int, list[int]], list[str]]:
+    """Scene index → indexes (in ``timeline.words``) of every word of its key word (#477), and a warning for each
+    one not found."""
+    found: dict[int, list[int]] = {}
     warnings: list[str] = []
     offset = 0
     for scene in timeline.scenes:
@@ -69,7 +70,7 @@ def key_words(scenes: list[dict[str, Any]], timeline: Timeline) -> tuple[dict[in
             if local is None:
                 warnings.append(f"scène {index + 1} : mot clé « {emphasis} » introuvable dans le texte lu")
             else:
-                found[index] = offset + local
+                found[index] = [offset + local + n for n in range(len(emphasis_words(emphasis)))]
         offset += len(scene.words)
     return found, warnings
 
