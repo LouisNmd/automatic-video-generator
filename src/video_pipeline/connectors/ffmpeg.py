@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from ..core.tools import ffprobe
+from ..core.tools import ffmpeg, ffprobe
 
 
 def run(
@@ -20,6 +20,20 @@ def run(
 ) -> subprocess.CompletedProcess[Any]:
     """Run one ffmpeg or ffprobe command, its output captured (decoded unless ``text`` is False)."""
     return subprocess.run(list(command), capture_output=True, text=text, check=check, timeout=timeout)
+
+
+def decode_pcm(path: Path, rate: int) -> bytes:
+    """The sound of a file as mono 16-bit samples."""
+    command = [ffmpeg(), "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"]
+    data: bytes = run(command, check=True, text=False).stdout
+    return data
+
+
+def encode_mp3(samples: bytes, rate: int, path: Path) -> None:
+    """Write mono 16-bit samples as an mp3."""
+    command = [ffmpeg(), "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-"]
+    command += ["-c:a", "libmp3lame", "-b:a", "192k", str(path)]
+    subprocess.run(command, input=samples, capture_output=True, check=True)
 
 
 def stream_size(path: Path) -> tuple[int, int]:

@@ -8,16 +8,18 @@ from typing import Any
 from pydantic import BaseModel
 
 from ..core import run_files
-from ..core.assembly_options import CAMERA_MOVES, AssemblyOptions
+from ..core.assembly_options import CAMERA_MOVES, PAUSE_LEVELS, AssemblyOptions
 from ..core.clip_index import clip_file
 from ..core.config import Settings
 from ..core.run_lock import run_lock
-from ..core.run_state import TIMELINE
+from ..core.run_state import CAPTIONS, TIMELINE
 from ..core.timeline import Timeline
 from ..engines.clips.generator import ClipGenerator
+from ..engines.montage.captions import CaptionsGenerator
 from ..engines.montage.effects import limit_flashes, scene_starts
 from ..engines.montage.scene_render import undrawn_2d_warning
 from ..engines.montage.transitions import limit_transitions
+from ..engines.voice.pauses import apply_pauses
 
 
 class AssemblyChoice(BaseModel):
@@ -30,6 +32,8 @@ class AssemblyChoice(BaseModel):
     camera_moves: dict[int, str] | None = None
     #: Absent = left as it is; ``null`` or ``{}`` = the general setting; else the depth of each scene named (#422).
     depth_choices: dict[int, str] | None = None
+    #: Absent = left as it is; else the pauses between scenes (#498).
+    pauses: str | None = None
 
 
 def warnings_of(run_dir: Path, settings: Settings, options: AssemblyOptions) -> list[str]:
@@ -109,6 +113,8 @@ def _check(body: AssemblyChoice, count: int) -> None:
             raise ValueError(
                 f"Mouvement de caméra inconnu : {', '.join(bad_move)} (choix : {', '.join(CAMERA_MOVES)})."
             )
+    if body.pauses is not None and body.pauses not in PAUSE_LEVELS:
+        raise ValueError(f"Pauses inconnues : {body.pauses} (choix : {', '.join(PAUSE_LEVELS)}).")
     if body.depth_choices:
         if wrong_scene := sorted({n for n in body.depth_choices if not 0 <= n < count}):
             raise ValueError(
@@ -124,8 +130,9 @@ def _kept(body: AssemblyChoice, previous: AssemblyOptions, name: str) -> Any:
     return getattr(body, name) if name in body.model_fields_set else getattr(previous, name)
 
 
-def store(run_dir: Path, body: AssemblyChoice) -> None:
-    """Keep the choices (free): the next « Assembler » applies them.
+def store(run_dir: Path, settings: Settings, body: AssemblyChoice) -> None:
+    """Keep the choices (free): the next « Assembler » applies them. The pauses change the voice and its timings at
+    once, so that they are heard in the preview.
 
     Raises:
         ValueError: an unknown scene, move or depth; nothing is written.
@@ -140,4 +147,11 @@ def store(run_dir: Path, body: AssemblyChoice) -> None:
             camera_moves=_kept(body, previous, "camera_moves") or None,
             transition_scenes=sorted(set(_kept(body, previous, "transition_scenes") or [])) or None,
             depth_choices=_kept(body, previous, "depth_choices") or None,
+            pauses=_kept(body, previous, "pauses"),
         ).save(run_dir)
+        if "pauses" in body.model_fields_set and apply_pauses(run_dir, settings):
+            captions = run_dir / CAPTIONS
+            if captions.exists():
+                CaptionsGenerator(settings).generate(
+                    Timeline.load(run_dir / TIMELINE), captions, run_files.read_script(run_dir).get("scenes") or []
+                )

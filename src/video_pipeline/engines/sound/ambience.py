@@ -85,9 +85,9 @@ def clean_text(text: str) -> str:
 
 
 def scene_durations(run_dir: Path) -> list[float]:
-    """The length of every scene, from the voice (empty without it)."""
+    """The length of every scene without its pause (#498), from the voice (empty without it)."""
     try:
-        return [scene.duration for scene in Timeline.load(run_dir / rs.TIMELINE).scenes]
+        return [scene.spoken_duration for scene in Timeline.load(run_dir / rs.TIMELINE).scenes]
     except (OSError, ValueError):
         return []
 

@@ -24,6 +24,7 @@ from ..engines.images.visuals import CAST_DIR
 from ..engines.motion2d.playable import playable
 from ..engines.sound.ambience import used
 from ..engines.sound.music import USER_PREFIX, resolve_music
+from ..engines.voice.pauses import unpaused_hash
 from ..engines.voice.voice_generator import TAKE_DATA
 
 
@@ -84,7 +85,7 @@ def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
             return None
         cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA)
         key = cached.get("key") if isinstance(cached, dict) else None
-        return _digest("take", key) if key else _digest("file", _sha(run_dir / rs.VOICE))
+        return _digest("take", key) if key else _digest("file", unpaused_hash(run_dir))
     if stage == "mood":
         raw = raw_script(run_dir)
         return None if raw is None else _digest("mood", raw.get("setting"), raw.get("palette"))
@@ -198,6 +199,7 @@ def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
         "camera_moves": options.camera_moves,
         "depth_choices": options.depth_choices,
         "transition_scenes": options.transition_scenes,
+        "pauses": options.pauses,
     }
     return {name for name, value in empty.items() if not value} or None
 
@@ -230,6 +232,8 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         _LEGACY_SOUND_FILES,
         music_file,
     ]
+    if level := settings.pauses.level(options.pauses):
+        parts.append(["pauses", level.model_dump()])
     if options.transition_scenes:
         parts.append(["transition", settings.assembler.transition_frames])
     moves = _moves_2d(run_dir, settings, options)

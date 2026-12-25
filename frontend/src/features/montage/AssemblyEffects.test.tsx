@@ -164,3 +164,12 @@ describe("music", () => {
   });
 });
 
+
+test("the pauses are chosen here and the length is the one the server gives (#498)", async () => {
+  current = { ...current, ...{ pauses: "none", duration_seconds: 97, pause_seconds: 0 } };
+  open();
+  expect(((await screen.findByRole("radio", { name: "Aucune" })) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByText(/Durée de la vidéo : 1 min 37, dont 0 s de pauses/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("radio", { name: "Normales" }));
+  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], pauses: "normal" }]));
+});

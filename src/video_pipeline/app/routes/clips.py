@@ -144,7 +144,7 @@ def register_scene(app: FastAPI, api: Api) -> None:
         warnings: list[str] = []
         seconds: float | None = None
         with contextlib.suppress(OSError, ValueError, IndexError):
-            seconds = Timeline.load(run_dir / TIMELINE).scenes[index].duration
+            seconds = Timeline.load(run_dir / TIMELINE).scenes[index].spoken_duration
         default = clip_length(seconds, settings, model) if seconds is not None else None
         if chosen is not None and seconds is not None and default is not None:
             if chosen < seconds:

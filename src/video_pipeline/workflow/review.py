@@ -76,7 +76,7 @@ def clips_estimate(
         scenes = ClipGenerator.selection(run_dir / rs.CLIPS_DIR)
     wanted = None if scenes is None else set(scenes)
     chosen = [s for s in timeline.scenes if wanted is None or s.index in wanted]
-    seconds = sum(clip_length(scene.duration, settings, clip_model) for scene in chosen)
+    seconds = sum(clip_length(scene.spoken_duration, settings, clip_model) for scene in chosen)
     price = clip_model.price_per_second
     return ClipsEstimate(
         scenes=len(chosen),

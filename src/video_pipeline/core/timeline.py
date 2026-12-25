@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 
 class WordTiming(BaseModel):
@@ -26,6 +26,20 @@ class SceneTiming(BaseModel):
     duration: float
     #: Word timings, relative to the start of the whole voice-over.
     words: list[WordTiming] = Field(default_factory=list)
+    #: Seconds of silence added at the end of the scene (#498); left out of ``timeline.json`` when there is none.
+    pause: float = 0.0
+
+    @model_serializer(mode="wrap")
+    def _without_empty_pause(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        data: dict[str, object] = handler(self)
+        if not self.pause:
+            data.pop("pause", None)
+        return data
+
+    @property
+    def spoken_duration(self) -> float:
+        """The length without the pause: what a paid clip or sound has to cover."""
+        return round(self.duration - self.pause, 3) if self.pause else self.duration
 
     @property
     def end(self) -> float:

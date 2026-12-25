@@ -54,3 +54,7 @@ retiré, parce que 23 des 29 accroches acceptées par Louis sont des affirmation
 ## Source de lumière visible la nuit (#470)
 
 Choix visuel de Louis (24 décembre 2026) : une scène de nuit montre de préférence sa source de lumière, qui lui donne un mouvement naturel dans le moteur 2D. Aucune étude n'est invoquée, aucun gain d'attention n'est promis.
+
+## Pauses entre les scènes (#498)
+
+Une pause à la frontière d'un récit aide à le suivre, une pause mal placée gêne (R9, [PMC3821069](https://pmc.ncbi.nlm.nih.gov/articles/PMC3821069)). Les durées en secondes (`pauses.*`) sont une **hypothèse**, réglée à l'oreille par Louis (25 décembre 2026).

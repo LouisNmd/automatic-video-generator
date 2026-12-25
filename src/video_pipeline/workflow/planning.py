@@ -363,7 +363,7 @@ def _add_clips(
 ) -> None:
     """The clips the action would make, by model."""
     timeline = load_timeline(run_dir)
-    durations = [scene.duration for scene in timeline.scenes] if timeline else []
+    durations = [scene.spoken_duration for scene in timeline.scenes] if timeline else []
     if voice_changes or len(durations) != count:
         plan.notes.append("Les durées des clips seront recalculées après la nouvelle voix (estimation).")
     frames = [scene_image(run_dir / rs.VISUALS_DIR, i) for i in range(count)]
