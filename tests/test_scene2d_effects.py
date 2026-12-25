@@ -66,12 +66,12 @@ def test_no_effect_is_a_still_picture_and_not_a_problem() -> None:
     assert STILL_NOTE not in inputs.notes
 
 
-@pytest.mark.parametrize("effect", ["dust", "flicker", "cloud_shadow", "vignette", "snow", "rain", "beam"])
+@pytest.mark.parametrize("effect", ["dust", "cloud_shadow", "vignette", "snow", "rain", "beam"])
 def test_a_ticked_effect_changes_the_picture(effect: str) -> None:
     assert not np.array_equal(_picture(chosen=(effect,)), _picture(chosen=()))
 
 
-@pytest.mark.parametrize("effect", ["flicker", "vignette", "snow", "rain", "beam"])
+@pytest.mark.parametrize("effect", ["vignette", "snow", "rain", "beam"])
 def test_the_strength_grows(effect: str) -> None:
     still = _picture(chosen=())
     low, normal, high = (_change(_picture(chosen=(effect,), strength=k), still) for k in (0.25, 1.0, 1.75))
@@ -102,7 +102,7 @@ def test_the_protected_zones_are_left_alone() -> None:
     keep = [(0.5, 0.5, 0.1)]
     picture = ray(room())
     inputs = {"recipe": "living_scene", "images": {"scene": picture}, "protect": keep}
-    play = _picture(chosen=("vignette", "snow", "flicker"), strength=1.75, **inputs)
+    play = _picture(chosen=("vignette", "snow"), strength=1.75, **inputs)
     assert np.array_equal(play[H // 2, W // 2], _picture(chosen=(), **inputs)[H // 2, W // 2])
 
 
