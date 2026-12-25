@@ -35,7 +35,7 @@ from ...core.config import Settings
 from ...core.drawings import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from ...core.files import write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
-from ...core.local_models import METHOD_VERSION
+from ...core.local_models import METHOD_VERSION, models_available
 from ...core.run_files import scene_image
 from ...core.scene2d_choices import CHOICES, choice_of
 from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET, SEGMENTS_DIR, RenderInputs, SegmentsIndex
@@ -141,6 +141,9 @@ class PreviewState:
                     parts.append(["depth", depth, METHOD_VERSION, move])
                 elif camera.moves:
                     parts.append(["camera2d", camera.move, camera.amplitude])
+                flat = (inputs.effects.depth.get(index) or self.settings.assembler.motion2d_depth) == "flat"
+                if depth is None and not flat and models_available():  # the light of a flame reads it (#474)
+                    parts.append(["glow_depth", METHOD_VERSION])
         return parts
 
     def _drawings(self, index: int) -> list[Any] | None:

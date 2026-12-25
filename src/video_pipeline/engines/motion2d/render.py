@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import signal
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 from typing import TYPE_CHECKING, Any
@@ -29,7 +30,7 @@ from ...core.beam_place import load_placement
 from ...core.camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
 from ...core.drawings import LAYERS_DIR, MARKED_KINDS, LayersIndex, load_marks
 from ...core.hashing import sha256_file, sha256_json
-from ...core.local_models import METHOD_VERSION
+from ...core.local_models import METHOD_VERSION, models_available
 from ...core.run_files import load_script
 from ...core.scene2d_choices import choice_of
 from ...core.script_models import Scene
@@ -37,7 +38,7 @@ from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET
 from . import ENGINE_VERSION, require
 from .camera import reframe
 from .layer import load_bgr
-from .parallax import Parallax, measure, prepare
+from .parallax import Parallax, depth_map, measure, prepare
 from .playable import playable
 from .recipes import RenderRefused, SceneInputs, decor_canvas, renderer
 from .scene2d_effects import normalize, write_seen
@@ -68,6 +69,8 @@ class SceneSetup:
         self.camera: CameraPlan | None = None
         #: Parallax of the scene (#422): ``soft`` or ``strong``, None for the flat camera.
         self.depth: str | None = None
+        #: Whether the depth may be computed for the light of a flame (#474), else only read from its cache.
+        self.compute_depth = False
         #: True when the parallax asked for could not be made: the segment is flat and will be tried again.
         self.degraded = False
         #: ``(visuals folder, scene)``: where to keep what the render finds about the effects (#381).
@@ -182,7 +185,14 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append(["depth", depth, METHOD_VERSION, move])
     elif camera.moves:  # without a move, the key (and the pixels) of before the camera
         parts.append(["camera", camera.move, camera.amplitude])
+    # « Lueur de la flamme » (#474) reads the depth too: with or without it, the picture differs.
+    flat = (inputs.effects.depth.get(number) or settings.assembler.motion2d_depth) == "flat"
+    lit_by_flame = setup.chosen is None or "flame_glow" in setup.chosen
+    compute_depth = lit_by_flame and not flat and models_available()
+    if compute_depth and depth is None:
+        parts.append(["glow_depth", METHOD_VERSION])
     found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
+    found.compute_depth = compute_depth
     found.seen_at = (visuals, number)
     found.camera = camera if camera.moves or depth is not None else None
     found.depth = depth
@@ -207,6 +217,7 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
         MotionUnavailableError: when NumPy or OpenCV are missing.
     """
     require()
+    setup.inputs.depth_of = _depth_of(setup)
     try:
         frame = renderer(setup.inputs)
     except RenderRefused as e:
@@ -230,7 +241,9 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
         previous = signal.signal(signal.SIGTERM, stop)
     try:
         # One thread for a pulsing light: with several, x264 did not give the same file twice (#280).
-        threads = 1 if inputs.recipe == "lit_object" or setup.camera is not None else 0
+        played = inputs.chosen if inputs.chosen is not None else (inputs.seen or ([], {}))[0]
+        pulsing = inputs.recipe == "lit_object" or "flame_glow" in played
+        threads = 1 if pulsing or setup.camera is not None else 0
         with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash, threads) as out:
             for i in range(inputs.frames):
                 picture = frame(i)
@@ -244,6 +257,23 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
     finally:
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)
+
+
+def _depth_of(setup: SceneSetup) -> Callable[[Any], Any] | None:
+    """The depth map of the picture of a scene, for the light of a flame: the same map, and cache, as the parallax."""
+    if setup.seen_at is None:
+        return None
+    cache = setup.seen_at[0] / LAYERS_DIR / DEPTH_DIR
+
+    def of(picture: Any) -> Any:
+        try:
+            return depth_map(picture, cache, setup.compute_depth)
+        except Exception as e:  # without the depth, the light still fades with the distance and the paint
+            logger.warning(f"Profondeur indisponible pour la lueur de la flamme : {e}")
+            setup.degraded = True
+            return None
+
+    return of
 
 
 def _parallax(setup: SceneSetup) -> Parallax | None:
