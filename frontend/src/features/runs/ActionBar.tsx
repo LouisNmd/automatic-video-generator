@@ -19,6 +19,79 @@ export interface BarPlan {
   why: string | null;
 }
 
+/** The bar of « Scènes »: draw while an image is missing, else assemble; validating a scene is only a mark. */
+function boardPlan(
+  r: RunCtx,
+  { waiting, relaunch }: { waiting: string | null; relaunch: (label: string) => BarButton },
+): BarPlan {
+  const { busy, currentState: state } = r;
+  const assemble = r.stages.find((s) => s.stage === "assemble");
+  // The assembly is locked while an earlier stage is not validated (a script edited after its validation, say):
+  // the bar says which one and takes the person there, instead of a grey button with no reason (#283).
+  const blocker =
+    r.stages.find((s) => !["keyframes", "clips", "assemble", "publish"].includes(s.stage) && !passed(s)) ?? null;
+  const missing = r.detail.readiness?.missing_images ?? [];
+  const scenes = r.detail.scenes ?? [];
+  const shown = scenes.find((s) => s.index === r.sceneIndex) ?? null;
+  const validated =
+    !!shown && Object.values(shown.states ?? {}).every((p) => p.status === "validated" || p.status === "skipped");
+  const mark: BarButton[] =
+    shown && !validated && !r.sheet
+      ? [{ label: `Valider la scène ${shown.index + 1}`, onClick: () => r.validateScene(shown.index), disabled: busy }]
+      : [];
+  const back: BarButton[] =
+    r.sheet && shown
+      ? [{ label: `Revenir à la scène ${shown.index + 1}`, onClick: () => r.setSheet(false), disabled: false }]
+      : [];
+  const hint = "Raccourcis : ← → changent de scène, ⌘ Entrée assemble, Espace lance la lecture.";
+
+  const drawing = state && r.current === "keyframes" && r.canRun;
+  if (missing.length > 0) {
+    const first: BarButton = {
+      label: `Aller à la scène ${missing[0] + 1}`,
+      onClick: () => r.setSceneIndex(missing[0]),
+      disabled: busy,
+    };
+    const names = missing.map((i) => i + 1).join(", ");
+    const why = waiting ?? `Image manquante : ${missing.length > 1 ? "scènes" : "scène"} ${names}.`;
+    return drawing
+      ? { primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"), secondary: [first, ...mark], why }
+      : { primary: first, secondary: mark, why };
+  }
+  const redraw = drawing ? [relaunch("Relancer")] : [];
+  if (blocker) {
+    const how = blocker.status === "stale" ? "à revalider" : blocker.status === "to_validate" ? "à valider" : "à faire";
+    return {
+      primary: { label: `Aller à l'étape « ${blocker.label} »`, onClick: () => r.go(blocker.stage), disabled: busy },
+      secondary: [...redraw, ...back, ...mark],
+      why:
+        waiting ??
+        `L'assemblage est verrouillé : l'étape « ${blocker.label} » est ${how}${
+          blocker.stale_reason ? ` (${blocker.stale_reason})` : ""
+        }.`,
+    };
+  }
+  const assembleButton: BarButton = {
+    label: "Assembler la vidéo · gratuit",
+    onClick: () => r.runStage("assemble").then(() => r.go("assemble")),
+    disabled: busy,
+  };
+  const made =
+    !!r.detail.final &&
+    !r.detail.assembly_outdated &&
+    (assemble?.status === "to_validate" || assemble?.status === "validated");
+  const goAssemble: BarButton = { label: "Passer à l'assemblage", onClick: () => r.go("assemble"), disabled: busy };
+  return {
+    primary: made ? goAssemble : assembleButton,
+    secondary: [...(made ? [assembleButton] : []), ...redraw, ...back, ...mark],
+    why: waiting ?? hint,
+  };
+}
+
+/** A stage that holds nothing back: the images and the animation never do (#481). */
+const passed = (s: { stage: string; status: string }) =>
+  s.stage === "keyframes" || s.stage === "clips" || s.status === "validated" || s.status === "skipped";
+
 /**
  * The actions of the stage shown (#227). The server says which stage is in which state; this only maps a state to
  * the buttons of the table of the ticket: « Lancer » / « Relancer » is the main action while the stage is
@@ -93,7 +166,14 @@ function stagePlan(r: RunCtx): BarPlan {
   }
   if (state.status === "locked") {
     const at = r.stages.findIndex((s) => s.stage === current);
-    const first = r.stages.slice(0, Math.max(at, 0)).find((s) => s.status !== "validated" && s.status !== "skipped");
+    const first = r.stages.slice(0, Math.max(at, 0)).find((s) => !passed(s));
+    const missing = current === "assemble" ? (detail.readiness?.missing_images ?? []) : [];
+    if (!first && missing.length > 0)
+      return {
+        primary: { label: "Aller à l'étape « Scènes »", onClick: () => r.go("keyframes"), disabled: busy },
+        secondary: [],
+        why: waiting ?? `Image manquante : ${missing.length > 1 ? "scènes" : "scène"} ${missing.map((i) => i + 1).join(", ")}.`,
+      };
     if (!first) return { ...none, why: "Validez d'abord l'étape précédente." };
     return {
       primary: { label: `Aller à l'étape « ${first.label} »`, onClick: () => r.go(first.stage), disabled: busy },
@@ -111,99 +191,13 @@ function stagePlan(r: RunCtx): BarPlan {
   const canValidate = r.canValidate;
   const canRun = r.canRun;
 
-  // Scene board: the images and the animation are validated scene by scene; the video is assembled from here.
-  if (r.inBoard && !r.showBoard) return {
+  // Scene board: the video is assembled from here, without validating any scene (#481).
+  if (r.inBoard && !r.showBoard)
+    return {
       ...none,
       why: r.boardMode ? "Les scènes ne sont pas encore là : voir le message ci-dessus." : "Cette vidéo ne peut plus être modifiée ici.",
     };
-  if (r.inBoard) {
-    const assemble = r.stages.find((s) => s.stage === "assemble");
-    const open = !!assemble && assemble.status !== "locked";
-    // The assembly is locked while an earlier stage is not validated (a script edited after its validation, say):
-    // the bar says which one and takes the person there, instead of a grey button with no reason (#283).
-    const blocker = open
-      ? null
-      : (r.stages.find(
-          (s) => s.stage !== "assemble" && s.stage !== "publish" && s.status !== "validated" && s.status !== "skipped",
-        ) ?? null);
-    const blockedWhy = blocker
-      ? `L'assemblage est verrouillé : l'étape « ${blocker.label} » est ${
-          blocker.status === "stale" ? "à revalider" : blocker.status === "to_validate" ? "à valider" : "à faire"
-        }${blocker.stale_reason ? ` (${blocker.stale_reason})` : ""}.`
-      : null;
-    const goBlocker: BarButton | null = blocker
-      ? { label: `Aller à l'étape « ${blocker.label} »`, onClick: () => r.go(blocker.stage), disabled: busy }
-      : null;
-    const assembleButton: BarButton = {
-      label: "Assembler la vidéo · gratuit",
-      onClick: () => r.runStage("assemble").then(() => r.go("assemble")),
-      disabled: busy || !open,
-    };
-    const scenes = r.detail.scenes ?? [];
-    const shown = scenes.find((s) => s.index === r.sceneIndex) ?? null;
-    const isDone = (s: (typeof scenes)[number]) =>
-      Object.values(s.states ?? {}).every((p) => p.status === "validated" || p.status === "skipped");
-    const hint = "Raccourcis : ← → changent de scène, ⌘ Entrée valide, Espace lance la lecture.";
-    const why = waiting ?? hint;
-    const whyDone = waiting ?? blockedWhy ?? hint;
-    if (current === "keyframes" && canRun) {
-      return {
-        primary: relaunch(state.status === "ready" ? "Lancer" : "Relancer"),
-        secondary: open ? [assembleButton] : [],
-        why: waiting ?? (open ? null : "Validez d'abord toutes les scènes."),
-      };
-    }
-    if (r.sheet && shown) {
-      // Nothing is validated from the contact sheet: the bar only goes back to the scene (#235).
-      return {
-        primary: { label: `Revenir à la scène ${shown.index + 1}`, onClick: () => r.setSheet(false), disabled: false },
-        secondary: [],
-        why: waiting ?? "La planche sert à comparer les images : on valide une scène à la fois.",
-      };
-    }
-    const goAssemble: BarButton = {
-      label: "Passer à l'assemblage",
-      onClick: () => r.go("assemble"),
-      disabled: busy || !open,
-    };
-    if (scenes.length > 0 && scenes.every(isDone)) {
-      if (goBlocker) return { primary: goBlocker, secondary: [], why: whyDone };
-      return { primary: goAssemble, secondary: [assembleButton], why: whyDone };
-    }
-    if (!shown) return { primary: assembleButton, secondary: [], why: waiting ?? "Validez d'abord toutes les scènes." };
-    const number = shown.index + 1;
-    const after = shown.next_after ?? null;
-    if (isDone(shown)) {
-      return {
-        primary: {
-          label:
-            after === null
-              ? goBlocker
-                ? goBlocker.label
-                : "Passer à l'assemblage"
-              : `Aller à la scène ${after + 1}`,
-          onClick: () =>
-            after === null
-              ? goBlocker
-                ? goBlocker.onClick()
-                : r.go("assemble")
-              : r.setSceneIndex(after),
-          disabled: busy,
-        },
-        secondary: [],
-        why: after === null ? whyDone : why,
-      };
-    }
-    const label =
-      after === null
-        ? `Valider la scène ${number}, la dernière`
-        : `Valider la scène ${number} et passer à la ${after + 1}`;
-    return {
-      primary: { label, onClick: () => r.validateScene(shown.index), disabled: busy },
-      secondary: open ? [assembleButton] : [],
-      why,
-    };
-  }
+  if (r.inBoard) return boardPlan(r, { waiting, relaunch });
   if (
     current === "voice" &&
     (state.status === "to_validate" || state.status === "validated")

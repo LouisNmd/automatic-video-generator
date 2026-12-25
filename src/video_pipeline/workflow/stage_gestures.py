@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..core import run_files
+from ..core import run_files, run_state
 from ..core.config import Settings
 from ..core.run_lock import run_lock
 from ..core.run_state import CLIPS_DIR
@@ -27,16 +27,17 @@ def _start_with_no_scene_chosen(run_dir: Path) -> None:
         ClipGenerator.set_selection(clips, [], count)
 
 
-def _start_without_clip_if_none(run_dir: Path) -> None:
-    """Validating an image one by one also means « nothing chosen to animate yet » (#223).
+def start_without_clip_if_none(run_dir: Path) -> None:
+    """When the app draws or assembles, « nothing chosen to animate yet » is written (#223, #481).
 
-    Without it the selection stays ``None`` (every scene) and a later assembly would plan paid clips nobody asked
-    for. A run that already has clips keeps its selection: those clips were wanted.
+    Without it the selection stays ``None`` (every scene). A run that already has clips keeps its selection: those
+    clips were wanted. Validating a scene writes nothing here: it changes no price.
     """
     clips = run_dir / CLIPS_DIR
     if clips.is_dir() and any(clips.glob("scene_*.mp4")):
         return
-    _start_with_no_scene_chosen(run_dir)
+    if (run_dir / run_state.SCRIPT).is_file():
+        _start_with_no_scene_chosen(run_dir)
 
 
 def validate_stage_click(run_dir: Path, settings: Settings, stage: str, accept_factcheck: bool) -> list[StageState]:
@@ -50,14 +51,10 @@ def validate_stage_click(run_dir: Path, settings: Settings, stage: str, accept_f
 
 
 def validate_scene_click(
-    run_dir: Path, settings: Settings, index: int, image_made: bool
+    run_dir: Path, settings: Settings, index: int
 ) -> tuple[list[dict[str, ScenePartState]], int | None, list[StageState]]:
     """Every part of one scene at once: the states, the next scene to open and the stages."""
     with run_lock(run_dir, "validate"):
-        # Same rule as validating an image alone (#223), but only once the image exists: a refused
-        # request writes nothing.
-        if image_made:
-            _start_without_clip_if_none(run_dir)
         states, next_scene = validate_scene(run_dir, settings, index)
         return states, next_scene, stage_states(run_dir, settings)
 
@@ -67,7 +64,5 @@ def scene_part_click(
 ) -> tuple[list[dict[str, ScenePartState]], list[StageState]]:
     """Validate or reopen one part of a scene."""
     with run_lock(run_dir, "validate"):
-        if part == "image" and not reopen:
-            _start_without_clip_if_none(run_dir)
         (reopen_part if reopen else validate_part)(run_dir, settings, index, part)
         return scene_states(run_dir, settings), stage_states(run_dir, settings)

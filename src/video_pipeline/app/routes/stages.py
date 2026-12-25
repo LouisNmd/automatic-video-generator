@@ -13,13 +13,20 @@ from ...core.run_state import (
 )
 from ...engines.clips.generator import ClipGenerator
 from ...workflow.planning import plan_stage
+from ...workflow.readiness import readiness, scene_names
 from ...workflow.scene_validation import PARTS, ScenePartState, scene_states
-from ...workflow.stage_gestures import scene_part_click, validate_scene_click, validate_stage_click
+from ...workflow.stage_gestures import (
+    scene_part_click,
+    start_without_clip_if_none,
+    validate_scene_click,
+    validate_stage_click,
+)
 from ...workflow.validation import (
     LABELS,
     MANUAL_START,
     VALIDATABLE,
     StageState,
+    blocker,
     job_args,
     next_stage,
     screen_label,
@@ -159,8 +166,7 @@ def _register_validation(app: FastAPI, api: Api) -> None:
         if not 0 <= index < len(before):
             raise HTTPException(422, f"Scène inconnue : {index + 1} (la vidéo en a {len(before)}).")
         try:
-            made = before[index]["image"].status in ("to_validate", "stale", "validated")
-            states, next_scene, stages = validate_scene_click(run_dir, settings, index, made)
+            states, next_scene, stages = validate_scene_click(run_dir, settings, index)
         except (ValueError, RunLockedError) as e:
             raise HTTPException(409, str(e)) from e
         return SceneValidated(scenes=states, stages=stages, next_scene=next_scene)
@@ -185,10 +191,15 @@ def _register_run(app: FastAPI, api: Api) -> None:
             raise HTTPException(422, f"Étape inconnue ou sans lancement : {stage}")
         api.busy(run, run_dir)
         settings = api.settings()
-        states = {view.stage: view for view in stage_states(run_dir, settings)}
-        for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
-            if states[earlier].status not in ("validated", "skipped"):
-                raise HTTPException(409, f"Validez d'abord « {LABELS[earlier]} ».")
+        why = blocker(stage_states(run_dir, settings), stage)
+        if why:
+            raise HTTPException(409, why)
+        if stage == "assemble":
+            missing = readiness(run_dir, settings).missing_images
+            if missing:
+                raise HTTPException(409, f"Il manque l'image de {scene_names(missing)} : dessinez avant d'assembler.")
+        if stage in ("keyframes", "assemble"):
+            start_without_clip_if_none(run_dir)
         if stage == "clips":
             if ClipGenerator.selection(run_dir / CLIPS_DIR) == []:
                 raise HTTPException(

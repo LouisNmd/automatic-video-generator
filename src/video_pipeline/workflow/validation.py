@@ -36,7 +36,7 @@ from .fingerprints import (
     is_mood_skipped,
     raw_script,
 )
-from .scene_validation import derived_stage_status, scene_states
+from .readiness import Readiness, readiness
 
 StageStatus = Literal["locked", "ready", "running", "failed", "to_validate", "validated", "stale", "skipped"]
 
@@ -130,6 +130,27 @@ def next_stage(stage: str) -> str | None:
 #: their own « run » route (after a confirmation when they are paid).
 MANUAL_START = frozenset({"hook", "clips", "assemble"})
 
+#: Stages that only say « complete or not »: they never hold back what comes after (#481).
+COMPLETION_STAGES = frozenset({"keyframes", "clips"})
+
+
+def holds_back(view: StageState) -> bool:
+    """Whether ``view`` still has to be validated before a later stage: the one rule of the order of the stages."""
+    return view.stage not in COMPLETION_STAGES and view.status not in ("validated", "skipped")
+
+
+def blocker(states: list[StageState], stage: str) -> str | None:
+    """Why ``stage`` cannot be started (French), or None.
+
+    Every earlier stage is validated, except the images and the animation. The assembly also needs a picture for
+    every scene.
+    """
+    views = {view.stage: view for view in states}
+    for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
+        if holds_back(views[earlier]):
+            return f"Validez d'abord « {LABELS[earlier]} »."
+    return None
+
 
 def job_args(stage: str, run_dir: Path) -> list[str] | None:
     """Arguments of the engine command that makes ``stage`` (None: nothing to run, e.g. publication)."""
@@ -140,7 +161,8 @@ def job_args(stage: str, run_dir: Path) -> list[str] | None:
     if stage == "clips":
         return ["animate", str(run_dir)]
     if stage == "assemble":
-        return ["assemble", str(run_dir)]
+        # The app pays for nothing while assembling: it mounts what exists (#481).
+        return ["assemble", str(run_dir), "--existing"]
     return None
 
 
@@ -226,8 +248,7 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
     redo = _redo_reasons(run_dir, settings, raw) if raw is not None else {}
     states: list[StageState] = []
     chain_ok = True  # every earlier stage is validated
-    # Runs validated scene by scene (#160): the global stages follow their scenes.
-    scenes = _scene_states(run_dir, settings, running) if state.scene_validations else []
+    ready = readiness(run_dir, settings) if raw is not None else None
     for stage in STAGES:
         validation = state.validations.get(stage)
         engine = [state.steps[name] for name in ENGINE_STEPS.get(stage, ()) if name in state.steps]
@@ -266,11 +287,13 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
         lifted = (
             stage == "assemble" and fps[stage] is None and unlocked is not None and _unchanged(stage, unlocked, fps)
         )
-        if scenes and stage in ("keyframes", "clips", "assemble") and not lifted:
-            _follow_scenes(view, scenes, stage, chain_ok)
-        if stage == "clips" and scenes and _nothing_to_animate(view, scenes, states):
-            # Every scene is a still or a 2D scene: no clip is wanted, so the stage has no object (#223).
-            view.status, view.stale_reason = "skipped", None
+        if stage in COMPLETION_STAGES:
+            moved = validation is not None and any(
+                fps.get(dep) != validation.inputs.get(dep) for dep in DEPENDS.get(stage, ())
+            )
+            _completion(view, stage, ready, redo, moved)
+        elif stage == "assemble" and view.status == "ready" and ready and ready.missing_images and not lifted:
+            view.status = "locked"
         if (
             validation is not None
             and validation.forced
@@ -279,58 +302,32 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
             and _unchanged(stage, validation, fps)
         ):
             view.status, view.stale_reason, view.forced = "validated", None, True
-        chain_ok = chain_ok and view.status in ("validated", "skipped")
+        chain_ok = chain_ok and not holds_back(view)
         states.append(view)
     return states
 
 
-def _scene_states(run_dir: Path, settings: Settings, running: str | None) -> list[dict[str, Any]]:
-
-    try:
-        return scene_states(run_dir, settings, running)
-    except (OSError, ValueError):
-        return []
-
-
-def _nothing_to_animate(view: StageState, scenes: list[dict[str, Any]], states: list[StageState]) -> bool:
-    """True when no scene is animated and the key frames are validated: ``clips`` is then without object.
-
-    Computed at reading time, so a video already validated scene by scene is unblocked without any migration; a
-    scene that goes back to « Clip IA » makes the animation count again.
+def _completion(view: StageState, stage: str, ready: Readiness | None, redo: dict[str, str], moved: bool) -> None:
+    """Images and animation are never « to validate » (#481): complete (« validated »), to complete (« ready ») or
+    outdated (« stale », the drawing button stays). Nothing is validated scene by scene to get there.
     """
-    if view.status in ("running", "failed"):
-        return False
-    if not all(views["animation"].status == "skipped" for views in scenes):
-        return False
-    keyframes = next((earlier for earlier in states if earlier.stage == "keyframes"), None)
-    return keyframes is not None and keyframes.status == "validated"
-
-
-def _follow_scenes(view: StageState, scenes: list[dict[str, Any]], stage: str, chain_ok: bool = False) -> None:
-    """The global stage as the scenes see it: a downgrade, or a validation the scenes already made (#283).
-
-    The last scene validated validates its stage only if every earlier stage is validated at that moment
-    (``scene_validation._validate_global_stage``). A script edited after its validation, then revalidated once the
-    scenes were done, used to leave « Images clés » to validate for ever and the Montage locked: the scenes had all
-    said yes, and nothing asked again. Computed at reading time, like ``_nothing_to_animate``, so nothing is migrated.
-    """
-
-    derived = derived_stage_status(scenes, stage)
-    if derived is None or view.status in ("running", "failed"):
+    if view.status in ("running", "failed", "skipped") or ready is None:
         return
-    status, reason = derived
-    if stage == "assemble":
-        # The video itself is made once every montage is validated; a validated video stays so until a scene changes.
-        if status != "validated" and view.status == "ready":
-            view.status = "locked"
-        elif status == "stale" and view.status == "validated":
-            view.status, view.stale_reason = "stale", reason
+    if stage == "keyframes":
+        if view.status == "locked":
+            return
+        if ready.missing_images:
+            view.status, view.stale_reason = "ready", None
+        elif stage in redo:
+            view.status, view.stale_reason = "stale", redo[stage]
+        elif not (moved and view.status == "stale"):  # what they are drawn from changed since they were accepted
+            view.status, view.stale_reason = "validated", None
         return
-    if view.status == "validated" and status != "validated":
-        view.status = "stale" if status == "stale" else "to_validate"
-        view.stale_reason = reason
-    elif view.status == "to_validate" and status == "validated" and chain_ok:
-        view.status = "validated"
+    elif view.status != "locked":
+        if ready.missing_clips or ready.pending_clips:
+            view.status, view.stale_reason = "ready", None
+        else:
+            view.status, view.stale_reason = "validated", None
 
 
 # ------------------------------------------------------------------ validation
@@ -361,9 +358,9 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
     if stage == "hook":
         _settle_hook(run_dir, settings, accept_factcheck)
     states = {view.stage: view for view in stage_states(run_dir, settings)}
-    for earlier in VALIDATABLE[: VALIDATABLE.index(stage)]:
-        if states[earlier].status not in ("validated", "skipped"):
-            raise ValueError(f"Validez d'abord « {LABELS[earlier]} » : cette étape n'est pas validée.")
+    why = blocker(list(states.values()), stage)
+    if why:
+        raise ValueError(why)
     target = states[stage]
     if target.status == "skipped":
         raise ValueError(f"« {target.label} » ne s'applique pas à cette vidéo.")
@@ -427,7 +424,10 @@ def force_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck:
     if states[stage].status == "skipped":
         raise ValueError(f"« {LABELS[stage]} » ne s'applique pas à cette vidéo.")
     chain = VALIDATABLE[: VALIDATABLE.index(stage) + 1]
-    targets = [name for name in chain if states[name].status not in ("validated", "skipped")]
+    # The images and the animation never hold the assembly back (#481): only forced when asked for themselves.
+    targets = [
+        name for name in chain if (holds_back(states[name]) if name != stage else states[name].status != "validated")
+    ]
     fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
     unlock = False
     for name in targets:

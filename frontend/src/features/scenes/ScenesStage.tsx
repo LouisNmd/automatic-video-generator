@@ -1,6 +1,7 @@
 import { LayersReview } from "./LayersReview";
 import { HistoryClear } from "../../shared/HistoryClear";
 import { SceneBoard } from "./SceneBoard";
+import { AssemblyNotes } from "../../shared/AssemblyNotes";
 import type { RunCtx } from "../../shared/useRun";
 import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
@@ -44,6 +45,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
             Personnages à valider : les scènes restent consultables. {goBefore}
           </p>
         ) : null}
+        <AssemblyNotes readiness={r.detail.readiness} onOpenScene={r.setSceneIndex} />
         <Disclosure title="Idées d'images">
           <ShotsPanel
             run={r.detail.id}
@@ -80,7 +82,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
           onSelect={r.setSceneIndex}
           sheet={r.sheet}
           onSheet={r.setSheet}
-          onValidate={(index) => r.validateScene(index)}
+          onValidate={() => r.assembleFromBoard()}
         />
         <HistoryClear run={r.detail.id} busy={r.busy} refresh={r.detail} onDone={r.load} onError={r.setActionError} />
       </>

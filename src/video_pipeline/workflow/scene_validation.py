@@ -256,23 +256,6 @@ def _stale_reason(
     return None
 
 
-def derived_stage_status(states: list[dict[str, ScenePartState]], stage: str) -> tuple[str, str | None] | None:
-    """What the scenes say about ``keyframes``, ``clips`` or ``assemble``: ``(status, reason)`` or None.
-
-    None means « the scenes do not say anything » (no scene validated at all, or nothing to ask of them).
-    """
-    part = {"keyframes": "image", "clips": "animation", "assemble": "montage"}[stage]
-    parts = [(i, views[part]) for i, views in enumerate(states) if views[part].status != "skipped"]
-    if not parts:
-        return ("validated", None) if stage == "clips" else None
-    for i, view in parts:
-        if view.status == "stale":
-            return "stale", f"scène {i + 1} : {view.stale_reason}"
-    if all(view.status == "validated" for _, view in parts):
-        return "validated", None
-    return "to_validate", None
-
-
 def costs_by_scene(run_dir: Path) -> dict[int, dict[str, float]]:
     """Billed cost of each scene by step, from ``costs.jsonl`` (a failed but billed clip task counts)."""
     result: dict[int, dict[str, float]] = {}

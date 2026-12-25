@@ -1,3 +1,4 @@
+import { typed } from "../shared/drafts";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { RunDetail, SceneView, StageState } from "../api/client";
@@ -227,25 +228,25 @@ describe("Tableau de scènes", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("keeps assembly disabled until the engine unlocks it, and only starts on click", async () => {
+  it("offers the assembly without any scene validated, and only starts on click (#481)", async () => {
     current = twoScenes();
+    current = {
+      ...current,
+      stages: (current.stages ?? []).map((s) =>
+        s.stage === "keyframes" || s.stage === "clips"
+          ? { ...s, status: "validated" as const }
+          : s.stage === "assemble"
+            ? { ...s, status: "ready" as const }
+            : s,
+      ),
+    };
     fake();
-    show();
-    // Not unlocked: the bar offers the validation of the scene shown, and no assembly yet.
-    expect(await screen.findByRole("button", { name: "Valider la scène 2, la dernière" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Assembler la vidéo/ })).toBeNull();
-    cleanup();
-    const st = stages();
-    st[4] = stage("keyframes", "Images clés", "validated");
-    st[5] = stage("clips", "Animation", "validated");
-    st[6] = stage("assemble", "Montage", "ready");
-    current = makeDetail(
-      [scene(0, { image: part("validated"), animation: part("validated"), montage: part("validated") })],
-      st,
+    render(
+      <ConfirmProvider>
+        <RunPage id="r1" stage="keyframes" />
+      </ConfirmProvider>,
     );
-    fake();
-    show();
-    await screen.findAllByText(/Assemblage/);
+    expect(await screen.findByRole("button", { name: "Assembler la vidéo · gratuit" })).toBeTruthy();
     expect(calls.filter((c) => c.path.includes("assemble"))).toHaveLength(0);
   });
 
@@ -391,23 +392,23 @@ describe("Validation en un geste et clavier (#234)", () => {
       scene(2, c, { next_after: after[2] } as Partial<SceneView>),
     ]);
 
-  it("names the scene that will open next, with the gap before it", async () => {
+  it("marks the scene shown, as a secondary action", async () => {
     current = three(todo, todo, v, [1, 2, 0]);
     fake();
     show();
-    expect(await screen.findByRole("button", { name: "Valider la scène 1 et passer à la 2" })).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "Valider la scène 1" })).className).not.toContain("primary");
   });
 
-  it("says « la dernière » for the last scene left, and offers to go on when a scene is already validated", async () => {
+  it("offers no validation for a scene already validated", async () => {
     current = three(v, todo, v, [1, null, 1]);
     fake();
     show();
-    expect(await screen.findByRole("button", { name: "Valider la scène 2, la dernière" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Valider la scène 2" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /^Scène 1 :/ }));
-    expect(screen.getByRole("button", { name: "Aller à la scène 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Valider la scène/ })).toBeNull();
   });
 
-  it("offers « Passer à l'assemblage » once every scene is validated", async () => {
+  it("keeps « Assembler » once every scene is validated", async () => {
     current = three(v, v, v, [null, null, null]);
     current = { ...current, stages: stages().map((s) => (s.stage === "assemble" ? stage("assemble", "Assemblage", "ready") : s.stage === "keyframes" || s.stage === "clips" ? stage(s.stage, s.label, "validated") : s)) };
     fake();
@@ -416,7 +417,7 @@ describe("Validation en un geste et clavier (#234)", () => {
         <RunPage id="r1" stage="scenes" />
       </ConfirmProvider>,
     );
-    expect(await screen.findByRole("button", { name: "Passer à l'assemblage" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Assembler la vidéo · gratuit" })).toBeTruthy();
   });
 
   it("says which earlier stage locks the assembly and goes there, instead of a grey button (#283)", async () => {
@@ -442,22 +443,29 @@ describe("Validation en un geste et clavier (#234)", () => {
     expect(screen.queryByRole("button", { name: "Passer à l'assemblage" })).toBeNull();
   });
 
-  it("validates with the keyboard and opens the scene named by the server, only once on a double press", async () => {
+  it("assembles with ⌘ Entrée, without validating any scene (#481)", async () => {
+    typed.clear(); // a text left unsaved by an earlier test would ask to be saved first
     current = three(todo, todo, v, [1, 2, 0]);
+    current = {
+      ...current,
+      stages: (current.stages ?? []).map((s) =>
+        s.stage === "keyframes" || s.stage === "clips"
+          ? { ...s, status: "validated" as const }
+          : s.stage === "assemble"
+            ? { ...s, status: "ready" as const }
+            : s,
+      ),
+    };
     fake();
-    const base = globalThis.fetch;
-    const sent: string[] = [];
-    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      if (!String(url).endsWith("/scenes/0/validate")) return base(url, init);
-      sent.push(String(url));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      return new Response(JSON.stringify({ scenes: [], stages: [], next_scene: 1 }));
-    }) as unknown as typeof fetch;
-    show();
+    render(
+      <ConfirmProvider>
+        <RunPage id="r1" stage="keyframes" />
+      </ConfirmProvider>,
+    );
     await screen.findByRole("button", { name: /^Valider la scène 1/ });
-    await userEvent.keyboard("{Meta>}{Enter}{Enter}{/Meta}");
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Scène 2 :/ }).getAttribute("aria-current")).toBe("true"));
-    expect(sent).toHaveLength(1);
+    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+    await waitFor(() => expect(calls.map((c) => c.path)).toContain("/api/runs/r1/stages/assemble/run"));
+    expect(calls.some((c) => c.path.includes("/validate"))).toBe(false);
   });
 
   it("changes scene with the arrows, but ignores the keys while a field has the focus", async () => {

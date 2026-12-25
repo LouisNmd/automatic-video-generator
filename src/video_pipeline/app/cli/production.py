@@ -129,6 +129,12 @@ def add_assemble(sub: Subparsers) -> None:
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
     asm.add_argument(
+        "--existing",
+        action="store_true",
+        help="Monter ce qui existe, sans aucun appel payant (ce que fait l'application) : une image périmée ou un "
+        "clip absent sont montés tels quels",
+    )
+    asm.add_argument(
         "--music",
         help="Musique de cette vidéo : un identifiant du catalogue, « mine », « user:<fichier> » (dossier de musiques) "
         "ou « none »",
@@ -237,7 +243,9 @@ def run_animate(args: argparse.Namespace, settings: Settings, pipeline: Pipeline
 
 
 def run_assemble(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:
-    return pipeline.assemble(args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music)
+    return pipeline.assemble(
+        args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music, existing=args.existing
+    )
 
 
 def run_preview(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:

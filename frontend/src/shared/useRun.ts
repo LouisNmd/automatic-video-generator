@@ -94,6 +94,12 @@ export function useRun(id: string, stage?: string, scene?: number) {
   const scenesAt = viewStages.findIndex((s) => s.stage === "scenes");
   const scenesBlocker =
     viewStages.slice(0, Math.max(scenesAt, 0)).find((s) => s.status !== "validated" && s.status !== "skipped") ?? null;
+  // ⌘ Entrée on « Scènes » assembles, when every scene has its image and nothing before holds it back (#481).
+  const assembleFromBoard = () => {
+    const locked = stages.find((s) => s.stage === "assemble")?.status === "locked";
+    if (busy || locked || scenesBlocker || (detail?.readiness?.missing_images ?? []).length > 0) return;
+    void runStage("assemble").then(() => go("assemble"));
+  };
   const viewCurrent = inBoard ? "scenes" : current;
   const currentIndex = stages.findIndex((s) => s.stage === current);
   // The title carries the number and the name the stepper shows: the same list feeds both (#224).
@@ -348,7 +354,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     editingTexts, setEditingTexts, editingLook, setEditingLook, sceneIndex, setSceneIndex, sheet, setSheet, setFocusScene,
     rewriting, setRewriting, proposal, setProposal, planProposal, setPlanProposal, proposePlan,
     models, model, modelId, loadModels, runCost,
-    stages, current, currentState, nextStage, boardMode, showBoard, castPending, scenesBlocker, inBoard, viewStages, viewCurrent, viewStageTitle,
+    stages, current, currentState, nextStage, boardMode, showBoard, castPending, scenesBlocker, inBoard, viewStages, viewCurrent, viewStageTitle, assembleFromBoard,
     canValidate, canRun, shows, go, labelOf,
     scenesList,
     runAction, runStage, reviewScript, proofreadScript, rewriteScript, instructions, setInstructions, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,

@@ -66,6 +66,7 @@ from ..workflow.fingerprints import edit_fingerprint
 from ..workflow.hook_choice import HOOK_BEFORE
 from ..workflow.planning import plan_stage
 from ..workflow.quality import QualityWarning, collect
+from ..workflow.readiness import readiness
 from ..workflow.scene_actions import next_scene_to_validate
 from ..workflow.scene_validation import ScenePartState, costs_by_scene, scene_states
 from ..workflow.silent_voice import voice_impact
@@ -625,6 +626,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     _missing_block(detail, run_dir, settings, script, problems)
     _factcheck_block(detail, run_dir, settings, script, problems)
     detail.assembly_outdated = _assembly_outdated(run_dir, settings, detail)
+    detail.readiness = readiness(run_dir, settings)
     try:
         detail.quality = _quality(run_dir, settings, detail, script, timeline)
     except Exception as e:  # the panel must never stop the page from opening

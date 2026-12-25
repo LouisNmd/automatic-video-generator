@@ -38,7 +38,7 @@ interface BoardProps {
   /** The scene shown (0-based), or null for the first one to validate; the page keeps it in the address. */
   selected?: number | null;
   onSelect?: (index: number) => void;
-  /** Validates a whole scene in one gesture (⌘ Entrée); the bar's button does the same. */
+  /** ⌘ Entrée: assembles the video (#481); the bar's main button does the same. */
   onValidate?: (index: number) => void;
   /** The contact sheet (all the images at once) is shown instead of one scene (#235); the page keeps it for the bar. */
   sheet?: boolean;

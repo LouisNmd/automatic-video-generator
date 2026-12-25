@@ -14,7 +14,7 @@ from video_pipeline.core.clip_index import ClipsIndex
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.factcheck.fact_checker import ClaimCheck, FactCheckReport, script_hash
 from video_pipeline.workflow.pipeline import Pipeline
-from video_pipeline.workflow.scene_actions import reopen_part, validate_scene
+from video_pipeline.workflow.scene_actions import reopen_part
 from video_pipeline.workflow.validation import force_stage, stage_states, validate_stage
 
 from .conftest import requires_ffmpeg
@@ -75,20 +75,21 @@ def test_false_facts_still_need_to_be_accepted(pipe: Pipe) -> None:  # noqa: F81
     assert force_stage(run_dir, pipeline.settings, "factcheck", True).forced == ["script", "factcheck"]
 
 
-def test_the_assembly_locked_by_the_scenes_is_only_unlocked(pipe: Pipe) -> None:  # noqa: F811
+def test_the_assembly_locked_by_a_missing_image_is_only_unlocked(pipe: Pipe) -> None:  # noqa: F811
     pipeline, _ = pipe
     run_dir = pipeline.generate_assets("sujet")
     pipeline.settings.clips.enabled = True
     (run_dir / "clips").mkdir(exist_ok=True)
     ClipGenerator.save_index(run_dir / "clips", ClipsIndex(selected=[]))  # stills only: no clip is wanted
     _validate_in_order(pipeline.settings, run_dir, ["script", "factcheck", "voice", "cast"])
-    validate_scene(run_dir, pipeline.settings, 0)
+    for image in (run_dir / "visuals").glob("scene_01.*"):
+        image.unlink()
     assert statuses(run_dir, pipeline.settings)["assemble"] == "locked"
 
     result = force_stage(run_dir, pipeline.settings, "assemble")
     assert result.unlocked and "assemble" not in result.forced
     got = statuses(run_dir, pipeline.settings)
-    assert got["keyframes"] == "validated" and got["assemble"] == "ready"
+    assert got["keyframes"] == "ready" and got["assemble"] == "ready", "the missing image is still to draw"
     reopen_part(run_dir, pipeline.settings, 0, "montage")
     reopen_part(run_dir, pipeline.settings, 0, "image")
     assert statuses(run_dir, pipeline.settings)["assemble"] == "locked"

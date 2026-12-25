@@ -88,6 +88,7 @@ def action_args(body: RunAction, run_dir: Path) -> list[str]:
         return args + (["--model", body.model] if body.model else [])
     args = [body.action, str(run_dir)]
     args += ["--accept-factcheck"] if body.accept_factcheck else []
+    args += ["--existing"] if body.action == "assemble" else []
     return args + (["--model", body.model] if body.model and body.action == "animate" else [])
 
 

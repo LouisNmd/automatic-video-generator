@@ -8,6 +8,7 @@
 - **Saisie en français** : époque et lieu, apparence des personnages, animation, plan d'une scène ajoutée et musique s'écrivent en français ; l'anglais envoyé aux modèles est traduit à l'enregistrement (≈ 0,0001 $), seulement si le texte a changé. Une vidéo existante propose « Traduire en français » (#466).
 - Boutons en attente : le rond a la même marge à droite que le texte à gauche et ne touche plus le texte (#463).
 - **Montage** : « Réassembler · gratuit » reste toujours disponible quand une vidéo existe, et devient l'action principale dès qu'un réglage change, sans recharger la page ; la barre d'action n'est plus jamais vide (#480).
+- **Scènes** : plus besoin de les valider une par une. Dès que chaque scène a une image, « Assembler la vidéo · gratuit » est disponible ; depuis l'application, l'assemblage ne paie rien et monte ce qui existe, avec un avertissement si une image ou un clip n'est plus à jour (#481).
 
 ## 1.10.0 — décembre 2026
 

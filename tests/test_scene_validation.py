@@ -195,56 +195,40 @@ def _no_factcheck() -> Settings:
     return settings
 
 
-def test_the_last_image_validated_validates_the_key_frames_stage(tmp_path: Path) -> None:
-    run = _run(tmp_path)
-    settings = _no_factcheck()
-    _validated_upstream(run, settings)
-    for i in range(2):
-        validate_part(run, settings, i, "image")
-    assert {v.stage: v.status for v in stage_states(run, settings)}["keyframes"] == "to_validate"
-    validate_part(run, settings, 2, "image")
-    assert {v.stage: v.status for v in stage_states(run, settings)}["keyframes"] == "validated"
-
-
-def test_scenes_validated_while_an_earlier_stage_was_stale_unlock_the_key_frames_once_it_is_revalidated(
-    tmp_path: Path,
-) -> None:
-    """A script edited after its validation, scenes validated meanwhile, then the script revalidated (#283)."""
-    run = _run(tmp_path)
-    settings = _no_factcheck()
-    _validated_upstream(run, settings)
-    raw = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
-    raw["scenes"][0]["text"] += " Encore un mot."
-    (run / rs.SCRIPT).write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
-    assert {v.stage: v.status for v in stage_states(run, settings)}["script"] == "stale"
-    for i in range(3):
-        validate_part(run, settings, i, "image")
-    states = {v.stage: v.status for v in stage_states(run, settings)}
-    assert states["keyframes"] != "validated", "an earlier stage is stale: nothing can be validated yet"
-    for stage in ("script", "factcheck", "voice", "cast"):
-        validate_stage(run, settings, stage, accept_factcheck=True)
-    states = {v.stage: v.status for v in stage_states(run, settings)}
-    assert states["keyframes"] == "validated", "every scene already said yes: no second validation is asked"
-
-
-def test_a_reopened_scene_downgrades_the_validated_global_stage(tmp_path: Path) -> None:
-    run = _run(tmp_path)
-    settings = _no_factcheck()
-    _validated_upstream(run, settings)
-    for i in range(3):
-        validate_part(run, settings, i, "image")
-    assert {v.stage: v.status for v in stage_states(run, settings)}["keyframes"] == "validated"
-    reopen_part(run, settings, 1, "image")
-    assert {v.stage: v.status for v in stage_states(run, settings)}["keyframes"] == "to_validate"
-
-
-def test_assemble_stays_locked_until_every_montage_is_validated(tmp_path: Path) -> None:
+def test_validating_or_reopening_a_scene_changes_no_stage(tmp_path: Path) -> None:
+    """A scene validation is only a mark for the person (#481): every stage says the same with or without it."""
     run = _run(tmp_path)
     (run / rs.FINAL).unlink()
     settings = _no_factcheck()
     _validated_upstream(run, settings)
-    validate_part(run, settings, 0, "image")
-    assert {v.stage: v.status for v in stage_states(run, settings)}["assemble"] == "locked"
+    before = [(v.stage, v.status) for v in stage_states(run, settings)]
+    for i in range(3):
+        validate_part(run, settings, i, "image")
+    assert [(v.stage, v.status) for v in stage_states(run, settings)] == before
+    reopen_part(run, settings, 1, "image")
+    assert [(v.stage, v.status) for v in stage_states(run, settings)] == before
+    assert "keyframes" not in RunState.load(run).validations
+
+
+def test_every_image_drawn_is_enough_for_the_assembly(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    (run / rs.FINAL).unlink()
+    settings = _no_factcheck()
+    _validated_upstream(run, settings)
+    _none_animated(run)
+    states = {v.stage: v.status for v in stage_states(run, settings)}
+    assert states["keyframes"] == "validated" and states["assemble"] == "ready"
+
+
+def test_a_scene_without_image_locks_the_assembly(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    (run / rs.FINAL).unlink()
+    settings = _no_factcheck()
+    _validated_upstream(run, settings)
+    for image in (run / "visuals").glob("scene_01.*"):
+        image.unlink()
+    states = {v.stage: v.status for v in stage_states(run, settings)}
+    assert states["keyframes"] == "ready" and states["assemble"] == "locked"
 
 
 def test_costs_are_summed_by_scene_and_step(tmp_path: Path) -> None:
@@ -382,20 +366,6 @@ def test_the_next_scene_is_the_one_after_then_the_first_left_then_none(tmp_path:
     states, following = validate_scene(run, settings, 0)  # everything done
     assert following is None
     assert next_scene_to_validate(states, 0) is None
-
-
-def test_the_last_scene_validated_unlocks_the_assembly_even_without_any_clip(tmp_path: Path) -> None:
-    run = _run(tmp_path)
-    (run / rs.FINAL).unlink()
-    settings = _no_factcheck()
-    _validated_upstream(run, settings)
-    _none_animated(run)
-    for i in range(3):
-        validate_scene(run, settings, i)
-    status = {v.stage: v.status for v in stage_states(run, settings)}
-    assert status["keyframes"] == "validated"
-    assert status["clips"] == "skipped"
-    assert status["assemble"] in ("ready", "to_validate")
 
 
 def test_the_route_validates_a_scene_and_names_the_next_one(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811

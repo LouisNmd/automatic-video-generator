@@ -23,6 +23,7 @@ from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
 from ..core.clip_models import ClipModel, get_model
 from ..core.config import Settings, check_duration
+from ..core.files import read_json
 from ..core.run_files import checked_script, raw_scenes
 from ..core.run_lock import run_lock
 from ..core.run_state import RunState, create_run_directory
@@ -33,6 +34,7 @@ from ..engines.images.visuals import KeyframeGenerator
 from ..engines.montage.assembler import Assembler
 from ..engines.montage.captions import CaptionsGenerator
 from ..engines.montage.effects import build_effects
+from ..engines.montage.inputs import load_inputs
 from ..engines.montage.scene_render import assemble_from_segments, render_preview, undrawn_2d_warning
 from ..engines.publishing import cover
 from ..engines.script.motion_writer import MotionWriter
@@ -42,9 +44,11 @@ from ..engines.script.script_rewrite import MAX_INSTRUCTIONS
 from ..engines.sound import ambience
 from ..engines.sound.loudness import music_gain as music_gain_for
 from ..engines.sound.music import MusicChoice, credit_line, resolve_music
-from ..engines.voice.voice_generator import VoiceGenerator, scene_beats
+from ..engines.voice.silent_edits import heard_texts
+from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
 from . import first_image, pictures, report, validation, writing
 from .fingerprints import edit_fingerprint
+from .readiness import readiness, scene_names
 from .writing import own_duration, own_idea
 
 T = TypeVar("T")
@@ -239,11 +243,16 @@ class Pipeline:
         logger.success(f"Clips prêts dans {run_dir / rs.CLIPS_DIR}. Puis : video-gen assemble {run_dir}")
         return run_dir
 
-    def assemble(self, run_dir: Path, accept_factcheck: bool = False, music: str | None = None) -> Path:
+    def assemble(
+        self, run_dir: Path, accept_factcheck: bool = False, music: str | None = None, existing: bool = False
+    ) -> Path:
         """Apply any pending edit, then assemble the final video.
 
         ``music`` (CLI ``--music``) is saved as the choice of this video before assembling: a catalogue id,
         ``"mine"`` or ``"none"``.
+
+        With ``existing`` (the app, #481) nothing paid is called: no step is redone, the video is made of what the
+        run holds, and only a scene without any picture or a voice to read again stops it.
         """
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "assemble"):
@@ -251,7 +260,7 @@ class Pipeline:
                 options = AssemblyOptions.load(run_dir)
                 options.music = music.strip() or "none"
                 options.save(run_dir)
-            return self._assemble(run_dir, accept_factcheck)
+            return self._assemble(run_dir, accept_factcheck, existing)
 
     def preview(self, run_dir: Path, scene: int) -> Path:
         """Render scene ``scene`` (from 0) alone, with its voice, to ``segments/preview_NN.mp4`` (free)."""
@@ -308,10 +317,14 @@ class Pipeline:
                     render_preview(self.settings, run_dir, number)
         return run_dir
 
-    def _assemble(self, run_dir: Path, accept_factcheck: bool) -> Path:
-        timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
-        state = RunState.load(run_dir)
-        clips = self._step_clips(run_dir, state, timeline, visuals, set())
+    def _assemble(self, run_dir: Path, accept_factcheck: bool, existing: bool = False) -> Path:
+        if existing:
+            timeline, clips = self._existing_assets(run_dir)
+            state = RunState.load(run_dir)
+        else:
+            timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
+            state = RunState.load(run_dir)
+            clips = self._step_clips(run_dir, state, timeline, visuals, set())
 
         output = run_dir / rs.FINAL
         options = AssemblyOptions.load(run_dir)
@@ -343,6 +356,25 @@ class Pipeline:
         self._record_assembly(run_dir)
         logger.success(f"Vidéo finale prête : {output}")
         return output
+
+    def _existing_assets(self, run_dir: Path) -> tuple[Timeline, list[Path | None]]:
+        """The voice and the clips of the run as they are, with captions rebuilt (free): no API is called (#481)."""
+        found = readiness(run_dir, self.settings)
+        if found.missing_images:
+            raise ValueError(f"Il manque l'image de {scene_names(found.missing_images)} : dessinez avant d'assembler.")
+        script = self._load_script(run_dir)
+        cached = read_json(run_dir / rs.VOICE_DIR / TAKE_DATA)
+        if isinstance(cached, dict) and cached.get("key"):
+            texts = [str(scene.get("text", "")) for scene in script["scenes"]]
+            if not VoiceGenerator(self.settings).take_matches(
+                cached["key"], heard_texts(cached, texts), scene_beats(script["scenes"])
+            ):
+                raise ValueError("La voix est à refaire : relancez l'étape « Voix » avant d'assembler.")
+        inputs = load_inputs(self.settings, run_dir)
+        if not (run_dir / rs.VOICE).exists():
+            raise ValueError("Pas encore de voix : faites d'abord l'étape « Voix ».")
+        self._step_captions(run_dir, RunState.load(run_dir), inputs.timeline)
+        return inputs.timeline, inputs.clips
 
     def _record_assembly(self, run_dir: Path) -> None:
         """Write what the video was assembled with in the manifest; never fails the assembly."""

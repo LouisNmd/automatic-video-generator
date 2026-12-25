@@ -60,7 +60,7 @@ A run lives in `<data>/output/<timestamp>_<slug>/`, with fixed file names (`core
 - **API keys are never written** to disk, a command-line argument, a log line or an event, never sent back to the front, never asked for in a conversation.
 - **Manual publication**: no upload API, no OAuth, no platform key. Do not reintroduce an upload without asking.
 - **Claude is the only LLM provider**: do not add another without asking.
-- **Human gates**: the run stops for review before `assemble`; clips are only made after that check.
+- **Human gates**: the run stops for review before `assemble`; clips are only made after that check. In the app, scenes need no validation to assemble (#481): the person checks the assembled video, which stays to validate before publication. The app's assembly makes no paid call.
 
 ## 5. How to work
 

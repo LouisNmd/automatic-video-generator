@@ -9,6 +9,7 @@ from ..engines.script.scene_structure import SceneStructure
 from ..engines.script.script_rewrite import Rewrite
 from ..workflow.editing import ScriptCheck
 from ..workflow.quality import SOURCES_URL
+from ..workflow.readiness import Readiness
 from ..workflow.scene_validation import ScenePartState
 from ..workflow.validation import StageState
 from .layers_review import ReviewItem
@@ -294,6 +295,8 @@ class RunDetail(BaseModel):
     #: was assembled: « Réassembler » becomes the main action (#230). False for a video assembled before the
     #: fingerprint was recorded (nothing is known, nothing is claimed).
     assembly_outdated: bool = False
+    #: The scenes an assembly would show without their picture or clip up to date (0-based, #481).
+    readiness: Readiness = Field(default_factory=Readiness)
     #: What the run does not have yet, in French.
     missing: list[str] = Field(default_factory=list)
     #: Files that could not be read, in French.
