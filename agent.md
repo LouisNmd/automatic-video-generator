@@ -44,6 +44,8 @@ Chaque vidéo est un dossier `output/<date>_<sujet>/` aux noms fixes (`core/run_
 
 L'ordre et l'état des étapes sont décidés par `workflow/validation.py` ; le coût d'une action par `workflow/planning.py`, qui n'appelle rien. Le front affiche ce que le serveur dit et ne calcule rien. Vous validez avant toute dépense, puis la vidéo assemblée (les scènes n'ont pas à être validées une à une), et vous publiez à la main.
 
+Les pauses entre les scènes (#498) sont ajoutées après la voix, sans la repayer : `voice.mp3` et `timeline.json` sont reconstruits depuis `voice/base.mp3` (`engines/voice/pauses.py`).
+
 ## L'application Mac
 
 - `app/server.py` sert le front et l'API sur `127.0.0.1`, protégés par un jeton.

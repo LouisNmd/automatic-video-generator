@@ -310,6 +310,17 @@
             ],
             "title": "Music"
           },
+          "pauses": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pauses"
+          },
           "transition_scenes": {
             "anyOf": [
               {
@@ -377,6 +388,17 @@
             "title": "Depth Default",
             "type": "string"
           },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
           "flash_scenes": {
             "default": [],
             "items": {
@@ -399,6 +421,16 @@
           "music_default": {
             "default": "none",
             "title": "Music Default",
+            "type": "string"
+          },
+          "pause_seconds": {
+            "default": 0.0,
+            "title": "Pause Seconds",
+            "type": "number"
+          },
+          "pauses": {
+            "default": "none",
+            "title": "Pauses",
             "type": "string"
           },
           "scenes": {

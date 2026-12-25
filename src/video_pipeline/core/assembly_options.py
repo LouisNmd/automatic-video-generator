@@ -11,6 +11,7 @@ from . import run_state as rs
 from .files import write_json_atomic
 
 CAMERA_MOVES = ("in", "out", "left", "right", "none")
+PAUSE_LEVELS = ("none", "light", "normal", "long")
 
 
 class AssemblyOptions(BaseModel):
@@ -30,6 +31,10 @@ class AssemblyOptions(BaseModel):
     #: from the edit fingerprint while empty.
     transition_scenes: list[int] | None = None
 
+    #: Pauses between scenes (#498): ``none``, ``light``, ``normal`` or ``long``. Absent (an older video) = none.
+    #: Hidden from the edit fingerprint while absent.
+    pauses: str | None = None
+
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:
         """Tolerant: a missing or hand-broken file means « defaults »."""
@@ -39,4 +44,5 @@ class AssemblyOptions(BaseModel):
             return cls()
 
     def save(self, run_dir: Path) -> None:
-        write_json_atomic(run_dir / rs.ASSEMBLY, self.model_dump())
+        # ``pauses`` is only written once it exists, so that an older file stays byte for byte what it was.
+        write_json_atomic(run_dir / rs.ASSEMBLY, self.model_dump(exclude={"pauses"} if self.pauses is None else None))

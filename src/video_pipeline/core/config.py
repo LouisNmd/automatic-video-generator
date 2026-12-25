@@ -272,6 +272,28 @@ class MusicConfig(BaseModel):
     default_seconds: int = Field(default=60, ge=15, le=90)
 
 
+class PauseLevel(BaseModel):
+    """The silence aimed at between two scenes (s): completed up to it, never shortened."""
+
+    same_beat: float
+    beat_change: float
+    before_payoff: float
+
+
+class PausesConfig(BaseModel):
+    """Pauses added to the voice at the edit (#498, free). Values heard and accepted by the user."""
+
+    #: Level of the new videos; an existing video keeps what it has.
+    default: Literal["none", "light", "normal", "long"] = "normal"
+    light: PauseLevel = Field(default_factory=lambda: PauseLevel(same_beat=0.75, beat_change=1.0, before_payoff=1.2))
+    normal: PauseLevel = Field(default_factory=lambda: PauseLevel(same_beat=0.9, beat_change=1.3, before_payoff=1.5))
+    long: PauseLevel = Field(default_factory=lambda: PauseLevel(same_beat=1.2, beat_change=1.7, before_payoff=2.0))
+
+    def level(self, name: str | None) -> PauseLevel | None:
+        """The values of ``name``; None for no pause."""
+        return getattr(self, name) if name in ("light", "normal", "long") else None
+
+
 class VoiceConfig(BaseModel):
     fallback_voice: str = "fr-FR-HenriNeural"
     #: Eleven v4: the most natural and expressive ElevenLabs model (September 2026).
@@ -599,6 +621,7 @@ class Settings(BaseModel):
     titles: TitleConfig = Field(default_factory=TitleConfig)
     archive: ArchiveConfig = Field(default_factory=ArchiveConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
+    pauses: PausesConfig = Field(default_factory=PausesConfig)
     music: MusicConfig = Field(default_factory=MusicConfig)
     visuals: VisualsConfig = Field(default_factory=VisualsConfig)
     clips: ClipsConfig = Field(default_factory=ClipsConfig)
