@@ -124,7 +124,7 @@ def add_ambience(sub: Subparsers) -> None:
 def add_layers(sub: Subparsers) -> None:
     lay = sub.add_parser(
         "layers",
-        help="Moteur 2D : dessiner les calques (Gemini, payant) puis composer l'image fixe de chaque scène",
+        help="Moteur 2D : dessiner l'image de chaque scène qui n'en a pas (Gemini, payant)",
     )
     lay.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     lay.add_argument(

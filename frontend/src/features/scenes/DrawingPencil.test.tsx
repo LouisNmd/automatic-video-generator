@@ -30,7 +30,7 @@ describe("the pencil of a drawing being made (#390)", () => {
 
   it("names the drawing, never its identifier", () => {
     show("x.png");
-    expect(screen.getByAltText("Calque Scène 2 (en cours de dessin)")).toBeTruthy();
+    expect(screen.getByAltText("Vignette de Scène 2 (en cours de dessin)")).toBeTruthy();
     expect(document.body.innerHTML).not.toContain("scene:1");
   });
 });

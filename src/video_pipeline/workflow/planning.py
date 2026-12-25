@@ -110,7 +110,7 @@ def _no_keyframe_note(raw: dict[str, Any], visuals_dir: Path, force: set[int] | 
         return None
     numbers = _scenes_text([i + 1 for i in sorted(skipped)])
     noun = "Scène" if len(skipped) == 1 else "Scènes"
-    return f"{noun} {numbers} en moteur 2D : pas d'image clé (leurs calques se dessinent à part)."
+    return f"{noun} {numbers} en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »)."
 
 
 def _add_factcheck(plan: Plan, settings: Settings, raw: dict[str, Any], report: Any, full: bool) -> None:

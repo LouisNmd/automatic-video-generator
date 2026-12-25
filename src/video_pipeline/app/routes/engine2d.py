@@ -35,10 +35,6 @@ from ..engine2d_views import (
 from ..jobs import JobView
 
 
-class UseComposed(BaseModel):
-    confirmed: bool = False
-
-
 class EngineChoice(BaseModel):
     """What to change. A key left out is unchanged; ``null`` goes back to the engine's own choice."""
 
@@ -120,16 +116,6 @@ def _register_scene(
     def engine_view(run: str, index: int) -> Engine2DView:
         run_dir = run_path(run)
         return build_view(run_dir, _settings_of(settings, run_dir), index)
-
-    @app.post("/api/runs/{run}/scenes/{index}/engine2d/use-composed", response_model=EngineResult)
-    def use_composed(run: str, index: int, body: UseComposed) -> Any:
-        """Replace the image kept by hand with the composed one. Free, but the user's file is moved: it needs
-        ``confirmed``. The old file goes to ``visuals/_remplacées/``, never deleted."""
-        run_dir = editable(run)
-        cfg = _settings_of(settings, run_dir)
-        with answers():
-            engine2d_actions.use_composed(run_dir, cfg, index, body.confirmed)
-        return EngineResult(view=build_view(run_dir, cfg, index), job=None)
 
     @app.put("/api/runs/{run}/scenes/{index}/engine2d", response_model=EngineResult)
     def engine_set(run: str, index: int, body: EngineChoice) -> Any:
@@ -219,7 +205,7 @@ def _register_drawings(
 
     @app.post("/api/runs/{run}/layers/draw", response_model=JobView)
     def layers_draw(run: str, body: DrawRequest) -> Any:
-        """Draw the missing drawings (paid, 409 with the plan until confirmed), then compose the stills."""
+        """Draw the missing drawings (paid, 409 with the plan until confirmed), then take the images already there."""
         run_dir = editable(run)
         cfg = _settings_of(settings, run_dir)
         try:
@@ -229,7 +215,7 @@ def _register_drawings(
                     raise HTTPException(
                         422,
                         "Aucune scène n'est en moteur 2D : choisissez le mode « Moteur 2D » d'au moins une scène "
-                        "(fiche de la scène) avant de dessiner les calques.",
+                        "(fiche de la scène) avant de dessiner les images.",
                     )
             else:
                 scenes = body.scenes
@@ -244,7 +230,7 @@ def _register_drawings(
         if body.then_preview:
             args.append("--then-preview")
             return start(args, "Animation 2D", run, run_dir)
-        return start(args, "Dessins en calques", run, run_dir)
+        return start(args, "Dessin des images", run, run_dir)
 
     @app.get("/api/runs/{run}/layers/summary", response_model=LayersSummary)
     def layers_summary(run: str) -> LayersSummary:
@@ -284,7 +270,7 @@ def _register_drawings(
             args += ["--scene", str(i)]
         for each in ids:
             args += ["--redraw", each]
-        return start(args, "Redessiner des calques", run, run_dir)
+        return start(args, "Redessiner des images", run, run_dir)
 
     @app.put("/api/runs/{run}/layers/image", response_model=LayerView)
     async def layer_drop(run: str, layer: str, request: Request) -> LayerView:

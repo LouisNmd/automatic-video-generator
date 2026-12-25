@@ -50,8 +50,8 @@ function fake(paid = false) {
     if (path.endsWith("/prompt")) return new Response(JSON.stringify({ common: "STYLE COMMUN.", prompt: "STYLE COMMUN. Film frame: un roi.", note: null }));
     if (path.endsWith("/layers/summary")) return new Response(JSON.stringify(layersSummary));
     if (path.endsWith("/layers/draw") && method === "POST") {
-      if (!body.confirmed) return new Response(JSON.stringify({ detail: "payant", plan: { usd_low: 0.4, usd_high: 0.8, items: [{ step: "layers", label: "9 dessins en calques", count: 9, usd_low: 0.4, usd_high: 0.8 }], notes: ["Scène 4 : image déjà validée, elle sera à revalider."], warnings: [], paid: true } }), { status: 409 });
-      return new Response(JSON.stringify({ id: "j2", status: "running", label: "Dessins en calques", command: [], run: "r1", events: [] }));
+      if (!body.confirmed) return new Response(JSON.stringify({ detail: "payant", plan: { usd_low: 0.4, usd_high: 0.8, items: [{ step: "layers", label: "9 dessins", count: 9, usd_low: 0.4, usd_high: 0.8 }], notes: ["Scène 4 : image déjà validée, elle sera à revalider."], warnings: [], paid: true } }), { status: 409 });
+      return new Response(JSON.stringify({ id: "j2", status: "running", label: "Dessin des images", command: [], run: "r1", events: [] }));
     }
     if (path.endsWith("/plan")) return new Response(JSON.stringify({ usd_low: 0.2, usd_high: 0.2, items: [], notes: [], warnings: [], paid: true }));
     if (path.endsWith("/validate") && method === "POST") {

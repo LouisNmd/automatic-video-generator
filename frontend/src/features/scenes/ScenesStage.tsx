@@ -24,7 +24,7 @@ export function ScenesStage({ r }: { r: RunCtx }) {
   const taskText = !info?.running
     ? null
     : info.phase === "drawing" && info.count
-      ? `Dessin des calques… ${info.count.done} sur ${info.count.total}`
+      ? `Dessin des images… ${info.count.done} sur ${info.count.total}`
       : info.phase === "compose"
         ? "Composition…"
         : info.phase === "preview"

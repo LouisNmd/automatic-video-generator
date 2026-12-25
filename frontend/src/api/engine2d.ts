@@ -9,8 +9,6 @@ export const changeEngine2d = <T>(run: string, scene: number, body: object) => a
 /** ``null`` goes back to the detected beam of light. */
 export const setBeam = <T>(run: string, scene: number, placement: object | null) =>
   api<T>(`${sceneUrl(run, scene)}/beam`, placement ? json("PUT", placement) : { method: "DELETE" });
-export const applyComposedImage = <T>(run: string, scene: number, body: object) =>
-  api<T>(`${sceneUrl(run, scene)}/use-composed`, json("POST", body));
 
 export const layerImageUrl = (run: string, layer: string) => `${layersUrl(run)}/image?layer=${encodeURIComponent(layer)}`;
 export const placeMark = (run: string, mark: object) => api(`${layersUrl(run)}/marks`, json("PUT", mark));

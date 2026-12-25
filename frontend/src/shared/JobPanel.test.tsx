@@ -19,7 +19,7 @@ describe("Rapport d'une tâche de dessin", () => {
   });
 
   it("shows the sentence once the task ended and opens a scene on click", async () => {
-    const job = { id: "j", label: "Dessins en calques", status: "failed", command: [], events: [report], error: { kind: "RuntimeError", message: "Arrêt après 4 dessins" } } as unknown as JobView;
+    const job = { id: "j", label: "Dessin des images", status: "failed", command: [], events: [report], error: { kind: "RuntimeError", message: "Arrêt après 4 dessins" } } as unknown as JobView;
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(job))) as unknown as typeof fetch;
     const opened: number[] = [];
     render(<JobPanel jobId="j" onOpenScene={(i) => opened.push(i)} />);

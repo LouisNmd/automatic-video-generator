@@ -16,15 +16,15 @@ from video_pipeline.core import costs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.drawings import Mark, Marks, load_marks
 from video_pipeline.core.hashing import sha256_file
+from video_pipeline.core.scene2d_choices import Choices, SceneChoice, save_choices
+from video_pipeline.core.scene_picture import shown_image
 from video_pipeline.core.script_models import Script
 from video_pipeline.engines.images.layers import analysis, checks, marks
 from video_pipeline.engines.images.layers import prompts as layer_prompts
-from video_pipeline.engines.images.layers.compose import CANVAS, compose_still
 from video_pipeline.engines.images.layers.generator import LAYERS_DIR, LayerGenerator
+from video_pipeline.engines.images.layers.scene_files import merge_scene, scene_versions
 from video_pipeline.engines.images.visuals import KeyframeGenerator
 from video_pipeline.engines.images.visuals.ai_image import ANATOMY_RULE, PORTRAIT_RULE, GeminiImageGenerator
-from video_pipeline.engines.images.visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
-from video_pipeline.engines.motion2d import layer
 
 from . import test_layers_drawings as d
 
@@ -215,35 +215,13 @@ def test_the_index_has_relative_paths_and_the_marks_sit_next_to_the_drawings(run
     raw = (layers / "index.json").read_text(encoding="utf-8")
     assert str(visuals) not in raw and "/home" not in raw
     index = gen.load_index(visuals)
-    assert all("/" not in e.file and (layers / e.file).exists() for e in index.layers.values())
+    assert all(e.file.startswith("../scene_") and (layers / e.file).exists() for e in index.layers.values())
     profile = index.layers["lit:2"]
     found = load_marks(layers, profile)
     assert found is not None and found.points["light"].x == 1.0
-    assert (layers / "lit_2.marks.json").exists()
+    assert (layers / "scene_02.marks.json").exists()
     assert load_marks(layers, index.layers["decor:1"]) is None
     assert not list(layers.glob("*.try*.png")), "no temporary drawing is left"
-
-
-@pytest.mark.slow
-def test_the_still_image_of_each_scene_is_composed_for_free(run: tuple[Path, Path]) -> None:
-    run_dir, visuals = run
-    gen, _ = make()
-    with costs.context(run_dir, "visuals"):
-        report = gen.generate(make_script(), visuals)
-    assert report.composed == list(range(7))
-    index = KeyframeGenerator.load_index(visuals)
-    for i in range(7):
-        path = visuals / f"scene_{i:02d}.png"
-        assert path.exists() and layer.load_bgr(path).shape[:2] == (CANVAS.height, CANVAS.width)
-        assert index.scenes[str(i)].kind == COMPOSED and index.scenes[str(i)].file == path.name
-    # the key-frame step keeps a composed image: it does not draw it again
-    entry = index.scenes["3"]
-    assert KeyframeGenerator._keep(visuals, index.scenes, "3", "scene_03", "another-key", forced=False) is True
-    assert entry.kind == COMPOSED
-    assert len(journal(run_dir)) == 7, "composing costs nothing"
-    # a second run composes nothing again
-    again, _ = make()
-    assert again.generate(make_script(), visuals).composed == []
 
 
 def _playable(run_dir: Path) -> list[int]:
@@ -252,101 +230,104 @@ def _playable(run_dir: Path) -> list[int]:
     return two_d_scenes(run_dir, 7)
 
 
-def _logs() -> tuple[list[str], int]:
-    from loguru import logger
-
-    lines: list[str] = []
-    return lines, logger.add(lines.append, level="INFO", format="{message}")
+def _pictures(visuals: Path) -> dict[str, str]:
+    """Every picture of the run by its path (the cast's references apart): what must never lose one."""
+    found = sorted(visuals.rglob("*.png"))
+    return {p.relative_to(visuals).as_posix(): sha256_file(p) for p in found if p.parent.name != "cast"}
 
 
 @pytest.mark.slow
-def test_a_scene_image_dropped_by_hand_wins_over_the_composed_one(run: tuple[Path, Path]) -> None:
+def test_one_paid_drawing_and_one_image_file_per_scene(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
-    analysis.save_png(visuals / "scene_03.png", d.decor(5))
-    before = (visuals / "scene_03.png").read_bytes()
     gen, _ = make()
-    report = gen.generate(make_script(), visuals)
-    assert 3 not in report.composed and (visuals / "scene_03.png").read_bytes() == before
-    assert "3" not in KeyframeGenerator.load_index(visuals).scenes
-    # #218 : the scene is still registered with its drawings, so the engine animates it
-    registered = LayerGenerator.load_index(visuals).scenes["3"]
-    assert registered.layers and registered.composed_key is None
-    assert 3 in _playable(run_dir) and _playable(run_dir) == list(range(7))
+    with costs.context(run_dir, "visuals"):
+        gen.generate(make_script(), visuals)
+    assert sorted(_pictures(visuals)) == [f"scene_{i:02d}.png" for i in range(7)]
+    assert len(journal(run_dir)) == 7
+    index = gen.load_index(visuals)
+    assert [index.layers[index.scenes[str(i)].layers[0]].file for i in range(7)] == [
+        f"../scene_{i:02d}.png" for i in range(7)
+    ]
+    assert _playable(run_dir) == list(range(7))
+    # shown as a still, the scene keeps this image: the key frame step neither draws nor replaces it
+    shown = KeyframeGenerator.load_index(visuals).scenes
+    key = KeyframeGenerator(Settings()).key_of(make_script(), visuals, 3)
+    assert key and shown["3"].key == key
+    assert KeyframeGenerator._keep(visuals, shown, "3", "scene_03", key, forced=False) is True
 
 
 @pytest.mark.slow
-def test_a_generated_image_with_the_hash_it_was_recorded_with_is_replaced_and_the_scene_is_playable(
-    run: tuple[Path, Path],
-) -> None:
-    run_dir, visuals = run
-    analysis.save_png(visuals / "scene_03.png", d.decor(5))
-    shown = KeyframeGenerator.load_index(visuals)
-    shown.scenes["3"] = ImageEntry(
-        key="k", file="scene_03.png", kind=GENERATED, sha256=sha256_file(visuals / "scene_03.png"), prompt="p"
-    )
-    KeyframeGenerator.save_index(visuals, shown)
-    before = (visuals / "scene_03.png").read_bytes()
-    report = make()[0].generate(make_script(), visuals)
-    assert 3 in report.composed and (visuals / "scene_03.png").read_bytes() != before
-    assert KeyframeGenerator.load_index(visuals).scenes["3"].kind == COMPOSED
-    assert 3 in _playable(run_dir)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("case", ["no entry", "different hash", "manual"])
-def test_a_still_kept_for_any_reason_keeps_the_scene_playable_and_says_it_once(
-    run: tuple[Path, Path], case: str
-) -> None:
-    run_dir, visuals = run
-    analysis.save_png(visuals / "scene_00.png", d.decor(5))
-    if case != "no entry":
-        shown = KeyframeGenerator.load_index(visuals)
-        digest = sha256_file(visuals / "scene_00.png")
-        shown.scenes["0"] = ImageEntry(
-            key="k",
-            file="scene_00.png",
-            kind=MANUAL if case == "manual" else GENERATED,
-            sha256=digest if case == "manual" else "0" * 64,
-            prompt="p",
-        )
-        KeyframeGenerator.save_index(visuals, shown)
-    before = (visuals / "scene_00.png").read_bytes()
-    lines, sink = _logs()
-    try:
-        make()[0].generate(make_script(), visuals)
-        make()[0].generate(make_script(), visuals)  # a second run says nothing more
-    finally:
-        from loguru import logger
-
-        logger.remove(sink)
-    assert (visuals / "scene_00.png").read_bytes() == before, "the user's image is never touched"
-    assert 0 in _playable(run_dir)
-    kept = [m for m in lines if "image fixe conservée" in m]
-    assert len(kept) == 1 and kept[0].startswith("scène 1 :") and "déposée à la main" in kept[0]
-
-
-@pytest.mark.slow
-def test_using_the_composed_image_moves_the_users_file_aside_and_changes_nothing_else(run: tuple[Path, Path]) -> None:
+def test_a_scene_that_has_an_image_is_animated_without_drawing_it(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     analysis.save_png(visuals / "scene_03.png", d.decor(5))
     before = (visuals / "scene_03.png").read_bytes()
+    gen, ai = make()
+    assert len(gen.plan(make_script(), visuals).new) == 6
+    gen.generate(make_script(), visuals)
+    assert len(ai.calls) == 6 and (visuals / "scene_03.png").read_bytes() == before
+    assert _playable(run_dir) == list(range(7))
+
+
+@pytest.mark.slow
+def test_a_new_image_has_its_own_zones_and_the_old_one_gets_them_back(run: tuple[Path, Path]) -> None:
+    _, visuals = run
+    layers = visuals / LAYERS_DIR
     gen, _ = make()
     gen.generate(make_script(), visuals)
-    others = {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in range(7) if i != 3}
-    moved = gen.use_composed(make_script(), visuals, 3)
-    assert moved == ["scene_03.png"] and (visuals / "_remplacées" / "scene_03.png").read_bytes() == before
-    entry = KeyframeGenerator.load_index(visuals).scenes["3"]
-    assert entry.kind == COMPOSED and entry.sha256 == sha256_file(visuals / "scene_03.png")
-    assert {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in others} == others
-    assert gen.still_kept(visuals, 3) is None and 3 in _playable(run_dir)
+    zone = Marks(
+        points={"person_1": Mark(x=0.5, y=0.5, confidence=1.0, source="click")}, values={"person_1_radius": 0.1}
+    )
+    (layers / "scene_03.marks.json").write_text(zone.model_dump_json(), encoding="utf-8")
+    first = (visuals / "scene_03.png").read_bytes()
+    analysis.save_png(visuals / "scene_03.png", d.decor(6))  # dropped by hand in the folder
+    gen.sync_scene(make_script(), visuals, 3)
+    entry = gen.load_index(visuals).layers["scene:3"]
+    assert entry.origin == "manual" and load_marks(layers, entry) is None
+    (visuals / "scene_03.png").write_bytes(first)
+    gen.sync_scene(make_script(), visuals, 3)
+    back = load_marks(layers, gen.load_index(visuals).layers["scene:3"])
+    assert back is not None and "person_1" in back.points
 
 
-def test_using_the_composed_image_is_refused_while_a_drawing_is_missing(run: tuple[Path, Path]) -> None:
-    _, visuals = run
-    analysis.save_png(visuals / "scene_03.png", d.decor(5))
-    with pytest.raises(ValueError, match="Scène 4"):
-        make()[0].use_composed(make_script(), visuals, 3)
-    assert (visuals / "scene_03.png").exists() and not (visuals / "_remplacées").exists()
+# --------------------------------------------------------------------------- videos made before #475
+
+
+def _old_run(visuals: Path, in_place: int) -> None:
+    """A video as it was: the drawing of scene 4 in ``layers/`` and, apart, another image in place."""
+    gen, _ = make()
+    gen.generate(make_script(), visuals)
+    index = gen.load_index(visuals)
+    (visuals / "scene_03.png").replace(visuals / LAYERS_DIR / "scene_3.png")
+    index.layers["scene:3"].file = "scene_3.png"
+    gen.save_index(visuals, index)
+    shown = KeyframeGenerator.load_index(visuals)
+    shown.scenes.pop("3")
+    KeyframeGenerator.save_index(visuals, shown)
+    analysis.save_png(visuals / "scene_03.png", d.decor(in_place))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("mode", ["2d", "still"])
+def test_two_pictures_of_an_old_video_are_put_together_without_losing_one(run: tuple[Path, Path], mode: str) -> None:
+    run_dir, visuals = run
+    _old_run(visuals, in_place=6)
+    drawing = sha256_file(visuals / LAYERS_DIR / "scene_3.png")
+    dropped = sha256_file(visuals / "scene_03.png")
+    save_choices(visuals, Choices(scenes={"3": SceneChoice(mode=mode)}))
+    used, other = (drawing, dropped) if mode == "2d" else (dropped, drawing)
+    before = _pictures(visuals)
+    found = shown_image(visuals, 3)
+    assert found is not None and sha256_file(found) == used, "the image the video uses"
+    assert [sha256_file(visuals / v.file) for v in scene_versions(visuals, 3)] == [other]
+    assert _pictures(visuals) == before, "looking writes nothing"
+
+    merge_scene(visuals, 3)
+    assert sha256_file(visuals / "scene_03.png") == used
+    assert [v.sha256 for v in scene_versions(visuals, 3)] == [other]
+    assert sorted(_pictures(visuals).values()) == sorted(before.values()), "no picture is deleted"
+    assert make()[0].load_index(visuals).layers["scene:3"].file == "../scene_03.png"
+    if mode == "2d":
+        assert 3 in _playable(run_dir)
 
 
 # --------------------------------------------------------------------------- the second try
@@ -393,14 +374,14 @@ def test_a_refused_drawing_is_neither_drawn_nor_paid_again_by_a_rerun(run: tuple
 def test_a_drawing_dropped_by_the_user_wins_and_its_mark_is_computed(run: tuple[Path, Path]) -> None:
     run_dir, visuals = run
     layers = visuals / LAYERS_DIR
-    analysis.save_png(layers / "lit_2.png", d.decor(2))
+    analysis.save_png(visuals / "scene_02.png", d.decor(2))
     gen, ai = make()
     with costs.context(run_dir, "visuals"):
         report = gen.generate(make_script(), visuals)
-    assert len(ai.calls) == 6 and "lit:2" in report.manual
+    assert len(ai.calls) == 6 and "lit:2" in report.reused
     entry = gen.load_index(visuals).layers["lit:2"]
     assert entry.origin == "manual" and load_marks(layers, entry) is not None
-    analysis.save_png(layers / "lit_2.png", d.decor(4))  # replaced after the first run: also kept
+    analysis.save_png(visuals / "scene_02.png", d.decor(4))  # replaced after the first run: also kept
     again, ai2 = make()
     again.generate(make_script(), visuals)
     assert ai2.calls == []
@@ -488,7 +469,7 @@ def test_a_click_survives_a_new_calculation_in_the_run(run: tuple[Path, Path]) -
     stored = load_marks(layers, entry)
     assert stored is not None
     stored.points["light"] = Mark(x=0.11, y=0.22, confidence=1.0, source="click")
-    (layers / "lit_0.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
+    (layers / "scene_00.marks.json").write_text(stored.model_dump_json(), encoding="utf-8")
     entry.marks_key = None  # force the calculation again
     index = gen.load_index(visuals)
     index.layers["lit:0"] = entry
@@ -520,11 +501,6 @@ def test_a_hand_written_image_prompt_is_honoured() -> None:
     gen, _ = make()
     specs, _, _ = gen.specs(script)
     assert "my own words" in specs[0].prompt
-
-
-@pytest.mark.slow
-def test_the_composed_image_is_the_size_of_the_video() -> None:
-    assert compose_still(d.decor()).shape == (CANVAS.height, CANVAS.width, 3)
 
 
 # --------------------------------------------------------------------------- command and plan
@@ -657,7 +633,6 @@ def test_the_report_names_the_flagged_drawings_and_the_progress_is_sent(run: tup
         if e["type"] == "progress" and e.get("step") == "visuals" and e.get("phase") == "drawing"
     ]
     assert steps and steps[-1].startswith("dessin ") and " / " in steps[-1]
-    assert any(e.get("phase") == "compose" for e in seen if e["type"] == "progress")
     drawings = {e["scene"]: e["status"] for e in seen if e["type"] == "scene" and isinstance(e["scene"], str)}
     assert drawings["scene:3"] == "done", "each drawing says started then done (#272)"
 

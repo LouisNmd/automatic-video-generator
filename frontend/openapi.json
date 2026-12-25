@@ -2272,17 +2272,6 @@
             "title": "Render Notes",
             "type": "array"
           },
-          "still_kept": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Still Kept"
-          },
           "threshold": {
             "default": 0.4,
             "title": "Threshold",
@@ -8662,17 +8651,6 @@
         "title": "Usage",
         "type": "object"
       },
-      "UseComposed": {
-        "properties": {
-          "confirmed": {
-            "default": false,
-            "title": "Confirmed",
-            "type": "boolean"
-          }
-        },
-        "title": "UseComposed",
-        "type": "object"
-      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -11587,7 +11565,7 @@
     },
     "/api/runs/{run}/layers/draw": {
       "post": {
-        "description": "Draw the missing drawings (paid, 409 with the plan until confirmed), then compose the stills.",
+        "description": "Draw the missing drawings (paid, 409 with the plan until confirmed), then take the images already there.",
         "operationId": "layers_draw_api_runs__run__layers_draw_post",
         "parameters": [
           {
@@ -12975,65 +12953,6 @@
           }
         },
         "summary": "Beam Set"
-      }
-    },
-    "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {
-      "post": {
-        "description": "Replace the image kept by hand with the composed one. Free, but the user's file is moved: it needs\n``confirmed``. The old file goes to ``visuals/_remplacées/``, never deleted.",
-        "operationId": "use_composed_api_runs__run__scenes__index__engine2d_use_composed_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run",
-            "required": true,
-            "schema": {
-              "title": "Run",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "index",
-            "required": true,
-            "schema": {
-              "title": "Index",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UseComposed"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Use Composed"
       }
     },
     "/api/runs/{run}/scenes/{index}/factcheck-fix": {

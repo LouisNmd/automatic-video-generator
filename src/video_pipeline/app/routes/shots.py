@@ -72,7 +72,8 @@ def _redraw(run_dir: Path, settings: Settings, raw: dict[str, Any]) -> tuple[int
     try:
         layers = LayerGenerator(settings)
         specs, _, _ = layers.specs(raw, None, visuals)
-        files = {spec.id: spec.file for spec in specs}
+        entries = layers.load_index(visuals).layers
+        files = {spec.id: entries[spec.id].file if spec.id in entries else spec.file for spec in specs}
         made = [i for i in layers.plan(raw, visuals).new if (visuals / LAYERS_DIR / files.get(i, "-")).is_file()]
     except ValueError:
         made = []

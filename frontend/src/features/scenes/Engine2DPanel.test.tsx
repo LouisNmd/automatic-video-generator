@@ -155,7 +155,7 @@ test("one launch button and one redraw button per scene, no duplicate", async ()
     screen.queryByRole("button", { name: /Prévisualiser la scène/ }),
   ).toBeNull();
   expect(
-    screen.queryByRole("button", { name: /Dessiner les calques \(/ }),
+    screen.queryByRole("button", { name: /Dessiner l'image \(/ }),
   ).toBeNull();
   expect(
     screen.queryByRole("button", { name: /^Redessiner (decor|face)/ }),
@@ -166,7 +166,6 @@ test("the free actions are in one « Plus d'actions » menu, and « Escape » cl
   view = {
     ...view,
     recipe_manual: true,
-    still_kept: "image déposée à la main",
   };
   panel();
   await screen.findByText(/gros plan/);
@@ -176,7 +175,6 @@ test("the free actions are in one « Plus d'actions » menu, and « Escape » cl
   for (const name of [
     "Vérifier les repères",
     "Revenir au choix automatique",
-    "Utiliser l'image composée",
   ]) {
     expect(within(menu).getByRole("button", { name })).toBeTruthy();
   }
@@ -195,7 +193,7 @@ test("the launch label follows the state: to draw, to launch, to launch again", 
   const first = panel();
   expect(
     await screen.findByRole("button", {
-      name: /Dessiner les calques et lancer l'animation \(≈/,
+      name: /Dessiner l'image et lancer l'animation \(≈/,
     }),
   ).toBeTruthy();
   first.unmount();
@@ -239,18 +237,18 @@ test("a drawing being made shows the old image dimmed with a text, never an empt
         onError={() => undefined}
         onJob={() => undefined}
         layerStatus={{ "decor:study": "started" }}
-        taskText="Dessin des calques… 1 sur 2"
+        taskText="Dessin des images… 1 sur 2"
       />
     </ConfirmProvider>,
   );
   await screen.findByText(/gros plan/);
   const old = (
-    await screen.findAllByAltText("Calque decor:study (en cours de dessin)")
+    await screen.findAllByAltText("Vignette de decor:study (en cours de dessin)")
   )[0];
   expect(old.className).toContain("dimmed");
   expect(screen.getAllByText("Dessin en cours…").length).toBeGreaterThan(0);
   expect(
-    screen.getByRole("button", { name: "Dessin des calques… 1 sur 2" }),
+    screen.getByRole("button", { name: "Dessin des images… 1 sur 2" }),
   ).toHaveProperty("disabled", true);
 });
 
@@ -441,13 +439,13 @@ describe("a 2D scene whose drawings are not made", () => {
       },
     ) as typeof fetch;
     panel();
-    expect(await screen.findByText(/ne sont pas dessinés/)).toBeTruthy();
+    expect(await screen.findByText(/n'est pas prête à être animée/)).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Prévisualiser la scène/ }),
     ).toBeNull();
     await userEvent.click(
       screen.getByRole("button", {
-        name: /Dessiner les calques et lancer l'animation \(≈/,
+        name: /Dessiner l'image et lancer l'animation \(≈/,
       }),
     );
     const confirm = await screen.findByRole("button", {
@@ -472,57 +470,7 @@ describe("a 2D scene whose drawings are not made", () => {
     view = { ...view, mode: "still", drawn: false, missing_drawings: 3 };
     panel();
     expect(await screen.findByText(/reste une image fixe/)).toBeTruthy();
-    expect(screen.queryByText(/ne sont pas dessinés/)).toBeNull();
-  });
-});
-
-describe("a scene whose image was dropped by hand (#218)", () => {
-  it("says the image is kept, that the video animates the layers, and replaces it only after a confirmation", async () => {
-    view = {
-      ...view,
-      still_kept:
-        "image déposée à la main : aucune entrée dans l'index des images",
-    };
-    panel();
-    expect(
-      await screen.findByText(/Image déposée à la main : conservée/),
-    ).toBeTruthy();
-    expect(screen.getByText(/animera les calques/)).toBeTruthy();
-    expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(
-      0,
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Utiliser l'image composée" }),
-    );
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(
-      screen.getByText(/dossier « _remplacées » de la vidéo/),
-    ).toBeTruthy();
-    expect(calls.filter((c) => c.url.endsWith("/use-composed"))).toHaveLength(
-      0,
-    );
-    view = { ...view, still_kept: null };
-    await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", {
-        name: "Utiliser l'image composée",
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        calls.some(
-          (c) =>
-            c.url.endsWith("/engine2d/use-composed") &&
-            c.body.confirmed === true,
-        ),
-      ).toBe(true),
-    );
-  });
-
-  it("shows nothing when the still is the composed one", async () => {
-    view = { ...view, still_kept: null };
-    panel();
-    await screen.findByText(/gros plan/);
-    expect(screen.queryByText(/Image déposée à la main/)).toBeNull();
+    expect(screen.queryByText(/n'est pas prête à être animée/)).toBeNull();
   });
 });
 

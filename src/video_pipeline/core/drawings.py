@@ -158,6 +158,45 @@ def load_marks(layers_dir: Path, entry: LayerEntry) -> Marks | None:
     return Marks.model_validate_json(path.read_text(encoding="utf-8"))
 
 
+#: A drawing whose file is this far from ``visuals/layers`` is the image of its scene (``../scene_03.png``, #475).
+IN_PLACE = "../"
+
+
+def relative_file(file: str) -> str:
+    """The path of a drawing under the visuals folder (``scene_03.png`` or ``layers/scene_3.png``)."""
+    return file.removeprefix(IN_PLACE) if file.startswith(IN_PLACE) else f"{LAYERS_DIR}/{file}"
+
+
+#: Marks of the images a scene had before, by the digest of the image: going back to an image brings them back.
+MARKS_KEPT = "marks_history.json"
+
+
+class _Kept(BaseModel):
+    images: dict[str, Marks] = Field(default_factory=dict)
+
+
+def swap_marks(layers_dir: Path, entry: LayerEntry, previous: str | None, current: str) -> None:
+    """The image of a drawing changes: set its marks aside and bring back those of the new image, if it had any.
+
+    A mark or a protected zone says something about one picture only: kept on another it would point at nothing.
+    """
+    if previous is None or previous == current:
+        return
+    kept_path = layers_dir / MARKS_KEPT
+    kept = _Kept.model_validate_json(kept_path.read_text(encoding="utf-8")) if kept_path.is_file() else _Kept()
+    path = marks_path(layers_dir, entry)
+    found = load_marks(layers_dir, entry)
+    if found is not None:
+        kept.images[previous] = found
+    back = kept.images.get(current)
+    if back is not None:
+        write_text_atomic(path, back.model_dump_json(indent=2), make_parents=True)
+    else:
+        path.unlink(missing_ok=True)
+    write_text_atomic(kept_path, kept.model_dump_json(indent=2), make_parents=True)
+    entry.marks_key = None
+
+
 def load_index(visuals_dir: Path) -> LayersIndex:
     path = visuals_dir / LAYERS_DIR / INDEX
     if not path.exists():

@@ -37,6 +37,6 @@ export const HOOK_FAMILY_LABELS: Record<string, string> = {
 /** How an image set aside was obtained (#238). */
 export const IMAGE_ORIGIN_LABELS: Record<string, string> = {
   generated: "générée",
-  composed: "composée avec les calques",
+  composed: "générée",
   manuel: "déposée par vous",
 };
