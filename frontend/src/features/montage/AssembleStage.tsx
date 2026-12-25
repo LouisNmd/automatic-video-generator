@@ -1,6 +1,7 @@
 import { Notice } from "../../ui/Notice";
 import { mediaUrl } from "../../api/client";
 import { AssemblyEffects } from "./AssemblyEffects";
+import { AssemblyNotes } from "../../shared/AssemblyNotes";
 import { sceneNumber } from "../../format";
 import type { RunCtx } from "../../shared/useRun";
 import { Button } from "../../ui/Button";
@@ -32,6 +33,7 @@ export function AssembleStage({ r }: { r: RunCtx }) {
               Un réglage a changé depuis l'assemblage : réassemblez la vidéo pour qu'il compte.
             </Notice>
           ) : null}
+          <AssemblyNotes readiness={detail.readiness} onOpenScene={openScene} />
           {/* Mounted only here: it reads its data again every time the stage is shown. */}
           <AssemblyEffects
             run={detail.id}

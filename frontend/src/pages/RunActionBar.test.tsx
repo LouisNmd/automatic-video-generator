@@ -336,14 +336,30 @@ describe("une seule action principale par étape et par état", () => {
     ).toHaveLength(0);
   });
 
-  it("scène : l'action principale valide la scène affichée, sans assemblage tant que tout n'est pas validé", async () => {
-    current = make(stagesAt("keyframes", "to_validate"), boardScenes());
+  it("scène : toutes les images là, « Assembler » est l'action principale et valider la scène reste facultatif (#481)", async () => {
+    current = make(
+      stagesAt("keyframes", "validated").map((s) => (s.stage === "assemble" ? { ...s, status: "ready" as const } : s)),
+      boardScenes(),
+    );
     fake();
     show("keyframes");
     const region = await bar();
-    expect(region.getByRole("button", { name: /^Valider la scène \d+/ })).toBeTruthy();
-    expect(region.queryByRole("button", { name: /^Assembler la vidéo/ })).toBeNull();
-    expect(region.getByText(/⌘ Entrée valide/)).toBeTruthy();
+    expect(region.getByRole("button", { name: "Assembler la vidéo · gratuit" }).className).toContain("primary");
+    expect(region.getByRole("button", { name: /^Valider la scène \d+$/ }).className).not.toContain("primary");
+    expect(region.getByText(/⌘ Entrée assemble/)).toBeTruthy();
+  });
+
+  it("une image manque : la barre la nomme et n'offre pas l'assemblage (#481)", async () => {
+    current = make(stagesAt("keyframes", "ready"), boardScenes(), {
+      readiness: { missing_images: [1], outdated_images: [], missing_clips: [], pending_clips: [] },
+    } as Partial<RunDetail>);
+    fake();
+    show("keyframes");
+    const region = await bar();
+    expect(region.getByRole("button", { name: "Lancer" }).className).toContain("primary");
+    expect(region.getByRole("button", { name: "Aller à la scène 2" })).toBeTruthy();
+    expect(region.queryByRole("button", { name: /^Assembler/ })).toBeNull();
+    expect(region.getByText("Image manquante : scène 2.")).toBeTruthy();
   });
 
   it("vérification avec une affirmation fausse : la validation dit pourquoi elle est bloquée et propose deux sorties", async () => {
@@ -828,5 +844,17 @@ describe("la barre n'est jamais vide et « Réassembler » reste possible (#480)
     await waitFor(async () =>
       expect((await bar()).getByRole("button", { name: "Réassembler · gratuit" }).className).toContain("primary"),
     );
+  });
+
+  it("les images et clips pas à jour sont dits avant d'assembler, avec un lien par scène (#481)", async () => {
+    current = make(stagesAt("assemble", "ready"), boardScenes(), {
+      readiness: { missing_images: [], outdated_images: [3, 8], missing_clips: [1], pending_clips: [] },
+    } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    expect(await screen.findByRole("button", { name: "Ouvrir la scène 4" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ouvrir la scène 9" })).toBeTruthy();
+    expect(screen.getByText(/elle sera montée telle quelle/)).toBeTruthy();
+    expect((await bar()).getByRole("button", { name: "Assembler la vidéo · gratuit" })).toBeTruthy();
   });
 });

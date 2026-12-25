@@ -4714,6 +4714,32 @@ export interface components {
             confirmed: boolean;
         };
         /**
+         * Readiness
+         * @description The scenes (0-based) concerned by each situation.
+         */
+        Readiness: {
+            /**
+             * Missing Clips
+             * @default []
+             */
+            missing_clips: number[];
+            /**
+             * Missing Images
+             * @default []
+             */
+            missing_images: number[];
+            /**
+             * Outdated Images
+             * @default []
+             */
+            outdated_images: number[];
+            /**
+             * Pending Clips
+             * @default []
+             */
+            pending_clips: number[];
+        };
+        /**
          * RecheckResult
          * @description What happened when the refused drawings were checked again with the current rules (free, no call).
          */
@@ -5122,6 +5148,7 @@ export interface components {
             published?: components["schemas"]["PublicationSummary"][];
             /** Quality */
             quality?: components["schemas"]["QualityWarningView"][];
+            readiness?: components["schemas"]["Readiness"];
             /** Reading Warnings */
             reading_warnings?: string[];
             review?: components["schemas"]["ReviewView"] | null;

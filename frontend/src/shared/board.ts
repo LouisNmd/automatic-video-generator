@@ -46,14 +46,15 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
   const keyframes = stages.find((s) => s.stage === "keyframes");
   const clips = stages.find((s) => s.stage === "clips");
   const states = scenes.flatMap((s) => PARTS.map((part) => partState(s, part)?.status ?? "locked"));
-  const done = scenes.filter(isDone).length;
-  let status: StageState["status"] = "ready";
+  const drawn = scenes.filter((s) => s.image).length;
+  // Nothing is validated here (#481): the engine says whether the images are complete (« validated »), to complete
+  // (« ready ») or outdated (« stale »).
+  let status: StageState["status"] = keyframes?.status ?? "locked";
+  if (status === "to_validate") status = "validated";
+  if (clips?.status === "stale" && status === "validated") status = "stale";
+  if (scenes.length === 0) status = "locked";
   if (states.includes("failed")) status = "failed";
   else if (states.includes("running")) status = "running";
-  else if (states.includes("stale")) status = "stale";
-  else if (scenes.length > 0 && done === scenes.length) status = "validated";
-  else if (states.includes("to_validate")) status = "to_validate";
-  else if (keyframes?.status === "locked" || scenes.length === 0) status = "locked";
   // Scenes without states (an old run): the engine's two stages say where it stands.
   const known = scenes.every(hasStates);
   if (!known) status = [keyframes, clips].find((s) => s && s.status !== "validated" && s.status !== "skipped")?.status ?? "validated";
@@ -70,7 +71,7 @@ export function boardStages(stages: StageState[], scenes: SceneView[]): StageSta
     stage: "scenes",
     label: "Scènes",
     status,
-    detail: known && scenes.length > 0 ? `${done} / ${scenes.length} scènes validées` : "",
+    detail: known && scenes.length > 0 && drawn < scenes.length ? `${drawn} / ${scenes.length} images` : "",
     stale_reason: forced ? null : (clips?.stale_reason ?? keyframes?.stale_reason ?? null),
   } as StageState;
   const out: StageState[] = [];

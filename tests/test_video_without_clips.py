@@ -13,6 +13,7 @@ from video_pipeline.core.config import Settings
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.workflow.planning import plan_run
 from video_pipeline.workflow.scene_actions import validate_part
+from video_pipeline.workflow.stage_gestures import start_without_clip_if_none
 from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .test_app_actions import app  # noqa: F401
@@ -41,7 +42,7 @@ def test_no_scene_animated_makes_clips_pointless_and_unlocks_assemble(tmp_path: 
     _all_2d(run, settings)
     stages = _stages(run, settings)
     assert stages["keyframes"] == "validated"
-    assert stages["clips"] == "skipped"
+    assert stages["clips"] == "validated", "nothing to animate: nothing is waited for (#481)"
     assert stages["assemble"] == "ready"
 
 
@@ -59,31 +60,15 @@ def test_an_assembled_video_can_be_validated_and_opens_publication(tmp_path: Pat
     assert stages["publish"] == "ready"
 
 
-def test_a_scene_back_in_clip_mode_makes_the_animation_count_again(tmp_path: Path) -> None:
-    run = _run(tmp_path)
-    (run / rs.FINAL).unlink()
-    settings = _no_factcheck()
-    _validated_upstream(run, settings)
-    _all_2d(run, settings)
-    ClipGenerator.set_selection(_mk(run), [1], 3)
-    stages = _stages(run, settings)
-    assert stages["clips"] != "skipped"
-    assert stages["assemble"] == "locked"
-
-
-def test_a_mixed_video_still_waits_for_its_clip(tmp_path: Path) -> None:
+def test_a_chosen_scene_without_clip_is_to_complete_but_never_holds_the_assembly_back(tmp_path: Path) -> None:
     run = _run(tmp_path)
     (run / rs.FINAL).unlink()
     settings = _no_factcheck()
     _validated_upstream(run, settings)
     ClipGenerator.set_selection(_mk(run), [1], 3)
-    for i in range(3):
-        validate_part(run, settings, i, "image")
-    for i in (0, 2):
-        validate_part(run, settings, i, "montage")
     stages = _stages(run, settings)
-    assert stages["clips"] != "skipped"
-    assert stages["assemble"] == "locked"
+    assert stages["clips"] == "ready"
+    assert stages["assemble"] == "ready"
 
 
 def test_the_plan_of_an_empty_selection_has_no_clip_and_no_empty_list(tmp_path: Path) -> None:
@@ -97,27 +82,27 @@ def test_the_plan_of_an_empty_selection_has_no_clip_and_no_empty_list(tmp_path: 
     assert not plan.scenes
 
 
-def test_validating_one_image_in_the_app_fixes_an_empty_selection(
+def test_validating_a_scene_in_the_app_changes_no_selection(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
     run = _run(workdir)
-    for clip in (run / rs.CLIPS_DIR).glob("scene_*.mp4") if (run / rs.CLIPS_DIR).is_dir() else []:
-        clip.unlink()
+    assert http.post(f"/api/runs/{run.name}/scenes/0/image/validate").status_code == 200
     assert ClipGenerator.selection(run / rs.CLIPS_DIR) is None
-    base = f"/api/runs/{run.name}/scenes"
-    assert http.post(f"{base}/0/image/validate").status_code == 200
+
+
+def test_drawing_or_assembling_from_the_app_starts_with_no_scene_chosen(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    for clip in (run / rs.CLIPS_DIR).glob("scene_*.mp4"):
+        clip.unlink()
+    start_without_clip_if_none(run)
     assert ClipGenerator.selection(run / rs.CLIPS_DIR) == []
 
 
-def test_a_run_that_already_has_clips_keeps_its_selection(
-    app: tuple[TestClient, AppContext, Path],  # noqa: F811
-) -> None:
-    http, _ctx, workdir = app
-    run = _run(workdir)
+def test_a_run_that_already_has_clips_keeps_its_selection(tmp_path: Path) -> None:
+    run = _run(tmp_path)
     _clip(run, 1)
-    base = f"/api/runs/{run.name}/scenes"
-    assert http.post(f"{base}/0/image/validate").status_code == 200
+    start_without_clip_if_none(run)
     assert ClipGenerator.selection(run / rs.CLIPS_DIR) is None
 
 

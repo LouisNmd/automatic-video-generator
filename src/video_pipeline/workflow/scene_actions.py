@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import contextlib
 import copy
 from pathlib import Path
 
 from ..core.config import Settings
 from ..core.run_state import RunState, Validation
 from .scene_validation import LABELS, PARTS, UPSTREAM, ScenePartState, part_fingerprints, read_facts, scene_states
-from .validation import validate_stage
 
 
 def validate_part(run_dir: Path, settings: Settings, index: int, part: str) -> list[dict[str, ScenePartState]]:
@@ -45,9 +43,7 @@ def validate_part(run_dir: Path, settings: Settings, index: int, part: str) -> l
         fingerprint=fps[part] or "", inputs={up: fps[up] or "" for up in UPSTREAM[part]}
     )
     run.save(run_dir)
-    states = scene_states(run_dir, settings)
-    _validate_global_stage(run_dir, settings, states, part)
-    return states
+    return scene_states(run_dir, settings)
 
 
 def scene_done(views: dict[str, ScenePartState]) -> bool:
@@ -93,7 +89,6 @@ def validate_scene(run_dir: Path, settings: Settings, index: int) -> tuple[list[
         raise ValueError(f"Le montage de la scène {number} n'est pas encore prêt.")
     run = RunState.load(run_dir)
     before_scenes = copy.deepcopy(run.scene_validations)
-    before_stages = copy.deepcopy(run.validations)
     try:
         for part in PARTS:
             current = scene_states(run_dir, settings)[index][part]
@@ -101,31 +96,17 @@ def validate_scene(run_dir: Path, settings: Settings, index: int) -> tuple[list[
                 continue
             validate_part(run_dir, settings, index, part)
     except ValueError:
-        # Nothing stays half done: the scene and the global stages go back to what they were.
+        # Nothing stays half done: the scene goes back to what it was.
         run = RunState.load(run_dir)
         run.scene_validations = before_scenes
-        run.validations = before_stages
         run.save(run_dir)
         raise
     states = scene_states(run_dir, settings)
     return states, next_scene_to_validate(states, index)
 
 
-#: The global stage each part completes.
+#: The global stage each part belongs to.
 GLOBAL_STAGE = {"image": "keyframes", "animation": "clips", "montage": "assemble"}
-
-
-def _validate_global_stage(
-    run_dir: Path, settings: Settings, states: list[dict[str, ScenePartState]], part: str
-) -> None:
-    """The last scene validated validates the global stage, by the same path as the stage's own button."""
-
-    concerned = [views[part].status for views in states if views[part].status != "skipped"]
-    if not concerned or any(status != "validated" for status in concerned):
-        return
-    # An earlier stage not validated, or the stage not made: the scenes stay validated, nothing more.
-    with contextlib.suppress(ValueError):
-        validate_stage(run_dir, settings, GLOBAL_STAGE[part])
 
 
 def reopen_part(run_dir: Path, settings: Settings, index: int, part: str) -> list[dict[str, ScenePartState]]:

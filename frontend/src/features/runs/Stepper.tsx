@@ -42,13 +42,20 @@ export function Stepper({
   return (
     <ol className="stepper" aria-label="Étapes de la vidéo">
       {stages.map((stage, index) => {
-        const text = STAGE_STATUS_TEXT[stage.status] ?? stage.status;
+        // « Scènes » is never validated (#481): it is ready, or some image is missing.
+        const board = stage.stage === "scenes";
+        const text =
+          (board ? (stage.status === "validated" ? "prête" : stage.status === "ready" ? "à compléter" : null) : null) ??
+          STAGE_STATUS_TEXT[stage.status] ??
+          stage.status;
         const label = `${index + 1}. ${stage.label} : ${stage.forced ? "validée de force" : text}`;
-        const first = stages.slice(0, index).find((s) => s.status !== "validated" && s.status !== "skipped");
+        const first = stages
+          .slice(0, index)
+          .find((s) => s.status !== "validated" && s.status !== "skipped" && s.stage !== "scenes");
         const hint = stage.status === "locked" && first ? `Validez d'abord « ${first.label} »` : null;
         const shown = current === stage.stage;
         const progress = stage.stage === "scenes" && stage.status !== "validated" ? stage.detail : stage.status === "running" ? stage.detail : null;
-        const extra = stage.forced ? "validée de force" : TEXT_SHOWN.has(stage.status) ? text : null;
+        const extra = stage.forced ? "validée de force" : TEXT_SHOWN.has(stage.status) || board ? text : null;
         return (
           <li key={stage.stage} className={`step-li step-li-${stage.status}`}>
             <Button

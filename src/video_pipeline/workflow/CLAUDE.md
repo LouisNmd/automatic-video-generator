@@ -19,7 +19,8 @@ script → factcheck → hook → voice → mood → cast → keyframes → [hum
 - `video-gen validate --force` (CLI only) wins over cache rules while fingerprints are unchanged; false facts still need `--accept-factcheck`; no cache key or cost plan may read `forced`.
 - The only automatic revalidations: `script` after a fix from Vérification (only if it was validated; the fact-check then rechecks only changed scenes), and `factcheck` after a hook choice whose claims are all confirmed.
 - `mood` (#407) has no task; skipped when characters were drawn before it was first validated. A save touching only title, description, hashtags, setting or palette keeps « Script » validated (`editing.outside_script`).
-- `scene_validation.py` (#160): image, animation and montage validated scene by scene; `keyframes`/`clips`/`assemble` then follow the scenes (only ever downgraded).
+- `scene_validation.py` (#160): image, animation and montage can be validated scene by scene. It is only a mark for the person (#481): no stage, price or gate reads it.
+- `validation.holds_back` / `blocker` are the one rule of the order: `keyframes` and `clips` never hold back (they say complete or not); the assembly needs a picture for every scene (`readiness.py`). The app assembles with `assemble --existing`, which calls nothing paid.
 - Removed options still count in old fingerprints (`fingerprints.py`: `_LEGACY_SOUND_*`, `_legacy_title`): keep them.
 
 ## Editing (`editing.py`, `hook_choice.py`)

@@ -5141,6 +5141,45 @@
         "title": "QueriesRequest",
         "type": "object"
       },
+      "Readiness": {
+        "description": "The scenes (0-based) concerned by each situation.",
+        "properties": {
+          "missing_clips": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Missing Clips",
+            "type": "array"
+          },
+          "missing_images": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Missing Images",
+            "type": "array"
+          },
+          "outdated_images": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Outdated Images",
+            "type": "array"
+          },
+          "pending_clips": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pending Clips",
+            "type": "array"
+          }
+        },
+        "title": "Readiness",
+        "type": "object"
+      },
       "RecheckResult": {
         "description": "What happened when the refused drawings were checked again with the current rules (free, no call).",
         "properties": {
@@ -6027,6 +6066,9 @@
             },
             "title": "Quality",
             "type": "array"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/Readiness"
           },
           "reading_warnings": {
             "items": {

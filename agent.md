@@ -42,7 +42,7 @@ Chaque vidéo est un dossier `output/<date>_<sujet>/` aux noms fixes (`core/run_
 | Montage | `engines/montage`, `engines/sound` | `captions.ass`, `assembly.json`, `final.mp4` |
 | Publication | `engines/titles`, `engines/publishing` | `titles.json`, `cover.png` |
 
-L'ordre et l'état des étapes sont décidés par `workflow/validation.py` ; le coût d'une action par `workflow/planning.py`, qui n'appelle rien. Le front affiche ce que le serveur dit et ne calcule rien. Vous validez avant toute dépense et avant le montage, et vous publiez à la main.
+L'ordre et l'état des étapes sont décidés par `workflow/validation.py` ; le coût d'une action par `workflow/planning.py`, qui n'appelle rien. Le front affiche ce que le serveur dit et ne calcule rien. Vous validez avant toute dépense, puis la vidéo assemblée (les scènes n'ont pas à être validées une à une), et vous publiez à la main.
 
 ## L'application Mac
 

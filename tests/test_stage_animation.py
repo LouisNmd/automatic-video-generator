@@ -107,7 +107,7 @@ def test_zero_scene_is_a_valid_choice_and_the_stage_validates_without_clip(
     _validated_until_keyframes(http, run)
     http.post(f"/api/runs/{run.name}/stages/keyframes/validate", json={})
     status = {s["stage"]: s["status"] for s in http.get(f"/api/runs/{run.name}").json()["stages"]}
-    assert status["clips"] == "to_validate", "nothing to make: the stage waits for the user's validation"
+    assert status["clips"] == "validated", "nothing to make: nothing is asked of the person (#481)"
 
     response = http.post(f"/api/runs/{run.name}/stages/clips/validate", json={"continue": True})
     assert response.status_code == 200, response.text
@@ -118,7 +118,7 @@ def test_zero_scene_is_a_valid_choice_and_the_stage_validates_without_clip(
 
     started = http.post(f"/api/runs/{run.name}/stages/assemble/run", json={})
     assert started.status_code == 200, started.text  # free: no confirmation
-    assert started.json()["command"] == ["assemble", str(run)]
+    assert started.json()["command"] == ["assemble", str(run), "--existing"]
     ctx.jobs.wait(started.json()["id"], timeout=20)
 
 
@@ -200,7 +200,7 @@ def test_the_clips_stage_state_follows_the_selection(tmp_path: Path) -> None:
     clips = run / rs.CLIPS_DIR
     ClipGenerator.set_selection(clips, [], 2)
     settings = Settings()
-    assert {s.stage: s for s in stage_states(run, settings)}["clips"].status in ("to_validate", "locked")
+    assert {s.stage: s for s in stage_states(run, settings)}["clips"].status in ("validated", "locked")
 
 
 @pytest.mark.slow
