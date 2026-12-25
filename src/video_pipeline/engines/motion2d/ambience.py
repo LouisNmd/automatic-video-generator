@@ -7,7 +7,6 @@ instant give the same pixels. Nothing draws at random.
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -15,6 +14,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from ...core.light_words import LAMP_WORDS, is_daytime
 from .layer import Canvas, Image
 from .words import has_word
 
@@ -39,43 +39,10 @@ wall (synthetic) +200. 110 sits between the brightest non-light (76) and the win
 brighter than the wall around it; a sky, a cliff or a lit rock is only a little brighter than its surroundings.
 There is deliberately no "touches the top edge" rule: the sky of that drawing does not touch it."""
 
-_DAY_WORDS = (
-    "day",
-    "daytime",
-    "sunny",
-    "sunlit",
-    "sunshine",
-    "morning",
-    "noon",
-    "midday",
-    "afternoon",
-    "blue sky",
-    "clear sky",
-)
-_LIGHT_WORDS = (
-    "night", "dusk", "evening", "candle", "lantern", "lamp", "torch", "fire", "fireplace", "lit window", "lit windows"
-)  # fmt: skip
-#: The words of ``_LIGHT_WORDS`` that name a thing that shines and is not a candle (played by the candles).
-_LAMP_WORDS = tuple(w for w in _LIGHT_WORDS if w not in ("night", "dusk", "evening", "candle"))
-
 
 def names_a_lamp(text: str) -> bool:
     """Whether the decor description names a lamp, a fire or a lit window (whole words, any case)."""
-    return _has_word(text.lower(), _LAMP_WORDS)
-
-
-def _has_word(text: str, words: tuple[str, ...]) -> bool:
-    return any(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
-
-
-def is_daytime(text: str) -> bool:
-    """True when the decor description says daylight and names no artificial light (whole words, any case).
-
-    ``birthday``, ``holiday`` or ``today`` do not count as ``day``. Nothing said means False: the decor keeps
-    flickering as before.
-    """
-    words = text.lower()
-    return _has_word(words, _DAY_WORDS) and not _has_word(words, _LIGHT_WORDS)
+    return has_word(text.lower(), LAMP_WORDS)
 
 
 def _contrast(gray: NDArray[np.float32], zone: NDArray[np.bool_], area: int) -> float:

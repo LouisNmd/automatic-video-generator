@@ -174,7 +174,7 @@ class LayerGenerator:
         key = self._key(spec, visuals_dir, layers_dir, index)
         if key is None or (
             entry.key != key
-            and not (spec.former and entry.key == self._key(spec, visuals_dir, layers_dir, index, spec.former))
+            and entry.key not in [self._key(spec, visuals_dir, layers_dir, index, f) for f in spec.former]
         ):
             return "draw"
         return "keep"  # a drawing « to check » is kept like another (#275): the person decides

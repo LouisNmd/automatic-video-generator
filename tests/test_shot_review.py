@@ -113,7 +113,7 @@ def test_a_drawing_made_with_the_former_prompt_stays_up_to_date(tmp_path: Path) 
     changed = 0
     for spec in specs:
         (layers / spec.file).write_bytes(b"drawn")
-        key = generator._key(spec, visuals, layers, index, spec.former or None)
+        key = generator._key(spec, visuals, layers, index, spec.former[-1] if spec.former else None)
         assert key is not None
         changed += key != generator._key(spec, visuals, layers, index)
         index.layers[spec.id] = LayerEntry(
