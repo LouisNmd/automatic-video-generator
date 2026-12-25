@@ -5,7 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-cv2 = pytest.importorskip("cv2")
+pytest.importorskip("cv2")
+
+import cv2
 
 from tests.test_motion2d_candles import candle, room
 from video_pipeline.engines.motion2d.recipes import Decor

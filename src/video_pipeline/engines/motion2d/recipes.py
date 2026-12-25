@@ -251,15 +251,17 @@ class Decor:
         found: list[Flame] = self._cached("candles", lambda: find_flames(self.base))
         return found
 
-    def _flame_points(self) -> list[tuple[int, int]]:
-        return [(f.x + f.w // 2, f.y + f.h // 2) for f in self._flames()]
+    def _flame_points(self, glass_only: bool = False) -> list[tuple[int, int]]:
+        flames = [f for f in self._flames() if f.glass or not glass_only]
+        return [(f.x + f.w // 2, f.y + f.h // 2) for f in flames]
 
     def _lit_places(self) -> Image | None:
         found: Image | None = self._cached("dust", lambda: _lit_zones(self.base))
         return found
 
     def _windows(self) -> bool:
-        return bool(self._cached("windows", lambda: glow(self.base, 1.0).box is not None))
+        lamps = self._flame_points(glass_only=True)  # a lamp with its flame in sight is played by the candles
+        return bool(self._cached("windows", lambda: glow(self.base, 1.0, lamps).box is not None))
 
     def _lamp_shows(self, candles: bool) -> bool:
         """In a lit plan, a drawn lamp or window lives by itself only when the decor names it and it is found (#468):
@@ -359,7 +361,7 @@ class Decor:
     def _build(self, wanted: set[str], ambience: str) -> None:
         """Prepare the effects to play: nothing else is kept."""
         k, words, scale = self.strength, self.words, self.scale
-        played = self._flame_points() if self.lit and "candles" in wanted else []
+        played = self._flame_points(glass_only=not self.lit) if "candles" in wanted else []
         self.glow = glow(self.base, 1.0 if "windows" in wanted else 0.0, played)
         under = self.underwater and not self.calm
         self.under = Underwater(self.base.shape[:2], scale) if under else None

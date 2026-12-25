@@ -12,6 +12,7 @@
 - **Une seule image par scène** : la vignette, la fiche, la couverture et la vidéo montrent la même ; changer de mode ou de plan type la garde sans rien payer ; une image déposée ou restaurée est celle qui s'anime (#475).
 - Fiche d'une scène : un seul cadre pour l'image, l'aperçu et le placement ; on ne place les personnages protégés, le faisceau ou les repères qu'après un clic sur leur bouton, « Terminé » ou Échap pour sortir (#482).
 - Moteur 2D : l'effet « Lumière qui vacille » est retiré (l'image entière ne pulse plus) ; les bougies reprennent leur halo complet et une lampe nommée et dessinée vit seule (#468).
+- Moteur 2D : la flamme d'une lampe à pétrole, dans son verre, bouge comme celle d'une bougie, plus doucement ; la case s'appelle « Bougies et lampes à flamme » (#472).
 
 ## 1.10.0 — décembre 2026
 
