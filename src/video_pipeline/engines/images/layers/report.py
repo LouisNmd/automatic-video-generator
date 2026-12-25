@@ -53,9 +53,6 @@ class LayersReport:
     #: Drawings that could not be made (id → error).
     failed: dict[str, str] = field(default_factory=dict)
     unplayable: dict[int, str] = field(default_factory=dict)
-    composed: list[int] = field(default_factory=list)
-    #: Scenes whose still image was kept (dropped by hand) while their layers were registered (#218).
-    kept_stills: list[int] = field(default_factory=list)
     #: Drawings not started because the circuit breaker opened (#216).
     skipped: list[str] = field(default_factory=list)
     #: The circuit breaker opened: ``MAX_FINAL_FAILURES`` calls failed in this run of the command (technical only).

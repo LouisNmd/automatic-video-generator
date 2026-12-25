@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
 from ..core.config import Settings
-from ..core.drawings import LEGACY_KINDS, layer_name
+from ..core.drawings import LEGACY_KINDS, layer_name, relative_file
 from ..core.hashing import sha256_file
 from ..core.scene2d_choices import load_choices, resolved_mode
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
@@ -72,7 +72,7 @@ def layers_review(run_dir: Path, settings: Settings) -> list[ReviewItem]:
                 kind=str(entry.kind),
                 scenes=[i + 1 for i in used[layer_id]],
                 reasons=list(entry.refusals),
-                file=f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}",
+                file=f"{rs.VISUALS_DIR}/{relative_file(entry.file)}",
                 version=sha256_file(path)[:12],
             )
         )

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { runFileUrl, type JobView } from "../../api/client";
 import {
-  applyComposedImage,
   changeEngine2d,
   drawLayers,
   engine2dView,
@@ -13,7 +12,7 @@ import {
   redrawLayers,
   setBeam,
 } from "../../api/engine2d";
-import { useConfirm, useConfirmText, withConfirmation } from "../../shared/Confirm";
+import { useConfirm, withConfirmation } from "../../shared/Confirm";
 import { formatUsd } from "../../format";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
@@ -48,7 +47,7 @@ interface Props {
   onMode?: (mode: string | null) => void;
   /** Status of each drawing being made by the running task (from its events): ``started``, ``done``, ``failed`` (#272). */
   layerStatus?: Record<string, string>;
-  /** What the running task is doing, in words (« Dessin des calques… 2 sur 5 »), when the server says (#272). */
+  /** What the running task is doing, in words (« Dessin des images… 2 sur 5 »), when the server says (#272). */
   taskText?: string | null;
 }
 
@@ -77,7 +76,6 @@ export function Engine2DPanel({
   const [report, setReport] = useState<Report | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const ask = useConfirm();
-  const askText = useConfirmText();
   const fail = (e: unknown) => onError((e as Error).message);
   const load = useCallback(() => {
     engine2dView<RawView>(run, index).then(
@@ -237,23 +235,6 @@ export function Engine2DPanel({
     }
   };
 
-  const replaceStill = async () => {
-    const ok = await askText(
-      `Utiliser l'image composée pour la scène ${number} ?`,
-      "Votre image est mise de côté dans le dossier « _remplacées » de la vidéo (rien n'est supprimé) et remplacée par l'image composée à partir des calques. Gratuit.",
-      "Utiliser l'image composée",
-    );
-    if (!ok) return;
-    onError(null);
-    try {
-      const done = await applyComposedImage<Result>(run, index, { confirmed: true });
-      setView(complete(done.view));
-      reload();
-    } catch (e) {
-      fail(e);
-    }
-  };
-
   const fileUrl = (layer: Layer) =>
     layer.file ? runFileUrl(run, layer.file, layer.version ?? undefined) : null;
   const layerById = (id: string) => view.layers.find((l) => l.id === id);
@@ -272,7 +253,7 @@ export function Engine2DPanel({
   const pickedLayer = mine.find((l) => l.id === pick) ?? refused[0] ?? mine[0];
   const launchLabel =
     view.missing_drawings > 0
-      ? `Dessiner les calques et lancer l'animation (≈ ${formatUsd(view.draw_usd)})`
+      ? `Dessiner l'image et lancer l'animation (≈ ${formatUsd(view.draw_usd)})`
       : view.preview_made
         ? "Relancer l'animation 2D"
         : "Lancer l'animation 2D";
@@ -359,21 +340,11 @@ export function Engine2DPanel({
               onSave={(placement) => beam(placement)}
             />
           ) : null}
-          {view.still_kept ? (
-            <div className="small" role="status">
-              <p>
-                Image déposée à la main : conservée. La vidéo animera les
-                calques ; pour voir votre image dans la vidéo, choisissez le
-                mode « Image fixe ».{" "}
-                <span className="muted">({view.still_kept})</span>
-              </p>
-            </div>
-          ) : null}
           {notDrawn ? (
             <div className="warn small" role="status">
               <p>
-                Les calques de cette scène ne sont pas dessinés : sans eux,
-                l'aperçu et la vidéo montreraient l'image fixe.
+                Cette scène n'est pas prête à être animée : l'aperçu et la
+                vidéo montreraient l'image fixe.
                 {view.missing_drawings === 0
                   ? " Un dessin a été refusé : gardez-le s'il est bon (gratuit), sinon redessinez-le ou déposez votre image ci-dessous."
                   : ""}
@@ -418,14 +389,6 @@ export function Engine2DPanel({
                   }
                 >
                   Revenir au choix automatique
-                </Button>
-              ) : null}
-              {view.still_kept ? (
-                <Button size="small"
-                  disabled={busy}
-                  onClick={() => replaceStill()}
-                >
-                  Utiliser l'image composée
                 </Button>
               ) : null}
             </MoreActions>

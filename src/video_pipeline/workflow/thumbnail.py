@@ -10,7 +10,7 @@ import cv2
 from ..core import cover_data
 from ..core.drawings import LAYERS_DIR
 from ..core.files import write_json_atomic
-from ..core.run_files import scene_image
+from ..core.scene_picture import shown_image
 from ..engines.motion2d.layer import load_bgr
 from ..engines.motion2d.recipes import decor_canvas
 from ..engines.motion2d.thumbnail import make_background
@@ -22,7 +22,7 @@ def create(run_dir: Path, script: dict[str, Any], choices: cover_data.Choices) -
     scene = cover.scene_of(run_dir, script, choices)
     key = cover.background_key(run_dir, script, choices)
     if cover_data.read_background(run_dir, key) is None:
-        drawing = scene_image(run_dir / "visuals", scene)
+        drawing = shown_image(run_dir / "visuals", scene)
         assert drawing is not None  # checked by scene_of
         picture = decor_canvas(load_bgr(drawing), 1.0)
         image, info = make_background(

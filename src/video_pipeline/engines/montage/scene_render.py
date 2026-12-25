@@ -322,8 +322,8 @@ def undrawn_2d(run_dir: Path, index: int, has_clip: bool) -> str | None:
     if _is_2d(run_dir, index):
         return None
     return (
-        f"La scène {index + 1} est en mode « Moteur 2D », mais ses calques ne sont pas encore dessinés (ou un dessin "
-        "a été refusé) : l'aperçu montrerait l'image fixe. Cliquez « Dessiner les calques » dans le bloc Moteur 2D, "
+        f"La scène {index + 1} est en mode « Moteur 2D », mais son image n'est pas encore prête (pas dessinée, ou "
+        "a été refusé) : l'aperçu montrerait l'image fixe. Cliquez « Lancer l'animation 2D » dans le bloc Moteur 2D, "
         "ou choisissez le mode « Image fixe »."
     )
 
@@ -337,8 +337,8 @@ def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str 
     numbers = ", ".join(str(i + 1) for i in missing)
     plural = len(missing) > 1
     return (
-        f"scène{'s' if plural else ''} {numbers} : mode Moteur 2D sans calques dessinés, la vidéo "
-        f"{'les' if plural else 'la'} montrera en image fixe. Dessinez les calques dans le bloc Moteur 2D, "
+        f"scène{'s' if plural else ''} {numbers} : mode Moteur 2D sans image prête, la vidéo "
+        f"{'les' if plural else 'la'} montrera en image fixe. Lancez l'animation 2D dans le bloc Moteur 2D, "
         "ou choisissez « Image fixe »."
     )
 

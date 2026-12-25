@@ -195,6 +195,15 @@ class KeyframeGenerator:
                 scenes.append(i)
         return cast, scenes
 
+    def key_of(self, raw: dict[str, Any], output_dir: Path, scene: int) -> str | None:
+        """The key the key frame of ``scene`` has today, None while a reference of the shot is missing."""
+        script = load_script(raw)
+        refs = [find_image(output_dir / CAST_DIR, c.id) for c in scene_cast(script, script.scenes[scene])]
+        if any(ref is None for ref in refs):
+            return None
+        prompt = keyframe_prompt(self.settings.visuals.style, script, script.scenes[scene])
+        return _key(self._model_key(), prompt, *(sha256_file(ref) for ref in refs if ref is not None))
+
     # ----------------------------------------------------------------- steps
 
     def _model_key(self) -> str:

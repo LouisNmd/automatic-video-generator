@@ -13,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
+from loguru import logger
 from pydantic import BaseModel, Field
 
 from ..core import run_files
@@ -24,6 +25,8 @@ from ..core.run_files import load_script
 from ..core.run_lock import run_lock
 from ..core.script_models import EMOTIONS, Camera, Staging, estimated_duration, first_sentence
 from ..core.script_rules import duration_offset, validate_script
+from ..engines.images.layers.generator import LayerGenerator
+from ..engines.images.layers.scene_files import merge_scene
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator, history
 from ..engines.images.visuals.models import ImageEntry
 from ..engines.publishing.base import normalize_hashtags
@@ -341,16 +344,46 @@ def save_fixed_scene(
         return revalidate_after_edit(run_dir, settings, "script")
 
 
-def restore_image(run_dir: Path, raw: dict[str, Any], kind: str, name: str, version: str) -> None:
+def _follow_image(settings: Settings, raw: dict[str, Any], visuals: Path, scene: int) -> None:
+    """The drawing of a scene follows its new image (#475): it is what the 2D engine animates."""
+    try:
+        LayerGenerator(settings).sync_scene(raw, visuals, scene)
+    except ValueError as e:  # a script from before the cartoon format: nothing animates it
+        logger.debug(f"scène {scene + 1} : pas de dessin à mettre à jour ({e})")
+
+
+def put_image(run_dir: Path, settings: Settings, raw: dict[str, Any], kind: str, name: str, data: bytes) -> None:
+    """Put an image of the person in place of a character's reference or of the image of a scene (free).
+
+    Raises:
+        ValueError: an unknown target or an unreadable image.
+        RunLockedError: the run is busy.
+    """
+    stem = image_stem(run_dir, raw, kind, name)
+    image_suffix(data)
+    visuals = run_dir / rs.VISUALS_DIR
+    with run_lock(run_dir, "drop-image"):
+        if kind == "scene":
+            merge_scene(visuals, int(name))
+        drop_image(stem, data, visuals)
+        if kind == "scene":
+            _follow_image(settings, raw, visuals, int(name))
+
+
+def restore_image(run_dir: Path, settings: Settings, raw: dict[str, Any], kind: str, name: str, version: str) -> None:
     """Put an older version of an image back (#238); the current one joins the history."""
     stem = image_stem(run_dir, raw, kind, name)
     visuals = run_dir / rs.VISUALS_DIR
     with run_lock(run_dir, "restore-image"):
+        if kind == "scene":
+            merge_scene(visuals, int(name))
         index = KeyframeGenerator.load_index(visuals)
         entries = index.cast if kind == "cast" else index.scenes
         key = name if kind == "cast" else str(int(name))
         entries[key] = history.restore(visuals, stem, version, entries.get(key))
         KeyframeGenerator.save_index(visuals, index)
+        if kind == "scene":
+            _follow_image(settings, raw, visuals, int(name))
 
 
 def image_suffix(data: bytes) -> str:

@@ -18,6 +18,7 @@ from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.drawings import load_marks
+from video_pipeline.core.run_state import RunState
 from video_pipeline.core.scene2d_choices import load_choices
 from video_pipeline.core.staging import RECIPE_LABELS
 from video_pipeline.engines.clips.generator import ClipGenerator
@@ -25,6 +26,8 @@ from video_pipeline.engines.images.layers import analysis
 from video_pipeline.engines.images.layers.generator import LayerGenerator
 from video_pipeline.engines.motion2d.render import is_2d
 from video_pipeline.engines.motion2d.scene2d_effects import drawing_signature
+from video_pipeline.workflow.fingerprints import fingerprint
+from video_pipeline.workflow.validation import Validation
 
 from . import test_layers_drawings as d
 from .test_app_actions import app  # noqa: F401
@@ -64,7 +67,7 @@ def test_the_panel_shows_the_plan_with_its_reason_the_words_and_the_drawings(
     assert next(o for o in view["options"] if o["current"])["recipe"] == "lit_character"
     (layer,) = view["layers"]
     assert layer["kind"] == "lit_character" and layer["status"] == "accepted" and layer["scenes"] == [0]
-    assert layer["file"].startswith("visuals/layers/") and [m["name"] for m in layer["marks"]] == ["light"]
+    assert layer["file"] == "visuals/scene_00.png" and [m["name"] for m in layer["marks"]] == ["light"]
 
 
 def test_an_old_script_without_a_description_keeps_the_old_screen(
@@ -92,7 +95,8 @@ def test_a_plan_type_only_saves_the_choice_and_never_draws_or_asks_confirmation(
     assert done.json()["job"] is None and not ctx.jobs.running()
     assert load_choices(run / "visuals").scenes["6"].recipe == "lit_character"
     options = done.json()["view"]["options"]
-    assert next(o for o in options if o["recipe"] == "lit_character")["new_drawings"] >= 1
+    assert next(o for o in options if o["recipe"] == "lit_character")["new_drawings"] == 0, "the image is kept (#475)"
+    assert done.json()["view"]["drawn"] is True
 
 
 @pytest.mark.slow
@@ -101,7 +105,7 @@ def test_launching_the_2d_animation_asks_confirmation_then_runs_one_task_with_th
 ) -> None:
     http, ctx, workdir = app
     run = _drawn_run(workdir)
-    http.put(_url(run, 6), json={"recipe": "lit_character"})
+    (run / "visuals" / "scene_06.png").unlink()  # a scene without an image has one to draw
     refused = http.post(f"/api/runs/{run.name}/layers/draw", json={"scenes": [6], "then_preview": True})
     assert refused.status_code == 409 and refused.json()["plan"]["paid"]
     assert not ctx.jobs.running()
@@ -182,13 +186,18 @@ def test_a_mark_outside_the_drawing_is_refused_and_a_hand_placed_mark_is_kept(
     ok = http.put(url, json={"layer": layer, "name": "light", "x": 0.31, "y": 0.62})
     assert ok.status_code == 200, ok.text
     visuals = run / "visuals"
-    index = LayerGenerator.load_index(visuals)
-    # A new calculation (the drawing is unchanged, then changed) never overwrites it.
+    # A new calculation never overwrites it; another picture has its own marks, and the first gets it back.
     gen, ai = make()
     ai.model = LayerGenerator(Settings()).ai.model
     script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
     gen.generate(script, visuals, None, False)
-    analysis.save_png(visuals / "layers" / index.layers[layer].file, d.decor(4))
+    image = visuals / "scene_00.png"
+    first = image.read_bytes()
+    analysis.save_png(image, d.decor(4))  # another picture: the click says nothing about it
+    gen.generate(script, visuals, None, False)
+    other = load_marks(visuals / "layers", LayerGenerator.load_index(visuals).layers[layer])
+    assert other is not None and other.points["light"].source == "computed"
+    image.write_bytes(first)
     gen.generate(script, visuals, None, False)
     kept = load_marks(visuals / "layers", LayerGenerator.load_index(visuals).layers[layer])
     assert kept is not None and kept.points["light"].source == "click" and kept.points["light"].x == 0.31
@@ -354,7 +363,7 @@ def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
     _http, _ctx, workdir = app
     run = _drawn_run(workdir, draw=False)
     why = scene_render.undrawn_2d(run, 0, has_clip=False)
-    assert why and "Dessiner les calques" in why and "scène 1" in why
+    assert why and "Lancer l'animation 2D" in why and "scène 1" in why
     assert scene_render.undrawn_2d(run, 0, has_clip=True) is None, "a clip is drawn by the classic path"
     save_choices(run / rs.VISUALS_DIR, Choices(scenes={"0": SceneChoice(mode="still")}))
     assert scene_render.undrawn_2d(run, 0, has_clip=False) is None, "the still image was chosen on purpose"
@@ -362,7 +371,7 @@ def test_a_2d_scene_without_drawings_is_not_previewed_as_a_still(
     monkeypatch.setattr(scene_render, "load_inputs", lambda settings, run_dir: SimpleNamespace(clips=[None] * 8))
     rendered: list[int] = []
     monkeypatch.setattr(scene_render, "render_scene", lambda *a, **k: rendered.append(1))
-    with pytest.raises(ValueError, match="calques ne sont pas encore dessinés"):
+    with pytest.raises(ValueError, match="son image n'est pas encore prête"):
         scene_render.render_preview(Settings(), run, 0)
     assert not rendered
 
@@ -397,10 +406,10 @@ def test_the_montage_warns_about_2d_scenes_without_drawings_without_blocking(
     keep_still = {str(i): SceneChoice(mode="still") for i in range(2, count)}
     save_choices(run / rs.VISUALS_DIR, Choices(scenes=keep_still))
     warnings = http.get(f"/api/runs/{run.name}/assembly").json()["warnings"]
-    found = [w for w in warnings if "sans calques" in w]
+    found = [w for w in warnings if "sans image prête" in w]
     assert found == [
-        "scènes 1, 2 : mode Moteur 2D sans calques dessinés, la vidéo les montrera en image fixe. "
-        "Dessinez les calques dans le bloc Moteur 2D, ou choisissez « Image fixe »."
+        "scènes 1, 2 : mode Moteur 2D sans image prête, la vidéo les montrera en image fixe. "
+        "Lancez l'animation 2D dans le bloc Moteur 2D, ou choisissez « Image fixe »."
     ]
 
 
@@ -411,7 +420,7 @@ def test_the_montage_has_no_such_warning_once_drawn(
     http, _ctx, workdir = app
     run = _with_timeline(_drawn_run(workdir))
     warnings = http.get(f"/api/runs/{run.name}/assembly").json()["warnings"]
-    assert not [w for w in warnings if "sans calques" in w]
+    assert not [w for w in warnings if "sans image prête" in w]
 
 
 # --------------------------------------------------------------------------- « tout dessiner » (#216)
@@ -535,79 +544,58 @@ def test_a_validated_image_is_announced_as_to_revalidate(
 
     http, _ctx, workdir = app
     run = _drawn_run(workdir)
-    from video_pipeline.core.run_state import RunState
-    from video_pipeline.workflow.validation import Validation
 
     state = RunState.load(run)
     state.validations["cast"] = Validation(fingerprint="x")
     state.save(run)
     validate_part(run, Settings(), 0, "image")
-    visuals = run / "visuals"
-    index = LayerGenerator.load_index(visuals)
-    (visuals / "layers" / index.layers["lit:0"].file).unlink()
-    del index.layers["lit:0"]  # scene 1 has a drawing to make again
-    LayerGenerator.save_index(visuals, index)
+    script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    script["scenes"][0]["staging"]["decor"] = "a burning harbour"  # scene 1 has a drawing to make again
+    (run / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
     summary = http.get(f"/api/runs/{run.name}/layers/summary").json()
     assert 1 in summary["scenes_to_draw"]
     assert any("Scène 1 : image déjà validée" in n for n in summary["notes"])
 
 
-# --------------------------------------------------------------------------- a still kept by hand (#218)
+# --------------------------------------------------------------------------- one image per scene (#475)
 
 
-def _dropped_run(workdir: Path) -> Path:
-    """A fully drawn run whose scene 4 (index 3) got an image dropped by hand before the drawings."""
-    run = _drawn_run(workdir, draw=False)
-    visuals = run / "visuals"
-    analysis.save_png(visuals / "scene_03.png", d.decor(5))
-    gen, ai = make()
-    ai.model = LayerGenerator(Settings()).ai.model
-    gen.generate(make_script(), visuals, None, False)
-    return run
+def _drop(run: Path, scene: int, variant: int) -> bytes:
+    target = run.parent / "dropped.png"
+    analysis.save_png(target, d.decor(variant))
+    return target.read_bytes()
 
 
 @pytest.mark.slow
-def test_a_scene_with_an_image_dropped_by_hand_says_so_and_still_animates(
+def test_a_dropped_image_is_the_one_of_the_panel_the_thumbnail_and_the_video(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
-    run = _dropped_run(workdir)
+    run = _drawn_run(workdir)
+    mine = _drop(run, 3, 5)
+    assert http.put(f"/api/runs/{run.name}/images/scene/3", content=mine).status_code == 200
     view = http.get(_url(run, 3)).json()
-    assert view["drawn"] is True and "déposée à la main" in view["still_kept"]
-    assert http.get(_url(run, 0)).json()["still_kept"] is None
-    assert is_2d(run, 3, False), "the video animates from the layers"
-    assert http.put(_url(run, 3), json={"mode": "still"}).status_code == 200
-    assert not is_2d(run, 3, False), "« Image fixe » shows the dropped image"
+    (layer,) = view["layers"]
+    assert layer["file"] == "visuals/scene_03.png" and view["drawn"] is True and "still_kept" not in view
+    assert (run / "visuals" / "scene_03.png").read_bytes() == mine and is_2d(run, 3, False)
+    detail = http.get(f"/api/runs/{run.name}").json()["scenes"][3]
+    assert detail["image"]["path"] == "visuals/scene_03.png" and len(detail["versions"]) == 1
+    back = http.post(f"/api/runs/{run.name}/images/scene/3/restore", json={"version": detail["versions"][0]["id"]})
+    assert back.status_code == 200, back.text
+    assert (run / "visuals" / "scene_03.png").read_bytes() != mine and is_2d(run, 3, False)
 
 
 @pytest.mark.slow
-def test_using_the_composed_image_needs_a_confirmation_and_moves_the_file_aside(
+def test_a_drawing_dropped_in_the_panel_is_the_image_of_its_scene(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
-    run = _dropped_run(workdir)
-    visuals = run / "visuals"
-    mine = (visuals / "scene_03.png").read_bytes()
-    others = {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in range(7) if i != 3}
-    refused = http.post(f"{_url(run, 3)}/use-composed", json={})
-    assert refused.status_code == 409 and (visuals / "scene_03.png").read_bytes() == mine
-    done = http.post(f"{_url(run, 3)}/use-composed", json={"confirmed": True})
-    assert done.status_code == 200 and done.json()["view"]["still_kept"] is None
-    assert (visuals / "_remplacées" / "scene_03.png").read_bytes() == mine
-    assert (visuals / "scene_03.png").read_bytes() != mine
-    from video_pipeline.engines.images.visuals import KeyframeGenerator
-
-    assert KeyframeGenerator.load_index(visuals).scenes["3"].kind == "composed"
-    assert {i: (visuals / f"scene_{i:02d}.png").read_bytes() for i in others} == others
-
-
-def test_using_the_composed_image_of_an_undrawn_scene_is_refused_in_french(
-    app: tuple[TestClient, AppContext, Path],  # noqa: F811
-) -> None:
-    http, _ctx, workdir = app
-    run = _drawn_run(workdir, draw=False)
-    answer = http.post(f"{_url(run, 3)}/use-composed", json={"confirmed": True})
-    assert answer.status_code == 422 and "calques" in answer.json()["detail"]
+    run = _drawn_run(workdir)
+    mine = _drop(run, 0, 6)
+    layer = http.get(_url(run, 0)).json()["layers"][0]["id"]
+    done = http.put(f"/api/runs/{run.name}/layers/image?layer={layer}", content=mine)
+    assert done.status_code == 200, done.text
+    assert (run / "visuals" / "scene_00.png").read_bytes() == mine
 
 
 def _refuse(run: Path, layer: str, reason: str, *, forget: str | None = None) -> None:
@@ -707,7 +695,7 @@ def test_an_object_scene_is_a_lit_object_unless_another_plan_is_picked(
     assert view["mode"] == "2d" and view["recipe"] == "lit_object" and view["recipe_manual"] is False
 
 
-def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
+def test_a_scene_keeps_its_image_when_it_is_animated_and_back(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     from video_pipeline.core.hashing import sha256_file
@@ -725,11 +713,10 @@ def test_an_object_scene_keeps_its_key_frame_when_it_is_animated(
     KeyframeGenerator.save_index(visuals, shown)
     before = frame.read_bytes()
     assert http.put(_url(run, 1), json={"recipe": "living_set"}).status_code == 200
-    gen, ai = make()
-    ai.model = LayerGenerator(Settings()).ai.model
-    gen.generate(script, visuals, {1})
-    assert frame.read_bytes() == before and is_2d(run, 1, False)
-    assert (visuals / "layers" / "decor_1.png").exists()
+    assert frame.read_bytes() == before and is_2d(run, 1, False), "animated at once, nothing drawn"
+    assert http.get(_url(run, 1)).json()["missing_drawings"] == 0
+    assert http.put(_url(run, 1), json={"mode": "still"}).status_code == 200
+    assert frame.read_bytes() == before
 
 
 @pytest.mark.slow
@@ -801,3 +788,27 @@ def test_a_beam_cannot_be_placed_before_the_scene_is_drawn(
     place = {"x1": 0.7, "y1": 0.2, "x2": 0.1, "y2": 0.4, "half": 0.04}
     assert http.put(f"{_url(run, 0)}/beam", json=place).status_code == 422
     assert http.get(_url(run, 0)).json()["beam"] is None
+
+
+@pytest.mark.slow
+def test_putting_two_pictures_together_leaves_what_was_validated_validated(
+    app: tuple[TestClient, AppContext, Path],  # noqa: F811
+) -> None:
+    """#475, a video made before: a change of mode moves the drawing into place without undoing anything."""
+    http, _ctx, workdir = app
+    run = _drawn_run(workdir)
+    visuals = run / "visuals"
+    index = LayerGenerator.load_index(visuals)
+    (visuals / "scene_03.png").replace(visuals / "layers" / "scene_3.png")
+    index.layers["scene:3"].file = "scene_3.png"
+    LayerGenerator.save_index(visuals, index)
+    analysis.save_png(visuals / "scene_03.png", d.decor(5))  # the dropped image the video did not use
+    used = (visuals / "layers" / "scene_3.png").read_bytes()
+    state = RunState.load(run)
+    state.validations["keyframes"] = Validation(fingerprint=fingerprint(run, Settings(), "keyframes") or "")
+    state.save(run)
+
+    assert http.put(_url(run, 3), json={"mode": "still"}).status_code == 200
+    assert (visuals / "scene_03.png").read_bytes() == used, "the image the video used stays the image"
+    found = RunState.load(run).validations["keyframes"]
+    assert found.fingerprint == fingerprint(run, Settings(), "keyframes")

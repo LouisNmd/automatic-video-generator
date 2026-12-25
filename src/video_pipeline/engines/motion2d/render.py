@@ -134,7 +134,7 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
     index = drawings.load_index(visuals)
     ids = playable(index, number, visuals / "layers")
     if ids is None:
-        raise ValueError(f"La scène {number} n'a pas de calques utilisables : refaites-les (video-gen layers).")
+        raise ValueError(f"La scène {number} n'a pas d'image utilisable : dessinez-la (video-gen layers).")
     script = load_script(json.loads((run_dir / rs.SCRIPT).read_text(encoding="utf-8")))
     scene: Scene = script.scenes[number]
     staging = scene.staging

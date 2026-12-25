@@ -83,7 +83,7 @@ def test_keeping_a_refused_drawing_is_free_and_it_is_never_drawn_again(run: tupl
     with costs.context(run_dir, "visuals"), contextlib.suppress(RuntimeError):
         gen.generate(SCRIPT, visuals, redraw={"scene:3"})
     assert "scene" in ai.kinds()[calls:]
-    stem = visuals / LAYERS_DIR / Path(kept.file).with_suffix("").name
+    stem = visuals / Path(kept.file).stem
     assert history.versions(visuals, stem), "the kept drawing was put aside, not lost"
 
 

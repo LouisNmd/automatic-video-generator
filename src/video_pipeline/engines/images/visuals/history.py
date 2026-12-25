@@ -81,7 +81,11 @@ def _unique(visuals_dir: Path, place: str, suffix: str, history: History) -> tup
 
 
 def archive(
-    visuals_dir: Path, stem: Path, entry: ImageEntry | None = None, now: datetime | None = None
+    visuals_dir: Path,
+    stem: Path,
+    entry: ImageEntry | None = None,
+    now: datetime | None = None,
+    version_id: str = "",
 ) -> list[Version]:
     """Move the image(s) found at ``stem`` (any extension) into ``_remplacées/`` and record them.
 
@@ -89,6 +93,7 @@ def archive(
         visuals_dir: The visuals folder of the run.
         stem: The place of the image without extension.
         entry: What the index remembers about the current image (kind, prompt, key), when known.
+        version_id: The name of the version, for an image that was already listed under it (#475).
         now: For tests.
 
     Returns:
@@ -102,12 +107,12 @@ def archive(
         if not old.is_file():
             continue
         digest = _sha(old)
-        version_id, target = _unique(visuals_dir, place, suffix, history)
+        number, target = _unique(visuals_dir, place, suffix, history)
         os.replace(old, target)
         # An index that remembers another file (a drop made by hand since) does not describe this one.
         known = entry if entry is not None and entry.sha256 in (None, digest) else None
         version = Version(
-            id=version_id,
+            id=version_id or number,
             file=target.relative_to(visuals_dir).as_posix(),
             kind=known.kind if known else MANUAL if entry is not None else "generated",
             prompt=known.prompt if known else "",
@@ -122,24 +127,33 @@ def archive(
     return added
 
 
-def record(
-    visuals_dir: Path, stem: Path, moved: Path, entry: ImageEntry | None = None, now: datetime | None = None
-) -> Version:
-    """Record a file that was already moved to ``_remplacées/`` by someone else (``use_composed``)."""
+def keep_as(visuals_dir: Path, stem: Path, file: Path, version_id: str, prompt: str = "") -> None:
+    """Move ``file``, wherever it is, into the history of the place ``stem`` under ``version_id`` (#475)."""
     history = load(visuals_dir)
     place = place_of(visuals_dir, stem)
+    _, target = _unique(visuals_dir, place, file.suffix, history)
+    os.replace(file, target)
     version = Version(
-        id=f"v{len(history.images.get(place, [])) + 1}",
-        file=moved.relative_to(visuals_dir).as_posix(),
-        kind=entry.kind if entry else MANUAL,
-        prompt=entry.prompt if entry else "",
-        key=entry.key if entry else "",
-        sha256=_sha(moved),
-        date=(now or datetime.now()).isoformat(timespec="seconds"),
+        id=version_id,
+        file=target.relative_to(visuals_dir).as_posix(),
+        prompt=prompt,
+        sha256=_sha(target),
+        date=datetime.now().isoformat(timespec="seconds"),
     )
     history.images.setdefault(place, []).append(version)
     _save(visuals_dir, history)
-    return version
+
+
+def move(visuals_dir: Path, source: Path, stem: Path, prefix: str) -> None:
+    """The versions of the place ``source`` become versions of the place ``stem``; their files stay where they are."""
+    history = load(visuals_dir)
+    found = history.images.pop(place_of(visuals_dir, source), [])
+    if not found:
+        return
+    renamed = [v.model_copy(update={"id": prefix + v.id}) for v in found]
+    place = place_of(visuals_dir, stem)
+    history.images[place] = renamed + history.images.get(place, [])
+    _save(visuals_dir, history)
 
 
 def versions(visuals_dir: Path, stem: Path) -> list[Version]:

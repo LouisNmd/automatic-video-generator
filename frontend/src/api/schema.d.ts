@@ -1074,7 +1074,7 @@ export interface paths {
         put?: never;
         /**
          * Layers Draw
-         * @description Draw the missing drawings (paid, 409 with the plan until confirmed), then compose the stills.
+         * @description Draw the missing drawings (paid, 409 with the plan until confirmed), then take the images already there.
          */
         post: operations["layers_draw_api_runs__run__layers_draw_post"];
         delete?: never;
@@ -1432,27 +1432,6 @@ export interface paths {
          * @description Go back to the detection.
          */
         delete: operations["beam_reset_api_runs__run__scenes__index__engine2d_beam_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run}/scenes/{index}/engine2d/use-composed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Use Composed
-         * @description Replace the image kept by hand with the composed one. Free, but the user's file is moved: it needs
-         *     ``confirmed``. The old file goes to ``visuals/_remplacées/``, never deleted.
-         */
-        post: operations["use_composed_api_runs__run__scenes__index__engine2d_use_composed_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3420,8 +3399,6 @@ export interface components {
             recipe_manual: boolean;
             /** Render Notes */
             render_notes?: string[];
-            /** Still Kept */
-            still_kept?: string | null;
             /**
              * Threshold
              * @default 0.4
@@ -6182,14 +6159,6 @@ export interface components {
              * @default 0
              */
             versions: number;
-        };
-        /** UseComposed */
-        UseComposed: {
-            /**
-             * Confirmed
-             * @default false
-             */
-            confirmed: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -9111,42 +9080,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    use_composed_api_runs__run__scenes__index__engine2d_use_composed_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run: string;
-                index: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UseComposed"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

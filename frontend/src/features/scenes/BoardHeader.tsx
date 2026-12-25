@@ -89,11 +89,11 @@ export function BoardHeader({
           ) : null}
           {toDraw.length > 0 ? (
             <span className="small">
-              {toDraw.length} {plural(toDraw.length, "scène sans calques", "scènes sans calques")}
+              {toDraw.length} {plural(toDraw.length, "scène sans image", "scènes sans image")}
               {layers && layers.usd_high > 0 ? ` · ≈ ${formatUsd(layers.usd_high)}` : ""} ·{" "}
               <Button
                 disabled={busy}
-                title="Dessine les calques manquants des scènes en moteur 2D, les compose, puis lance leur aperçu (une confirmation avant tout paiement)."
+                title="Dessine les images manquantes des scènes en moteur 2D, puis lance leur aperçu (une confirmation avant tout paiement)."
                 onClick={() =>
                   task("Lancer l'animation 2D des scènes", (confirmed) =>
                     drawLayers(run, { scenes: null, then_preview: true, confirmed }),

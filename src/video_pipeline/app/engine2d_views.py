@@ -18,6 +18,7 @@ from ..core.drawings import (
     LayersIndex,
     layer_name,
     load_marks,
+    relative_file,
 )
 from ..core.hashing import sha256_file
 from ..core.run_files import load_script
@@ -137,9 +138,6 @@ class Engine2DView(BaseModel):
     #: Drawings of the current plan type still to make (paid) and what they would cost at most.
     missing_drawings: int = 0
     draw_usd: float = 0.0
-    #: Set when the scene animates from its layers but the still image is another one (dropped by hand, #218):
-    #: the reason, in French. The button « Utiliser l'image composée » is offered then.
-    still_kept: str | None = None
     #: A French sentence when the scene's old plan type no longer exists (#279), else None.
     notice: str | None = None
     #: True when the preview of the scene exists (« Relancer l'animation 2D » instead of « Lancer », #272).
@@ -198,7 +196,7 @@ def _urls(run_dir: Path, entry: LayerEntry) -> tuple[str | None, str | None]:
     path = run_dir / rs.VISUALS_DIR / LAYERS_DIR / entry.file
     if not path.is_file():
         return None, None
-    return f"{rs.VISUALS_DIR}/{LAYERS_DIR}/{entry.file}", sha256_file(path)[:12]
+    return f"{rs.VISUALS_DIR}/{relative_file(entry.file)}", sha256_file(path)[:12]
 
 
 def _cast_names(run_dir: Path) -> dict[str, str]:
@@ -394,7 +392,6 @@ def build_view(run_dir: Path, settings: Settings, index: int) -> Engine2DView:
         preview_made=(run_dir / "segments" / f"preview_{index:02d}.mp4").is_file(),
         preview_stale=previews.stale(index),
         render_notes=previews.notes(index) if mode == "2d" else [],
-        still_kept=generator.still_kept(visuals, index) if scene_layers is not None and drawn else None,
     )
 
 

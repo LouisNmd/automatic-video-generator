@@ -9,10 +9,11 @@ with its reasons, and listed in the
 sent twice for the same answer: every drawing is written to the index the moment it is received, and a drawing is not
 drawn again until the prompt changes, the user drops their own image, or a redraw is asked.
 
-Files (``<run>/visuals/layers/``): ``index.json``, ``<name>.png``, ``<name>.marks.json``. Paths are relative.
-A drawing the user drops in that folder always wins; its marks are recomputed.
-At the end, a still image of each scene is composed from its layers for free (``compose``) and saved as the image
-of the scene (``visuals/scene_NN.png``), unless the user dropped their own.
+The drawing **is** the image of its scene (#475): it is written to ``visuals/scene_NN.png`` and the entry of the
+drawing points there (``../scene_NN.png``). ``visuals/layers/`` only describes it (``index.json``, marks, beam).
+A scene that already has an image is not drawn again, whatever the plan type: the image is taken as it is. An image
+the user drops or restores becomes the drawing; its marks are its own. In a video made before this rule, a drawing
+still lies in ``visuals/layers/``; the two are put together by ``scene_picture`` when the person acts on the scene.
 """
 
 from __future__ import annotations
@@ -27,27 +28,31 @@ from typing import TYPE_CHECKING, Any
 from loguru import logger
 
 from ....core import costs, drawings, events
-from ....core.config import Settings
+from ....core.config import Settings, resource_path
 from ....core.drawings import (
+    IN_PLACE,
     LAYERS_DIR,
     MARKED_KINDS,
     LayerEntry,
     LayersIndex,
     load_marks,
     marks_path,
+    swap_marks,
 )
 from ....core.files import write_text_atomic
 from ....core.hashing import sha256_file
-from ....core.run_files import load_script
+from ....core.run_files import load_script, scene_image
 from ....core.script_models import Script
 from ....core.staging import Recipe
 from ..visuals import CAST_DIR, KeyframeGenerator, history
 from ..visuals.ai_image import GeminiImageGenerator
+from ..visuals.images import add_label
+from ..visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
 from . import marks as marks_mod
 from .refusals import KeepResult, RecheckResult, latest_measures, write_journal
 from .report import LayersPlan, LayersReport
+from .scene_files import IMAGE_SUFFIXES, drawing_of, layer_key, merge_scene, register
 from .specs import LayerError, LayerSpec, planned_recipes, scene_specs
-from .stills import IMAGE_SUFFIXES, compose_pass, layer_key, move_still_aside, still_kept
 
 if TYPE_CHECKING:
     from .checks import Inspection
@@ -150,17 +155,22 @@ class LayerGenerator:
         index: LayersIndex,
         forced: set[str],
     ) -> str:
-        """``draw``, ``keep`` or ``manual``."""
-        path = layers_dir / spec.file
+        """``draw``, ``keep``, ``manual`` (the person's own image) or ``adopt`` (the scene already has an image)."""
         entry = index.layers.get(spec.id)
         if spec.id in forced:
             return "draw"
+        image = scene_image(visuals_dir, min(spec.scenes))
+        if entry is None:
+            if image is not None:
+                return "adopt"  # one scene, one image (#475): changing how it is played never draws
+            return "manual" if (layers_dir / spec.file).exists() else "draw"
+        path = layers_dir / entry.file
         if entry is not None and entry.origin == "kept" and path.exists() and entry.sha256 == sha256_file(path):
             return "keep"  # the person kept it (#257): never drawn again by itself, only « Redessiner » replaces it
-        if path.exists() and (entry is None or entry.sha256 != sha256_file(path) or entry.origin == "manual"):
+        if path.exists() and (entry.sha256 != sha256_file(path) or entry.origin == "manual"):
             return "manual"
-        if not path.exists() or entry is None:
-            return "draw"
+        if not path.exists():
+            return "adopt" if image is not None else "draw"
         key = self._key(spec, visuals_dir, layers_dir, index)
         if key is None or (
             entry.key != key
@@ -208,7 +218,7 @@ class LayerGenerator:
         scenes: set[int] | None = None,
         redraw: set[str] | None = None,
     ) -> LayersReport:
-        """Make the missing drawings, compute the marks, compose the still image of every scene.
+        """Make the missing drawings, take the images already there and compute the marks.
 
         Args:
             raw_script: content of ``script.json``.
@@ -224,18 +234,27 @@ class LayerGenerator:
             return LayersReport(unplayable=unplayable)  # an old run, or nothing chosen: nothing is created
         layers_dir = visuals_dir / LAYERS_DIR
         layers_dir.mkdir(parents=True, exist_ok=True)
+        forced = redraw or set()
+        # A video made before #475: put the two pictures of a scene together before its image is replaced, one at a
+        # time and before the index is read.
+        before = self.load_index(visuals_dir)
+        for spec in specs:
+            if self._decide(spec, visuals_dir, layers_dir, before, forced) in ("draw", "adopt"):
+                merge_scene(visuals_dir, min(spec.scenes))
         index = self.load_index(visuals_dir)
         report = LayersReport(unplayable=unplayable)
         report.scenes_of = {s.id: sorted(s.scenes) for s in specs}
         by_id = {s.id: s for s in specs}
-        forced = redraw or set()
         total = len(self.plan(raw_script, visuals_dir, scenes, redraw).new)  # for « dessin k / N »
         jobs: list[LayerSpec] = []
         for spec in specs:
             decision = self._decide(spec, visuals_dir, layers_dir, index, forced)
             if decision == "manual":
-                self._adopt(spec, layers_dir, index)
+                self._adopt(spec, visuals_dir, index)
                 report.manual.append(spec.id)
+            elif decision == "adopt":
+                self._adopt(spec, visuals_dir, index)
+                report.reused.append(spec.id)
             elif decision == "draw":
                 jobs.append(spec)
             else:
@@ -243,15 +262,14 @@ class LayerGenerator:
                 entry = index.layers.get(spec.id)
                 if entry is not None and entry.refused:
                     report.refused[spec.id] = entry.refusals
-        self._run_jobs(jobs, visuals_dir, layers_dir, index, report, total)
+        self._run_jobs(jobs, raw_script, visuals_dir, layers_dir, index, report, total)
         self.save_index(visuals_dir, index)
-        events.progress("visuals", "Composition…", phase="compose")
         self._marks_pass(by_id, layers_dir, index)
-        compose_pass(self.settings, self.recipes, raw_script, used, specs, visuals_dir, layers_dir, index, report)
+        register(self.recipes(load_script(raw_script), visuals_dir), used, specs, visuals_dir, index)
         self.save_index(visuals_dir, index)
         report.flagged = self._flagged(report, layers_dir, index)
         logger.info(
-            f"Calques : {len(report.drawn)} dessinés, {len(report.reused) + len(report.manual)} réutilisés, "
+            f"Dessins : {len(report.drawn)} dessinés, {len(report.reused) + len(report.manual)} réutilisés, "
             f"{len(report.refused)} refusés, {len(report.failed)} en échec"
         )
         events.emit("layers_report", **report.summary())
@@ -268,7 +286,7 @@ class LayerGenerator:
                 + "Dessins non faits : "
                 + " ; ".join(lines)
                 + ". Relancez la commande : seuls les dessins manquants sont demandés. Vous pouvez aussi déposer "
-                f"votre dessin à la place (même nom de fichier, dans {layers_dir})."
+                f"votre dessin à la place (nommé scene_NN, dans {visuals_dir})."
             )
         return report
 
@@ -302,29 +320,73 @@ class LayerGenerator:
         done = len(report.drawn) + len(report.failed)
         events.progress("visuals", f"dessin {done} / {total}", phase="drawing")
 
-    def adopt_dropped(self, spec: LayerSpec, layers_dir: Path, index: LayersIndex, specs: dict[str, LayerSpec]) -> None:
-        """Take the drawing the user just dropped, then compute the marks that changed."""
-        self._adopt(spec, layers_dir, index)
-        self._marks_pass(specs, layers_dir, index)
+    def _adopt(self, spec: LayerSpec, visuals_dir: Path, index: LayersIndex) -> None:
+        """Take the image that is there as the drawing of the scene: free, its marks are its own.
 
-    def _adopt(self, spec: LayerSpec, layers_dir: Path, index: LayersIndex) -> None:
-        """A drawing the user dropped: kept as it is, marked as theirs (its marks are recomputed)."""
-        path = layers_dir / spec.file
+        An image the person put there stays theirs (never drawn again by itself). A generated one is remembered with
+        the request of the scene as it is now, so that a change of text or of character draws it again.
+        """
+        layers_dir = visuals_dir / LAYERS_DIR
         previous = index.layers.get(spec.id)
-        index.layers[spec.id] = LayerEntry(
-            key="",
+        number = min(spec.scenes)
+        image = scene_image(visuals_dir, number)
+        mine = layers_dir / (previous.file if previous else spec.file)
+        if image is not None and (previous is None or not mine.is_file()):
+            path, file = image, IN_PLACE + image.name
+        else:
+            path, file = mine, previous.file if previous else spec.file
+        digest = sha256_file(path)
+        shown = KeyframeGenerator.load_index(visuals_dir).scenes.get(str(number))
+        made_by_the_person = previous is not None or shown is None or shown.kind == MANUAL or shown.sha256 != digest
+        key = None if made_by_the_person else self._key(spec, visuals_dir, layers_dir, index)
+        entry = LayerEntry(
+            key=key or "",
             kind=spec.kind,
-            file=spec.file,
-            origin="manual",
-            sha256=sha256_file(path),
+            file=file,
+            origin="generated" if key else "manual",
+            sha256=digest,
             prompt=spec.prompt,
             scenes=sorted(spec.scenes),
-            marks_key=previous.marks_key if previous and previous.sha256 == sha256_file(path) else None,
         )
+        if previous is not None:
+            entry.marks_key = previous.marks_key
+            swap_marks(layers_dir, entry, previous.sha256, digest)
+        elif (same := drawing_of(index, number)) is not None and same.sha256 == digest:
+            entry.marks_key = same.marks_key  # another plan type of the same picture: its marks stay
+        index.layers[spec.id] = entry
+
+    def sync_scene(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> None:
+        """Make the drawing of a scene follow its image, after the person changed one or the other (free).
+
+        Nothing is drawn: a scene without an image waits for « Dessiner ». A video made before #475 gets its two
+        pictures put together here (``merge_scene``).
+        """
+        merge_scene(visuals_dir, scene)
+        specs, used, _ = self.specs(raw_script, {scene}, visuals_dir)
+        if not specs or scene_image(visuals_dir, scene) is None:
+            return
+        layers_dir = visuals_dir / LAYERS_DIR
+        layers_dir.mkdir(parents=True, exist_ok=True)
+        index = self.load_index(visuals_dir)
+        for spec in specs:
+            entry = index.layers.get(spec.id)
+            if entry is None:
+                self._adopt(spec, visuals_dir, index)
+                continue
+            found = scene_image(visuals_dir, scene)
+            assert found is not None
+            if entry.file.startswith(IN_PLACE):
+                entry.file = IN_PLACE + found.name
+            if (layers_dir / entry.file).is_file() and entry.sha256 != sha256_file(layers_dir / entry.file):
+                self._adopt(spec, visuals_dir, index)
+        self._marks_pass({s.id: s for s in specs}, layers_dir, index)
+        register(self.recipes(load_script(raw_script), visuals_dir), used, specs, visuals_dir, index)
+        self.save_index(visuals_dir, index)
 
     def _run_jobs(
         self,
         jobs: list[LayerSpec],
+        raw_script: dict[str, Any],
         visuals_dir: Path,
         layers_dir: Path,
         index: LayersIndex,
@@ -343,7 +405,7 @@ class LayerGenerator:
                     return
             events.scene("visuals", spec.id, "started")
             try:
-                entry = self._draw(spec, visuals_dir, layers_dir, index)
+                entry = self._draw(spec, raw_script, visuals_dir, layers_dir, index)
             except Exception as e:
                 logger.error(f"{spec.id} : génération en échec ({e})")
                 events.scene("visuals", spec.id, "failed", error=str(e))
@@ -364,7 +426,14 @@ class LayerGenerator:
         with ThreadPoolExecutor(max_workers=max(1, self.settings.visuals.max_workers)) as pool:
             list(pool.map(run, jobs))
 
-    def _draw(self, spec: LayerSpec, visuals_dir: Path, layers_dir: Path, index: LayersIndex) -> LayerEntry:
+    def _draw(
+        self,
+        spec: LayerSpec,
+        raw_script: dict[str, Any],
+        visuals_dir: Path,
+        layers_dir: Path,
+        index: LayersIndex,
+    ) -> LayerEntry:
         """One drawing: one call, one check. A refused drawing is kept in place with its reasons (#275)."""
         references: list[Path] = []
         for character_id in spec.cast:
@@ -374,9 +443,9 @@ class LayerGenerator:
             references.append(ref)
         key = self._key(spec, visuals_dir, layers_dir, index)
         assert key is not None
-        target = layers_dir / spec.file
+        first_scene = min(spec.scenes)
+        target = visuals_dir / f"scene_{first_scene:02d}.png"
         tmp = target.with_name(f"{target.stem}.new.png")
-        first_scene = min(spec.scenes) if spec.scenes else None
         with costs.scene(first_scene):
             self.ai.generate(spec.prompt, tmp, references)
         # Late: they load NumPy and OpenCV, which reading an index or a plan does not need.
@@ -390,17 +459,40 @@ class LayerGenerator:
         if hard:
             reasons = "; ".join(r.french for r in hard)
             logger.warning(f"{spec.id} : refusé par le contrôle ({reasons}), gardé à vérifier")
-        history.archive(visuals_dir, target.with_suffix(""))  # the drawing it replaces is kept (#238)
-        os.replace(tmp, target)
-        return LayerEntry(
+        label = self.settings.visuals.label
+        if label:
+            labelled = target.with_name(target.stem + ".labelled.png")
+            add_label(tmp, labelled, label, resource_path(self.settings.captions.fonts_dir))
+            os.replace(labelled, tmp)
+        with self._lock:  # the history is one file for the whole run
+            shown = KeyframeGenerator.load_index(visuals_dir)
+            history.archive(visuals_dir, target.with_suffix(""), shown.scenes.get(str(first_scene)))  # kept (#238)
+            for suffix in IMAGE_SUFFIXES:
+                target.with_suffix(suffix).unlink(missing_ok=True)
+            os.replace(tmp, target)
+            digest = sha256_file(target)
+            # The key of the key frame of the same scene: shown as a still or filmed, it is kept until a text or a
+            # character changes. Without one (a reference of the shot is missing), it is kept whatever happens.
+            frame_key = KeyframeGenerator(self.settings).key_of(raw_script, visuals_dir, first_scene)
+            kind = GENERATED if frame_key else COMPOSED
+            shown.scenes[str(first_scene)] = ImageEntry(
+                key=frame_key or "", file=target.name, kind=kind, sha256=digest, prompt=spec.prompt
+            )
+            KeyframeGenerator.save_index(visuals_dir, shown)
+        entry = LayerEntry(
             key=key,
             kind=spec.kind,
-            file=spec.file,
-            sha256=sha256_file(target),
+            file=IN_PLACE + target.name,
+            sha256=digest,
             prompt=spec.prompt,
             refusals=[r.french for r in hard],
             scenes=sorted(spec.scenes),
         )
+        previous = index.layers.get(spec.id)
+        if previous is not None:
+            entry.marks_key = previous.marks_key
+            swap_marks(layers_dir, entry, previous.sha256, digest)
+        return entry
 
     def _journal(self, layers_dir: Path, spec: LayerSpec, attempt: int, inspected: Inspection) -> None:
         """Append one line to ``refusals.jsonl`` when a try had something to say: codes, reasons, measures (#257)."""
@@ -431,7 +523,7 @@ class LayerGenerator:
         Raises:
             ValueError: in French, when the drawing is unknown, has no file, or is not refused.
         """
-        specs, used, _ = self.specs(raw_script, None, visuals_dir)
+        specs, _, _ = self.specs(raw_script, None, visuals_dir)
         by_id = {s.id: s for s in specs}
         layers_dir = visuals_dir / LAYERS_DIR
         index = self.load_index(visuals_dir)
@@ -455,12 +547,6 @@ class LayerGenerator:
                 "Les repères de ce dessin n'ont pas pu être calculés : placez-les à la main dans le panneau."
             )
         self.save_index(visuals_dir, index)
-        mine = [i for i in used if i in entry.scenes]
-        if mine:
-            compose_pass(
-                self.settings, self.recipes, raw_script, mine, specs, visuals_dir, layers_dir, index, LayersReport()
-            )
-            self.save_index(visuals_dir, index)
         return KeepResult(layer=layer_id, warnings=warnings)
 
     def recheck(self, raw_script: dict[str, Any], visuals_dir: Path) -> RecheckResult:
@@ -473,7 +559,7 @@ class LayerGenerator:
         from ...motion2d.layer import load_bgr
         from .checks import inspect_layer
 
-        specs, used, _ = self.specs(raw_script, None, visuals_dir)
+        specs, _, _ = self.specs(raw_script, None, visuals_dir)
         by_id = {s.id: s for s in specs}
         layers_dir = visuals_dir / LAYERS_DIR
         index = self.load_index(visuals_dir)
@@ -499,10 +585,6 @@ class LayerGenerator:
         self.save_index(visuals_dir, index)
         if result.accepted:
             self._marks_pass(by_id, layers_dir, index)
-            touched = [i for i in used if any(i in index.layers[a].scenes for a in result.accepted)]
-            compose_pass(
-                self.settings, self.recipes, raw_script, touched, specs, visuals_dir, layers_dir, index, LayersReport()
-            )
             self.save_index(visuals_dir, index)
         return result
 
@@ -512,10 +594,9 @@ class LayerGenerator:
         """Compute the mark of every lit drawing that changed. A clicked mark is kept."""
         for spec in specs.values():
             entry = index.layers.get(spec.id)
-            own = layers_dir / spec.file
             if spec.kind not in MARKED_KINDS or entry is None or not (layers_dir / entry.file).exists():
                 continue
-            key = layer_key(sha256_file(own))
+            key = layer_key(sha256_file(layers_dir / entry.file))
             if entry.marks_key == key and marks_path(layers_dir, entry).exists():
                 continue
             try:
@@ -526,39 +607,5 @@ class LayerGenerator:
             fresh = marks_mod.merge(fresh, load_marks(layers_dir, entry))
             write_text_atomic(marks_path(layers_dir, entry), fresh.model_dump_json(indent=2), make_parents=True)
             entry.marks_key = key
-
-    # ------------------------------------------------------------------ still image of the scene
-
-    def use_composed(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> list[str]:
-        """Replace the still image of a scene with the one composed from its drawings (#218).
-
-        The user's image is moved to ``visuals/_remplacées/`` (never deleted); the composed image is recorded as
-        ``COMPOSED``. Free. Returns the moved files (names only).
-
-        Raises:
-            ValueError: in French, when the drawings of the scene are not all accepted.
-        """
-        specs, used, _ = self.specs(raw_script, {scene}, visuals_dir)
-        index = self.load_index(visuals_dir)
-        layers_dir = visuals_dir / LAYERS_DIR
-        mine = [s for s in specs if scene in s.scenes]
-        entries = [index.layers.get(s.id) for s in mine]
-        if scene not in used or not mine or any(e is None or not (layers_dir / e.file).exists() for e in entries):
-            raise ValueError(
-                f"Scène {scene + 1} : tous les calques ne sont pas dessinés, l'image composée n'existe pas."
-            )
-        moved = move_still_aside(visuals_dir, scene)
-        shown = KeyframeGenerator.load_index(visuals_dir)
-        shown.scenes.pop(str(scene), None)
-        KeyframeGenerator.save_index(visuals_dir, shown)
-        compose_pass(
-            self.settings, self.recipes, raw_script, [scene], specs, visuals_dir, layers_dir, index, LayersReport()
-        )
-        self.save_index(visuals_dir, index)
-        return moved
-
-    def still_kept(self, visuals_dir: Path, scene: int) -> str | None:
-        """Why the still image of a scene is not the composed one (None when it is, or when there is none)."""
-        return still_kept(visuals_dir, scene)
 
     # ------------------------------------------------------------------ files

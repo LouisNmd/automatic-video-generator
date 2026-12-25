@@ -15,6 +15,8 @@ fingerprints are the same.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -508,6 +510,30 @@ def _settle_hook(run_dir: Path, settings: Settings, accept: bool) -> None:
             (run_dir / rs.FACTCHECK_REPORT).write_text(report.to_markdown(), encoding="utf-8")
     if choice is not None and choice.changed_scenes:
         revalidate_after_edit(run_dir, settings, "factcheck")
+
+
+@contextmanager
+def keeping_validations(run_dir: Path, settings: Settings) -> Iterator[None]:
+    """Around an edit that moves files without changing what the video shows (#475): what was validated and up to
+    date stays so. A stage that was already stale, or never validated, is left alone.
+    """
+    before = (
+        {name: fingerprint(run_dir, settings, name) for name in STAGES} if (run_dir / rs.MANIFEST).is_file() else {}
+    )
+    yield
+    if not before:
+        return
+    run = RunState.load(run_dir)
+    changed = False
+    after = {name: fingerprint(run_dir, settings, name) for name in STAGES}
+    for name, found in run.validations.items():
+        if found.fingerprint == (before.get(name) or "") and found.fingerprint != (after[name] or ""):
+            found.fingerprint, changed = after[name] or "", True
+        for dep, value in found.inputs.items():
+            if value == (before.get(dep) or "") and value != (after[dep] or ""):
+                found.inputs[dep], changed = after[dep] or "", True
+    if changed:
+        run.save(run_dir)
 
 
 def revalidate_after_edit(run_dir: Path, settings: Settings, stage: str) -> list[StageState]:

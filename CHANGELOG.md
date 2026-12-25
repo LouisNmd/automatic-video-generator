@@ -9,6 +9,7 @@
 - Boutons en attente : le rond a la même marge à droite que le texte à gauche et ne touche plus le texte (#463).
 - **Montage** : « Réassembler · gratuit » reste toujours disponible quand une vidéo existe, et devient l'action principale dès qu'un réglage change, sans recharger la page ; la barre d'action n'est plus jamais vide (#480).
 - **Scènes** : plus besoin de les valider une par une. Dès que chaque scène a une image, « Assembler la vidéo · gratuit » est disponible ; depuis l'application, l'assemblage ne paie rien et monte ce qui existe, avec un avertissement si une image ou un clip n'est plus à jour (#481).
+- **Une seule image par scène** : la vignette, la fiche, la couverture et la vidéo montrent la même ; changer de mode ou de plan type la garde sans rien payer ; une image déposée ou restaurée est celle qui s'anime (#475).
 
 ## 1.10.0 — décembre 2026
 

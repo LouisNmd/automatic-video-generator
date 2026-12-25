@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from ..core import cover_data
 from ..core import run_state as rs
 from ..core.local_models import models_available
-from ..core.run_files import scene_image
+from ..core.scene_picture import shown_image
 from ..engines.publishing import PostContent, cover
 from ..engines.publishing.cover import COVER, candidates, chosen_cover, default_cover
 from ..engines.publishing.kit import build_kits
@@ -110,7 +110,7 @@ def _cover(run_dir: Path, detail: RunDetail, script: dict[str, Any]) -> CoverVie
         scene=chosen_cover(run_dir, script),
         default_scene=default_cover(run_dir, script),
         candidates=[
-            CoverCandidate(scene=i, text=texts.get(i, ""), image=media(run_dir, scene_image(run_dir / "visuals", i)))
+            CoverCandidate(scene=i, text=texts.get(i, ""), image=media(run_dir, shown_image(run_dir / "visuals", i)))
             for i in available
         ],
         exported=media(run_dir, run_dir / COVER),

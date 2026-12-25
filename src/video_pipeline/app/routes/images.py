@@ -105,8 +105,8 @@ def register(app: FastAPI, api: Api) -> None:
     async def drop_image(run: str, kind: str, name: str, request: Request) -> Plan:
         run_dir = api.editable(run)
         try:
-            stem = editing.image_stem(run_dir, run_files.read_script(run_dir), kind, name)
-            editing.drop_image(stem, await request.body(), run_dir / VISUALS_DIR)
+            raw = run_files.read_script(run_dir)
+            editing.put_image(run_dir, api.settings(), raw, kind, name, await request.body())
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return plan_run(run_dir, api.settings(), "resume")
@@ -123,7 +123,7 @@ def register(app: FastAPI, api: Api) -> None:
         run_dir = api.editable(run)
         raw = run_files.read_script(run_dir)
         with answers():
-            editing.restore_image(run_dir, raw, kind, name, body.version)
+            editing.restore_image(run_dir, api.settings(), raw, kind, name, body.version)
         shots = [
             i
             for i, scene in enumerate(raw.get("scenes") or [])

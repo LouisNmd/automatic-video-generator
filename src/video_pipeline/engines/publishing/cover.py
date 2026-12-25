@@ -28,7 +28,7 @@ from ...core.cover_data import BLOCK, BOTTOM_Y, HEIGHT, TOP_Y, WIDTH, Choices, b
 from ...core.files import read_model, write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
 from ...core.local_models import METHOD_VERSION, models_available
-from ...core.run_files import scene_image
+from ...core.scene_picture import shown_image
 from ...core.tools import ffmpeg
 from ..montage import caption_widths
 from ..titles.title_engine import read_titles
@@ -61,7 +61,7 @@ def _scenes(script: dict[str, Any]) -> list[dict[str, Any]]:
 
 def candidates(run_dir: Path, script: dict[str, Any]) -> list[int]:
     """The scenes (0-based) that have a key frame, in order."""
-    return [i for i in range(len(_scenes(script))) if scene_image(run_dir / "visuals", i) is not None]
+    return [i for i in range(len(_scenes(script))) if shown_image(run_dir / "visuals", i) is not None]
 
 
 def _is_character_closeup(scene: dict[str, Any]) -> bool:
@@ -110,7 +110,7 @@ def scene_of(run_dir: Path, script: dict[str, Any], choices: Choices) -> int:
         ValueError: (French) when the run has no key frame, or not for the chosen scene.
     """
     index = choices.scene if choices.scene is not None else default_cover(run_dir, script)
-    if index is None or scene_image(run_dir / "visuals", index) is None:
+    if index is None or shown_image(run_dir / "visuals", index) is None:
         shown = "" if index is None else f" {index + 1}"
         raise ValueError(f"La scène{shown} n'a pas d'image clé : choisissez une autre scène pour la miniature.")
     return index
@@ -132,7 +132,7 @@ def text_of(run_dir: Path, choices: Choices) -> str:
 def background_key(run_dir: Path, script: dict[str, Any], choices: Choices) -> str:
     """Of everything the background depends on, but not the title."""
     scene = scene_of(run_dir, script, choices)
-    image = scene_image(run_dir / "visuals", scene)
+    image = shown_image(run_dir / "visuals", scene)
     assert image is not None  # checked by scene_of
     parts = [
         sha256_file(image),

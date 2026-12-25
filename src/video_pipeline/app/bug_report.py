@@ -236,7 +236,7 @@ def _layers(run_dir: Path) -> list[str]:
         entries = [(k, v) for k, v in index["layers"].items() if v.get("refusals")]
     except (OSError, ValueError, KeyError, AttributeError):
         entries = []
-    lines = ["## Calques refusés", ""]
+    lines = ["## Dessins refusés", ""]
     lines += [f"- {k} ({v.get('kind')}) : {' ; '.join(map(str, v['refusals']))[:300]}" for k, v in entries[:20]]
     try:
         journal = (run_dir / rs.VISUALS_DIR / "layers" / "refusals.jsonl").read_text(encoding="utf-8").splitlines()

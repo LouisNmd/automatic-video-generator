@@ -22,17 +22,17 @@ from ..core.drawings import (
 from ..core.files import write_text_atomic
 from ..core.run_files import load_script
 from ..core.run_lock import run_lock
-from ..core.scene2d_choices import SceneChoice, load_choices, save_choices
+from ..core.scene2d_choices import SceneChoice, load_choices, resolved_mode, save_choices
 from ..core.staging import RECIPE_LABELS, plan_recipes
 from ..engines.clips.generator import ClipGenerator
 from ..engines.images.archive import records
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
 from ..engines.images.layers.marks import light_marks
 from ..engines.images.layers.refusals import RecheckResult
-from ..engines.images.layers.stills import REPLACED_DIR
+from ..engines.images.layers.scene_files import merge_scene
 from ..engines.motion2d.scene2d_effects import INTENSITIES, normalize
 from . import editing
-from .refused import Refused
+from .validation import keeping_validations
 
 #: What a zone placed on a whole picture is called, one per character (#290).
 ZONE_NAMES = tuple(f"person_{n}" for n in range(1, 5))
@@ -98,7 +98,7 @@ def place_beam(run_dir: Path, index: int, placement: BeamPlacement | None) -> No
     layers_index = LayerGenerator.load_index(visuals)
     found = drawing_of_scene(visuals, index, layers_index)
     if found is None:
-        raise ValueError("Dessinez d'abord les calques de cette scène.")
+        raise ValueError("Dessinez d'abord l'image de cette scène.")
     if placement is not None and math.hypot(placement.x2 - placement.x1, placement.y2 - placement.y1) < 0.05:
         raise ValueError("Les deux points du faisceau sont trop proches : cliquez la source puis l'arrivée.")
     with run_lock(run_dir, "marks"):
@@ -187,6 +187,11 @@ def choose_engine(
     if given & {"mode", "recipe"} and index in records.active(run_dir):
         raise ValueError("Cette scène montre une image d'archive : retirez-la d'abord.")
     with run_lock(run_dir, "engine2d"):
+        if given & {"mode", "recipe"}:
+            # A video made before #475: the two pictures of the scene are put together as the video plays it today,
+            # before its mode changes. Nothing shown changes, so nothing validated does either.
+            with keeping_validations(run_dir, settings):
+                merge_scene(visuals, index)
         choices = load_choices(visuals)
         choice = choices.scenes.get(str(index), SceneChoice())
         if "mode" in given:
@@ -200,27 +205,10 @@ def choose_engine(
             choice.intensity = None if intensity in (None, 100) else intensity
         choices.scenes[str(index)] = choice
         save_choices(visuals, choices)
+        if given & {"mode", "recipe"} and resolved_mode(raw["scenes"][index], choice) == "2d":
+            LayerGenerator(settings).sync_scene(raw, visuals, index)  # its image is animated, nothing is drawn
         if "mode" in given:
             _set_selection(run_dir, index, len(script.scenes), mode == "clip")
-
-
-def use_composed(run_dir: Path, settings: Settings, index: int, confirmed: bool) -> None:
-    """Replace the image kept by hand with the composed one. The user's file is moved: it needs ``confirmed``.
-
-    Raises:
-        Refused: not confirmed, with what will move.
-    """
-    raw = run_files.read_script(run_dir)
-    script = load_script(raw)
-    if not 0 <= index < len(script.scenes):
-        raise ValueError(f"Scène inconnue : {index + 1} (la vidéo en a {len(script.scenes)}).")
-    if not confirmed:
-        raise Refused(
-            f"Confirmation nécessaire : l'image de la scène {index + 1} sera déplacée dans "
-            f"visuals/{REPLACED_DIR}/ (rien n'est supprimé)."
-        )
-    with run_lock(run_dir, "engine2d"):
-        LayerGenerator(settings).use_composed(raw, run_dir / rs.VISUALS_DIR, index)
 
 
 def keep_layer(run_dir: Path, settings: Settings, layer: str) -> list[str]:
@@ -240,33 +228,15 @@ def recheck_layers(run_dir: Path, settings: Settings) -> RecheckResult:
 
 
 def drop_layer(run_dir: Path, settings: Settings, layer: str, data: bytes) -> None:
-    """Keep an image of the user in place of a drawing: its marks are computed again (free).
+    """Keep an image of the user in place of a drawing: it is the image of its scene (free).
 
     Raises:
         ValueError: an unreadable image or an unknown drawing.
     """
-    editing.image_suffix(data)
-    # Late: they load NumPy and OpenCV, only for a drawing that is uploaded.
-    import cv2
-    import numpy as np
-
-    from ..engines.images.layers.analysis import save_png  # late too, same reason
-
-    decoded = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if decoded is None:
-        raise ValueError("Cette image n'est pas lisible.")
     raw = run_files.read_script(run_dir)
     load_script(raw)
-    visuals = run_dir / rs.VISUALS_DIR
-    generator = LayerGenerator(settings)
-    specs, _used, _bad = generator.specs(raw, None, visuals)
-    by_id = {s.id: s for s in specs}
-    if layer not in by_id:
+    specs, _used, _bad = LayerGenerator(settings).specs(raw, None, run_dir / rs.VISUALS_DIR)
+    scene = next((min(s.scenes) for s in specs if s.id == layer), None)
+    if scene is None:
         raise ValueError(f"Dessin inconnu : {layer}")
-    layers_dir = visuals / LAYERS_DIR
-    with run_lock(run_dir, "layer-drop"):
-        layers_dir.mkdir(parents=True, exist_ok=True)
-        save_png(layers_dir / by_id[layer].file, np.asarray(decoded, dtype=np.uint8))
-        found = LayerGenerator.load_index(visuals)
-        generator.adopt_dropped(by_id[layer], layers_dir, found, by_id)
-        LayerGenerator.save_index(visuals, found)
+    editing.put_image(run_dir, settings, raw, "scene", str(scene), data)

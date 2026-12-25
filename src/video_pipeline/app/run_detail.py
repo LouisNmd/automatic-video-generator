@@ -24,11 +24,12 @@ from ..core.drawings import INDEX as LAYERS_INDEX
 from ..core.drawings import LAYERS_DIR
 from ..core.french_texts import french_of
 from ..core.hashing import sha256_file
-from ..core.run_files import CREDITS, load_script, scene_image
+from ..core.run_files import CREDITS, load_script
 from ..core.run_lock import is_locked
 from ..core.run_state import RunState
 from ..core.scene2d_choices import CHOICES as LAYERS_CHOICES
 from ..core.scene2d_choices import choice_of
+from ..core.scene_picture import shown_image
 from ..core.script_models import Script
 from ..core.segments import INDEX as SEGMENTS_INDEX
 from ..core.segments import SEGMENTS_DIR
@@ -41,6 +42,7 @@ from ..engines.hook.models import HookResult
 from ..engines.images.archive import records
 from ..engines.images.archive.records import Record as ArchiveRecord
 from ..engines.images.image_texts import PROPOSALS, TRANSLATIONS
+from ..engines.images.layers.scene_files import scene_versions
 from ..engines.images.shot_review import REVIEW_FILE as SHOT_REVIEW
 from ..engines.images.visuals import CAST_DIR, history
 from ..engines.images.visuals import INDEX as VISUALS_INDEX
@@ -113,10 +115,10 @@ def _shot_view(run_dir: Path, shot: dict[str, Any]) -> ShotView:
     )
 
 
-def _versions(run_dir: Path, visuals_dir: Path, stem: Path) -> list[ImageVersion]:
-    """The versions of an image, newest first (empty for a run made before the history)."""
+def _versions(run_dir: Path, visuals_dir: Path, found: list[history.Version]) -> list[ImageVersion]:
+    """The versions of an image as the page shows them (empty for a run made before the history)."""
     out: list[ImageVersion] = []
-    for v in history.versions(visuals_dir, stem):
+    for v in found:
         shown = media(run_dir, visuals_dir / v.file)
         if shown is not None:
             out.append(ImageVersion(id=v.id, image=shown, kind=v.kind, date=v.date, prompt=v.prompt or None))
@@ -345,7 +347,7 @@ def _scene_view(run_dir: Path, settings: Settings, i: int, raw: dict[str, Any], 
     clips_selection = clips_data.get("selected")
     model_scene = scripted.scenes[i] if scripted is not None and i < len(scripted.scenes) else None
     entry = (index.get("scenes") or {}).get(str(i)) or {}
-    image = scene_image(visuals_dir, i)
+    image = shown_image(visuals_dir, i)
     timing = timings.get(i) or {}
     shot = raw.get("shot")
     scene = SceneView(
@@ -357,7 +359,7 @@ def _scene_view(run_dir: Path, settings: Settings, i: int, raw: dict[str, Any], 
         emphasis=raw.get("emphasis") or None,
         image=media(run_dir, image),
         image_kind=_kind(image, entry),
-        versions=_versions(run_dir, visuals_dir, visuals_dir / f"scene_{i:02d}"),
+        versions=_versions(run_dir, visuals_dir, scene_versions(visuals_dir, i)),
         prompt=entry.get("prompt") or None,
         image_prompt=raw.get("image_prompt") or None,
         motion_prompt=raw.get("motion_prompt") or None,
@@ -510,7 +512,9 @@ def _cast_views(detail: RunDetail, run_dir: Path, script: dict[str, Any], index:
                 look_fr=french_of(run_dir, str(member.get("look") or "")),
                 image=media(run_dir, image),
                 image_kind=_kind(image, entry),
-                versions=_versions(run_dir, visuals_dir, visuals_dir / CAST_DIR / str(member["id"])),
+                versions=_versions(
+                    run_dir, visuals_dir, history.versions(visuals_dir, visuals_dir / CAST_DIR / str(member["id"]))
+                ),
                 prompt=entry.get("prompt") or None,
             )
         )

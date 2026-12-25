@@ -35,7 +35,6 @@
  "POST /api/bug-report app_bug_report",
  "POST /api/runs/{run}/bug-report run_bug_report",
  "GET /api/runs/{run}/scenes/{index}/engine2d engine_view",
- "POST /api/runs/{run}/scenes/{index}/engine2d/use-composed use_composed",
  "PUT /api/runs/{run}/scenes/{index}/engine2d engine_set",
  "PUT /api/runs/{run}/scenes/{index}/engine2d/beam beam_set",
  "DELETE /api/runs/{run}/scenes/{index}/engine2d/beam beam_reset",

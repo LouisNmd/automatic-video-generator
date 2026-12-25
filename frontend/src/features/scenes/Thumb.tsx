@@ -19,7 +19,7 @@ export function Thumb({
     return (
       <span className="thumb-making" aria-busy="true">
         <span className="thumb-stage" style={{ width }}>
-          {url ? <img className="dimmed" src={url} alt={`Calque ${nameOf(layer)} (en cours de dessin)`} /> : null}
+          {url ? <img className="dimmed" src={url} alt={`Vignette de ${nameOf(layer)} (en cours de dessin)`} /> : null}
           <span className="thumb-pencil">
             <ImageLoading />
           </span>
@@ -38,7 +38,7 @@ export function Thumb({
     );
   return (
     <>
-      <img src={url} alt={`Calque ${nameOf(layer)}`} style={{ maxWidth: width }} />
+      <img src={url} alt={`Vignette de ${nameOf(layer)}`} style={{ maxWidth: width }} />
       {waiting ? <span className="small muted">En attente</span> : null}
     </>
   );

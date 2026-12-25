@@ -8,8 +8,8 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from ..core import run_state as rs
-from ..core.run_files import scene_image
 from ..core.run_lock import is_locked
+from ..core.scene_picture import shown_image
 from .costs_report import run_total
 
 _RUN_NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
@@ -87,7 +87,7 @@ def summarise(run_dir: Path) -> RunSummary:
         summary.title = str(title) if title else None
     except (OSError, ValueError):
         pass
-    first = scene_image(run_dir / rs.VISUALS_DIR, 0)
+    first = shown_image(run_dir / rs.VISUALS_DIR, 0)
     if first is not None:
         summary.thumbnail = first.relative_to(run_dir).as_posix()
     return summary

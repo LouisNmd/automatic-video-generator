@@ -197,6 +197,12 @@
     "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
    }
   ],
+  "readiness": {
+   "missing_clips": [],
+   "missing_images": [],
+   "outdated_images": [],
+   "pending_clips": []
+  },
   "reading_warnings": [],
   "review": null,
   "rewrite": null,
@@ -1177,7 +1183,7 @@
     "action": "assemble",
     "items": [],
     "notes": [
-     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »).",
      "Seules les scènes 6 sont animées (sélection du run) ; les autres restent des images fixes.",
      "Rien de payant à refaire."
     ],
@@ -1191,7 +1197,7 @@
     "action": "resume",
     "items": [],
     "notes": [
-     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »).",
      "Rien de payant à refaire."
     ],
     "paid": false,
@@ -1484,7 +1490,7 @@
     "action": "assemble",
     "items": [],
     "notes": [
-     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »).",
      "Seules les scènes 6 sont animées (sélection du run) ; les autres restent des images fixes.",
      "Rien de payant à refaire."
     ],
@@ -1498,7 +1504,7 @@
     "action": "resume",
     "items": [],
     "notes": [
-     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+     "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »).",
      "Rien de payant à refaire."
     ],
     "paid": false,
@@ -1792,7 +1798,7 @@
    "action": "assemble",
    "items": [],
    "notes": [
-    "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+    "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »).",
     "Seules les scènes 6 sont animées (sélection du run) ; les autres restent des images fixes.",
     "Rien de payant à refaire."
    ],
@@ -1806,7 +1812,7 @@
    "action": "resume",
    "items": [],
    "notes": [
-    "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leurs calques se dessinent à part).",
+    "Scènes 2, 3, 4, 5, 6 en moteur 2D : pas d'image clé (leur image se dessine avec « Lancer l'animation 2D »).",
     "Rien de payant à refaire."
    ],
    "paid": false,
