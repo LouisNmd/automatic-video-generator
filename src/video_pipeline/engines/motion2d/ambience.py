@@ -159,7 +159,13 @@ def warm(img: Image, flames: Sequence[tuple[int, int]] = ()) -> tuple[NDArray[np
         if stats[i, cv2.CC_STAT_AREA] >= max(400, limit * 0.8)
         and _contrast(gray, labels == i, int(stats[i, cv2.CC_STAT_AREA])) >= MIN_LIGHT_CONTRAST
     ]
-    candles = {int(labels[y, x]) for x, y in flames}
+    candles = {
+        i
+        for i in lights
+        for x, y in flames
+        if 0 <= x - stats[i, cv2.CC_STAT_LEFT] < stats[i, cv2.CC_STAT_WIDTH]
+        and 0 <= y - stats[i, cv2.CC_STAT_TOP] < stats[i, cv2.CC_STAT_HEIGHT]
+    }
     for i in sorted(set(lights) - _floors(img, labels, lights) - candles):
         area = stats[i, cv2.CC_STAT_AREA]
         zone = (labels == i).astype(np.float32)

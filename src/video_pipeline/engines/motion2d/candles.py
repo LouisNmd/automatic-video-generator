@@ -1,8 +1,10 @@
-"""The candles of a drawing: their flames sway and their halo breathes (#404).
+"""The candles and oil lamps of a drawing: their flames sway and their halo breathes (#404, #472).
 
 **Found, never invented**: a flame is a small, very hot teardrop, taller than wide and well filled, with a dark wick
 under it and then the pale column of a candle edged with ink on both sides. A prism, an eye, a collar or a button
-misses one of these; **a forgotten flame is better than anything else set on fire**.
+misses one of these; **a forgotten flame is better than anything else set on fire**. The flame of an oil lamp has no
+wax under it: it is accepted when it is **shut in a glass** (warm paint closed by ink on both sides and above, the
+dark burner just below). Sheltered, it moves half as much and its halo is warmer.
 
 Each flame is erased once from the picture, then drawn again, bent and stretched with its foot on the wick. At every
 instant only the small rectangles of the flames and the rectangle of the halos are computed; every value is a pure
@@ -12,7 +14,7 @@ function of the time.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -32,6 +34,12 @@ WAX_RED, WAX_GREEN, DARKER = 165, 115, 25
 WAX_LENGTH = 1.5
 #: The halo of a flame: its spread (pixels at 1080 wide), what it adds (BGR) and how many may pile up.
 HALO_SIGMA, HALO_COLOUR, HALO_PILE = 52.0, (8, 30, 52), 1.2
+#: A glass around a flame: the colour of the ink, how far the glass is looked for (in flame widths) and the warm, pale
+#: paint inside it (red and green above, red over blue by).
+INK, GLASS_REACH, GLASS_PAINT = 70, 8, (190, 140, 35)
+#: A sheltered flame: its movement, its halo (share of that movement) and what the halo adds (BGR; the pale glass
+#: turns green with the candle's colour when the light fades).
+GLASS_STRENGTH, GLASS_HALO, GLASS_COLOUR = 0.5, 1.3, (14, 30, 48)
 
 
 @dataclass(frozen=True)
@@ -42,6 +50,46 @@ class Flame:
     y: int
     w: int
     h: int
+    #: Shut in a glass (an oil lamp) rather than standing on wax.
+    glass: bool = False
+
+
+def _in_glass(picture: Image, gray: Image, flame: Flame) -> bool:
+    """Whether the flame is in the middle of a glass: warm paint closed by ink on both sides, higher than the flame,
+    with the dark lines of a burner just below."""
+    x, y, w, h = flame.x, flame.y, flame.w, flame.h
+    height, width = gray.shape
+    centre, reach = x + w // 2, GLASS_REACH * w
+    colour = picture[..., :3].astype(np.int16)
+    red, green, over = GLASS_PAINT
+    warm = (colour[..., 2] > red) & (colour[..., 1] > green) & (colour[..., 2] - colour[..., 0] > over)
+    edge = max(1, round(3 * width / 756))  # the soft rim of the ink line, left out of the paint
+
+    def sides(row: int) -> list[int] | None:
+        """How far the ink is on each side of the flame at ``row``, or None when this is no glass."""
+        if not 0 <= row < height:
+            return None
+        found = []
+        for side in (-1, 1):
+            cols = centre + side * (np.arange(1, reach) + w // 2 + 2)
+            cols = cols[(cols >= 0) & (cols < width)]
+            ink = np.flatnonzero(gray[row, cols] < INK)
+            if not len(ink) or ink[0] < 0.8 * w or warm[row, cols[: max(1, ink[0] - edge)]].mean() < 0.7:
+                return None
+            found.append(int(ink[0]))
+        return found
+
+    beside = [sides(row) for row in range(y, y + h, 2)]
+    closed = [found for found in beside if found]
+    if len(closed) <= 0.8 * len(beside):
+        return False
+    above = [sides(row) for row in range(y - int(1.5 * h), y, 3)]
+    if not above or sum(found is not None for found in above) <= 0.5 * len(above):
+        return False
+    if float(np.median([min(found) / max(found) for found in closed])) <= 0.45:
+        return False
+    foot = gray[y + h : y + h + int(1.5 * h), max(0, centre - 3 * w) : centre + 3 * w]
+    return bool(foot.size) and float((foot.min(0) < INK).mean()) > 0.7
 
 
 def _wax_under(picture: Image, gray: Image, flame: Flame) -> bool:
@@ -70,7 +118,7 @@ def _wax_under(picture: Image, gray: Image, flame: Flame) -> bool:
 
 
 def find_flames(picture: Image) -> list[Flame]:
-    """The candle flames of a picture, top to bottom. Empty when none is sure."""
+    """The candle and oil lamp flames of a picture, top to bottom. Empty when none is sure."""
     scale = picture.shape[1] / 1080
     b, g, r = cv2.split(picture[..., :3])
     hot = ((r >= RED) & (g >= GREEN) & (b < BLUE_BELOW)).astype(np.uint8)
@@ -83,8 +131,12 @@ def find_flames(picture: Image) -> list[Flame]:
         if not (20 * scale**2 <= area <= 2500 * scale**2 and 1.2 * w <= h <= 5 * w and w <= 40 * scale):
             continue
         flame = Flame(x, y, w, h)
-        if area >= FILL * w * h and _wax_under(picture, gray, flame):
+        if area < FILL * w * h:
+            continue
+        if _wax_under(picture, gray, flame):
             found.append(flame)
+        elif _in_glass(picture, gray, flame):
+            found.append(replace(flame, glass=True))
     return sorted(found, key=lambda f: (f.y, f.x))
 
 
@@ -176,7 +228,8 @@ class Candles:
             colour = picture[play][..., :3].astype(np.float32)
             yy, xx = np.mgrid[0 : alpha.shape[0], 0 : alpha.shape[1]].astype(np.float32)
             base = float(f.y + f.h - play[0].start)
-            self.flames.append((play, alpha, colour, xx, yy, base, float(f.h), k * 1.9, ceiling))
+            sway = strength * (GLASS_STRENGTH if f.glass else 1.0)
+            self.flames.append((play, alpha, colour, xx, yy, base, float(f.h), k * 1.9, ceiling, sway))
 
         # The halos, at quarter size over one rectangle: where several pile up they share the light.
         margin = 2.6 * HALO_SIGMA * scale
@@ -195,7 +248,7 @@ class Candles:
         ]
         share = np.minimum(1.0, HALO_PILE / np.maximum(np.sum(maps, axis=0), 1e-6))
         self.maps = [np.asarray(m * share, np.float32) for m in maps]
-        self.colour = np.array(HALO_COLOUR, np.float32)
+        self.glass = [f.glass for f in flames]
 
     def clean(self, out: Image) -> None:
         """Erase the drawn flames, before anything else is added to the frame."""
@@ -203,23 +256,28 @@ class Candles:
 
     def apply(self, out: Image, t: float) -> None:
         """Draw the halos and the flames of instant ``t`` on ``out`` (BGR) in place."""
-        field = np.zeros_like(self.maps[0])
-        for k, one in enumerate(self.maps):
-            p = k * 1.9
-            level = (
-                0.55 * math.sin(TWO_PI * 1.3 * t + p)
-                + 0.30 * math.sin(TWO_PI * 2.3 * t + 2.1 * p)
-                + 0.15 * math.sin(TWO_PI * 0.6 * t + p)
-            )
-            field += one * np.float32(level)
-        field = cv2.resize(field * np.float32(self.strength), self.glow_size)
-        light = cv2.merge([field * share for share in self.colour])
+        light = np.zeros((self.glow_size[1], self.glow_size[0], 3), np.float32)
+        for glass in sorted(set(self.glass)):  # the flames of one kind share one colour of halo
+            field = np.zeros_like(self.maps[0])
+            for k, one in enumerate(self.maps):
+                if self.glass[k] != glass:
+                    continue
+                p = k * 1.9
+                level = (
+                    0.55 * math.sin(TWO_PI * 1.3 * t + p)
+                    + 0.30 * math.sin(TWO_PI * 2.3 * t + 2.1 * p)
+                    + 0.15 * math.sin(TWO_PI * 0.6 * t + p)
+                )
+                field += one * np.float32(level)
+            amount = self.strength * (GLASS_STRENGTH * GLASS_HALO if glass else 1.0)
+            field = cv2.resize(field * np.float32(amount), self.glow_size)
+            colour = np.array(GLASS_COLOUR if glass else HALO_COLOUR, np.float32)
+            light += cv2.merge([field * share for share in colour])
         region = out[self.glow_area]
         cv2.add(region, cv2.convertScaleAbs(np.maximum(light, 0)), dst=region)
         cv2.subtract(region, cv2.convertScaleAbs(np.maximum(-light, 0)), dst=region)
 
-        amount = self.strength
-        for play, alpha, colour, xx, yy, base, high, p, ceiling in self.flames:
+        for play, alpha, colour, xx, yy, base, high, p, ceiling, amount in self.flames:
             stretch = 1 + amount * (0.20 * math.sin(TWO_PI * 2.1 * t + p) + 0.09 * math.sin(TWO_PI * 3.4 * t + 2 * p))
             up = np.clip((base - yy) / (high * stretch), 0, 1.3)
             lean = 5.0 * math.sin(TWO_PI * 1.4 * t + p) + 2.2 * math.sin(TWO_PI * 3.1 * t + 1.7 * p)
