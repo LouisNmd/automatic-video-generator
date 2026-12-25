@@ -50,3 +50,7 @@ pas dans un prompt.
 
 Affirmation ou question : aucun quota. Le quota de questions de #370 (9 candidates sur 12, 2 finalistes sur 3) est
 retiré, parce que 23 des 29 accroches acceptées par Louis sont des affirmations (R18). Une bonne question reste bonne.
+
+## Source de lumière visible la nuit (#470)
+
+Choix visuel de Louis (24 décembre 2026) : une scène de nuit montre de préférence sa source de lumière, qui lui donne un mouvement naturel dans le moteur 2D. Aucune étude n'est invoquée, aucun gain d'attention n'est promis.

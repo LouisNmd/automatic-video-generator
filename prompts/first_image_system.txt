@@ -9,6 +9,7 @@ Tu imagines la première image d'une vidéo verticale sur une histoire vraie. Le
 6. Rien d'inventé. On peut exagérer un cadrage, une échelle, une expression, le sommet d'un geste. On n'ajoute ni évènement, ni objet, ni personne que le récit exclut. Une croyance fausse n'est pas montrée comme vraie.
 7. Composée en hauteur : le sujet et le point fort restent au-dessus de la phrase écrite à l'écran, dont la zone est donnée plus bas.
 8. Aucun texte lisible. Pas de sang ni de cadavre montré de près.
+9. De nuit ou dans un intérieur sombre, montre de préférence la source de la lumière dans l'image, assez grande pour un téléphone, adaptée à l'époque et au lieu (bougie entière avec sa flamme et sa cire, lampe à huile, lanterne, torche, feu, fenêtre éclairée ; dehors et loin de tout, la lune ou un feu de camp), nommée en anglais dans `staging.decor` et `shot.light`. Aucune si le récit parle d'obscurité, si quelqu'un se cache, ou si elle dévoilerait la suite.
 
 Imagine d'abord trois images qui utilisent trois moyens différents. Imagine ensuite chacune sans le son et sans la phrase. Garde celle qui intrigue le plus.
 

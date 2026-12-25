@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from ....core.light_words import light_source, night_wanting_light
 from ....core.script_models import Scene, Script, Staging
 from ..visuals.prompts import keyframe_prompt
 
@@ -51,34 +52,59 @@ def _empty(scene: Scene) -> Scene:
     return scene.model_copy(update={"shot": scene.shot.model_copy(update={"characters": []})})
 
 
-def _lighting(side: str) -> str:
-    return (
-        f"Lit by a single source just outside the picture, on the {side} side only: deep soft shadows, the light "
-        "falling off towards the other side."
+_SHADOWS = "deep soft shadows, the light falling off towards the other side."
+
+
+def _former_lighting(side: str) -> str:
+    """As sent before #470, and still sent by day."""
+    return f"Lit by a single source just outside the picture, on the {side} side only: {_SHADOWS}"
+
+
+def _lighting(side: str, scene: Scene, staging: Staging) -> str:
+    """The one-sided light: its source drawn in the picture at night (#470), outside it by day or in the dark."""
+    texts = (staging.decor, scene.shot.light, scene.shot.frame)
+    source = light_source(*texts)
+    if source:
+        return f"Lit by the {source} visible in the picture, on the {side} side: {_SHADOWS}"
+    if night_wanting_light(*texts):
+        return (
+            f"Lit by a single source visible in the picture, on the {side} side, one that fits the era and the place "
+            "(a candle, an oil lamp, a lantern, a torch, a fire or a lit window; outdoors far from everything, the "
+            f"moon or a campfire), with no electric light before electricity: {_SHADOWS}"
+        )
+    return _former_lighting(side)
+
+
+def lit_character(style: str, script: Script, scene: Scene, staging: Staging, side: str, before: int = 0) -> str:
+    """The characters in their place, lit from one side (#382). ``before``: as sent before #434 or #470."""
+    beam = (
+        "" if before == 434 or not _BEAM.search(scene.shot.frame) else "A beam of light described above keeps its path."
     )
-
-
-def lit_character(style: str, script: Script, scene: Scene, staging: Staging, side: str, former: bool = False) -> str:
-    """The characters in their place, lit from one side (#382). ``former``: as sent before #434."""
-    beam = "" if former or not _BEAM.search(scene.shot.frame) else "A beam of light described above keeps its path."
     return _join(
         keyframe_prompt(style, script, scene),
         f"The place: {staging.decor}.",
         FRAMING[staging.framing],
-        _lighting(side),
+        _former_lighting(side) if before else _lighting(side, scene, staging),
         beam,
         "The light falls on the faces, which stay clearly readable: never a black silhouette.",
     )
 
 
-def lit_object(style: str, script: Script, scene: Scene, staging: Staging, side: str) -> str:
-    """One object, lit from one side (#310)."""
+def lit_object(style: str, script: Script, scene: Scene, staging: Staging, side: str, before: int = 0) -> str:
+    """One object, lit from one side (#310). ``before``: as sent before #470."""
+    lighting = _former_lighting(side) if before else _lighting(side, scene, staging)
+    alone = "Only the object is shown: no character, no person, no hands."
+    if lighting != _former_lighting(side):  # its source may sit beside it
+        alone = (
+            "Only the object and the source of its light, beside it and smaller than it, are shown: "
+            "no character, no person, no hands."
+        )
     return _join(
         keyframe_prompt(style, script, _empty(scene)),
         f"{staging.object}, the only subject, in this place: {staging.decor}, with calm space around it.",
         FRAMING[staging.framing],
-        _lighting(side),
-        "Only the object is shown: no character, no person, no hands.",
+        lighting,
+        alone,
     )
 
 

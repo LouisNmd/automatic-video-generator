@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Scènes de nuit** : les dessins montrent de préférence la source de la lumière (bougie, lampe, lanterne, feu…), adaptée à l'époque. Une vidéo existante ne change que si vous redessinez une scène (#470).
 - Moteur 2D : la **poussière** ne se voit plus que dans la lumière (flamme, rayon, fenêtre, sinon les zones claires du dessin), sur trois plans de profondeur, et monte au-dessus d'une flamme (#478).
 - **Accroche** : les finalistes s'affichent dès la fin de la recherche (l'écran restait sur « Aucune recherche ») ; tant qu'aucune n'est choisie, la barre ne propose plus de repayer en bouton principal ; une recherche illisible est dite comme telle et conservée (#464).
 - Accroche : choisir une finaliste ne redemande plus la vérification des faits déjà payée ; votre propre phrase est gardée « non vérifiée » sans bloquer, avec un bouton facultatif « Vérifier cette phrase » ; changer d'avis repart du texte d'origine, sans frais (#465).
