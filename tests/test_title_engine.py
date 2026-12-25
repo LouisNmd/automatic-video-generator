@@ -58,9 +58,33 @@ def test_free_filters(title: str, thumbnail: str, reason: str) -> None:
     assert reason in _problems(title, thumbnail)
 
 
+def _reading(number: int = 0, **faults: str) -> te.ColdReading:
+    fields = {
+        "title_fault": "none",
+        "title_fault_words": "",
+        "title_rewrite": "",
+        "thumbnail_fault": "none",
+        "thumbnail_fault_words": "",
+        "thumbnail_rewrite": "",
+        **faults,
+    }
+    return te.ColdReading(
+        id=number,
+        title_meaning="x",
+        title_question="Lequel ?",
+        thumbnail_meaning="x",
+        thumbnail_question="Pourquoi ?",
+        **fields,  # type: ignore[arg-type]
+    )
+
+
 class FakeLLM:
-    def __init__(self, fail: type | None = None) -> None:
+    def __init__(
+        self, fail: type | None = None, pairs: list[te.Candidate] | None = None, readings: list[Any] | None = None
+    ) -> None:
         self.fail = fail
+        self.pairs = pairs or [_pair("Le bloc repêché au fond", "Une machine oubliée")]
+        self.readings = readings or [_reading()]
         self.prompts: dict[type, str] = {}
 
     def parse(self, system: str, user: str, schema: type, **_: Any) -> Any:
@@ -68,23 +92,74 @@ class FakeLLM:
         if schema is self.fail:
             raise RuntimeError("panne")
         if schema is te.CandidateBatch:
-            return te.CandidateBatch(pairs=[_pair("Le bloc repêché au fond", "Une machine oubliée")])
+            return te.CandidateBatch(pairs=self.pairs)
         if schema is te.ColdBatch:
-            return te.ColdBatch(
-                readings=[
-                    te.ColdReading(
-                        id=0,
-                        title_meaning="x",
-                        title_obscure="",
-                        title_natural=True,
-                        thumbnail_meaning="x",
-                        thumbnail_obscure="",
-                        thumbnail_natural=True,
-                        unexplained_number="",
-                    )
-                ]
-            )
-        return te.VerdictBatch(verdicts=[te.Verdict(id=0, keep=True, reason="", quality=3, rank=1)])
+            return te.ColdBatch(readings=self.readings)
+        return te.VerdictBatch(
+            verdicts=[te.Verdict(id=i, keep=True, reason="", quality=3, rank=i + 1) for i in range(len(self.pairs))]
+        )
+
+
+def _search(**faults: str) -> te.Search:
+    return te.search(_script(), None, Settings(), FakeLLM(readings=[_reading(**faults)]))  # type: ignore[arg-type]
+
+
+def test_an_open_question_is_not_a_fault() -> None:
+    found = _search()
+    assert [(p.title, p.thumbnail, p.note) for p in found.finalists] == [
+        ("Le bloc repêché au fond", "Une machine oubliée", "")
+    ]
+    assert found.refused == []
+
+
+@pytest.mark.parametrize(
+    "faults",
+    [
+        {"title_fault": "nonsense"},
+        {"title_fault": "nonsense", "title_fault_words": "des mots absents"},
+        {"title_fault": "unnatural", "title_fault_words": "repêché au fond"},
+        {"title_fault": "unnatural", "title_fault_words": "repêché", "title_rewrite": "Le bloc repêché au fond !"},
+    ],
+)
+def test_a_fault_without_proof_is_ignored(faults: dict[str, str]) -> None:
+    found = _search(**faults)
+    assert [p.note for p in found.finalists] == [""]
+    assert found.refused == []
+
+
+@pytest.mark.parametrize(("half", "words"), [("title", "au fond"), ("thumbnail", "machine oubliée")])
+def test_a_broken_half_leaves_the_other_one(half: str, words: str) -> None:
+    found = _search(**{f"{half}_fault": "nonsense", f"{half}_fault_words": words})
+    kept = found.finalists[0]
+    assert (kept.title == "") is (half == "title")
+    assert (kept.thumbnail == "") is (half == "thumbnail")
+    assert words in kept.note
+    # The whole pair stays at hand, with its reason.
+    assert [(r.title, r.thumbnail) for r in found.refused] == [("Le bloc repêché au fond", "Une machine oubliée")]
+
+
+def test_two_broken_halves_drop_the_pair() -> None:
+    found = _search(
+        title_fault="misleading",
+        title_fault_words="bloc",
+        thumbnail_fault="orphan_number",
+        thumbnail_fault_words="Une",
+    )
+    assert found.finalists == []
+    assert len(found.refused) == 1
+
+
+def test_a_doubt_ranks_the_pair_after_the_others() -> None:
+    doubted = _pair("Le bloc repêché au fond", "Une machine oubliée")
+    sound = te.Candidate(
+        **{**_pair("Les plongeurs et leur trouvaille", "Deux mille ans").model_dump(), "angle": "figure"}
+    )
+    reading = _reading(title_fault="unnatural", title_fault_words="au fond", title_rewrite="Le bloc sorti de l'eau")
+    llm = FakeLLM(pairs=[doubted, sound], readings=[reading, _reading(1)])
+    found = te.search(_script(), None, Settings(), llm)  # type: ignore[arg-type]
+    assert [p.title for p in found.finalists] == [sound.title, doubted.title]
+    assert "Le bloc sorti de l'eau" in found.finalists[1].note
+    assert found.refused == []
 
 
 def test_the_cold_reader_gets_the_pairs_alone(tmp_path: Path) -> None:

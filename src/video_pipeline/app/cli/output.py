@@ -60,7 +60,8 @@ def print_result(args: argparse.Namespace, result: Any) -> None:
         print(f"{result['weak']} image(s) à renforcer. Rien n'est appliqué : acceptez dans l'application.")
     elif args.command == "titles" and not args.plan:
         for pair in result["finalists"]:
-            print(f"- {pair['title']}  |  miniature : {pair['thumbnail']}")
+            note = f"  ({pair['note']})" if pair["note"] else ""
+            print(f"- {pair['title'] or '(sans titre)'}  |  miniature : {pair['thumbnail'] or '(aucune)'}{note}")
         print(f"{len(result['refused'])} paire(s) écartée(s) (raisons dans titles.json).")
     elif args.command == "validate":
         for view in result["stages"]:

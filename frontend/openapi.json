@@ -4405,6 +4405,7 @@
         "type": "object"
       },
       "Pair": {
+        "description": "A proposal. One half may be empty: the other one was broken.",
         "properties": {
           "angle": {
             "default": "",
@@ -4414,6 +4415,11 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
           },
           "thumbnail": {
             "title": "Thumbnail",

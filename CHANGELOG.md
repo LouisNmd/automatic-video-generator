@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+- Titres : le juge ne reproche plus à un titre d'intriguer, un titre et sa miniature sont jugés séparément, et un titre écarté peut être choisi en un clic (#496).
+
 ## 1.11.0 — décembre 2026
 
 - Le repère « lumière » et « Vérifier les repères » sont retirés : depuis la nouvelle poussière, ils n'avaient plus d'effet. Les zones protégées restent.
