@@ -352,7 +352,7 @@ test("a failed or stale montage offers « Réassembler », and a video already m
       <RunPage id="20261208_roi" />
     </ConfirmProvider>,
   );
-  expect(await screen.findByRole("button", { name: "Réassembler" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Réassembler · gratuit" })).toBeTruthy();
   expect(screen.queryByText(/Choisissez la musique, les flashs et les sons/)).toBeNull();
 });
 

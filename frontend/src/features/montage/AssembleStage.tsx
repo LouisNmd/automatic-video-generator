@@ -39,6 +39,7 @@ export function AssembleStage({ r }: { r: RunCtx }) {
             disabled={r.busy}
             notMade={!made}
             onOpenScene={openScene}
+            onSaved={() => r.load()}
           />
         </div>
       </div>
