@@ -132,6 +132,18 @@ def _keep(path: Path, picture: NDArray[Any]) -> None:
     partial.replace(path)
 
 
+def _cache_name(picture: Image) -> str:
+    return f"{hashlib.sha256(picture.tobytes()).hexdigest()[:20]}-{models.METHOD_VERSION}"
+
+
+def depth_map(picture: Image, cache: Path, compute: bool) -> Floats | None:
+    """The depth of ``picture`` (0 far, 1 near), from the cache of :func:`measure`; computed only with ``compute``."""
+    kept = _cached(cache / f"{_cache_name(picture)}-depth.png")
+    if kept is not None:
+        return np.asarray(np.asarray(kept, np.float32) / 65535, np.float32)
+    return measure(picture, cache).depth if compute else None
+
+
 def measure(picture: Image, cache: Path) -> Measured:
     """Silhouette, depth and fill of ``picture``, read from ``cache`` when this drawing was already measured.
 
@@ -139,7 +151,7 @@ def measure(picture: Image, cache: Path) -> Measured:
         Exception: whatever a missing, damaged or unreadable model raises (the caller falls back to the flat camera).
     """
     height, width = picture.shape[:2]
-    name = f"{hashlib.sha256(picture.tobytes()).hexdigest()[:20]}-{models.METHOD_VERSION}"
+    name = _cache_name(picture)
     paths = [cache / f"{name}-{part}.png" for part in ("mask", "depth", "fill")]
     mask, depth, fill = (_cached(p) for p in paths)
     if mask is None or depth is None or fill is None:

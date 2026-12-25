@@ -26,6 +26,7 @@ from .ambience import RAIN_PROFILES, Rain, Snow, dust_motes, glow, is_daytime, n
 from .beam import BEAM_WORDS, Band, Beam, find_beams
 from .candles import Candles, Flame, find_flames
 from .drawn_smoke import DrawnSmoke
+from .flame_glow import FlameGlow
 from .foliage import Foliage, foliage_mask, has_foliage
 from .lamp_smoke import LampSmoke, find_lamp_smoke
 from .layer import Image
@@ -77,6 +78,8 @@ class SceneInputs:
     beam_shapes: list[BeamShape] | None = None
     #: Filled by the recipe: what the person must know about this render, in French (never blocking).
     notes: list[str] = field(default_factory=list)
+    #: The depth map of a picture for « Lueur de la flamme » (#474), given by the worker; None without one.
+    depth_of: Callable[[Image], Any] | None = None
 
 
 # ---------------------------------------------------------------------------------------------------- the decor
@@ -153,6 +156,7 @@ class Decor:
         lit: bool = False,
         survey: bool = False,
         placed: Band | None = None,
+        depth_of: Callable[[Image], Any] | None = None,
     ) -> None:
         """``keep``: weight of the zones no effect may touch. ``calm``: only the effects that move no shape.
 
@@ -167,6 +171,7 @@ class Decor:
         self.calm, self.lit, self.chosen, self.strength = calm, lit, chosen, strength
         self.duration, self.light = duration, light
         self.placed = placed
+        self.depth_of = depth_of
         self.scale = self.base.shape[1] / 1080
         self.underwater = has_underwater(self.words) and not lit
         self._found: dict[str, Any] = {}
@@ -292,6 +297,8 @@ class Decor:
         window = self._window_life()
         if outdoors and self._flames():  # a tiny shape moves, by day or night and with no zone placed
             window.add("candles")
+        if outdoors and not day and self._flames():  # the light starts from a found flame, never a supposed one
+            window.add("flame_glow")
         if self._lamp_smokes():  # it moves as soon as it is found, like the flame under it
             window.add("smoke")
         if self.lit:
@@ -351,7 +358,7 @@ class Decor:
             return "Sous l'eau, cet effet n'existe pas."
         if effect in ("water", "foliage", "birds") and self.calm:
             return "Protégez d'abord les personnages."
-        if effect == "candles":
+        if effect in ("candles", "flame_glow"):
             if self.underwater:
                 return "Sous l'eau, cet effet n'existe pas."
             return None if self._flames() else "Aucune flamme trouvée dans le dessin."
@@ -413,6 +420,10 @@ class Decor:
             self.lights.append(_scaled(cloud_shadow(self.duration), k))
         if "vignette" in wanted:
             self.lights.append(_scaled(breathing(self.base, self.duration), min(k, VIGNETTE_MAX)))
+        self.flame_glow: FlameGlow | None = None
+        if "flame_glow" in wanted:
+            depth = None if self.depth_of is None else self.depth_of(self.base)
+            self.flame_glow = FlameGlow(self.base, self._flames(), depth, k)
         self.beams = self._beams() if "beam" in wanted else []
         shown = min(1.0, 0.5 + 0.5 * k)  # a light snow or rain is also a little fainter
         self.snow = [
@@ -448,6 +459,7 @@ class Decor:
             or self.dust is not None
             or self.beams
             or self.candles
+            or self.flame_glow
             or self.water
             or self.foliage
             or self.birds
@@ -485,6 +497,8 @@ class Decor:
             self.birds.draw(out, t)
         for light in self.lights:
             out = light(out, t)
+        if self.flame_glow is not None:  # after what was drawn is erased, before the flames are drawn again
+            self.flame_glow.apply(out, t)
         for ray in self.beams:
             ray.apply(out, t)
         if self.candles is not None:
@@ -503,17 +517,22 @@ class Decor:
                 specks = np.asarray(cv2.convertScaleAbs(specks, alpha=self.strength), dtype=np.uint8)
             out[:] = cv2.add(out, cv2.merge([np.asarray(specks * 0.9, dtype=np.uint8)] * 3))
         if self.keep is not None:
-            self._restore(out)
+            self._restore(out, t)
         return out
 
-    def _restore(self, out: Image) -> None:
-        """Put the picture itself back over the protected zones: inside them, not a pixel has changed."""
+    def _restore(self, out: Image, t: float) -> None:
+        """Put the picture itself back over the protected zones: inside them, nothing is deformed. Only the light of
+        a flame still falls there (#474), else the zone would show as a disc without light."""
         x, y, w, h = cv2.boundingRect(np.asarray(self.keep, dtype=np.uint8))
         if not w or not h:
             return
         area = (slice(y, y + h), slice(x, x + w))
         alpha = np.asarray(self.keep, dtype=np.uint16)[area][..., None]
-        mixed = self.base[area].astype(np.uint16) * alpha + out[area].astype(np.uint16) * (255 - alpha)
+        picture = self.base
+        if self.flame_glow is not None:
+            picture = self.base.copy()
+            self.flame_glow.apply(picture, t)
+        mixed = picture[area].astype(np.uint16) * alpha + out[area].astype(np.uint16) * (255 - alpha)
         out[area] = ((mixed + 127) // 255).astype(np.uint8)
 
 
@@ -604,7 +623,8 @@ def _decor(
     placed = None if inputs.beam is None else _placed_band(inputs.beam, shape, zoom)
     decor = Decor(
         image, inputs.decor_text, ambience=inputs.ambience, chosen=inputs.chosen,
-        strength=inputs.strength, duration=inputs.frames / inputs.fps, survey=inputs.survey, placed=placed, **kw,
+        strength=inputs.strength, duration=inputs.frames / inputs.fps, survey=inputs.survey, placed=placed,
+        depth_of=inputs.depth_of, **kw,
     )  # fmt: skip
     inputs.seen = decor.seen
     if decor.seen is not None:
