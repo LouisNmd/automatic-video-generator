@@ -14,6 +14,7 @@ const detail: RunDetail = {
   angle: "",
   context: "",
   assembly_outdated: false,
+  old_montage: false,
   archive_enabled: false,
   created_at: "2026-12-08T10:00:00",
   title: "Le roi 👑",

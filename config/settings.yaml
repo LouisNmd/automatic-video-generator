@@ -91,9 +91,6 @@ visuals:
   first_image: true      # un appel Claude dédié écrit le plan de la scène 1 avant de la dessiner (~0,02 $)
   label: ""              # mention visible sur chaque image (la légende publiée le dit déjà)
   max_workers: 4         # images générées en parallèle
-  # auto : les images paysage sont affichées en entier sur un fond flou, les images portrait remplissent l'écran.
-  fit: "auto"
-  blur_above_ratio: 0.8
 
 clips:
   # Clips animés : chaque image clé devient la première image d'un clip muet (MAGI-2, 0,08 $ / s).
@@ -141,11 +138,6 @@ captions:
   emphasis_font: "Playball"      # mot clé de la scène (script.json > emphasis) : sa seule différence ; vide = aucune
 
 assembler:
-  montage: classic          # classic, ou diagram (« schéma animé » : un grand schéma filmé, sans coupe)
-  ken_burns: true
-  ken_burns_zoom: 0.18
-  motion2d_depth: soft       # profondeur (parallaxe) des scènes 2D : soft = douce, strong = forte, flat = à plat
-  motion2d_zoom: 0.10        # zoom de la caméra des scènes 2D (avancer, reculer, gauche, droite) ; 0.10 = 10 %
   music_path: "assets/music/background.mp3"  # optionnel, bouclé si trop court
   music_volume: 0.3   # [R10] niveau avant la baisse sous la voix (ducking ci-dessous) : environ 18 dB sous la voix
   # Musique des vidéos qui n'en choisissent pas (choix par vidéo : étape Montage, ou `assemble --music`).
@@ -164,18 +156,7 @@ assembler:
   voice_volume: 1.0
   fps: 30
   resolution: "1080x1920"
-  # Montage nerveux (ticket #82). Aucun effet ne décale une image par rapport à la voix :
-  # la durée totale et l'instant de chaque coupe sont les mêmes avec ou sans effets.
-  transition_frames: 6       # glissé entre deux scènes, quand le Montage en demande un
-  ken_burns_moves: [in, out, left, right]   # mouvements de caméra, un par scène à tour de rôle
-  # Règle : dans une scène, le zoom va toujours dans le même sens et ne varie jamais de plus de
-  # max_zoom_step entre deux images (les anciennes clés punch_in.frames, impact.* et sfx.* sont ignorées).
-  max_zoom_step: 0.006       # 0,6 % par image au plus
-  punch_in:                  # cadrage plus serré dès la coupe (sauf la première scène), gardé toute la scène
-    enabled: true
-    zoom: 0.08
-  flash:                     # flash blanc, choisi par vidéo à l'étape Montage (assembly.json)
-    frames: 4
+  # Le montage est le « schéma animé » : une caméra continue, sans coupure ni flash.
   ducking:                   # la musique baisse quand la voix parle (seulement avec une musique)
     enabled: true
     threshold: 0.1

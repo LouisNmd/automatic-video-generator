@@ -44,10 +44,10 @@ def test_the_stored_old_levels_follow_once_and_a_chosen_one_is_kept(
 
 
 def test_the_new_defaults_hash_like_the_old_ones_and_a_change_still_counts() -> None:
-    hashed = fingerprints._assembler_choices(Settings().assembler)
+    hashed = fingerprints._assembler_choices(Settings().assembler, False)
     assert hashed["music_volume"] == OLD["music_volume"]
     assert hashed["ducking"]["threshold"] == OLD["threshold"] and hashed["ducking"]["ratio"] == OLD["ratio"]
-    changed = fingerprints._assembler_choices(_with_old_levels().assembler)
+    changed = fingerprints._assembler_choices(_with_old_levels().assembler, False)
     assert changed["music_volume"] != hashed["music_volume"]
     assert changed["ducking"] != hashed["ducking"]
 

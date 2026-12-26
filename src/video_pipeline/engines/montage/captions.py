@@ -23,7 +23,7 @@ from ...core.config import CaptionsConfig, Settings
 from ...core.numbers_fr import merge_numbers
 from ...core.timeline import Timeline, WordTiming
 from .caption_widths import ass_bold, ass_size, descent, key_size, key_width, text_width
-from .effects import key_words
+from .key_words import key_words
 
 # Punctuation that ends a caption group (the next word starts a new group).
 _GROUP_BREAKERS = (".", "!", "?", "…")

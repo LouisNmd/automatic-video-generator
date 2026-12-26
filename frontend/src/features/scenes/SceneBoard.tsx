@@ -1,10 +1,10 @@
 import type { DiagramView } from "../../api/diagram";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AmbienceView, ClipModelView, CostsReport, JobView, LayersSummary, RunDetail } from "../../api/client";
 import type { SceneView } from "../../api/client";
 import { costsReport } from "../../api/costs";
 import { setClipSelection } from "../../api/runs";
-import { getAmbience, getAssembly, layersSummary } from "../../api/scenes";
+import { getAmbience, layersSummary } from "../../api/scenes";
 import { isDone } from "../../shared/board";
 import { useConfirm, withConfirmation } from "../../shared/Confirm";
 import { PreviewPlayer } from "../../shared/PreviewPlayer";
@@ -13,7 +13,7 @@ import { BoardHeader } from "./BoardHeader";
 import { ContactSheet } from "./ContactSheet";
 import { FilmTile } from "./FilmTile";
 import { ScenePanel } from "./ScenePanel";
-import { sceneStatus, type Assembly } from "./sceneModel";
+import { sceneStatus } from "./sceneModel";
 import { useSceneKeys } from "./useSceneKeys";
 
 interface BoardProps {
@@ -79,22 +79,10 @@ export function SceneBoard({
   const run = detail.id;
   const scenes = detail.scenes ?? [];
   const ask = useConfirm();
-  const [assembly, setAssembly] = useState<Assembly | null>(null);
   const [month, setMonth] = useState<CostsReport | null>(null);
   const [layers, setLayers] = useState<LayersSummary | null>(null);
   const [ambience, setAmbience] = useState<AmbienceView | null>(null);
 
-  const loadAssembly = useCallback(
-    () =>
-      getAssembly<Assembly>(run).then(
-        (a) => setAssembly(a),
-        () => setAssembly(null),
-      ),
-    [run],
-  );
-  useEffect(() => {
-    void loadAssembly();
-  }, [loadAssembly, detail.version]);
   useEffect(() => {
     layersSummary(run).then(
       (l) => setLayers(l),
@@ -289,7 +277,6 @@ export function SceneBoard({
           layerStatus={layerStatus}
           taskText={taskText}
           models={models}
-          assembly={assembly}
           alerts={alertsOf(scene.index).map((a) => a.message)}
           version={detail.version}
           total={scenes.length}
@@ -298,10 +285,7 @@ export function SceneBoard({
           onChoose={choose}
           onPlayNeighbours={(first, last) => setPlay({ from: first, to: last })}
           onJob={onJob}
-          reload={() => {
-            reload();
-            void loadAssembly();
-          }}
+          reload={reload}
           onError={onError}
           task={task}
           onSelect={(checked) => selectOne(scene.index, checked)}

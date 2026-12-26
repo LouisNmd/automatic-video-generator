@@ -16,10 +16,8 @@ from video_pipeline.core import run_state as rs
 from video_pipeline.core.config import Settings
 from video_pipeline.core.drawings import LayerEntry, LayersIndex, SceneLayers
 from video_pipeline.core.segments import SegmentEntry, SegmentsIndex
-from video_pipeline.engines.montage.assembler import Assembler
-from video_pipeline.engines.montage.inputs import load_inputs, video_chain
+from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.preview_state import PREVIEWS, PreviewState
-from video_pipeline.engines.montage.scene_render import segment_key
 
 
 def _file(path: Path, age: int, content: str = "x") -> Path:
@@ -94,34 +92,35 @@ def _sound(run: Path) -> None:
     )
 
 
-#: What can change on scene 2 alone.
-SCENE_CHANGES: dict[str, Callable[[Path], None]] = {
+#: What can change in scene 2 and is seen: the other previews show this scene too, so they are stale with it.
+SEEN_CHANGES: dict[str, Callable[[Path], None]] = {
     "plan": _choice(recipe="character_walks"),
     "mode": _choice(mode="still"),
     "drawing": lambda run: _file(run / rs.VISUALS_DIR / "layers" / "decor_1.png", 100, "another drawing") and None,
     "marker": lambda run: _file(run / rs.VISUALS_DIR / "layers" / "decor_1.marks.json", 100, '{"a": 1}') and None,
     "staging by hand": _script(lambda s: s["staging"].update(decor="a market")),
-    "flash": _montage(flash_scenes=[1]),
-    "camera": _montage(camera_moves={"1": "left"}),
-    "sound": _sound,
+    "picture": lambda run: _file(run / rs.VISUALS_DIR / "scene_01.png", 100, "redrawn picture") and None,
 }
 
 
-@pytest.mark.parametrize("name", SCENE_CHANGES)
-def test_a_change_on_one_scene_makes_only_its_preview_stale(tmp_path: Path, name: str) -> None:
+@pytest.mark.parametrize("name", SEEN_CHANGES)
+def test_a_change_of_what_is_drawn_makes_the_previews_stale(tmp_path: Path, name: str) -> None:
     run = _run(tmp_path)
     assert _stale(run) == []
-    SCENE_CHANGES[name](run)
-    assert _stale(run) == [1], name
+    SEEN_CHANGES[name](run)
+    assert 1 in _stale(run), name
 
 
-def test_a_slide_makes_a_scene_depend_on_the_one_before(tmp_path: Path) -> None:
+def test_the_sound_of_one_scene_makes_only_its_preview_stale(tmp_path: Path) -> None:
     run = _run(tmp_path)
-    _montage(transition_scenes=[2])(run)
-    assert _stale(run) == [2]
-    PreviewState(Settings(), run).record(2)
-    _file(run / rs.VISUALS_DIR / "scene_01.png", 100, "redrawn picture")
-    assert _stale(run) == [1, 2]
+    _sound(run)
+    assert _stale(run) == [1]
+
+
+def test_the_choices_of_the_removed_montage_change_nothing(tmp_path: Path) -> None:
+    run = _run(tmp_path)
+    _montage(flash_scenes=[1], camera_moves={"1": "left"}, depth_choices={"1": "strong"}, transition_scenes=[2])(run)
+    assert _stale(run) == []
 
 
 def test_the_music_and_the_selection_of_other_scenes_change_nothing(tmp_path: Path) -> None:
@@ -143,7 +142,7 @@ def test_a_new_voice_or_a_new_setting_makes_every_preview_stale(tmp_path: Path) 
 def test_going_back_to_the_previous_choice_makes_the_preview_valid_again(tmp_path: Path) -> None:
     run = _run(tmp_path)
     _choice(mode="still")(run)
-    assert _stale(run) == [1]
+    assert _stale(run) == [0, 1, 2]
     _choice()(run)
     assert _stale(run) == []
 
@@ -168,40 +167,29 @@ def test_no_preview_is_never_stale_and_a_broken_run_raises_nothing(tmp_path: Pat
 
 
 def test_whatever_changes_the_segment_key_changes_the_fingerprint(tmp_path: Path) -> None:
-    """Guard: the key of a segment (still or 2D) must never know a fact the fingerprint ignores."""
+    """Guard: the key of a 2D animation must never know a fact the fingerprint ignores."""
     pytest.importorskip("cv2")
     from video_pipeline.engines.motion2d.render import scene_setup, segment_key_2d
 
-    def keys(run: Path, settings: Settings) -> tuple[str, str]:
-        inputs = load_inputs(settings, run)
-        chain, _ = video_chain(Assembler(settings), inputs, 1)
-        source = inputs.visuals[1]
-        assert source is not None
-        flash = Assembler(settings)._flash(inputs.effects.scenes[1])
+    def key(run: Path) -> str:
+        path = run / rs.VISUALS_DIR / "layers" / "choices.json"
+        if path.exists() and '"still"' in path.read_text(encoding="utf-8"):
+            return "-"
         with pytest.MonkeyPatch.context() as patch:  # the drawings of this test are not real pictures
             patch.setattr("video_pipeline.engines.motion2d.render.load_bgr", lambda path: path)
             patch.setattr("video_pipeline.engines.motion2d.render.load_marks", lambda folder, entry: None)
-            two_d = segment_key_2d(scene_setup(settings, run, 1, inputs), flash) if not _taken(run) else "-"
-        return segment_key(settings, source, chain, inputs.frames[1], True), two_d
+            return segment_key_2d(scene_setup(Settings(), run, 1, load_inputs(Settings(), run)))
 
-    def _taken(run: Path) -> bool:
-        path = run / rs.VISUALS_DIR / "layers" / "choices.json"
-        return path.exists() and '"still"' in path.read_text(encoding="utf-8")
-
-    changes = {
-        **SCENE_CHANGES,
-        "ambience": _script(lambda s: s["staging"].update(ambience="dust")),
-    }
+    changes = {**SEEN_CHANGES, "ambience": _script(lambda s: s["staging"].update(ambience="dust"))}
     changed = []
     for name, change in changes.items():
         run = _run(tmp_path / name)
-        before = keys(run, Settings()), PreviewState(Settings(), run).fingerprint(1)
+        before = key(run), PreviewState(Settings(), run).fingerprint(1)
         change(run)
-        after = keys(run, Settings()), PreviewState(Settings(), run).fingerprint(1)
-        if before[0] != after[0]:
+        if before[0] != key(run):
             changed.append(name)
-            assert before[1] != after[1], name
-    assert {"mode", "drawing", "flash", "ambience"} <= set(changed)
+            assert before[1] != PreviewState(Settings(), run).fingerprint(1), name
+    assert {"mode", "drawing", "ambience"} <= set(changed)
 
 
 def test_the_page_tells_the_stale_previews_without_loading_numpy_or_opencv(tmp_path: Path) -> None:
@@ -222,7 +210,7 @@ def test_what_a_render_said_is_shown_only_while_the_scene_is_the_one_rendered(tm
     previews = PreviewState(Settings(), run)
     entry = SegmentEntry(key="k", frames=60, fps=30, file="scene_01.mp4", sha256="h")
     entry.notes, entry.seen = ["Rien à animer."], previews.fingerprint(1)
-    SegmentsIndex(scenes={"1": entry}).save(run / "segments")
+    SegmentsIndex(scenes={"1": entry}).save(run / "segments" / "sources")
     assert PreviewState(Settings(), run).notes(1) == ["Rien à animer."]
     _script(lambda s: s["staging"].update(ambience="snow"))(run)
     assert PreviewState(Settings(), run).notes(1) == []

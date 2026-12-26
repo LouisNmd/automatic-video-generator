@@ -34,9 +34,9 @@ from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactChecker, FactCh
 from ..engines.images.visuals import KeyframeGenerator
 from ..engines.montage.assembler import Assembler
 from ..engines.montage.captions import CaptionsGenerator
-from ..engines.montage.effects import build_effects
 from ..engines.montage.inputs import load_inputs
-from ..engines.montage.scene_render import assemble_from_segments, render_preview, undrawn_2d_warning
+from ..engines.montage.key_words import key_words
+from ..engines.montage.scene_render import assemble_from_segments, render_preview
 from ..engines.publishing import cover
 from ..engines.script.motion_writer import MotionWriter
 from ..engines.script.script_generator import ScriptGenerator
@@ -322,12 +322,12 @@ class Pipeline:
 
     def _assemble(self, run_dir: Path, accept_factcheck: bool, existing: bool = False) -> Path:
         if existing:
-            timeline, clips = self._existing_assets(run_dir)
+            timeline, _ = self._existing_assets(run_dir)
             state = RunState.load(run_dir)
         else:
             timeline, visuals = self._full_refresh(run_dir, accept_factcheck)
             state = RunState.load(run_dir)
-            clips = self._step_clips(run_dir, state, timeline, visuals, set())
+            self._step_clips(run_dir, state, timeline, visuals, set())
 
         output = run_dir / rs.FINAL
         options = AssemblyOptions.load(run_dir)
@@ -342,13 +342,8 @@ class Pipeline:
             music_gain, gain_warning = music_gain_for(music.path)
             if gain_warning:
                 logger.warning(f"Musique : {gain_warning}")
-        edit = build_effects(self.settings, timeline, raw_scenes(run_dir), options)
-        for warning in edit.warnings:
+        for warning in key_words(raw_scenes(run_dir), timeline)[1]:
             logger.warning(f"Montage : {warning}")
-
-        undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), {i for i, c in enumerate(clips) if c is not None})
-        if undrawn and self.settings.assembler.montage == "classic":
-            logger.warning(f"Montage : {undrawn}")
         self._run_step(
             run_dir,
             state,

@@ -29,6 +29,7 @@ import yaml
 from dotenv import dotenv_values
 from loguru import logger
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from .files import check_absolute
 
@@ -351,11 +352,6 @@ class VisualsConfig(BaseModel):
     label: str = ""
     #: Images generated at the same time.
     max_workers: int = 4
-    #: "auto": landscape images are shown whole over a blurred copy of
-    #: themselves, portrait ones fill the screen; "cover": always fill; "blur": always show whole.
-    fit: str = "auto"
-    #: In "auto" mode, images wider than this width/height ratio are not cropped.
-    blur_above_ratio: float = 0.8
 
 
 class WaveSpeedConfig(BaseModel):
@@ -423,21 +419,16 @@ class CaptionsConfig(BaseModel):
     digits: bool = True
 
 
-class PunchInConfig(BaseModel):
-    """A tighter framing from the first frame of every scene but the first: the cut is felt.
-
-    The framing is kept for the whole scene (the camera never turns back), and the scene's move goes on from it.
-    """
+class LegacyPunchIn(BaseModel):
+    """``assembler.punch_in`` of an older version: only counted in the edit fingerprint (#517)."""
 
     enabled: bool = True
-    #: Extra zoom of the framing (0.08 = 8 %).
     zoom: float = 0.08
 
 
-class FlashConfig(BaseModel):
-    """White flash at the start of the scenes chosen in the Montage stage (``assembly.json``)."""
+class LegacyFlash(BaseModel):
+    """``assembler.flash`` of an older version: only counted in the edit fingerprint (#517)."""
 
-    #: Frames of the fade from white; inside the start of the scene, its length never changes.
     frames: int = 4
 
 
@@ -464,25 +455,20 @@ class AmbienceConfig(BaseModel):
 
 
 class AssemblerConfig(BaseModel):
-    #: « diagram » = « schéma animé » (#513): one diagram filmed by a camera, without any cut.
-    montage: Literal["classic", "diagram"] = "classic"
-    ken_burns: bool = True
-    #: Extra zoom reached at the end of a scene (0.18 = 18 %; short scenes need a visible motion).
-    ken_burns_zoom: float = 0.18
-    #: Zoom of the camera on a 2D scene (#409), softer than on a still image: 0.10 = 10 %, pans included.
-    motion2d_zoom: float = Field(default=0.10, ge=0.0, le=0.4)
-    #: Depth of the 2D scenes (#422): the finished picture moves more where it is near. « flat » = the camera of #409.
-    motion2d_depth: Literal["soft", "strong", "flat"] = "soft"
-    #: The zoom never changes by more than this between two frames of a scene (0.006 = 0.6 %): no jerk.
-    max_zoom_step: float = 0.006
-    #: Sequence of camera moves of the still images, repeated (deterministic: the same run gives the same edit).
-    #: Length of the slide between two scenes, when the Montage asks for one (#306).
-    transition_frames: int = Field(default=6, ge=2, le=15)
-    ken_burns_moves: list[Literal["in", "out", "left", "right"]] = Field(
+    # The keys below set the camera and the effects of the montage removed by #517. They do nothing any more and are
+    # hidden from the settings page; they are still read so that ``workflow.fingerprints`` counts them as before,
+    # and a video validated with them stays validated.
+    ken_burns: SkipJsonSchema[bool] = True
+    ken_burns_zoom: SkipJsonSchema[float] = 0.18
+    motion2d_zoom: SkipJsonSchema[float] = 0.10
+    motion2d_depth: SkipJsonSchema[Literal["soft", "strong", "flat"]] = "soft"
+    max_zoom_step: SkipJsonSchema[float] = 0.006
+    transition_frames: SkipJsonSchema[int] = 6
+    ken_burns_moves: SkipJsonSchema[list[Literal["in", "out", "left", "right"]]] = Field(
         default_factory=lambda: ["in", "out", "left", "right"]  # type: ignore[arg-type]
     )
-    punch_in: PunchInConfig = Field(default_factory=PunchInConfig)
-    flash: FlashConfig = Field(default_factory=FlashConfig)
+    punch_in: SkipJsonSchema[LegacyPunchIn] = Field(default_factory=lambda: LegacyPunchIn())
+    flash: SkipJsonSchema[LegacyFlash] = Field(default_factory=lambda: LegacyFlash())
     ducking: DuckingConfig = Field(default_factory=DuckingConfig)
     ambience: AmbienceConfig = Field(default_factory=AmbienceConfig)
     #: Optional background music, looped if shorter than the video.

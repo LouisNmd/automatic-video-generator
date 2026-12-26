@@ -103,45 +103,20 @@ def test_the_checklist_warns_about_a_key_word_the_voice_does_not_say(tmp_path: P
 # ------------------------------------------------------------------ the Montage options
 
 
-def test_assembly_options_default_to_no_flash(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
-    http, _, workdir = app
-    run = full_run(workdir / "output")
-    view = http.get(f"/api/runs/{run.name}/assembly").json()
-    assert view["flash_scenes"] == []
-
-
 def test_assembly_options_are_saved_for_the_video_only(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
     http, _, workdir = app
     run = full_run(workdir / "output")
-    saved = http.put(f"/api/runs/{run.name}/assembly", json={"flash_scenes": [1, 0, 1]})
-    assert saved.status_code == 200 and saved.json()["flash_scenes"] == [0, 1]
-    assert AssemblyOptions.load(run) == AssemblyOptions(flash_scenes=[0, 1])
-    assert http.get(f"/api/runs/{run.name}/assembly").json()["flash_scenes"] == [0, 1]
+    assert http.get(f"/api/runs/{run.name}/assembly").json()["music"] is None
+    saved = http.put(f"/api/runs/{run.name}/assembly", json={"music": "none"})
+    assert saved.status_code == 200 and saved.json()["music"] == "none"
+    assert AssemblyOptions.load(run) == AssemblyOptions(music="none")
 
 
-def test_the_view_warns_about_flashes_that_would_be_removed(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+def test_an_unknown_pause_level_writes_nothing(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
     http, _, workdir = app
     run = full_run(workdir / "output")
-    url = f"/api/runs/{run.name}/assembly"
-    script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
-    script["scenes"] = [script["scenes"][i % 3] for i in range(6)]
-    (run / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
-    count = http.get(url).json()["scenes"]
-    assert count == 6 and http.get(url).json()["warnings"] == []
-    timeline = json.loads((run / rs.TIMELINE).read_text(encoding="utf-8"))
-    timeline["scenes"] = [{**timeline["scenes"][i % 3], "index": i, "duration": 0.3} for i in range(6)]
-    (run / rs.TIMELINE).write_text(json.dumps(timeline), encoding="utf-8")
-    saved = http.put(url, json={"flash_scenes": list(range(count))})
-    assert saved.status_code == 200
-    warnings = http.get(url).json()["warnings"]
-    assert warnings and "pas plus de 3 flashs par seconde" in warnings[0]
-
-
-def test_assembly_scene_numbers_are_checked(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
-    http, _, workdir = app
-    run = full_run(workdir / "output")
-    response = http.put(f"/api/runs/{run.name}/assembly", json={"flash_scenes": [7]})
-    assert response.status_code == 422 and "Scène(s) inconnue(s) pour le flash : 7" in response.json()["detail"]
+    response = http.put(f"/api/runs/{run.name}/assembly", json={"pauses": "huge"})
+    assert response.status_code == 422 and "Pauses inconnues : huge" in response.json()["detail"]
     assert not (run / rs.ASSEMBLY).exists()
 
 
@@ -151,7 +126,7 @@ def test_assembly_options_wait_for_a_task_on_the_video(app: tuple[TestClient, Ap
     http, _, workdir = app
     run = full_run(workdir / "output")
     with run_lock(run, "other"):
-        response = http.put(f"/api/runs/{run.name}/assembly", json={"flash_scenes": [0]})
+        response = http.put(f"/api/runs/{run.name}/assembly", json={"music": "none"})
     assert response.status_code == 409
 
 

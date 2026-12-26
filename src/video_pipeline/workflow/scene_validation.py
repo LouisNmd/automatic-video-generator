@@ -9,8 +9,9 @@ A part is ``stale`` only when one of them differs, or when the cache rules of th
 * ``animation``: waits for the scene's image and for the voice; fingerprint = the clip file and the whole
   seconds asked to the model (``clip_length``), so a voice that moves a scene by a few milliseconds does not
   invalidate a clip. A scene outside the selection is ``skipped``.
-* ``montage``: waits for the image and the animation (or its ``skipped``); fingerprint = image, clip, flash,
-  beat change and the duration in frames of the scene.
+* ``montage``: waits for the image and the animation (or its ``skipped``); fingerprint = image, clip, beat change,
+  the duration in frames of the scene and the flash or slide an older ``assembly.json`` asked for (no montage makes
+  them any more: kept so that nothing already validated changes, #517).
 
 The global stages ``keyframes`` and ``clips`` stay in :data:`run_state.STAGES`; when a run has scene
 validations they are derived from them (see :func:`validation.stage_states`).

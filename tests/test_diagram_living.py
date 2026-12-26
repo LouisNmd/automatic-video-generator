@@ -26,12 +26,12 @@ from video_pipeline.engines.diagram.camera import single_thread
 from video_pipeline.engines.diagram.living import Living
 from video_pipeline.engines.diagram.world import World
 from video_pipeline.engines.montage.diagram_segments import DiagramInputs, render_diagram
-from video_pipeline.engines.montage.diagram_sources import _Reader, still_frame_inputs
+from video_pipeline.engines.montage.diagram_sources import _Reader
 from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.preview_state import PreviewState
 from video_pipeline.engines.montage.scene_render import assemble_from_segments, render_scene
 
-from .conftest import requires_ffmpeg
+from .conftest import make_clip, requires_ffmpeg
 from .test_diagram_film import _short_run, _world
 from .test_layers import run  # noqa: F401
 from .test_motion2d_render import drawn  # noqa: F401
@@ -120,7 +120,6 @@ def test_a_clip_leaves_no_mark_at_a_place_of_its_picture() -> None:
 @requires_ffmpeg
 def test_the_preview_is_stale_when_a_clip_changes(tmp_path: Path) -> None:
     run_dir, settings = _short_run(tmp_path / "run", 2, seconds=1.0), Settings()
-    settings.assembler.montage = "diagram"
     _with_clip(run_dir, settings, 1)
     before = PreviewState(settings, run_dir).fingerprint(0)
     _counter(run_dir / rs.CLIPS_DIR / "scene_01.mp4", 20)
@@ -153,7 +152,6 @@ def _centre(inputs: DiagramInputs, scene: int, t: float) -> int:
 @requires_ffmpeg
 def test_a_clip_plays_in_its_frame_at_the_right_instant(tmp_path: Path) -> None:
     run_dir, settings = _short_run(tmp_path / "run", 3, seconds=2.0), Settings()
-    settings.assembler.montage = "diagram"
     _with_clip(run_dir, settings, 1)
     inputs = DiagramInputs(settings, run_dir, load_inputs(settings, run_dir), render_scene)
     start = inputs.frame_range(1).start / 30
@@ -169,11 +167,12 @@ def test_a_clip_plays_in_its_frame_at_the_right_instant(tmp_path: Path) -> None:
 @requires_ffmpeg
 def test_the_segment_of_a_source_has_no_camera(tmp_path: Path) -> None:
     run_dir, settings = _short_run(tmp_path / "run", 2, seconds=2.0), Settings()
-    inputs = load_inputs(settings, run_dir)
-    still_settings, still = still_frame_inputs(settings, inputs)
-    assert still_settings.assembler.punch_in.enabled is False and settings.assembler.punch_in.enabled
-    assert [(s.camera_move, s.flash, s.transition) for s in still.effects.scenes] == [("none", False, False)] * 2
-    segment = render_scene(still_settings, run_dir, 1, still)
+    _with_clip(run_dir, settings, 1)
+    clip = run_dir / rs.CLIPS_DIR / "scene_01.mp4"
+    make_clip(clip, "red", 2.0, "216x384")
+
+    segment = render_scene(settings, run_dir, 1)
+
     images = list(runner.frames(segment.path, (216, 384)))
     assert np.abs(np.frombuffer(images[0], np.uint8).astype(int) - np.frombuffer(images[-1], np.uint8)).mean() < 1.0
 
@@ -182,7 +181,6 @@ def test_the_segment_of_a_source_has_no_camera(tmp_path: Path) -> None:
 @requires_ffmpeg
 def test_a_clip_scene_is_the_same_alone_and_in_the_whole_video(tmp_path: Path) -> None:
     run_dir, settings = _short_run(tmp_path / "run", 3, seconds=2.0), Settings()
-    settings.assembler.montage = "diagram"
     _with_clip(run_dir, settings, 1)
     assemble_from_segments(settings, run_dir, run_dir / "final.mp4")
     target = run_dir / SEGMENTS_DIR / "diagram_02.mp4"  # shows the last image of the clip of its neighbour
@@ -193,14 +191,13 @@ def test_a_clip_scene_is_the_same_alone_and_in_the_whole_video(tmp_path: Path) -
 
     assert target.read_bytes() == whole and alone.key(2) == key
     assert (run_dir / SEGMENTS_DIR / "sources" / "last_01.png").is_file()
-    assert not (run_dir / SEGMENTS_DIR / "scene_01.mp4").exists()  # the classic segments are left alone
+    assert not (run_dir / SEGMENTS_DIR / "scene_01.mp4").exists()  # sources stay in their own folder
 
 
 @pytest.mark.slow
 @requires_ffmpeg
 def test_a_2d_scene_lives_in_its_frame_and_memory_stays_level(drawn: tuple[Settings, Path]) -> None:  # noqa: F811
     settings, run_dir = drawn
-    settings.assembler.montage = "diagram"
     inputs = DiagramInputs(settings, run_dir, load_inputs(settings, run_dir), render_scene)
     assert inputs.sources.animated and not inputs.sources.clips
     scene = min(inputs.sources.animated)
@@ -219,7 +216,6 @@ def test_a_2d_scene_lives_in_its_frame_and_memory_stays_level(drawn: tuple[Setti
 @requires_ffmpeg
 def test_an_animation_that_cannot_be_made_leaves_the_drawing_and_says_it(tmp_path: Path) -> None:
     run_dir, settings = _short_run(tmp_path / "run", 2, seconds=1.0), Settings()
-    settings.assembler.montage = "diagram"
     _with_clip(run_dir, settings, 1)
 
     def fail(*args: Any, **kwargs: Any) -> None:

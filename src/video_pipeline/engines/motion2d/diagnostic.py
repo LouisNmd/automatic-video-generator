@@ -16,13 +16,12 @@ from typing import Any
 import cv2
 import numpy as np
 
-from ...core.camera import plan_camera_2d
 from ...core.config import Settings
 from ...core.local_models import models_available
 from . import MotionUnavailableError, require
 from .layer import Canvas
 from .lit import breathing
-from .parallax import measure, prepare
+from .parallax import measure
 from .table import CANVAS
 from .writer import FrameWriter
 
@@ -71,8 +70,7 @@ def render_check(settings: Settings, target: Path | None = None) -> dict[str, An
         # The packaged app must be able to load both models and measure a drawing (#422).
         depth = False
         if models_available():
-            camera = plan_camera_2d(settings, frames, "in")
-            depth = prepare(measure(picture, Path(tmp) / "depth"), "soft", camera).frames > 0
+            depth = measure(picture, Path(tmp) / "depth").depth.size > 0
     return {
         "depth": depth,
         "numpy": np.__version__,
@@ -99,6 +97,6 @@ def report_lines(settings: Settings) -> list[str]:
         f"Moteur 2D     : NumPy {result['numpy']}, OpenCV {result['opencv']}",
         f"  rendu de {result['frames']} images en {result['size']} : {result['seconds']} s, "
         f"mémoire maximale {result['peak_memory_mb']} Mo",
-        "  profondeur (parallaxe) : "
-        + ("modèles chargés" if result["depth"] else "modèles absents, caméra à plat (scripts/fetch_models.py)"),
+        "  profondeur et silhouette : "
+        + ("modèles chargés" if result["depth"] else "modèles absents (scripts/fetch_models.py)"),
     ]

@@ -24,6 +24,7 @@ import pytest
 from video_pipeline.app import run_detail, store
 from video_pipeline.core import ambience_index, beam_place, scene2d_choices, segments, task_log, timeline
 from video_pipeline.core import run_state as rs
+from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.files import write_json_atomic
 from video_pipeline.core.run_files import load_script
@@ -33,8 +34,8 @@ from video_pipeline.engines.hook import filters, models
 from video_pipeline.engines.images import image_texts, shot_review
 from video_pipeline.engines.images.layers.generator import LayerGenerator
 from video_pipeline.engines.images.visuals import KeyframeGenerator, history
-from video_pipeline.engines.montage import effects, preview_state, scene_render
 from video_pipeline.engines.montage import inputs as montage_inputs
+from video_pipeline.engines.montage import preview_state, scene_render
 from video_pipeline.engines.motion2d import render as render2d
 from video_pipeline.engines.motion2d import scene2d_effects
 from video_pipeline.engines.publishing import cover
@@ -136,10 +137,10 @@ def _keys(settings: Settings, run_dir: Path) -> dict[str, Any]:
         "drawings": {spec.id: layers._key(spec, visuals, visuals / "layers", index) for spec in specs},
         "clip": clips._key("a prompt", frame, model, clips.client_for(model)),
         "clip_base": clips._base("a prompt", frame),
-        "segment_still": scene_render.segment_key(settings, visuals / "scene_00.png", "zoompan", 16, True),
-        "segment_clip": scene_render.segment_key(settings, run_dir / "clips" / "scene_06.mp4", "scale", 16, False),
+        "segment_still": scene_render.segment_key(settings, visuals / "scene_00.png", "zoompan", 16),
+        "segment_clip": scene_render.segment_key(settings, run_dir / "clips" / "scene_06.mp4", "scale", 16),
         "segment_2d": {
-            str(i): render2d.segment_key_2d(render2d.scene_setup(settings, run_dir, i, inputs), "flash")
+            str(i): render2d.segment_key_2d(render2d.scene_setup(settings, run_dir, i, inputs))
             for i in render2d.two_d_scenes(run_dir, len(script.scenes), {6})
         },
         "preview": [previews.fingerprint(i) for i in range(len(script.scenes))],
@@ -199,7 +200,7 @@ def _saved_files(run_dir: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -
     timeline.Timeline.load(folder / rs.TIMELINE).save(folder / rs.TIMELINE)
     fact_checker.FactCheckReport.load(folder / rs.FACTCHECK).save(folder / rs.FACTCHECK)
     ambience_index.Index.load(folder).save(folder)
-    effects.AssemblyOptions.load(folder).save(folder)
+    AssemblyOptions.load(folder).save(folder)
     scene2d_choices.save_choices(visuals, scene2d_choices.load_choices(visuals))
     ClipGenerator.save_index(folder / rs.CLIPS_DIR, ClipGenerator.load_index(folder / rs.CLIPS_DIR))
     KeyframeGenerator.save_index(visuals, KeyframeGenerator.load_index(visuals))

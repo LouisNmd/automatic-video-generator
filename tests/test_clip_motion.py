@@ -7,11 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.engines.clips.clip_motion import hook_motion_warning, motion_score
-from video_pipeline.engines.montage.effects import build_effects
 
 from .conftest import requires_ffmpeg
 
@@ -78,18 +76,11 @@ def _timeline() -> Timeline:
     return Timeline(voice_engine="t", scenes=scenes)
 
 
-def test_the_first_scene_never_gets_a_flash_fade_in() -> None:
-    effects = build_effects(Settings(), _timeline(), [], AssemblyOptions(flash_scenes=[0, 1]))
-    assert [e.flash for e in effects.scenes] == [False, True, False]
-    assert any("scène 1" in w and "flash" in w for w in effects.warnings)
-
-
-def test_the_assembler_has_no_video_fade_on_the_opening() -> None:
-    """The only video fade of the assembler is the white flash (and it is off on scene 0); nothing else fades in."""
+def test_the_montage_has_no_video_fade() -> None:
+    """Nothing fades in: the first image must be readable at once (#110), and there is no flash any more (#517)."""
     folder = Path("src/video_pipeline/engines/montage")
     source = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*.py")))
-    video_fades = [line for line in source.splitlines() if "fade=" in line and "afade" not in line]
-    assert len(video_fades) == 1 and "color=white" in video_fades[0]
+    assert not [line for line in source.splitlines() if "fade=" in line and "afade" not in line]
 
 
 def test_the_hook_setting_and_the_prompt() -> None:

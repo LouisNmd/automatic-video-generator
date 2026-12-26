@@ -30,23 +30,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Outils de parallaxe (#422)", () => {
+describe("Outils d'image (#422)", () => {
   it("opens once, downloads nothing without a click, and stays away after « Plus tard »", async () => {
     server(view(true));
-    const first = render(<ModelsOffer offer onReady={() => {}} />);
+    const first = render(<ModelsOffer offer text="Sans contour." onReady={() => {}} />);
     await screen.findByText(/243 Mo/);
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Plus tard" }));
     first.unmount();
-    render(<ModelsOffer offer onReady={() => {}} />);
+    render(<ModelsOffer offer text="Sans contour." onReady={() => {}} />);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Télécharger les outils de parallaxe" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Télécharger les outils d'image" })).toBeTruthy();
   });
 
   it("downloads on the click and tells the board", async () => {
     server(view(true));
     const ready = vi.fn();
-    render(<ModelsOffer offer onReady={ready} />);
+    render(<ModelsOffer offer text="Sans contour." onReady={ready} />);
     await userEvent.click(await screen.findByRole("button", { name: "Télécharger" }));
     await waitFor(() => expect(ready).toHaveBeenCalled());
     expect(calls).toContain("POST /api/models/download");

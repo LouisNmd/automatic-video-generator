@@ -1,6 +1,6 @@
 # engines/diagram/: the « schéma animé » edit (#510 to #517)
 
-One diagram filmed by a camera. Drawing toolbox (#511, pure functions), layout of one block (#512), the film (#513): used with `assembler.montage: diagram`, `classic` is the default.
+One diagram filmed by a camera. Drawing toolbox (#511, pure functions), layout of one block (#512), the film (#513). It is the only montage (#517).
 
 **Imports**: `core/`, `connectors/claude.py` (the two calls only), and `motion2d/` (`curves.py`, `layer.load_bgr`). Never `montage`, `workflow` nor `app`. NumPy and OpenCV only, in the submodules: `__init__.py` stays free of them. No video file is read or written here (`montage/diagram_segments.py` encodes).
 

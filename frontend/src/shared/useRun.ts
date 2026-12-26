@@ -250,13 +250,13 @@ export function useRun(id: string, stage?: string, scene?: number) {
     guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post((run, sent) => startStage(run, name, sent), { model: modelId })));
   // The folded blocks of « Script »: a review the person asks for opens its own, so that its result is seen (#407).
   const [opened, setOpened] = useState({ review: false, proofreading: false });
-  // « Schéma animé » (#516): read again whenever a file of the run changes. The server says whether it applies.
+  // « Schéma animé » (#516): read again whenever a file of the run changes.
   const [diagram, setDiagram] = useState<DiagramView | null>(null);
   const loaded = !!detail;
   useEffect(() => {
     if (!loaded) return;
     getDiagram(id).then(
-      (view) => setDiagram(view?.active ? view : null),
+      (view) => setDiagram(view ?? null),
       () => setDiagram(null),
     );
   }, [id, loaded, detail?.version]);

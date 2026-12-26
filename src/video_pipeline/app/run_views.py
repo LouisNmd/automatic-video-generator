@@ -313,10 +313,12 @@ class RunDetail(BaseModel):
     #: The « Dessins à vérifier » of the 2D engine (#275): drawings the check refused and that were kept all the same.
     layers_review: list[ReviewItem] = Field(default_factory=list)
     factcheck: FactcheckView | None = None
-    #: True when a choice of the Montage (music, flashes, sounds, captions, edit settings) changed after the video
+    #: True when a choice of the Montage (music, sounds, captions, edit settings) changed after the video
     #: was assembled: « Réassembler » becomes the main action (#230). False for a video assembled before the
     #: fingerprint was recorded (nothing is known, nothing is claimed).
     assembly_outdated: bool = False
+    #: The video was made by the montage removed by #517: assembling it again uses the diagram.
+    old_montage: bool = False
     #: The scenes an assembly would show without their picture or clip up to date (0-based, #481).
     readiness: Readiness = Field(default_factory=Readiness)
     #: What the run does not have yet, in French.

@@ -205,12 +205,7 @@ function fake() {
       if (path.endsWith("/assembly") && method === "PUT") onAssemblySaved?.();
       if (path.endsWith("/assembly"))
         return new Response(
-          JSON.stringify({
-            flash_scenes: [],
-            camera_moves: null,
-            camera_effective: [],
-            warnings: [],
-          }),
+          JSON.stringify({ music: null, music_default: "none" }),
         );
       if (path.endsWith("/events")) return new Response("");
       if (method !== "GET") {
@@ -840,9 +835,18 @@ describe("la barre n'est jamais vide et « Réassembler » reste possible (#480)
       } as Partial<RunDetail>);
     };
     show("assemble");
-    fireEvent.click(await screen.findByRole("button", { name: /Ajouter un flash/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Normales" }));
     await waitFor(async () =>
       expect((await bar()).getByRole("button", { name: "Réassembler · gratuit" }).className).toContain("primary"),
+    );
+  });
+
+  it("une vidéo de l'ancien montage le dit sur le bouton qui la réassemble (#517)", async () => {
+    current = make(stagesAt("assemble", "validated"), boardScenes(), { final, old_montage: true } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    await waitFor(async () =>
+      expect((await bar()).getByRole("button", { name: "Réassembler (nouveau montage) · gratuit" })).toBeTruthy(),
     );
   });
 

@@ -26,7 +26,7 @@ class FrameWriter:
         canvas: taille des images.
         fps: cadence.
         frames: nombre d'images attendu ; en écrire plus ou moins est une erreur.
-        vf: filtres FFmpeg appliqués aux images (le flash blanc du début de scène, par exemple).
+        vf: filtres FFmpeg appliqués aux images.
     """
 
     def __init__(self, target: Path, canvas: Canvas, fps: int, frames: int, vf: str = "", threads: int = 0) -> None:

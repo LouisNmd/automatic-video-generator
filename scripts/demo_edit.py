@@ -1,8 +1,7 @@
-"""Render a short demo of the punchy edit (ticket #82), without any API or key.
+"""Render a short demo of the montage (the « schéma animé »), without any API or key.
 
-Six solid-colour scenes with a number, a tone as voice, a key word on two scenes, a white flash on scene 4 (the
-turn) and a music bed: enough to *see and hear* the punch-in, the camera moves, the coloured
-key word, the flash and the ducking. Usage::
+Six solid-colour scenes with a tone as voice, a key word on two scenes and a music bed: enough to *see and hear* the
+camera that films one diagram without a cut, the captions, the key word and the ducking. Usage::
 
     python scripts/demo_edit.py [demo.mp4]
 
@@ -20,12 +19,11 @@ import time
 from pathlib import Path
 
 from video_pipeline.core import run_state as rs
-from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.core.tools import ffmpeg
 from video_pipeline.engines.montage.captions import CaptionsGenerator
-from video_pipeline.engines.montage.effects import build_effects
+from video_pipeline.engines.montage.key_words import key_words
 from video_pipeline.engines.montage.scene_render import assemble_from_segments
 
 TEXTS = [
@@ -47,7 +45,6 @@ def _run(*args: str) -> None:
 
 def main(output: Path) -> None:
     settings = Settings()
-    settings.assembler.ken_burns = True
     work = Path(tempfile.mkdtemp(prefix="demo_edit_"))
     width, height = settings.assembler.size
 
@@ -91,8 +88,7 @@ def main(output: Path) -> None:
         {"text": text, "beat": "turn" if index == 4 else "context", "emphasis": KEY_WORDS.get(index)}
         for index, text in enumerate(TEXTS)
     ]
-    options = AssemblyOptions(flash_scenes=[4])
-    for warning in build_effects(settings, timeline, raw, options).warnings:
+    for warning in key_words(raw, timeline)[1]:
         print(f"Montage : {warning}")
 
     # A run of its own, assembled from its segments as the app does it.
@@ -103,7 +99,6 @@ def main(output: Path) -> None:
     shutil.copyfile(voice, run / rs.VOICE)
     timeline.save(run / rs.TIMELINE)
     (run / rs.SCRIPT).write_text(json.dumps({"title": "démo", "scenes": raw}), encoding="utf-8")
-    options.save(run)
     CaptionsGenerator(settings).generate(timeline, run / rs.CAPTIONS, raw)
     settings.clips.enabled = False
     started = time.monotonic()

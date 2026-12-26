@@ -1,4 +1,4 @@
-"""Télécharge les outils de parallaxe (deux modèles, environ 245 Mo) et vérifie leur empreinte (#422).
+"""Télécharge les outils d'image (deux modèles, environ 245 Mo) et vérifie leur empreinte (#422).
 
     python scripts/fetch_models.py
 

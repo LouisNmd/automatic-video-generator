@@ -154,7 +154,7 @@ def silhouette(picture: Image, characters: int, cache: Path) -> tuple[Any, str]:
     if not characters:
         return None, "Aucun personnage dans cette scène : titre seul, sans contour."
     if not models_available():
-        return None, "Les outils de parallaxe ne sont pas installés : titre seul, sans contour."
+        return None, "Les outils d'image ne sont pas installés : titre seul, sans contour."
     try:
         measured = measure(picture, cache)
     except Exception as e:  # a damaged model, not enough memory: the thumbnail is still made

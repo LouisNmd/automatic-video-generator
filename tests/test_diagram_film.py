@@ -174,12 +174,6 @@ def _short_run(run_dir: Path, count: int, planned: bool = True, seconds: float |
     return run_dir
 
 
-def _diagram_settings() -> Settings:
-    settings = Settings()
-    settings.assembler.montage = "diagram"
-    return settings
-
-
 def _keys(run_dir: Path, settings: Settings) -> list[str]:
     inputs = DiagramInputs(settings, run_dir, load_inputs(settings, run_dir), render_scene)
     return [inputs.key(i) for i in range(inputs.render.count)]
@@ -194,7 +188,7 @@ def _edit(path: Path, change: Any) -> None:
 @pytest.mark.slow
 @requires_ffmpeg
 def test_a_key_changes_with_what_the_scene_shows_and_only_then(tmp_path: Path) -> None:
-    run_dir, settings = _short_run(tmp_path / "run", 8), _diagram_settings()
+    run_dir, settings = _short_run(tmp_path / "run", 8), Settings()
     before = _keys(run_dir, settings)
     assert _keys(run_dir, settings) == before
     film = load_film(run_dir)
@@ -236,7 +230,7 @@ def _detected(video: Path, video_filter: str, marker: str) -> list[str]:
 @pytest.mark.parametrize("planned", [True, False])
 def test_the_video_has_no_cut_no_freeze_and_every_frame(tmp_path: Path, planned: bool) -> None:
     """Without any plan too: a plain picture per scene and arrows without a word."""
-    run_dir, settings = _short_run(tmp_path / "run", 3, planned), _diagram_settings()
+    run_dir, settings = _short_run(tmp_path / "run", 3, planned), Settings()
     assemble_from_segments(settings, run_dir, run_dir / "final.mp4")
     video = run_dir / "final.mp4"
     assert _detected(video, "select='gt(scene,0.25)',showinfo", "pts_time") == []
@@ -266,14 +260,20 @@ def test_very_short_videos_can_be_drawn(tmp_path: Path, count: int, seconds: flo
 
 
 @requires_ffmpeg
-def test_only_the_diagram_montage_enters_the_fingerprints(tmp_path: Path) -> None:
-    run_dir = _short_run(tmp_path / "run", 2)
-    classic, diagram = Settings(), _diagram_settings()
-    before = edit_fingerprint(run_dir, classic)
-    with_diagram = edit_fingerprint(run_dir, diagram)
-    preview = PreviewState(diagram, run_dir).fingerprint(0)
-    assert with_diagram != before and preview is not None
+def test_the_plan_enters_the_fingerprints_of_a_video_the_montage_made(tmp_path: Path) -> None:
+    """A video of the removed montage keeps its fingerprint: the plan counts once the diagram assembled it (#517)."""
+    run_dir, settings = _short_run(tmp_path / "run", 2), Settings()
+    old = edit_fingerprint(run_dir, settings)
+    preview = PreviewState(settings, run_dir).fingerprint(0)
+    assert preview is not None
+    (run_dir / "segments").mkdir(exist_ok=True)
+    (run_dir / "segments" / "concat.txt").write_text("file 'scene_00.mp4'\n", encoding="utf-8")
     _edit(run_dir / "diagram" / "plan.json", lambda d: d["scenes"]["0"]["sheet"].update(text="AUTRE"))
-    assert edit_fingerprint(run_dir, classic) == before
-    assert edit_fingerprint(run_dir, diagram) != with_diagram
-    assert PreviewState(diagram, run_dir).fingerprint(0) != preview
+    assert edit_fingerprint(run_dir, settings) == old
+    assert PreviewState(settings, run_dir).fingerprint(0) != preview
+
+    (run_dir / "segments" / "concat.txt").write_text("file 'diagram_00.mp4'\n", encoding="utf-8")
+    new = edit_fingerprint(run_dir, settings)
+    assert new != old
+    _edit(run_dir / "diagram" / "plan.json", lambda d: d["scenes"]["0"]["sheet"].update(text="ENCORE"))
+    assert edit_fingerprint(run_dir, settings) != new

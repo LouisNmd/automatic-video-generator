@@ -263,42 +263,6 @@
       },
       "AssemblyChoice": {
         "properties": {
-          "camera_moves": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Camera Moves"
-          },
-          "depth_choices": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depth Choices"
-          },
-          "flash_scenes": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Flash Scenes",
-            "type": "array"
-          },
           "music": {
             "anyOf": [
               {
@@ -320,20 +284,6 @@
               }
             ],
             "title": "Pauses"
-          },
-          "transition_scenes": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transition Scenes"
           }
         },
         "title": "AssemblyChoice",
@@ -342,52 +292,6 @@
       "AssemblyView": {
         "description": "The choices of the Montage stage for a video, and what they start from.",
         "properties": {
-          "camera_effective": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Camera Effective",
-            "type": "array"
-          },
-          "camera_moves": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Camera Moves"
-          },
-          "depth_available": {
-            "default": false,
-            "title": "Depth Available",
-            "type": "boolean"
-          },
-          "depth_choices": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depth Choices"
-          },
-          "depth_default": {
-            "default": "soft",
-            "title": "Depth Default",
-            "type": "string"
-          },
           "duration_seconds": {
             "anyOf": [
               {
@@ -398,14 +302,6 @@
               }
             ],
             "title": "Duration Seconds"
-          },
-          "flash_scenes": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Flash Scenes",
-            "type": "array"
           },
           "music": {
             "anyOf": [
@@ -437,41 +333,6 @@
             "default": 0,
             "title": "Scenes",
             "type": "integer"
-          },
-          "transition_scenes": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Transition Scenes",
-            "type": "array"
-          },
-          "transition_suggestions": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Transition Suggestions",
-            "type": "array"
-          },
-          "turn_scene": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Turn Scene"
-          },
-          "warnings": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Warnings",
-            "type": "array"
           }
         },
         "title": "AssemblyView",
@@ -2179,10 +2040,6 @@
       },
       "DiagramView": {
         "properties": {
-          "active": {
-            "title": "Active",
-            "type": "boolean"
-          },
           "cast": {
             "default": [],
             "items": {
@@ -2259,7 +2116,6 @@
           }
         },
         "required": [
-          "active",
           "state"
         ],
         "title": "DiagramView",
@@ -6558,6 +6414,11 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "old_montage": {
+            "default": false,
+            "title": "Old Montage",
+            "type": "boolean"
           },
           "own_duration": {
             "default": false,
@@ -11635,7 +11496,7 @@
         "summary": "Get Assembly"
       },
       "put": {
-        "description": "Store the choices of the edit (flash scenes, music, camera). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
+        "description": "Store the choices of the edit (music, pauses). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
         "operationId": "set_assembly_api_runs__run__assembly_put",
         "parameters": [
           {

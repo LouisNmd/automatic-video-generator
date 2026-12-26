@@ -139,7 +139,7 @@ def collect(
     if hook_clip_warning:
         found.append(QualityWarning("clips", "R1", hook_clip_warning, 0))
     for message in effect_warnings:
-        found.append(QualityWarning("assemble", _effect_rule(message), message))
+        found.append(QualityWarning("assemble", "R4", message))  # a key word not found
     if music_warning:
         found.append(QualityWarning("assemble", "R10", music_warning))
     # Background sounds shorter than their scene (#276): a fact about the files, no attention rule behind it.
@@ -150,10 +150,3 @@ def collect(
         for scene, why in sorted((diagram_reasons or {}).items())
     ]
     return found
-
-
-def _effect_rule(message: str) -> str:
-    """Flashes limited for photosensitivity (R15), the hook left without flash (R1), else key words (R4)."""
-    if message.startswith("pas de flash en scène 1"):
-        return "R1"
-    return "R15" if "flash" in message else "R4"

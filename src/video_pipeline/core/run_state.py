@@ -44,7 +44,7 @@ VISUALS_DIR = "visuals"
 CLIPS_DIR = "clips"
 CAPTIONS = "captions.ass"
 FINAL = "final.mp4"
-ASSEMBLY = "assembly.json"  # the choices of the Montage stage (flash scenes, sound design)
+ASSEMBLY = "assembly.json"  # the choices of the Montage stage (music, pauses)
 
 
 def _now() -> str:
@@ -162,7 +162,7 @@ class RunState(BaseModel):
     scene_validations: dict[str, dict[str, Validation]] = Field(default_factory=dict)
     #: The version of the app that assembled the video (#187), for the bug report. Empty before this field existed.
     app_version: str = ""
-    #: Fingerprint of the edit choices (music, flashes, sounds, captions, edit settings) the final video was
+    #: Fingerprint of the edit choices (music, pauses, sounds, captions, edit settings) the final video was
     #: assembled with (#230): when it differs from the current one, the video is « to reassemble ». Empty before
     #: this field existed.
     edit_fingerprint: str = ""

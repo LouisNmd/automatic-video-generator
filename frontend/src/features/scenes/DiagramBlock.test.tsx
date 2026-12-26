@@ -26,7 +26,7 @@ const scene = (index: number, more: object = {}) => ({
 });
 const view = (more: object = {}) =>
   ({
-    active: true, state: "ready", max_chars: 26, max_words: 5, cast: [], links: [{ value: "", label: "aucun mot" }],
+    state: "ready", max_chars: 26, max_words: 5, cast: [], links: [{ value: "", label: "aucun mot" }],
     figures: [
       figure("magnifier", "Loupe", [field("focus", "Objet", "object"), field("text", "Étiquette", "text")]),
       figure("equation", "Égal ou différent", [

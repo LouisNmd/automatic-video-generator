@@ -37,10 +37,8 @@ export function AssembleStage({ r }: { r: RunCtx }) {
           {/* Mounted only here: it reads its data again every time the stage is shown. */}
           <AssemblyEffects
             run={detail.id}
-            scenes={detail.scenes ?? []}
             disabled={r.busy}
             notMade={!made}
-            onOpenScene={openScene}
             onSaved={() => r.load()}
           />
         </div>

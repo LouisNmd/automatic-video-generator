@@ -1,5 +1,7 @@
 # Audit d'utilité des tests (16 décembre 2026)
 
+> Depuis le #517, camera.py et effects.py (et leurs tests de caméra et de flashs) n'existent plus : le montage « schéma animé » remplace l'ancien. Les chiffres ci-dessous sont ceux de la date de l'audit.
+
 Ticket #215. Question : les tests **voient-ils** une vraie régression ? La couverture de lignes dit seulement qu'une ligne est exécutée ; le test de mutation change le code d'un seul endroit et regarde si un test échoue.
 
 ## Méthode
@@ -14,19 +16,19 @@ Ticket #215. Question : les tests **voient-ils** une vraie régression ? La couv
 | Module | Tests utilisés | Mutants | Détectés avant | Détectés après | Survivants après |
 |---|---|---|---|---|---|
 | `rhythm.py` | `test_rhythm` | 30 (tous) | 25 (83 %) | **30 (100 %)** | 0 |
-| `camera.py` | `test_camera` sauf le rendu réel | 70 | 54 (77 %) | 68 (97 %) | 2 |
+| camera.py | test_camera sauf le rendu réel | 70 | 54 (77 %) | 68 (97 %) | 2 |
 | `costs.py` | `test_costs`, `test_costs_monthly`, `test_balances` | 70 | 25 (36 %) | 53 (76 %) | 17, tous équivalents (voir plus bas) |
 | `validation.py` | `test_validation`, `test_scene_validation` | 70 | 44 (63 %) | 58 (83 %) | 12 (un lot de plus tué ensuite, non remesuré) |
-| `effects.py` | `test_edit_effects`, `test_whoosh_beats`, `test_sfx_cap`, `test_whoosh_choice` | 70 | 50 (71 %) | 57 (81 %) | 13 (un lot de plus tué ensuite, non remesuré) |
+| effects.py | `test_edit_effects`, `test_whoosh_beats`, `test_sfx_cap`, `test_whoosh_choice` | 70 | 50 (71 %) | 57 (81 %) | 13 (un lot de plus tué ensuite, non remesuré) |
 
 Les derniers tests ajoutés (`_hook_skipped`, empreinte de l'étape clips, `trigger_problem`, expression de caméra, durée d'un son perso) l'ont été **après** la seconde mesure : leurs mutants ne sont pas recomptés ici.
 
 ## Trous réels trouvés et comblés
 
-- **`camera.py`** : `moves`, `static_zoom`, horloge et rampe sans image d'impact, amplitudes exactes quand la borne de vitesse n'est pas atteinte, rétrécissement minimal, durée de la pause d'une scène qui recule, poussée ralentie dans la place restante.
+- **camera.py** : `moves`, `static_zoom`, horloge et rampe sans image d'impact, amplitudes exactes quand la borne de vitesse n'est pas atteinte, rétrécissement minimal, durée de la pause d'une scène qui recule, poussée ralentie dans la place restante.
 - **`costs.py`** : un million de jetons coûtent exactement leur prix ; famille de modèle ; effets sonores et musique (secondes × tarif / 60, arrondi à 2 décimales de la quantité) ; Gemini ne compte que les jetons texte et les pensées ; quantités enregistrées ; **les estimations affichées avant de payer** (jetons supposés pinglés par un test de caractérisation) ; `research()` : chaque tour de recherche mis en pause est facturé et enregistré, sources classées.
 - **`validation.py`** : étape suivante, nommage des scènes (1-based), choix automatiques du montage, `_selection_made`, `revalidate_after_edit`, accroche (revérification, affirmation contestée, acceptation enregistrée), `_hook_skipped`, empreinte de l'étape clips, valeurs historiques de l'empreinte du montage.
-- **`effects.py`** : mot clé en fin de phrase ou égal à toute la phrase, pluriel des avertissements de flashs, décompte des sons retirés, délai d'un quart de seconde du son d'ouverture, avertissement des sons perso trop longs, messages de `trigger_problem`.
+- **effects.py** : mot clé en fin de phrase ou égal à toute la phrase, pluriel des avertissements de flashs, décompte des sons retirés, délai d'un quart de seconde du son d'ouverture, avertissement des sons perso trop longs, messages de `trigger_problem`.
 
 ## Bug réel trouvé (corrigé dans un commit séparé, avec son test)
 
@@ -34,9 +36,9 @@ Les derniers tests ajoutés (`_hook_skipped`, empreinte de l'étape clips, `trig
 
 ## Survivants non traités
 
-- **Mutants équivalents** : `costs.py` : 16 des 17 survivants sont des constantes de jetons des estimations (+1 jeton, invisible après l'arrondi à 0,001 $) ; le 17ᵉ (`_plain(response) if not isinstance(...)`) donne le même résultat par les deux branches. `camera.py` : `range(80)` → `range(81)` (la boucle s'arrête bien avant). `effects.py` : `range(len − len + 1)` avec `−` → `+` (les tranches trop longues ne sont jamais égales).
+- **Mutants équivalents** : `costs.py` : 16 des 17 survivants sont des constantes de jetons des estimations (+1 jeton, invisible après l'arrondi à 0,001 $) ; le 17ᵉ (`_plain(response) if not isinstance(...)`) donne le même résultat par les deux branches. camera.py : `range(80)` → `range(81)` (la boucle s'arrête bien avant). effects.py : `range(len − len + 1)` avec `−` → `+` (les tranches trop longues ne sont jamais égales).
 - **Code mort ou presque** : `camera._clock` / `_ramp` reçoivent un plan avec pause ou poussée sans image d'impact, ce que `plan_camera` ne produit jamais : la garde ne sert que de protection ; elle est maintenant testée.
-- **Non tués, à regarder** : `validation.py` lignes 245, 328, 432-439 (`_follow_scenes` : bornes de statuts `ready`/`validated`/`stale`), 549 (entrées de dépendance de `revalidate_after_edit`) ; `effects.py` lignes 211 (suffixe `.wav`), 261, 294 (listage des sons livrés), 463 (priorité 3 contre 5 d'un whoosh : le plafond de sons l'ordonne mais les tests actuels ne distinguent pas 3 de 4), 475 (impact d'ouverture). Ce sont des règles d'ordre fin du plafond de sons et de listage ; à tester avec des scénarios de plafond plus serrés si elles bougent.
+- **Non tués, à regarder** : `validation.py` lignes 245, 328, 432-439 (`_follow_scenes` : bornes de statuts `ready`/`validated`/`stale`), 549 (entrées de dépendance de `revalidate_after_edit`) ; effects.py lignes 211 (suffixe `.wav`), 261, 294 (listage des sons livrés), 463 (priorité 3 contre 5 d'un whoosh : le plafond de sons l'ordonne mais les tests actuels ne distinguent pas 3 de 4), 475 (impact d'ouverture). Ce sont des règles d'ordre fin du plafond de sons et de listage ; à tester avec des scénarios de plafond plus serrés si elles bougent.
 
 ## Couverture
 
@@ -58,7 +60,7 @@ Aucun test ajouté pour ces lignes hors `research()` : elles ne protègent ni un
 ## Ce qui n'a pas pu être vérifié
 
 - Une seule graine (1) et 30 à 70 mutants par module : un indice, pas un verdict.
-- Le temps des modules qui lancent ffmpeg a obligé à exclure leurs tests de rendu réel (`test_camera::…cuts_and_the_duration…`, `test_edit_effects` : trois rendus).
+- Le temps des modules qui lancent ffmpeg a obligé à exclure leurs tests de rendu réel (test_camera::…cuts_and_the_duration…, `test_edit_effects` : trois rendus).
 - Python 3.13 en local, 3.12 en CI.
 - Les mutants équivalents sont jugés à la lecture, pas prouvés.
 

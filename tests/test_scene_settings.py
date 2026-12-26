@@ -1,11 +1,8 @@
-"""Settings by scene (#161): animation model and duration, camera move. No network."""
+"""Settings by scene (#161): animation model and duration, choices of the old montage. No network."""
 
 from __future__ import annotations
 
-import itertools
-import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,25 +10,18 @@ from fastapi.testclient import TestClient
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
 from video_pipeline.core.assembly_options import AssemblyOptions
-from video_pipeline.core.camera import plan_camera, zoom_curve, zoom_expression
 from video_pipeline.core.clip_index import ClipEntry, ClipsIndex
 from video_pipeline.core.clip_models import get_model
 from video_pipeline.core.config import Settings
 from video_pipeline.core.script_models import Script
-from video_pipeline.core.segments import SceneEffects
 from video_pipeline.engines.clips.generator import ClipGenerator
 from video_pipeline.engines.images.visuals.prompts import motion_prompt
-from video_pipeline.engines.montage.assembler import Assembler
-from video_pipeline.engines.montage.effects import build_effects
 from video_pipeline.workflow.fingerprints import _edit_choices
 
-from .conftest import make_clip, make_color_image, requires_ffmpeg
-from .render_video import render_video
+from .conftest import requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
-from .test_app_api import keychain, support
+from .test_app_api import keychain, support  # noqa: F401
 from .test_clips import FakeClips, _example, _keyframes, _settings
-from .test_edit_effects import DURATIONS, _scenes, _timeline
-from .test_edit_effects import _settings as _edit_settings
 from .test_run_page import full_run
 
 # ------------------------------------------------------------------ A. model and duration by scene
@@ -227,126 +217,32 @@ def test_the_plan_lists_the_cost_by_scene(tmp_path: Path) -> None:
     assert plan.paid and {s.model for s in plan.scenes} == {get_model(settings).id}
 
 
-# ------------------------------------------------------------------ B. camera
+# ------------------------------------------------------------------ B. choices of the removed montage
 
 
-def _effects(options: AssemblyOptions, **off: bool) -> Any:
-    return build_effects(_edit_settings(**off), _timeline(), _scenes({0: "soudain", 2: "soudain"}), options)
-
-
-def test_an_old_assembly_file_loads_with_the_new_fields_empty(tmp_path: Path) -> None:
-    (tmp_path / rs.ASSEMBLY).write_text('{"flash_scenes": [2], "sfx": true}', encoding="utf-8")
-    options = AssemblyOptions.load(tmp_path)
-    assert options.camera_moves is None and options.flash_scenes == [2]
-
-
-def test_the_edit_fingerprint_ignores_an_empty_camera_choice(tmp_path: Path) -> None:
+def test_the_choices_of_the_removed_montage_load_and_still_count(tmp_path: Path) -> None:
+    """A video assembled with them must not become « à refaire » (#517): they are kept, and change no picture."""
+    old = '{"flash_scenes": [2], "sfx": true, "camera_moves": {"1": "out"}, "depth_choices": {"1": "strong"}}'
     settings = Settings()
     plain = _edit_choices(tmp_path, settings)
+    (tmp_path / rs.ASSEMBLY).write_text(old, encoding="utf-8")
+    options = AssemblyOptions.load(tmp_path)
+    assert options.flash_scenes == [2] and options.camera_moves == {1: "out"} and options.depth_choices == {1: "strong"}
+    assert _edit_choices(tmp_path, settings) != plain
     AssemblyOptions(camera_moves={}).save(tmp_path)
     assert _edit_choices(tmp_path, settings) == plain
-    AssemblyOptions(camera_moves={1: "out"}).save(tmp_path)
-    assert _edit_choices(tmp_path, settings) != plain
 
 
-def test_a_chosen_camera_move_reaches_the_scene_effects() -> None:
-    effects = _effects(AssemblyOptions(camera_moves={1: "left", 3: "none", 99: "in"}))
-    assert effects.scenes[1].camera_move == "left" and effects.scenes[3].camera_move == "none"
-    assert effects.scenes[0].camera_move is None
-
-
-@pytest.mark.parametrize("move", ["in", "out", "left", "right"])
-def test_a_chosen_move_goes_through_plan_camera_and_keeps_the_speed_bound(move: str) -> None:
-    settings = Settings()
-    settings.assembler.ken_burns = True
-    assembler = Assembler(settings)
-    fx = SceneEffects(camera_move=move)
-    plan = assembler._camera(0, 2.0, fx, True)
-    assert plan.move == move
-    assert plan == plan_camera(settings, 0, round(2.0 * settings.assembler.fps), move)
-    curve = zoom_curve(plan)
-    assert max(abs(b - a) for a, b in itertools.pairwise(curve)) <= settings.assembler.max_zoom_step + 1e-9
-    assert zoom_expression(plan) in assembler._scene_filter(0, 2.0, fx)
-
-
-def test_the_move_none_gives_a_still_scene_and_the_automatic_one_stays_alternating() -> None:
-    settings = Settings()
-    settings.assembler.ken_burns = True
-    assembler = Assembler(settings)
-    assert assembler._camera(1, 2.0, SceneEffects(camera_move="none"), True).move is None
-    moves = settings.assembler.ken_burns_moves
-    assert assembler._camera(1, 2.0, SceneEffects(), True).move == moves[1 % len(moves)]
-    assert assembler._camera(1, 2.0, None, True).move == moves[1 % len(moves)]
-    assert assembler._camera(1, 2.0, SceneEffects(camera_move="out"), False).move is None  # a clip has none
-
-
-@pytest.mark.slow
-@requires_ffmpeg
-def test_a_chosen_move_does_not_shift_the_cuts(tmp_path: Path) -> None:
-    settings = Settings()
-    settings.assembler.ken_burns = True
-    settings.assembler.fps = 10
-    settings.assembler.resolution = "216x384"
-    images = [make_color_image(tmp_path / f"i{i}.png", "red", "216x384") for i in range(2)]
-    from .conftest import make_tone
-
-    voice = make_tone(tmp_path / "v.mp3", 2.0)
-    ass = tmp_path / "c.ass"
-    ass.write_text("[Script Info]\nScriptType: v4.00+\n", encoding="utf-8")
-    from video_pipeline.connectors.ffmpeg import probe_duration
-
-    durations = [1.0, 1.0]
-    totals = []
-    for move in (None, "out"):
-        options = AssemblyOptions(camera_moves={1: move} if move else None)
-        out = tmp_path / f"o_{move}.mp4"
-        render_video(settings, images, durations, voice, ass, out, options=options)
-        totals.append(probe_duration(out))
-    assert totals[0] == pytest.approx(totals[1], abs=1 / 10)
-
-
-def test_the_assembly_route_validates_and_reports_the_camera_choice(
+def test_saving_the_music_keeps_the_old_choices_and_the_screen_never_sees_them(
     app: tuple[TestClient, AppContext, Path],  # noqa: F811
 ) -> None:
     http, _ctx, workdir = app
     run = full_run(workdir / "output")
-    url = f"/api/runs/{run.name}/assembly"
-    assert http.put(url, json={"camera_moves": {"9": "in"}}).status_code == 422
-    assert http.put(url, json={"camera_moves": {"1": "spin"}}).status_code == 422
-    ok = http.put(url, json={"camera_moves": {"1": "left"}})
-    assert ok.status_code == 200, ok.text
-    body = ok.json()
-    assert body["camera_moves"] == {"1": "left"}
-    assert body["camera_effective"][1] == "none" or body["camera_effective"][1] == "left"
-    # A request that does not mention them keeps them; null puts them back to automatic.
-    assert http.put(url, json={"flash_scenes": []}).json()["camera_moves"] == {"1": "left"}
-    reset = http.put(url, json={"camera_moves": None}).json()
-    assert reset["camera_moves"] is None
-
-
-def test_the_depth_of_a_2d_scene_is_saved_checked_and_kept(
-    app: tuple[TestClient, AppContext, Path],  # noqa: F811
-) -> None:
-    http, _ctx, workdir = app
-    run = full_run(workdir / "output")
-    url = f"/api/runs/{run.name}/assembly"
-    assert http.put(url, json={"depth_choices": {"9": "soft"}}).status_code == 422
-    assert http.put(url, json={"depth_choices": {"1": "huge"}}).status_code == 422
-    body = http.put(url, json={"depth_choices": {"1": "strong"}}).json()
-    assert body["depth_choices"] == {"1": "strong"}
-    assert body["depth_default"] == "soft" and body["depth_available"] is False
-    assert http.put(url, json={"flash_scenes": []}).json()["depth_choices"] == {"1": "strong"}
-    assert http.put(url, json={"depth_choices": None}).json()["depth_choices"] is None
-
-
-def test_a_camera_move_on_an_animated_scene_is_reported_not_ignored_silently(
-    app: tuple[TestClient, AppContext, Path],  # noqa: F811
-) -> None:
-    http, _ctx, workdir = app
-    run = full_run(workdir / "output")  # scene 0 has a clip
-    body = http.put(f"/api/runs/{run.name}/assembly", json={"camera_moves": {"0": "in"}}).json()
-    assert any("scène 1" in w and "aucun effet" in w for w in body["warnings"])
-    assert body["camera_effective"][0] == "none"
+    AssemblyOptions(flash_scenes=[2], camera_moves={1: "left"}).save(run)
+    body = http.put(f"/api/runs/{run.name}/assembly", json={"music": "none"}).json()
+    assert not {"flash_scenes", "camera_moves", "depth_choices", "warnings"} & set(body)
+    kept = AssemblyOptions.load(run)
+    assert kept.flash_scenes == [2] and kept.camera_moves == {1: "left"}
 
 
 def test_the_scene_validation_follows_the_chosen_duration(tmp_path: Path) -> None:
@@ -357,7 +253,3 @@ def test_the_scene_validation_follows_the_chosen_duration(tmp_path: Path) -> Non
     default = _length(read_facts(run, settings), settings, 1)
     ClipGenerator.save_index(run / rs.CLIPS_DIR, ClipsIndex(scene_durations={"1": 12}))
     assert _length(read_facts(run, settings), settings, 1) == 12 != default
-
-
-def _unused() -> tuple[Any, ...]:  # keeps the shared fixtures imported for pytest
-    return (keychain, support, make_clip, json, DURATIONS)

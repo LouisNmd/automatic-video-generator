@@ -1,7 +1,7 @@
 """Where the moving pictures of the diagram come from: the segments of the scenes, without their camera (#514).
 
-A 2D scene and a clip are rendered by ``scene_render`` as for the classic montage, but still: the camera of the
-diagram does the moving, and two cameras one inside the other make people seasick. Each scene is rendered only when
+A 2D scene and a clip are rendered by ``scene_render`` without any camera: the camera of the diagram does the
+moving, and two cameras one inside the other make people seasick. Each scene is rendered only when
 a frame that shows it is needed, and its first and last images are kept beside it, in ``segments/sources``: a
 neighbour never needs the whole animation of another scene.
 
@@ -11,7 +11,6 @@ This module loads NumPy and OpenCV: import it late.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +19,7 @@ from loguru import logger
 from ...connectors import ffmpeg as ffmpeg_runner
 from ...core.config import Settings
 from ...core.hashing import sha256_file
-from ...core.segments import SEGMENTS_DIR, Effects, RenderInputs, SceneEffects, Segment, SegmentsIndex
+from ...core.segments import SEGMENTS_DIR, RenderInputs, Segment, SegmentsIndex
 from ..diagram.arrays import Image
 from ..diagram.camera import HEIGHT, WIDTH
 from ..motion2d.layer import load_bgr
@@ -28,18 +27,6 @@ from ..motion2d.render import is_2d
 
 #: ``scene_render.render_scene``: (settings, run, scene, inputs, folder=…) → its segment.
 Draw = Callable[..., Segment]
-
-
-def still_frame_inputs(settings: Settings, inputs: RenderInputs) -> tuple[Settings, RenderInputs]:
-    """The same video with nothing that moves the frame: no camera, punch-in, flash nor slide.
-
-    The depth of the 2D scenes is left as it is: the glow of the flames reads it (#474).
-    """
-    punch = settings.assembler.punch_in.model_copy(update={"enabled": False})
-    assembler = settings.assembler.model_copy(update={"punch_in": punch})
-    scenes = [SceneEffects(camera_move="none") for _ in range(inputs.count)]
-    effects = Effects(scenes=scenes, depth=inputs.effects.depth)
-    return settings.model_copy(update={"assembler": assembler}), replace(inputs, effects=effects)
 
 
 class _Reader:
@@ -81,7 +68,7 @@ class Sources:
         self.draw = draw
         self.run_dir = run_dir
         self.folder = run_dir / SEGMENTS_DIR / "sources"
-        self.settings, self.inputs = still_frame_inputs(settings, inputs)
+        self.settings, self.inputs = settings, inputs
         self.clips = frozenset(i for i, clip in enumerate(inputs.clips) if clip is not None)
         #: The scenes that move: a clip, or drawings of the 2D engine.
         self.animated = self.clips | {

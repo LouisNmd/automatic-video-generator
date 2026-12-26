@@ -8,10 +8,9 @@ from pathlib import Path
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.engines.montage.assembler import Assembler
-from video_pipeline.engines.montage.effects import build_effects
 from video_pipeline.workflow.fingerprints import edit_fingerprint
 
-from .test_edit_effects import DURATIONS, _scenes, _settings, _timeline
+from .test_edit_effects import DURATIONS, _settings
 
 #: The edit fingerprint of an empty run with the default settings, computed with the code before #285. A change here
 #: sends every validated Montage back to « à refaire »: it must be deliberate.
@@ -50,13 +49,8 @@ def test_old_settings_with_the_removed_groups_still_load() -> None:
     assert settings.assembler.fps == 25 and not hasattr(settings.assembler, "sfx")
 
 
-def test_a_key_word_gets_no_push_and_the_command_has_no_sound_input() -> None:
-    settings = _settings()
-    effects = build_effects(settings, _timeline(), _scenes({2: "soudain"}), AssemblyOptions(flash_scenes=[1]))
-    assembler = Assembler(settings)
-    cmd = assembler.build_mux_command(Path("video.mp4"), Path("v.mp3"), Path("o.mp4"), sum(DURATIONS))
-    chains = [assembler._scene_filter(i, d, effects.scenes[i]) for i, d in enumerate(DURATIONS)]
-    graph = ";".join([*chains, cmd[cmd.index("-filter_complex") + 1]])
+def test_the_command_has_no_sound_input() -> None:
+    cmd = Assembler(_settings()).build_mux_command(Path("video.mp4"), Path("v.mp3"), Path("o.mp4"), sum(DURATIONS))
+    graph = cmd[cmd.index("-filter_complex") + 1]
     assert cmd.count("-i") == 2, "the video and the voice, nothing else"
     assert "adelay" not in graph and "[aout]" in graph
-    assert "(on-" not in graph, "the camera does not push on the key word"

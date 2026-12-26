@@ -56,14 +56,14 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
 
   const message = error ?? view?.progress.error;
   return (
-    <Dialog label="Outils de parallaxe" onClose={onClose}>
-      <h3>Télécharger les outils de parallaxe</h3>
+    <Dialog label="Outils d'image" onClose={onClose}>
+      <h3>Télécharger les outils d'image</h3>
       {view?.ready ? (
-        <p role="status">Les outils sont prêts : les scènes 2D ont maintenant de la profondeur.</p>
+        <p role="status">Les outils sont prêts : la lueur des flammes et le contour des miniatures sont disponibles.</p>
       ) : (
         <p>
           Environ {megabytes(view?.missing || 245_000_000)}, une seule fois. Ils restent sur ce Mac, même après les mises à
-          jour ; rien n'est envoyé. Sans eux, la caméra reste à plat.
+          jour ; rien n'est envoyé. Sans eux, la miniature n'a pas de contour blanc.
         </p>
       )}
       <p className="small muted">MiDaS (licence MIT) et anime-segmentation (licence Apache 2.0), depuis GitHub.</p>
@@ -98,15 +98,15 @@ export function ModelsDialog({ onClose, onReady, poll = 500 }: { onClose: () => 
   );
 }
 
-/** Where a 2D scene wants depth and the models are missing: the window once by session, then a button. */
+/** Where the tools are wanted and missing: the window once by session, then a button. */
 export function ModelsOffer({
   offer,
   onReady,
-  text = "Sans les outils de parallaxe, la caméra des scènes 2D reste à plat.",
+  text,
 }: {
   offer: boolean;
   onReady: () => void;
-  text?: string;
+  text: string;
 }) {
   const [open, setOpen] = useState(() => offer && !postponed());
   const close = () => {
@@ -117,7 +117,7 @@ export function ModelsOffer({
     <>
       <p className="small muted">
         {text}{" "}
-        <Button onClick={() => setOpen(true)}>Télécharger les outils de parallaxe</Button>
+        <Button onClick={() => setOpen(true)}>Télécharger les outils d'image</Button>
       </p>
       {open ? <ModelsDialog onClose={close} onReady={onReady} /> : null}
     </>
@@ -132,13 +132,13 @@ export function ModelsSection() {
   useEffect(load, []);
   if (!view) return null;
   return (
-    <Panel title="Outils de parallaxe" level={3}>
+    <Panel title="Outils d'image" level={3}>
       {view.ready ? (
-        <p>Installés : les scènes 2D peuvent avoir de la profondeur.</p>
+        <p>Installés : lueur des flammes et contour des miniatures disponibles.</p>
       ) : (
         <>
-          <p>Pas encore téléchargés ({megabytes(view.missing)}) : la caméra des scènes 2D reste à plat.</p>
-          <Button onClick={() => setOpen(true)}>Télécharger les outils de parallaxe</Button>
+          <p>Pas encore téléchargés ({megabytes(view.missing)}) : la miniature n'a pas de contour blanc.</p>
+          <Button onClick={() => setOpen(true)}>Télécharger les outils d'image</Button>
         </>
       )}
       {open ? (

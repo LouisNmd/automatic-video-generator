@@ -1,13 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { SceneView } from "../../api/client";
 import { AssemblyEffects } from "./AssemblyEffects";
-
-const scenes = [
-  { index: 0, text: "Il part." },
-  { index: 1, text: "Il revient." },
-  { index: 2, text: "Tout bascule." },
-] as unknown as SceneView[];
 
 const track = (id: string, mood: string, title: string) => ({
   id,
@@ -20,16 +13,16 @@ const track = (id: string, mood: string, title: string) => ({
 });
 let tracks: ReturnType<typeof track>[] = [];
 let saved: Record<string, unknown>[];
-let current: { flash_scenes: number[]; music: string | null; music_default: string; warnings: string[]; turn_scene: number | null; scenes: number };
+let current: { music: string | null; music_default: string };
 
 beforeEach(() => {
   saved = [];
   tracks = [];
-  current = { flash_scenes: [], music: null, music_default: "none", warnings: [], turn_scene: 2, scenes: 3 };
+  current = { music: null, music_default: "none" };
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (String(url) === "/api/music") return new Response(JSON.stringify(tracks), { status: 200 });
     if (init?.method === "PUT") {
-      const body = JSON.parse(String(init.body)) as { flash_scenes: number[]; music?: string };
+      const body = JSON.parse(String(init.body)) as { music?: string; pauses?: string };
       saved.push(body);
       current = { ...current, ...body };
     }
@@ -39,46 +32,19 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-const open = () => render(<AssemblyEffects run="20261208_roi" scenes={scenes} disabled={false} />);
+const open = () => render(<AssemblyEffects run="20261208_roi" disabled={false} />);
 
-test("without a flash, the summary says so and offers the turn, which saves it", async () => {
+test("no flash, transition nor sound design is left to choose (#285, #517)", async () => {
   open();
-  expect(await screen.findByText(/Aucun flash blanc/)).toBeTruthy();
-  expect(screen.queryByLabelText("Scènes avec un flash")).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: /Ajouter un flash sur le retournement \(scène 3\)/ }));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2]}]));
-  expect(await screen.findByText(/s'appliquent au prochain « Assembler »/)).toBeTruthy();
-});
-
-test("the flashes are read here, each scene number opens the scene (#230)", async () => {
-  current = { ...current, flash_scenes: [1, 2] };
-  const opened: number[] = [];
-  render(<AssemblyEffects run="20261208_roi" scenes={scenes} disabled={false} onOpenScene={(i) => opened.push(i)} />);
-  const summary = await screen.findByLabelText("Flashs");
-  expect(summary.textContent).toContain("2 flashs blancs : scènes 2 et 3.");
-  expect(screen.queryByRole("checkbox", { name: /Flash/ })).toBeNull();
-  await userEvent.click(within(summary).getAllByRole("button", { name: "3" })[0]);
-  expect(opened).toEqual([2]);
-  expect(saved).toEqual([]); // reading changes nothing
-});
-
-test("the warning about removed flashes is shown with the settings", async () => {
-  current.warnings = ["flashs retirés en scènes 4, 5 : pas plus de 3 flashs par seconde"];
-  open();
-  expect(await screen.findByText(/pas plus de 3 flashs par seconde/)).toBeTruthy();
-});
-
-test("no warning, no warning text", async () => {
-  open();
-  await screen.findByText(/Aucun flash blanc/);
-  expect(screen.queryByText(/flashs par seconde/)).toBeNull();
-});
-
-test("there is no sound design left to choose (#285)", async () => {
-  open();
-  await screen.findByText(/Aucun flash blanc/);
+  await screen.findByLabelText("Aucune musique");
   expect(screen.queryByLabelText(/Habillage sonore/)).toBeNull();
-  expect(document.body.textContent).not.toMatch(/whoosh|impact/i);
+  expect(document.body.textContent).not.toMatch(/flash|transition|zoom|whoosh|impact/i);
+});
+
+test("a saved choice says when it applies", async () => {
+  open();
+  await userEvent.click(await screen.findByRole("radio", { name: "Longues" }));
+  expect(await screen.findByText(/s'appliquent au prochain « Assembler »/)).toBeTruthy();
 });
 
 describe("music", () => {
@@ -124,7 +90,7 @@ describe("music", () => {
     open();
     expect(((await screen.findByLabelText(/^Orage/)) as HTMLInputElement).checked).toBe(true);
     await userEvent.click(screen.getByLabelText(/^Brume/));
-    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], music: "brume" }]));
+    await waitFor(() => expect(saved).toEqual([{ music: "brume" }]));
     expect(((await screen.findByLabelText(/^Brume/)) as HTMLInputElement).checked).toBe(true);
   });
 
@@ -132,14 +98,14 @@ describe("music", () => {
     current.music = "brume";
     open();
     await userEvent.click(await screen.findByLabelText("Aucune musique"));
-    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], music: "none" }]));
+    await waitFor(() => expect(saved).toEqual([{ music: "none" }]));
   });
 
   test("changing another choice does not send the music", async () => {
     current.music = "brume";
     open();
-    await userEvent.click(await screen.findByRole("button", { name: /Ajouter un flash/ }));
-    await waitFor(() => expect(saved).toEqual([{ flash_scenes: [2] }]));
+    await userEvent.click(await screen.findByRole("radio", { name: "Normales" }));
+    await waitFor(() => expect(saved).toEqual([{ pauses: "normal" }]));
   });
 
   test("only one track plays at a time, and the same button stops it", async () => {
@@ -171,5 +137,5 @@ test("the pauses are chosen here and the length is the one the server gives (#49
   expect(((await screen.findByRole("radio", { name: "Aucune" })) as HTMLInputElement).checked).toBe(true);
   expect(screen.getByText(/Durée de la vidéo : 1 min 37, dont 0 s de pauses/)).toBeTruthy();
   await userEvent.click(screen.getByRole("radio", { name: "Normales" }));
-  await waitFor(() => expect(saved).toEqual([{ flash_scenes: [], pauses: "normal" }]));
+  await waitFor(() => expect(saved).toEqual([{ pauses: "normal" }]));
 });

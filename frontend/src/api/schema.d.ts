@@ -708,7 +708,7 @@ export interface paths {
         get: operations["get_assembly_api_runs__run__assembly_get"];
         /**
          * Set Assembly
-         * @description Store the choices of the edit (flash scenes, music, camera). Free: nothing is made, the next « Assembler »
+         * @description Store the choices of the edit (music, pauses). Free: nothing is made, the next « Assembler »
          *     applies them, and the stage Montage becomes « to redo ».
          */
         put: operations["set_assembly_api_runs__run__assembly_put"];
@@ -2607,61 +2607,18 @@ export interface components {
         };
         /** AssemblyChoice */
         AssemblyChoice: {
-            /** Camera Moves */
-            camera_moves?: {
-                [key: string]: string;
-            } | null;
-            /** Depth Choices */
-            depth_choices?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Flash Scenes
-             * @default []
-             */
-            flash_scenes: number[];
             /** Music */
             music?: string | null;
             /** Pauses */
             pauses?: string | null;
-            /** Transition Scenes */
-            transition_scenes?: number[] | null;
         };
         /**
          * AssemblyView
          * @description The choices of the Montage stage for a video, and what they start from.
          */
         AssemblyView: {
-            /**
-             * Camera Effective
-             * @default []
-             */
-            camera_effective: string[];
-            /** Camera Moves */
-            camera_moves?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Depth Available
-             * @default false
-             */
-            depth_available: boolean;
-            /** Depth Choices */
-            depth_choices?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Depth Default
-             * @default soft
-             */
-            depth_default: string;
             /** Duration Seconds */
             duration_seconds?: number | null;
-            /**
-             * Flash Scenes
-             * @default []
-             */
-            flash_scenes: number[];
             /** Music */
             music?: string | null;
             /**
@@ -2684,23 +2641,6 @@ export interface components {
              * @default 0
              */
             scenes: number;
-            /**
-             * Transition Scenes
-             * @default []
-             */
-            transition_scenes: number[];
-            /**
-             * Transition Suggestions
-             * @default []
-             */
-            transition_suggestions: number[];
-            /** Turn Scene */
-            turn_scene?: number | null;
-            /**
-             * Warnings
-             * @default []
-             */
-            warnings: string[];
         };
         /**
          * AuthorCheck
@@ -3429,8 +3369,6 @@ export interface components {
         };
         /** DiagramView */
         DiagramView: {
-            /** Active */
-            active: boolean;
             /**
              * Cast
              * @default []
@@ -5524,6 +5462,11 @@ export interface components {
             max_scene_words: number;
             /** Missing */
             missing?: string[];
+            /**
+             * Old Montage
+             * @default false
+             */
+            old_montage: boolean;
             /**
              * Own Duration
              * @default false

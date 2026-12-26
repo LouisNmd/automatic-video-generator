@@ -129,7 +129,7 @@ def next_stage(stage: str) -> str | None:
 
 
 #: Stages that « Valider et continuer » never starts: they have choices to make before they start (the scenes to
-#: animate and the model, paid; the music, the flashes and the sounds of the montage, free), so they only start from
+#: animate and the model, paid; the music, the pauses and the sounds of the montage, free), so they only start from
 #: their own « run » route (after a confirmation when they are paid).
 MANUAL_START = frozenset({"hook", "clips", "assemble"})
 

@@ -16,7 +16,7 @@ from ..core import run_state as rs
 from ..core.clip_models import ClipModel, get_model
 from ..core.config import Settings
 from ..core.timeline import Timeline
-from ..engines.montage.effects import key_words
+from ..engines.montage.key_words import key_words
 
 
 class ClipsEstimate(BaseModel):
