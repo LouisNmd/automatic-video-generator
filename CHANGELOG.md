@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.11.1 — décembre 2026
 
 - **Pauses** entre les scènes, au choix à l'étape Montage (Aucune, Légères, Normales, Longues), gratuites ; « Normales » pour les nouvelles vidéos (#498).
 - Titres : le juge ne reproche plus à un titre d'intriguer, un titre et sa miniature sont jugés séparément, et un titre écarté peut être choisi en un clic (#496).
