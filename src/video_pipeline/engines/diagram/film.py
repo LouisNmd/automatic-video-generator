@@ -10,7 +10,8 @@ import numpy as np
 
 from ...core import run_state as rs
 from ...core.diagram_check import usable
-from ...core.diagram_plan import Box, SceneSighting, Sightings, Thing, load_plan, load_sightings
+from ...core.diagram_plan import Box, SceneSighting, Sightings, Thing, load_plan, load_sightings, read_on
+from ...core.hashing import sha256_file
 from ...core.run_files import cast_image, read_script, scene_image
 from ...core.timeline import Timeline
 from ..motion2d.layer import load_bgr
@@ -108,8 +109,9 @@ def load_film(run_dir: Path, moving: frozenset[int] = frozenset()) -> Film:
     paths = _drawings(run_dir, len(timeline.scenes))
     covered = [cover(load_bgr(path)) for path in paths]
     sightings = load_sightings(run_dir)
+    current = {i: read_on(sightings.scene(i), sha256_file(path)) for i, path in enumerate(paths)}
     sightings = sightings.model_copy(
-        update={"scenes": {str(i): recentred(sightings.scene(i), kept) for i, (_, kept) in enumerate(covered)}}
+        update={"scenes": {str(i): recentred(current[i], kept) for i, (_, kept) in enumerate(covered)}}
     )
     ids = [str(c.get("id")) for c in script.get("cast") or []]
     plan, reasons = usable(load_plan(run_dir), script.get("scenes") or [], timeline, sightings, ids)

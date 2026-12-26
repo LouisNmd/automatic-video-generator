@@ -9,6 +9,8 @@ interface BarButton {
   /** Returns the promise of its call, so the button shows the wait (#437). */
   onClick: () => unknown;
   disabled?: boolean;
+  /** This button assembles the video. */
+  assembles?: boolean;
 }
 
 /** What the bar shows for the stage in front of the person: one main action, the others on its left, a reason when it cannot start. */
@@ -72,6 +74,7 @@ function boardPlan(
     };
   }
   const assembleButton: BarButton = {
+    assembles: true,
     label: "Assembler la vidéo · gratuit",
     onClick: () => r.runStage("assemble").then(() => r.go("assemble")),
     disabled: busy,
@@ -98,6 +101,39 @@ const passed = (s: { stage: string; status: string }) =>
  * `ready`, `failed` or `stale`, « Valider… » while it is `to_validate`.
  */
 export function barPlan(r: RunCtx): BarPlan {
+  return withDiagram(r, emptyNever(r));
+}
+
+/**
+ * « Schéma animé » (#516): while the sheets are missing or behind, preparing them is the main action and assembling
+ * stays free beside it. The bar always says which scenes would have no diagram before the video is assembled.
+ */
+function withDiagram(r: RunCtx, plan: BarPlan): BarPlan {
+  const diagram = r.diagram;
+  if (!diagram || (r.current === "assemble" && r.currentState?.status === "validated")) return plan;
+  const assemble = [plan.primary, ...plan.secondary].find((b) => b?.assembles);
+  if (!assemble) return plan;
+  const why = [plan.why, diagram.notice].filter(Boolean).join(" ") || null;
+  if (diagram.state !== "never" && diagram.state !== "outdated") return { ...plan, why };
+  const never = diagram.state === "never";
+  const count = diagram.outdated?.length ?? 0;
+  const scenes = count ? ` (${count} scène${count > 1 ? "s" : ""})` : "";
+  const price = diagram.usd_high ? ` · ~${formatUsd(diagram.usd_high)}` : "";
+  const prepare: BarButton = {
+    label: (never ? "Préparer le schéma" : `Mettre à jour le schéma${scenes}`) + price,
+    onClick: () => r.prepareDiagram(),
+    busy: r.working("diagram"),
+    disabled: r.busy,
+  };
+  const others = [plan.primary, ...plan.secondary].filter((b): b is BarButton => !!b);
+  return {
+    primary: prepare,
+    secondary: others.map((b) => (b === assemble && never ? { ...b, label: "Assembler sans schéma · gratuit" } : b)),
+    why,
+  };
+}
+
+function emptyNever(r: RunCtx): BarPlan {
   const plan = stagePlan(r);
   if (!r.current || !r.currentState || plan.primary || plan.secondary.length || plan.why) return plan;
   // The bar is never empty (#480): a stage with nothing left to do leads to the next one.
@@ -225,12 +261,16 @@ function stagePlan(r: RunCtx): BarPlan {
 
   if (current === "assemble") {
     // Reassembling is always possible once a video exists: free, after an update of the app too (#480).
-    const again: BarButton = { ...relaunch("Réassembler"), label: price ? `Réassembler${price}` : "Réassembler · gratuit" };
+    const again: BarButton = {
+      ...relaunch("Réassembler"),
+      label: price ? `Réassembler${price}` : "Réassembler · gratuit",
+      assembles: true,
+    };
     const published = detail.published?.length ? "La vidéo déjà publiée ne change pas." : null;
     const because = (reason: string | null) => waiting ?? ([reason, published].filter(Boolean).join(" ") || null);
     if (state.status === "ready")
       return {
-        primary: { ...relaunch(""), label: "Assembler la vidéo · gratuit" },
+        primary: { ...relaunch(""), label: "Assembler la vidéo · gratuit", assembles: true },
         secondary,
         why: because(null),
       };

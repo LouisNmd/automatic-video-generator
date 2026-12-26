@@ -783,6 +783,30 @@
         "title": "BalancesView",
         "type": "object"
       },
+      "Bar": {
+        "properties": {
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "title": "Height",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shown": {
+            "default": "",
+            "title": "Shown",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "height"
+        ],
+        "title": "Bar",
+        "type": "object"
+      },
       "BeamPlacement": {
         "description": "From the source (``x1, y1``) to the arrival (``x2, y2``), as shares of the drawing; ``half`` of its width.",
         "properties": {
@@ -891,6 +915,29 @@
           "source"
         ],
         "title": "BeamView",
+        "type": "object"
+      },
+      "Belief": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "scene"
+        ],
+        "title": "Belief",
         "type": "object"
       },
       "BugReportRequest": {
@@ -1085,6 +1132,24 @@
           "level"
         ],
         "title": "Check",
+        "type": "object"
+      },
+      "Choice": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "Choice",
         "type": "object"
       },
       "ChoiceRequest": {
@@ -1513,6 +1578,47 @@
           "count"
         ],
         "title": "CodeStats",
+        "type": "object"
+      },
+      "Column": {
+        "properties": {
+          "choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "kind": {
+            "default": "text",
+            "enum": [
+              "text",
+              "sign",
+              "number"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "upper": {
+            "default": true,
+            "title": "Upper",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "Column",
         "type": "object"
       },
       "CostEntry": {
@@ -1983,6 +2089,180 @@
           "label"
         ],
         "title": "DeliveryChoice",
+        "type": "object"
+      },
+      "DiagramScene": {
+        "properties": {
+          "beliefs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Belief"
+            },
+            "title": "Beliefs",
+            "type": "array"
+          },
+          "by": {
+            "default": "",
+            "title": "By",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "objects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Thing"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "outdated": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Outdated",
+            "type": "array"
+          },
+          "previous": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Thing"
+            },
+            "title": "Previous",
+            "type": "array"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "revertible": {
+            "default": false,
+            "title": "Revertible",
+            "type": "boolean"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sheet-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "sentence",
+          "words"
+        ],
+        "title": "DiagramScene",
+        "type": "object"
+      },
+      "DiagramView": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "cast": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "figures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FigureView"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "links": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "max_chars": {
+            "default": 26,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "max_words": {
+            "default": 5,
+            "title": "Max Words",
+            "type": "integer"
+          },
+          "notice": {
+            "default": "",
+            "title": "Notice",
+            "type": "string"
+          },
+          "outdated": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Outdated",
+            "type": "array"
+          },
+          "scenes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DiagramScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "usd_high": {
+            "default": 0.0,
+            "title": "Usd High",
+            "type": "number"
+          },
+          "usd_low": {
+            "default": 0.0,
+            "title": "Usd Low",
+            "type": "number"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "active",
+          "state"
+        ],
+        "title": "DiagramView",
         "type": "object"
       },
       "Done": {
@@ -2580,6 +2860,109 @@
           "checks"
         ],
         "title": "FactcheckView",
+        "type": "object"
+      },
+      "FieldSpec": {
+        "properties": {
+          "choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "columns": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_rows": {
+            "default": 0,
+            "title": "Max Rows",
+            "type": "integer"
+          },
+          "min_rows": {
+            "default": 0,
+            "title": "Min Rows",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "upper": {
+            "default": true,
+            "title": "Upper",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "kind"
+        ],
+        "title": "FieldSpec",
+        "type": "object"
+      },
+      "FigureView": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldSpec"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "figure": {
+            "title": "Figure",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "triggers": {
+            "default": 1,
+            "title": "Triggers",
+            "type": "integer"
+          },
+          "triggers_by_direction": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Triggers By Direction",
+            "type": "object"
+          }
+        },
+        "required": [
+          "figure",
+          "label",
+          "purpose",
+          "fields"
+        ],
+        "title": "FigureView",
         "type": "object"
       },
       "Finalist": {
@@ -4381,6 +4764,53 @@
         "title": "NewVideo",
         "type": "object"
       },
+      "Node": {
+        "description": "One side of a relation: an object of this scene's drawing, a character of the cast (its id), or a word.",
+        "properties": {
+          "kind": {
+            "default": "none",
+            "enum": [
+              "none",
+              "object",
+              "character",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "Node",
+        "type": "object"
+      },
+      "ObjectsRequest": {
+        "properties": {
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/Thing"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "previous": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Thing"
+            },
+            "title": "Previous",
+            "type": "array"
+          }
+        },
+        "required": [
+          "objects"
+        ],
+        "title": "ObjectsRequest",
+        "type": "object"
+      },
       "OpenRequest": {
         "properties": {
           "run": {
@@ -4454,38 +4884,49 @@
         "title": "Outcome",
         "type": "object"
       },
-      "Pair": {
-        "description": "A proposal. One half may be empty: the other one was broken.",
+      "Pair-Input": {
         "properties": {
-          "angle": {
-            "default": "",
-            "title": "Angle",
+          "left": {
+            "title": "Left",
             "type": "string"
           },
+          "right": {
+            "title": "Right",
+            "type": "string"
+          },
+          "sign": {
+            "enum": [
+              "=",
+              "≠"
+            ],
+            "title": "Sign",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "sign",
+          "right"
+        ],
+        "title": "Pair",
+        "type": "object"
+      },
+      "Person": {
+        "properties": {
           "id": {
             "title": "Id",
-            "type": "integer"
-          },
-          "note": {
-            "default": "",
-            "title": "Note",
             "type": "string"
           },
-          "thumbnail": {
-            "title": "Thumbnail",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
+          "name": {
+            "title": "Name",
             "type": "string"
           }
         },
         "required": [
           "id",
-          "title",
-          "thumbnail"
+          "name"
         ],
-        "title": "Pair",
+        "title": "Person",
         "type": "object"
       },
       "PickFolderRequest": {
@@ -4816,6 +5257,24 @@
         "title": "PlatformKitView",
         "type": "object"
       },
+      "Point": {
+        "properties": {
+          "caption": {
+            "default": "",
+            "title": "Caption",
+            "type": "string"
+          },
+          "mark": {
+            "title": "Mark",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mark"
+        ],
+        "title": "Point",
+        "type": "object"
+      },
       "Position": {
         "description": "What may be done with one scene; ``delete`` is None when it may be removed, else the reason.",
         "properties": {
@@ -4842,6 +5301,31 @@
           }
         },
         "title": "Position",
+        "type": "object"
+      },
+      "PrepareRequest": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          }
+        },
+        "title": "PrepareRequest",
         "type": "object"
       },
       "Preview": {
@@ -7636,6 +8120,346 @@
         "title": "SettingsState",
         "type": "object"
       },
+      "Sheet-Input": {
+        "properties": {
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/Bar"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "before": {
+            "default": "",
+            "title": "Before",
+            "type": "string"
+          },
+          "belief": {
+            "default": "",
+            "title": "Belief",
+            "type": "string"
+          },
+          "between": {
+            "default": "",
+            "title": "Between",
+            "type": "string"
+          },
+          "date": {
+            "default": "",
+            "title": "Date",
+            "type": "string"
+          },
+          "direction": {
+            "default": "",
+            "enum": [
+              "",
+              "split",
+              "gather"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "figure": {
+            "default": "picture",
+            "enum": [
+              "label",
+              "question",
+              "magnifier",
+              "measure",
+              "belief",
+              "verdict",
+              "relation",
+              "equation",
+              "timeline",
+              "number",
+              "comparison",
+              "list",
+              "picture"
+            ],
+            "title": "Figure",
+            "type": "string"
+          },
+          "focus": {
+            "default": "",
+            "title": "Focus",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "default": "",
+            "enum": [
+              "",
+              "towards",
+              "refuses",
+              "against"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "left": {
+            "$ref": "#/components/schemas/Node"
+          },
+          "link": {
+            "default": "",
+            "enum": [
+              "",
+              "PUIS",
+              "ALORS",
+              "DONC",
+              "MAIS",
+              "OR",
+              "CAR",
+              "RÉSULTAT",
+              "PREUVE"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/Pair-Input"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "right": {
+            "$ref": "#/components/schemas/Node"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "together": {
+            "default": false,
+            "title": "Together",
+            "type": "boolean"
+          },
+          "triggers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Triggers",
+            "type": "array"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "default": 0,
+            "title": "Value",
+            "type": "integer"
+          },
+          "verdict": {
+            "default": "",
+            "enum": [
+              "",
+              "VRAI",
+              "FAUX",
+              "TRAHI"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "title": "Sheet",
+        "type": "object"
+      },
+      "Sheet-Output": {
+        "properties": {
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/Bar"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "before": {
+            "default": "",
+            "title": "Before",
+            "type": "string"
+          },
+          "belief": {
+            "default": "",
+            "title": "Belief",
+            "type": "string"
+          },
+          "between": {
+            "default": "",
+            "title": "Between",
+            "type": "string"
+          },
+          "date": {
+            "default": "",
+            "title": "Date",
+            "type": "string"
+          },
+          "direction": {
+            "default": "",
+            "enum": [
+              "",
+              "split",
+              "gather"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "figure": {
+            "default": "picture",
+            "enum": [
+              "label",
+              "question",
+              "magnifier",
+              "measure",
+              "belief",
+              "verdict",
+              "relation",
+              "equation",
+              "timeline",
+              "number",
+              "comparison",
+              "list",
+              "picture"
+            ],
+            "title": "Figure",
+            "type": "string"
+          },
+          "focus": {
+            "default": "",
+            "title": "Focus",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "default": "",
+            "enum": [
+              "",
+              "towards",
+              "refuses",
+              "against"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "left": {
+            "$ref": "#/components/schemas/Node"
+          },
+          "link": {
+            "default": "",
+            "enum": [
+              "",
+              "PUIS",
+              "ALORS",
+              "DONC",
+              "MAIS",
+              "OR",
+              "CAR",
+              "RÉSULTAT",
+              "PREUVE"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/video_pipeline__core__diagram_plan__Pair"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "right": {
+            "$ref": "#/components/schemas/Node"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "together": {
+            "default": false,
+            "title": "Together",
+            "type": "boolean"
+          },
+          "triggers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Triggers",
+            "type": "array"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "default": 0,
+            "title": "Value",
+            "type": "integer"
+          },
+          "verdict": {
+            "default": "",
+            "enum": [
+              "",
+              "VRAI",
+              "FAUX",
+              "TRAHI"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "title": "Sheet",
+        "type": "object"
+      },
       "Shot": {
         "description": "What the viewer sees during one scene: the first frame, then what happens while the scene lasts.\n\nThe key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts\nwritten before the split have one ``action`` (a still): it is read as ``frame``, with no motion.",
         "properties": {
@@ -8442,6 +9266,57 @@
         "title": "Theme",
         "type": "object"
       },
+      "Thing": {
+        "properties": {
+          "box": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            ],
+            "title": "Box",
+            "type": "array"
+          },
+          "by": {
+            "default": "claude",
+            "enum": [
+              "claude",
+              "hand"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "box"
+        ],
+        "title": "Thing",
+        "type": "object"
+      },
       "TitleChoice": {
         "description": "What is taken: a title, a thumbnail text, or both (a proposal or typed by the person). None = unchanged.",
         "properties": {
@@ -8485,7 +9360,7 @@
           "finalists": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/Pair"
+              "$ref": "#/components/schemas/video_pipeline__engines__titles__title_engine__Pair"
             },
             "title": "Finalists",
             "type": "array"
@@ -9143,6 +10018,67 @@
           "path"
         ],
         "title": "WorkdirRequest",
+        "type": "object"
+      },
+      "video_pipeline__core__diagram_plan__Pair": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "right": {
+            "title": "Right",
+            "type": "string"
+          },
+          "sign": {
+            "enum": [
+              "=",
+              "≠"
+            ],
+            "title": "Sign",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "sign",
+          "right"
+        ],
+        "title": "Pair",
+        "type": "object"
+      },
+      "video_pipeline__engines__titles__title_engine__Pair": {
+        "description": "A proposal. One half may be empty: the other one was broken.",
+        "properties": {
+          "angle": {
+            "default": "",
+            "title": "Angle",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "thumbnail": {
+            "title": "Thumbnail",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "thumbnail"
+        ],
+        "title": "Pair",
         "type": "object"
       }
     }
@@ -10954,6 +11890,258 @@
           }
         },
         "summary": "Make Cover"
+      }
+    },
+    "/api/runs/{run}/diagram": {
+      "get": {
+        "operationId": "get_diagram_api_runs__run__diagram_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Diagram"
+      }
+    },
+    "/api/runs/{run}/diagram/prepare": {
+      "post": {
+        "operationId": "prepare_api_runs__run__diagram_prepare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare"
+      }
+    },
+    "/api/runs/{run}/diagram/{scene}": {
+      "put": {
+        "operationId": "save_api_runs__run__diagram__scene__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene",
+            "required": true,
+            "schema": {
+              "title": "Scene",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sheet-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save"
+      }
+    },
+    "/api/runs/{run}/diagram/{scene}/objects": {
+      "put": {
+        "operationId": "objects_api_runs__run__diagram__scene__objects_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene",
+            "required": true,
+            "schema": {
+              "title": "Scene",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Objects"
+      }
+    },
+    "/api/runs/{run}/diagram/{scene}/proposed": {
+      "post": {
+        "operationId": "proposed_api_runs__run__diagram__scene__proposed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene",
+            "required": true,
+            "schema": {
+              "title": "Scene",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proposed"
       }
     },
     "/api/runs/{run}/files/{path}": {

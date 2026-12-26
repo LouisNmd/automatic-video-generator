@@ -13,6 +13,7 @@
 - « Schéma animé » à l'essai (Réglages › Montage) : un seul grand schéma filmé, sans coupe, avec flèches et plongées (#513). « Classique » reste le défaut.
 - « Schéma animé » : les scènes en 2D et les clips jouent dans leur cadre, sans leur propre caméra ; sur un clip, la loupe devient une copie ronde et la cote un repère, et il n'y a pas de plongée (#514).
 - « Schéma animé » : `video-gen diagram` fait repérer les objets et écrire les fiches par Claude (payant, environ 0,15 à 0,35 $ par vidéo, non mesuré) ; `scripts/eval_diagram.py` mesure le résultat (#515).
+- « Schéma animé » dans l'app : bouton « Préparer le schéma » (coût confirmé), bloc « Schéma » dans chaque scène pour changer la figure, les mots, le mot déclencheur et les cadres des objets, puis voir l'aperçu sans rien payer (#516).
 
 ## 1.11.0 — décembre 2026
 

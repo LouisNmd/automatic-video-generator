@@ -1,3 +1,4 @@
+import type { DiagramView } from "../../api/diagram";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AmbienceView, ClipModelView, CostsReport, JobView, LayersSummary, RunDetail } from "../../api/client";
 import type { SceneView } from "../../api/client";
@@ -43,6 +44,9 @@ interface BoardProps {
   /** The contact sheet (all the images at once) is shown instead of one scene (#235); the page keeps it for the bar. */
   sheet?: boolean;
   onSheet?: (on: boolean) => void;
+  /** The sheets of a « schéma animé » video (#516). */
+  diagram?: DiagramView | null;
+  onDiagram?: (view: DiagramView) => void;
 }
 
 /**
@@ -69,6 +73,8 @@ export function SceneBoard({
   onSheet,
   proposal,
   onRewrite,
+  diagram,
+  onDiagram,
 }: BoardProps) {
   const run = detail.id;
   const scenes = detail.scenes ?? [];
@@ -301,6 +307,8 @@ export function SceneBoard({
           onSelect={(checked) => selectOne(scene.index, checked)}
           ambience={ambience}
           onAmbience={setAmbience}
+          diagram={diagram}
+          onDiagram={onDiagram}
           archiveEnabled={detail.archive_enabled ?? false}
         />
       ) : null}

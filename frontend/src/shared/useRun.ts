@@ -1,3 +1,4 @@
+import { getDiagram, prepareDiagram, type DiagramView } from "../api/diagram";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type ClipModelView,
@@ -249,6 +250,17 @@ export function useRun(id: string, stage?: string, scene?: number) {
     guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post((run, sent) => startStage(run, name, sent), { model: modelId })));
   // The folded blocks of « Script »: a review the person asks for opens its own, so that its result is seen (#407).
   const [opened, setOpened] = useState({ review: false, proofreading: false });
+  // « Schéma animé » (#516): read again whenever a file of the run changes. The server says whether it applies.
+  const [diagram, setDiagram] = useState<DiagramView | null>(null);
+  const loaded = !!detail;
+  useEffect(() => {
+    if (!loaded) return;
+    getDiagram(id).then(
+      (view) => setDiagram(view?.active ? view : null),
+      () => setDiagram(null),
+    );
+  }, [id, loaded, detail?.version]);
+  const prepare = () => guarded(() => startJob("Préparer le schéma", post(prepareDiagram, {})));
   const setOpen = useCallback(
     (block: "review" | "proofreading", open: boolean) =>
       setOpened((all) => (all[block] === open ? all : { ...all, [block]: open })),
@@ -359,6 +371,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     scenesList,
     runAction, runStage, reviewScript, proofreadScript, rewriteScript, instructions, setInstructions, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
     onSaved, onFactcheckFixed, guardEdit, drafts, opened, setOpen,
+    diagram, setDiagram, prepareDiagram: prepare,
   };
 }
 

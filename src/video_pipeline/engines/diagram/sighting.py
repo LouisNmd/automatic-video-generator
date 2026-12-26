@@ -104,7 +104,8 @@ def wanted(
     """What changed since the last reading; ``forced`` scenes are read again anyway."""
     scenes = {}
     for i, picture in enumerate(drawings):
-        if i in forced or str(i) not in known.scenes or known.scenes[str(i)].drawing != picture.digest:
+        seen = known.scenes.get(str(i))
+        if i in forced or seen is None or seen.unread or seen.drawing != picture.digest:
             scenes[i] = picture
     characters = {}
     for key in cast_ids:
@@ -112,8 +113,8 @@ def wanted(
         if path is None:
             continue
         digest = sha256_file(path)
-        seen = known.characters.get(key)
-        if seen is None or seen.drawing != digest:
+        head = known.characters.get(key)
+        if head is None or head.drawing != digest:
             characters[key] = Picture(path, digest)
     return Wanted(scenes, characters)
 
@@ -189,11 +190,17 @@ def _scene(found: _Scene, picture: Picture, size: tuple[int, int], before: Scene
         if box and (name not in objects or _area(box) > _area(objects[name].box)):
             objects[name] = Thing(name=name, box=box)
     kept = list(objects.values())[:3]
-    if before is not None and before.drawing == picture.digest:
+    previous: list[Thing] = []
+    if before is not None:
         hand = [thing for thing in before.objects if thing.by == "hand"]
-        kept = hand + [thing for thing in kept if thing.name not in {h.name for h in hand}]
+        if before.drawing == picture.digest:
+            kept = hand + [thing for thing in kept if thing.name not in {h.name for h in hand}]
+            previous = before.previous
+        else:  # placed on another drawing: never lost, to be confirmed
+            previous = hand + [thing for thing in before.previous if thing.name not in {h.name for h in hand}]
     heads = [box for head in found.heads if (box := _box(head, size, f"une tête (scène {found.index + 1})"))]
-    return SceneSighting(drawing=picture.digest, objects=kept, heads=sorted(heads, key=_area, reverse=True)[:4])
+    largest = sorted(heads, key=_area, reverse=True)[:4]
+    return SceneSighting(drawing=picture.digest, objects=kept, heads=largest, previous=previous)
 
 
 def sight(

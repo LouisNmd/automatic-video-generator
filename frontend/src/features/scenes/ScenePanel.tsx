@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { mediaUrl, type AmbienceView, type ClipModelView, type JobView, type RunDetail, type SceneView } from "../../api/client";
 import { clipPlanPath, redrawImagePlanPath, runBase, voiceAgainPlan } from "../../api/runs";
+import type { DiagramView } from "../../api/diagram";
 import { previewScene, saveAssembly as putAssembly, setSceneClip, validateScenePart } from "../../api/scenes";
 import { saveScript } from "../../api/script";
 import { NOT_EDITING, PARTS, PART_LABELS, PART_STATUS_TEXT, partState, type Part } from "../../shared/board";
@@ -13,6 +14,7 @@ import { Button } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Panel } from "../../ui/Panel";
 import { TextArea } from "../../ui/TextArea";
+import { DiagramBlock } from "./DiagramBlock";
 import { ImageBlock } from "./ImageBlock";
 import { MontageBlock } from "./MontageBlock";
 import { MotionBlock } from "./MotionBlock";
@@ -48,6 +50,9 @@ interface PanelProps {
   /** Archive pictures are offered (setting « archive.enabled »). */
   archiveEnabled: boolean;
   onAmbience: (view: AmbienceView) => void;
+  /** The sheets of the video, when it is edited as a « schéma animé ». */
+  diagram?: DiagramView | null;
+  onDiagram?: (view: DiagramView) => void;
 }
 
 /** One scene: its image and preview, its text and its three blocks. The typed drafts are kept here. */
@@ -78,6 +83,8 @@ export function ScenePanel({
   ambience,
   onAmbience,
   archiveEnabled,
+  diagram,
+  onDiagram,
 }: PanelProps) {
   const base = runBase(run);
   const i = scene.index;
@@ -97,7 +104,10 @@ export function ScenePanel({
   const [mode, setMode] = useState<string | null>(null);
   // The marks to check open large in place of the image (#233): the 2D panel renders them into this element.
   const [marksHost, setMarksHost] = useState<HTMLDivElement | null>(null);
-  const [marksOpen, setMarksOpen] = useState(false);
+  const [motionMarks, setMarksOpen] = useState(false);
+  const [boxing, setBoxing] = useState(false);
+  const marksOpen = motionMarks || boxing;
+  const beforePreviewRef = useRef<(() => Promise<boolean>) | null>(null);
   // Number of versions when the person asked for a redraw (#238): one more means « old and new side by side ».
   const [comparedFrom, setComparedFrom] = useState<number | null>(null);
   const [duration, setDuration] = useDraft(
@@ -175,6 +185,7 @@ export function ScenePanel({
 
   const preview = async () => {
     onError(null);
+    if (beforePreviewRef.current && !(await beforePreviewRef.current())) return;
     try {
       const job = await previewScene(run, i);
       onJob(job);
@@ -400,6 +411,22 @@ export function ScenePanel({
             onError={onError}
             onReopen={reopen}
             task={task}
+            diagram={
+              diagram?.active && onDiagram ? (
+                <DiagramBlock
+                  run={run}
+                  scene={scene}
+                  view={diagram}
+                  busy={busy}
+                  onView={onDiagram}
+                  reload={reload}
+                  onError={onError}
+                  host={marksHost}
+                  onBoxing={setBoxing}
+                  beforePreviewRef={beforePreviewRef}
+                />
+              ) : undefined
+            }
           />
         </div>
       </div>
