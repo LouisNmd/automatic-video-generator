@@ -4715,6 +4715,43 @@
         "title": "PlanScene",
         "type": "object"
       },
+      "PlanView": {
+        "description": "One of the four ideas of the script (« Construction », #502).",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "label",
+          "sentence"
+        ],
+        "title": "PlanView",
+        "type": "object"
+      },
       "PlatformKitView": {
         "properties": {
           "label": {
@@ -6053,6 +6090,13 @@
               }
             ],
             "title": "Palette"
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/PlanView"
+            },
+            "title": "Plan",
+            "type": "array"
           },
           "problems": {
             "items": {

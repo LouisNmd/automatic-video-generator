@@ -32,7 +32,7 @@ Chaque vidéo est un dossier `output/<date>_<sujet>/` aux noms fixes (`core/run_
 | Étape | Qui travaille | Ce qui est écrit |
 |---|---|---|
 | Sujet | `engines/themes` (facultatif) | `manifest.json` |
-| Script | `engines/script` | `script.json`, `review.json` |
+| Script | `engines/script` | `script.json` (dont `plan`, #502), `review.json` |
 | Vérification | `engines/factcheck` | `factcheck.json`, `factcheck.md` |
 | Accroche | `engines/hook` | `hook.json`, `hook_choice.json` |
 | Voix | `engines/voice` | `voice.mp3`, `voice/`, `timeline.json` |

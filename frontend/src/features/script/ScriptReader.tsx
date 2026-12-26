@@ -86,8 +86,28 @@ export function ScriptReader({
   const overLimit = (index: number) =>
     counts[index] > (index === 0 ? detail.max_hook_words || Infinity : detail.max_scene_words || Infinity);
 
+  const plan = detail.plan ?? [];
+
   return (
     <div className="script-reader">
+      {plan.length ? (
+        <section aria-label="Construction">
+          <h4>Construction</h4>
+          <ul className="script-essentials">
+            {plan.map((idea) => (
+              <li key={idea.label} className="small">
+                <strong>{idea.label}</strong> : {idea.sentence}{" "}
+                {(idea.scenes ?? []).map((index) => (
+                  <LinkButton key={index} onClick={() => goTo(index)}>
+                    Scène {sceneNumber(index)}
+                  </LinkButton>
+                ))}
+                {idea.warning ? <div className="warn">{idea.warning}</div> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="script-head">
         <div>
           <p className="small muted">

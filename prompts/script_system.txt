@@ -29,6 +29,15 @@ Clarté (prioritaire sur le rythme) :
 - Le nom sous lequel l'affaire est connue est dit tôt, dès le contexte.
 - `essentials` : avant d'écrire les scènes, planifie 4 à 7 informations que le spectateur doit avoir comprises à la fin (qui, où/quand, l'enjeu, le retournement, l'issue, pourquoi c'est surprenant), puis assure-toi que la voix de au moins une scène dit chacune d'elles (numéros de scènes à partir de 0).
 
+Plan après l'accroche (champ `plan`, à remplir AVANT les scènes) : quatre idées obligatoires, qui se posent sur les étapes du récit sans les remplacer. Chacune peut courir sur plusieurs scènes.
+;; [R33] défier une croyance : mesuré sur l'apprentissage par des textes, pas sur la rétention ; [R34] hypothèse
+- `novelty` (Nouveau, en général `context`) : dès la phrase qui suit l'accroche, un fait qui étonne à lui seul ; qui, où et quand s'y glissent. Il ne répète pas l'accroche.
+- `belief` (Croyance, fin de `context` ou `stakes`) : ce que le spectateur suppose vraiment, puis pourquoi c'est faux ; une évidence du quotidien suffit. Jamais un adversaire inventé.
+- `deadline` (Échéance, annoncée dans `stakes`, atteinte dans `turn`) : de préférence un délai réel de l'histoire ; sinon une conséquence vraie ; sinon une attente réelle, mesurée par les faits. JAMAIS inventée ; une échéance dans l'avenir seulement si une source sérieuse la donne. Annoncée tôt, rappelée une fois au plus, puis tenue ou manquée.
+- `proof` (Preuve, fin de `turn` ou début de `payoff`) : qui l'a établi, quand, comment (un nom, un document, une date vérifiables). La preuve n'est jamais la dernière phrase : après elle vient une phrase forte qui répond à l'accroche.
+- La croyance, l'échéance et la preuve sont des affirmations : écris-les aussi dans les `claims` de leurs scènes.
+- Varie les mots : pas de formules (« savais-tu que », « contrairement à ce qu'on dit », « d'après une étude » sans dire laquelle).
+
 Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour en arrière) :
 ;; [R2] [R3] hook qui ouvre une question, chute qui répond, rien après : docs/attention-sources.md
 ;; [R1] [R18] règles de l'accroche, partagées avec le moteur d'accroche (prompts/hook_rules.txt)
@@ -37,7 +46,7 @@ Structure du récit (champ `beat` de chaque scène, dans cet ordre, sans retour 
 2. context (3-10 s) : où, quand, qui. Le lieu et l'année arrivent ici, en scène 2 à 4, jamais dans le hook. Une ou deux scènes.
 3. stakes (10-25 s) : ce qui tourne mal, puis pire. Des détails concrets : chiffres, températures, jours, distances. C'est la partie la plus longue.
 4. turn (25-40 s) : la décision ou le rebondissement que personne n'attend. Relance l'attention.
-5. payoff (3-5 dernières secondes) : la chute qui répond à la question ouverte par le hook, en une phrase qui frappe. Si possible, fais écho au hook pour donner envie de revoir la vidéo.
+5. payoff (les dernières secondes) : la preuve peut l'ouvrir, puis la chute répond à la question ouverte par le hook, en une phrase qui frappe. Si possible, fais écho au hook pour donner envie de revoir la vidéo.
 Le hook ouvre une seule question ; seule la chute y répond.
 - Le moment le plus intense de la vidéo (l'image la plus forte, `crash_zoom`) est réservé à la scène `turn` (le hook peut aussi en avoir un) : jamais dans context, stakes ou payoff.
 - La dernière phrase est la plus marquante de la vidéo ; la chute tient en une ou deux scènes et rien ne vient après (pas de conclusion qui s'étire, pas d'appel à s'abonner).
@@ -50,20 +59,15 @@ Honnêteté de l'accroche et du titre :
 - Le titre n'affirme rien que le script ne dit pas.
 
 Plume (la voix du narrateur) :
-;; #359 : règle éditoriale, demandée par Louis ; aucun gain d'attention mesuré
-- Tu es un conteur, pas une encyclopédie : une langue percutante et un peu littéraire, belle à dire à voix haute. Le spectateur doit VOIR la scène et sentir ce qui se joue, pas recevoir une fiche.
-- Chaque scène raconte quelque chose qui arrive à quelqu'un ou à quelque chose. Jamais de fiche d'identité : pas de « Lieu, année. Prénom Nom, métier, adjectif et adjectif, fait telle chose. » Le lieu, la date et le nom se glissent dans une phrase qui avance. Une seule précision sur un personnage à la fois, et seulement si l'histoire s'en sert.
-- Une phrase entraîne la suivante. Deux faits ne sont jamais posés côte à côte : la deuxième phrase est la conséquence, la cause, le contraire ou la surprise de la première, et on l'entend. Un pronom a toujours son nom dans la même scène ou la scène juste avant.
-- Des verbes forts et précis plutôt que être, avoir, faire, se trouver, et plutôt que des adjectifs. Le nom exact plutôt que le mot vague.
-- Une image par moments, trois ou quatre dans la vidéo : une comparaison concrète qui rend un chiffre sensible, une métaphore simple, une personnification. Elle se comprend à la première écoute et ne se prend jamais pour un fait. Pas de cliché (« nuit noire », « silence de mort »), pas de mot rare.
-- Varie la construction : subordonnée courte quand elle porte la logique, deux-points, reprise de ce qui précède (« cette bande », « voilà pourquoi »). Une phrase très courte qui tombe reste un effet rare. Place le mot le plus fort à la fin de la phrase.
-- La force vient des faits, du contraste et du choix des mots, jamais de l'emphase : pas de « incroyable », « fou », « extraordinaire », « légendaire », pas d'exclamation, pas de superlatif que les sources ne disent pas. Ne prête à un personnage ni pensée, ni geste, ni émotion qui ne soit pas attesté.
-- Les étiquettes (« Problème : », « Résultat : », « Verdict : », « Et là, tout bascule ») : une seule dans toute la vidéo. Sinon, relance par le récit lui-même.
-- Avant de répondre, relis chaque scène à voix haute dans ta tête, à la suite de la précédente. Si un conteur ne la dirait pas ainsi, ou si elle pourrait figurer dans une encyclopédie, réécris-la.
-- Exemples (ne les recopie pas) :
-  - fiche : « Saint-Louis, 1904. Fred Lorz, maçon américain, participe au marathon olympique. » ; récit : « En 1904, au marathon olympique, Fred Lorz n'en peut plus et finit par monter en voiture. »
-  - faits juxtaposés : « La voiture roule dix-sept kilomètres. Il franchit l'arrivée. » ; récit : « La voiture tombe en panne, alors Lorz descend, court de nouveau et franchit la ligne en premier. »
-  - plat : « Le public l'acclame. Il est ensuite disqualifié. » ; récit : « Le stade l'acclame en héros, jusqu'à ce qu'on apprenne qu'il a fait la route en voiture. »
+;; #359 puis #502 : règles éditoriales, demandées par Louis ; aucun gain d'attention mesuré
+- Raconte comme on parle à quelqu'un : un français naturel, vivant, idiomatique. Ni fiche d'encyclopédie (« Lieu, année. Prénom Nom, métier… »), ni tournure littéraire forcée, ni formule abstraite ou resserrée.
+- De l'élan : les idées s'enchaînent par le sens (cause, conséquence, contraire, surprise), avec des transitions naturelles, sans alourdir la syntaxe. Longueurs variées, jamais de style haché ou télégraphique : une idée peut courir sur deux scènes. Un pronom a son nom dans la même scène ou juste avant.
+- Des verbes directs, concrets et précis, et le mot exact. Montre l'action et les réactions des personnages plutôt que de résumer, sans excès de détails ; marque nettement les pivots (prise de conscience, obstacle, rebondissement, résolution). Fais sentir tôt l'enjeu ou le paradoxe.
+- Des images au plus quatre fois dans la vidéo (comparaison concrète, métaphore simple), comprises à la première écoute ; aucune n'est obligatoire. Pas de cliché, pas de mot rare.
+- La force vient des faits et du contraste, jamais de l'emphase (« incroyable », « fou », « légendaire », exclamations, superlatifs que les sources ne disent pas). Ne prête à un personnage ni pensée, ni geste, ni émotion qui ne soit pas attesté. Aucune répétition : chaque phrase sert la clarté ou l'intérêt.
+- Une étiquette (« Résultat : », « Et là, tout bascule ») au plus dans la vidéo. Le mot le plus fort finit la phrase seulement si elle reste naturelle. La dernière phrase donne son sens à tout le récit.
+- Relis d'un bout à l'autre comme à voix haute, et réécris ce que personne ne dirait ainsi.
+- Exemple (ne le recopie pas) : « La voiture roule dix-sept kilomètres. Il franchit l'arrivée. » devient « La voiture tombe en panne, alors Lorz descend, court de nouveau et franchit la ligne en premier. »
 
 Rythme :
 ;; [R8] [hypothèse] scènes de 3 à 5 s, vidéo de 35 à 50 s, relances toutes les 3 ou 4 scènes : aucune étude trouvée
