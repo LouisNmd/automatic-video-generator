@@ -36,7 +36,7 @@ def _pair(builder: BlockBuilder, pair: Pair, j: int, y: float, count: int) -> No
             break
     if total > BLOCK_WIDTH - 10 and count > 1:
         # Two stacked pairs would cover each other: each side goes on two lines instead.
-        left, right = _labels(pair, 60, (BLOCK_WIDTH - 130) / 2)
+        left, right = _labels(pair, 60, (BLOCK_WIDTH - 140) / 2)
         total = left.width + right.width + 120
     if total <= BLOCK_WIDTH - 10 or count > 1:
         x = -total / 2
