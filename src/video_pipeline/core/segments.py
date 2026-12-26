@@ -71,6 +71,8 @@ class SegmentsIndex(BaseModel):
     #: The joined segments with the captions burnt in (``segments/captioned.mp4``): redone only when a segment, the
     #: captions or the encoding changes, so a new music or sound only mixes the audio again (#163).
     captioned: SegmentEntry | None = None
+    #: The scenes of the « schéma animé » montage (#513), by scene; the classic ones stay beside them.
+    diagram: dict[str, SegmentEntry] = Field(default_factory=dict)
     #: The slides between two scenes (#306), by arriving scene.
     transitions: dict[str, SegmentEntry] = Field(default_factory=dict)
 
@@ -81,7 +83,8 @@ class SegmentsIndex(BaseModel):
 
     def save(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
-        write_json_atomic(folder / INDEX, self.model_dump())
+        # A run that never used the diagram montage keeps its file as it was (#513).
+        write_json_atomic(folder / INDEX, self.model_dump(exclude=None if self.diagram else {"diagram"}))
 
 
 @dataclass(frozen=True)

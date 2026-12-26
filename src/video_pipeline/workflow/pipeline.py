@@ -348,7 +348,7 @@ class Pipeline:
             logger.warning(f"Montage : {warning}")
 
         undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), {i for i, c in enumerate(clips) if c is not None})
-        if undrawn:
+        if undrawn and self.settings.assembler.montage == "classic":
             logger.warning(f"Montage : {undrawn}")
         self._run_step(
             run_dir,

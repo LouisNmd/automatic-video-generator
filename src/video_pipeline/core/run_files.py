@@ -30,6 +30,13 @@ def scene_image(output_dir: Path, index: int) -> Path | None:
     return find_image(output_dir, f"scene_{index:02d}")
 
 
+def cast_image(visuals: Path, member_id: str) -> Path | None:
+    """The reference image of a character (``visuals/cast/<id>.*``), whatever its extension."""
+    folder = visuals / "cast"
+    matches = sorted(folder.glob(f"{member_id}.*")) if folder.is_dir() else []
+    return matches[0] if matches else None
+
+
 def load_script(script: dict[str, Any]) -> Script:
     """Validate ``script.json`` for the cartoon visuals.
 

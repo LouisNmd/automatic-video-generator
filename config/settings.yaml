@@ -141,6 +141,7 @@ captions:
   emphasis_font: "Playball"      # mot clé de la scène (script.json > emphasis) : sa seule différence ; vide = aucune
 
 assembler:
+  montage: classic          # classic, ou diagram (« schéma animé » : un grand schéma filmé, sans coupe)
   ken_burns: true
   ken_burns_zoom: 0.18
   motion2d_depth: soft       # profondeur (parallaxe) des scènes 2D : soft = douce, strong = forte, flat = à plat

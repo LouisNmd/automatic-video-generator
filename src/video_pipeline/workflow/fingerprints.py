@@ -10,17 +10,18 @@ from ..core.assembly_options import AssemblyOptions
 from ..core.camera import scene_depth, scene_move
 from ..core.clip_index import ClipsIndex, clip_file
 from ..core.config import AssemblerConfig, Settings
+from ..core.diagram_plan import plan_path, sightings_path
 from ..core.drawings import LAYERS_DIR
 from ..core.files import read_json
 from ..core.hashing import sha256_file, sha256_json
 from ..core.local_models import METHOD_VERSION
-from ..core.run_files import scene_image
+from ..core.run_files import cast_image, scene_image
 from ..core.run_state import STAGES, RunState
 from ..core.scene2d_choices import load_choices, resolved_mode
 from ..engines.clips.generator import ClipGenerator
+from ..engines.diagram import ENGINE_VERSION as DIAGRAM_VERSION
 from ..engines.factcheck.fact_checker import FactCheckReport
 from ..engines.hook.choice import read_choice
-from ..engines.images.visuals import CAST_DIR
 from ..engines.motion2d.playable import playable
 from ..engines.sound.ambience import used
 from ..engines.sound.music import USER_PREFIX, resolve_music
@@ -53,11 +54,6 @@ def _digest(*parts: object) -> str:
 
 def cast_ids(raw: dict[str, Any]) -> list[str]:
     return [str(member["id"]) for member in raw.get("cast", []) if isinstance(member, dict) and "id" in member]
-
-
-def cast_image(visuals: Path, member_id: str) -> Path | None:
-    matches = sorted((visuals / CAST_DIR).glob(f"{member_id}.*")) if (visuals / CAST_DIR).is_dir() else []
-    return matches[0] if matches else None
 
 
 def fingerprint(run_dir: Path, settings: Settings, stage: str) -> str | None:
@@ -187,6 +183,8 @@ def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
     # The music folder is left out: only the file it gives (music_file) changes the edit.
     # The background sounds (#276) count only when one is used: their settings alone change nothing.
     data = cfg.model_dump(exclude={"music_folder", "ambience", "transition_frames", "motion2d_zoom", "motion2d_depth"})
+    if cfg.montage == "classic":  # the default stays out: no video made before becomes « to redo » (#513)
+        del data["montage"]
     data["music_volume"] = _level(cfg.music_volume, 0.15, 0.3)
     data["ducking"]["threshold"] = _level(cfg.ducking.threshold, 0.05, 0.1)
     data["ducking"]["ratio"] = _level(cfg.ducking.ratio, 8.0, 3.0)
@@ -232,6 +230,9 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         _LEGACY_SOUND_FILES,
         music_file,
     ]
+    if settings.assembler.montage == "diagram":
+        files = (plan_path(run_dir), sightings_path(run_dir))
+        parts.append(["diagram", DIAGRAM_VERSION, [sha256_file(f) if f.is_file() else None for f in files]])
     if level := settings.pauses.level(options.pauses):
         parts.append(["pauses", level.model_dump()])
     if options.transition_scenes:

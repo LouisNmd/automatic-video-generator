@@ -52,7 +52,7 @@ def warnings_of(run_dir: Path, settings: Settings, options: AssemblyOptions) -> 
             )
 
     undrawn = undrawn_2d_warning(run_dir, len(timeline.scenes), animated)
-    if undrawn:
+    if undrawn and settings.assembler.montage == "classic":
         warnings.append(undrawn)
     return warnings
 
