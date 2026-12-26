@@ -22,9 +22,10 @@ def run(
     return subprocess.run(list(command), capture_output=True, text=text, check=check, timeout=timeout)
 
 
-def decode_pcm(path: Path, rate: int) -> bytes:
-    """The sound of a file as mono 16-bit samples."""
-    command = [ffmpeg(), "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"]
+def decode_pcm(path: Path, rate: int, tempo: float = 1.0) -> bytes:
+    """The sound of a file as mono 16-bit samples, ``tempo`` times faster with the same pitch."""
+    faster = [] if tempo == 1.0 else ["-filter:a", f"atempo={tempo}"]
+    command = [ffmpeg(), "-v", "error", "-i", str(path), *faster, "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"]
     data: bytes = run(command, check=True, text=False).stdout
     return data
 

@@ -48,7 +48,7 @@ def test_the_states_are_the_same_with_and_without_the_keys(pipe: tuple[Pipeline,
     without = pipeline.settings.model_copy(deep=True)
     without.use_elevenlabs, without.elevenlabs_api_key, without.gemini_api_key = False, "", ""
     for settings in (with_key, without):
-        settings.voice.speed = 1.3  # a setting that changes the take: both readers must see it
+        settings.voice.stability = 0.9  # a setting that changes the take: both readers must see it
     before = {p.name: p.stat().st_mtime_ns for p in run_dir.iterdir()}
     states = stage_states(run_dir, with_key)
     assert states == stage_states(run_dir, without)

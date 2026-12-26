@@ -319,9 +319,9 @@ class VoiceConfig(BaseModel):
     direction: str = "[Captivating storyteller, warm and conversational, natural lively pace]"
     #: Silence between two scenes, edge-tts only (ElevenLabs reads the script in one take).
     scene_pause: float = 0.08
-    #: Speaking speed (1.0 = normal, 0.7 to 1.2). Eleven v3/v4 have no speed setting:
-    #: the take is then sped up with ffmpeg, pitch preserved.
-    speed: float = 1.0
+    #: Reading speed of a new video (1.0 = the voice as made, 0.7 to 1.2). Applied to the voice after the fact with
+    #: ffmpeg, pitch preserved: it never buys a new take, and each video can change it in the Montage stage (#530).
+    speed: float = 1.15
     #: Lower = more expressive and varied, higher = steadier (and flatter).
     stability: float = 0.4
     similarity_boost: float = 0.75

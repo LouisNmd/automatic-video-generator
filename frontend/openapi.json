@@ -284,6 +284,17 @@
               }
             ],
             "title": "Pauses"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
           }
         },
         "title": "AssemblyChoice",
@@ -302,6 +313,11 @@
               }
             ],
             "title": "Duration Seconds"
+          },
+          "fast_groups": {
+            "default": 0,
+            "title": "Fast Groups",
+            "type": "integer"
           },
           "music": {
             "anyOf": [
@@ -333,6 +349,24 @@
             "default": 0,
             "title": "Scenes",
             "type": "integer"
+          },
+          "speed": {
+            "default": 1.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "speed_choices": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Speed Choices",
+            "type": "array"
+          },
+          "voice_speed": {
+            "default": 1.0,
+            "title": "Voice Speed",
+            "type": "number"
           }
         },
         "title": "AssemblyView",
@@ -11496,7 +11530,7 @@
         "summary": "Get Assembly"
       },
       "put": {
-        "description": "Store the choices of the edit (music, pauses). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
+        "description": "Store the choices of the edit (music, pauses, speed). Free: nothing is made, the next « Assembler »\napplies them, and the stage Montage becomes « to redo ».",
         "operationId": "set_assembly_api_runs__run__assembly_put",
         "parameters": [
           {

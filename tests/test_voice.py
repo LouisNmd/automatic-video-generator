@@ -98,15 +98,13 @@ def test_whole_script_is_read_in_one_take_and_reused(tmp_path: Path, takes: list
 
 
 @requires_ffmpeg
-def test_speed_is_applied_with_ffmpeg_for_eleven_v4(tmp_path: Path, takes: list[str]) -> None:
+def test_the_take_is_kept_as_made_whatever_the_speed(tmp_path: Path, takes: list[str]) -> None:
+    """The speed is applied afterwards, with the pauses (#530)."""
     settings = _settings()
-    settings.voice.speed = 1.25
+    settings.voice.speed = 1.2
     texts = ["Une phrase assez longue pour durer.", "Et une autre."]
     timeline = VoiceGenerator(settings).generate(texts, tmp_path / "v", tmp_path / "voice.mp3")
-    natural = len(takes[0]) * CHAR
-    assert probe_duration(tmp_path / "voice.mp3") == pytest.approx(natural / 1.25, abs=0.15)
-    assert timeline.duration == pytest.approx(natural / 1.25, abs=0.15)
-    assert timeline.words[0].start == pytest.approx(takes[0].index("Une") * CHAR / 1.25)
+    assert timeline.duration == pytest.approx(len(takes[0]) * CHAR, abs=0.15)
 
 
 @requires_ffmpeg
@@ -134,7 +132,7 @@ def test_request_options_follow_the_model() -> None:
     settings.voice.speed = 1.1
     generator = VoiceGenerator(settings)
     v2 = generator.request_options("Bonjour", "voice")
-    assert "language_code" not in v2 and v2["voice_settings"].speed == 1.1
+    assert "language_code" not in v2 and v2["voice_settings"].speed is None, "applied afterwards, for every model"
     assert generator.direction == "", "multilingual v2 would read the tag aloud"
 
 
@@ -166,13 +164,13 @@ def test_edge_tts_scenes_are_joined_and_timed(tmp_path: Path, monkeypatch: pytes
     assert probe_duration(tmp_path / "voice.mp3") == pytest.approx(timeline.duration, abs=0.1)
 
 
-def test_speed_changes_the_edge_tts_cache_key() -> None:
+def test_the_edge_tts_voice_is_made_at_one() -> None:
     slow, fast = Settings(), Settings()
     slow.voice.speed, fast.voice.speed = 1.0, 1.15
-    assert VoiceGenerator(slow)._cache_key("texte") != VoiceGenerator(fast)._cache_key("texte")
+    assert VoiceGenerator(slow)._cache_key("texte") == VoiceGenerator(fast)._cache_key("texte")
 
 
-def test_speed_is_sent_to_edge_tts_as_a_rate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_edge_tts_is_asked_for_the_natural_rate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, object] = {}
 
     class FakeCommunicate:
@@ -186,7 +184,7 @@ def test_speed_is_sent_to_edge_tts_as_a_rate(tmp_path: Path, monkeypatch: pytest
     settings = Settings()
     settings.voice.speed = 1.1
     VoiceGenerator(settings)._edge_tts("texte", tmp_path / "a.mp3")
-    assert seen["rate"] == "+10%"
+    assert seen["rate"] == "+0%"
 
 
 # ------------------------------------------------------------------- voices

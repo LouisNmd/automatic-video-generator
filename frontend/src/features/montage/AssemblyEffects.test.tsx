@@ -139,3 +139,12 @@ test("the pauses are chosen here and the length is the one the server gives (#49
   await userEvent.click(screen.getByRole("radio", { name: "Normales" }));
   await waitFor(() => expect(saved).toEqual([{ pauses: "normal" }]));
 });
+
+test("the reading speeds offered come from the server, with one line for the fast passages (#530)", async () => {
+  current = { ...current, speed: 1.15, speed_choices: [1, 1.05, 1.1, 1.15, 1.2], voice_speed: 1, fast_groups: 6 } as never;
+  open();
+  expect(((await screen.findByRole("radio", { name: "1,15" })) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByText(/6 passages se lisent vite/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("radio", { name: "1,2" }));
+  await waitFor(() => expect(saved).toEqual([{ speed: 1.2 }]));
+});

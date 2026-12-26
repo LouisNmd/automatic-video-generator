@@ -708,7 +708,7 @@ export interface paths {
         get: operations["get_assembly_api_runs__run__assembly_get"];
         /**
          * Set Assembly
-         * @description Store the choices of the edit (music, pauses). Free: nothing is made, the next « Assembler »
+         * @description Store the choices of the edit (music, pauses, speed). Free: nothing is made, the next « Assembler »
          *     applies them, and the stage Montage becomes « to redo ».
          */
         put: operations["set_assembly_api_runs__run__assembly_put"];
@@ -2611,6 +2611,8 @@ export interface components {
             music?: string | null;
             /** Pauses */
             pauses?: string | null;
+            /** Speed */
+            speed?: number | null;
         };
         /**
          * AssemblyView
@@ -2619,6 +2621,11 @@ export interface components {
         AssemblyView: {
             /** Duration Seconds */
             duration_seconds?: number | null;
+            /**
+             * Fast Groups
+             * @default 0
+             */
+            fast_groups: number;
             /** Music */
             music?: string | null;
             /**
@@ -2641,6 +2648,21 @@ export interface components {
              * @default 0
              */
             scenes: number;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed: number;
+            /**
+             * Speed Choices
+             * @default []
+             */
+            speed_choices: number[];
+            /**
+             * Voice Speed
+             * @default 1
+             */
+            voice_speed: number;
         };
         /**
          * AuthorCheck
