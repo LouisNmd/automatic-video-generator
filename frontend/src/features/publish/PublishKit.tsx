@@ -9,7 +9,7 @@ import { CopyButton } from "../../shared/copy";
 import { Checkbox, TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { Badge } from "../../ui/Badge";
-import { markPublished, openUrl as openUrlInBrowser, publishKit, revealFile, unmarkPublished } from "../../api/publish";
+import { markPublished, openUrl as openUrlInBrowser, publishKit, revealFile, unmarkPublished, chooseSources } from "../../api/publish";
 
 interface Done {
   ok: boolean;
@@ -273,6 +273,16 @@ export function PublishKit({
           run={run} cover={cover} busy={busy} onKit={update} onJob={onJob} />
       ) : null}
       {children}
+      <label className="small">
+        <Checkbox
+          checked={kit.sources_wanted ?? true}
+          onChange={(e) =>
+            chooseSources(run, e.target.checked).then(update, (err: Error) => setError(err.message))
+          }
+        />{" "}
+        Ajouter les sources
+      </label>
+      {kit.sources_note ? <p className="muted small">{kit.sources_note}</p> : null}
       <div className="platform-kits">
         {platforms.map((p) => (
           <PlatformCard key={p.platform} run={run} platform={p} onKit={update} onError={setError} />

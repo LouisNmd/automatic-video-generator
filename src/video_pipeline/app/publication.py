@@ -13,6 +13,7 @@ from ..core import run_state as rs
 from ..core.local_models import models_available
 from ..core.scene_picture import shown_image
 from ..engines.publishing import PostContent, cover
+from ..engines.publishing import sources as publishing_sources
 from ..engines.publishing.cover import COVER, candidates, chosen_cover, default_cover
 from ..engines.publishing.kit import build_kits
 from ..engines.titles.title_engine import read_titles
@@ -43,6 +44,7 @@ class PlatformKitView(BaseModel):
     reminders: list[ReminderView] = Field(default_factory=list)
     #: French warnings (a text over the limit of the platform): never a block.
     warnings: list[str] = Field(default_factory=list)
+    sources: int = 0
     published: PublicationSummary | None = None
 
 
@@ -90,6 +92,9 @@ class PublishKit(BaseModel):
     title: str = ""
     platforms: list[PlatformKitView] = Field(default_factory=list)
     cover: CoverView = Field(default_factory=CoverView)
+    #: The box « Ajouter les sources » (#503), and why there is nothing to add.
+    sources_wanted: bool = True
+    sources_note: str = ""
 
 
 def _cover(run_dir: Path, detail: RunDetail, script: dict[str, Any]) -> CoverView:
@@ -140,7 +145,12 @@ def preview(run_dir: Path, detail: RunDetail) -> PublishKit:
     )
     if assembled:
         content = PostContent.from_run(run_dir)
-        for kit in build_kits(content):
+        found, why = publishing_sources.find(run_dir)
+        result.sources_wanted = publishing_sources.wanted(run_dir)
+        result.sources_note = why if result.sources_wanted else ""
+        # A video already marked as published keeps the texts it was posted with.
+        without = tuple(p for p, mark in state.published.items() if not mark.sources)
+        for kit in build_kits(content, found if result.sources_wanted else [], without):
             published = state.published.get(kit.platform)
             result.platforms.append(
                 PlatformKitView(
@@ -151,6 +161,7 @@ def preview(run_dir: Path, detail: RunDetail) -> PublishKit:
                     texts=[KitTextView(**vars(t)) for t in kit.texts],
                     reminders=[ReminderView(**vars(r)) for r in kit.reminders],
                     warnings=kit.warnings,
+                    sources=kit.sources,
                     published=PublicationSummary(**published.model_dump()) if published else None,
                 )
             )

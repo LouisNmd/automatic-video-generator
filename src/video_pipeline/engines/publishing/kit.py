@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 from .base import PostContent
+from .sources import Source
 
 PLATFORMS = ("youtube", "tiktok", "instagram")
 PLATFORM_LABELS = {"youtube": "YouTube Shorts", "tiktok": "TikTok", "instagram": "Instagram Reels"}
@@ -88,6 +89,8 @@ class PlatformKit:
     texts: list[KitText] = field(default_factory=list)
     reminders: list[Reminder] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    #: How many sources the text holds (#503).
+    sources: int = 0
 
 
 def utf16_length(text: str) -> int:
@@ -123,11 +126,37 @@ def _ai_reminder(platform: str) -> Reminder:
     return Reminder("ai", "Déclaration IA : avant de partager, activer l'étiquette « Info IA » (« Add AI label »).")
 
 
-def build_kit(content: PostContent, platform: str) -> PlatformKit:
+def _sources_block(platform: str, sources: list[Source]) -> str:
+    """YouTube makes addresses clickable; elsewhere they are not and the room is counted: the sites only."""
+    if not sources:
+        return ""
+    if platform == "youtube":
+        return "Sources :\n" + "\n".join(f"- {s.title} : {s.url}" for s in sources)
+    return "Sources : " + ", ".join(s.site for s in sources)
+
+
+def _fit_sources(content: PostContent, platform: str, sources: list[Source]) -> tuple[PostContent, int]:
+    """``content`` with as many sources as the limit allows: they go first, never a mention or a credit."""
+    measure = utf16_length if platform == "tiktok" else len
+    limit = {"youtube": YOUTUBE_DESCRIPTION_LIMIT, "tiktok": TIKTOK_CAPTION_LIMIT}.get(
+        platform, INSTAGRAM_CAPTION_LIMIT
+    )
+    for n in range(len(sources), 0, -1):
+        candidate = dataclasses.replace(content, sources=_sources_block(platform, sources[:n]))
+        shown = _with_shorts(candidate) if platform == "youtube" else candidate
+        if measure(shown.caption) <= limit:
+            return candidate, n
+    return content, 0
+
+
+def build_kit(content: PostContent, platform: str, sources: list[Source] | None = None) -> PlatformKit:
     """The kit of one platform."""
     if platform not in PLATFORMS:
         raise ValueError(f"Plateforme inconnue : {platform}")
     kit = PlatformKit(platform, PLATFORM_LABELS[platform], UPLOAD_URLS[platform], UPLOAD_HINTS[platform])
+    content, kit.sources = _fit_sources(content, platform, sources or [])
+    if sources and kit.sources < len(sources):
+        kit.warnings.append(f"Sources : {len(sources) - kit.sources} retirée(s) faute de place.")
     common = [
         _ai_reminder(platform),
         Reminder("format", "Format vertical 9:16, visibilité « Public »."),
@@ -168,8 +197,11 @@ def build_kit(content: PostContent, platform: str) -> PlatformKit:
     return kit
 
 
-def build_kits(content: PostContent) -> list[PlatformKit]:
-    return [build_kit(content, platform) for platform in PLATFORMS]
+def build_kits(
+    content: PostContent, sources: list[Source] | None = None, without: tuple[str, ...] = ()
+) -> list[PlatformKit]:
+    """``without``: the platforms whose texts take no source (already published without them)."""
+    return [build_kit(content, p, None if p in without else sources) for p in PLATFORMS]
 
 
 def check_link(platform: str, url: str) -> str:

@@ -4779,6 +4779,11 @@
             "title": "Reminders",
             "type": "array"
           },
+          "sources": {
+            "default": 0,
+            "title": "Sources",
+            "type": "integer"
+          },
           "texts": {
             "items": {
               "$ref": "#/components/schemas/KitTextView"
@@ -5077,6 +5082,16 @@
           "run": {
             "title": "Run",
             "type": "string"
+          },
+          "sources_note": {
+            "default": "",
+            "title": "Sources Note",
+            "type": "string"
+          },
+          "sources_wanted": {
+            "default": true,
+            "title": "Sources Wanted",
+            "type": "boolean"
           },
           "title": {
             "default": "",
@@ -7993,6 +8008,19 @@
           "url"
         ],
         "title": "SourceView",
+        "type": "object"
+      },
+      "SourcesChoice": {
+        "properties": {
+          "wanted": {
+            "title": "Wanted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wanted"
+        ],
+        "title": "SourcesChoice",
         "type": "object"
       },
       "Spread": {
@@ -12222,6 +12250,56 @@
           }
         },
         "summary": "Publish Kit"
+      }
+    },
+    "/api/runs/{run}/publish/sources": {
+      "put": {
+        "description": "« Ajouter les sources » (#503). Free: only the texts to copy change.",
+        "operationId": "choose_sources_api_runs__run__publish_sources_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcesChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishKit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Sources"
       }
     },
     "/api/runs/{run}/published/{platform}": {

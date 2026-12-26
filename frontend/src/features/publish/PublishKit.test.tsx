@@ -14,6 +14,7 @@ function platform(name: string, label: string, extra: object = {}) {
     reminders: [{ id: "ai", text: "Déclaration IA" }],
     warnings: [],
     published: null,
+    sources: 0,
     ...extra,
   };
 }
@@ -24,6 +25,8 @@ const kit: Kit = {
   blocker: null,
   video: { path: "final.mp4", version: "1" },
   title: "Titre",
+  sources_wanted: true,
+  sources_note: "",
   platforms: [
     platform("youtube", "YouTube Shorts", { warnings: ["Le titre : 120 caractères"] }),
     platform("tiktok", "TikTok"),
@@ -236,4 +239,16 @@ test("the video and the thumbnail can be shown in the Finder from the top", asyn
   await userEvent.click(await screen.findByRole("button", { name: "Afficher la miniature dans le Finder" }));
   await waitFor(() => expect(calls.some((c) => c.url === "/api/runs/r/reveal")).toBe(true));
   expect(JSON.parse(String(calls.find((c) => c.url === "/api/runs/r/reveal")?.init?.body))).toEqual({ file: "cover" });
+});
+
+test("« Ajouter les sources » is checked by default, says why there are none, and can be unchecked (#503)", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  mockFetch(calls, { ...kit, sources_wanted: true, sources_note: "Pas de sources : raison." });
+  const user = userEvent.setup();
+  render(<PublishKit run="r" />);
+  const box = await screen.findByRole("checkbox", { name: /Ajouter les sources/ });
+  expect((box as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByText("Pas de sources : raison.")).toBeTruthy();
+  await user.click(box);
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/publish/sources") && c.init?.method === "PUT")).toBe(true));
 });
