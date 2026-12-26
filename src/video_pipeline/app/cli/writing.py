@@ -11,6 +11,7 @@ from loguru import logger
 
 from ...core.config import Settings
 from ...engines.hook.filters import MAX_AUTHOR_CHECKS, MAX_RANKED
+from ...workflow import diagram
 from ...workflow.estimates import estimate_hook, estimate_rewrite, estimate_shot_review, estimate_titles
 from ...workflow.pipeline import Pipeline
 from .subparsers import Subparsers
@@ -57,6 +58,16 @@ def add_shots(sub: Subparsers) -> None:
     sh = sub.add_parser("shots", help="Relire les images : idées plus fortes proposées, rien n'est appliqué (~0,10 $)")
     sh.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     sh.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
+
+
+def add_diagram(sub: Subparsers) -> None:
+    di = sub.add_parser(
+        "diagram", help="Préparer le schéma animé : repérer les objets et écrire les fiches (payant, ~0,25 $)"
+    )
+    di.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
+    di.add_argument("--scene", type=int, action="append", help="Refaire cette scène (à partir de 0 ; répétable)")
+    di.add_argument("--plan", action="store_true", help="Afficher seulement l'estimation du coût")
+    di.add_argument("--yes", action="store_true", help="Confirmer la dépense")
 
 
 def add_thumbnail(sub: Subparsers) -> None:
@@ -109,6 +120,17 @@ def run_shots(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) 
     if args.plan:
         return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
     return pipeline.shot_review(args.run_dir)
+
+
+def run_diagram(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:
+    todo = diagram.work(args.run_dir, args.scene)
+    estimate = diagram.estimate(settings, todo)
+    logger.info(f"Schéma animé : estimation {estimate.usd_low:.2f} à {estimate.usd_high:.2f} $ ({estimate.detail}).")
+    if args.plan:
+        return {"usd_low": estimate.usd_low, "usd_high": estimate.usd_high, "detail": estimate.detail}
+    if estimate.usd_high and not args.yes:
+        raise ValueError(f"La préparation du schéma est payante (jusqu'à {estimate.usd_high:.2f} $) : ajoutez --yes.")
+    return pipeline.prepare_diagram(args.run_dir, args.scene)
 
 
 def run_thumbnail(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:

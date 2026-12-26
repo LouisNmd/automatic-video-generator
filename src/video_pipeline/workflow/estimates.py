@@ -173,6 +173,22 @@ def estimate_shot_review(settings: Settings, scenes: int) -> Estimate:
     return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=f"Claude {model}, {scenes} scène(s)")
 
 
+def estimate_diagram(settings: Settings, scenes: int, sightings_needed: int) -> Estimate:
+    """The « schéma animé » (#515): one call for the pictures to read, one for the sheets to write."""
+    model = settings.llm.model
+    calls = []
+    if sightings_needed:
+        calls.append(1_296 * sightings_needed + 3_000)
+    if scenes:
+        calls.append(2_500 + 250 * scenes)
+    low, high = (
+        sum(claude_usd(settings, model, {"input_tokens": prompt, "output_tokens": out}) for prompt in calls)
+        for out in (4_000, 12_000)
+    )
+    detail = f"Claude {model}, {sightings_needed} image(s) à repérer, {scenes} fiche(s)"
+    return Estimate(usd_low=round(low, 3), usd_high=round(high, 3), detail=detail)
+
+
 def estimate_suggest(settings: Settings, count: int) -> Estimate:
     """Themes (#438): one call that writes a few more than asked, one cold reading of them."""
     model = settings.llm.suggest_model

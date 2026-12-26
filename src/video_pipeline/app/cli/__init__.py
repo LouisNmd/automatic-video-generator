@@ -42,6 +42,7 @@ WITH_PIPELINE: dict[str, Callable[[argparse.Namespace, Settings, Pipeline], Any]
     "thumbnail": writing.run_thumbnail,
     "titles": writing.run_titles,
     "shots": writing.run_shots,
+    "diagram": writing.run_diagram,
     "regenerate": production.run_regenerate,
     "animate": production.run_animate,
     "assemble": production.run_assemble,
@@ -71,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     writing.add_proofread(sub)
     writing.add_hook(sub)
     writing.add_titles(sub)
+    writing.add_diagram(sub)
     writing.add_shots(sub)
     writing.add_thumbnail(sub)
     tools.add_status(sub)

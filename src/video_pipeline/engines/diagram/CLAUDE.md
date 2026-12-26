@@ -2,7 +2,7 @@
 
 One diagram filmed by a camera. Drawing toolbox (#511, pure functions), layout of one block (#512), the film (#513): used with `assembler.montage: diagram`, `classic` is the default.
 
-**Imports**: `core/`, and `motion2d/` (`curves.py`, `layer.load_bgr`). Never `montage`, `workflow` nor `app`. NumPy and OpenCV only, in the submodules: `__init__.py` stays free of them. No video file is read or written here (`montage/diagram_segments.py` encodes).
+**Imports**: `core/`, `connectors/claude.py` (the two calls only), and `motion2d/` (`curves.py`, `layer.load_bgr`). Never `montage`, `workflow` nor `app`. NumPy and OpenCV only, in the submodules: `__init__.py` stays free of them. No video file is read or written here (`montage/diagram_segments.py` encodes).
 
 ## Rules
 - `ENGINE_VERSION` (`__init__.py`): **bump it for any change that alters an image**.
@@ -30,3 +30,4 @@ One diagram filmed by a camera. Drawing toolbox (#511, pure functions), layout o
 - Measured with the three stories (stand-in drawings): 16 scenes, 76 s of video = 230 s of rendering on 2 cloud cores, 0.84 GB. Not measured on the Mac.
 - Parity: `tests/test_diagram_film.py` (exact with OpenCV 5.0; other versions draw text a few pixels wider).
 - A picture may move (`living.py`, #514): `Block.picture.living`. Over a clip (`moving`) nothing may point at a place of the picture: the magnifier becomes a round copy, the measure a label, and no dive touches the scene. 2D scenes keep everything.
+- Claude calls (#515): `sighting.py` (vision, images at 756 × 1344 so no model resizes them; answers in pixels, kept in thousandths) and `planner.py` (text, a second call for the refused scenes only). Never re-read an unchanged drawing or sentence, never replace what is `by: hand`. Prompts: `prompts/diagram_*_system.txt`; no judged story may appear in them. Measure: `scripts/eval_diagram.py` (paying).
