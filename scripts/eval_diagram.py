@@ -9,6 +9,9 @@ To compare with the boxes of the three videos Louis judged, give one ``--referen
 order (``git worktree add ../reference origin/reference/schema-anime``, then
 ``../reference/reference/schema_anime/donnees/newton/app``).
 
+Every video is checked before the first paid call. The report is written again after each video, with the files Claude
+filled in ``rapport/<video>/``, so that a later failure loses nothing already paid.
+
 Each video is copied first: nothing in it changes. ``rapport/index.html`` shows each drawing with its boxes, the sheet
 of each scene, what was refused at the first try, the cost and the measures. Louis judges it.
 
@@ -29,9 +32,17 @@ from pathlib import Path
 
 from video_pipeline.core import costs
 from video_pipeline.core import run_state as rs
-from video_pipeline.core.config import Settings, load_settings
+from video_pipeline.core.config import Settings, load_settings, missing_setting
 from video_pipeline.core.diagram_check import spoken_at
-from video_pipeline.core.diagram_plan import Box, DiagramPlan, Sightings, load_sightings, sightings_path
+from video_pipeline.core.diagram_plan import (
+    Box,
+    DiagramPlan,
+    Sightings,
+    load_sightings,
+    save_plan,
+    save_sightings,
+    sightings_path,
+)
 from video_pipeline.engines.diagram import planner, sighting
 from video_pipeline.workflow import diagram
 
@@ -97,8 +108,28 @@ def _overlay(path: Path, seen: Sightings, index: int) -> str:
     )
 
 
-def measure(run: Path, settings: Settings, reference: Path | None, total: Measures) -> str:
-    """The two calls on a copy of ``run``, and its part of the report."""
+def check(runs: list[Path], references: list[Path | None]) -> None:
+    """Refuse before anything is paid: every video and reference must be usable.
+
+    Raises:
+        ValueError: with all that is missing, in French.
+    """
+    problems = []
+    for run, reference in zip(runs, references, strict=True):
+        try:
+            if not run.is_dir():
+                raise ValueError("dossier introuvable")
+            diagram.work(run)  # reads only
+            if reference:
+                load_sightings_from(reference)
+        except (OSError, ValueError) as e:
+            problems.append(f"- {run} : {e}")
+    if problems:
+        raise ValueError("Rien n'a été lancé ni payé :\n" + "\n".join(problems))
+
+
+def measure(run: Path, settings: Settings, reference: Path | None, total: Measures, out: Path) -> str:
+    """The two calls on a copy of ``run``, and its part of the report; what Claude filled is kept in ``out``."""
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / run.name
         shutil.copytree(run, copy, ignore=shutil.ignore_patterns("*.mp4", "*.mp3", "diagram", "costs.jsonl"))
@@ -112,6 +143,8 @@ def measure(run: Path, settings: Settings, reference: Path | None, total: Measur
             plan: DiagramPlan = planner.write_plan(
                 settings, work.script, work.timeline, seen, work.plan, work.sheets, refusals=refusals
             )
+        save_sightings(out / run.name, seen)
+        save_plan(out / run.name, plan)
         usd = sum(entry.usd for entry in costs.load_entries(costs.journal_path(copy)))
         total.usd += usd
         total.sheets += len(work.sheets)
@@ -175,10 +208,17 @@ def main() -> None:
         parser.error("donnez un --reference par vidéo, dans le même ordre, ou aucun")
     settings, total = load_settings(), Measures()
     references = args.reference or [None] * len(args.runs)
-    videos = [measure(run, settings, ref, total) for run, ref in zip(args.runs, references, strict=True)]
+    try:
+        if not settings.anthropic_api_key:
+            raise ValueError(missing_setting("ANTHROPIC_API_KEY"))
+        check(args.runs, references)
+    except ValueError as e:
+        parser.exit(1, f"{e}\n")
     args.out.mkdir(parents=True, exist_ok=True)
-    target = args.out / "index.html"
-    target.write_text(report(total, videos, settings.llm.model), encoding="utf-8")
+    target, videos = args.out / "index.html", []
+    for run, reference in zip(args.runs, references, strict=True):
+        videos.append(measure(run, settings, reference, total, args.out))
+        target.write_text(report(total, videos, settings.llm.model), encoding="utf-8")
     print(f"Rapport : {target} ({total.usd:.3f} $)")
 
 

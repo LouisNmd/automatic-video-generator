@@ -336,3 +336,37 @@ def test_the_measure_writes_a_report_and_leaves_the_video_alone(
     assert "Scène 3" in page and "prisme" in page and "100% (1/1)" in page and "1.00" in page
     assert sorted(p.relative_to(run_dir) for p in run_dir.rglob("*")) == before
     assert "sk-secret" not in page + capsys.readouterr().out
+
+
+def test_the_measure_checks_every_video_before_paying(
+    tmp_path: Path, claude: _Claude, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts import eval_diagram
+
+    ready, mute = _run(tmp_path / "ready"), _run(tmp_path / "mute")
+    (mute / "timeline.json").unlink()
+    monkeypatch.setattr(eval_diagram, "load_settings", _settings)
+    monkeypatch.setattr("sys.argv", ["eval", str(ready), str(mute), "--out", str(tmp_path / "out")])
+
+    with pytest.raises(SystemExit):
+        eval_diagram.main()
+
+    message = capsys.readouterr().err
+    assert claude.calls == [] and "mute" in message and "Pas encore de voix" in message
+
+
+def test_the_measure_keeps_what_was_paid_when_a_later_video_fails(
+    tmp_path: Path, claude: _Claude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import eval_diagram
+
+    first, second = _run(tmp_path / "first"), _run(tmp_path / "second")
+    claude.planned = [[_magnifier(0), _sheet(1), _sheet(2)], RuntimeError("panne")]
+    monkeypatch.setattr(eval_diagram, "load_settings", _settings)
+    monkeypatch.setattr("sys.argv", ["eval", str(first), str(second), "--out", str(tmp_path / "out")])
+
+    with pytest.raises(RuntimeError, match="panne"):
+        eval_diagram.main()
+
+    assert "first" in (tmp_path / "out" / "index.html").read_text("utf-8")
+    assert load_plan(tmp_path / "out" / "first").sheet(0).figure == "magnifier"
