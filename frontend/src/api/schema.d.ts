@@ -129,6 +129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bug-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Bug Report
+         * @description The report of the app alone (read only, free).
+         */
+        post: operations["app_bug_report_api_bug_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clipboard": {
         parameters: {
             query?: never;
@@ -140,7 +160,7 @@ export interface paths {
         put?: never;
         /**
          * Clipboard
-         * @description Copy a text with ``pbcopy`` (the text goes through the standard input, never an argument, never a log).
+         * @description Copy a text with ``pbcopy`` (``clipboard.copy_to_clipboard``: UTF-8, checked, never logged).
          *
          *     ``navigator.clipboard`` is not guaranteed in the window of the app (WKWebView): the front tries this first.
          *     Outside macOS (CI, ``--browser``) the copy is left to the browser.
@@ -325,6 +345,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/keychain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Keychain State */
+        get: operations["keychain_state_api_keychain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keychain/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keychain Unlock */
+        post: operations["keychain_unlock_api_keychain_unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -355,6 +409,57 @@ export interface paths {
         post?: never;
         /** Delete Key */
         delete: operations["delete_key_api_keys__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Models */
+        get: operations["get_models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_models_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_models_download_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -558,6 +663,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/ambience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ambience */
+        get: operations["get_ambience_api_runs__run__ambience_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/ambience/generate-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Missing */
+        post: operations["generate_missing_api_runs__run__ambience_generate_missing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/assembly": {
         parameters: {
             query?: never;
@@ -569,11 +708,31 @@ export interface paths {
         get: operations["get_assembly_api_runs__run__assembly_get"];
         /**
          * Set Assembly
-         * @description Store the choices of the edit (flash scenes, sound design). Free: nothing is made, the next « Assembler »
+         * @description Store the choices of the edit (music, pauses). Free: nothing is made, the next « Assembler »
          *     applies them, and the stage Montage becomes « to redo ».
          */
         put: operations["set_assembly_api_runs__run__assembly_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/bug-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Bug Report
+         * @description The report of one video (read only, free, even while a task works on it).
+         */
+        post: operations["run_bug_report_api_runs__run__bug_report_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -632,11 +791,96 @@ export interface paths {
         };
         get?: never;
         /**
-         * Choose Cover
-         * @description Export the key frame of a scene as ``cover.png`` (1080x1920). Free and local.
+         * Make Cover
+         * @description Save the choices and make ``cover.png``. Free. The background, when it is to be made again, is a task.
          */
-        put: operations["choose_cover_api_runs__run__cover_put"];
+        put: operations["make_cover_api_runs__run__cover_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Diagram */
+        get: operations["get_diagram_api_runs__run__diagram_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare */
+        post: operations["prepare_api_runs__run__diagram_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/{scene}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save */
+        put: operations["save_api_runs__run__diagram__scene__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/{scene}/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Objects */
+        put: operations["objects_api_runs__run__diagram__scene__objects_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/{scene}/proposed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Proposed */
+        post: operations["proposed_api_runs__run__diagram__scene__proposed_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -663,7 +907,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run}/images/cast/{name}": {
+    "/api/runs/{run}/hook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hook View */
+        get: operations["hook_view_api_runs__run__hook_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hook Choose
+         * @description Choose a finalist (with the edits accepted one by one), the person's own wording, or keep the hook.
+         */
+        put: operations["hook_choose_api_runs__run__hook_choice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -672,12 +953,101 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Hook Preview
+         * @description Words, estimated duration, rules not met and free warnings of a choice, without writing anything.
+         */
+        post: operations["hook_preview_api_runs__run__hook_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/reverify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hook Reverify
+         * @description Check again the scenes the choice changed (and only them). Paid: 409 + plan until ``confirmed``.
+         */
+        post: operations["hook_reverify_api_runs__run__hook_reverify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/hook/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hook Revert
+         * @description Go back to the script as it was before the choice (free).
+         */
+        post: operations["hook_revert_api_runs__run__hook_revert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/cast/{name}/redraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
          * Redraw Character
-         * @description Remove a character's reference image: redrawn at the next "Reprendre", with every shot showing it.
+         * @description Redraw a character's reference image now: a task that draws it again (paid, confirmed).
+         *
+         *     The current image is set aside in the history first (never deleted), then ``resume --until cast`` draws
+         *     the missing reference, so the stage page follows the task and shows the drawing in progress. The key frames
+         *     that show the character are not redrawn by this task: the stage « Images » is then to be made again,
+         *     with its own confirmation (the stages are validated one by one).
          */
-        delete: operations["redraw_character_api_runs__run__images_cast__name__delete"];
+        post: operations["redraw_character_api_runs__run__images_cast__name__redraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Images History
+         * @description How many old image versions the run keeps and how much room they take (#256). Free; sizes come from here.
+         */
+        get: operations["images_history_api_runs__run__images_history_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Images History
+         * @description Delete every old image version of the run for good (#256); 409 with count and size until ``confirmed``.
+         */
+        delete: operations["clear_images_history_api_runs__run__images_history_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -700,6 +1070,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/{kind}/{name}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Clear Image History
+         * @description Same for one image (a scene or a character): the other images keep their versions.
+         */
+        delete: operations["clear_image_history_api_runs__run__images__kind___name__history_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/{kind}/{name}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Image
+         * @description Put an older version of an image back (#238). Free, under the run lock; the current image joins the history.
+         *
+         *     The image becomes a choice of the person (like one dropped by hand): the next ``resume`` keeps it, even if
+         *     it was made with another prompt. For a character, the shots showing it will be redrawn at the next
+         *     ``resume`` (their reference changed): they are named in ``redrawn_scenes``, nothing is paid here.
+         */
+        post: operations["restore_image_api_runs__run__images__kind___name__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/jobs": {
         parameters: {
             query?: never;
@@ -711,6 +1125,198 @@ export interface paths {
         put?: never;
         /** Run Job */
         post: operations["run_job_api_runs__run__jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layers List */
+        get: operations["layers_list_api_runs__run__layers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/draw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layers Draw
+         * @description Draw the missing drawings (paid, 409 with the plan until confirmed), then take the images already there.
+         */
+        post: operations["layers_draw_api_runs__run__layers_draw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Layer Drop
+         * @description Drop an image in place of a drawing (free): it is kept as the user's and its marks are computed again.
+         */
+        put: operations["layer_drop_api_runs__run__layers_image_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Layer Keep
+         * @description Keep a refused drawing as it is (free, no ``confirmed``): the check is an opinion, not a lock (#257).
+         */
+        put: operations["layer_keep_api_runs__run__layers_keep_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark Set */
+        put: operations["mark_set_api_runs__run__layers_marks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/marks/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks Recalculate */
+        post: operations["marks_recalculate_api_runs__run__layers_marks_recalculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layers Recheck
+         * @description Check the refused drawings again with the current rules, on the files already there (free, no call).
+         */
+        post: operations["layers_recheck_api_runs__run__layers_recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/redraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layers Redraw
+         * @description Draw again one or more drawings. A drawing used by other scenes
+         *     says so in the plan. Paid: 409 with the plan until confirmed.
+         */
+        post: operations["layers_redraw_api_runs__run__layers_redraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/refusals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layers Refusals
+         * @description The refusals of the run by kind of drawing and by code, with the measured values (free).
+         */
+        get: operations["layers_refusals_api_runs__run__layers_refusals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/layers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layers Summary
+         * @description What the « Dessiner tous les calques manquants » button would do and cost. Free, no network.
+         */
+        get: operations["layers_summary_api_runs__run__layers_summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -747,6 +1353,26 @@ export interface paths {
          */
         get: operations["publish_kit_api_runs__run__publish_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/publish/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Sources
+         * @description « Ajouter les sources » (#503). Free: only the texts to copy change.
+         */
+        put: operations["choose_sources_api_runs__run__publish_sources_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -798,6 +1424,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/scenes/{index}/ambience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Ambience */
+        put: operations["set_ambience_api_runs__run__scenes__index__ambience_put"];
+        /** Generate */
+        post: operations["generate_api_runs__run__scenes__index__ambience_post"];
+        /** Delete Ambience */
+        delete: operations["delete_ambience_api_runs__run__scenes__index__ambience_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/ambience/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regenerate */
+        post: operations["regenerate_api_runs__run__scenes__index__ambience_regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Archive */
+        get: operations["search_archive_api_runs__run__scenes__index__archive_get"];
+        /** Choose Archive */
+        put: operations["choose_archive_api_runs__run__scenes__index__archive_put"];
+        post?: never;
+        /** Remove Archive */
+        delete: operations["remove_archive_api_runs__run__scenes__index__archive_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/archive/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Queries */
+        post: operations["archive_queries_api_runs__run__scenes__index__archive_queries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/engine2d": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Engine View */
+        get: operations["engine_view_api_runs__run__scenes__index__engine2d_get"];
+        /**
+         * Engine Set
+         * @description Change the mode, the plan type or the effects of a scene. Always free (#272): a new plan type only
+         *     saves the choice, the drawings it needs are drawn (paid, confirmed) by « Lancer l'animation 2D ».
+         */
+        put: operations["engine_set_api_runs__run__scenes__index__engine2d_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/engine2d/beam": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Beam Set
+         * @description Place the beam of light by hand (#401). Free.
+         */
+        put: operations["beam_set_api_runs__run__scenes__index__engine2d_beam_put"];
+        post?: never;
+        /**
+         * Beam Reset
+         * @description Go back to the detection.
+         */
+        delete: operations["beam_reset_api_runs__run__scenes__index__engine2d_beam_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/scenes/{index}/factcheck-fix": {
         parameters: {
             query?: never;
@@ -815,6 +1559,47 @@ export interface paths {
          */
         put: operations["fix_contested_scene_api_runs__run__scenes__index__factcheck_fix_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/image-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Image Text
+         * @description Rewrite, translate to French or from French (#391). Paid, so confirmed; nothing is applied.
+         */
+        post: operations["ask_image_text_api_runs__run__scenes__index__image_text_post"];
+        /** Reject Image Text */
+        delete: operations["reject_image_text_api_runs__run__scenes__index__image_text_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/image-text/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Image Text
+         * @description Write the proposed texts in the script. Free: nothing is drawn again.
+         */
+        post: operations["accept_image_text_api_runs__run__scenes__index__image_text_accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -849,11 +1634,51 @@ export interface paths {
         put?: never;
         /**
          * Preview Scene
-         * @description Render one scene alone (image or clip, camera, effects, voice and sounds; no music). Free.
+         * @description Render one scene alone (image or clip, camera, effects and voice; no music). Free.
          *
          *     A task of the worker, under ``run.lock``: when the run is busy, 409 at once, nothing waits.
          */
         post: operations["preview_scene_api_runs__run__scenes__index__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scene Prompt
+         * @description What drawing the scene would send now (#293, #391). Free: nothing is called.
+         */
+        get: operations["scene_prompt_api_runs__run__scenes__index__prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/scenes/{index}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Scene Route
+         * @description Validate every part of one scene at once (free, all or nothing, one run lock).
+         */
+        post: operations["validate_scene_route_api_runs__run__scenes__index__validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -934,6 +1759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script/french": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Script French
+         * @description « Traduire en français » (a video made before): a fraction of a cent, the click is the agreement.
+         */
+        post: operations["script_french_api_runs__run__script_french_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/script/original": {
         parameters: {
             query?: never;
@@ -945,6 +1790,46 @@ export interface paths {
         get: operations["original_script_api_runs__run__script_original_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/proofread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Proofread Script
+         * @description Spelling and grammar proposals (#303): nothing is changed and no stage is invalidated.
+         */
+        post: operations["proofread_script_api_runs__run__script_proofread_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/redraw-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redraw Plan Route
+         * @description What a change not saved yet would have drawn again (the « Ambiance » stage, #407). Free.
+         */
+        post: operations["redraw_plan_route_api_runs__run__script_redraw_plan_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -965,6 +1850,212 @@ export interface paths {
          * @description Read the script as a viewer who knows nothing: ~0,02 $, nothing is rewritten, no stage is invalidated.
          */
         post: operations["review_script_api_runs__run__script_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Script
+         * @description Propose a rewrite (#299, #360): the points of the reading, instructions, or both. Nothing is applied.
+         */
+        post: operations["rewrite_script_api_runs__run__script_rewrite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/rewrite/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Rewrite
+         * @description Apply a proposed scene and those linked to it, all at once or not at all (#360).
+         */
+        post: operations["accept_rewrite_api_runs__run__script_rewrite_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Scene */
+        post: operations["add_scene_api_runs__run__script_scenes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Scene */
+        delete: operations["remove_scene_api_runs__run__script_scenes__index__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes/{index}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Scene */
+        post: operations["move_scene_api_runs__run__script_scenes__index__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/script/scenes/{index}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Scene Plan
+         * @description Keeps the shot of one scene, proposed or written by hand, while scenes may still change.
+         */
+        put: operations["save_scene_plan_api_runs__run__script_scenes__index__plan_put"];
+        /**
+         * Propose Scene Plan
+         * @description Claude proposes the shot of one scene: paid, nothing is applied.
+         */
+        post: operations["propose_scene_plan_api_runs__run__script_scenes__index__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Shots */
+        get: operations["get_shots_api_runs__run__shots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Free. Nothing is drawn: the drawings of the changed scenes are then out of date.
+         */
+        post: operations["accept_api_runs__run__shots_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Shots */
+        post: operations["review_shots_api_runs__run__shots_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/{index}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_runs__run__shots__index__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/shots/{index}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revert
+         * @description The plan of before the acceptance, scene by scene.
+         */
+        post: operations["revert_api_runs__run__shots__index__revert_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1014,18 +2105,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run}/stats": {
+    "/api/runs/{run}/titles": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Results
-         * @description The last readings of the run, from ``stats.json``. No network.
-         */
-        get: operations["get_results_api_runs__run__stats_get"];
+        /** Get Titles */
+        get: operations["get_titles_api_runs__run__titles_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1034,7 +2122,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run}/stats/refresh": {
+    "/api/runs/{run}/titles/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose
+         * @description Free. The title goes into the script (the same way as « Modifier les textes »), the text into titles.json.
+         */
+        put: operations["choose_api_runs__run__titles_choice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/titles/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -1043,31 +2151,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Refresh Results
-         * @description Read the platforms again (the only call that uses the network).
-         */
-        post: operations["refresh_results_api_runs__run__stats_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run}/stats/{platform}/video": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Choose Video
-         * @description The video of the run, picked in the list (no network); the next reading uses it.
-         */
-        put: operations["choose_video_api_runs__run__stats__platform__video_put"];
-        post?: never;
+        /** Search Titles */
+        post: operations["search_titles_api_runs__run__titles_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1166,236 +2251,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sfx": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sfx Library */
-        get: operations["sfx_library_api_sfx_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sfx Generate */
-        post: operations["sfx_generate_api_sfx_generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sfx Keep */
-        post: operations["sfx_keep_api_sfx_keep_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/kept/{kind}/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sfx Kept */
-        get: operations["sfx_kept_api_sfx_kept__kind___name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sfx Remove */
-        post: operations["sfx_remove_api_sfx_remove_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sfx/samples/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sfx Sample */
-        get: operations["sfx_sample_api_sfx_samples__name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Connections */
-        get: operations["connections_api_stats_connections_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/instagram": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Disconnect Instagram */
-        delete: operations["disconnect_instagram_api_stats_instagram_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/instagram/token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set Instagram */
-        put: operations["set_instagram_api_stats_instagram_token_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/results": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * All Results
-         * @description Every published video with its last reading (files only, no network).
-         */
-        get: operations["all_results_api_stats_results_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/youtube": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Disconnect Youtube */
-        delete: operations["disconnect_youtube_api_stats_youtube_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/youtube/client": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Client
-         * @description The client file downloaded from Google Cloud (type « Application de bureau »).
-         */
-        put: operations["set_client_api_stats_youtube_client_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stats/youtube/connect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Connect Youtube
-         * @description Open Google's consent page; a short-lived local listener gets the answer and stores the token.
-         */
-        post: operations["connect_youtube_api_stats_youtube_connect_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/suggest": {
         parameters: {
             query?: never;
@@ -1413,6 +2268,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last Themes */
+        get: operations["last_themes_api_themes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/update": {
         parameters: {
             query?: never;
@@ -1420,10 +2292,146 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Update */
-        get: operations["update_api_update_get"];
+        /** Get Update */
+        get: operations["get_update_api_update_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_update_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_update_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_update_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_update_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install */
+        post: operations["install_api_update_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Progress */
+        get: operations["progress_api_update_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback */
+        post: operations["rollback_api_update_rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Started */
+        post: operations["started_api_update_started_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1502,12 +2510,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptRequest */
+        AcceptRequest: {
+            /** Scenes */
+            scenes?: number[] | null;
+        };
         /** AddVoice */
         AddVoice: {
             /** Public Owner Id */
             public_owner_id: string;
             /** Voice Id */
             voice_id: string;
+        };
+        /** AmbienceChange */
+        AmbienceChange: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** AmbienceRequest */
+        AmbienceRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Text */
+            text?: string | null;
+        };
+        /** AmbienceView */
+        AmbienceView: {
+            /** Available */
+            available: boolean;
+            /** Missing */
+            missing?: number[];
+            /**
+             * Missing Usd
+             * @default 0
+             */
+            missing_usd: number;
+            /** Reason */
+            reason?: string | null;
+            /** Scenes */
+            scenes?: components["schemas"]["SceneAmbience"][];
         };
         /** AppInfo */
         AppInfo: {
@@ -1522,49 +2568,57 @@ export interface components {
             /** Workdir */
             workdir: string | null;
         };
+        /** ArchivePicture */
+        ArchivePicture: {
+            /** Author */
+            author: string;
+            /** Family */
+            family: string;
+            /** Height */
+            height: number;
+            /** License */
+            license: string;
+            /**
+             * License Url
+             * @default
+             */
+            license_url: string;
+            /** Mime */
+            mime: string;
+            /** Page Url */
+            page_url: string;
+            /** Size */
+            size: number;
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
+            /** Title Key */
+            title_key: string;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** ArchiveResults */
+        ArchiveResults: {
+            /** Pictures */
+            pictures: components["schemas"]["ArchivePicture"][];
+        };
         /** AssemblyChoice */
         AssemblyChoice: {
-            /** Camera Moves */
-            camera_moves?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Flash Scenes
-             * @default []
-             */
-            flash_scenes: number[];
-            /** Impact Off Scenes */
-            impact_off_scenes?: number[] | null;
             /** Music */
             music?: string | null;
-            /** Sfx */
-            sfx?: boolean | null;
-            /** Title */
-            title?: boolean | null;
-            /** Whoosh Scenes */
-            whoosh_scenes?: number[] | null;
+            /** Pauses */
+            pauses?: string | null;
         };
         /**
          * AssemblyView
          * @description The choices of the Montage stage for a video, and what they start from.
          */
         AssemblyView: {
-            /**
-             * Camera Effective
-             * @default []
-             */
-            camera_effective: string[];
-            /** Camera Moves */
-            camera_moves?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Flash Scenes
-             * @default []
-             */
-            flash_scenes: number[];
-            /** Impact Off Scenes */
-            impact_off_scenes?: number[] | null;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
             /** Music */
             music?: string | null;
             /**
@@ -1573,36 +2627,110 @@ export interface components {
              */
             music_default: string;
             /**
+             * Pause Seconds
+             * @default 0
+             */
+            pause_seconds: number;
+            /**
+             * Pauses
+             * @default none
+             */
+            pauses: string;
+            /**
              * Scenes
              * @default 0
              */
             scenes: number;
-            /** Sfx */
-            sfx?: boolean | null;
+        };
+        /**
+         * AuthorCheck
+         * @description The author, who knows the story, checks the candidate against it.
+         */
+        AuthorCheck: {
             /**
-             * Sfx Default
-             * @default true
-             */
-            sfx_default: boolean;
-            /**
-             * Title
+             * Adds Detail
+             * @description true si l'accroche cite un nom, un nombre, un lieu, un geste ou un objet qu'aucune scène ne dit.
              * @default false
              */
-            title: boolean;
-            /** Turn Scene */
-            turn_scene?: number | null;
+            adds_detail: boolean;
             /**
-             * Warnings
-             * @default []
+             * Answered In Story
+             * @description true si le récit actuel contient la réponse à la question ouverte.
              */
-            warnings: string[];
+            answered_in_story: boolean;
             /**
-             * Whoosh Auto
-             * @default []
+             * Answered With Edits
+             * @description true si le récit contient la réponse une fois les retouches proposées appliquées.
              */
-            whoosh_auto: number[];
-            /** Whoosh Scenes */
-            whoosh_scenes?: number[] | null;
+            answered_with_edits: boolean;
+            /**
+             * Edits Add Fact
+             * @description true si une retouche proposée ajoute un fait que le récit ne dit pas.
+             * @default false
+             */
+            edits_add_fact: boolean;
+            /**
+             * Ending Matches Payoff
+             * @description true si la fin imaginée par le spectateur est la vraie chute.
+             */
+            ending_matches_payoff: boolean;
+            /**
+             * Explanation Given
+             * @description true si la phrase donne le COMMENT, le POURQUOI ou la ruse : il n'y a plus rien à découvrir. Dire l'issue, ou un acte et son but, ne suffit pas.
+             * @default false
+             */
+            explanation_given: boolean;
+            /**
+             * False Alone
+             * @description true si quelqu'un qui ne verrait que l'accroche croirait quelque chose de faux.
+             */
+            false_alone: boolean;
+            /**
+             * Image Gives Payoff
+             * @description true si ce que l'image seule fait deviner est la vraie chute.
+             */
+            image_gives_payoff: boolean;
+            /**
+             * Misleading Time
+             * @description true si la phrase trompe sur la durée ou l'enchaînement des évènements.
+             * @default false
+             */
+            misleading_time: boolean;
+            /**
+             * Note
+             * @description Une phrase qui explique le refus, s'il y en a un.
+             * @default
+             */
+            note: string;
+            /**
+             * Shows Cause
+             * @description true si la phrase ou l'image montre la CAUSE de l'acte, alors que c'est la question ouverte.
+             */
+            shows_cause: boolean;
+            /**
+             * Side Subject
+             * @description true si la phrase porte sur un point secondaire de la vidéo.
+             * @default false
+             */
+            side_subject: boolean;
+            /**
+             * Unkept Promise
+             * @description true si une question en « comment » ou « pourquoi » annonce une explication absente du récit.
+             * @default false
+             */
+            unkept_promise: boolean;
+            /**
+             * Weaker Fact
+             * @description true si le récit contient un fait nettement plus surprenant que celui de la phrase.
+             * @default false
+             */
+            weaker_fact: boolean;
+            /**
+             * Weaker Fact Which
+             * @description Si weaker_fact : ce fait. Sinon vide.
+             * @default
+             */
+            weaker_fact_which: string;
         };
         /** BalanceInput */
         BalanceInput: {
@@ -1681,28 +2809,94 @@ export interface components {
             /** Usd To Eur */
             usd_to_eur: number;
         };
+        /** Bar */
+        Bar: {
+            /** Height */
+            height: number;
+            /** Name */
+            name: string;
+            /**
+             * Shown
+             * @default
+             */
+            shown: string;
+        };
         /**
-         * Candidate
-         * @description A recent video of the channel that might be the one of the run.
+         * BeamPlacement
+         * @description From the source (``x1, y1``) to the arrival (``x2, y2``), as shares of the drawing; ``half`` of its width.
          */
-        Candidate: {
+        BeamPlacement: {
+            /** Half */
+            half: number;
+            /** X1 */
+            x1: number;
+            /** X2 */
+            x2: number;
+            /** Y1 */
+            y1: number;
+            /** Y2 */
+            y2: number;
+        };
+        /**
+         * BeamShape
+         * @description A beam as the screen draws it: from its source to its arrival, in shares of the drawing.
+         */
+        BeamShape: {
+            /** Half */
+            half: number;
+            /** X1 */
+            x1: number;
+            /** X2 */
+            x2: number;
+            /** Y1 */
+            y1: number;
+            /** Y2 */
+            y2: number;
+        };
+        /**
+         * BeamView
+         * @description The beam of light of the scene, to be drawn over its picture (#401).
+         */
+        BeamView: {
+            /** Layer */
+            layer: string;
+            /** Shapes */
+            shapes?: components["schemas"]["BeamShape"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "placed" | "detected" | "none" | "unknown";
+        };
+        /** Belief */
+        Belief: {
             /** Id */
             id: string;
+            /** Scene */
+            scene: number;
+            /** Text */
+            text: string;
+        };
+        /** BugReportRequest */
+        BugReportRequest: {
             /**
-             * Published At
+             * Note
              * @default
              */
-            published_at: string;
-            /**
-             * Title
-             * @default
-             */
+            note: string;
+            /** Scene */
+            scene?: number | null;
+        };
+        /** BugReportView */
+        BugReportView: {
+            /** Omitted */
+            omitted: string[];
+            /** Size */
+            size: number;
+            /** Text */
+            text: string;
+            /** Title */
             title: string;
-            /**
-             * Url
-             * @default
-             */
-            url: string;
         };
         /** CastPatch */
         CastPatch: {
@@ -1710,6 +2904,8 @@ export interface components {
             id: string;
             /** Look */
             look?: string | null;
+            /** Look Fr */
+            look_fr?: string | null;
         };
         /** CastView */
         CastView: {
@@ -1726,6 +2922,8 @@ export interface components {
              * @default
              */
             look: string;
+            /** Look Fr */
+            look_fr?: string | null;
             /**
              * Name
              * @default
@@ -1738,6 +2936,8 @@ export interface components {
              * @default false
              */
             real_person: boolean;
+            /** Versions */
+            versions?: components["schemas"]["ImageVersion"][];
         };
         /** Check */
         Check: {
@@ -1756,24 +2956,52 @@ export interface components {
              */
             level: "ok" | "warning" | "error";
         };
-        /**
-         * ChecklistItem
-         * @description One thing to check before animating and assembling.
-         */
-        ChecklistItem: {
-            /** Detail */
-            detail?: string | null;
-            /** File */
-            file?: string | null;
-            /** Id */
-            id: string;
+        /** Choice */
+        Choice: {
             /** Label */
             label: string;
+            /** Value */
+            value: string;
         };
-        /** ChosenVideo */
-        ChosenVideo: {
-            /** Id */
-            id: string;
+        /** ChoiceRequest */
+        ChoiceRequest: {
+            /** Accepted Edits */
+            accepted_edits?: number[];
+            /** Entry Id */
+            entry_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "finalist" | "edited" | "current";
+            /** Text */
+            text?: string | null;
+        };
+        /** ChoiceResult */
+        ChoiceResult: {
+            check: components["schemas"]["ScriptCheck"];
+            choice: components["schemas"]["HookChoice"];
+            plan: components["schemas"]["Plan"];
+            reverification: components["schemas"]["Reverification"];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+            /** Voice Warning */
+            voice_warning?: string | null;
+        };
+        /** ChooseArchive */
+        ChooseArchive: {
+            /** Title */
+            title: string;
+        };
+        /**
+         * Chosen
+         * @description What the person picked. The title is in ``script.json``; the thumbnail text is read from here (#424).
+         */
+        Chosen: {
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ClaimView */
         ClaimView: {
@@ -1798,10 +3026,31 @@ export interface components {
             /** Verdict Label */
             verdict_label: string;
         };
-        /** ClientFile */
-        ClientFile: {
-            /** Content */
-            content: string;
+        /**
+         * Cleared
+         * @description What :func:`clear` removed (the freed size is what the person was told before confirming).
+         */
+        Cleared: {
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+            /**
+             * Unlisted Bytes
+             * @default 0
+             */
+            unlisted_bytes: number;
+            /**
+             * Unlisted Files
+             * @default 0
+             */
+            unlisted_files: number;
         };
         /**
          * ClipModelView
@@ -1865,49 +3114,41 @@ export interface components {
             /** Text */
             text: string;
         };
-        /**
-         * ClipsEstimate
-         * @description Clips that ``assemble`` / ``animate`` would ask for: number, seconds and price (USD).
-         */
-        ClipsEstimate: {
-            /** Dollars */
-            dollars: number;
-            /** Model */
-            model: string;
-            /** Price Per Second */
-            price_per_second: number;
-            /** Provider */
-            provider: string;
-            /** Scenes */
-            scenes: number;
-            /** Seconds */
-            seconds: number;
+        /** CodeStats */
+        CodeStats: {
+            /** Code */
+            code: string;
+            /** Count */
+            count: number;
+            /** French */
+            french: string;
+            /** Layers */
+            layers?: string[];
+            /** Measures */
+            measures?: components["schemas"]["Spread"][];
         };
-        /** ComparisonView */
-        ComparisonView: {
-            /** Groups */
-            groups?: components["schemas"]["GroupView"][];
-            /** Key */
-            key: string;
-            /** Label */
-            label: string;
-        };
-        /**
-         * Connection
-         * @description What the Réglages screen shows for one platform.
-         */
-        Connection: {
+        /** Column */
+        Column: {
             /**
-             * Note
-             * @default
+             * Choices
+             * @default []
              */
-            note: string;
+            choices: components["schemas"]["Choice"][];
             /**
-             * State
-             * @default unset
+             * Kind
+             * @default text
              * @enum {string}
              */
-            state: "unset" | "ready" | "connecting" | "connected";
+            kind: "text" | "sign" | "number";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Upper
+             * @default true
+             */
+            upper: boolean;
         };
         /**
          * CostEntry
@@ -1992,14 +3233,33 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** CoverChoice */
+        /**
+         * CoverChoice
+         * @description The choices of the thumbnail, all of them (``None`` = automatic, or the text of the titles).
+         */
         CoverChoice: {
+            /**
+             * Outline
+             * @default true
+             */
+            outline: boolean;
             /** Scene */
-            scene: number;
+            scene?: number | null;
+            /** Strong Line */
+            strong_line?: number | null;
+            /** Style */
+            style?: ("A" | "B" | "C") | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** CoverResult */
+        CoverResult: {
+            job?: components["schemas"]["JobView"] | null;
+            kit: components["schemas"]["PublishKit"];
         };
         /**
          * CoverView
-         * @description The cover proposed with the video (ticket #118): a key frame, exported at 1080x1920 on request.
+         * @description The thumbnail of the video (#118, #424): its scene, its choices and whether ``cover.png`` follows them.
          */
         CoverView: {
             /** Candidates */
@@ -2007,13 +3267,165 @@ export interface components {
             /** Default Scene */
             default_scene?: number | null;
             exported?: components["schemas"]["Media"] | null;
+            /** Lines */
+            lines?: string[];
+            /**
+             * Models Ready
+             * @default false
+             */
+            models_ready: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Outline
+             * @default true
+             */
+            outline: boolean;
+            /**
+             * Proposed Text
+             * @default
+             */
+            proposed_text: string;
             /** Scene */
             scene?: number | null;
+            /** Strong Line */
+            strong_line?: number | null;
+            /** Style */
+            style?: ("A" | "B" | "C") | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Up To Date
+             * @default false
+             */
+            up_to_date: boolean;
+            /** Used Style */
+            used_style?: ("A" | "B" | "C") | null;
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
         };
         /** DefaultClipModel */
         DefaultClipModel: {
             /** Model */
             model: string;
+        };
+        /** DeliveryChoice */
+        DeliveryChoice: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** DiagramScene */
+        DiagramScene: {
+            /**
+             * Beliefs
+             * @default []
+             */
+            beliefs: components["schemas"]["Belief"][];
+            /**
+             * By
+             * @default
+             */
+            by: string;
+            /** Index */
+            index: number;
+            /**
+             * Objects
+             * @default []
+             */
+            objects: components["schemas"]["Thing"][];
+            /**
+             * Outdated
+             * @default []
+             */
+            outdated: string[];
+            /**
+             * Previous
+             * @default []
+             */
+            previous: components["schemas"]["Thing"][];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /**
+             * Revertible
+             * @default false
+             */
+            revertible: boolean;
+            /** Sentence */
+            sentence: string;
+            sheet?: components["schemas"]["Sheet-Output"] | null;
+            /** Words */
+            words: string[];
+        };
+        /** DiagramView */
+        DiagramView: {
+            /**
+             * Cast
+             * @default []
+             */
+            cast: components["schemas"]["Person"][];
+            /**
+             * Figures
+             * @default []
+             */
+            figures: components["schemas"]["FigureView"][];
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["Choice"][];
+            /**
+             * Max Chars
+             * @default 26
+             */
+            max_chars: number;
+            /**
+             * Max Words
+             * @default 5
+             */
+            max_words: number;
+            /**
+             * Notice
+             * @default
+             */
+            notice: string;
+            /**
+             * Outdated
+             * @default []
+             */
+            outdated: number[];
+            /**
+             * Scenes
+             * @default []
+             */
+            scenes: components["schemas"]["DiagramScene"][];
+            /** State */
+            state: string;
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /**
+             * Usd Low
+             * @default 0
+             */
+            usd_low: number;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /** Done */
         Done: {
@@ -2033,6 +3445,207 @@ export interface components {
              */
             ok: boolean;
         };
+        /** DrawRequest */
+        DrawRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Scenes */
+            scenes?: number[] | null;
+            /**
+             * Then Preview
+             * @default false
+             */
+            then_preview: boolean;
+        };
+        /**
+         * Edit
+         * @description A change asked of the script so that the story answers the hook.
+         */
+        Edit: {
+            /**
+             * After
+             * @description Le passage retouché, en français oral.
+             */
+            after: string;
+            /**
+             * Before
+             * @description Le passage actuel (recopié), ou vide pour un ajout.
+             */
+            before: string;
+            /**
+             * Essential
+             * @description true si l'accroche ne tient pas sans cette retouche.
+             */
+            essential: boolean;
+            /**
+             * Scene
+             * @description Numéro de la scène (à partir de 0) à retoucher.
+             */
+            scene: number;
+        };
+        /**
+         * EditView
+         * @description One edit shown before / after, with whether it can be applied to the text as it is now.
+         */
+        EditView: {
+            /** After */
+            after: string;
+            /** Applicable */
+            applicable: boolean;
+            /** Before */
+            before: string;
+            /** Essential */
+            essential: boolean;
+            /** Index */
+            index: number;
+            /**
+             * New Scene Text
+             * @default
+             */
+            new_scene_text: string;
+            /** Scene */
+            scene: number;
+            /**
+             * Scene Text
+             * @default
+             */
+            scene_text: string;
+        };
+        /**
+         * EffectView
+         * @description One box of the « Effets » block (#381).
+         */
+        EffectView: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Checked
+             * @default false
+             */
+            checked: boolean;
+            /** Group */
+            group: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** Engine2DView */
+        Engine2DView: {
+            /** Available */
+            available: boolean;
+            beam?: components["schemas"]["BeamView"] | null;
+            /**
+             * Draw Usd
+             * @default 0
+             */
+            draw_usd: number;
+            /**
+             * Drawn
+             * @default false
+             */
+            drawn: boolean;
+            /** Effects */
+            effects?: components["schemas"]["EffectView"][];
+            /**
+             * Effects Known
+             * @default false
+             */
+            effects_known: boolean;
+            /**
+             * Effects Manual
+             * @default false
+             */
+            effects_manual: boolean;
+            /** Effects Warning */
+            effects_warning?: string | null;
+            /**
+             * Intensity
+             * @default 100
+             */
+            intensity: number;
+            /** Layers */
+            layers?: components["schemas"]["LayerView"][];
+            /**
+             * Missing Drawings
+             * @default 0
+             */
+            missing_drawings: number;
+            /**
+             * Mode
+             * @default still
+             */
+            mode: string;
+            /**
+             * Mode Automatic
+             * @default still
+             */
+            mode_automatic: string;
+            /** Notice */
+            notice?: string | null;
+            /** Options */
+            options?: components["schemas"]["RecipeOption"][];
+            /**
+             * Preview Made
+             * @default false
+             */
+            preview_made: boolean;
+            /**
+             * Preview Stale
+             * @default false
+             */
+            preview_stale: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Recipe */
+            recipe?: string | null;
+            /** Recipe Automatic */
+            recipe_automatic?: string | null;
+            /**
+             * Recipe Manual
+             * @default false
+             */
+            recipe_manual: boolean;
+            /** Render Notes */
+            render_notes?: string[];
+        };
+        /**
+         * EngineChoice
+         * @description What to change. A key left out is unchanged; ``null`` goes back to the engine's own choice.
+         */
+        EngineChoice: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Effects */
+            effects?: string[] | null;
+            /** Intensity */
+            intensity?: number | null;
+            /** Mode */
+            mode?: ("2d" | "clip" | "still") | null;
+            /** Recipe */
+            recipe?: string | null;
+        };
+        /** EngineResult */
+        EngineResult: {
+            job?: components["schemas"]["JobView"] | null;
+            view: components["schemas"]["Engine2DView"];
+        };
         /**
          * EssentialView
          * @description One piece of information the viewer must understand, and the scenes (0-based) that say it.
@@ -2044,12 +3657,30 @@ export interface components {
             scenes?: number[];
         };
         /**
+         * Evidence
+         * @description Where the script says what the hook shows (#370).
+         */
+        Evidence: {
+            /**
+             * Passage
+             * @description Le passage de cette scène, recopié mot pour mot.
+             */
+            passage: string;
+            /**
+             * Scene
+             * @description Numéro de la scène (à partir de 0) où la voix le dit.
+             */
+            scene: number;
+        };
+        /**
          * FactcheckFix
          * @description The correction of a contested scene: its spoken text and the claims to check again.
          */
         FactcheckFix: {
             /** Claims */
             claims: string[];
+            /** Silent Voice */
+            silent_voice?: boolean | null;
             /** Text */
             text: string;
         };
@@ -2093,6 +3724,94 @@ export interface components {
             /** Recheck Usd */
             recheck_usd?: number | null;
         };
+        /** FieldSpec */
+        FieldSpec: {
+            /**
+             * Choices
+             * @default []
+             */
+            choices: components["schemas"]["Choice"][];
+            /**
+             * Columns
+             * @default []
+             */
+            columns: components["schemas"]["Column"][];
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Max Rows
+             * @default 0
+             */
+            max_rows: number;
+            /**
+             * Min Rows
+             * @default 0
+             */
+            min_rows: number;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Upper
+             * @default true
+             */
+            upper: boolean;
+        };
+        /** FigureView */
+        FigureView: {
+            /** Fields */
+            fields: components["schemas"]["FieldSpec"][];
+            /** Figure */
+            figure: string;
+            /** Label */
+            label: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Triggers
+             * @default 1
+             */
+            triggers: number;
+            /**
+             * Triggers By Direction
+             * @default {}
+             */
+            triggers_by_direction: {
+                [key: string]: number;
+            };
+        };
+        /** Finalist */
+        Finalist: {
+            /**
+             * Edit Count
+             * @default 0
+             */
+            edit_count: number;
+            /** Edits */
+            edits?: components["schemas"]["EditView"][];
+            entry: components["schemas"]["HookEntry"];
+            /**
+             * Essential Count
+             * @default 0
+             */
+            essential_count: number;
+            /**
+             * Recipe
+             * @default
+             */
+            recipe: string;
+            /**
+             * Recipe Label
+             * @default
+             */
+            recipe_label: string;
+        };
         /**
          * FitView
          * @description Claude's judgement of the subject against the duration asked (``Script.fit``).
@@ -2106,6 +3825,21 @@ export interface components {
             suggested: number[];
             /** Verdict */
             verdict: string;
+        };
+        /** FixView */
+        FixView: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Scene */
+            scene: number;
+            /** Silent */
+            silent: boolean;
         };
         /** FolderStateView */
         FolderStateView: {
@@ -2133,7 +3867,11 @@ export interface components {
         /** FoldersView */
         FoldersView: {
             music: components["schemas"]["FolderStateView"];
-            sfx: components["schemas"]["FolderStateView"];
+        };
+        /** FrenchRequest */
+        FrenchRequest: {
+            /** Fields */
+            fields: string[];
         };
         /** GeneratedMusicView */
         GeneratedMusicView: {
@@ -2153,28 +3891,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /**
-         * GroupView
-         * @description The videos that share one value of a variant (#105).
-         */
-        GroupView: {
-            /** Label */
-            label: string;
-            /** Means */
-            means?: {
-                [key: string]: {
-                    [key: string]: number;
-                };
-            };
-            /** Measured */
-            measured?: {
-                [key: string]: number;
-            };
-            /** Value */
-            value: string;
-            /** Videos */
-            videos: number;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2186,6 +3902,261 @@ export interface components {
             ok: boolean;
             /** Version */
             version: string;
+        };
+        /**
+         * HistoryCleared
+         * @description What was deleted for good from the history of the images (#256).
+         */
+        HistoryCleared: {
+            cleared: components["schemas"]["Cleared"];
+            usage: components["schemas"]["Usage"];
+        };
+        /**
+         * HookChoice
+         * @description What the person chose (``hook_choice.json``). The fingerprint of the stage is made of it.
+         */
+        HookChoice: {
+            /** Accepted Edits */
+            accepted_edits?: number[];
+            /** Changed Scenes */
+            changed_scenes?: number[];
+            /** Entry Id */
+            entry_id?: number | null;
+            /**
+             * Family
+             * @default
+             */
+            family: string;
+            /**
+             * Form
+             * @default
+             */
+            form: string;
+            /**
+             * Kept Current
+             * @default false
+             */
+            kept_current: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "finalist" | "edited" | "current";
+            /** Refused Edits */
+            refused_edits?: number[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /**
+         * HookEntry
+         * @description One candidate, with why it was kept or refused (``hook.json`` explains every decision).
+         */
+        HookEntry: {
+            /**
+             * Answered In Scene
+             * @default 0
+             */
+            answered_in_scene: number;
+            author?: components["schemas"]["AuthorCheck"] | null;
+            /**
+             * Claim
+             * @default
+             */
+            claim: string;
+            /**
+             * Claim Scene
+             * @default 0
+             */
+            claim_scene: number;
+            /**
+             * Claim Verdict
+             * @default
+             */
+            claim_verdict: string;
+            /** Edits */
+            edits?: components["schemas"]["Edit"][];
+            /** Family */
+            family: string;
+            /** Form */
+            form: string;
+            /** Id */
+            id: number;
+            /**
+             * Image Fr
+             * @default
+             */
+            image_fr: string;
+            /**
+             * Open Question
+             * @default
+             */
+            open_question: string;
+            /**
+             * Original
+             * @default
+             */
+            original: string;
+            /** Points */
+            points?: number | null;
+            /** Rank */
+            rank?: number | null;
+            /** Reasons */
+            reasons?: string[];
+            /**
+             * Rewrite
+             * @default
+             */
+            rewrite: string;
+            script_evidence?: components["schemas"]["Evidence"] | null;
+            shot: components["schemas"]["Shot"];
+            /**
+             * Sound
+             * @default
+             */
+            sound: string;
+            /**
+             * Sound Fr
+             * @default
+             */
+            sound_fr: string;
+            /**
+             * Source
+             * @default new
+             * @enum {string}
+             */
+            source: "current" | "new";
+            /**
+             * Stage
+             * @default filters
+             * @enum {string}
+             */
+            stage: "filters" | "editor" | "viewer" | "author" | "ranking";
+            staging: components["schemas"]["Staging"];
+            /**
+             * Status
+             * @default kept
+             * @enum {string}
+             */
+            status: "refused" | "kept" | "finalist";
+            /** Text */
+            text: string;
+            viewer?: components["schemas"]["ViewerReading"] | null;
+        };
+        /** HookView */
+        HookView: {
+            /**
+             * Can Revert
+             * @default false
+             */
+            can_revert: boolean;
+            /** Check Usd */
+            check_usd?: number | null;
+            choice?: components["schemas"]["HookChoice"] | null;
+            /**
+             * Current
+             * @default
+             */
+            current: string;
+            current_card?: components["schemas"]["Finalist"] | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Finalists */
+            finalists?: components["schemas"]["Finalist"][];
+            /** Found */
+            found: boolean;
+            /** Others */
+            others?: components["schemas"]["HookEntry"][];
+            /** Previous */
+            previous?: components["schemas"]["HookEntry"][][];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Rest
+             * @default
+             */
+            rest: string;
+            reverification: components["schemas"]["Reverification"];
+            stage?: components["schemas"]["StageState"] | null;
+            /**
+             * Unreadable
+             * @default false
+             */
+            unreadable: boolean;
+            /** Warnings */
+            warnings?: string[];
+            /**
+             * Weak Subject
+             * @default false
+             */
+            weak_subject: boolean;
+        };
+        /** ImageRestored */
+        ImageRestored: {
+            plan: components["schemas"]["Plan"];
+            /** Redrawn Scenes */
+            redrawn_scenes?: number[];
+        };
+        /**
+         * ImageTextRequest
+         * @description Texts of one scene's drawing (#391). Paid, so confirmed.
+         */
+        ImageTextRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "rewrite" | "to_french" | "from_french";
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** French */
+            french?: {
+                [key: string]: string;
+            };
+            /** Instructions */
+            instructions?: string | null;
+        };
+        /** ImageTextView */
+        ImageTextView: {
+            /** French */
+            french?: string | null;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "frame" | "image_prompt" | "decor" | "object";
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * ImageVersion
+         * @description An image set aside when it was replaced (#238); going back to it is free.
+         */
+        ImageVersion: {
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /** Id */
+            id: string;
+            image: components["schemas"]["Media"];
+            /** Kind */
+            kind: string;
+            /** Prompt */
+            prompt?: string | null;
         };
         /** JobError */
         JobError: {
@@ -2233,6 +4204,10 @@ export interface components {
             /** Stderr */
             stderr?: string[];
         };
+        /** KeepResponse */
+        KeepResponse: {
+            layer: components["schemas"]["LayerView"];
+        };
         /** KeyState */
         KeyState: {
             /** Label */
@@ -2251,6 +4226,30 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** KeychainState */
+        KeychainState: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Notice
+             * @default false
+             */
+            notice: boolean;
+            /**
+             * Old Entries
+             * @default 0
+             */
+            old_entries: number;
+        };
+        /** KindStats */
+        KindStats: {
+            /** Codes */
+            codes?: components["schemas"]["CodeStats"][];
+            /** Drawings */
+            drawings: number;
+            /** Kind */
+            kind: string;
+        };
         /** KitTextView */
         KitTextView: {
             /** Id */
@@ -2264,6 +4263,96 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** LayerRef */
+        LayerRef: {
+            /** Layer */
+            layer: string;
+        };
+        /** LayerView */
+        LayerView: {
+            /** File */
+            file?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Marks */
+            marks?: components["schemas"]["MarkView"][];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Reasons */
+            reasons?: string[];
+            /** Scenes */
+            scenes?: number[];
+            /** Status */
+            status: string;
+            /** Version */
+            version?: string | null;
+        };
+        /**
+         * LayersSummary
+         * @description What « Dessiner tous les calques manquants » would do (#216): free, computed without network.
+         */
+        LayersSummary: {
+            /** Blocked Scenes */
+            blocked_scenes?: number[];
+            /**
+             * Drawings
+             * @default 0
+             */
+            drawings: number;
+            /** Notes */
+            notes?: string[];
+            /** Refused Scenes */
+            refused_scenes?: number[];
+            /** Review */
+            review?: components["schemas"]["ReviewItem"][];
+            /** Scenes 2D */
+            scenes_2d?: number[];
+            /** Scenes To Draw */
+            scenes_to_draw?: number[];
+            /** Unplayable */
+            unplayable?: components["schemas"]["UnplayableScene"][];
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /**
+             * Usd Low
+             * @default 0
+             */
+            usd_low: number;
+        };
+        /** MarkMove */
+        MarkMove: {
+            /** Layer */
+            layer: string;
+            /** Name */
+            name: string;
+            /** Radius */
+            radius?: number | null;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** MarkView */
+        MarkView: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Radius */
+            radius?: number | null;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /**
          * Media
          * @description A file of the run: path relative to the run folder, and a version that changes with the file.
@@ -2274,14 +4363,34 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** MetricName */
-        MetricName: {
-            /** Label */
-            label: string;
-            /** Name */
-            name: string;
-            /** Platform */
-            platform: string;
+        /** ModelsProgress */
+        ModelsProgress: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Phase
+             * @default idle
+             * @enum {string}
+             */
+            phase: "idle" | "downloading" | "checking" | "done" | "error";
+            /**
+             * Received
+             * @default 0
+             */
+            received: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** ModelsView */
+        ModelsView: {
+            /** Missing */
+            missing: number;
+            progress: components["schemas"]["ModelsProgress"];
+            /** Ready */
+            ready: boolean;
         };
         /** MonthService */
         MonthService: {
@@ -2330,6 +4439,14 @@ export interface components {
             confirmed: boolean;
             /** Hint */
             hint?: string | null;
+        };
+        /** MoveScene */
+        MoveScene: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
         };
         /** MusicGenerate */
         MusicGenerate: {
@@ -2382,6 +4499,10 @@ export interface components {
             prompts: {
                 [key: string]: string;
             };
+            /** Prompts Sent */
+            prompts_sent: {
+                [key: string]: string;
+            };
             /**
              * Tier
              * @default
@@ -2429,8 +4550,20 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** NewScene */
+        NewScene: {
+            /** Beat */
+            beat: string;
+            /** Index */
+            index: number;
+        };
         /** NewVideo */
         NewVideo: {
+            /**
+             * Angle
+             * @default
+             */
+            angle: string;
             /**
              * Brief
              * @default
@@ -2441,10 +4574,53 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /**
+             * Context
+             * @default
+             */
+            context: string;
             /** Duration */
             duration?: number[] | null;
+            /**
+             * Emotion
+             * @default
+             * @enum {string}
+             */
+            emotion: "" | "awe" | "surprise" | "tension";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
             /** Topic */
             topic: string;
+        };
+        /**
+         * Node
+         * @description One side of a relation: an object of this scene's drawing, a character of the cast (its id), or a word.
+         */
+        Node: {
+            /**
+             * Kind
+             * @default none
+             * @enum {string}
+             */
+            kind: "none" | "object" | "character" | "text";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /** ObjectsRequest */
+        ObjectsRequest: {
+            /** Objects */
+            objects: components["schemas"]["Thing"][];
+            /**
+             * Previous
+             * @default []
+             */
+            previous: components["schemas"]["Thing"][];
         };
         /** OpenRequest */
         OpenRequest: {
@@ -2457,6 +4633,40 @@ export interface components {
             run?: string | null;
             /** Url */
             url: string;
+        };
+        /**
+         * Outcome
+         * @description What the last update or rollback gave, shown once after the restart.
+         */
+        Outcome: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "updated" | "rolled_back" | "restored" | "refused" | "aborted";
+            /** Previous */
+            previous: string;
+            /** Version */
+            version: string;
+        };
+        /** Pair */
+        "Pair-Input": {
+            /** Left */
+            left: string;
+            /** Right */
+            right: string;
+            /**
+             * Sign
+             * @enum {string}
+             */
+            sign: "=" | "≠";
+        };
+        /** Person */
+        Person: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** PickFolderRequest */
         PickFolderRequest: {
@@ -2483,6 +4693,28 @@ export interface components {
             note: string;
             /** Value */
             value: string;
+        };
+        /**
+         * PlaceUsage
+         * @description What the history of one place (a scene, a character, a drawing) takes on disk.
+         */
+        PlaceUsage: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Kind
+             * @default
+             */
+            kind: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Place */
+            place: string;
+            /** Versions */
+            versions: number;
         };
         /** Plan */
         Plan: {
@@ -2547,6 +4779,20 @@ export interface components {
             /** Usd */
             usd: number;
         };
+        /**
+         * PlanView
+         * @description One of the four ideas of the script (« Construction », #502).
+         */
+        PlanView: {
+            /** Label */
+            label: string;
+            /** Scenes */
+            scenes?: number[];
+            /** Sentence */
+            sentence: string;
+            /** Warning */
+            warning?: string | null;
+        };
         /** PlatformKitView */
         PlatformKitView: {
             /** Label */
@@ -2556,6 +4802,11 @@ export interface components {
             published?: components["schemas"]["PublicationSummary"] | null;
             /** Reminders */
             reminders?: components["schemas"]["ReminderView"][];
+            /**
+             * Sources
+             * @default 0
+             */
+            sources: number;
             /** Texts */
             texts?: components["schemas"]["KitTextView"][];
             /** Upload Hint */
@@ -2565,72 +4816,127 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
-        /** PlatformResult */
-        PlatformResult: {
-            /** Candidates */
-            candidates?: components["schemas"]["Candidate"][];
+        /** Point */
+        Point: {
             /**
-             * Chosen
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Mark */
+            mark: string;
+        };
+        /**
+         * Position
+         * @description What may be done with one scene; ``delete`` is None when it may be removed, else the reason.
+         */
+        Position: {
+            /** Delete */
+            delete?: string | null;
+            /**
+             * Down
              * @default false
              */
-            chosen: boolean;
+            down: boolean;
             /**
-             * Fetched At
-             * @default
+             * Up
+             * @default false
              */
-            fetched_at: string;
+            up: boolean;
+        };
+        /** PrepareRequest */
+        PrepareRequest: {
             /**
-             * Label
-             * @default
+             * Confirmed
+             * @default false
              */
-            label: string;
-            /** Live */
-            live?: {
-                [key: string]: number | null;
-            };
+            confirmed: boolean;
+            /** Scenes */
+            scenes?: number[] | null;
+        };
+        /**
+         * Preview
+         * @description What a choice would give, without writing anything (the screen shows it while the person types).
+         */
+        Preview: {
+            /** Changed Scenes */
+            changed_scenes?: number[];
+            check: components["schemas"]["ScriptCheck"];
+            /** Max Words */
+            max_words: number;
+            /** Warnings */
+            warnings?: string[];
+            /** Words */
+            words: number;
+        };
+        /** Progress */
+        Progress: {
+            /** Error */
+            error?: string | null;
             /**
-             * Live Fetched At
-             * @default
-             */
-            live_fetched_at: string;
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-            /** Metrics */
-            metrics?: {
-                [key: string]: number | null;
-            };
-            /** Missing */
-            missing?: {
-                [key: string]: string;
-            };
-            /** Retention */
-            retention?: number[][];
-            /**
-             * Retention Note
-             * @default
-             */
-            retention_note: string;
-            /** Shown */
-            shown?: string[];
-            /**
-             * Status
-             * @default not_fetched
+             * Phase
+             * @default idle
              * @enum {string}
              */
-            status: "not_fetched" | "ok" | "disconnected" | "expired" | "pro_required" | "ambiguous" | "not_found" | "error";
+            phase: "idle" | "downloading" | "checking" | "ready" | "error";
             /**
-             * Url
+             * Received
+             * @default 0
+             */
+            received: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Version */
+            version?: string | null;
+        };
+        /** ProofreadingView */
+        ProofreadingView: {
+            /** Fixes */
+            fixes?: components["schemas"]["FixView"][];
+            /**
+             * Outdated
+             * @default false
+             */
+            outdated: boolean;
+        };
+        /** Proposal */
+        Proposal: {
+            /** Fields */
+            fields: components["schemas"]["ProposedText"][];
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Instructions
              * @default
              */
-            url: string;
+            instructions: string;
+        };
+        /** ProposedText */
+        ProposedText: {
+            /** After */
+            after: string;
             /**
-             * Video Id
+             * After Fr
              * @default
              */
-            video_id: string;
+            after_fr: string;
+            /** Before */
+            before: string;
+            /**
+             * Before Fr
+             * @default
+             */
+            before_fr: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "frame" | "image_prompt" | "decor" | "object";
+            /** Label */
+            label: string;
         };
         /** PublicationSummary */
         PublicationSummary: {
@@ -2669,6 +4975,16 @@ export interface components {
             /** Run */
             run: string;
             /**
+             * Sources Note
+             * @default
+             */
+            sources_note: string;
+            /**
+             * Sources Wanted
+             * @default true
+             */
+            sources_wanted: boolean;
+            /**
              * Title
              * @default
              */
@@ -2691,6 +5007,11 @@ export interface components {
          * @description One warning of the « Qualité » panel (#120): never blocking, with the row of the registry that sources it.
          */
         QualityWarningView: {
+            /**
+             * Level
+             * @default watch
+             */
+            level: string;
             /** Message */
             message: string;
             /** Rule */
@@ -2705,35 +5026,158 @@ export interface components {
              */
             url: string;
         };
-        /**
-         * ReachView
-         * @description The scene during which the average viewer stops (the projection of the average watch time).
-         */
-        ReachView: {
+        /** QueriesRequest */
+        QueriesRequest: {
             /**
-             * Beat
-             * @default
-             */
-            beat: string;
-            /** Percent */
-            percent: number;
-            /** Scene */
-            scene: number;
-            /** Seconds */
-            seconds: number;
-            /**
-             * Through
+             * Confirmed
              * @default false
              */
-            through: boolean;
+            confirmed: boolean;
         };
-        /** RefreshRequest */
-        RefreshRequest: {
+        /**
+         * Readiness
+         * @description The scenes (0-based) concerned by each situation.
+         */
+        Readiness: {
             /**
-             * Force
+             * Missing Clips
+             * @default []
+             */
+            missing_clips: number[];
+            /**
+             * Missing Images
+             * @default []
+             */
+            missing_images: number[];
+            /**
+             * Outdated Images
+             * @default []
+             */
+            outdated_images: number[];
+            /**
+             * Pending Clips
+             * @default []
+             */
+            pending_clips: number[];
+        };
+        /**
+         * RecheckResult
+         * @description What happened when the refused drawings were checked again with the current rules (free, no call).
+         */
+        RecheckResult: {
+            /** Accepted */
+            accepted?: string[];
+            /** Still Refused */
+            still_refused?: {
+                [key: string]: string[];
+            };
+            /** Unreadable */
+            unreadable?: {
+                [key: string]: string;
+            };
+        };
+        /** RecipeOption */
+        RecipeOption: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+            /** Label */
+            label: string;
+            /**
+             * New Drawings
+             * @default 0
+             */
+            new_drawings: number;
+            /**
+             * Playable
              * @default true
              */
-            force: boolean;
+            playable: boolean;
+            /** Recipe */
+            recipe: string;
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /** Why Not */
+            why_not?: string | null;
+        };
+        /** Record */
+        Record: {
+            /** Author */
+            author: string;
+            /** Credit Text */
+            credit_text: string;
+            /** Date */
+            date: string;
+            /** License */
+            license: string;
+            /** Previous Mode */
+            previous_mode?: string | null;
+            /** Scene */
+            scene: number;
+            /** Sha256 */
+            sha256: string;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * RedrawCharacter
+         * @description Redraw a character's reference image (paid: ``confirmed`` after the plan).
+         */
+        RedrawCharacter: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
+        /** RedrawRequest */
+        RedrawRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Layers */
+            layers: string[];
+        };
+        /**
+         * RefusalReport
+         * @description The refusals of a run by kind of drawing and by code, with the values measured (free: no network).
+         */
+        RefusalReport: {
+            /** Kinds */
+            kinds?: components["schemas"]["KindStats"][];
+            /**
+             * Lines
+             * @default 0
+             */
+            lines: number;
+        };
+        /** Refused */
+        Refused: {
+            /** Reason */
+            reason: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "filters" | "reader" | "author";
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
         };
         /** ReminderView */
         ReminderView: {
@@ -2742,27 +5186,20 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** ResultsList */
-        ResultsList: {
-            /** Compared */
-            compared?: components["schemas"]["MetricName"][];
-            /** Comparisons */
-            comparisons?: components["schemas"]["ComparisonView"][];
-            /**
-             * Min Videos
-             * @default 5
-             */
-            min_videos: number;
-            /**
-             * Runs
-             * @default []
-             */
-            runs: components["schemas"]["RunResults"][];
-            /**
-             * Unrecorded
-             * @default 0
-             */
-            unrecorded: number;
+        /** RestoreImage */
+        RestoreImage: {
+            /** Version */
+            version: string;
+        };
+        /**
+         * Restructured
+         * @description What a structure change left behind (#300): the stages, and what the person should know.
+         */
+        Restructured: {
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+            /** Warnings */
+            warnings?: string[];
         };
         /** RevealRequest */
         RevealRequest: {
@@ -2772,6 +5209,29 @@ export interface components {
              * @enum {string}
              */
             file: "final" | "cover";
+        };
+        /**
+         * Reverification
+         * @description Where the fact-check of the scenes the choice changed stands (read from files, nothing paid).
+         */
+        Reverification: {
+            /** Problems */
+            problems?: string[];
+            /** Scenes */
+            scenes?: number[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "pending" | "ok" | "own_words" | "contested";
+        };
+        /** ReverifyRequest */
+        ReverifyRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
         };
         /** ReviewIssueView */
         ReviewIssueView: {
@@ -2785,6 +5245,26 @@ export interface components {
             scene: number;
             /** Suggestion */
             suggestion: string;
+        };
+        /** ReviewItem */
+        ReviewItem: {
+            /** File */
+            file?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Reasons */
+            reasons?: string[];
+            /** Scenes */
+            scenes?: number[];
+            /** Version */
+            version?: string | null;
         };
         /**
          * ReviewRequest
@@ -2824,6 +5304,54 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** Rewrite */
+        Rewrite: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /** Refused */
+            refused?: string | null;
+            /** Scenes */
+            scenes?: components["schemas"]["SceneRewrite"][];
+            /** Texts */
+            texts?: string[];
+        };
+        /**
+         * RewriteAccept
+         * @description Accept the proposal of one scene, with the scenes it goes with.
+         */
+        RewriteAccept: {
+            /** Scene */
+            scene: number;
+            /**
+             * Silent Voice
+             * @default false
+             */
+            silent_voice: boolean;
+        };
+        /**
+         * RewriteRequest
+         * @description Ask Claude to rewrite (#299, #360). Paid, so confirmed.
+         */
+        RewriteRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Include Points
+             * @default true
+             */
+            include_points: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
         /**
          * RunAction
          * @description A task on a run. Paid actions need ``confirmed`` (the front shows the plan and its cost first).
@@ -2856,6 +5384,21 @@ export interface components {
         /** RunDetail */
         RunDetail: {
             /**
+             * Angle
+             * @default
+             */
+            angle: string;
+            /**
+             * Archive Enabled
+             * @default false
+             */
+            archive_enabled: boolean;
+            /**
+             * Assembly Outdated
+             * @default false
+             */
+            assembly_outdated: boolean;
+            /**
              * Brief
              * @default
              */
@@ -2864,13 +5407,22 @@ export interface components {
             caption?: string | null;
             /** Cast */
             cast?: components["schemas"]["CastView"][];
-            /** Checklist */
-            checklist?: components["schemas"]["ChecklistItem"][];
-            clips_estimate?: components["schemas"]["ClipsEstimate"] | null;
+            /**
+             * Context
+             * @default
+             */
+            context: string;
             /** Cost Usd */
             cost_usd?: number | null;
             /** Created At */
             created_at?: string | null;
+            /** Deliveries */
+            deliveries?: components["schemas"]["DeliveryChoice"][];
+            /**
+             * Delivery Supported
+             * @default true
+             */
+            delivery_supported: boolean;
             /** Description */
             description?: string | null;
             /** Duration */
@@ -2884,8 +5436,15 @@ export interface components {
             fit?: components["schemas"]["FitView"] | null;
             /** Hashtags */
             hashtags?: string[];
+            /**
+             * Hook To Choose
+             * @default false
+             */
+            hook_to_choose: boolean;
             /** Id */
             id: string;
+            /** Layers Review */
+            layers_review?: components["schemas"]["ReviewItem"][];
             /**
              * Locked
              * @default false
@@ -2904,32 +5463,45 @@ export interface components {
             /** Missing */
             missing?: string[];
             /**
+             * Old Montage
+             * @default false
+             */
+            old_montage: boolean;
+            /**
              * Own Duration
              * @default false
              */
             own_duration: boolean;
             /** Palette */
             palette?: string | null;
+            /** Plan */
+            plan?: components["schemas"]["PlanView"][];
             /** Problems */
             problems?: string[];
+            proofreading?: components["schemas"]["ProofreadingView"] | null;
             /** Published */
             published?: components["schemas"]["PublicationSummary"][];
             /** Quality */
             quality?: components["schemas"]["QualityWarningView"][];
+            readiness?: components["schemas"]["Readiness"];
             /** Reading Warnings */
             reading_warnings?: string[];
             review?: components["schemas"]["ReviewView"] | null;
+            rewrite?: components["schemas"]["Rewrite"] | null;
             /** Scenes */
             scenes?: components["schemas"]["SceneView"][];
             script_check?: components["schemas"]["ScriptCheck"] | null;
             /** Setting */
             setting?: string | null;
+            /** Setting Fr */
+            setting_fr?: string | null;
             /** Stages */
             stages?: components["schemas"]["StageState"][];
             /** Steps */
             steps?: {
                 [key: string]: components["schemas"]["StepSummary"];
             };
+            structure?: components["schemas"]["SceneStructure"] | null;
             /** Target Duration */
             target_duration?: number[];
             /** Title */
@@ -2947,39 +5519,6 @@ export interface components {
             voice?: components["schemas"]["Media"] | null;
             /** Voice Engine */
             voice_engine?: string | null;
-        };
-        /** RunResults */
-        RunResults: {
-            /**
-             * Duration
-             * @default 0
-             */
-            duration: number;
-            /**
-             * Measured
-             * @default []
-             */
-            measured: string[];
-            /**
-             * Platforms
-             * @default {}
-             */
-            platforms: {
-                [key: string]: components["schemas"]["PlatformResult"];
-            };
-            /** Reach */
-            reach?: {
-                [key: string]: components["schemas"]["ReachView"];
-            };
-            /** Run */
-            run: string;
-            /** Scenes */
-            scenes?: components["schemas"]["SceneMark"][];
-            /**
-             * Title
-             * @default
-             */
-            title: string;
         };
         /**
          * RunSummary
@@ -3020,6 +5559,49 @@ export interface components {
              */
             topic: string;
         };
+        /** SceneAmbience */
+        SceneAmbience: {
+            audio?: components["schemas"]["Media"] | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * English
+             * @default
+             */
+            english: string;
+            /** Estimate Usd */
+            estimate_usd: number;
+            /** Scene */
+            scene: number;
+            /** Seconds */
+            seconds: number;
+            /**
+             * Spent Usd
+             * @default 0
+             */
+            spent_usd: number;
+            /**
+             * State
+             * @default none
+             * @enum {string}
+             */
+            state: "none" | "ready" | "short" | "removed";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Translated
+             * @default true
+             */
+            translated: boolean;
+            /** Warnings */
+            warnings?: string[];
+        };
         /**
          * SceneClipChoice
          * @description The clip model and duration of one scene. A field the request leaves out is not changed; ``null`` = default.
@@ -3048,23 +5630,6 @@ export interface components {
              */
             warnings: string[];
         };
-        /**
-         * SceneMark
-         * @description One scene on the frieze: where it sits in the voice-over and which beat of the story it is.
-         */
-        SceneMark: {
-            /**
-             * Beat
-             * @default
-             */
-            beat: string;
-            /** Duration */
-            duration: number;
-            /** Index */
-            index: number;
-            /** Start */
-            start: number;
-        };
         /** ScenePartState */
         ScenePartState: {
             /** Error */
@@ -3088,6 +5653,10 @@ export interface components {
         ScenePatch: {
             /** Claims */
             claims?: string[] | null;
+            /** Decor */
+            decor?: string | null;
+            /** Delivery */
+            delivery?: string | null;
             /** Emphasis */
             emphasis?: string | null;
             /** Image Prompt */
@@ -3096,9 +5665,98 @@ export interface components {
             index: number;
             /** Motion Prompt */
             motion_prompt?: string | null;
+            /** Object */
+            object?: string | null;
             shot?: components["schemas"]["ShotPatch"] | null;
+            staging?: components["schemas"]["Staging"] | null;
             /** Text */
             text?: string | null;
+        };
+        /** ScenePlanBody */
+        ScenePlanBody: {
+            /** Frame Fr */
+            frame_fr?: string | null;
+            /** Motion Fr */
+            motion_fr?: string | null;
+            shot: components["schemas"]["Shot"];
+            staging?: components["schemas"]["Staging"] | null;
+        };
+        /** ScenePrompt */
+        ScenePrompt: {
+            /** Common */
+            common: string;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+            /** Fields */
+            fields?: components["schemas"]["ImageTextView"][];
+            /** Note */
+            note?: string | null;
+            /**
+             * Plan Label
+             * @default
+             */
+            plan_label: string;
+            /** Prompt */
+            prompt: string;
+            proposal?: components["schemas"]["Proposal"] | null;
+            /**
+             * Proposal Outdated
+             * @default false
+             */
+            proposal_outdated: boolean;
+            /**
+             * Sends Camera
+             * @default true
+             */
+            sends_camera: boolean;
+            /**
+             * Sends Characters
+             * @default true
+             */
+            sends_characters: boolean;
+            /**
+             * Sends Light
+             * @default true
+             */
+            sends_light: boolean;
+        };
+        /** SceneRewrite */
+        SceneRewrite: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Claims */
+            claims?: string[];
+            /** Depends On */
+            depends_on?: number[];
+            /** Emphasis */
+            emphasis?: string | null;
+            /**
+             * Group
+             * @default 0
+             */
+            group: number;
+            /** Index */
+            index: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Voice Note
+             * @default
+             */
+            voice_note: string;
+            /**
+             * Voice Silent
+             * @default false
+             */
+            voice_silent: boolean;
         };
         /**
          * SceneStatesResult
@@ -3112,8 +5770,45 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["StageState"][];
         };
+        /**
+         * SceneStructure
+         * @description What the app may offer (the front computes nothing).
+         */
+        SceneStructure: {
+            /** Allowed */
+            allowed: boolean;
+            /** Beats */
+            beats?: string[][];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Scenes */
+            scenes?: components["schemas"]["Position"][];
+        };
+        /**
+         * SceneValidated
+         * @description The answer of the one-gesture validation of a scene: the states and the scene to open next.
+         */
+        SceneValidated: {
+            /** Next Scene */
+            next_scene?: number | null;
+            /** Scenes */
+            scenes: {
+                [key: string]: components["schemas"]["ScenePartState"];
+            }[];
+            /** Stages */
+            stages: components["schemas"]["StageState"][];
+        };
         /** SceneView */
         SceneView: {
+            /**
+             * Animation Shown
+             * @default true
+             */
+            animation_shown: boolean;
+            archive?: components["schemas"]["Record"] | null;
             /** Beat */
             beat?: string | null;
             /** Claims */
@@ -3129,6 +5824,11 @@ export interface components {
             };
             /** Cost Usd */
             cost_usd?: number | null;
+            /**
+             * Delivery
+             * @default neutral
+             */
+            delivery: string;
             /** Duration */
             duration?: number | null;
             /** Emphasis */
@@ -3149,9 +5849,18 @@ export interface components {
             motion_prompt?: string | null;
             /** Motion Prompt Default */
             motion_prompt_default?: string | null;
+            /** Next After */
+            next_after?: number | null;
             preview?: components["schemas"]["Media"] | null;
+            /**
+             * Preview Stale
+             * @default false
+             */
+            preview_stale: boolean;
             /** Prompt */
             prompt?: string | null;
+            /** Render Notes */
+            render_notes?: string[];
             /**
              * Selected
              * @default true
@@ -3166,6 +5875,8 @@ export interface components {
             };
             /** Text */
             text: string;
+            /** Versions */
+            versions?: components["schemas"]["ImageVersion"][];
             /** Words */
             words?: components["schemas"]["Word"][];
         };
@@ -3181,6 +5892,7 @@ export interface components {
             problems?: string[];
             /** Valid */
             valid: boolean;
+            voice?: components["schemas"]["VoiceImpact"] | null;
         };
         /**
          * ScriptPatch
@@ -3201,6 +5913,10 @@ export interface components {
             scenes?: components["schemas"]["ScenePatch"][];
             /** Setting */
             setting?: string | null;
+            /** Setting Fr */
+            setting_fr?: string | null;
+            /** Silent Voice */
+            silent_voice?: boolean | null;
             /** Title */
             title?: string | null;
         };
@@ -3209,6 +5925,14 @@ export interface components {
             check: components["schemas"]["ScriptCheck"];
             clip_plan?: components["schemas"]["Plan"] | null;
             plan: components["schemas"]["Plan"];
+        };
+        /** SearchRequest */
+        SearchRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
         };
         /**
          * SettingsForm
@@ -3274,102 +5998,273 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** SfxGenerate */
-        SfxGenerate: {
+        /** Sheet */
+        "Sheet-Input": {
+            /** Bars */
+            bars?: components["schemas"]["Bar"][];
             /**
-             * Confirmed
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * Belief
+             * @default
+             */
+            belief: string;
+            /**
+             * Between
+             * @default
+             */
+            between: string;
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /**
+             * Direction
+             * @default
+             * @enum {string}
+             */
+            direction: "" | "split" | "gather";
+            /**
+             * Figure
+             * @default picture
+             * @enum {string}
+             */
+            figure: "label" | "question" | "magnifier" | "measure" | "belief" | "verdict" | "relation" | "equation" | "timeline" | "number" | "comparison" | "list" | "picture";
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Items */
+            items?: string[];
+            /**
+             * Kind
+             * @default
+             * @enum {string}
+             */
+            kind: "" | "towards" | "refuses" | "against";
+            left?: components["schemas"]["Node"];
+            /**
+             * Link
+             * @default
+             * @enum {string}
+             */
+            link: "" | "PUIS" | "ALORS" | "DONC" | "MAIS" | "OR" | "CAR" | "RÉSULTAT" | "PREUVE";
+            /** Pairs */
+            pairs?: components["schemas"]["Pair-Input"][];
+            /** Points */
+            points?: components["schemas"]["Point"][];
+            right?: components["schemas"]["Node"];
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Together
              * @default false
              */
-            confirmed: boolean;
-            /** Duration */
-            duration: number;
+            together: boolean;
+            /** Triggers */
+            triggers?: string[];
             /**
-             * Kind
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Value
+             * @default 0
+             */
+            value: number;
+            /**
+             * Verdict
+             * @default
              * @enum {string}
              */
-            kind: "whoosh" | "impact" | "riser";
-            /** Prompt */
-            prompt: string;
+            verdict: "" | "VRAI" | "FAUX" | "TRAHI";
         };
-        /** SfxKeep */
-        SfxKeep: {
+        /** Sheet */
+        "Sheet-Output": {
+            /** Bars */
+            bars?: components["schemas"]["Bar"][];
             /**
-             * Kind
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * Belief
+             * @default
+             */
+            belief: string;
+            /**
+             * Between
+             * @default
+             */
+            between: string;
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /**
+             * Direction
+             * @default
              * @enum {string}
              */
-            kind: "whoosh" | "impact" | "riser";
-            /** Sample */
-            sample: string;
+            direction: "" | "split" | "gather";
+            /**
+             * Figure
+             * @default picture
+             * @enum {string}
+             */
+            figure: "label" | "question" | "magnifier" | "measure" | "belief" | "verdict" | "relation" | "equation" | "timeline" | "number" | "comparison" | "list" | "picture";
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Items */
+            items?: string[];
+            /**
+             * Kind
+             * @default
+             * @enum {string}
+             */
+            kind: "" | "towards" | "refuses" | "against";
+            left?: components["schemas"]["Node"];
+            /**
+             * Link
+             * @default
+             * @enum {string}
+             */
+            link: "" | "PUIS" | "ALORS" | "DONC" | "MAIS" | "OR" | "CAR" | "RÉSULTAT" | "PREUVE";
+            /** Pairs */
+            pairs?: components["schemas"]["video_pipeline__core__diagram_plan__Pair"][];
+            /** Points */
+            points?: components["schemas"]["Point"][];
+            right?: components["schemas"]["Node"];
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Together
+             * @default false
+             */
+            together: boolean;
+            /** Triggers */
+            triggers?: string[];
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Value
+             * @default 0
+             */
+            value: number;
+            /**
+             * Verdict
+             * @default
+             * @enum {string}
+             */
+            verdict: "" | "VRAI" | "FAUX" | "TRAHI";
         };
         /**
-         * SfxLibrary
-         * @description The sounds of the shared folder, and what the page needs to generate more.
+         * Shot
+         * @description What the viewer sees during one scene: the first frame, then what happens while the scene lasts.
+         *
+         *     The key frame is drawn from ``frame`` alone; the clip animates ``motion`` from that frame. Scripts
+         *     written before the split have one ``action`` (a still): it is read as ``frame``, with no motion.
          */
-        SfxLibrary: {
-            /** Default Seconds */
-            default_seconds: {
-                [key: string]: number;
-            };
-            /** Folder */
-            folder: string;
-            /** Max Seconds */
-            max_seconds: number;
-            /** Min Seconds */
-            min_seconds: number;
-            /** Model */
-            model: string;
-            /** Prompts */
-            prompts: {
-                [key: string]: string;
-            };
-            /** Sounds */
-            sounds: components["schemas"]["SfxSoundView"][];
+        Shot: {
             /**
-             * Tier
-             * @default
-             */
-            tier: string;
-            /**
-             * Warning
-             * @default
-             */
-            warning: string;
-        };
-        /** SfxRemove */
-        SfxRemove: {
-            /**
-             * Kind
+             * Camera
+             * @description static : plan fixe ; slow_push_in : lente avancée ; slow_pull_out : lent recul ; slow_pan : lent panoramique ; crash_zoom : zoom brusque, réservé aux révélations.
              * @enum {string}
              */
-            kind: "whoosh" | "impact" | "riser";
-            /** Name */
-            name: string;
+            camera: "static" | "slow_push_in" | "slow_pull_out" | "slow_pan" | "crash_zoom";
+            /**
+             * Characters
+             * @description Identifiants (`cast[].id`) des personnages visibles. Liste vide sinon.
+             */
+            characters: string[];
+            /**
+             * Frame
+             * @description En anglais : l'image de départ, un instant saisi en pleine action. Cadrage (extreme close-up, close-up, medium shot, wide shot), qui est dans le plan, sa pose et son expression, le décor et les accessoires dont l'action a besoin. Ex : 'Close-up: she holds a toothpaste tube above her open mouth, eyes half closed'. Aucun texte lisible à l'image.
+             */
+            frame: string;
+            /**
+             * Light
+             * @description En anglais, la lumière en quelques mots (ex : 'low sunset rim light').
+             */
+            light: string;
+            /**
+             * Motion
+             * @description En anglais : ce qui se passe pendant la scène, dans l'ordre, jusqu'à une pose finale. Une action principale. Aucune parole.
+             */
+            motion: string;
+            /**
+             * Motion Fr
+             * @description La traduction en français de `motion`.
+             * @default
+             */
+            motion_fr: string;
         };
-        /** SfxSoundView */
-        SfxSoundView: {
-            /** Kind */
-            kind: string;
-            /** Listen Url */
-            listen_url: string;
-            /** Name */
-            name: string;
-            /**
-             * Prompt
-             * @default
-             */
-            prompt: string;
-            /** Seconds */
-            seconds: number;
-            /**
-             * Tier
-             * @default
-             */
-            tier: string;
-            /**
-             * Too Long
-             * @default false
-             */
-            too_long: boolean;
+        /** ShotCard */
+        ShotCard: {
+            /** After Fr */
+            after_fr: string;
+            /** Before Fr */
+            before_fr: string;
+            /** Idea */
+            idea: string;
+            /** Index */
+            index: number;
+            /** Outdated */
+            outdated: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Reason */
+            reason: string;
+            /** Refused */
+            refused: string;
+            /** Revertible */
+            revertible: boolean;
+            /** Status */
+            status: string;
+            /** Strong */
+            strong: boolean;
+            /** Text */
+            text: string;
         };
         /** ShotPatch */
         ShotPatch: {
@@ -3379,10 +6274,14 @@ export interface components {
             characters?: string[] | null;
             /** Frame */
             frame?: string | null;
+            /** Frame Fr */
+            frame_fr?: string | null;
             /** Light */
             light?: string | null;
             /** Motion */
             motion?: string | null;
+            /** Motion Fr */
+            motion_fr?: string | null;
         };
         /** ShotView */
         ShotView: {
@@ -3398,6 +6297,8 @@ export interface components {
              * @default
              */
             frame: string;
+            /** Frame Fr */
+            frame_fr?: string | null;
             /**
              * Light
              * @default
@@ -3408,6 +6309,42 @@ export interface components {
              * @default
              */
             motion: string;
+            /** Motion Fr */
+            motion_fr?: string | null;
+        };
+        /** ShotsView */
+        ShotsView: {
+            /**
+             * Excluded
+             * @default {}
+             */
+            excluded: {
+                [key: string]: string;
+            };
+            /**
+             * Redraw Count
+             * @default 0
+             */
+            redraw_count: number;
+            /**
+             * Redraw Usd
+             * @default 0
+             */
+            redraw_usd: number;
+            /**
+             * Scenes
+             * @default []
+             */
+            scenes: components["schemas"]["ShotCard"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Usd High */
+            usd_high: number;
+            /** Usd Low */
+            usd_low: number;
         };
         /**
          * ShowCondition
@@ -3427,6 +6364,27 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** SourcesChoice */
+        SourcesChoice: {
+            /** Wanted */
+            wanted: boolean;
+        };
+        /**
+         * Spread
+         * @description The values measured for one quantity over several refusals.
+         */
+        Spread: {
+            /** Count */
+            count: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** Name */
+            name: string;
         };
         /** StageResult */
         StageResult: {
@@ -3453,6 +6411,11 @@ export interface components {
             detail?: string | null;
             /** Error */
             error?: string | null;
+            /**
+             * Forced
+             * @default false
+             */
+            forced: boolean;
             /** Label */
             label: string;
             /** Stage */
@@ -3470,6 +6433,9 @@ export interface components {
         /**
          * StageValidate
          * @description Validate a stage. ``continue`` also starts the next stage (paid ones need ``confirmed`` first).
+         *
+         *     The app never sends ``continue`` any more (#292): « Valider » starts nothing, « Lancer » is a separate action.
+         *     The field stays for agents and tests, with the same behaviour.
          */
         StageValidate: {
             /**
@@ -3490,22 +6456,50 @@ export interface components {
             /** Model */
             model?: string | null;
         };
-        /** StatsConnections */
-        StatsConnections: {
+        /**
+         * Staging
+         * @description How a scene is told to the 2D engine: closed lists and short words, never a style or a recipe.
+         *
+         *     The recipe (« plan type ») is *deduced* from ``subject``, ``action`` and ``framing`` by ``staging.candidates``;
+         *     it is never written in the script (a hand-made choice is a per-scene setting of the app).
+         */
+        Staging: {
             /**
-             * @default {
-             *       "note": "",
-             *       "state": "unset"
-             *     }
+             * Action
+             * @description Ce qui se passe : moves (se déplace), arrives (arrive dans le plan), reacts (réagit, ne bouge pas d'un lieu à l'autre), manipulates (manipule un objet), cheers (acclame), none (rien : décor, présence). L'image est fixe : la pose montre le sommet du geste.
+             * @enum {string}
              */
-            instagram: components["schemas"]["Connection"];
+            action: "moves" | "arrives" | "reacts" | "manipulates" | "cheers" | "none";
             /**
-             * @default {
-             *       "note": "",
-             *       "state": "unset"
-             *     }
+             * Ambience
+             * @description Effet du décor vivant : none, snow (neige), dust (poussière), smoke (fumée). Pour la pluie, écrire rain, drizzle ou storm dans decor.
+             * @default none
+             * @enum {string}
              */
-            youtube: components["schemas"]["Connection"];
+            ambience: "none" | "snow" | "dust" | "smoke";
+            /**
+             * Decor
+             * @description En anglais : le lieu où se passe la scène, pour la situer (ex : 'a snowy village street at night, lit windows, a wooden fence'). Ce qu'on y voit est dans `shot.frame`. Quand l'histoire revient au même endroit, décris-le avec les mêmes éléments.
+             */
+            decor: string;
+            /**
+             * Framing
+             * @description Taille à l'image : close_up (gros plan), medium (moyen), wide (large).
+             * @enum {string}
+             */
+            framing: "close_up" | "medium" | "wide";
+            /**
+             * Object
+             * @description En anglais : l'objet montré ou manipulé (ex : 'a sealed envelope'). Vide s'il n'y en a pas.
+             * @default
+             */
+            object: string;
+            /**
+             * Subject
+             * @description Ce qu'on regarde : character (un personnage), group (un groupe, une foule), object (un objet, montré en gros), scenery (le décor seul, sans personnage).
+             * @enum {string}
+             */
+            subject: "character" | "group" | "object" | "scenery";
         };
         /** StepSummary */
         StepSummary: {
@@ -3524,6 +6518,11 @@ export interface components {
         /** SuggestRequest */
         SuggestRequest: {
             /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
              * Count
              * @default 8
              */
@@ -3531,10 +6530,125 @@ export interface components {
             /** Seed */
             seed?: string | null;
         };
-        /** TokenValue */
-        TokenValue: {
-            /** Value */
-            value: string;
+        /** SuggestedThemes */
+        SuggestedThemes: {
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /** Requested */
+            requested: number;
+            /**
+             * Reviewed
+             * @default true
+             */
+            reviewed: boolean;
+            /** Themes */
+            themes: components["schemas"]["Theme"][];
+        };
+        /** Theme */
+        Theme: {
+            /**
+             * Angle
+             * @description Comment le raconter : 1 ou 2 phrases.
+             */
+            angle: string;
+            /**
+             * Context
+             * @description Ce qu'il faut savoir : 3 à 5 phrases.
+             */
+            context: string;
+            /**
+             * Emotion
+             * @description awe (émerveillement), surprise ou tension.
+             * @default surprise
+             * @enum {string}
+             */
+            emotion: "awe" | "surprise" | "tension";
+            /**
+             * Estimated Seconds
+             * @description Durée qu'il faudrait pour raconter clairement l'histoire.
+             * @default 0
+             */
+            estimated_seconds: number;
+            /**
+             * Subject
+             * @description Ce qui s'est passé : 1 ou 2 phrases complètes.
+             */
+            subject: string;
+            /**
+             * Title
+             * @description Nom de travail, 3 à 8 mots.
+             */
+            title: string;
+        };
+        /** Thing */
+        Thing: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * By
+             * @default claude
+             * @enum {string}
+             */
+            by: "claude" | "hand";
+            /** Name */
+            name: string;
+        };
+        /**
+         * TitleChoice
+         * @description What is taken: a title, a thumbnail text, or both (a proposal or typed by the person). None = unchanged.
+         */
+        TitleChoice: {
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** TitlesView */
+        TitlesView: {
+            /**
+             * Aimed Chars
+             * @default 40
+             */
+            aimed_chars: number;
+            /** @default {} */
+            chosen: components["schemas"]["Chosen"];
+            /**
+             * Finalists
+             * @default []
+             */
+            finalists: components["schemas"]["video_pipeline__engines__titles__title_engine__Pair"][];
+            /**
+             * Outdated
+             * @default false
+             */
+            outdated: boolean;
+            /**
+             * Refused
+             * @default []
+             */
+            refused: components["schemas"]["Refused"][];
+            /**
+             * Searched
+             * @default false
+             */
+            searched: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Usd High */
+            usd_high: number;
+            /** Usd Low */
+            usd_low: number;
         };
         /** Total */
         Total: {
@@ -3549,21 +6663,90 @@ export interface components {
             /** Usd */
             usd: number;
         };
-        /** UpdateInfo */
-        UpdateInfo: {
+        /** UnplayableScene */
+        UnplayableScene: {
+            /** Scene */
+            scene: number;
+            /** Why */
+            why: string;
+        };
+        /** UpdateView */
+        UpdateView: {
             /**
              * Available
              * @default false
              */
             available: boolean;
+            /**
+             * Can Install
+             * @default false
+             */
+            can_install: boolean;
             /** Current */
             current: string;
             /** Error */
             error?: string | null;
+            /** Failed Version */
+            failed_version?: string | null;
+            last?: components["schemas"]["Outcome"] | null;
             /** Latest */
             latest?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Previous Size */
+            previous_size?: number | null;
+            /** Previous Version */
+            previous_version?: string | null;
+            /**
+             * @default {
+             *       "phase": "idle",
+             *       "received": 0,
+             *       "total": 0
+             *     }
+             */
+            progress: components["schemas"]["Progress"];
+            /** Reason */
+            reason?: string | null;
+            /** Size */
+            size?: number | null;
+            /**
+             * Untested
+             * @default false
+             */
+            untested: boolean;
             /** Url */
             url?: string | null;
+        };
+        /**
+         * Usage
+         * @description What the history of a run takes on disk, as the server measures it (the front computes nothing).
+         */
+        Usage: {
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /** Places */
+            places?: components["schemas"]["PlaceUsage"][];
+            /**
+             * Unlisted Bytes
+             * @default 0
+             */
+            unlisted_bytes: number;
+            /**
+             * Unlisted Files
+             * @default 0
+             */
+            unlisted_files: number;
+            /**
+             * Versions
+             * @default 0
+             */
+            versions: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -3578,10 +6761,145 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * ViewerReading
+         * @description What a viewer who has only the sentence and the image understands and wonders.
+         */
+        ViewerReading: {
+            /**
+             * Anachronistic Country
+             * @description true si un nom de pays actuel désigne un territoire ancien (anachronisme).
+             */
+            anachronistic_country: boolean;
+            /**
+             * Clumsy
+             * @description true si la phrase est lourde ou peu naturelle quand on la dit à voix haute.
+             * @default false
+             */
+            clumsy: boolean;
+            /**
+             * Clumsy Word
+             * @description Si clumsy : le mot ou le passage qui gêne. Sinon vide.
+             * @default
+             */
+            clumsy_word: string;
+            /**
+             * Flat
+             * @description true si la phrase explique tout sans rien faire ressentir.
+             * @default false
+             */
+            flat: boolean;
+            /**
+             * Guess From Image Alone
+             * @description Ce que tu devines avec l'image SEULE, sans la phrase.
+             */
+            guess_from_image_alone: string;
+            /**
+             * Humor
+             * @description true seulement si la phrase fait une blague, un jeu de mots ou un trait d'esprit. Un fait cocasse ou absurde raconté sérieusement n'en est pas.
+             */
+            humor: boolean;
+            /**
+             * Imagined Ending
+             * @description La fin que tu imagines, en une phrase.
+             */
+            imagined_ending: string;
+            /**
+             * Misleading Word
+             * @description true seulement si un mot fait comprendre une autre histoire que celle de la phrase. Un mot surprenant, fort ou imagé n'est pas trompeur.
+             * @default false
+             */
+            misleading_word: boolean;
+            /**
+             * Misleading Word Which
+             * @description Si misleading_word : ce mot. Sinon vide.
+             * @default
+             */
+            misleading_word_which: string;
+            /**
+             * Ordinary Answer
+             * @description true si c'est une question à laquelle une réponse banale vient aussitôt.
+             * @default false
+             */
+            ordinary_answer: boolean;
+            /**
+             * Ordinary Answer Which
+             * @description Si ordinary_answer : cette réponse. Sinon vide.
+             * @default
+             */
+            ordinary_answer_which: string;
+            /**
+             * Ordinary Event
+             * @description true si un évènement banal peut donner exactement cette phrase : rien d'extraordinaire n'y est nommé.
+             * @default false
+             */
+            ordinary_event: boolean;
+            /**
+             * Ordinary Event Which
+             * @description Si ordinary_event : lequel. Sinon vide.
+             * @default
+             */
+            ordinary_event_which: string;
+            /**
+             * Question
+             * @description La question que tu te poses. Vide si aucune.
+             */
+            question: string;
+            /**
+             * School Question
+             * @description true si c'est une question de cours : une définition, une origine ou une connaissance générale (« qu'est-ce que… ? », « d'où vient… ? », « à quoi sert… ? »).
+             * @default false
+             */
+            school_question: boolean;
+            /**
+             * Sounds Like Lesson
+             * @description true si on croit à une vidéo de sciences ou de conseils plutôt qu'à une histoire vraie.
+             * @default false
+             */
+            sounds_like_lesson: boolean;
+            /**
+             * Unclear Link
+             * @description true si les deux parties de la phrase semblent sans rapport.
+             * @default false
+             */
+            unclear_link: boolean;
+            /**
+             * Unidentified People
+             * @description Nombre de personnes ou de groupes de la phrase que tu es incapable d'identifier (« il », « ils »).
+             */
+            unidentified_people: number;
+            /**
+             * Unknown Reference
+             * @description true seulement si la phrase est incompréhensible sans connaître déjà quelqu'un ou quelque chose (« le roi » sans dire lequel ni rien montrer). « Ce médecin » ou « cette femme », montrés par l'image, ne comptent pas.
+             * @default false
+             */
+            unknown_reference: boolean;
+            /**
+             * Unknown Reference Which
+             * @description Si unknown_reference : laquelle. Sinon vide.
+             * @default
+             */
+            unknown_reference_which: string;
+            /**
+             * Who
+             * @description Qui est dans la phrase ? Une courte description.
+             */
+            who: string;
+        };
         /** VoiceChoice */
         VoiceChoice: {
             /** Voice Id */
             voice_id: string;
+        };
+        /**
+         * VoiceImpact
+         * @description What saving the edited texts would do to the voice already paid for.
+         */
+        VoiceImpact: {
+            /** Message */
+            message: string;
+            /** Silent */
+            silent: boolean;
         };
         /** VoiceInfo */
         VoiceInfo: {
@@ -3624,10 +6942,12 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Delivery */
+            delivery?: string | null;
             /** Text */
             text?: string | null;
             /** Voice Id */
-            voice_id: string;
+            voice_id?: string | null;
         };
         /** Word */
         Word: {
@@ -3642,6 +6962,40 @@ export interface components {
         WorkdirRequest: {
             /** Path */
             path: string;
+        };
+        /** Pair */
+        video_pipeline__core__diagram_plan__Pair: {
+            /** Left */
+            left: string;
+            /** Right */
+            right: string;
+            /**
+             * Sign
+             * @enum {string}
+             */
+            sign: "=" | "≠";
+        };
+        /**
+         * Pair
+         * @description A proposal. One half may be empty: the other one was broken.
+         */
+        video_pipeline__engines__titles__title_engine__Pair: {
+            /**
+             * Angle
+             * @default
+             */
+            angle: string;
+            /** Id */
+            id: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
         };
     };
     responses: never;
@@ -3846,6 +7200,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BalancesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_bug_report_api_bug_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BugReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReportView"];
                 };
             };
             /** @description Validation Error */
@@ -4179,6 +7566,46 @@ export interface operations {
             };
         };
     };
+    keychain_state_api_keychain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeychainState"];
+                };
+            };
+        };
+    };
+    keychain_unlock_api_keychain_unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeychainState"];
+                };
+            };
+        };
+    };
     keys_api_keys_get: {
         parameters: {
             query?: never;
@@ -4261,6 +7688,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_models_api_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
+                };
+            };
+        };
+    };
+    cancel_api_models_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
+                };
+            };
+        };
+    };
+    download_api_models_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
                 };
             };
         };
@@ -4603,6 +8090,72 @@ export interface operations {
             };
         };
     };
+    get_ambience_api_runs__run__ambience_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_missing_api_runs__run__ambience_generate_missing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_assembly_api_runs__run__assembly_get: {
         parameters: {
             query?: never;
@@ -4656,6 +8209,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssemblyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_bug_report_api_runs__run__bug_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BugReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReportView"];
                 };
             };
             /** @description Validation Error */
@@ -4740,7 +8328,7 @@ export interface operations {
             };
         };
     };
-    choose_cover_api_runs__run__cover_put: {
+    make_cover_api_runs__run__cover_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -4761,7 +8349,177 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublishKit"];
+                    "application/json": components["schemas"]["CoverResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_diagram_api_runs__run__diagram_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_api_runs__run__diagram_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_runs__run__diagram__scene__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                scene: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sheet-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    objects_api_runs__run__diagram__scene__objects_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                scene: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposed_api_runs__run__diagram__scene__proposed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                scene: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
                 };
             };
             /** @description Validation Error */
@@ -4809,15 +8567,12 @@ export interface operations {
             };
         };
     };
-    redraw_character_api_runs__run__images_cast__name__delete: {
+    hook_view_api_runs__run__hook_get: {
         parameters: {
-            query?: {
-                confirmed?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 run: string;
-                name: string;
             };
             cookie?: never;
         };
@@ -4829,7 +8584,243 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["HookView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_choose_api_runs__run__hook_choice_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_preview_api_runs__run__hook_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_reverify_api_runs__run__hook_reverify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_revert_api_runs__run__hook_revert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redraw_character_api_runs__run__images_cast__name__redraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedrawCharacter"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    images_history_api_runs__run__images_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_images_history_api_runs__run__images_history_delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryCleared"];
                 };
             };
             /** @description Validation Error */
@@ -4876,6 +8867,78 @@ export interface operations {
             };
         };
     };
+    clear_image_history_api_runs__run__images__kind___name__history_delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryCleared"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_image_api_runs__run__images__kind___name__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreImage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageRestored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_job_api_runs__run__jobs_post: {
         parameters: {
             query?: never;
@@ -4898,6 +8961,338 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_list_api_runs__run__layers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_draw_api_runs__run__layers_draw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layer_drop_api_runs__run__layers_image_put: {
+        parameters: {
+            query: {
+                layer: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layer_keep_api_runs__run__layers_keep_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_set_api_runs__run__layers_marks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marks_recalculate_api_runs__run__layers_marks_recalculate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_recheck_api_runs__run__layers_recheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecheckResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_redraw_api_runs__run__layers_redraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_refusals_api_runs__run__layers_refusals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layers_summary_api_runs__run__layers_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayersSummary"];
                 };
             };
             /** @description Validation Error */
@@ -4958,6 +9353,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_sources_api_runs__run__publish_sources_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcesChoice"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5082,6 +9512,424 @@ export interface operations {
             };
         };
     };
+    set_ambience_api_runs__run__scenes__index__ambience_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_api_runs__run__scenes__index__ambience_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ambience_api_runs__run__scenes__index__ambience_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_api_runs__run__scenes__index__ambience_regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmbienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_archive_api_runs__run__scenes__index__archive_get: {
+        parameters: {
+            query: {
+                query: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_archive_api_runs__run__scenes__index__archive_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseArchive"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_archive_api_runs__run__scenes__index__archive_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_queries_api_runs__run__scenes__index__archive_queries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueriesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engine_view_api_runs__run__scenes__index__engine2d_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Engine2DView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engine_set_api_runs__run__scenes__index__engine2d_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    beam_set_api_runs__run__scenes__index__engine2d_beam_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeamPlacement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    beam_reset_api_runs__run__scenes__index__engine2d_beam_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fix_contested_scene_api_runs__run__scenes__index__factcheck_fix_put: {
         parameters: {
             query?: never;
@@ -5105,6 +9953,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FactcheckFixed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_image_text_api_runs__run__scenes__index__image_text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageTextRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_image_text_api_runs__run__scenes__index__image_text_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_image_text_api_runs__run__scenes__index__image_text_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSaved"];
                 };
             };
             /** @description Validation Error */
@@ -5173,6 +10119,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scene_prompt_api_runs__run__scenes__index__prompt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenePrompt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_scene_route_api_runs__run__scenes__index__validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneValidated"];
                 };
             };
             /** @description Validation Error */
@@ -5322,6 +10332,43 @@ export interface operations {
             };
         };
     };
+    script_french_api_runs__run__script_french_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrenchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     original_script_api_runs__run__script_original_get: {
         parameters: {
             query?: never;
@@ -5342,6 +10389,76 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proofread_script_api_runs__run__script_proofread_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redraw_plan_route_api_runs__run__script_redraw_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScriptPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
                 };
             };
             /** @description Validation Error */
@@ -5377,6 +10494,418 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_script_api_runs__run__script_rewrite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_rewrite_api_runs__run__script_rewrite_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_scene_api_runs__run__script_scenes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewScene"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_scene_api_runs__run__script_scenes__index__delete: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_scene_api_runs__run__script_scenes__index__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveScene"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_scene_plan_api_runs__run__script_scenes__index__plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenePlanBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restructured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_scene_plan_api_runs__run__script_scenes__index__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shots_api_runs__run__shots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_runs__run__shots_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_shots_api_runs__run__shots_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_api_runs__run__shots__index__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revert_api_runs__run__shots__index__revert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
                 };
             };
             /** @description Validation Error */
@@ -5462,7 +10991,7 @@ export interface operations {
             };
         };
     };
-    get_results_api_runs__run__stats_get: {
+    get_titles_api_runs__run__titles_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5479,7 +11008,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunResults"];
+                    "application/json": components["schemas"]["TitlesView"];
                 };
             };
             /** @description Validation Error */
@@ -5493,54 +11022,18 @@ export interface operations {
             };
         };
     };
-    refresh_results_api_runs__run__stats_refresh_post: {
+    choose_api_runs__run__titles_choice_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 run: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["RefreshRequest"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunResults"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    choose_video_api_runs__run__stats__platform__video_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run: string;
-                platform: "youtube" | "instagram";
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChosenVideo"];
+                "application/json": components["schemas"]["TitleChoice"];
             };
         };
         responses: {
@@ -5550,7 +11043,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunResults"];
+                    "application/json": components["schemas"]["TitlesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_titles_api_runs__run__titles_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */
@@ -5710,354 +11238,6 @@ export interface operations {
             };
         };
     };
-    sfx_library_api_sfx_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SfxLibrary"];
-                };
-            };
-        };
-    };
-    sfx_generate_api_sfx_generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SfxGenerate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_keep_api_sfx_keep_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SfxKeep"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SfxLibrary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_kept_api_sfx_kept__kind___name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_remove_api_sfx_remove_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SfxRemove"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SfxLibrary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sfx_sample_api_sfx_samples__name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    connections_api_stats_connections_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatsConnections"];
-                };
-            };
-        };
-    };
-    disconnect_instagram_api_stats_instagram_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatsConnections"];
-                };
-            };
-        };
-    };
-    set_instagram_api_stats_instagram_token_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TokenValue"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatsConnections"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    all_results_api_stats_results_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResultsList"];
-                };
-            };
-        };
-    };
-    disconnect_youtube_api_stats_youtube_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatsConnections"];
-                };
-            };
-        };
-    };
-    set_client_api_stats_youtube_client_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientFile"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatsConnections"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    connect_youtube_api_stats_youtube_connect_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatsConnections"];
-                };
-            };
-        };
-    };
     suggest_api_suggest_post: {
         parameters: {
             query?: never;
@@ -6091,7 +11271,7 @@ export interface operations {
             };
         };
     };
-    update_api_update_get: {
+    last_themes_api_themes_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -6106,7 +11286,189 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdateInfo"];
+                    "application/json": components["schemas"]["SuggestedThemes"] | null;
+                };
+            };
+        };
+    };
+    get_update_api_update_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    cancel_api_update_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    check_api_update_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    dismiss_api_update_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    download_api_update_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    install_api_update_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    progress_api_update_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
+                };
+            };
+        };
+    };
+    rollback_api_update_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateView"];
+                };
+            };
+        };
+    };
+    started_api_update_started_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
         };
