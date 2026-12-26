@@ -73,6 +73,8 @@ class SegmentsIndex(BaseModel):
     captioned: SegmentEntry | None = None
     #: The scenes of the « schéma animé » montage (#513), by scene; the classic ones stay beside them.
     diagram: dict[str, SegmentEntry] = Field(default_factory=dict)
+    #: The first and last pictures kept of the segments that move in the diagram (#514): file name → segment hash.
+    ends: dict[str, str] = Field(default_factory=dict)
     #: The slides between two scenes (#306), by arriving scene.
     transitions: dict[str, SegmentEntry] = Field(default_factory=dict)
 
@@ -84,7 +86,8 @@ class SegmentsIndex(BaseModel):
     def save(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         # A run that never used the diagram montage keeps its file as it was (#513).
-        write_json_atomic(folder / INDEX, self.model_dump(exclude=None if self.diagram else {"diagram"}))
+        unused = {name for name in ("diagram", "ends") if not getattr(self, name)}
+        write_json_atomic(folder / INDEX, self.model_dump(exclude=unused))
 
 
 @dataclass(frozen=True)

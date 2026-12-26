@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .arrays import Image, Matrix
+from .living import Picture
 
 #: x0, y0, x1, y1.
 Box = tuple[float, float, float, float]
@@ -41,4 +42,6 @@ class Block:
     starts_at: float
     #: Bottom of the lowest label.
     labels_bottom: float
+    #: The framed drawing: give it a ``living`` to make it move.
+    picture: Picture
     notes: list[str] = field(default_factory=list)

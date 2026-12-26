@@ -42,6 +42,8 @@ class WorldInputs:
     #: By scene, the lowest point a label may reach on screen (``route.caption_tops``).
     captions_top: Sequence[float]
     cast: Mapping[str, CastMember] = field(default_factory=dict)
+    #: The scenes that play a clip: nothing is drawn at a place of their picture, and no dive touches them.
+    moving: frozenset[int] = frozenset()
 
 
 def cuts_of(timings: Sequence[SceneTiming]) -> list[float]:
@@ -69,7 +71,10 @@ class World:
         self.positions, self.tilts = layout(count)
         sheets = [inputs.plan.sheet(i) for i in range(count)]
         self.links_words = [sheet.link for sheet in sheets]
-        self.dives = dives(focused_objects(inputs.plan, inputs.sightings, count), self.links_words)
+        focused = focused_objects(inputs.plan, inputs.sightings, count)
+        # No dive from or to a clip: its object may not be where it was read.
+        focused = ["" if {i, i - 1} & inputs.moving else name for i, name in enumerate(focused)]
+        self.dives = dives(focused, self.links_words)
         self.blocks = [build_block(self._block_inputs(i, sheet)) for i, sheet in enumerate(sheets)]
         # A dive goes through an object: a block that shows none keeps its arrow.
         self.dives = {i: name for i, name in self.dives.items() if self.blocks[i - 1].focus_box is not None}
@@ -101,6 +106,7 @@ class World:
             belief=self.belief_of(sheet),
             cast=inputs.cast,
             dived_into=i in self.dives,
+            moving=i in inputs.moving,
         )
 
     # ---------- what is on screen

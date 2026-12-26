@@ -25,7 +25,7 @@ from video_pipeline.engines.diagram.world import World, WorldInputs
 from video_pipeline.engines.montage.diagram_segments import DiagramInputs
 from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.preview_state import PreviewState
-from video_pipeline.engines.montage.scene_render import assemble_from_segments
+from video_pipeline.engines.montage.scene_render import assemble_from_segments, render_scene
 from video_pipeline.workflow.fingerprints import edit_fingerprint
 
 #: The reference was measured with OpenCV 5.0; another version draws text a few pixels wider, which moves labels and
@@ -174,8 +174,8 @@ def _diagram_settings() -> Settings:
 
 
 def _keys(run_dir: Path, settings: Settings) -> list[str]:
-    inputs = DiagramInputs(run_dir, load_inputs(settings, run_dir))
-    return [inputs.key(settings, i) for i in range(inputs.render.count)]
+    inputs = DiagramInputs(settings, run_dir, load_inputs(settings, run_dir), render_scene)
+    return [inputs.key(i) for i in range(inputs.render.count)]
 
 
 def _edit(path: Path, change: Any) -> None:
@@ -191,9 +191,8 @@ def test_a_key_changes_with_what_the_scene_shows_and_only_then(tmp_path: Path) -
     before = _keys(run_dir, settings)
     assert _keys(run_dir, settings) == before
     film = load_film(run_dir)
-    shown = [
-        film.world.shown_during(DiagramInputs(run_dir, load_inputs(settings, run_dir)).frame_range(i)) for i in range(8)
-    ]
+    inputs = DiagramInputs(settings, run_dir, load_inputs(settings, run_dir), render_scene)
+    shown = [film.world.shown_during(inputs.frame_range(i)) for i in range(8)]
 
     drawing = run_dir / "visuals" / "scene_06.png"
     original = drawing.read_bytes()

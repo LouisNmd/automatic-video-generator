@@ -182,7 +182,21 @@ class PreviewState:
             [[c.get("id"), c.get("name"), _content(cast_image(self.visuals, str(c.get("id"))))] for c in cast],
             _content(self.run_dir / rs.CAPTIONS),
             [scene.get("text") for scene in self._script.get("scenes") or []],
+            [self._moving(i) for i in range(count)],
         ]
+
+    def _moving(self, index: int) -> list[Any]:
+        """What makes the picture of a scene move inside its frame: its clip, or its 2D drawings and choices."""
+        cfg = self.settings.assembler
+        clip = self._inputs.clips[index]
+        if clip is not None:
+            return [_content(clip), self.settings.clips.min_speed]
+        drawings = self._drawings(index)
+        if drawings is None:
+            return []
+        chosen = choice_of(self.visuals, index).model_dump(mode="json")
+        depth = self._inputs.effects.depth.get(index) or cfg.motion2d_depth
+        return [ENGINE_VERSION, chosen, drawings, depth, models_available()]
 
     def _diagram_fingerprint(self, index: int) -> list[Any]:
         cfg = self.settings.assembler

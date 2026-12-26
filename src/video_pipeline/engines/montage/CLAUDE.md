@@ -13,6 +13,7 @@
 - No fade-in on the opening: a flash on scene 1 is ignored with a warning.
 
 - `assembler.montage: diagram` (#513): `diagram_segments.py` draws `segments/diagram_NN.mp4` instead; no camera per scene, slide, flash nor punch-in. Voice, captions, music and sounds are unchanged. `classic` never enters a key.
+- Moving pictures (#514): `diagram_sources.py` renders 2D scenes and clips still (no camera, punch-in, flash nor slide; depth untouched, it lights the flames) in `segments/sources`, apart from the classic segments. It gets `render_scene` as an argument (no import cycle). A neighbour only needs the kept first or last image; an animation that fails leaves the drawing, with a note.
 
 ## Captions
 `captions.py`: scene 1's whole sentence from the first frame (≤ 3 lines); key word in its own font (at most `project.max_key_words`); `group_lines` is the only place cutting lines; `caption_widths.py` sizes the fonts; `core/numbers_fr.py` writes digits in captions only. Reading speed warns, never blocks (`scripts/measure_reading.py` before changing the threshold).

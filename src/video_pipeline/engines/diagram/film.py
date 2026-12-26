@@ -91,8 +91,11 @@ def _drawings(run_dir: Path, count: int) -> list[Path]:
     return [path for path in found if path is not None]
 
 
-def load_film(run_dir: Path) -> Film:
+def load_film(run_dir: Path, moving: frozenset[int] = frozenset()) -> Film:
     """Build the diagram of a run from what it holds.
+
+    Args:
+        moving: the scenes that play a clip.
 
     Raises:
         ValueError: with a French message when the voice or a drawing is missing.
@@ -121,6 +124,7 @@ def load_film(run_dir: Path) -> Film:
             timings=timeline.scenes,
             captions_top=caption_tops(text, cuts_of(timeline.scenes)),
             cast=cast,
+            moving=moving,
         )
     )
     return Film(world, reasons, paths, cast_files)

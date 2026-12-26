@@ -75,7 +75,9 @@ def _is_2d(run_dir: Path, index: int) -> bool:
     return is_2d(run_dir, index, False)
 
 
-def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, force: bool) -> Segment:
+def _render_scene_2d(
+    settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, force: bool, folder: Path
+) -> Segment:
     """Draw a 2D scene into its segment: same file, same encoding, same frame count, cached by its drawings.
 
     The flash of the first frames stays; the scene has its own camera (#409) and no punch-in.
@@ -88,7 +90,6 @@ def _render_scene_2d(settings: Settings, run_dir: Path, index: int, inputs: Rend
     flash = Assembler(settings)._flash(fx)
     setup = scene_setup(settings, run_dir, index, inputs)
     key = segment_key_2d(setup, flash)
-    folder = run_dir / SEGMENTS_DIR
     target = folder / f"scene_{index:02d}.mp4"
     cache = SegmentsIndex.load(folder)
     entry = cache.scenes.get(str(index))
@@ -121,9 +122,17 @@ def _scene_state(settings: Settings, run_dir: Path, index: int) -> str | None:
 
 
 def render_scene(
-    settings: Settings, run_dir: Path, index: int, inputs: RenderInputs | None = None, force: bool = False
+    settings: Settings,
+    run_dir: Path,
+    index: int,
+    inputs: RenderInputs | None = None,
+    force: bool = False,
+    folder: Path | None = None,
 ) -> Segment:
     """Draw scene ``index`` into ``segments/scene_NN.mp4``, or keep the cached file when nothing changed.
+
+    ``folder`` draws it elsewhere, with its own index: the still segments of the diagram (#514) must not take the
+    place of those of the classic montage.
 
     Raises:
         ValueError: for an unknown scene, or a scene without an image.
@@ -134,7 +143,7 @@ def render_scene(
         raise ValueError(f"Scène inconnue : {index} (la vidéo en a {inputs.count}, à partir de 0).")
     clip, visual = inputs.clips[index], inputs.visuals[index]
     if clip is None and _is_2d(run_dir, index):
-        return _render_scene_2d(settings, run_dir, index, inputs, force)
+        return _render_scene_2d(settings, run_dir, index, inputs, force, folder or run_dir / SEGMENTS_DIR)
     source = clip if clip is not None else visual
     if source is None:
         raise ValueError(
@@ -144,7 +153,7 @@ def render_scene(
     assembler = Assembler(settings)
     chain, _clip_duration = video_chain(assembler, inputs, index)
     frames, fps = inputs.frames[index], inputs.fps
-    folder = run_dir / SEGMENTS_DIR
+    folder = folder or run_dir / SEGMENTS_DIR
     key = segment_key(settings, source, chain, frames, clip is None)
     target = folder / f"scene_{index:02d}.mp4"
     cache = SegmentsIndex.load(folder)
@@ -230,8 +239,8 @@ def _diagram_segments(settings: Settings, run_dir: Path, inputs: RenderInputs) -
     # Late: it loads NumPy and OpenCV.
     from .diagram_segments import DiagramInputs, render_diagram
 
-    diagram = DiagramInputs(run_dir, inputs)
-    segments = [render_diagram(settings, run_dir, index, diagram) for index in range(inputs.count)]
+    diagram = DiagramInputs(settings, run_dir, inputs, render_scene)
+    segments = [render_diagram(run_dir, index, diagram) for index in range(inputs.count)]
     cache = SegmentsIndex.load(run_dir / SEGMENTS_DIR)
     return [(s.path.name, cache.diagram[str(s.index)].key) for s in segments]
 
@@ -368,7 +377,7 @@ def _preview_picture(settings: Settings, run_dir: Path, index: int, inputs: Rend
         # Late: it loads NumPy and OpenCV.
         from .diagram_segments import DiagramInputs, render_diagram
 
-        segment = render_diagram(settings, run_dir, index, DiagramInputs(run_dir, inputs))
+        segment = render_diagram(run_dir, index, DiagramInputs(settings, run_dir, inputs, render_scene))
         return segment, segment.path
     why = undrawn_2d(run_dir, index, inputs.clips[index] is not None) if index < len(inputs.clips) else None
     if why:
