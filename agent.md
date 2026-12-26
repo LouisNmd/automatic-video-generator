@@ -56,7 +56,7 @@ Les pauses entre les scènes (#498) sont ajoutées après la voix, sans la repay
 ## Les notices par dossier
 
 - `src/video_pipeline/core/CLAUDE.md`, `src/video_pipeline/connectors/CLAUDE.md`, `src/video_pipeline/workflow/CLAUDE.md`, `src/video_pipeline/app/CLAUDE.md`, `frontend/CLAUDE.md`
-- Moteurs : `src/video_pipeline/engines/script/CLAUDE.md`, `engines/factcheck/CLAUDE.md`, `engines/hook/CLAUDE.md`, `engines/themes/CLAUDE.md`, `engines/titles/CLAUDE.md`, `engines/voice/CLAUDE.md`, `engines/images/CLAUDE.md`, `engines/motion2d/CLAUDE.md`, `engines/clips/CLAUDE.md`, `engines/sound/CLAUDE.md`, `engines/montage/CLAUDE.md`, `engines/publishing/CLAUDE.md`
+- Moteurs : `src/video_pipeline/engines/script/CLAUDE.md`, `engines/factcheck/CLAUDE.md`, `engines/hook/CLAUDE.md`, `engines/themes/CLAUDE.md`, `engines/titles/CLAUDE.md`, `engines/voice/CLAUDE.md`, `engines/images/CLAUDE.md`, `engines/motion2d/CLAUDE.md`, `engines/diagram/CLAUDE.md`, `engines/clips/CLAUDE.md`, `engines/sound/CLAUDE.md`, `engines/montage/CLAUDE.md`, `engines/publishing/CLAUDE.md`
 
 ## Conventions
 
