@@ -740,7 +740,11 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
   });
 
   it("un réglage changé après l'assemblage : « Réassembler » devient l'action principale et une ligne le dit", async () => {
-    current = make(stagesAt("assemble", "to_validate"), boardScenes(), { final, assembly_outdated: true } as Partial<RunDetail>);
+    current = make(stagesAt("assemble", "to_validate"), boardScenes(), {
+      final,
+      assembly_outdated: true,
+      outdated_reason: "Un réglage a changé depuis l'assemblage : réassemblez la vidéo pour qu'il compte.",
+    } as Partial<RunDetail>);
     fake();
     show("assemble");
     expect(await screen.findAllByText(/Un réglage a changé depuis l'assemblage/)).not.toHaveLength(0);
@@ -748,6 +752,20 @@ describe("Assemblage et Publication sont deux pages distinctes (#230)", () => {
     expect(region.getByRole("button", { name: "Réassembler · gratuit" }).className).toContain("primary");
     expect(region.queryByRole("button", { name: /Valider et passer à la publication/ })).toBeNull();
     expect(region.getByRole("button", { name: "Valider tel quel" }).className).not.toContain("primary");
+  });
+
+  it("une image changée : la raison du serveur, avec sa scène, et « Réassembler » en principal (#504)", async () => {
+    const reason = "L'image de la scène 4 a changé depuis l'assemblage : réassemblez pour la voir dans la vidéo.";
+    current = make(stagesAt("assemble", "to_validate"), boardScenes(), {
+      final,
+      assembly_outdated: true,
+      outdated_scenes: [3],
+      outdated_reason: reason,
+    } as Partial<RunDetail>);
+    fake();
+    show("assemble");
+    expect((await screen.findAllByText(new RegExp("L'image de la scène 4 a changé"))).length).toBeGreaterThan(1);
+    expect((await bar()).getByRole("button", { name: "Réassembler · gratuit" }).className).toContain("primary");
   });
 
   it("à jour : « Valider la vidéo et passer à la publication » reste l'action principale, sans ligne d'alerte", async () => {

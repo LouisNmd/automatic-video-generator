@@ -317,6 +317,9 @@ class RunDetail(BaseModel):
     #: was assembled: « Réassembler » becomes the main action (#230). False for a video assembled before the
     #: fingerprint was recorded (nothing is known, nothing is claimed).
     assembly_outdated: bool = False
+    #: Scenes whose picture changed since the assembly, and why it is to reassemble (#504).
+    outdated_scenes: list[int] = []
+    outdated_reason: str | None = None
     #: The video was made by the montage removed by #517: assembling it again uses the diagram.
     old_montage: bool = False
     #: The scenes an assembly would show without their picture or clip up to date (0-based, #481).

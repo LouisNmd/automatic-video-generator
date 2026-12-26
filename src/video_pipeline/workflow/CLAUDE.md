@@ -34,3 +34,7 @@ script → factcheck → hook → voice → mood → cast → keyframes → [hum
 `review.py` serves the CLI checklist only; `quality.py` gathers existing warnings (`watch` / `blocking`), adds no rule and never blocks a validation.
 
 **Run files written here**: `manifest.json`, `script.original.json`, `hook_choice.json`, `hook_before.json`.
+
+## Video to reassemble (`assembled.py`, #230, #504)
+
+`edit_fingerprint` covers the edit choices only; `manifest.json` > `assembled` records the picture of each scene and the voice (without pauses) at assembly. It only words a hint on the page: it invalidates nothing and joins no stage fingerprint. No engine version in it: an app update is not a changed picture.

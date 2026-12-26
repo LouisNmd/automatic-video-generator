@@ -28,9 +28,9 @@ export function AssembleStage({ r }: { r: RunCtx }) {
         ) : null}
         <div className="assemble-settings">
           <h3>Réglages du montage</h3>
-          {made && detail.assembly_outdated ? (
+          {made && detail.outdated_reason ? (
             <Notice tone="attention" className="small">
-              Un réglage a changé depuis l'assemblage : réassemblez la vidéo pour qu'il compte.
+              {detail.outdated_reason}
             </Notice>
           ) : null}
           <AssemblyNotes readiness={detail.readiness} onOpenScene={openScene} />

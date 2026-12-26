@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Vidéo à réassembler** (#504) : après un changement d'image (archive comprise), de clip ou de voix, l'étape Assemblage le dit, avec la scène, avant même la validation.
 - **Vitesse de lecture** (#530) : à l'étape Montage, 1 à 1,2 par vidéo, gratuit ; les pauses entre les scènes ne raccourcissent pas. Les nouvelles vidéos partent à 1,15.
 - **Accroche** (#526) : les appels aux juges partent ensemble (8 à la fois), avec une seule barre de progression pour la recherche. Mêmes demandes, même coût, même résultat.
 - **« Schéma animé » devient le montage** (#517) : un seul schéma filmé, sans coupure. L'ancien montage est retiré avec ses réglages (cadrage serré, flash, transition glissée, caméra et profondeur par scène, caméra des scènes 2D, choix Classique / Schéma). Les vidéos déjà montées restent telles quelles ; « Réassembler (nouveau montage) » les refait. Les « outils de parallaxe » s'appellent « outils d'image » (miniature et lueur des flammes).
