@@ -25,6 +25,8 @@ export interface JobSummary {
   progress?: string;
   /** Stable identifier of the phase the step is in (``writing``, ``review``…), when the engine gives one. */
   phase?: string;
+  /** Part of the whole task done, 0 to 1, when the engine says it (#526): the bar comes from it alone. */
+  fraction?: number;
   /** A real count read from the engine's own words (« dessin 4 / 13 »): the only thing a bar is drawn from. */
   count?: { done: number; total: number };
   publish: Record<string, { status: string; url?: string; error?: string }>;
@@ -62,6 +64,7 @@ export function summarise(events: JobEvent[]): JobSummary {
   let progress: string | undefined;
   let phase: string | undefined;
   let count: { done: number; total: number } | undefined;
+  let fraction: number | undefined;
   let layers: LayersReport | undefined;
   const publish: JobSummary["publish"] = {};
   for (const e of events) {
@@ -83,7 +86,9 @@ export function summarise(events: JobEvent[]): JobSummary {
     } else if (e.type === "progress") {
       progress = String(e.detail);
       phase = typeof e.phase === "string" ? e.phase : undefined;
-      const found = /(\d+)\s*(?:\/|sur)\s*(\d+)/.exec(progress);
+      fraction = typeof e.fraction === "number" ? Math.min(1, Math.max(0, e.fraction)) : undefined;
+      // With a fraction, the « k sur N » of the sentence is the count of one step only: it must not draw a bar.
+      const found = fraction === undefined ? /(\d+)\s*(?:\/|sur)\s*(\d+)/.exec(progress) : null;
       count = found && Number(found[2]) > 0 ? { done: Number(found[1]), total: Number(found[2]) } : undefined;
     } else if (e.type === "layers_report") {
       layers = {
@@ -97,7 +102,7 @@ export function summarise(events: JobEvent[]): JobSummary {
       };
     }
   }
-  return { steps: [...steps.values()], scenes, logs, progress, phase, count, publish, layers };
+  return { steps: [...steps.values()], scenes, logs, progress, phase, count, fraction, publish, layers };
 }
 
 /** What a running task lets the stages show where their result will arrive (#229). */
@@ -205,6 +210,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
             · {summary.count.done} sur {summary.count.total}
           </span>
         ) : null}
+        {running && summary.fraction !== undefined ? <span className="small"> · {Math.floor(summary.fraction * 100)} %</span> : null}
         {running ? (
           <>
             {" "}
@@ -227,6 +233,18 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
           aria-label={`${summary.count.done} sur ${summary.count.total}`}
         >
           <span style={{ transform: `scaleX(${Math.min(1, summary.count.done / summary.count.total)})`, width: "100%" }} />
+        </div>
+      ) : null}
+      {running && summary.fraction !== undefined ? (
+        <div
+          className="job-bar"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.floor(summary.fraction * 100)}
+          aria-label={summary.progress}
+        >
+          <span style={{ transform: `scaleX(${summary.fraction})`, width: "100%" }} />
         </div>
       ) : null}
       {running && clipsRunning ? (

@@ -44,6 +44,11 @@ def _json_format(schema: type[BaseModel]) -> dict[str, Any]:
     return {"type": "json_schema", "schema": transformed_json_schema(TypeAdapter(schema))}
 
 
+def rate_limited(error: BaseException) -> bool:
+    """Whether a call failed for good because of the request limit of the account (the SDK already retried)."""
+    return isinstance(error, anthropic.RateLimitError)
+
+
 class LLMClient:
     """Single entry point for every LLM call of the pipeline."""
 
