@@ -186,6 +186,10 @@ LABELS: dict[str, tuple[str, str]] = {
         "Vitesse de lecture maximale (car./s)",
         "Au-dessus, un groupe de mots est signalé (jamais bloquant) : lire vite fait perdre le sens.",
     ),
+    "assembler.montage": (
+        "Montage",
+        "Classique : une image par scène. Schéma animé : un seul grand schéma filmé, sans coupe (rendu plus long).",
+    ),
     "assembler.ken_burns": ("Effet Ken Burns", ""),
     "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
     "assembler.motion2d_zoom": ("Zoom des scènes 2D à plat", "0,10 = 10 %, sans profondeur."),
@@ -341,6 +345,7 @@ def build_form(current: Settings) -> SettingsForm:
         values=form_values(current),
         defaults=form_values(Settings()),
         choices={
+            "assembler.montage": {"classic": "Classique", "diagram": "Schéma animé"},
             "clips.model": _model_choices(current),
         },
         show_when=SHOW_WHEN,

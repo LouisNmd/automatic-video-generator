@@ -1,8 +1,8 @@
 # engines/diagram/: the « schéma animé » edit (#510 to #517)
 
-One diagram filmed by a camera. For now the drawing toolbox (#511, pure functions) and the layout of one block (#512); nothing renders a video yet.
+One diagram filmed by a camera. Drawing toolbox (#511, pure functions), layout of one block (#512), the film (#513): used with `assembler.montage: diagram`, `classic` is the default.
 
-**Imports**: `core/`, and `motion2d/curves.py` (pure maths). Never `montage`, `workflow` nor `app`. NumPy and OpenCV only, in the submodules: `__init__.py` stays free of them. No video file is read or written here.
+**Imports**: `core/`, and `motion2d/` (`curves.py`, `layer.load_bgr`). Never `montage`, `workflow` nor `app`. NumPy and OpenCV only, in the submodules: `__init__.py` stays free of them. No video file is read or written here (`montage/diagram_segments.py` encodes).
 
 ## Rules
 - `ENGINE_VERSION` (`__init__.py`): **bump it for any change that alters an image**.
@@ -22,3 +22,10 @@ One diagram filmed by a camera. For now the drawing toolbox (#511, pure function
 - No label goes below `lowest` (the captions). A label covers as little as possible of heads, object and other labels.
 - An object is cut out (`cutout.py`) only when safe; in doubt, a round magnifier.
 - Parity with the reference is held by `tests/test_diagram_layout.py` (frames, boxes and instants of 48 scenes): keep the formulas and the drawing order.
+
+## The film (#513)
+`route.py` (serpentine, background, dives, captions) → `shots.py` (camera, dive) and `links.py` (arrows) → `world.py`; `film.py` reads a run.
+- **A frame is a pure function of its instant**: nothing carried from one frame to the next. The per-scene cache depends on it.
+- `World.shown_during` must list every block that reaches a pixel of a scene: the segment key hashes their facts. A new thing drawn over blocks enters that key.
+- Measured with the three stories (stand-in drawings): 16 scenes, 76 s of video = 230 s of rendering on 2 cloud cores, 0.84 GB. Not measured on the Mac.
+- Parity: `tests/test_diagram_film.py` (exact with OpenCV 5.0; other versions draw text a few pixels wider).

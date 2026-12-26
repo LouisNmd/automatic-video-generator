@@ -225,6 +225,29 @@ def transitioned(settings: Settings, run_dir: Path, segment: Segment, inputs: Re
     return target
 
 
+def _diagram_segments(settings: Settings, run_dir: Path, inputs: RenderInputs) -> list[tuple[str, str]]:
+    """The file and the key of each scene of the « schéma animé » montage, drawn when stale."""
+    # Late: it loads NumPy and OpenCV.
+    from .diagram_segments import DiagramInputs, render_diagram
+
+    diagram = DiagramInputs(run_dir, inputs)
+    segments = [render_diagram(settings, run_dir, index, diagram) for index in range(inputs.count)]
+    cache = SegmentsIndex.load(run_dir / SEGMENTS_DIR)
+    return [(s.path.name, cache.diagram[str(s.index)].key) for s in segments]
+
+
+def _classic_segments(settings: Settings, run_dir: Path, inputs: RenderInputs) -> list[tuple[str, str]]:
+    """The same for the classic montage, slides included."""
+    segments = [render_scene(settings, run_dir, index, inputs) for index in range(inputs.count)]
+    names = [transitioned(settings, run_dir, segment, inputs).name for segment in segments]
+    cache = SegmentsIndex.load(run_dir / SEGMENTS_DIR)
+    # A slide is a different file: its own key, so that videos without one keep theirs.
+    return [
+        (name, cache.transitions[str(i)].key if name.startswith("trans_") else cache.scenes[str(i)].key)
+        for i, name in enumerate(names)
+    ]
+
+
 def assemble_from_segments(
     settings: Settings,
     run_dir: Path,
@@ -245,21 +268,17 @@ def assemble_from_segments(
         ValueError: when a scene has neither image nor clip, or the run has no voice yet.
     """
     inputs = load_inputs(settings, run_dir)
-    segments = [render_scene(settings, run_dir, index, inputs) for index in range(inputs.count)]
-    names = [transitioned(settings, run_dir, segment, inputs).name for segment in segments]
+    build = _diagram_segments if settings.assembler.montage == "diagram" else _classic_segments
+    drawn = build(settings, run_dir, inputs)
     folder = run_dir / SEGMENTS_DIR
     cache = SegmentsIndex.load(folder)
-    (folder / "concat.txt").write_text("".join(f"file '{name}'\n" for name in names), encoding="utf-8")
+    (folder / "concat.txt").write_text("".join(f"file '{name}'\n" for name, _ in drawn), encoding="utf-8")
     captions = run_dir / rs.CAPTIONS
     if not captions.exists():
         raise ValueError("captions.ass absent : faites d'abord les sous-titres.")
     cfg = settings.assembler
     parts: list[object] = [
-        # A slide is a different file: its own key, so that videos without one keep theirs.
-        [
-            cache.transitions[str(i)].key if names[i].startswith("trans_") else cache.scenes[str(i)].key
-            for i in range(inputs.count)
-        ],
+        [key for _, key in drawn],
         sha256_file(captions),
         cfg.fps,
         cfg.size,
@@ -343,6 +362,21 @@ def undrawn_2d_warning(run_dir: Path, count: int, clip_scenes: set[int]) -> str 
     )
 
 
+def _preview_picture(settings: Settings, run_dir: Path, index: int, inputs: RenderInputs) -> tuple[Segment, Path]:
+    """The segment of a preview and the file it shows."""
+    if settings.assembler.montage == "diagram":
+        # Late: it loads NumPy and OpenCV.
+        from .diagram_segments import DiagramInputs, render_diagram
+
+        segment = render_diagram(settings, run_dir, index, DiagramInputs(run_dir, inputs))
+        return segment, segment.path
+    why = undrawn_2d(run_dir, index, inputs.clips[index] is not None) if index < len(inputs.clips) else None
+    if why:
+        raise ValueError(why)
+    segment = render_scene(settings, run_dir, index, inputs)
+    return segment, transitioned(settings, run_dir, segment, inputs)
+
+
 def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     """The segment of scene ``index`` with its slice of the voice: ``segments/preview_NN.mp4``.
 
@@ -351,10 +385,7 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
     render that ignored the engine.
     """
     inputs = load_inputs(settings, run_dir)
-    why = undrawn_2d(run_dir, index, inputs.clips[index] is not None) if index < len(inputs.clips) else None
-    if why:
-        raise ValueError(why)
-    segment = render_scene(settings, run_dir, index, inputs)
+    segment, picture = _preview_picture(settings, run_dir, index, inputs)
     voice = run_dir / rs.VOICE
     if not voice.exists():
         raise ValueError("voice.mp3 absent : faites d'abord la voix.")
@@ -367,7 +398,7 @@ def render_preview(settings: Settings, run_dir: Path, index: int) -> Path:
         "error",
         "-y",
         "-i",
-        str(transitioned(settings, run_dir, segment, inputs)),
+        str(picture),
         "-ss",
         f"{start:.6f}",
         "-t",

@@ -32,13 +32,15 @@ from ...core.beam_place import beam_path
 from ...core.camera import plan_camera_2d, scene_depth, scene_move
 from ...core.clip_index import clip_file
 from ...core.config import Settings
+from ...core.diagram_plan import plan_path, sightings_path
 from ...core.drawings import INDEX, LAYERS_DIR, LayersIndex, marks_path
 from ...core.files import write_json_atomic
 from ...core.hashing import sha256_file, sha256_json
 from ...core.local_models import METHOD_VERSION, models_available
-from ...core.run_files import scene_image
+from ...core.run_files import cast_image, scene_image
 from ...core.scene2d_choices import CHOICES, choice_of
 from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET, SEGMENTS_DIR, RenderInputs, SegmentsIndex
+from ..diagram import ENGINE_VERSION as DIAGRAM_VERSION
 from ..motion2d import ENGINE_VERSION
 from ..motion2d.playable import playable
 from ..sound import ambience
@@ -162,6 +164,39 @@ class PreviewState:
                 found.append(_content(placed))
         return found
 
+    @cached_property
+    def _diagram(self) -> list[Any]:
+        """What a scene of the « schéma animé » may show: every drawing and the whole plan (#513).
+
+        More than the exact list of the segment key, which needs the geometry of the world (NumPy): a preview stale a
+        little too often is better than a wrong one.
+        """
+        count = self._inputs.count
+        cast = self._script.get("cast") or []
+        return [
+            DIAGRAM_VERSION,
+            _content(plan_path(self.run_dir)),
+            _content(sightings_path(self.run_dir)),
+            self._inputs.timeline.model_dump(mode="json"),
+            [_content(scene_image(self.visuals, i)) for i in range(count)],
+            [[c.get("id"), c.get("name"), _content(cast_image(self.visuals, str(c.get("id"))))] for c in cast],
+            _content(self.run_dir / rs.CAPTIONS),
+            [scene.get("text") for scene in self._script.get("scenes") or []],
+        ]
+
+    def _diagram_fingerprint(self, index: int) -> list[Any]:
+        cfg = self.settings.assembler
+        sound = self._sounds.get(index)
+        return [
+            "diagram",
+            [SEGMENT_CRF, SEGMENT_PRESET, cfg.fps, cfg.size],
+            [cfg.voice_volume, cfg.ambience.model_dump(mode="json")],
+            _content(self.run_dir / rs.VOICE),
+            index,
+            self._diagram,
+            None if sound is None else [_content(sound[0]), sound[1].secondes],
+        ]
+
     def fingerprint(self, index: int) -> str | None:
         """The hash of everything the preview of scene ``index`` shows and plays; None when it cannot be told."""
         try:
@@ -169,6 +204,9 @@ class PreviewState:
             if not 0 <= index < inputs.count:
                 return None
             cfg = self.settings.assembler
+            if cfg.montage == "diagram":
+                found = self._diagram_fingerprint(index)
+                return sha256_json(found, ensure_ascii=True, sort_keys=True, default=str)[:16]
             sound = self._sounds.get(index)
             fx = inputs.effects.scenes[index] if index < len(inputs.effects.scenes) else None
             parts: list[Any] = [

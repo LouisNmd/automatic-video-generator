@@ -129,6 +129,11 @@ def add_assemble(sub: Subparsers) -> None:
     asm.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
     asm.add_argument("--accept-factcheck", action="store_true", help="Voir resume")
     asm.add_argument(
+        "--montage",
+        choices=["classic", "diagram"],
+        help="Essayer un montage sans changer le réglage : « diagram » = schéma animé",
+    )
+    asm.add_argument(
         "--existing",
         action="store_true",
         help="Monter ce qui existe, sans aucun appel payant (ce que fait l'application) : une image périmée ou un "
@@ -243,6 +248,8 @@ def run_animate(args: argparse.Namespace, settings: Settings, pipeline: Pipeline
 
 
 def run_assemble(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:
+    if args.montage:
+        settings.assembler.montage = args.montage
     return pipeline.assemble(
         args.run_dir, accept_factcheck=args.accept_factcheck, music=args.music, existing=args.existing
     )

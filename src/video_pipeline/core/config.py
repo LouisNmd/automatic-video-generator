@@ -464,6 +464,8 @@ class AmbienceConfig(BaseModel):
 
 
 class AssemblerConfig(BaseModel):
+    #: « diagram » = « schéma animé » (#513): one diagram filmed by a camera, without any cut.
+    montage: Literal["classic", "diagram"] = "classic"
     ken_burns: bool = True
     #: Extra zoom reached at the end of a scene (0.18 = 18 %; short scenes need a visible motion).
     ken_burns_zoom: float = 0.18
