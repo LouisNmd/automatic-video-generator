@@ -1,0 +1,240 @@
+[Script Info]
+Title: Kinetic Captions
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Titan One,66,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,6,2,2,60,60,650,1
+Style: Opening,Titan One,45,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,6,2,2,60,60,650,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.30,Opening,,0,0,0,,{\c&H00FFFF&\fscx115\fscy115}QU'EST-CE{\r} QUI A\NPOUSSÉ NEWTON À\NPERCER SES VOLETS ?
+Dialogue: 0,0:00:00.30,0:00:00.42,Opening,,0,0,0,,QU'EST-CE {\c&H00FFFF&\fscx115\fscy115}QUI{\r} A\NPOUSSÉ NEWTON À\NPERCER SES VOLETS ?
+Dialogue: 0,0:00:00.42,0:00:00.52,Opening,,0,0,0,,QU'EST-CE QUI {\c&H00FFFF&\fscx115\fscy115}A{\r}\NPOUSSÉ NEWTON À\NPERCER SES VOLETS ?
+Dialogue: 0,0:00:00.52,0:00:01.06,Opening,,0,0,0,,QU'EST-CE QUI A\N{\c&H00FFFF&\fscx115\fscy115}POUSSÉ{\r} NEWTON À\NPERCER SES VOLETS ?
+Dialogue: 0,0:00:01.06,0:00:01.34,Opening,,0,0,0,,QU'EST-CE QUI A\NPOUSSÉ {\c&H00FFFF&\fscx115\fscy115}NEWTON{\r} À\NPERCER SES VOLETS ?
+Dialogue: 0,0:00:01.34,0:00:01.46,Opening,,0,0,0,,QU'EST-CE QUI A\NPOUSSÉ NEWTON {\c&H00FFFF&\fscx115\fscy115}À{\r}\NPERCER SES VOLETS ?
+Dialogue: 0,0:00:01.46,0:00:01.78,Opening,,0,0,0,,QU'EST-CE QUI A\NPOUSSÉ NEWTON À\N{\c&H00FFFF&\fscx115\fscy115}PERCER{\r} SES VOLETS ?
+Dialogue: 0,0:00:01.78,0:00:01.94,Opening,,0,0,0,,QU'EST-CE QUI A\NPOUSSÉ NEWTON À\NPERCER {\c&H00FFFF&\fscx115\fscy115}SES{\r} VOLETS ?
+Dialogue: 0,0:00:01.94,0:00:02.74,Opening,,0,0,0,,QU'EST-CE QUI A\NPOUSSÉ NEWTON À\NPERCER SES {\c&H00FFFF&\fscx115\fscy115}VOLETS{\r} ?
+Dialogue: 0,0:00:02.74,0:00:02.82,Opening,,0,0,0,,QU'EST-CE QUI A\NPOUSSÉ NEWTON À\NPERCER SES VOLETS {\c&H00FFFF&\fscx115\fscy115}?{\r}
+Dialogue: 0,0:00:02.84,0:00:02.95,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} 1666\NEN ANGLETERRE
+Dialogue: 0,0:00:02.95,0:00:04.34,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}1666{\r}\NEN ANGLETERRE
+Dialogue: 0,0:00:04.34,0:00:04.58,Default,,0,0,0,,EN 1666\N{\c&H00FFFF&\fscx115\fscy115}EN{\r} ANGLETERRE
+Dialogue: 0,0:00:04.58,0:00:05.38,Default,,0,0,0,,EN 1666\NEN {\c&H00FFFF&\fscx115\fscy115}ANGLETERRE{\r}
+Dialogue: 0,0:00:05.38,0:00:05.50,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} JEUNE ISAAC\NNEWTON SE
+Dialogue: 0,0:00:05.50,0:00:05.78,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}JEUNE{\r} ISAAC\NNEWTON SE
+Dialogue: 0,0:00:05.78,0:00:06.42,Default,,0,0,0,,LE JEUNE {\c&H00FFFF&\fscx115\fscy115}ISAAC{\r}\NNEWTON SE
+Dialogue: 0,0:00:06.42,0:00:06.74,Default,,0,0,0,,LE JEUNE ISAAC\N{\c&H00FFFF&\fscx115\fscy115}NEWTON{\r} SE
+Dialogue: 0,0:00:06.74,0:00:06.94,Default,,0,0,0,,LE JEUNE ISAAC\NNEWTON {\c&H00FFFF&\fscx115\fscy115}SE{\r}
+Dialogue: 0,0:00:06.94,0:00:07.22,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PROCURE{\r} UN\NPRISME DE VERRE
+Dialogue: 0,0:00:07.22,0:00:07.38,Default,,0,0,0,,PROCURE {\c&H00FFFF&\fscx115\fscy115}UN{\r}\NPRISME DE VERRE
+Dialogue: 0,0:00:07.38,0:00:07.78,Default,,0,0,0,,PROCURE UN\N{\c&H00FFFF&\fscx115\fscy115}PRISME{\r} DE VERRE
+Dialogue: 0,0:00:07.78,0:00:07.98,Default,,0,0,0,,PROCURE UN\NPRISME {\c&H00FFFF&\fscx115\fscy115}DE{\r} VERRE
+Dialogue: 0,0:00:07.98,0:00:08.74,Default,,0,0,0,,PROCURE UN\NPRISME DE {\c&H00FFFF&\fscx115\fscy115}VERRE{\r}
+Dialogue: 0,0:00:08.74,0:00:08.82,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}À{\r} L'ÉPOQUE\NBEAUCOUP DE
+Dialogue: 0,0:00:08.82,0:00:09.51,Default,,0,0,0,,À {\c&H00FFFF&\fscx115\fscy115}L'ÉPOQUE{\r}\NBEAUCOUP DE
+Dialogue: 0,0:00:09.51,0:00:09.86,Default,,0,0,0,,À L'ÉPOQUE\N{\c&H00FFFF&\fscx115\fscy115}BEAUCOUP{\r} DE
+Dialogue: 0,0:00:09.86,0:00:10.02,Default,,0,0,0,,À L'ÉPOQUE\NBEAUCOUP {\c&H00FFFF&\fscx115\fscy115}DE{\r}
+Dialogue: 0,0:00:10.02,0:00:10.38,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SAVANTS{\r} TIENNENT\NLA LUMIÈRE
+Dialogue: 0,0:00:10.38,0:00:10.62,Default,,0,0,0,,SAVANTS {\c&H00FFFF&\fscx115\fscy115}TIENNENT{\r}\NLA LUMIÈRE
+Dialogue: 0,0:00:10.62,0:00:10.74,Default,,0,0,0,,SAVANTS TIENNENT\N{\c&H00FFFF&\fscx115\fscy115}LA{\r} LUMIÈRE
+Dialogue: 0,0:00:10.74,0:00:11.10,Default,,0,0,0,,SAVANTS TIENNENT\NLA {\c&H00FFFF&\fscx115\fscy115}LUMIÈRE{\r}
+Dialogue: 0,0:00:11.10,0:00:11.46,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}BLANCHE{\r} POUR\NPURE
+Dialogue: 0,0:00:11.46,0:00:12.02,Default,,0,0,0,,BLANCHE {\c&H00FFFF&\fscx115\fscy115}POUR{\r}\NPURE
+Dialogue: 0,0:00:12.02,0:00:12.39,Default,,0,0,0,,BLANCHE POUR\N{\c&H00FFFF&\fscx115\fscy115}PURE{\r}
+Dialogue: 0,0:00:12.39,0:00:12.50,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} ACCUSENT LE\NVERRE DE LA
+Dialogue: 0,0:00:12.50,0:00:12.90,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}ACCUSENT{\r} LE\NVERRE DE LA
+Dialogue: 0,0:00:12.90,0:00:13.06,Default,,0,0,0,,ET ACCUSENT {\c&H00FFFF&\fscx115\fscy115}LE{\r}\NVERRE DE LA
+Dialogue: 0,0:00:13.06,0:00:13.26,Default,,0,0,0,,ET ACCUSENT LE\N{\c&H00FFFF&\fscx115\fscy115}VERRE{\r} DE LA
+Dialogue: 0,0:00:13.26,0:00:13.34,Default,,0,0,0,,ET ACCUSENT LE\NVERRE {\c&H00FFFF&\fscx115\fscy115}DE{\r} LA
+Dialogue: 0,0:00:13.34,0:00:13.54,Default,,0,0,0,,ET ACCUSENT LE\NVERRE DE {\c&H00FFFF&\fscx115\fscy115}LA{\r}
+Dialogue: 0,0:00:13.54,0:00:14.50,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}TEINDRE{\r}
+Dialogue: 0,0:00:14.50,0:00:15.06,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}NEWTON{\r} FERME SES\NVOLETS
+Dialogue: 0,0:00:15.06,0:00:15.38,Default,,0,0,0,,NEWTON {\c&H00FFFF&\fscx115\fscy115}FERME{\r} SES\NVOLETS
+Dialogue: 0,0:00:15.38,0:00:15.54,Default,,0,0,0,,NEWTON FERME {\c&H00FFFF&\fscx115\fscy115}SES{\r}\NVOLETS
+Dialogue: 0,0:00:15.54,0:00:16.18,Default,,0,0,0,,NEWTON FERME SES\N{\c&H00FFFF&\fscx115\fscy115}VOLETS{\r}
+Dialogue: 0,0:00:16.18,0:00:16.34,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}Y{\r} PERCE UN TROU\NMINUSCULE ET
+Dialogue: 0,0:00:16.34,0:00:16.62,Default,,0,0,0,,Y {\c&H00FFFF&\fscx115\fscy115}PERCE{\r} UN TROU\NMINUSCULE ET
+Dialogue: 0,0:00:16.62,0:00:16.74,Default,,0,0,0,,Y PERCE {\c&H00FFFF&\fscx115\fscy115}UN{\r} TROU\NMINUSCULE ET
+Dialogue: 0,0:00:16.74,0:00:17.10,Default,,0,0,0,,Y PERCE UN {\c&H00FFFF&\fscx115\fscy115}TROU{\r}\NMINUSCULE ET
+Dialogue: 0,0:00:17.10,0:00:17.94,Default,,0,0,0,,Y PERCE UN TROU\N{\c&H00FFFF&\fscx115\fscy115}MINUSCULE{\r} ET
+Dialogue: 0,0:00:17.94,0:00:18.06,Default,,0,0,0,,Y PERCE UN TROU\NMINUSCULE {\c&H00FFFF&\fscx115\fscy115}ET{\r}
+Dialogue: 0,0:00:18.06,0:00:18.26,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LAISSE{\r} ENTRER UN\NSEUL RAYON DE
+Dialogue: 0,0:00:18.26,0:00:18.74,Default,,0,0,0,,LAISSE {\c&H00FFFF&\fscx115\fscy115}ENTRER{\r} UN\NSEUL RAYON DE
+Dialogue: 0,0:00:18.74,0:00:18.98,Default,,0,0,0,,LAISSE ENTRER {\c&H00FFFF&\fscx115\fscy115}UN{\r}\NSEUL RAYON DE
+Dialogue: 0,0:00:18.98,0:00:19.22,Default,,0,0,0,,LAISSE ENTRER UN\N{\c&H00FFFF&\fscx115\fscy115}SEUL{\r} RAYON DE
+Dialogue: 0,0:00:19.22,0:00:19.50,Default,,0,0,0,,LAISSE ENTRER UN\NSEUL {\c&H00FFFF&\fscx115\fscy115}RAYON{\r} DE
+Dialogue: 0,0:00:19.50,0:00:19.62,Default,,0,0,0,,LAISSE ENTRER UN\NSEUL RAYON {\c&H00FFFF&\fscx115\fscy115}DE{\r}
+Dialogue: 0,0:00:19.62,0:00:20.52,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SOLEIL{\r}
+Dialogue: 0,0:00:20.52,0:00:20.86,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} LÀ\NLE RAYON
+Dialogue: 0,0:00:20.86,0:00:21.22,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}LÀ{\r}\NLE RAYON
+Dialogue: 0,0:00:21.22,0:00:21.30,Default,,0,0,0,,ET LÀ\N{\c&H00FFFF&\fscx115\fscy115}LE{\r} RAYON
+Dialogue: 0,0:00:21.30,0:00:21.70,Default,,0,0,0,,ET LÀ\NLE {\c&H00FFFF&\fscx115\fscy115}RAYON{\r}
+Dialogue: 0,0:00:21.70,0:00:22.26,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}TRAVERSE{\r} LE\NPRISME
+Dialogue: 0,0:00:22.26,0:00:22.42,Default,,0,0,0,,TRAVERSE {\c&H00FFFF&\fscx115\fscy115}LE{\r}\NPRISME
+Dialogue: 0,0:00:22.42,0:00:23.03,Default,,0,0,0,,TRAVERSE LE\N{\c&H00FFFF&\fscx115\fscy115}PRISME{\r}
+Dialogue: 0,0:00:23.03,0:00:23.14,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} UNE BANDE DE\NCOULEURS S'ÉTALE
+Dialogue: 0,0:00:23.14,0:00:23.46,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}UNE{\r} BANDE DE\NCOULEURS S'ÉTALE
+Dialogue: 0,0:00:23.46,0:00:23.66,Default,,0,0,0,,ET UNE {\c&H00FFFF&\fscx115\fscy115}BANDE{\r} DE\NCOULEURS S'ÉTALE
+Dialogue: 0,0:00:23.66,0:00:23.78,Default,,0,0,0,,ET UNE BANDE {\c&H00FFFF&\fscx115\fscy115}DE{\r}\NCOULEURS S'ÉTALE
+Dialogue: 0,0:00:23.78,0:00:24.22,Default,,0,0,0,,ET UNE BANDE DE\N{\c&H00FFFF&\fscx115\fscy115}COULEURS{\r} S'ÉTALE
+Dialogue: 0,0:00:24.22,0:00:24.74,Default,,0,0,0,,ET UNE BANDE DE\NCOULEURS {\c&H00FFFF&\fscx115\fscy115}S'ÉTALE{\r}
+Dialogue: 0,0:00:24.74,0:00:24.86,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SUR{\r} LE MUR
+Dialogue: 0,0:00:24.86,0:00:24.98,Default,,0,0,0,,SUR {\c&H00FFFF&\fscx115\fscy115}LE{\r} MUR
+Dialogue: 0,0:00:24.98,0:00:25.78,Default,,0,0,0,,SUR LE {\c&H00FFFF&\fscx115\fscy115}MUR{\r}
+Dialogue: 0,0:00:25.78,0:00:25.94,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} MUR EST À\NPLUS DE SIX
+Dialogue: 0,0:00:25.94,0:00:26.18,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}MUR{\r} EST À\NPLUS DE SIX
+Dialogue: 0,0:00:26.18,0:00:26.34,Default,,0,0,0,,LE MUR {\c&H00FFFF&\fscx115\fscy115}EST{\r} À\NPLUS DE SIX
+Dialogue: 0,0:00:26.34,0:00:26.42,Default,,0,0,0,,LE MUR EST {\c&H00FFFF&\fscx115\fscy115}À{\r}\NPLUS DE SIX
+Dialogue: 0,0:00:26.42,0:00:26.58,Default,,0,0,0,,LE MUR EST À\N{\c&H00FFFF&\fscx115\fscy115}PLUS{\r} DE SIX
+Dialogue: 0,0:00:26.58,0:00:26.82,Default,,0,0,0,,LE MUR EST À\NPLUS {\c&H00FFFF&\fscx115\fscy115}DE{\r} SIX
+Dialogue: 0,0:00:26.82,0:00:27.02,Default,,0,0,0,,LE MUR EST À\NPLUS DE {\c&H00FFFF&\fscx115\fscy115}SIX{\r}
+Dialogue: 0,0:00:27.02,0:00:27.38,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}MÈTRES{\r} DU\NPRISME
+Dialogue: 0,0:00:27.38,0:00:27.50,Default,,0,0,0,,MÈTRES {\c&H00FFFF&\fscx115\fscy115}DU{\r}\NPRISME
+Dialogue: 0,0:00:27.50,0:00:28.34,Default,,0,0,0,,MÈTRES DU\N{\c&H00FFFF&\fscx115\fscy115}PRISME{\r}
+Dialogue: 0,0:00:28.34,0:00:28.86,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}NEWTON{\r} MESURE\NCETTE BANDE
+Dialogue: 0,0:00:28.86,0:00:29.14,Default,,0,0,0,,NEWTON {\c&H00FFFF&\fscx115\fscy115}MESURE{\r}\NCETTE BANDE
+Dialogue: 0,0:00:29.14,0:00:29.38,Default,,0,0,0,,NEWTON MESURE\N{\c&H00FFFF&\fscx115\fscy115}CETTE{\r} BANDE
+Dialogue: 0,0:00:29.38,0:00:29.99,Default,,0,0,0,,NEWTON MESURE\NCETTE {\c&H00FFFF&\fscx115\fscy115}BANDE{\r}
+Dialogue: 0,0:00:29.99,0:00:30.10,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} LA TROUVE\NCINQ FOIS PLUS
+Dialogue: 0,0:00:30.10,0:00:30.22,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}LA{\r} TROUVE\NCINQ FOIS PLUS
+Dialogue: 0,0:00:30.22,0:00:30.62,Default,,0,0,0,,ET LA {\c&H00FFFF&\fscx115\fscy115}TROUVE{\r}\NCINQ FOIS PLUS
+Dialogue: 0,0:00:30.62,0:00:30.90,Default,,0,0,0,,ET LA TROUVE\N{\c&H00FFFF&\fscx115\fscy115}CINQ{\r} FOIS PLUS
+Dialogue: 0,0:00:30.90,0:00:31.06,Default,,0,0,0,,ET LA TROUVE\NCINQ {\c&H00FFFF&\fscx115\fscy115}FOIS{\r} PLUS
+Dialogue: 0,0:00:31.06,0:00:31.22,Default,,0,0,0,,ET LA TROUVE\NCINQ FOIS {\c&H00FFFF&\fscx115\fscy115}PLUS{\r}
+Dialogue: 0,0:00:31.22,0:00:31.62,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LONGUE{\r} QUE\NLARGE
+Dialogue: 0,0:00:31.62,0:00:32.14,Default,,0,0,0,,LONGUE {\c&H00FFFF&\fscx115\fscy115}QUE{\r}\NLARGE
+Dialogue: 0,0:00:32.14,0:00:32.63,Default,,0,0,0,,LONGUE QUE\N{\c&H00FFFF&\fscx115\fscy115}LARGE{\r}
+Dialogue: 0,0:00:32.63,0:00:32.90,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SAUF{\r} QUE\NSELON LES LOIS
+Dialogue: 0,0:00:32.90,0:00:33.22,Default,,0,0,0,,SAUF {\c&H00FFFF&\fscx115\fscy115}QUE{\r}\NSELON LES LOIS
+Dialogue: 0,0:00:33.22,0:00:33.50,Default,,0,0,0,,SAUF QUE\N{\c&H00FFFF&\fscx115\fscy115}SELON{\r} LES LOIS
+Dialogue: 0,0:00:33.50,0:00:33.62,Default,,0,0,0,,SAUF QUE\NSELON {\c&H00FFFF&\fscx115\fscy115}LES{\r} LOIS
+Dialogue: 0,0:00:33.62,0:00:33.82,Default,,0,0,0,,SAUF QUE\NSELON LES {\c&H00FFFF&\fscx115\fscy115}LOIS{\r}
+Dialogue: 0,0:00:33.82,0:00:33.88,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}DE{\r} L'OPTIQUE\NNEWTON ATTENDAIT
+Dialogue: 0,0:00:33.88,0:00:34.92,Default,,0,0,0,,DE {\c&H00FFFF&\fscx115\fscy115}L'OPTIQUE{\r}\NNEWTON ATTENDAIT
+Dialogue: 0,0:00:34.92,0:00:35.18,Default,,0,0,0,,DE L'OPTIQUE\N{\c&H00FFFF&\fscx115\fscy115}NEWTON{\r} ATTENDAIT
+Dialogue: 0,0:00:35.18,0:00:35.54,Default,,0,0,0,,DE L'OPTIQUE\NNEWTON {\c&H00FFFF&\fscx115\fscy115}ATTENDAIT{\r}
+Dialogue: 0,0:00:35.54,0:00:35.70,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}UN{\r} SIMPLE ROND\NDE LUMIÈRE
+Dialogue: 0,0:00:35.70,0:00:36.10,Default,,0,0,0,,UN {\c&H00FFFF&\fscx115\fscy115}SIMPLE{\r} ROND\NDE LUMIÈRE
+Dialogue: 0,0:00:36.10,0:00:36.30,Default,,0,0,0,,UN SIMPLE {\c&H00FFFF&\fscx115\fscy115}ROND{\r}\NDE LUMIÈRE
+Dialogue: 0,0:00:36.30,0:00:36.42,Default,,0,0,0,,UN SIMPLE ROND\N{\c&H00FFFF&\fscx115\fscy115}DE{\r} LUMIÈRE
+Dialogue: 0,0:00:36.42,0:00:37.40,Default,,0,0,0,,UN SIMPLE ROND\NDE {\c&H00FFFF&\fscx115\fscy115}LUMIÈRE{\r}
+Dialogue: 0,0:00:37.40,0:00:37.54,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}POUR{\r} COMPRENDRE\NIL DRESSE
+Dialogue: 0,0:00:37.54,0:00:38.26,Default,,0,0,0,,POUR {\c&H00FFFF&\fscx115\fscy115}COMPRENDRE{\r}\NIL DRESSE
+Dialogue: 0,0:00:38.26,0:00:38.42,Default,,0,0,0,,POUR COMPRENDRE\N{\c&H00FFFF&\fscx115\fscy115}IL{\r} DRESSE
+Dialogue: 0,0:00:38.42,0:00:38.74,Default,,0,0,0,,POUR COMPRENDRE\NIL {\c&H00FFFF&\fscx115\fscy115}DRESSE{\r}
+Dialogue: 0,0:00:38.74,0:00:39.06,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}DERRIÈRE{\r} LE\NPRISME UNE
+Dialogue: 0,0:00:39.06,0:00:39.22,Default,,0,0,0,,DERRIÈRE {\c&H00FFFF&\fscx115\fscy115}LE{\r}\NPRISME UNE
+Dialogue: 0,0:00:39.22,0:00:39.62,Default,,0,0,0,,DERRIÈRE LE\N{\c&H00FFFF&\fscx115\fscy115}PRISME{\r} UNE
+Dialogue: 0,0:00:39.62,0:00:39.86,Default,,0,0,0,,DERRIÈRE LE\NPRISME {\c&H00FFFF&\fscx115\fscy115}UNE{\r}
+Dialogue: 0,0:00:39.86,0:00:40.30,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PLANCHE{\r} PERCÉE\ND'UN PETIT TROU
+Dialogue: 0,0:00:40.30,0:00:40.55,Default,,0,0,0,,PLANCHE {\c&H00FFFF&\fscx115\fscy115}PERCÉE{\r}\ND'UN PETIT TROU
+Dialogue: 0,0:00:40.55,0:00:40.74,Default,,0,0,0,,PLANCHE PERCÉE\N{\c&H00FFFF&\fscx115\fscy115}D'UN{\r} PETIT TROU
+Dialogue: 0,0:00:40.74,0:00:41.02,Default,,0,0,0,,PLANCHE PERCÉE\ND'UN {\c&H00FFFF&\fscx115\fscy115}PETIT{\r} TROU
+Dialogue: 0,0:00:41.02,0:00:41.70,Default,,0,0,0,,PLANCHE PERCÉE\ND'UN PETIT {\c&H00FFFF&\fscx115\fscy115}TROU{\r}
+Dialogue: 0,0:00:41.70,0:00:41.86,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} TROU NE\NLAISSE PASSER
+Dialogue: 0,0:00:41.86,0:00:42.10,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}TROU{\r} NE\NLAISSE PASSER
+Dialogue: 0,0:00:42.10,0:00:42.23,Default,,0,0,0,,LE TROU {\c&H00FFFF&\fscx115\fscy115}NE{\r}\NLAISSE PASSER
+Dialogue: 0,0:00:42.23,0:00:42.50,Default,,0,0,0,,LE TROU NE\N{\c&H00FFFF&\fscx115\fscy115}LAISSE{\r} PASSER
+Dialogue: 0,0:00:42.50,0:00:42.86,Default,,0,0,0,,LE TROU NE\NLAISSE {\c&H00FFFF&\fscx115\fscy115}PASSER{\r}
+Dialogue: 0,0:00:42.86,0:00:43.10,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}QU'UNE{\r} SEULE\NCOULEUR
+Dialogue: 0,0:00:43.10,0:00:43.38,Default,,0,0,0,,QU'UNE {\c&H00FFFF&\fscx115\fscy115}SEULE{\r}\NCOULEUR
+Dialogue: 0,0:00:43.38,0:00:43.99,Default,,0,0,0,,QU'UNE SEULE\N{\c&H00FFFF&\fscx115\fscy115}COULEUR{\r}
+Dialogue: 0,0:00:43.99,0:00:44.18,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}QU'IL{\r} ENVOIE\NDANS UN DEUXIÈME
+Dialogue: 0,0:00:44.18,0:00:44.47,Default,,0,0,0,,QU'IL {\c&H00FFFF&\fscx115\fscy115}ENVOIE{\r}\NDANS UN DEUXIÈME
+Dialogue: 0,0:00:44.47,0:00:44.66,Default,,0,0,0,,QU'IL ENVOIE\N{\c&H00FFFF&\fscx115\fscy115}DANS{\r} UN DEUXIÈME
+Dialogue: 0,0:00:44.66,0:00:44.78,Default,,0,0,0,,QU'IL ENVOIE\NDANS {\c&H00FFFF&\fscx115\fscy115}UN{\r} DEUXIÈME
+Dialogue: 0,0:00:44.78,0:00:45.22,Default,,0,0,0,,QU'IL ENVOIE\NDANS UN {\c&H00FFFF&\fscx115\fscy115}DEUXIÈME{\r}
+Dialogue: 0,0:00:45.22,0:00:46.07,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PRISME{\r}
+Dialogue: 0,0:00:46.07,0:00:46.18,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ELLE{\r} EN SORT\NINCHANGÉE
+Dialogue: 0,0:00:46.18,0:00:46.50,Default,,0,0,0,,ELLE {\c&H00FFFF&\fscx115\fscy115}EN{\r} SORT\NINCHANGÉE
+Dialogue: 0,0:00:46.50,0:00:46.74,Default,,0,0,0,,ELLE EN {\c&H00FFFF&\fscx115\fscy115}SORT{\r}\NINCHANGÉE
+Dialogue: 0,0:00:46.74,0:00:47.80,Default,,0,0,0,,ELLE EN SORT\N{\c&H00FFFF&\fscx115\fscy115}INCHANGÉE{\r}
+Dialogue: 0,0:00:47.80,0:00:47.98,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} ROUGE RESTE\NROUGE
+Dialogue: 0,0:00:47.98,0:00:48.26,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}ROUGE{\r} RESTE\NROUGE
+Dialogue: 0,0:00:48.26,0:00:48.66,Default,,0,0,0,,LE ROUGE {\c&H00FFFF&\fscx115\fscy115}RESTE{\r}\NROUGE
+Dialogue: 0,0:00:48.66,0:00:49.22,Default,,0,0,0,,LE ROUGE RESTE\N{\c&H00FFFF&\fscx115\fscy115}ROUGE{\r}
+Dialogue: 0,0:00:49.22,0:00:49.38,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} BLEU RESTE\NBLEU
+Dialogue: 0,0:00:49.38,0:00:49.86,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}BLEU{\r} RESTE\NBLEU
+Dialogue: 0,0:00:49.86,0:00:50.26,Default,,0,0,0,,LE BLEU {\c&H00FFFF&\fscx115\fscy115}RESTE{\r}\NBLEU
+Dialogue: 0,0:00:50.26,0:00:50.94,Default,,0,0,0,,LE BLEU RESTE\N{\c&H00FFFF&\fscx115\fscy115}BLEU{\r}
+Dialogue: 0,0:00:50.94,0:00:51.06,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SI{\r} LE VERRE\NTEINTAIT LA
+Dialogue: 0,0:00:51.06,0:00:51.22,Default,,0,0,0,,SI {\c&H00FFFF&\fscx115\fscy115}LE{\r} VERRE\NTEINTAIT LA
+Dialogue: 0,0:00:51.22,0:00:51.50,Default,,0,0,0,,SI LE {\c&H00FFFF&\fscx115\fscy115}VERRE{\r}\NTEINTAIT LA
+Dialogue: 0,0:00:51.50,0:00:51.78,Default,,0,0,0,,SI LE VERRE\N{\c&H00FFFF&\fscx115\fscy115}TEINTAIT{\r} LA
+Dialogue: 0,0:00:51.78,0:00:51.86,Default,,0,0,0,,SI LE VERRE\NTEINTAIT {\c&H00FFFF&\fscx115\fscy115}LA{\r}
+Dialogue: 0,0:00:51.86,0:00:52.58,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LUMIÈRE{\r}\NLA COULEUR
+Dialogue: 0,0:00:52.58,0:00:52.74,Default,,0,0,0,,LUMIÈRE\N{\c&H00FFFF&\fscx115\fscy115}LA{\r} COULEUR
+Dialogue: 0,0:00:52.74,0:00:53.22,Default,,0,0,0,,LUMIÈRE\NLA {\c&H00FFFF&\fscx115\fscy115}COULEUR{\r}
+Dialogue: 0,0:00:53.22,0:00:53.58,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}CHANGERAIT{\r}\NENCORE
+Dialogue: 0,0:00:53.58,0:00:54.42,Default,,0,0,0,,CHANGERAIT\N{\c&H00FFFF&\fscx115\fscy115}ENCORE{\r}
+Dialogue: 0,0:00:54.42,0:00:54.82,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}OR{\r} RIEN NE\NCHANGE
+Dialogue: 0,0:00:54.82,0:00:55.14,Default,,0,0,0,,OR {\c&H00FFFF&\fscx115\fscy115}RIEN{\r} NE\NCHANGE
+Dialogue: 0,0:00:55.14,0:00:55.30,Default,,0,0,0,,OR RIEN {\c&H00FFFF&\fscx115\fscy115}NE{\r}\NCHANGE
+Dialogue: 0,0:00:55.30,0:00:56.10,Default,,0,0,0,,OR RIEN NE\N{\c&H00FFFF&\fscx115\fscy115}CHANGE{\r}
+Dialogue: 0,0:00:56.10,0:00:56.42,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}VOILÀ{\r} POURQUOI\NLA BANDE S'ÉTIRE
+Dialogue: 0,0:00:56.42,0:00:56.74,Default,,0,0,0,,VOILÀ {\c&H00FFFF&\fscx115\fscy115}POURQUOI{\r}\NLA BANDE S'ÉTIRE
+Dialogue: 0,0:00:56.74,0:00:56.94,Default,,0,0,0,,VOILÀ POURQUOI\N{\c&H00FFFF&\fscx115\fscy115}LA{\r} BANDE S'ÉTIRE
+Dialogue: 0,0:00:56.94,0:00:57.14,Default,,0,0,0,,VOILÀ POURQUOI\NLA {\c&H00FFFF&\fscx115\fscy115}BANDE{\r} S'ÉTIRE
+Dialogue: 0,0:00:57.14,0:00:57.96,Default,,0,0,0,,VOILÀ POURQUOI\NLA BANDE {\c&H00FFFF&\fscx115\fscy115}S'ÉTIRE{\r}
+Dialogue: 0,0:00:57.96,0:00:58.02,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}{\r}\NLE ROUGE DÉVIE
+Dialogue: 0,0:00:58.02,0:00:58.18,Default,,0,0,0,,\N{\c&H00FFFF&\fscx115\fscy115}LE{\r} ROUGE DÉVIE
+Dialogue: 0,0:00:58.18,0:00:58.58,Default,,0,0,0,,\NLE {\c&H00FFFF&\fscx115\fscy115}ROUGE{\r} DÉVIE
+Dialogue: 0,0:00:58.58,0:00:58.82,Default,,0,0,0,,\NLE ROUGE {\c&H00FFFF&\fscx115\fscy115}DÉVIE{\r}
+Dialogue: 0,0:00:58.82,0:00:58.98,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} MOINS\NLE VIOLET LE
+Dialogue: 0,0:00:58.98,0:00:59.54,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}MOINS{\r}\NLE VIOLET LE
+Dialogue: 0,0:00:59.54,0:00:59.66,Default,,0,0,0,,LE MOINS\N{\c&H00FFFF&\fscx115\fscy115}LE{\r} VIOLET LE
+Dialogue: 0,0:00:59.66,0:01:00.26,Default,,0,0,0,,LE MOINS\NLE {\c&H00FFFF&\fscx115\fscy115}VIOLET{\r} LE
+Dialogue: 0,0:01:00.26,0:01:00.70,Default,,0,0,0,,LE MOINS\NLE VIOLET {\c&H00FFFF&\fscx115\fscy115}LE{\r}
+Dialogue: 0,0:01:00.70,0:01:01.22,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PLUS{\r}
+Dialogue: 0,0:01:01.22,0:01:01.62,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}NEWTON{\r} FAIT\NENSUITE LE
+Dialogue: 0,0:01:01.62,0:01:01.78,Default,,0,0,0,,NEWTON {\c&H00FFFF&\fscx115\fscy115}FAIT{\r}\NENSUITE LE
+Dialogue: 0,0:01:01.78,0:01:02.18,Default,,0,0,0,,NEWTON FAIT\N{\c&H00FFFF&\fscx115\fscy115}ENSUITE{\r} LE
+Dialogue: 0,0:01:02.18,0:01:02.34,Default,,0,0,0,,NEWTON FAIT\NENSUITE {\c&H00FFFF&\fscx115\fscy115}LE{\r}
+Dialogue: 0,0:01:02.34,0:01:02.66,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}CHEMIN{\r} INVERSE \NIL RASSEMBLE LES
+Dialogue: 0,0:01:02.66,0:01:03.58,Default,,0,0,0,,CHEMIN {\c&H00FFFF&\fscx115\fscy115}INVERSE{\r} \NIL RASSEMBLE LES
+Dialogue: 0,0:01:03.58,0:01:03.66,Default,,0,0,0,,CHEMIN INVERSE {\c&H00FFFF&\fscx115\fscy115}{\r}\NIL RASSEMBLE LES
+Dialogue: 0,0:01:03.66,0:01:03.82,Default,,0,0,0,,CHEMIN INVERSE \N{\c&H00FFFF&\fscx115\fscy115}IL{\r} RASSEMBLE LES
+Dialogue: 0,0:01:03.82,0:01:04.26,Default,,0,0,0,,CHEMIN INVERSE \NIL {\c&H00FFFF&\fscx115\fscy115}RASSEMBLE{\r} LES
+Dialogue: 0,0:01:04.26,0:01:04.42,Default,,0,0,0,,CHEMIN INVERSE \NIL RASSEMBLE {\c&H00FFFF&\fscx115\fscy115}LES{\r}
+Dialogue: 0,0:01:04.42,0:01:04.70,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}COULEURS{\r} EN UN\NPOINT
+Dialogue: 0,0:01:04.70,0:01:04.82,Default,,0,0,0,,COULEURS {\c&H00FFFF&\fscx115\fscy115}EN{\r} UN\NPOINT
+Dialogue: 0,0:01:04.82,0:01:05.22,Default,,0,0,0,,COULEURS EN {\c&H00FFFF&\fscx115\fscy115}UN{\r}\NPOINT
+Dialogue: 0,0:01:05.22,0:01:05.54,Default,,0,0,0,,COULEURS EN UN\N{\c&H00FFFF&\fscx115\fscy115}POINT{\r}
+Dialogue: 0,0:01:05.54,0:01:05.70,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} LE BLANC\NRENAÎT
+Dialogue: 0,0:01:05.70,0:01:05.86,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}LE{\r} BLANC\NRENAÎT
+Dialogue: 0,0:01:05.86,0:01:06.26,Default,,0,0,0,,ET LE {\c&H00FFFF&\fscx115\fscy115}BLANC{\r}\NRENAÎT
+Dialogue: 0,0:01:06.26,0:01:07.06,Default,,0,0,0,,ET LE BLANC\N{\c&H00FFFF&\fscx115\fscy115}RENAÎT{\r}
+Dialogue: 0,0:01:07.06,0:01:07.22,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LE{\r} VERRE N'A\NDONC RIEN
+Dialogue: 0,0:01:07.22,0:01:07.46,Default,,0,0,0,,LE {\c&H00FFFF&\fscx115\fscy115}VERRE{\r} N'A\NDONC RIEN
+Dialogue: 0,0:01:07.46,0:01:07.62,Default,,0,0,0,,LE VERRE {\c&H00FFFF&\fscx115\fscy115}N'A{\r}\NDONC RIEN
+Dialogue: 0,0:01:07.62,0:01:07.86,Default,,0,0,0,,LE VERRE N'A\N{\c&H00FFFF&\fscx115\fscy115}DONC{\r} RIEN
+Dialogue: 0,0:01:07.86,0:01:08.18,Default,,0,0,0,,LE VERRE N'A\NDONC {\c&H00FFFF&\fscx115\fscy115}RIEN{\r}
+Dialogue: 0,0:01:08.18,0:01:09.00,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}INVENTÉ{\r} \NIL A SIMPLEMENT
+Dialogue: 0,0:01:09.00,0:01:09.06,Default,,0,0,0,,INVENTÉ {\c&H00FFFF&\fscx115\fscy115}{\r}\NIL A SIMPLEMENT
+Dialogue: 0,0:01:09.06,0:01:09.22,Default,,0,0,0,,INVENTÉ \N{\c&H00FFFF&\fscx115\fscy115}IL{\r} A SIMPLEMENT
+Dialogue: 0,0:01:09.22,0:01:09.38,Default,,0,0,0,,INVENTÉ \NIL {\c&H00FFFF&\fscx115\fscy115}A{\r} SIMPLEMENT
+Dialogue: 0,0:01:09.38,0:01:09.94,Default,,0,0,0,,INVENTÉ \NIL A {\c&H00FFFF&\fscx115\fscy115}SIMPLEMENT{\r}
+Dialogue: 0,0:01:09.94,0:01:10.50,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SÉPARÉ{\r} CE QUE LA\NLUMIÈRE CACHAIT
+Dialogue: 0,0:01:10.50,0:01:10.62,Default,,0,0,0,,SÉPARÉ {\c&H00FFFF&\fscx115\fscy115}CE{\r} QUE LA\NLUMIÈRE CACHAIT
+Dialogue: 0,0:01:10.62,0:01:10.70,Default,,0,0,0,,SÉPARÉ CE {\c&H00FFFF&\fscx115\fscy115}QUE{\r} LA\NLUMIÈRE CACHAIT
+Dialogue: 0,0:01:10.70,0:01:10.82,Default,,0,0,0,,SÉPARÉ CE QUE {\c&H00FFFF&\fscx115\fscy115}LA{\r}\NLUMIÈRE CACHAIT
+Dialogue: 0,0:01:10.82,0:01:11.26,Default,,0,0,0,,SÉPARÉ CE QUE LA\N{\c&H00FFFF&\fscx115\fscy115}LUMIÈRE{\r} CACHAIT
+Dialogue: 0,0:01:11.26,0:01:12.10,Default,,0,0,0,,SÉPARÉ CE QUE LA\NLUMIÈRE {\c&H00FFFF&\fscx115\fscy115}CACHAIT{\r}
+Dialogue: 0,0:01:12.10,0:01:12.22,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LA{\r} LUMIÈRE\NBLANCHE N'EST
+Dialogue: 0,0:01:12.22,0:01:12.58,Default,,0,0,0,,LA {\c&H00FFFF&\fscx115\fscy115}LUMIÈRE{\r}\NBLANCHE N'EST
+Dialogue: 0,0:01:12.58,0:01:12.95,Default,,0,0,0,,LA LUMIÈRE\N{\c&H00FFFF&\fscx115\fscy115}BLANCHE{\r} N'EST
+Dialogue: 0,0:01:12.95,0:01:13.14,Default,,0,0,0,,LA LUMIÈRE\NBLANCHE {\c&H00FFFF&\fscx115\fscy115}N'EST{\r}
+Dialogue: 0,0:01:13.14,0:01:13.30,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PAS{\r} BLANCHE\NC'EST TOUTES LES
+Dialogue: 0,0:01:13.30,0:01:13.99,Default,,0,0,0,,PAS {\c&H00FFFF&\fscx115\fscy115}BLANCHE{\r}\NC'EST TOUTES LES
+Dialogue: 0,0:01:13.99,0:01:14.30,Default,,0,0,0,,PAS BLANCHE\N{\c&H00FFFF&\fscx115\fscy115}C'EST{\r} TOUTES LES
+Dialogue: 0,0:01:14.30,0:01:14.54,Default,,0,0,0,,PAS BLANCHE\NC'EST {\c&H00FFFF&\fscx115\fscy115}TOUTES{\r} LES
+Dialogue: 0,0:01:14.54,0:01:14.66,Default,,0,0,0,,PAS BLANCHE\NC'EST TOUTES {\c&H00FFFF&\fscx115\fscy115}LES{\r}
+Dialogue: 0,0:01:14.66,0:01:15.40,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}COULEURS{\r}\NMÉLANGÉES
+Dialogue: 0,0:01:15.40,0:01:16.18,Default,,0,0,0,,COULEURS\N{\c&H00FFFF&\fscx115\fscy115}MÉLANGÉES{\r}

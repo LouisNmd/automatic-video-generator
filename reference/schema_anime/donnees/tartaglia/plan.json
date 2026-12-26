@@ -1,0 +1,18 @@
+{"scenes": [
+  {"figure": "loupe", "focus": "main", "texte": "IL JURE", "quand": ["jure"], "lien": ""},
+  {"figure": "repere", "date": "1535", "texte": "NICCOLÒ TARTAGLIA", "quand": ["Niccolò"], "lien": ""},
+  {"figure": "egal", "paires": [["TARTAGLIA", "=", "LE BÈGUE"]], "quand": ["surnom", "bègue"], "lien": "PUIS"},
+  {"figure": "loupe", "focus": "équations", "texte": "PROFESSEUR", "quand": ["professeur"], "lien": ""},
+  {"figure": "relation", "genre": "contre", "a": {"objet": "savant de gauche"}, "b": {"objet": "savant de droite"}, "texte": "DUEL", "quand": ["duels"], "lien": "DONC"},
+  {"figure": "loupe", "focus": "lettre", "texte": "MÉTHODE CACHÉE", "quand": ["cache"], "lien": ""},
+  {"figure": "nombre", "valeur": 30, "unite": "PROBLÈMES RÉSOLUS", "quand": ["30", "trente"], "lien": "ALORS"},
+  {"figure": "relation", "genre": "vers", "a": {"perso": "cardan"}, "b": {"texte": "LA FORMULE"}, "texte": "VEUT", "quand": ["veut"], "lien": "MAIS"},
+  {"figure": "relation", "genre": "refuse", "a": {"perso": "cardan"}, "b": {"perso": "tartaglia"}, "texte": "REFUS", "quand": ["refuse"], "lien": "PUIS"},
+  {"figure": "croyance", "id": "serment", "date": "1539", "titre": "CARDAN JURE", "texte": "SILENCE ABSOLU", "quand": ["silence"], "lien": "ALORS"},
+  {"figure": "relation", "genre": "vers", "a": {"perso": "tartaglia"}, "b": {"perso": "cardan"}, "texte": "LA FORMULE", "quand": ["livre"], "lien": "MAIS"},
+  {"figure": "frise", "points": [["1539", "LE SERMENT"], ["+6", "ARS MAGNA"]], "quand": ["publie"], "lien": "DONC"},
+  {"figure": "verdict", "id": "serment", "vrai": false, "quand": ["imprimé"], "lien": "", "mot": "TRAHI"},
+  {"figure": "relation", "genre": "vers", "a": {"perso": "tartaglia"}, "b": {"perso": "cardan"}, "texte": "ACCUSE", "quand": ["accusateur"], "lien": "MAIS"},
+  {"figure": "frise", "points": [["DEL FERRO", ""], ["TARTAGLIA", ""]], "milieu": "AVANT", "quand": ["Ferro"], "lien": "RÉSULTAT"},
+  {"figure": "repere", "texte": "FORMULE DE CARDAN", "quand": ["formule"], "lien": ""}
+]}

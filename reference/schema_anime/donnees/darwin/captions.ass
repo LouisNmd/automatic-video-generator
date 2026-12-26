@@ -1,0 +1,280 @@
+[Script Info]
+Title: Kinetic Captions
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Titan One,66,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,6,2,2,60,60,650,1
+Style: Opening,Titan One,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,6,2,2,60,60,650,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.44,Opening,,0,0,0,,{\c&H00FFFF&\fscx115\fscy115}COMMENT{\r} DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:00.44,0:00:00.88,Opening,,0,0,0,,COMMENT {\c&H00FFFF&\fscx115\fscy115}DARWIN{\r} A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:00.88,0:00:01.28,Opening,,0,0,0,,COMMENT DARWIN {\c&H00FFFF&\fscx115\fscy115}A-T-IL{\r} DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:01.28,0:00:01.63,Opening,,0,0,0,,COMMENT DARWIN A-T-IL {\c&H00FFFF&\fscx115\fscy115}DEVINÉ{\r}\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:01.63,0:00:02.29,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\N{\c&H00FFFF&\fscx115\fscy115}L’EXISTENCE{\r} D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:02.29,0:00:02.44,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE {\c&H00FFFF&\fscx115\fscy115}D'UN{\r} PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:02.44,0:00:02.96,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN {\c&H00FFFF&\fscx115\fscy115}PAPILLON{\r} INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:02.96,0:00:03.84,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON {\c&H00FFFF&\fscx115\fscy115}INCONNU{\r}\NRIEN QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:03.84,0:00:04.16,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\N{\c&H00FFFF&\fscx115\fscy115}RIEN{\r} QU'EN REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:04.16,0:00:04.40,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN {\c&H00FFFF&\fscx115\fscy115}QU'EN{\r} REGARDANT UNE FLEUR ?
+Dialogue: 0,0:00:04.40,0:00:04.80,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN {\c&H00FFFF&\fscx115\fscy115}REGARDANT{\r} UNE FLEUR ?
+Dialogue: 0,0:00:04.80,0:00:04.96,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT {\c&H00FFFF&\fscx115\fscy115}UNE{\r} FLEUR ?
+Dialogue: 0,0:00:04.96,0:00:05.32,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE {\c&H00FFFF&\fscx115\fscy115}FLEUR{\r} ?
+Dialogue: 0,0:00:05.32,0:00:05.80,Opening,,0,0,0,,COMMENT DARWIN A-T-IL DEVINÉ\NL’EXISTENCE D'UN PAPILLON INCONNU\NRIEN QU'EN REGARDANT UNE FLEUR {\c&H00FFFF&\fscx115\fscy115}?{\r}
+Dialogue: 0,0:00:06.24,0:00:06.40,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} 1862\NDANS SA CAMPAGNE
+Dialogue: 0,0:00:06.40,0:00:07.73,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}1862{\r}\NDANS SA CAMPAGNE
+Dialogue: 0,0:00:07.73,0:00:07.92,Default,,0,0,0,,EN 1862\N{\c&H00FFFF&\fscx115\fscy115}DANS{\r} SA CAMPAGNE
+Dialogue: 0,0:00:07.92,0:00:08.12,Default,,0,0,0,,EN 1862\NDANS {\c&H00FFFF&\fscx115\fscy115}SA{\r} CAMPAGNE
+Dialogue: 0,0:00:08.12,0:00:08.40,Default,,0,0,0,,EN 1862\NDANS SA {\c&H00FFFF&\fscx115\fscy115}CAMPAGNE{\r}
+Dialogue: 0,0:00:08.40,0:00:09.28,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ANGLAISE{\r}\NLE NATURALISTE
+Dialogue: 0,0:00:09.28,0:00:09.36,Default,,0,0,0,,ANGLAISE\N{\c&H00FFFF&\fscx115\fscy115}LE{\r} NATURALISTE
+Dialogue: 0,0:00:09.36,0:00:10.16,Default,,0,0,0,,ANGLAISE\NLE {\c&H00FFFF&\fscx115\fscy115}NATURALISTE{\r}
+Dialogue: 0,0:00:10.16,0:00:10.52,Default,,0,0,0,,{\an2\pos(540,1230)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}Charles Darwin{\r}
+Dialogue: 0,0:00:10.16,0:00:10.52,Default,,0,0,0,,{\an2\pos(540,1270)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}OUVRE UNE BOÎTE
+Dialogue: 0,0:00:10.52,0:00:11.12,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}Charles Darwin{\r}
+Dialogue: 0,0:00:10.52,0:00:11.12,Default,,0,0,0,,{\an2\pos(540,1270)}OUVRE UNE BOÎTE
+Dialogue: 0,0:00:11.12,0:00:11.36,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}Charles Darwin{\r}
+Dialogue: 0,0:00:11.12,0:00:11.36,Default,,0,0,0,,{\an2\pos(540,1270)}{\c&H00FFFF&\fscx115\fscy115}OUVRE{\r} UNE BOÎTE
+Dialogue: 0,0:00:11.36,0:00:11.52,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}Charles Darwin{\r}
+Dialogue: 0,0:00:11.36,0:00:11.52,Default,,0,0,0,,{\an2\pos(540,1270)}OUVRE {\c&H00FFFF&\fscx115\fscy115}UNE{\r} BOÎTE
+Dialogue: 0,0:00:11.52,0:00:11.88,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}Charles Darwin{\r}
+Dialogue: 0,0:00:11.52,0:00:11.88,Default,,0,0,0,,{\an2\pos(540,1270)}OUVRE UNE {\c&H00FFFF&\fscx115\fscy115}BOÎTE{\r}
+Dialogue: 0,0:00:11.88,0:00:12.12,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PLEINE{\r}\ND'ORCHIDÉES
+Dialogue: 0,0:00:12.12,0:00:13.24,Default,,0,0,0,,PLEINE\N{\c&H00FFFF&\fscx115\fscy115}D'ORCHIDÉES{\r}
+Dialogue: 0,0:00:13.24,0:00:13.47,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}L'UNE{\r} D'ELLES\NVENUE DE
+Dialogue: 0,0:00:13.47,0:00:14.04,Default,,0,0,0,,L'UNE {\c&H00FFFF&\fscx115\fscy115}D'ELLES{\r}\NVENUE DE
+Dialogue: 0,0:00:14.04,0:00:14.20,Default,,0,0,0,,L'UNE D'ELLES\N{\c&H00FFFF&\fscx115\fscy115}VENUE{\r} DE
+Dialogue: 0,0:00:14.20,0:00:14.32,Default,,0,0,0,,L'UNE D'ELLES\NVENUE {\c&H00FFFF&\fscx115\fscy115}DE{\r}
+Dialogue: 0,0:00:14.32,0:00:15.40,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}MADAGASCAR{\r}\NDRESSE UNE
+Dialogue: 0,0:00:15.40,0:00:15.80,Default,,0,0,0,,MADAGASCAR\N{\c&H00FFFF&\fscx115\fscy115}DRESSE{\r} UNE
+Dialogue: 0,0:00:15.80,0:00:15.92,Default,,0,0,0,,MADAGASCAR\NDRESSE {\c&H00FFFF&\fscx115\fscy115}UNE{\r}
+Dialogue: 0,0:00:15.92,0:00:16.28,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ÉTOILE{\r} BLANCHE\ND'OÙ PEND UN
+Dialogue: 0,0:00:16.28,0:00:16.80,Default,,0,0,0,,ÉTOILE {\c&H00FFFF&\fscx115\fscy115}BLANCHE{\r}\ND'OÙ PEND UN
+Dialogue: 0,0:00:16.80,0:00:17.08,Default,,0,0,0,,ÉTOILE BLANCHE\N{\c&H00FFFF&\fscx115\fscy115}D'OÙ{\r} PEND UN
+Dialogue: 0,0:00:17.08,0:00:17.28,Default,,0,0,0,,ÉTOILE BLANCHE\ND'OÙ {\c&H00FFFF&\fscx115\fscy115}PEND{\r} UN
+Dialogue: 0,0:00:17.28,0:00:17.44,Default,,0,0,0,,ÉTOILE BLANCHE\ND'OÙ PEND {\c&H00FFFF&\fscx115\fscy115}UN{\r}
+Dialogue: 0,0:00:17.44,0:00:17.80,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LONG{\r} TUBE VERT
+Dialogue: 0,0:00:17.80,0:00:18.00,Default,,0,0,0,,LONG {\c&H00FFFF&\fscx115\fscy115}TUBE{\r} VERT
+Dialogue: 0,0:00:18.00,0:00:18.92,Default,,0,0,0,,LONG TUBE {\c&H00FFFF&\fscx115\fscy115}VERT{\r}
+Dialogue: 0,0:00:18.92,0:00:19.12,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}TOUT{\r} AU BOUT DE\NCE TUBE
+Dialogue: 0,0:00:19.12,0:00:19.24,Default,,0,0,0,,TOUT {\c&H00FFFF&\fscx115\fscy115}AU{\r} BOUT DE\NCE TUBE
+Dialogue: 0,0:00:19.24,0:00:19.36,Default,,0,0,0,,TOUT AU {\c&H00FFFF&\fscx115\fscy115}BOUT{\r} DE\NCE TUBE
+Dialogue: 0,0:00:19.36,0:00:19.52,Default,,0,0,0,,TOUT AU BOUT {\c&H00FFFF&\fscx115\fscy115}DE{\r}\NCE TUBE
+Dialogue: 0,0:00:19.52,0:00:19.68,Default,,0,0,0,,TOUT AU BOUT DE\N{\c&H00FFFF&\fscx115\fscy115}CE{\r} TUBE
+Dialogue: 0,0:00:19.68,0:00:20.24,Default,,0,0,0,,TOUT AU BOUT DE\NCE {\c&H00FFFF&\fscx115\fscy115}TUBE{\r}
+Dialogue: 0,0:00:20.24,0:00:20.40,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LONG{\r} D'UNE\NTRENTAINE DE
+Dialogue: 0,0:00:20.40,0:00:20.64,Default,,0,0,0,,LONG {\c&H00FFFF&\fscx115\fscy115}D'UNE{\r}\NTRENTAINE DE
+Dialogue: 0,0:00:20.64,0:00:20.96,Default,,0,0,0,,LONG D'UNE\N{\c&H00FFFF&\fscx115\fscy115}TRENTAINE{\r} DE
+Dialogue: 0,0:00:20.96,0:00:21.16,Default,,0,0,0,,LONG D'UNE\NTRENTAINE {\c&H00FFFF&\fscx115\fscy115}DE{\r}
+Dialogue: 0,0:00:21.16,0:00:22.00,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}CENTIMÈTRES{\r}\NSE CACHE LE
+Dialogue: 0,0:00:22.00,0:00:22.16,Default,,0,0,0,,CENTIMÈTRES\N{\c&H00FFFF&\fscx115\fscy115}SE{\r} CACHE LE
+Dialogue: 0,0:00:22.16,0:00:22.44,Default,,0,0,0,,CENTIMÈTRES\NSE {\c&H00FFFF&\fscx115\fscy115}CACHE{\r} LE
+Dialogue: 0,0:00:22.44,0:00:22.56,Default,,0,0,0,,CENTIMÈTRES\NSE CACHE {\c&H00FFFF&\fscx115\fscy115}LE{\r}
+Dialogue: 0,0:00:22.56,0:00:22.96,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}NECTAR{\r} SUCRÉ
+Dialogue: 0,0:00:22.96,0:00:24.00,Default,,0,0,0,,NECTAR {\c&H00FFFF&\fscx115\fscy115}SUCRÉ{\r}
+Dialogue: 0,0:00:24.00,0:00:25.04,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}STUPÉFAIT{\r}\NDARWIN ÉCRIT À
+Dialogue: 0,0:00:25.04,0:00:25.52,Default,,0,0,0,,STUPÉFAIT\N{\c&H00FFFF&\fscx115\fscy115}DARWIN{\r} ÉCRIT À
+Dialogue: 0,0:00:25.52,0:00:25.80,Default,,0,0,0,,STUPÉFAIT\NDARWIN {\c&H00FFFF&\fscx115\fscy115}ÉCRIT{\r} À
+Dialogue: 0,0:00:25.80,0:00:25.88,Default,,0,0,0,,STUPÉFAIT\NDARWIN ÉCRIT {\c&H00FFFF&\fscx115\fscy115}À{\r}
+Dialogue: 0,0:00:25.88,0:00:26.00,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}UN{\r} AMI \N« GRANDS DIEUX
+Dialogue: 0,0:00:26.00,0:00:26.72,Default,,0,0,0,,UN {\c&H00FFFF&\fscx115\fscy115}AMI{\r} \N« GRANDS DIEUX
+Dialogue: 0,0:00:26.72,0:00:26.76,Default,,0,0,0,,UN AMI {\c&H00FFFF&\fscx115\fscy115}{\r}\N« GRANDS DIEUX
+Dialogue: 0,0:00:26.76,0:00:26.80,Default,,0,0,0,,UN AMI \N{\c&H00FFFF&\fscx115\fscy115}«{\r} GRANDS DIEUX
+Dialogue: 0,0:00:26.80,0:00:27.20,Default,,0,0,0,,UN AMI \N« {\c&H00FFFF&\fscx115\fscy115}GRANDS{\r} DIEUX
+Dialogue: 0,0:00:27.20,0:00:28.04,Default,,0,0,0,,UN AMI \N« GRANDS {\c&H00FFFF&\fscx115\fscy115}DIEUX{\r}
+Dialogue: 0,0:00:28.04,0:00:28.28,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}QUEL{\r} INSECTE\NPEUT DONC
+Dialogue: 0,0:00:28.28,0:00:28.80,Default,,0,0,0,,QUEL {\c&H00FFFF&\fscx115\fscy115}INSECTE{\r}\NPEUT DONC
+Dialogue: 0,0:00:28.80,0:00:28.96,Default,,0,0,0,,QUEL INSECTE\N{\c&H00FFFF&\fscx115\fscy115}PEUT{\r} DONC
+Dialogue: 0,0:00:28.96,0:00:29.20,Default,,0,0,0,,QUEL INSECTE\NPEUT {\c&H00FFFF&\fscx115\fscy115}DONC{\r}
+Dialogue: 0,0:00:29.20,0:00:29.68,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}BUTINER{\r} CECI ?
+Dialogue: 0,0:00:29.68,0:00:30.08,Default,,0,0,0,,BUTINER {\c&H00FFFF&\fscx115\fscy115}CECI{\r} ?
+Dialogue: 0,0:00:30.08,0:00:30.40,Default,,0,0,0,,BUTINER CECI {\c&H00FFFF&\fscx115\fscy115}?{\r}
+Dialogue: 0,0:00:30.40,0:00:30.72,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}»{\r} OR DARWIN\NÉTUDIE JUSTEMENT
+Dialogue: 0,0:00:30.72,0:00:31.04,Default,,0,0,0,,» {\c&H00FFFF&\fscx115\fscy115}OR{\r} DARWIN\NÉTUDIE JUSTEMENT
+Dialogue: 0,0:00:31.04,0:00:31.52,Default,,0,0,0,,» OR {\c&H00FFFF&\fscx115\fscy115}DARWIN{\r}\NÉTUDIE JUSTEMENT
+Dialogue: 0,0:00:31.52,0:00:32.00,Default,,0,0,0,,» OR DARWIN\N{\c&H00FFFF&\fscx115\fscy115}ÉTUDIE{\r} JUSTEMENT
+Dialogue: 0,0:00:32.00,0:00:32.48,Default,,0,0,0,,» OR DARWIN\NÉTUDIE {\c&H00FFFF&\fscx115\fscy115}JUSTEMENT{\r}
+Dialogue: 0,0:00:32.48,0:00:32.64,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LES{\r} INSECTES\NQUI
+Dialogue: 0,0:00:32.64,0:00:33.28,Default,,0,0,0,,LES {\c&H00FFFF&\fscx115\fscy115}INSECTES{\r}\NQUI
+Dialogue: 0,0:00:33.28,0:00:33.60,Default,,0,0,0,,LES INSECTES\N{\c&H00FFFF&\fscx115\fscy115}QUI{\r}
+Dialogue: 0,0:00:33.60,0:00:33.76,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} VENANT BOIRE\NTRANSPORTENT LE
+Dialogue: 0,0:00:33.76,0:00:34.08,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}VENANT{\r} BOIRE\NTRANSPORTENT LE
+Dialogue: 0,0:00:34.08,0:00:34.88,Default,,0,0,0,,EN VENANT {\c&H00FFFF&\fscx115\fscy115}BOIRE{\r}\NTRANSPORTENT LE
+Dialogue: 0,0:00:34.88,0:00:35.32,Default,,0,0,0,,EN VENANT BOIRE\N{\c&H00FFFF&\fscx115\fscy115}TRANSPORTENT{\r} LE
+Dialogue: 0,0:00:35.32,0:00:35.44,Default,,0,0,0,,EN VENANT BOIRE\NTRANSPORTENT {\c&H00FFFF&\fscx115\fscy115}LE{\r}
+Dialogue: 0,0:00:35.44,0:00:35.76,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}POLLEN{\r} DES\NORCHIDÉES
+Dialogue: 0,0:00:35.76,0:00:35.92,Default,,0,0,0,,POLLEN {\c&H00FFFF&\fscx115\fscy115}DES{\r}\NORCHIDÉES
+Dialogue: 0,0:00:35.92,0:00:36.96,Default,,0,0,0,,POLLEN DES\N{\c&H00FFFF&\fscx115\fscy115}ORCHIDÉES{\r}
+Dialogue: 0,0:00:36.96,0:00:37.20,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ALORS{\r} IL\NRAISONNE 
+Dialogue: 0,0:00:37.20,0:00:37.36,Default,,0,0,0,,ALORS {\c&H00FFFF&\fscx115\fscy115}IL{\r}\NRAISONNE 
+Dialogue: 0,0:00:37.36,0:00:38.24,Default,,0,0,0,,ALORS IL\N{\c&H00FFFF&\fscx115\fscy115}RAISONNE{\r} 
+Dialogue: 0,0:00:38.24,0:00:38.35,Default,,0,0,0,,ALORS IL\NRAISONNE {\c&H00FFFF&\fscx115\fscy115}{\r}
+Dialogue: 0,0:00:38.35,0:00:38.48,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}POUR{\r} BOIRE CE\NNECTAR
+Dialogue: 0,0:00:38.48,0:00:38.72,Default,,0,0,0,,POUR {\c&H00FFFF&\fscx115\fscy115}BOIRE{\r} CE\NNECTAR
+Dialogue: 0,0:00:38.72,0:00:38.96,Default,,0,0,0,,POUR BOIRE {\c&H00FFFF&\fscx115\fscy115}CE{\r}\NNECTAR
+Dialogue: 0,0:00:38.96,0:00:39.56,Default,,0,0,0,,POUR BOIRE CE\N{\c&H00FFFF&\fscx115\fscy115}NECTAR{\r}
+Dialogue: 0,0:00:39.56,0:00:39.68,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}IL{\r} FAUT UNE\NTROMPE PRESQUE
+Dialogue: 0,0:00:39.68,0:00:39.92,Default,,0,0,0,,IL {\c&H00FFFF&\fscx115\fscy115}FAUT{\r} UNE\NTROMPE PRESQUE
+Dialogue: 0,0:00:39.92,0:00:40.13,Default,,0,0,0,,IL FAUT {\c&H00FFFF&\fscx115\fscy115}UNE{\r}\NTROMPE PRESQUE
+Dialogue: 0,0:00:40.13,0:00:40.60,Default,,0,0,0,,IL FAUT UNE\N{\c&H00FFFF&\fscx115\fscy115}TROMPE{\r} PRESQUE
+Dialogue: 0,0:00:40.60,0:00:40.88,Default,,0,0,0,,IL FAUT UNE\NTROMPE {\c&H00FFFF&\fscx115\fscy115}PRESQUE{\r}
+Dialogue: 0,0:00:40.88,0:00:41.12,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}AUSSI{\r} LONGUE
+Dialogue: 0,0:00:41.12,0:00:41.84,Default,,0,0,0,,AUSSI {\c&H00FFFF&\fscx115\fscy115}LONGUE{\r}
+Dialogue: 0,0:00:41.84,0:00:42.00,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} L'ENFONÇANT\NJUSQU'AU BOUT
+Dialogue: 0,0:00:42.00,0:00:42.60,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}L'ENFONÇANT{\r}\NJUSQU'AU BOUT
+Dialogue: 0,0:00:42.60,0:00:42.96,Default,,0,0,0,,EN L'ENFONÇANT\N{\c&H00FFFF&\fscx115\fscy115}JUSQU'AU{\r} BOUT
+Dialogue: 0,0:00:42.96,0:00:43.48,Default,,0,0,0,,EN L'ENFONÇANT\NJUSQU'AU {\c&H00FFFF&\fscx115\fscy115}BOUT{\r}
+Dialogue: 0,0:00:43.48,0:00:44.16,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}L'INSECTE{\r}\NCOLLERAIT SA
+Dialogue: 0,0:00:44.16,0:00:44.52,Default,,0,0,0,,L'INSECTE\N{\c&H00FFFF&\fscx115\fscy115}COLLERAIT{\r} SA
+Dialogue: 0,0:00:44.52,0:00:44.64,Default,,0,0,0,,L'INSECTE\NCOLLERAIT {\c&H00FFFF&\fscx115\fscy115}SA{\r}
+Dialogue: 0,0:00:44.64,0:00:44.88,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}TÊTE{\r} À LA FLEUR\NET REPARTIRAIT
+Dialogue: 0,0:00:44.88,0:00:44.93,Default,,0,0,0,,TÊTE {\c&H00FFFF&\fscx115\fscy115}À{\r} LA FLEUR\NET REPARTIRAIT
+Dialogue: 0,0:00:44.93,0:00:45.12,Default,,0,0,0,,TÊTE À {\c&H00FFFF&\fscx115\fscy115}LA{\r} FLEUR\NET REPARTIRAIT
+Dialogue: 0,0:00:45.12,0:00:45.52,Default,,0,0,0,,TÊTE À LA {\c&H00FFFF&\fscx115\fscy115}FLEUR{\r}\NET REPARTIRAIT
+Dialogue: 0,0:00:45.52,0:00:45.76,Default,,0,0,0,,TÊTE À LA FLEUR\N{\c&H00FFFF&\fscx115\fscy115}ET{\r} REPARTIRAIT
+Dialogue: 0,0:00:45.76,0:00:46.40,Default,,0,0,0,,TÊTE À LA FLEUR\NET {\c&H00FFFF&\fscx115\fscy115}REPARTIRAIT{\r}
+Dialogue: 0,0:00:46.40,0:00:46.76,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}CHARGÉ{\r} DE\NPOLLEN
+Dialogue: 0,0:00:46.76,0:00:46.88,Default,,0,0,0,,CHARGÉ {\c&H00FFFF&\fscx115\fscy115}DE{\r}\NPOLLEN
+Dialogue: 0,0:00:46.88,0:00:47.76,Default,,0,0,0,,CHARGÉ DE\N{\c&H00FFFF&\fscx115\fscy115}POLLEN{\r}
+Dialogue: 0,0:00:47.76,0:00:48.16,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}TUBE{\r} ET TROMPE\NPENSE-T-IL
+Dialogue: 0,0:00:48.16,0:00:48.32,Default,,0,0,0,,TUBE {\c&H00FFFF&\fscx115\fscy115}ET{\r} TROMPE\NPENSE-T-IL
+Dialogue: 0,0:00:48.32,0:00:48.84,Default,,0,0,0,,TUBE ET {\c&H00FFFF&\fscx115\fscy115}TROMPE{\r}\NPENSE-T-IL
+Dialogue: 0,0:00:48.84,0:00:49.68,Default,,0,0,0,,TUBE ET TROMPE\N{\c&H00FFFF&\fscx115\fscy115}PENSE-T-IL{\r}
+Dialogue: 0,0:00:49.68,0:00:49.84,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SE{\r} SONT ALLONGÉS\NENSEMBLE
+Dialogue: 0,0:00:49.84,0:00:50.08,Default,,0,0,0,,SE {\c&H00FFFF&\fscx115\fscy115}SONT{\r} ALLONGÉS\NENSEMBLE
+Dialogue: 0,0:00:50.08,0:00:50.48,Default,,0,0,0,,SE SONT {\c&H00FFFF&\fscx115\fscy115}ALLONGÉS{\r}\NENSEMBLE
+Dialogue: 0,0:00:50.48,0:00:51.20,Default,,0,0,0,,SE SONT ALLONGÉS\N{\c&H00FFFF&\fscx115\fscy115}ENSEMBLE{\r}
+Dialogue: 0,0:00:51.20,0:00:51.96,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}GÉNÉRATION{\r} APRÈS\NGÉNÉRATION
+Dialogue: 0,0:00:51.96,0:00:52.16,Default,,0,0,0,,GÉNÉRATION {\c&H00FFFF&\fscx115\fscy115}APRÈS{\r}\NGÉNÉRATION
+Dialogue: 0,0:00:52.16,0:00:53.08,Default,,0,0,0,,GÉNÉRATION APRÈS\N{\c&H00FFFF&\fscx115\fscy115}GÉNÉRATION{\r}
+Dialogue: 0,0:00:53.08,0:00:53.24,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}COMME{\r} DANS UNE\NCOURSE
+Dialogue: 0,0:00:53.24,0:00:53.44,Default,,0,0,0,,COMME {\c&H00FFFF&\fscx115\fscy115}DANS{\r} UNE\NCOURSE
+Dialogue: 0,0:00:53.44,0:00:53.80,Default,,0,0,0,,COMME DANS {\c&H00FFFF&\fscx115\fscy115}UNE{\r}\NCOURSE
+Dialogue: 0,0:00:53.80,0:00:54.64,Default,,0,0,0,,COMME DANS UNE\N{\c&H00FFFF&\fscx115\fscy115}COURSE{\r}
+Dialogue: 0,0:00:54.64,0:00:54.80,Default,,0,0,0,,{\an2\pos(540,1187)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} LÀ
+Dialogue: 0,0:00:54.64,0:00:54.80,Default,,0,0,0,,{\an2\pos(540,1296)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}SANS {\r\fnPlayball\fs132\b0\c&HFFFFFF&}jamais{\r}
+Dialogue: 0,0:00:54.80,0:00:55.32,Default,,0,0,0,,{\an2\pos(540,1187)}ET {\c&H00FFFF&\fscx115\fscy115}LÀ{\r}
+Dialogue: 0,0:00:54.80,0:00:55.32,Default,,0,0,0,,{\an2\pos(540,1296)}SANS {\r\fnPlayball\fs132\b0\c&HFFFFFF&}jamais{\r}
+Dialogue: 0,0:00:55.32,0:00:55.52,Default,,0,0,0,,{\an2\pos(540,1187)}ET LÀ
+Dialogue: 0,0:00:55.32,0:00:55.52,Default,,0,0,0,,{\an2\pos(540,1296)}{\c&H00FFFF&\fscx115\fscy115}SANS{\r} {\r\fnPlayball\fs132\b0\c&HFFFFFF&}jamais{\r}
+Dialogue: 0,0:00:55.52,0:00:55.81,Default,,0,0,0,,{\an2\pos(540,1187)}ET LÀ
+Dialogue: 0,0:00:55.52,0:00:55.81,Default,,0,0,0,,{\an2\pos(540,1296)}SANS {\r\fnPlayball\fs132\b0\c&HFFFFFF&}jamais{\r}
+Dialogue: 0,0:00:55.81,0:00:56.16,Default,,0,0,0,,{\an2\pos(540,1230)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}l'avoir vu{\r}
+Dialogue: 0,0:00:55.81,0:00:56.16,Default,,0,0,0,,{\an2\pos(540,1270)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}IL ANNONCE DANS
+Dialogue: 0,0:00:56.16,0:00:56.64,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}l'avoir vu{\r}
+Dialogue: 0,0:00:56.16,0:00:56.64,Default,,0,0,0,,{\an2\pos(540,1270)}IL ANNONCE DANS
+Dialogue: 0,0:00:56.64,0:00:56.80,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}l'avoir vu{\r}
+Dialogue: 0,0:00:56.64,0:00:56.80,Default,,0,0,0,,{\an2\pos(540,1270)}{\c&H00FFFF&\fscx115\fscy115}IL{\r} ANNONCE DANS
+Dialogue: 0,0:00:56.80,0:00:57.17,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}l'avoir vu{\r}
+Dialogue: 0,0:00:56.80,0:00:57.17,Default,,0,0,0,,{\an2\pos(540,1270)}IL {\c&H00FFFF&\fscx115\fscy115}ANNONCE{\r} DANS
+Dialogue: 0,0:00:57.17,0:00:57.32,Default,,0,0,0,,{\an2\pos(540,1230)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}l'avoir vu{\r}
+Dialogue: 0,0:00:57.17,0:00:57.32,Default,,0,0,0,,{\an2\pos(540,1270)}IL ANNONCE {\c&H00FFFF&\fscx115\fscy115}DANS{\r}
+Dialogue: 0,0:00:57.32,0:00:57.44,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}UN{\r} LIVRE QUE CET\NINSECTE EXISTE
+Dialogue: 0,0:00:57.44,0:00:57.80,Default,,0,0,0,,UN {\c&H00FFFF&\fscx115\fscy115}LIVRE{\r} QUE CET\NINSECTE EXISTE
+Dialogue: 0,0:00:57.80,0:00:57.92,Default,,0,0,0,,UN LIVRE {\c&H00FFFF&\fscx115\fscy115}QUE{\r} CET\NINSECTE EXISTE
+Dialogue: 0,0:00:57.92,0:00:58.16,Default,,0,0,0,,UN LIVRE QUE {\c&H00FFFF&\fscx115\fscy115}CET{\r}\NINSECTE EXISTE
+Dialogue: 0,0:00:58.16,0:00:58.76,Default,,0,0,0,,UN LIVRE QUE CET\N{\c&H00FFFF&\fscx115\fscy115}INSECTE{\r} EXISTE
+Dialogue: 0,0:00:58.76,0:00:59.88,Default,,0,0,0,,UN LIVRE QUE CET\NINSECTE {\c&H00FFFF&\fscx115\fscy115}EXISTE{\r}
+Dialogue: 0,0:00:59.88,0:01:00.08,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SELON{\r} LUI\NMADAGASCAR
+Dialogue: 0,0:01:00.08,0:01:00.64,Default,,0,0,0,,SELON {\c&H00FFFF&\fscx115\fscy115}LUI{\r}\NMADAGASCAR
+Dialogue: 0,0:01:00.64,0:01:01.28,Default,,0,0,0,,SELON LUI\N{\c&H00FFFF&\fscx115\fscy115}MADAGASCAR{\r}
+Dialogue: 0,0:01:01.28,0:01:01.68,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ABRITE{\r} DES\NPAPILLONS DE
+Dialogue: 0,0:01:01.68,0:01:01.81,Default,,0,0,0,,ABRITE {\c&H00FFFF&\fscx115\fscy115}DES{\r}\NPAPILLONS DE
+Dialogue: 0,0:01:01.81,0:01:02.20,Default,,0,0,0,,ABRITE DES\N{\c&H00FFFF&\fscx115\fscy115}PAPILLONS{\r} DE
+Dialogue: 0,0:01:02.20,0:01:02.32,Default,,0,0,0,,ABRITE DES\NPAPILLONS {\c&H00FFFF&\fscx115\fscy115}DE{\r}
+Dialogue: 0,0:01:02.32,0:01:02.76,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}NUIT{\r} CAPABLES DE\NDÉROULER UNE
+Dialogue: 0,0:01:02.76,0:01:03.20,Default,,0,0,0,,NUIT {\c&H00FFFF&\fscx115\fscy115}CAPABLES{\r} DE\NDÉROULER UNE
+Dialogue: 0,0:01:03.20,0:01:03.36,Default,,0,0,0,,NUIT CAPABLES {\c&H00FFFF&\fscx115\fscy115}DE{\r}\NDÉROULER UNE
+Dialogue: 0,0:01:03.36,0:01:03.76,Default,,0,0,0,,NUIT CAPABLES DE\N{\c&H00FFFF&\fscx115\fscy115}DÉROULER{\r} UNE
+Dialogue: 0,0:01:03.76,0:01:03.89,Default,,0,0,0,,NUIT CAPABLES DE\NDÉROULER {\c&H00FFFF&\fscx115\fscy115}UNE{\r}
+Dialogue: 0,0:01:03.89,0:01:04.20,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}TROMPE{\r} D'ENVIRON\N25 CENTIMÈTRES
+Dialogue: 0,0:01:04.20,0:01:04.72,Default,,0,0,0,,TROMPE {\c&H00FFFF&\fscx115\fscy115}D'ENVIRON{\r}\N25 CENTIMÈTRES
+Dialogue: 0,0:01:04.72,0:01:05.20,Default,,0,0,0,,TROMPE D'ENVIRON\N{\c&H00FFFF&\fscx115\fscy115}25{\r} CENTIMÈTRES
+Dialogue: 0,0:01:05.20,0:01:06.32,Default,,0,0,0,,TROMPE D'ENVIRON\N25 {\c&H00FFFF&\fscx115\fscy115}CENTIMÈTRES{\r}
+Dialogue: 0,0:01:06.32,0:01:06.60,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SAUF{\r} QUE LES\NANNÉES PASSENT
+Dialogue: 0,0:01:06.60,0:01:06.72,Default,,0,0,0,,SAUF {\c&H00FFFF&\fscx115\fscy115}QUE{\r} LES\NANNÉES PASSENT
+Dialogue: 0,0:01:06.72,0:01:06.88,Default,,0,0,0,,SAUF QUE {\c&H00FFFF&\fscx115\fscy115}LES{\r}\NANNÉES PASSENT
+Dialogue: 0,0:01:06.88,0:01:07.24,Default,,0,0,0,,SAUF QUE LES\N{\c&H00FFFF&\fscx115\fscy115}ANNÉES{\r} PASSENT
+Dialogue: 0,0:01:07.24,0:01:07.73,Default,,0,0,0,,SAUF QUE LES\NANNÉES {\c&H00FFFF&\fscx115\fscy115}PASSENT{\r}
+Dialogue: 0,0:01:07.73,0:01:07.84,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} DARWIN MEURT\NEN 1882 SANS
+Dialogue: 0,0:01:07.84,0:01:08.28,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}DARWIN{\r} MEURT\NEN 1882 SANS
+Dialogue: 0,0:01:08.28,0:01:08.52,Default,,0,0,0,,ET DARWIN {\c&H00FFFF&\fscx115\fscy115}MEURT{\r}\NEN 1882 SANS
+Dialogue: 0,0:01:08.52,0:01:08.64,Default,,0,0,0,,ET DARWIN MEURT\N{\c&H00FFFF&\fscx115\fscy115}EN{\r} 1882 SANS
+Dialogue: 0,0:01:08.64,0:01:08.76,Default,,0,0,0,,ET DARWIN MEURT\NEN {\c&H00FFFF&\fscx115\fscy115}1882{\r} SANS
+Dialogue: 0,0:01:08.76,0:01:10.16,Default,,0,0,0,,ET DARWIN MEURT\NEN 1882 {\c&H00FFFF&\fscx115\fscy115}SANS{\r}
+Dialogue: 0,0:01:10.16,0:01:10.56,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}AVOIR{\r} VU SON\NPAPILLON
+Dialogue: 0,0:01:10.56,0:01:10.72,Default,,0,0,0,,AVOIR {\c&H00FFFF&\fscx115\fscy115}VU{\r} SON\NPAPILLON
+Dialogue: 0,0:01:10.72,0:01:10.84,Default,,0,0,0,,AVOIR VU {\c&H00FFFF&\fscx115\fscy115}SON{\r}\NPAPILLON
+Dialogue: 0,0:01:10.84,0:01:11.84,Default,,0,0,0,,AVOIR VU SON\N{\c&H00FFFF&\fscx115\fscy115}PAPILLON{\r}
+Dialogue: 0,0:01:11.84,0:01:12.00,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} 1903\NENFIN
+Dialogue: 0,0:01:12.00,0:01:13.00,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}1903{\r}\NENFIN
+Dialogue: 0,0:01:13.00,0:01:13.68,Default,,0,0,0,,EN 1903\N{\c&H00FFFF&\fscx115\fscy115}ENFIN{\r}
+Dialogue: 0,0:01:13.68,0:01:13.84,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LES{\r} SAVANTS\NROTHSCHILD ET
+Dialogue: 0,0:01:13.84,0:01:14.12,Default,,0,0,0,,LES {\c&H00FFFF&\fscx115\fscy115}SAVANTS{\r}\NROTHSCHILD ET
+Dialogue: 0,0:01:14.12,0:01:14.68,Default,,0,0,0,,LES SAVANTS\N{\c&H00FFFF&\fscx115\fscy115}ROTHSCHILD{\r} ET
+Dialogue: 0,0:01:14.68,0:01:14.80,Default,,0,0,0,,LES SAVANTS\NROTHSCHILD {\c&H00FFFF&\fscx115\fscy115}ET{\r}
+Dialogue: 0,0:01:14.80,0:01:15.36,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}JORDAN{\r} DÉCRIVENT\NUN GRAND
+Dialogue: 0,0:01:15.36,0:01:15.84,Default,,0,0,0,,JORDAN {\c&H00FFFF&\fscx115\fscy115}DÉCRIVENT{\r}\NUN GRAND
+Dialogue: 0,0:01:15.84,0:01:16.12,Default,,0,0,0,,JORDAN DÉCRIVENT\N{\c&H00FFFF&\fscx115\fscy115}UN{\r} GRAND
+Dialogue: 0,0:01:16.12,0:01:16.32,Default,,0,0,0,,JORDAN DÉCRIVENT\NUN {\c&H00FFFF&\fscx115\fscy115}GRAND{\r}
+Dialogue: 0,0:01:16.32,0:01:16.76,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}PAPILLON{\r} DE NUIT\NDE MADAGASCAR
+Dialogue: 0,0:01:16.76,0:01:16.88,Default,,0,0,0,,PAPILLON {\c&H00FFFF&\fscx115\fscy115}DE{\r} NUIT\NDE MADAGASCAR
+Dialogue: 0,0:01:16.88,0:01:17.08,Default,,0,0,0,,PAPILLON DE {\c&H00FFFF&\fscx115\fscy115}NUIT{\r}\NDE MADAGASCAR
+Dialogue: 0,0:01:17.08,0:01:17.20,Default,,0,0,0,,PAPILLON DE NUIT\N{\c&H00FFFF&\fscx115\fscy115}DE{\r} MADAGASCAR
+Dialogue: 0,0:01:17.20,0:01:18.40,Default,,0,0,0,,PAPILLON DE NUIT\NDE {\c&H00FFFF&\fscx115\fscy115}MADAGASCAR{\r}
+Dialogue: 0,0:01:18.40,0:01:18.56,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SA{\r} TROMPE EST\NIMMENSE
+Dialogue: 0,0:01:18.56,0:01:19.08,Default,,0,0,0,,SA {\c&H00FFFF&\fscx115\fscy115}TROMPE{\r} EST\NIMMENSE
+Dialogue: 0,0:01:19.08,0:01:19.32,Default,,0,0,0,,SA TROMPE {\c&H00FFFF&\fscx115\fscy115}EST{\r}\NIMMENSE
+Dialogue: 0,0:01:19.32,0:01:20.12,Default,,0,0,0,,SA TROMPE EST\N{\c&H00FFFF&\fscx115\fscy115}IMMENSE{\r}
+Dialogue: 0,0:01:20.12,0:01:20.24,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}ET{\r} ILS LE\NBAPTISENT EN
+Dialogue: 0,0:01:20.24,0:01:20.36,Default,,0,0,0,,ET {\c&H00FFFF&\fscx115\fscy115}ILS{\r} LE\NBAPTISENT EN
+Dialogue: 0,0:01:20.36,0:01:20.48,Default,,0,0,0,,ET ILS {\c&H00FFFF&\fscx115\fscy115}LE{\r}\NBAPTISENT EN
+Dialogue: 0,0:01:20.48,0:01:20.88,Default,,0,0,0,,ET ILS LE\N{\c&H00FFFF&\fscx115\fscy115}BAPTISENT{\r} EN
+Dialogue: 0,0:01:20.88,0:01:20.96,Default,,0,0,0,,ET ILS LE\NBAPTISENT {\c&H00FFFF&\fscx115\fscy115}EN{\r}
+Dialogue: 0,0:01:20.96,0:01:21.52,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LATIN{\r} «\NPRAEDICTA »
+Dialogue: 0,0:01:21.52,0:01:21.63,Default,,0,0,0,,LATIN {\c&H00FFFF&\fscx115\fscy115}«{\r}\NPRAEDICTA »
+Dialogue: 0,0:01:21.63,0:01:22.32,Default,,0,0,0,,LATIN «\N{\c&H00FFFF&\fscx115\fscy115}PRAEDICTA{\r} »
+Dialogue: 0,0:01:22.32,0:01:22.53,Default,,0,0,0,,LATIN «\NPRAEDICTA {\c&H00FFFF&\fscx115\fscy115}»{\r}
+Dialogue: 0,0:01:22.53,0:01:23.28,Default,,0,0,0,,{\an2\pos(540,1213)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}C'EST-À-DIRE{\r} {\r\fnPlayball\fs132\b0\c&HFFFFFF&}la{\r}
+Dialogue: 0,0:01:22.53,0:01:23.28,Default,,0,0,0,,{\an2\pos(540,1296)}{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}prédite{\r}
+Dialogue: 0,0:01:23.28,0:01:23.44,Default,,0,0,0,,{\an2\pos(540,1213)}C'EST-À-DIRE {\r\fnPlayball\fs132\b0\c&HFFFFFF&}la{\r}
+Dialogue: 0,0:01:23.28,0:01:23.44,Default,,0,0,0,,{\an2\pos(540,1296)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}prédite{\r}
+Dialogue: 0,0:01:23.44,0:01:24.56,Default,,0,0,0,,{\an2\pos(540,1213)}C'EST-À-DIRE {\r\fnPlayball\fs132\b0\c&HFFFFFF&}la{\r}
+Dialogue: 0,0:01:23.44,0:01:24.56,Default,,0,0,0,,{\an2\pos(540,1296)}{\r\fnPlayball\fs132\b0\c&HFFFFFF&}prédite{\r}
+Dialogue: 0,0:01:24.56,0:01:25.00,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}RESTAIT{\r} À LE\NVOIR BOIRE 
+Dialogue: 0,0:01:25.00,0:01:25.08,Default,,0,0,0,,RESTAIT {\c&H00FFFF&\fscx115\fscy115}À{\r} LE\NVOIR BOIRE 
+Dialogue: 0,0:01:25.08,0:01:25.24,Default,,0,0,0,,RESTAIT À {\c&H00FFFF&\fscx115\fscy115}LE{\r}\NVOIR BOIRE 
+Dialogue: 0,0:01:25.24,0:01:25.44,Default,,0,0,0,,RESTAIT À LE\N{\c&H00FFFF&\fscx115\fscy115}VOIR{\r} BOIRE 
+Dialogue: 0,0:01:25.44,0:01:26.24,Default,,0,0,0,,RESTAIT À LE\NVOIR {\c&H00FFFF&\fscx115\fscy115}BOIRE{\r} 
+Dialogue: 0,0:01:26.24,0:01:26.29,Default,,0,0,0,,RESTAIT À LE\NVOIR BOIRE {\c&H00FFFF&\fscx115\fscy115}{\r}
+Dialogue: 0,0:01:26.29,0:01:26.40,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} 1992\NLE BIOLOGISTE
+Dialogue: 0,0:01:26.40,0:01:27.76,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}1992{\r}\NLE BIOLOGISTE
+Dialogue: 0,0:01:27.76,0:01:27.88,Default,,0,0,0,,EN 1992\N{\c&H00FFFF&\fscx115\fscy115}LE{\r} BIOLOGISTE
+Dialogue: 0,0:01:27.88,0:01:28.56,Default,,0,0,0,,EN 1992\NLE {\c&H00FFFF&\fscx115\fscy115}BIOLOGISTE{\r}
+Dialogue: 0,0:01:28.56,0:01:28.88,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}LUTZ{\r} WASSERTHAL\NLE PHOTOGRAPHIE
+Dialogue: 0,0:01:28.88,0:01:29.60,Default,,0,0,0,,LUTZ {\c&H00FFFF&\fscx115\fscy115}WASSERTHAL{\r}\NLE PHOTOGRAPHIE
+Dialogue: 0,0:01:29.60,0:01:29.76,Default,,0,0,0,,LUTZ WASSERTHAL\N{\c&H00FFFF&\fscx115\fscy115}LE{\r} PHOTOGRAPHIE
+Dialogue: 0,0:01:29.76,0:01:30.44,Default,,0,0,0,,LUTZ WASSERTHAL\NLE {\c&H00FFFF&\fscx115\fscy115}PHOTOGRAPHIE{\r}
+Dialogue: 0,0:01:30.44,0:01:30.56,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}SUR{\r} L'ORCHIDÉE
+Dialogue: 0,0:01:30.56,0:01:31.48,Default,,0,0,0,,SUR {\c&H00FFFF&\fscx115\fscy115}L'ORCHIDÉE{\r}
+Dialogue: 0,0:01:31.48,0:01:31.88,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}C'ÉTAIT{\r} BIEN\NL'ANIMAL QUE
+Dialogue: 0,0:01:31.88,0:01:32.16,Default,,0,0,0,,C'ÉTAIT {\c&H00FFFF&\fscx115\fscy115}BIEN{\r}\NL'ANIMAL QUE
+Dialogue: 0,0:01:32.16,0:01:32.68,Default,,0,0,0,,C'ÉTAIT BIEN\N{\c&H00FFFF&\fscx115\fscy115}L'ANIMAL{\r} QUE
+Dialogue: 0,0:01:32.68,0:01:32.88,Default,,0,0,0,,C'ÉTAIT BIEN\NL'ANIMAL {\c&H00FFFF&\fscx115\fscy115}QUE{\r}
+Dialogue: 0,0:01:32.88,0:01:33.24,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}DARWIN{\r} AVAIT\NDEVINÉ
+Dialogue: 0,0:01:33.24,0:01:33.52,Default,,0,0,0,,DARWIN {\c&H00FFFF&\fscx115\fscy115}AVAIT{\r}\NDEVINÉ
+Dialogue: 0,0:01:33.52,0:01:34.32,Default,,0,0,0,,DARWIN AVAIT\N{\c&H00FFFF&\fscx115\fscy115}DEVINÉ{\r}
+Dialogue: 0,0:01:34.32,0:01:34.88,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}130{\r} ANS PLUS\NTÔT
+Dialogue: 0,0:01:34.88,0:01:35.04,Default,,0,0,0,,130 {\c&H00FFFF&\fscx115\fscy115}ANS{\r} PLUS\NTÔT
+Dialogue: 0,0:01:35.04,0:01:35.20,Default,,0,0,0,,130 ANS {\c&H00FFFF&\fscx115\fscy115}PLUS{\r}\NTÔT
+Dialogue: 0,0:01:35.20,0:01:35.68,Default,,0,0,0,,130 ANS PLUS\N{\c&H00FFFF&\fscx115\fscy115}TÔT{\r}
+Dialogue: 0,0:01:35.68,0:01:35.84,Default,,0,0,0,,{\fscx80\fscy80\t(0,80,\fscx100\fscy100)}{\c&H00FFFF&\fscx115\fscy115}EN{\r} REGARDANT UNE\NFLEUR
+Dialogue: 0,0:01:35.84,0:01:36.32,Default,,0,0,0,,EN {\c&H00FFFF&\fscx115\fscy115}REGARDANT{\r} UNE\NFLEUR
+Dialogue: 0,0:01:36.32,0:01:36.48,Default,,0,0,0,,EN REGARDANT {\c&H00FFFF&\fscx115\fscy115}UNE{\r}\NFLEUR
+Dialogue: 0,0:01:36.48,0:01:37.04,Default,,0,0,0,,EN REGARDANT UNE\N{\c&H00FFFF&\fscx115\fscy115}FLEUR{\r}

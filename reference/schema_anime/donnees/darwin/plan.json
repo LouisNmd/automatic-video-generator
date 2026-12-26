@@ -1,0 +1,18 @@
+{"scenes": [
+  {"figure": "question", "texte": "UN PAPILLON INCONNU ?", "focus": "fleur", "quand": ["papillon"], "lien": ""},
+  {"figure": "repere", "date": "1862", "texte": "CHARLES DARWIN", "focus": "orchidées", "quand": ["Charles"], "lien": ""},
+  {"figure": "loupe", "focus": "fleur", "texte": "MADAGASCAR", "quand": ["Madagascar"], "lien": ""},
+  {"figure": "mesure", "focus": "tube", "texte": "ENVIRON 30 CM", "quand": ["trentaine"], "lien": ""},
+  {"figure": "question", "texte": "QUEL INSECTE ?", "focus": "fleur", "quand": ["insecte"], "lien": "OR"},
+  {"figure": "relation", "genre": "vers", "a": {"objet": "insecte"}, "b": {"objet": "fleur"}, "texte": "POLLEN", "quand": ["transportent"], "lien": "ALORS"},
+  {"figure": "comparaison", "barres": [["TUBE", 1.0], ["TROMPE", 0.92]], "quand": ["trompe"], "lien": ""},
+  {"figure": "loupe", "focus": "pollen", "texte": "POLLEN EMPORTÉ", "quand": ["repartirait"], "lien": ""},
+  {"figure": "comparaison", "barres": [["TUBE", 1.0], ["TROMPE", 1.0]], "ensemble": true, "quand": ["allongés"], "lien": "DONC"},
+  {"figure": "croyance", "id": "insecte", "titre": "DARWIN ANNONCE", "texte": "CET INSECTE EXISTE", "quand": ["annonce"], "lien": ""},
+  {"figure": "mesure", "focus": "trompe", "texte": "ENVIRON 25 CM", "quand": ["vingt-cinq"], "lien": "MAIS"},
+  {"figure": "frise", "points": [["1862", "L'ANNONCE"], ["1882", "MORT DE DARWIN"]], "quand": ["1882"], "lien": ""},
+  {"figure": "loupe", "focus": "papillon", "date": "1903", "texte": "PAPILLON DE NUIT", "quand": ["papillon"], "lien": ""},
+  {"figure": "egal", "paires": [["PRAEDICTA", "=", "LA PRÉDITE"]], "quand": ["praedicta", "prédite"], "lien": "PREUVE"},
+  {"figure": "repere", "date": "1992", "texte": "LUTZ WASSERTHAL", "quand": ["Lutz"], "lien": "DONC"},
+  {"figure": "verdict", "id": "insecte", "vrai": true, "quand": ["deviné"], "lien": "", "focus": "papillon"}
+]}

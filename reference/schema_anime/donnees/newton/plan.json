@@ -1,0 +1,18 @@
+{"scenes": [
+  {"figure": "question", "texte": "PERCER SES VOLETS ?", "focus": "prisme", "quand": ["percer"], "lien": ""},
+  {"figure": "loupe", "focus": "prisme", "date": "1666", "texte": "PRISME DE VERRE", "quand": ["prisme"], "lien": ""},
+  {"figure": "croyance", "id": "verre", "titre": "ON CROIT", "texte": "LE VERRE TEINT LA LUMIÈRE", "quand": ["accusent"], "lien": ""},
+  {"figure": "loupe", "focus": "trou", "texte": "UN SEUL RAYON", "quand": ["trou"], "lien": "RÉSULTAT"},
+  {"figure": "liste", "sens": "eclate", "source": "BLANC", "elements": ["ROUGE", "ORANGE", "JAUNE", "VERT", "BLEU", "VIOLET"], "quand": ["bande"], "lien": ""},
+  {"figure": "nombre", "valeur": 6, "avant": "PLUS DE", "unite": "MÈTRES", "quand": ["six"], "lien": ""},
+  {"figure": "comparaison", "barres": [["LARGEUR", 1], ["LONGUEUR", 5]], "valeurs": ["1", "× 5"], "quand": ["cinq"], "lien": "MAIS"},
+  {"figure": "egal", "paires": [["ROND ATTENDU", "≠", "BANDE OBTENUE"]], "quand": ["attendait", "rond"], "lien": "ALORS"},
+  {"figure": "loupe", "focus": "planche", "texte": "PLANCHE PERCÉE", "quand": ["planche"], "lien": ""},
+  {"figure": "relation", "genre": "vers", "a": {"objet": "trou"}, "b": {"objet": "prisme"}, "texte": "UNE COULEUR", "quand": ["seule"], "lien": "RÉSULTAT"},
+  {"figure": "egal", "paires": [["ROUGE", "=", "ROUGE"], ["BLEU", "=", "BLEU"]], "quand": ["rouge", "bleu"], "lien": "DONC"},
+  {"figure": "verdict", "id": "verre", "vrai": false, "quand": ["rien"], "lien": ""},
+  {"figure": "comparaison", "titre": "DÉVIATION", "barres": [["ROUGE", 0.3], ["VIOLET", 1]], "quand": ["rouge"], "lien": ""},
+  {"figure": "liste", "sens": "rassemble", "source": "BLANC", "elements": ["ROUGE", "ORANGE", "JAUNE", "VERT", "BLEU", "VIOLET"], "quand": ["rassemble", "blanc"], "lien": "DONC", "focus": "point blanc"},
+  {"figure": "loupe", "focus": "prisme", "texte": "IL SÉPARE", "quand": ["séparé"], "lien": ""},
+  {"figure": "egal", "paires": [["BLANC", "=", "TOUTES LES COULEURS"]], "quand": ["blanche", "toutes"], "lien": ""}
+]}

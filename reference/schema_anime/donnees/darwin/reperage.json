@@ -1,0 +1,19 @@
+{"scenes": {
+  "0": {"objets": [{"nom": "fleur", "cadre": [140, 355, 560, 615]}], "visages": [[400, 85, 960, 620]]},
+  "1": {"objets": [{"nom": "orchidées", "cadre": [330, 480, 650, 635]}], "visages": [[425, 250, 665, 500]]},
+  "2": {"objets": [{"nom": "fleur", "cadre": [245, 45, 610, 300]}, {"nom": "tube", "cadre": [320, 250, 460, 970]}], "visages": [[440, 305, 780, 620]]},
+  "3": {"objets": [{"nom": "tube", "cadre": [280, 60, 720, 920]}, {"nom": "nectar", "cadre": [370, 760, 635, 910]}], "visages": []},
+  "4": {"objets": [{"nom": "fleur", "cadre": [620, 60, 960, 295]}], "visages": [[235, 290, 630, 600]]},
+  "5": {"objets": [{"nom": "insecte", "cadre": [200, 420, 350, 530]}, {"nom": "fleur", "cadre": [125, 520, 300, 700]}], "visages": [[395, 255, 650, 500]]},
+  "6": {"objets": [{"nom": "fleur", "cadre": [690, 100, 890, 260]}, {"nom": "ruban", "cadre": [790, 250, 960, 960]}], "visages": [[350, 90, 650, 360]]},
+  "7": {"objets": [{"nom": "pollen", "cadre": [395, 280, 510, 345]}], "visages": [[680, 45, 1000, 600]]},
+  "8": {"objets": [{"nom": "papillon", "cadre": [160, 610, 640, 755]}, {"nom": "tube", "cadre": [510, 580, 680, 860]}], "visages": [[345, 85, 660, 375]]},
+  "9": {"objets": [{"nom": "livre", "cadre": [185, 785, 775, 945]}], "visages": [[330, 250, 620, 510]]},
+  "10": {"objets": [{"nom": "papillon", "cadre": [445, 70, 790, 225]}, {"nom": "trompe", "cadre": [440, 180, 560, 690]}], "visages": []},
+  "11": {"objets": [{"nom": "fauteuil", "cadre": [100, 545, 820, 960]}], "visages": []},
+  "12": {"objets": [{"nom": "papillon", "cadre": [230, 770, 760, 915]}], "visages": [[410, 425, 660, 650], [510, 240, 715, 430]]},
+  "13": {"objets": [{"nom": "trompe", "cadre": [340, 170, 550, 935]}], "visages": []},
+  "14": {"objets": [{"nom": "papillon", "cadre": [200, 30, 905, 260]}, {"nom": "fleur", "cadre": [185, 242, 640, 498]}], "visages": [[405, 520, 640, 690]]},
+  "15": {"objets": [{"nom": "papillon", "cadre": [330, 220, 895, 820]}], "visages": []}
+},
+ "personnages": {"darwin": [312, 89, 750, 355], "sphinx": [146, 224, 668, 433], "wasserthal": [372, 61, 626, 266]}}

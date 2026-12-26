@@ -1,0 +1,19 @@
+{"scenes": {
+  "0": {"objets": [{"nom": "main", "cadre": [60, 500, 490, 930]}], "visages": [[210, 20, 1000, 650]]},
+  "1": {"objets": [{"nom": "plume", "cadre": [400, 415, 710, 600]}], "visages": [[370, 120, 680, 380]]},
+  "2": {"objets": [{"nom": "cicatrice", "cadre": [415, 425, 500, 495]}], "visages": [[200, 40, 790, 560]]},
+  "3": {"objets": [{"nom": "équations", "cadre": [0, 265, 900, 870]}], "visages": []},
+  "4": {"objets": [{"nom": "savant de gauche", "cadre": [165, 395, 425, 755]}, {"nom": "savant de droite", "cadre": [535, 395, 860, 760]}], "visages": [[325, 395, 460, 480], [560, 400, 690, 490]]},
+  "5": {"objets": [{"nom": "lettre", "cadre": [68, 432, 370, 602]}], "visages": [[370, 115, 665, 380]]},
+  "6": {"objets": [{"nom": "rival", "cadre": [630, 525, 960, 810]}], "visages": [[320, 215, 540, 410], [690, 520, 830, 610]]},
+  "7": {"objets": [], "visages": [[330, 125, 720, 370]]},
+  "8": {"objets": [{"nom": "lettre", "cadre": [220, 800, 810, 925]}], "visages": [[370, 115, 680, 380]]},
+  "9": {"objets": [], "visages": [[190, 240, 420, 440], [610, 245, 930, 430]]},
+  "10": {"objets": [{"nom": "poème", "cadre": [315, 305, 820, 660]}], "visages": []},
+  "11": {"objets": [{"nom": "livre", "cadre": [85, 418, 930, 662]}], "visages": []},
+  "12": {"objets": [{"nom": "livre", "cadre": [165, 600, 845, 790]}], "visages": [[310, 210, 720, 460]]},
+  "13": {"objets": [{"nom": "feuilles", "cadre": [140, 760, 1000, 960]}], "visages": [[400, 60, 870, 470]]},
+  "14": {"objets": [{"nom": "carnet", "cadre": [0, 350, 1000, 810]}], "visages": []},
+  "15": {"objets": [{"nom": "livre", "cadre": [540, 525, 785, 740]}], "visages": [[160, 270, 320, 400], [495, 235, 830, 445]]}
+},
+ "personnages": {"cardan": [253, 124, 831, 396], "tartaglia": [243, 78, 733, 317]}}

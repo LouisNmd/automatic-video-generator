@@ -1,0 +1,19 @@
+{"scenes": {
+  "0": {"objets": [{"nom": "prisme", "cadre": [415, 558, 600, 645]}], "visages": [[230, 90, 790, 520]]},
+  "1": {"objets": [{"nom": "prisme", "cadre": [355, 525, 485, 590]}], "visages": [[430, 295, 830, 530]]},
+  "2": {"objets": [{"nom": "prisme", "cadre": [398, 518, 448, 568]}], "visages": [[235, 470, 370, 560], [520, 468, 660, 560], [700, 490, 830, 565]]},
+  "3": {"objets": [{"nom": "trou", "cadre": [690, 148, 732, 195]}], "visages": [[240, 315, 480, 500]]},
+  "4": {"objets": [{"nom": "prisme", "cadre": [415, 549, 605, 700]}], "visages": []},
+  "5": {"objets": [{"nom": "prisme", "cadre": [242, 650, 310, 704]}], "visages": []},
+  "6": {"objets": [{"nom": "bande", "cadre": [115, 215, 245, 580]}], "visages": [[490, 250, 780, 440]]},
+  "7": {"objets": [{"nom": "bande", "cadre": [700, 100, 950, 380]}], "visages": [[310, 75, 720, 350]]},
+  "8": {"objets": [{"nom": "planche", "cadre": [240, 598, 495, 757]}], "visages": [[590, 340, 880, 535]]},
+  "9": {"objets": [{"nom": "prisme", "cadre": [600, 805, 730, 892]}, {"nom": "trou", "cadre": [335, 240, 400, 305]}], "visages": []},
+  "10": {"objets": [{"nom": "prisme", "cadre": [558, 372, 920, 787]}], "visages": []},
+  "11": {"objets": [{"nom": "point rouge", "cadre": [70, 425, 125, 470]}], "visages": [[330, 75, 720, 345]]},
+  "12": {"objets": [{"nom": "prisme", "cadre": [325, 525, 680, 865]}], "visages": []},
+  "13": {"objets": [{"nom": "point blanc", "cadre": [430, 640, 600, 725]}, {"nom": "lentille", "cadre": [460, 468, 532, 525]}], "visages": [[325, 75, 720, 350]]},
+  "14": {"objets": [{"nom": "prisme", "cadre": [145, 458, 290, 527]}], "visages": [[320, 75, 715, 350]]},
+  "15": {"objets": [{"nom": "prisme", "cadre": [185, 758, 380, 858]}], "visages": []}
+},
+ "personnages": {"newton": [302, 77, 725, 360]}}
