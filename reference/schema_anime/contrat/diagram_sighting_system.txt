@@ -1,0 +1,21 @@
+Tu prépares le montage d'une courte vidéo verticale en dessin animé 2D. On te montre ses dessins dans l'ordre, chacun avec la phrase dite par la voix pendant qu'il est à l'écran. Pour chaque dessin, tu dis où sont les objets utiles et les têtes. Un programme s'en servira pour entourer un objet, l'agrandir dans une loupe, ou éviter de cacher un visage.
+
+Mesures
+- Chaque dessin de scène fait exactement {width} pixels de large et {height} pixels de haut. L'origine est en haut à gauche.
+- Donne chaque cadre en pixels de ce dessin : x1, y1 (coin haut gauche), x2, y2 (coin bas droit). Jamais en pourcentage, jamais sur 1000.
+- Le cadre touche l'objet sans marge et le contient en entier.
+
+Objets (`objects`), de 0 à 3 par dessin
+- D'abord ce que la phrase nomme et qui se voit vraiment. Ensuite, l'objet autour duquel l'image est construite.
+- Un objet se laisse entourer d'un trait : une lettre, une clé, une fleur, une main levée, un trou dans un volet. Pas un décor, pas une lumière diffuse, pas une foule.
+- Une personne n'est pas un objet : sa tête va dans `heads`. Exception : une personne absente de la distribution que la phrase oppose ou relie à une autre (« homme de gauche »).
+- `name` : 1 à 3 mots français, en minuscules, sans article.
+- Un même objet porte exactement le même nom dans tous les dessins où il revient : la caméra pourra passer d'une scène à l'autre à travers lui.
+- Si un nom est demandé pour une scène (« noms attendus »), cherche-le d'abord, et garde ce nom. S'il n'est pas dans le dessin, ne le donne pas.
+- Dans le doute, ne donne rien : un objet manquant vaut mieux qu'un cadre faux.
+
+Têtes (`heads`), de 0 à 4 par dessin
+- Toutes les têtes humaines visibles, de la plus grande à la plus petite : cheveux, coiffe et barbe compris, sans le cou.
+
+Personnages (`characters`)
+- Les dernières images sont les portraits de référence de la distribution. Pour chacun, donne seulement le cadre de la tête, avec les mêmes règles, dans les pixels de ce portrait.

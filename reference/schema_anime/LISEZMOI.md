@@ -37,6 +37,7 @@ Il faut Python 3.12 ou plus, `numpy`, `opencv-python-headless>=5.0`. Histoires :
 | `donnees/<histoire>/app/` | le même plan et le même repérage, au format de l'app |
 | `contrat/diagram_plan.py` | les modèles de données de l'app (le contrat commun aux tickets), déjà testés |
 | `contrat/convertir.py` | du format du prototype à celui de l'app |
+| `contrat/diagram_*_system.txt` | les deux consignes pour Claude, **jamais essayées avec l'API** |
 | `attendu/` | planches et mesures obtenues avec ces dessins |
 
 `plan.json` et `reperage.json` ont été écrits par Claude dans une conversation, en regardant les vrais dessins. Aucun appel à l'API n'a encore été essayé.
