@@ -17,6 +17,7 @@ from .frames import framed, sticker
 from .framing import Layout, frame_format, picture_window, pixels, project
 from .ink import burst
 from .lettering import label
+from .living import Picture
 from .palette import RED, THEMES
 from .placing import BLOCK_LIMITS, Obstacle, Place, place
 from .sprite import Sprite, paste
@@ -52,6 +53,8 @@ class BlockInputs:
     cast: Mapping[str, CastMember] = field(default_factory=dict)
     #: The camera dives from the previous scene into this one: the picture is already there.
     dived_into: bool = False
+    #: The picture plays a clip: anything may move, so nothing is drawn at a precise place of it.
+    moving: bool = False
 
 
 class BlockBuilder:
@@ -106,7 +109,7 @@ class BlockBuilder:
             self.x = -275.0 if self.index % 2 else 275.0
         weight = 1.5 if asked or not heads else 0.5
         self.window = picture_window(self.width, self.height, heads, focus, weight)
-        self.picture = framed(self.inputs.drawing, self.window, self.width, self.height)
+        self.picture = Picture(framed(self.inputs.drawing, self.window, self.width, self.height))
         self.heads = [self.in_block(head) for head in heads[:3]]
         self.focus_box = self.in_block(focus) if focus is not None else None
         self._add_picture()
@@ -125,7 +128,7 @@ class BlockBuilder:
     def _add_picture(self) -> None:
         inputs, index = self.inputs, self.index
         start, end, x, y = inputs.start, inputs.end, self.x, self.y
-        width, height, sprite, line = self.width, self.height, self.picture, self.theme.line
+        width, height, picture, line = self.width, self.height, self.picture, self.theme.line
         # The frame lands just before its scene; the first one is there from the first image and finishes landing.
         lands = 0 if index == 0 else start - 9 if inputs.dived_into else start - 0.14
 
@@ -134,7 +137,7 @@ class BlockBuilder:
             if scale > 0:
                 zoomed = scale * (1 + 0.006 * max(0, min(t, end) - start))
                 turned = (1 - min(1, scale)) * (9 if index % 2 else -9)
-                paste(image, sprite, compose(matrix, transform(x, y, zoomed, turned)))
+                paste(image, picture.at(t), compose(matrix, transform(x, y, zoomed, turned)))
             if not inputs.dived_into:
                 burst(
                     image, compose(matrix, transform(x, y)), width / 2 + 20, height / 2 + 20,
@@ -262,4 +265,4 @@ class BlockBuilder:
         )
         starts = min((e.at for e in elements if e.at > 0), default=self.inputs.start + 0.8)
         bottom = max((e.box[3] for e in elements if e.layer >= 2 or e.is_label), default=box[1])
-        return Block(elements, box, self.picture_box(), self.focus_box, starts, bottom, self.notes)
+        return Block(elements, box, self.picture_box(), self.focus_box, starts, bottom, self.picture, self.notes)

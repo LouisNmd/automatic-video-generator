@@ -4,4 +4,4 @@ Importing this package loads neither NumPy nor OpenCV: only its submodules do, i
 """
 
 #: Bump it for any change that alters an image: it will enter the cache key of the rendered video.
-ENGINE_VERSION = 1
+ENGINE_VERSION = 2

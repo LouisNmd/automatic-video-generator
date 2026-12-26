@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +60,47 @@ def probe_duration(media_path: Path) -> float:
         check=True,
     )
     return float(json.loads(result.stdout)["format"]["duration"])
+
+
+def _scaled(size: tuple[int, int]) -> str:
+    # ``accurate_rnd``: the same file always gives the same pixels, however it is read.
+    return f"scale={size[0]}:{size[1]}:flags=bicubic+accurate_rnd,format=bgr24"
+
+
+def frames(path: Path, size: tuple[int, int]) -> Iterator[bytes]:
+    """The frames of a video, one at a time, as BGR 8-bit bytes at ``size``.
+
+    Only one frame is held. FFmpeg is stopped and waited for when the caller stops early (close the iterator).
+    A file that cannot be read gives no frame.
+    """
+    command = [ffmpeg(), "-v", "error", "-i", str(path), "-vf", _scaled(size)]
+    command += ["-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    assert process.stdout is not None
+    wanted = size[0] * size[1] * 3
+    try:
+        while len(data := process.stdout.read(wanted)) == wanted:
+            yield data
+    finally:
+        process.kill()
+        process.stdout.close()
+        process.wait()
+
+
+def frame_at(path: Path, index: int, target: Path, size: tuple[int, int]) -> None:
+    """Write frame ``index`` (from 0) of a video to the picture ``target``, with the pixels :func:`frames` gives.
+
+    Raises:
+        RuntimeError: when the video has no such frame or cannot be read.
+    """
+    new = target.with_name(target.stem + ".new" + target.suffix)
+    command = [ffmpeg(), "-v", "error", "-y", "-i", str(path), "-vf", f"select=eq(n\\,{index}),{_scaled(size)}"]
+    command += ["-frames:v", "1", "-pix_fmt", "rgb24", str(new)]
+    result = run(command)
+    if result.returncode != 0 or not new.is_file():
+        new.unlink(missing_ok=True)
+        raise RuntimeError(f"FFmpeg n'a pas pu lire l'image {index} de {path.name} : {result.stderr[-500:]}")
+    new.replace(target)
 
 
 def escape_filter_path(path: Path | str) -> str:

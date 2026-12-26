@@ -29,3 +29,4 @@ One diagram filmed by a camera. Drawing toolbox (#511, pure functions), layout o
 - `World.shown_during` must list every block that reaches a pixel of a scene: the segment key hashes their facts. A new thing drawn over blocks enters that key.
 - Measured with the three stories (stand-in drawings): 16 scenes, 76 s of video = 230 s of rendering on 2 cloud cores, 0.84 GB. Not measured on the Mac.
 - Parity: `tests/test_diagram_film.py` (exact with OpenCV 5.0; other versions draw text a few pixels wider).
+- A picture may move (`living.py`, #514): `Block.picture.living`. Over a clip (`moving`) nothing may point at a place of the picture: the magnifier becomes a round copy, the measure a label, and no dive touches the scene. 2D scenes keep everything.

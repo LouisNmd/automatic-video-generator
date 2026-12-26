@@ -26,7 +26,9 @@ def build(builder: BlockBuilder) -> None:
     box = builder.focus_box
     if box is None:
         return
-    if box[2] - box[0] > 0.40 * builder.width:
+    if builder.inputs.moving:
+        _apart(builder)
+    elif box[2] - box[0] > 0.40 * builder.width:
         _circle(builder, box)
     else:
         _take_out(builder, box)
@@ -56,6 +58,20 @@ def _circle(builder: BlockBuilder, box: Box) -> None:
 
     builder.add(first - 0.2, (x - radius_x, y - radius_y, x + radius_x, y + radius_y), draw, layer=1)
     builder.pose(text, where.x, where.y, first + 0.16, -3 if where.x < 0 else 3, impact=True, layer=3)
+
+
+def _apart(builder: BlockBuilder) -> None:
+    """Over a clip: the magnified copy and its label alone, nothing that points at a place of the picture."""
+    first = builder.first
+    text = label(builder.sheet.text, 70, max_width=560)
+    copy, half_wide, half_tall, _ = builder.copy_of(builder.focus_name, 420, round_only=True)
+    wide, tall = max(2 * half_wide, text.width), 2 * half_tall + text.height - 26
+    preferred: list[tuple[float, float]] = [(sx * 300, sy * 300) for sx in (1, -1) for sy in (1, -1)]
+    where = builder.place(wide, tall, preferred, limits=_LIMITS)
+    builder.notes.append(f"Clip : « {builder.focus_name} » montré à part, sans repère sur l'image")
+    top = where.y - tall / 2 + half_tall
+    builder.pose(copy, where.x, top, first, -3 if where.x > 0 else 3, layer=2)
+    builder.pose(text, where.x, where.y + tall / 2 - text.height / 2, first + 0.30, -3 if where.x > 0 else 3, layer=3)
 
 
 def _take_out(builder: BlockBuilder, box: Box) -> None:

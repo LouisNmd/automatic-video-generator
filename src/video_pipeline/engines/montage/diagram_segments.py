@@ -10,7 +10,7 @@ This module loads NumPy and OpenCV: import it late.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any
 
@@ -29,8 +29,10 @@ from ...core.segments import (
 from ..diagram import ENGINE_VERSION
 from ..diagram.camera import HEIGHT, WIDTH, single_thread
 from ..diagram.film import Film, load_film
+from ..diagram.living import Living
 from ..motion2d.layer import Canvas
 from ..motion2d.writer import FrameWriter
+from .diagram_sources import Draw, Sources
 
 #: Frames between two progress messages.
 _PROGRESS_EVERY = 15
@@ -40,12 +42,36 @@ _PROGRESS_EVERY = 15
 class DiagramInputs:
     """What the segments of one video are made of: the world is built once, at the first need."""
 
+    settings: Settings
     run_dir: Path
     render: RenderInputs
+    #: ``scene_render.render_scene``, which calls this module and so is not imported from it.
+    draw: Draw
+
+    @cached_property
+    def sources(self) -> Sources:
+        return Sources(self.settings, self.run_dir, self.render, self.draw)
 
     @cached_property
     def film(self) -> Film:
-        return load_film(self.run_dir)
+        film = load_film(self.run_dir, self.sources.clips)
+        for i in self.sources.animated:
+            frames = self.frame_range(i)
+            film.world.blocks[i].picture.living = Living(
+                frames.start, len(frames), self.render.fps, partial(self.sources.read, i)
+            )
+        return film
+
+    def animation(self, shown: int, during: int) -> str | None:
+        """What of the animation of scene ``shown`` is seen while scene ``during`` plays: its hash."""
+        if shown not in self.sources.animated:
+            return None
+        if shown == during:
+            made = self.sources.segment(shown)
+            return None if made is None else made[1]
+        # A neighbour only shows one of its ends: the last once past, the first before it starts.
+        image = self.sources.end_image(shown, last=shown < during)
+        return None if image is None else sha256_file(image)
 
     def frame_range(self, index: int) -> range:
         start = sum(self.render.frames[:index])
@@ -81,8 +107,8 @@ class DiagramInputs:
             )
         return found
 
-    def key(self, settings: Settings, index: int) -> str:
-        world, frames, cfg = self.film.world, self.frame_range(index), settings.assembler
+    def key(self, index: int) -> str:
+        world, frames, cfg = self.film.world, self.frame_range(index), self.settings.assembler
         shown = world.shown_during(frames, self.render.fps)
         parts: list[Any] = [
             ENGINE_VERSION,
@@ -95,7 +121,7 @@ class DiagramInputs:
             frames.start,
             # The pose at each frame sums up the neighbours and the layout of the world.
             [[round(float(v), 4) for v in world.camera.pose(n / self.render.fps)] for n in frames],
-            [[j, self.facts[j]] for j in shown],
+            [[j, self.facts[j], self.animation(j, index)] for j in shown],
             [
                 [j, [round(float(v), 1) for v in (*link.points[0], *link.points[-1])], link.word, link.cut]
                 for j, link in enumerate(world.links)
@@ -105,21 +131,22 @@ class DiagramInputs:
         return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]
 
 
-def _write(settings: Settings, inputs: DiagramInputs, index: int, target: Path) -> None:
+def _write(inputs: DiagramInputs, index: int, target: Path) -> None:
     world, frames, fps = inputs.film.world, inputs.frame_range(index), inputs.render.fps
-    width, height = settings.assembler.size
+    width, height = inputs.settings.assembler.size
     resize = f"scale={width}:{height}:flags=lanczos," if (width, height) != (WIDTH, HEIGHT) else ""
     writer = FrameWriter(target, Canvas(WIDTH, HEIGHT), fps, len(frames), vf=f"{resize}setsar=1,format=yuv420p")
-    with single_thread(), writer:
-        for done, number in enumerate(frames):
-            if done % _PROGRESS_EVERY == 0:
-                events.progress("segments", f"Scène {index + 1} : image {done} sur {len(frames)}")
-            writer.write(world.frame(number, fps))
+    try:
+        with single_thread(), writer:
+            for done, number in enumerate(frames):
+                if done % _PROGRESS_EVERY == 0:
+                    events.progress("segments", f"Scène {index + 1} : image {done} sur {len(frames)}")
+                writer.write(world.frame(number, fps))
+    finally:
+        inputs.sources.close()
 
 
-def render_diagram(
-    settings: Settings, run_dir: Path, index: int, inputs: DiagramInputs, force: bool = False
-) -> Segment:
+def render_diagram(run_dir: Path, index: int, inputs: DiagramInputs, force: bool = False) -> Segment:
     """Draw scene ``index`` into ``segments/diagram_NN.mp4``, or keep the file when nothing changed.
 
     Raises:
@@ -130,7 +157,7 @@ def render_diagram(
         raise ValueError(f"Scène inconnue : {index} (la vidéo en a {inputs.render.count}, à partir de 0).")
     folder = run_dir / SEGMENTS_DIR
     target = folder / f"diagram_{index:02d}.mp4"
-    key = inputs.key(settings, index)
+    key = inputs.key(index)
     frames, fps = inputs.render.frames[index], inputs.render.fps
     cache = SegmentsIndex.load(folder)
     entry = cache.diagram.get(str(index))
@@ -138,15 +165,19 @@ def render_diagram(
         events.scene("segments", index, "reused")
         return Segment(index, target, frames, fps, True)
     events.scene("segments", index, "started", detail="schéma animé")
-    _write(settings, inputs, index, target)
+    _write(inputs, index, target)
     reason = inputs.film.reasons.get(index)
+    notes = [f"Image seule : {reason}."] if reason else []
+    notes += inputs.film.world.blocks[index].notes if index in inputs.sources.clips else []
+    if index in inputs.sources.notes:
+        notes.append(inputs.sources.notes[index])
     cache.diagram[str(index)] = SegmentEntry(
         key=key,
         frames=frames,
         fps=fps,
         file=target.name,
         sha256=sha256_file(target),
-        notes=[f"Image seule : {reason}."] if reason else [],
+        notes=notes,
     )
     cache.save(folder)
     events.scene("segments", index, "done", detail=f"{frames} images")

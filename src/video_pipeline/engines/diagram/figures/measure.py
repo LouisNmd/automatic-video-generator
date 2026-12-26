@@ -12,10 +12,15 @@ from ..ink import arrow
 from ..lettering import label
 from ..palette import YELLOW
 from ..sprite import Sprite
+from . import label as label_figure
 from .common import Figure, underlined
 
 
 def build(builder: BlockBuilder) -> None:
+    if builder.inputs.moving:  # a dimension line needs an object that stays where it was read
+        builder.notes.append("Clip : « Mesure » montrée comme un repère, sans cote sur l'image")
+        label_figure.build(builder)
+        return
     builder.stamp_date()
     box = builder.focus_box
     if box is None:
