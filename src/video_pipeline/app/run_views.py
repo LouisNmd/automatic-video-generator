@@ -165,6 +165,16 @@ class EssentialView(BaseModel):
     scenes: list[int] = Field(default_factory=list)
 
 
+class PlanView(BaseModel):
+    """One of the four ideas of the script (« Construction », #502)."""
+
+    label: str
+    sentence: str
+    #: 0-based, like everywhere.
+    scenes: list[int] = Field(default_factory=list)
+    warning: str | None = None
+
+
 class FitView(BaseModel):
     """Claude's judgement of the subject against the duration asked (``Script.fit``)."""
 
@@ -284,6 +294,8 @@ class RunDetail(BaseModel):
     reading_warnings: list[str] = Field(default_factory=list)
     #: What the viewer must have understood (written by Claude before the scenes); empty for an older script.
     essentials: list[EssentialView] = Field(default_factory=list)
+    #: The four ideas after the hook (#502); empty for an older script.
+    plan: list[PlanView] = Field(default_factory=list)
     #: The last reading of the script as a viewer; None before any reading (older runs, reading switched off).
     review: ReviewView | None = None
     proofreading: ProofreadingView | None = None

@@ -156,6 +156,12 @@ def _env_path(name: str, default: str) -> Any:
 
 
 DEFAULT_WRITING_STYLE = (
+    "Un ton naturel, vivant et idiomatique, comme on raconte à quelqu'un : des phrases reliées entre elles, de "
+    "longueurs variées, jamais télégraphiques. N'explique pas les mots simples. Amène chaque information avant de "
+    "t'en servir."
+)
+#: The default before #502 (« un peu littéraire », #359): a settings file that still holds it gets the new one.
+FORMER_WRITING_STYLE = (
     "Un phrasé ample et conté, un peu littéraire, jamais saccadé : des phrases reliées entre elles, comme un conteur "
     "qui déroule son histoire. N'explique pas les mots simples. Amène chaque information avant de t'en servir."
 )
@@ -180,6 +186,12 @@ class ProjectConfig(BaseModel):
     writing_style: str = Field(default=DEFAULT_WRITING_STYLE, json_schema_extra={"x-multiline": True})
     #: A second call rewrites the style of a new script, never its facts.
     style_pass: bool = True
+
+    @field_validator("writing_style", mode="before")
+    @classmethod
+    def _former_default(cls, value: object) -> object:
+        """A style the person wrote is never touched; the former default, saved as it was, follows the new one."""
+        return DEFAULT_WRITING_STYLE if value == FORMER_WRITING_STYLE else value
 
     @field_validator("writing_style")
     @classmethod

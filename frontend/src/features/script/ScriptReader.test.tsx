@@ -360,3 +360,19 @@ test("an intonation is chosen per scene: the price of the voice is said before a
   await user.click(screen.getByRole("button", { name: "Changer" }));
   await waitFor(() => expect(saves).toBe(1));
 });
+
+test("« Construction » shows the four ideas with their scenes, and nothing for an older script (#502)", async () => {
+  current = detail("to_validate", {
+    plan: [{ label: "Preuve", sentence: "Un document de 1936 le montre.", scenes: [1], warning: "À vérifier." }],
+  });
+  open();
+  const block = await screen.findByRole("region", { name: "Construction" });
+  expect(within(block).getByText(/Un document de 1936/)).toBeTruthy();
+  expect(within(block).getByRole("button", { name: "Scène 2" })).toBeTruthy();
+  expect(within(block).getByText("À vérifier.")).toBeTruthy();
+  cleanup();
+  current = detail("to_validate");
+  open();
+  await screen.findByLabelText("Scène 1 du script");
+  expect(screen.queryByRole("region", { name: "Construction" })).toBeNull();
+});

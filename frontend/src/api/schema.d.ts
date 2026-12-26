@@ -4492,6 +4492,20 @@ export interface components {
             /** Usd */
             usd: number;
         };
+        /**
+         * PlanView
+         * @description One of the four ideas of the script (« Construction », #502).
+         */
+        PlanView: {
+            /** Label */
+            label: string;
+            /** Scenes */
+            scenes?: number[];
+            /** Sentence */
+            sentence: string;
+            /** Warning */
+            warning?: string | null;
+        };
         /** PlatformKitView */
         PlatformKitView: {
             /** Label */
@@ -5133,6 +5147,8 @@ export interface components {
             own_duration: boolean;
             /** Palette */
             palette?: string | null;
+            /** Plan */
+            plan?: components["schemas"]["PlanView"][];
             /** Problems */
             problems?: string[];
             proofreading?: components["schemas"]["ProofreadingView"] | null;
