@@ -48,7 +48,7 @@ from ..engines.sound.music import MusicChoice, credit_line, resolve_music
 from ..engines.voice.pauses import apply_pauses, with_pauses
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
-from . import first_image, pictures, report, validation, writing
+from . import diagram, first_image, pictures, report, validation, writing
 from .fingerprints import edit_fingerprint
 from .readiness import readiness, scene_names
 from .writing import own_duration, own_idea
@@ -268,7 +268,6 @@ class Pipeline:
 
     def preview(self, run_dir: Path, scene: int) -> Path:
         """Render scene ``scene`` (from 0) alone, with its voice, to ``segments/preview_NN.mp4`` (free)."""
-
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "preview"):
             return render_preview(self.settings, run_dir, scene)
@@ -386,7 +385,6 @@ class Pipeline:
 
     def _record_assembly(self, run_dir: Path) -> None:
         """Write what the video was assembled with in the manifest; never fails the assembly."""
-
         try:
             state = RunState.load(run_dir)
             state.app_version = __version__
@@ -554,14 +552,18 @@ class Pipeline:
 
     def shot_review(self, run_dir: Path) -> dict[str, Any]:
         """Read the images again (#434): writes ``shot_review.json``. Nothing is applied nor drawn."""
-
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "shots"):
             return pictures.shot_review(self.settings, run_dir)
 
+    def prepare_diagram(self, run_dir: Path, scenes: list[int] | None = None) -> dict[str, Any]:
+        """The calls of the « schéma animé » (#515): ``diagram/sightings.json`` then ``diagram/plan.json``."""
+        run_dir = run_dir.resolve()
+        with events.listening(self.on_event), run_lock(run_dir, "diagram"):
+            return diagram.prepare(self.settings, run_dir, scenes)
+
     def titles(self, run_dir: Path) -> dict[str, Any]:
         """Propose titles and thumbnail texts (#425): writes ``titles.json``, the script is never touched."""
-
         run_dir = run_dir.resolve()
         with events.listening(self.on_event), run_lock(run_dir, "titles"):
             return writing.titles(self.settings, run_dir)

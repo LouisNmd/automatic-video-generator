@@ -30,3 +30,5 @@ assets/music/_originaux/
 
 # The witness run of tests/test_frozen_run.py is committed whole, whatever the rules above (#445)
 !tests/fixtures/run_temoin/**
+# Reports of scripts/eval_diagram.py
+rapport/
