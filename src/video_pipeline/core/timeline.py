@@ -51,6 +51,15 @@ class Timeline(BaseModel):
 
     voice_engine: str
     scenes: list[SceneTiming]
+    #: Reading speed these timings include (#530); left out of ``timeline.json`` at 1.
+    speed: float = 1.0
+
+    @model_serializer(mode="wrap")
+    def _without_normal_speed(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        data: dict[str, object] = handler(self)
+        if self.speed == 1.0:
+            data.pop("speed", None)
+        return data
 
     @property
     def duration(self) -> float:

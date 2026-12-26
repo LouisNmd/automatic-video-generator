@@ -238,19 +238,34 @@ class VoiceGenerator:
         beats: list[str | None] | None = None,
         deliveries: list[str | None] | None = None,
     ) -> bool:
-        """Whether the cached take ``key`` reads ``texts`` with the voice settings of today.
+        """Whether the cached take ``key`` reads ``texts`` with the voice settings of today."""
+        return self.take_speed(key, texts, beats, deliveries) is not None
+
+    def take_speed(
+        self,
+        key: object,
+        texts: list[str],
+        beats: list[str | None] | None = None,
+        deliveries: list[str | None] | None = None,
+    ) -> float | None:
+        """The speed the cached take ``key`` was made at; None when it does not read ``texts`` with these settings.
+
+        Takes are now made at 1 (#530). One paid before at another speed keeps it in its key: every speed the
+        setting allowed is tried, so that it is still recognised and never paid again.
 
         A take made with the removed ``voice.beat_pauses`` option (#452) has its own key: it is still recognised, so
         a video made with it keeps its voice and never pays for another one.
         """
-        if key == self._take_key(self.take_text(texts, deliveries)):
-            return True
-        if deliveries and any(deliveries):
-            return False
-        paused = compose_take(texts, self.direction, beats)
-        return key == self._take_key(paused, "beat_pauses")
+        readings: list[tuple[str, tuple[str, ...]]] = [(self.take_text(texts, deliveries), ())]
+        if not (deliveries and any(deliveries)):
+            readings.append((compose_take(texts, self.direction, beats), ("beat_pauses",)))
+        # 1.0 first: it is the key of every take made since #530, and of most older ones.
+        for speed in (1.0, *(step / 100 for step in range(70, 121))):
+            if any(key == self._take_key(text, *legacy, speed=speed) for text, legacy in readings):
+                return speed
+        return None
 
-    def _take_key(self, text: str, *legacy: str) -> str:
+    def _take_key(self, text: str, *legacy: str, speed: float = 1.0) -> str:
         voice = self.settings.voice
         params = [
             self.settings.elevenlabs_voice_id,
@@ -258,7 +273,8 @@ class VoiceGenerator:
             voice.language,
             voice.stability,
             voice.similarity_boost,
-            voice.speed,
+            # Not ``voice.speed``: it is applied to the voice after the fact and never buys another take (#530).
+            speed,
         ]
         params.extend(legacy)
         raw = json.dumps(["elevenlabs-take", params, text], ensure_ascii=False)
@@ -293,7 +309,7 @@ class VoiceGenerator:
                 logger.info("Régénération de la voix : toute la prise est refaite (intonation continue)")
             events.progress("voice", f"Prise ElevenLabs en cours ({len(texts)} scènes en une seule prise)")
             audio_bytes, alignment = self.synthesize(text, self.settings.elevenlabs_voice_id)
-            alignment = self._write_take(audio_bytes, alignment, audio)
+            audio.write_bytes(audio_bytes)
             data: dict[str, Any] = {"key": key, "model": self.settings.voice.elevenlabs_model}
             if deliveries and any(deliveries):
                 data["deliveries"] = deliveries
@@ -309,41 +325,10 @@ class VoiceGenerator:
             events.scene("voice", scene.index, "reused" if reused else "done", detail="elevenlabs")
         return Timeline(voice_engine="elevenlabs", scenes=scenes)
 
-    def _write_take(self, audio_bytes: bytes, alignment: Alignment | None, audio: Path) -> Alignment | None:
-        """Save the take, sped up with ffmpeg when the model has no speed setting."""
-        speed = self.settings.voice.speed
-        if not expressive_model(self.settings.voice.elevenlabs_model) or abs(speed - 1.0) < 0.01:
-            audio.write_bytes(audio_bytes)
-            return alignment
-        raw = audio.with_name("take_raw.mp3")
-        raw.write_bytes(audio_bytes)
-        ffmpeg_runner.run(
-            [
-                ffmpeg(),
-                "-v",
-                "error",
-                "-y",
-                "-i",
-                str(raw),
-                "-filter:a",
-                f"atempo={speed}",
-                "-c:a",
-                "libmp3lame",
-                "-b:a",
-                "192k",
-                str(audio),
-            ],
-            check=True,
-        )
-        raw.unlink()
-        return alignment.scaled(speed) if alignment else None
-
     def request_options(self, text: str, voice_id: str) -> dict[str, Any]:
         """Arguments of ``convert_with_timestamps`` for the configured model."""
         voice = self.settings.voice
         settings: dict[str, Any] = {"stability": voice.stability, "similarity_boost": voice.similarity_boost}
-        if not expressive_model(voice.elevenlabs_model):
-            settings["speed"] = voice.speed  # v3/v4 have no speed setting (applied with ffmpeg instead)
         options: dict[str, Any] = {
             "voice_id": voice_id,
             "text": text,
@@ -397,7 +382,7 @@ class VoiceGenerator:
     def _cache_key(self, text: str) -> str:
         """Identify an edge-tts clip by its text and every setting that changes the audio."""
         voice = self.settings.voice
-        raw = json.dumps(["edge-tts", [voice.fallback_voice, voice.speed], text], ensure_ascii=False)
+        raw = json.dumps(["edge-tts", [voice.fallback_voice, 1.0], text], ensure_ascii=False)
         return sha256_text(raw)
 
     def _build_timeline(self, texts: list[str], clips: list[tuple[Path, list[WordTiming]]]) -> Timeline:
@@ -433,6 +418,5 @@ class VoiceGenerator:
         ffmpeg_runner.run(cmd, check=True)
 
     def _edge_tts(self, text: str, output_path: Path) -> list[WordTiming]:
-        rate = f"{round((self.settings.voice.speed - 1) * 100):+d}%"
-        spoken = edge_tts.speak(text, self.settings.voice.fallback_voice, rate, output_path)
+        spoken = edge_tts.speak(text, self.settings.voice.fallback_voice, "+0%", output_path)
         return [WordTiming(text=word, start=start, end=end) for word, start, end in spoken]

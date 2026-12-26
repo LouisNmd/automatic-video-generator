@@ -63,7 +63,7 @@ voice:
   # Direction d'interprétation (balise audio v3/v4, jamais lue à voix haute)
   direction: "[Captivating storyteller, warm and conversational, natural lively pace]"
   scene_pause: 0.08  # silence entre deux scènes (s), edge-tts uniquement
-  speed: 1.0         # 0.7 à 1.2 ; en v4, appliquée après coup par ffmpeg (ex. 1.05 pour plus de rythme)
+  speed: 1.15        # vitesse de lecture des nouvelles vidéos (0.7 à 1.2), appliquée après coup, gratuite ; réglable par vidéo
   stability: 0.4     # plus bas = plus expressif, plus haut = plus régulier (et plus plat)
   similarity_boost: 0.75
 

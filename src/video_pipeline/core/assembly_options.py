@@ -15,6 +15,9 @@ from . import run_state as rs
 from .files import write_json_atomic
 
 PAUSE_LEVELS = ("none", "light", "normal", "long")
+#: Reading speeds offered for a video (#530), and the fastest a voice is ever played.
+SPEED_CHOICES = (1.0, 1.05, 1.1, 1.15, 1.2)
+MAX_SPEED = 1.2
 
 
 class AssemblyOptions(BaseModel):
@@ -32,6 +35,9 @@ class AssemblyOptions(BaseModel):
     #: Pauses between scenes (#498): ``none``, ``light``, ``normal`` or ``long``. Absent (an older video) = none.
     #: Hidden from the edit fingerprint while absent.
     pauses: str | None = None
+    #: Reading speed applied to the voice as made (#530). Absent = the voice as it is; hidden from the edit
+    #: fingerprint while absent.
+    speed: float | None = None
 
     @classmethod
     def load(cls, run_dir: Path) -> AssemblyOptions:
@@ -42,5 +48,6 @@ class AssemblyOptions(BaseModel):
             return cls()
 
     def save(self, run_dir: Path) -> None:
-        # ``pauses`` is only written once it exists, so that an older file stays byte for byte what it was.
-        write_json_atomic(run_dir / rs.ASSEMBLY, self.model_dump(exclude={"pauses"} if self.pauses is None else None))
+        # ``pauses`` and ``speed`` are only written once they exist: an older file stays byte for byte what it was.
+        absent = {name for name in ("pauses", "speed") if getattr(self, name) is None}
+        write_json_atomic(run_dir / rs.ASSEMBLY, self.model_dump(exclude=absent or None))

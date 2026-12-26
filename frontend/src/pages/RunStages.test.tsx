@@ -332,7 +332,7 @@ test("the montage opens without starting anything: the choices come first, then 
     </ConfirmProvider>,
   );
   const assemble = await screen.findByRole("button", { name: /^Assembler la vidéo/ });
-  expect(await screen.findByText(/Choisissez la musique et les pauses, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
+  expect(await screen.findByText(/Choisissez la musique, les pauses et la vitesse, puis assemblez la vidéo\. Rien n'est payant\./)).toBeTruthy();
   expect(await screen.findByText(/Musique utilisée si vous ne changez rien : aucune musique\./)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lancer" })).toBeNull();
   expect(launched).toEqual([]);

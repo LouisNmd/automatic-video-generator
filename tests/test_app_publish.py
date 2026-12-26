@@ -79,9 +79,9 @@ def test_settings_form_and_music(app: App) -> None:  # noqa: F811
     http, _, workdir = app
     form = http.get("/api/settings/form").json()
     assert "properties" in form["json_schema"] and "$defs" in form["json_schema"]
-    assert form["labels"]["voice.speed"][0] == "Vitesse" and form["sections"]["pricing"][0] == "Tarifs"
+    assert form["labels"]["voice.speed"][0] == "Vitesse de lecture" and form["sections"]["pricing"][0] == "Tarifs"
     assert "anthropic_api_key" not in form["values"] and "output_dir" not in form["values"]
-    assert "publish" not in form["values"] and form["defaults"]["voice"]["speed"] == 1.0
+    assert "publish" not in form["values"] and form["defaults"]["voice"]["speed"] == 1.15
     assert form["values"]["use_elevenlabs"] is False, "the values stored by the app"
 
     values = form["values"] | {"voice": form["values"]["voice"] | {"speed": "rapide"}}

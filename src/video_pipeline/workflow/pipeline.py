@@ -151,8 +151,11 @@ class Pipeline:
                     context=context,
                     emotion=emotion,
                 ).save(run_dir)
-                # A new video takes the general pauses (#498).
-                AssemblyOptions(pauses=self.settings.pauses.default).save(run_dir)
+                # A new video takes the general pauses (#498) and reading speed (#530).
+                speed = self.settings.voice.speed
+                AssemblyOptions(pauses=self.settings.pauses.default, speed=None if speed == 1.0 else speed).save(
+                    run_dir
+                )
                 events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
                 self.resume(run_dir, until=until)

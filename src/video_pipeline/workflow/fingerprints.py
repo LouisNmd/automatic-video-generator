@@ -198,6 +198,7 @@ def _automatic_choices(options: AssemblyOptions) -> set[str] | None:
         "depth_choices": options.depth_choices,
         "transition_scenes": options.transition_scenes,
         "pauses": options.pauses,
+        "speed": options.speed,
     }
     return {name for name, value in empty.items() if not value} or None
 

@@ -58,6 +58,8 @@ class AppConfig(BaseModel):
     hook_words_migrated: bool = False
     #: The stored Sonnet 5.5 models moved to 5.6 once (#453).
     sonnet_model_migrated: bool = False
+    #: The stored reading speed 1.0, the old default, moved to 1.15 once (#530).
+    voice_speed_migrated: bool = False
     #: The version that has already explained the question of the keychain (#419).
     keychain_notice_version: str = ""
     #: The last version whose window loaded.
@@ -104,12 +106,13 @@ def migrate_settings() -> None:
     """Follow defaults Louis chose to change: ``settings.json`` holds every value, the old defaults too.
 
     Caption font (#322), reading speed threshold (#298), music level (#327), themes model (#438),
-    hook length (#442) and Sonnet 5.6 (#453).
+    hook length (#442), Sonnet 5.6 (#453) and reading speed (#530).
     Each is moved once, so that choosing the old value again afterwards is kept.
     """
     config = load_config()
     done = (config.caption_font_migrated, config.reading_limit_migrated, config.music_level_migrated)
-    if all(done) and (config.suggest_model_migrated and config.hook_words_migrated and config.sonnet_model_migrated):
+    later = (config.suggest_model_migrated, config.hook_words_migrated, config.sonnet_model_migrated)
+    if all(done) and all(later) and config.voice_speed_migrated:
         return
     try:
         data = stored_settings_data()
@@ -152,6 +155,11 @@ def migrate_settings() -> None:
                 holder[name] = "claude-sonnet-5-6"
                 changed = True
     config.sonnet_model_migrated = True
+    voice = data.get("voice")
+    if not config.voice_speed_migrated and isinstance(voice, dict) and voice.get("speed") == 1.0:
+        voice["speed"] = 1.15
+        changed = True
+    config.voice_speed_migrated = True
     if changed:
         write_json_atomic(settings_path(), data, newline=True, make_parents=True)
     config.caption_font_migrated = config.reading_limit_migrated = config.music_level_migrated = True
