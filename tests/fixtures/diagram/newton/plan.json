@@ -1,0 +1,257 @@
+{
+ "scenes": {
+  "0": {
+   "sheet": {
+    "figure": "question",
+    "triggers": [
+     "percer"
+    ],
+    "text": "PERCER SES VOLETS ?",
+    "focus": "prisme"
+   },
+   "text": "Qu'est-ce qui a poussé Newton à percer ses volets ?"
+  },
+  "1": {
+   "sheet": {
+    "figure": "magnifier",
+    "triggers": [
+     "prisme"
+    ],
+    "text": "PRISME DE VERRE",
+    "date": "1666",
+    "focus": "prisme"
+   },
+   "text": "En 1666, en Angleterre, le jeune Isaac Newton se procure un prisme de verre."
+  },
+  "2": {
+   "sheet": {
+    "figure": "belief",
+    "triggers": [
+     "accusent"
+    ],
+    "text": "LE VERRE TEINT LA LUMIÈRE",
+    "title": "ON CROIT",
+    "belief": "verre"
+   },
+   "text": "À l'époque, beaucoup de savants tiennent la lumière blanche pour pure, et accusent le verre de la teindre."
+  },
+  "3": {
+   "sheet": {
+    "figure": "magnifier",
+    "link": "RÉSULTAT",
+    "triggers": [
+     "trou"
+    ],
+    "text": "UN SEUL RAYON",
+    "focus": "trou"
+   },
+   "text": "Newton ferme ses volets, y perce un trou minuscule et laisse entrer un seul rayon de soleil."
+  },
+  "4": {
+   "sheet": {
+    "figure": "list",
+    "triggers": [
+     "bande"
+    ],
+    "direction": "split",
+    "source": "BLANC",
+    "items": [
+     "ROUGE",
+     "ORANGE",
+     "JAUNE",
+     "VERT",
+     "BLEU",
+     "VIOLET"
+    ]
+   },
+   "text": "Et là, le rayon traverse le prisme, et une bande de couleurs s'étale sur le mur."
+  },
+  "5": {
+   "sheet": {
+    "figure": "number",
+    "triggers": [
+     "six"
+    ],
+    "value": 6,
+    "before": "PLUS DE",
+    "unit": "MÈTRES"
+   },
+   "text": "Le mur est à plus de six mètres du prisme."
+  },
+  "6": {
+   "sheet": {
+    "figure": "comparison",
+    "link": "MAIS",
+    "triggers": [
+     "cinq"
+    ],
+    "bars": [
+     {
+      "name": "LARGEUR",
+      "height": 1.0,
+      "shown": "1"
+     },
+     {
+      "name": "LONGUEUR",
+      "height": 5.0,
+      "shown": "× 5"
+     }
+    ]
+   },
+   "text": "Newton mesure cette bande, et la trouve cinq fois plus longue que large."
+  },
+  "7": {
+   "sheet": {
+    "figure": "equation",
+    "link": "ALORS",
+    "triggers": [
+     "attendait",
+     "rond"
+    ],
+    "pairs": [
+     {
+      "left": "ROND ATTENDU",
+      "sign": "≠",
+      "right": "BANDE OBTENUE"
+     }
+    ]
+   },
+   "text": "Sauf que, selon les lois de l'optique, Newton attendait un simple rond de lumière."
+  },
+  "8": {
+   "sheet": {
+    "figure": "magnifier",
+    "triggers": [
+     "planche"
+    ],
+    "text": "PLANCHE PERCÉE",
+    "focus": "planche"
+   },
+   "text": "Pour comprendre, il dresse derrière le prisme une planche percée d'un petit trou."
+  },
+  "9": {
+   "sheet": {
+    "figure": "relation",
+    "link": "RÉSULTAT",
+    "triggers": [
+     "seule"
+    ],
+    "text": "UNE COULEUR",
+    "kind": "towards",
+    "left": {
+     "kind": "object",
+     "name": "trou"
+    },
+    "right": {
+     "kind": "object",
+     "name": "prisme"
+    }
+   },
+   "text": "Le trou ne laisse passer qu'une seule couleur, qu'il envoie dans un deuxième prisme."
+  },
+  "10": {
+   "sheet": {
+    "figure": "equation",
+    "link": "DONC",
+    "triggers": [
+     "rouge",
+     "bleu"
+    ],
+    "pairs": [
+     {
+      "left": "ROUGE",
+      "sign": "=",
+      "right": "ROUGE"
+     },
+     {
+      "left": "BLEU",
+      "sign": "=",
+      "right": "BLEU"
+     }
+    ]
+   },
+   "text": "Elle en sort inchangée. Le rouge reste rouge, le bleu reste bleu."
+  },
+  "11": {
+   "sheet": {
+    "figure": "verdict",
+    "triggers": [
+     "rien"
+    ],
+    "belief": "verre",
+    "verdict": "FAUX"
+   },
+   "text": "Si le verre teintait la lumière, la couleur changerait encore. Or rien ne change."
+  },
+  "12": {
+   "sheet": {
+    "figure": "comparison",
+    "triggers": [
+     "rouge"
+    ],
+    "title": "DÉVIATION",
+    "bars": [
+     {
+      "name": "ROUGE",
+      "height": 0.3
+     },
+     {
+      "name": "VIOLET",
+      "height": 1.0
+     }
+    ]
+   },
+   "text": "Voilà pourquoi la bande s'étire : le rouge dévie le moins, le violet le plus."
+  },
+  "13": {
+   "sheet": {
+    "figure": "list",
+    "link": "DONC",
+    "triggers": [
+     "rassemble",
+     "blanc"
+    ],
+    "focus": "point blanc",
+    "direction": "gather",
+    "source": "BLANC",
+    "items": [
+     "ROUGE",
+     "ORANGE",
+     "JAUNE",
+     "VERT",
+     "BLEU",
+     "VIOLET"
+    ]
+   },
+   "text": "Newton fait ensuite le chemin inverse : il rassemble les couleurs en un point, et le blanc renaît."
+  },
+  "14": {
+   "sheet": {
+    "figure": "magnifier",
+    "triggers": [
+     "séparé"
+    ],
+    "text": "IL SÉPARE",
+    "focus": "prisme"
+   },
+   "text": "Le verre n'a donc rien inventé : il a simplement séparé ce que la lumière cachait."
+  },
+  "15": {
+   "sheet": {
+    "figure": "equation",
+    "triggers": [
+     "blanche",
+     "toutes"
+    ],
+    "pairs": [
+     {
+      "left": "BLANC",
+      "sign": "=",
+      "right": "TOUTES LES COULEURS"
+     }
+    ]
+   },
+   "text": "La lumière blanche n'est pas blanche, c'est toutes les couleurs, mélangées."
+  }
+ }
+}

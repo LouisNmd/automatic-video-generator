@@ -1,0 +1,90 @@
+{
+ "cast": [
+  {
+   "id": "newton",
+   "name": "Isaac Newton"
+  }
+ ],
+ "scenes": [
+  {
+   "text": "Qu'est-ce qui a poussé Newton à percer ses volets ?",
+   "beat": "hook",
+   "emphasis": null
+  },
+  {
+   "text": "En 1666, en Angleterre, le jeune Isaac Newton se procure un prisme de verre.",
+   "beat": "context",
+   "emphasis": null
+  },
+  {
+   "text": "À l'époque, beaucoup de savants tiennent la lumière blanche pour pure, et accusent le verre de la teindre.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Newton ferme ses volets, y perce un trou minuscule et laisse entrer un seul rayon de soleil.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Et là, le rayon traverse le prisme, et une bande de couleurs s'étale sur le mur.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Le mur est à plus de six mètres du prisme.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Newton mesure cette bande, et la trouve cinq fois plus longue que large.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Sauf que, selon les lois de l'optique, Newton attendait un simple rond de lumière.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Pour comprendre, il dresse derrière le prisme une planche percée d'un petit trou.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Le trou ne laisse passer qu'une seule couleur, qu'il envoie dans un deuxième prisme.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Elle en sort inchangée. Le rouge reste rouge, le bleu reste bleu.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Si le verre teintait la lumière, la couleur changerait encore. Or rien ne change.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Voilà pourquoi la bande s'étire : le rouge dévie le moins, le violet le plus.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Newton fait ensuite le chemin inverse : il rassemble les couleurs en un point, et le blanc renaît.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Le verre n'a donc rien inventé : il a simplement séparé ce que la lumière cachait.",
+   "beat": "payoff",
+   "emphasis": null
+  },
+  {
+   "text": "La lumière blanche n'est pas blanche, c'est toutes les couleurs, mélangées.",
+   "beat": "payoff",
+   "emphasis": null
+  }
+ ]
+}
