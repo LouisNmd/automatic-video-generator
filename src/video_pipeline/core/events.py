@@ -17,7 +17,8 @@ Event types (``type`` field), each with an ``at`` timestamp:
   (``started``, ``done``, ``reused``, ``failed``; for clips also ``created``,
   ``pending``, ``resumed``), and optional ``detail``, ``error``, ``task_id``;
 - ``progress``: free text inside a step, ``step``, ``detail``, and for some steps a stable ``phase``
-  (script: ``writing`` | ``review`` | ``rewriting``; factcheck: ``search`` | ``report``);
+  (script: ``writing`` | ``review`` | ``rewriting``; factcheck: ``search`` | ``report``; hook: ``writing`` |
+  ``editing`` | ``viewer`` | ``author`` | ``ranking``) and, when the whole task knows it, ``fraction`` (0 to 1);
 - ``log``: a log message (worker only), ``level``, ``message``;
 - ``result`` / ``error``: the end of a worker command (see :mod:`.worker`).
 """
@@ -80,17 +81,15 @@ def step(name: str, status: str, **data: Any) -> None:
     emit("step", step=name, status=status, **data)
 
 
-def progress(step_name: str, detail: str, phase: str | None = None) -> None:
+def progress(step_name: str, detail: str, phase: str | None = None, *, fraction: float | None = None) -> None:
     """Free-text progress inside a step (``Prise ElevenLabs en cours``…).
 
     ``phase`` is a stable identifier of what the step is doing (``writing``, ``review``, ``rewriting`` for the script;
     ``search``, ``report`` for the fact-check), so that the page never depends on a French sentence (#229). It is
-    left out of the event when absent.
+    left out of the event when absent. ``fraction`` (0 to 1) is the part of the whole task done: the page draws its
+    bar from it, never from the numbers of the sentence.
     """
-    if phase is None:
-        emit("progress", step=step_name, detail=detail)
-    else:
-        emit("progress", step=step_name, detail=detail, phase=phase)
+    emit("progress", step=step_name, detail=detail, phase=phase, fraction=fraction)
 
 
 def scene(step_name: str, index: int | str, status: str, **data: Any) -> None:

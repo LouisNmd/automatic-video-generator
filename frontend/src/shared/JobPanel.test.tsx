@@ -97,3 +97,11 @@ describe("Bandeau de tâche (#229)", () => {
     expect(seen.at(-1)).toMatchObject({ running: true, active: ["script"], phase: "review" });
   });
 });
+
+it("draws one bar from the fraction and ignores the count of the sentence (#526)", () => {
+  const events = [{ type: "progress", step: "hook", detail: "Comparaison : 14 sur 30", phase: "ranking", fraction: 0.867 }];
+  const summary = summarise(events as never);
+  expect(summary.fraction).toBe(0.867);
+  expect(summary.count).toBeUndefined();
+  expect(summarise([{ type: "progress", step: "visuals", detail: "dessin 4 / 13" }] as never).count).toEqual({ done: 4, total: 13 });
+});

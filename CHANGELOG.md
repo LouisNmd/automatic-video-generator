@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Accroche** (#526) : les appels aux juges partent ensemble (8 à la fois), avec une seule barre de progression pour la recherche. Mêmes demandes, même coût, même résultat.
 - **« Schéma animé » devient le montage** (#517) : un seul schéma filmé, sans coupure. L'ancien montage est retiré avec ses réglages (cadrage serré, flash, transition glissée, caméra et profondeur par scène, caméra des scènes 2D, choix Classique / Schéma). Les vidéos déjà montées restent telles quelles ; « Réassembler (nouveau montage) » les refait. Les « outils de parallaxe » s'appellent « outils d'image » (miniature et lueur des flammes).
 
 ## 1.11.1 — décembre 2026

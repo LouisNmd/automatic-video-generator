@@ -16,15 +16,16 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from functools import partial
 from itertools import count
 from pathlib import Path
 from typing import Any, Literal
 
 from loguru import logger
 
-from ...connectors.claude import LLMClient
-from ...core import costs
+from ...connectors.claude import LLMClient, rate_limited
+from ...core import costs, events
 from ...core import run_state as rs
 from ...core.config import Settings
 from ...core.files import write_json_atomic
@@ -60,6 +61,7 @@ from .models import (
     PairChoice,
     ViewerReading,
 )
+from .waves import Progress, together
 
 # ------------------------------------------------------------------ what the model writes and answers
 
@@ -184,6 +186,7 @@ class HookEngine:
     def __init__(self, settings: Settings, llm: LLMClient | None = None) -> None:
         self.settings = settings
         self.llm = llm or LLMClient(settings)
+        self.progress = Progress()
 
     @property
     def model(self) -> str:
@@ -252,15 +255,23 @@ class HookEngine:
             raise HookError(
                 "Aucune affirmation confirmée dans la vérification des faits : rien d'où partir pour une accroche."
             )
-        batch = self.write_candidates(script, result.material)
-        result.strongest_fact, result.broken_belief = batch.strongest_fact, batch.broken_belief
-        entries = self._entries(script, batch.candidates)
-        result.entries = entries
-        self._filter(entries, report, spoken_story(script))
-        self._edit(entries, script, report, result)
-        self._judge_as_viewer(entries, result)
-        self._check_as_author(entries, script, report, result)
-        self._rank(entries, result)
+        self.progress = Progress()
+        with events.listening(self.progress.listen):
+            self.progress.say("writing")
+            with self.progress.step("writing"):
+                batch = self.write_candidates(script, result.material)
+            result.strongest_fact, result.broken_belief = batch.strongest_fact, batch.broken_belief
+            entries = self._entries(script, batch.candidates)
+            result.entries = entries
+            self._filter(entries, report, spoken_story(script))
+            with self.progress.step("editing"):
+                self._edit(entries, script, report, result)
+            with self.progress.step("viewer"):
+                self._judge_as_viewer(entries, result)
+            with self.progress.step("author"):
+                self._check_as_author(entries, script, report, result)
+            with self.progress.step("ranking"):
+                self._rank(entries, result)
         result.finalists = [e.id for e in entries if e.status == "finalist"]
         for entry in entries:
             for reason in entry.reasons:
@@ -336,6 +347,7 @@ class HookEngine:
         alive = self._alive(entries)
         if not alive:
             return
+        self.progress.say("editing")
         try:
             review = self.edit(script, alive)
         except Exception as e:
@@ -365,15 +377,34 @@ class HookEngine:
     def _alive(self, entries: list[HookEntry]) -> list[HookEntry]:
         return [e for e in entries if e.status != "refused"]
 
+    def _ask(self, phase: str, calls: Sequence[Callable[[], Any]]) -> list[Any]:
+        """The calls of one step, made together; the bar counts the answers."""
+        if not calls:
+            return []
+        self.progress.say(phase, 0, len(calls))
+        return together(calls, lambda done: self.progress.say(phase, done, len(calls)))
+
+    def _unanswered(
+        self, entry: HookEntry, stage: Literal["viewer", "author"], who: str, error: Exception, result: HookResult
+    ) -> None:
+        self._refuse(entry, stage, [f"le {who} n'a pas pu répondre : {error}"])
+        if rate_limited(error):
+            result.warnings.append(
+                f"candidate {entry.id + 1} écartée sans avoir été jugée : limite de débit d'Anthropic atteinte. "
+                "Relancez la recherche dans quelques minutes."
+            )
+        else:
+            result.warnings.append(f"candidate {entry.id + 1} : réponse du {who} inutilisable")
+
     def _judge_as_viewer(self, entries: list[HookEntry], result: HookResult) -> None:
-        for entry in self._alive(entries):
-            try:
-                entry.viewer = self.read_as_viewer(entry)
-            except Exception as e:
-                self._refuse(entry, "viewer", [f"le juge n'a pas pu répondre : {e}"])
-                result.warnings.append(f"candidate {entry.id + 1} : réponse du juge inutilisable")
+        alive = self._alive(entries)
+        answers = self._ask("viewer", [partial(self.read_as_viewer, e) for e in alive])
+        for entry, answer in zip(alive, answers, strict=True):
+            if isinstance(answer, Exception):
+                self._unanswered(entry, "viewer", "juge", answer, result)
                 continue
-            problems = viewer_problems(entry.viewer)
+            entry.viewer = answer
+            problems = viewer_problems(answer)
             if problems:
                 self._refuse(entry, "viewer", problems)
 
@@ -383,14 +414,14 @@ class HookEngine:
         alive = self._alive(entries)
         for entry in alive[MAX_AUTHOR_CHECKS:]:
             self._refuse(entry, "author", ["non contrôlée : trop de candidates restantes (économie d'appels)"])
-        for entry in alive[:MAX_AUTHOR_CHECKS]:
-            try:
-                entry.author = self.check_as_author(entry, script, report)
-            except Exception as e:
-                self._refuse(entry, "author", [f"le contrôle n'a pas pu répondre : {e}"])
-                result.warnings.append(f"candidate {entry.id + 1} : réponse du contrôle inutilisable")
+        checked = alive[:MAX_AUTHOR_CHECKS]
+        calls = [partial(self.check_as_author, e, script, report) for e in checked]
+        for entry, answer in zip(checked, self._ask("author", calls), strict=True):
+            if isinstance(answer, Exception):
+                self._unanswered(entry, "author", "contrôle", answer, result)
                 continue
-            problems = author_problems(entry.author, entry.text.endswith("?"))
+            entry.author = answer
+            problems = author_problems(answer, entry.text.endswith("?"))
             if problems:
                 self._refuse(entry, "author", problems)
 
@@ -400,16 +431,17 @@ class HookEngine:
             if entry not in pool:
                 self._refuse(entry, "ranking", ["non classée : trop de candidates restantes (économie d'appels)"])
         points = {e.id: 0 for e in pool}
-        for i, a in enumerate(pool):
-            for b in pool[i + 1 :]:
-                for first, second in ((a, b), (b, a)):  # both orders: the position of a sentence must not decide
-                    try:
-                        winner = first if self.compare(first, second) == "A" else second
-                        points[winner.id] += 2
-                    except Exception as e:
-                        points[first.id] += 1
-                        points[second.id] += 1
-                        result.warnings.append(f"comparaison {a.id + 1}/{b.id + 1} : réponse inutilisable ({e})")
+        # Both orders: the position of a sentence must not decide.
+        pairs = [(a, b, x, y) for i, a in enumerate(pool) for b in pool[i + 1 :] for x, y in ((a, b), (b, a))]
+        answers = self._ask("ranking", [partial(self.compare, x, y) for _, _, x, y in pairs])
+        for (a, b, first, second), answer in zip(pairs, answers, strict=True):
+            if isinstance(answer, Exception):
+                points[first.id] += 1
+                points[second.id] += 1
+                why = "limite de débit d'Anthropic atteinte" if rate_limited(answer) else "réponse inutilisable"
+                result.warnings.append(f"comparaison {a.id + 1}/{b.id + 1} : {why} ({answer})")
+                continue
+            points[(first if answer == "A" else second).id] += 2
         ordered = sorted(pool, key=lambda e: (-points[e.id], e.id))
         for entry in pool:
             entry.points = points[entry.id]
