@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from ...core import run_state as rs
 from ...core.ambience_index import Index as AmbienceIndex
 from ...core.assembly_options import AssemblyOptions
+from ...core.diagram_plan import plan_path
 from ...core.run_state import RunState
 from ...core.script_plan import PLAN_LABELS
 from ...core.script_rules import BEATS
@@ -51,6 +52,7 @@ def scene_edit_allowed(run_dir: Path) -> tuple[bool, str]:
         or bool(options.flash_scenes or options.camera_moves or options.depth_choices or options.transition_scenes)
         or bool(AmbienceIndex.load(run_dir).scenes)
         or bool(state.scene_validations)
+        or plan_path(run_dir).exists()
         or (run_dir / rs.FINAL).exists()
     )
     return (False, REFUSED) if made else (True, "")

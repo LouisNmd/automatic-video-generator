@@ -1,0 +1,253 @@
+{
+ "scenes": {
+  "0": {
+   "sheet": {
+    "figure": "magnifier",
+    "triggers": [
+     "jure"
+    ],
+    "text": "IL JURE",
+    "focus": "main"
+   },
+   "text": "Il jure de garder la formule secrète, mais trahit sa promesse."
+  },
+  "1": {
+   "sheet": {
+    "figure": "label",
+    "triggers": [
+     "Niccolò"
+    ],
+    "text": "NICCOLÒ TARTAGLIA",
+    "date": "1535"
+   },
+   "text": "Italie, 1535. Niccolò Tartaglia, mathématicien Vénitien, viens de percer le secret des équations du troisième degré."
+  },
+  "2": {
+   "sheet": {
+    "figure": "equation",
+    "link": "PUIS",
+    "triggers": [
+     "surnom",
+     "bègue"
+    ],
+    "pairs": [
+     {
+      "left": "TARTAGLIA",
+      "sign": "=",
+      "right": "LE BÈGUE"
+     }
+    ]
+   },
+   "text": "Enfant, un soldat français le taillade au visage et le laisse pour mort, lui valant son surnom : Tartaglia (« le bègue »)."
+  },
+  "3": {
+   "sheet": {
+    "figure": "magnifier",
+    "triggers": [
+     "professeur"
+    ],
+    "text": "PROFESSEUR",
+    "focus": "équations"
+   },
+   "text": "Tartaglia grandit. Adulte, il gagne sa vie en tant que professeur de mathématique."
+  },
+  "4": {
+   "sheet": {
+    "figure": "relation",
+    "link": "DONC",
+    "triggers": [
+     "duels"
+    ],
+    "text": "DUEL",
+    "kind": "against",
+    "left": {
+     "kind": "object",
+     "name": "savant de gauche"
+    },
+    "right": {
+     "kind": "object",
+     "name": "savant de droite"
+    }
+   },
+   "text": "A cette époque, les savants se défient en duels publics. Mais l’enjeu est gros, le perdant risque son poste."
+  },
+  "5": {
+   "sheet": {
+    "figure": "magnifier",
+    "triggers": [
+     "cache"
+    ],
+    "text": "MÉTHODE CACHÉE",
+    "focus": "lettre"
+   },
+   "text": "Alors, chacun cache ses méthodes."
+  },
+  "6": {
+   "sheet": {
+    "figure": "number",
+    "link": "ALORS",
+    "triggers": [
+     "30",
+     "trente"
+    ],
+    "value": 30,
+    "unit": "PROBLÈMES RÉSOLUS"
+   },
+   "text": "Tartaglia gagne un duel contre Antonio Fior, en résolvant 30 problèmes portant sur les équations du troisième degré."
+  },
+  "7": {
+   "sheet": {
+    "figure": "relation",
+    "link": "MAIS",
+    "triggers": [
+     "veut"
+    ],
+    "text": "VEUT",
+    "kind": "towards",
+    "left": {
+     "kind": "character",
+     "name": "cardan"
+    },
+    "right": {
+     "kind": "text",
+     "name": "LA FORMULE"
+    }
+   },
+   "text": "A cette époque, aucune formule ne permet de les résoudre rapidement. Le médecin et mathématicien Girolamo Cardan veut cette formule."
+  },
+  "8": {
+   "sheet": {
+    "figure": "relation",
+    "link": "PUIS",
+    "triggers": [
+     "refuse"
+    ],
+    "text": "REFUS",
+    "kind": "refuses",
+    "left": {
+     "kind": "character",
+     "name": "cardan"
+    },
+    "right": {
+     "kind": "character",
+     "name": "tartaglia"
+    }
+   },
+   "text": "Cardan insiste, encore et encore. Mais Tartaglia refuse : il veut la publier lui-même."
+  },
+  "9": {
+   "sheet": {
+    "figure": "belief",
+    "link": "ALORS",
+    "triggers": [
+     "silence"
+    ],
+    "text": "SILENCE ABSOLU",
+    "date": "1539",
+    "title": "CARDAN JURE",
+    "belief": "serment"
+   },
+   "text": "1539, Cardan invite Tartaglia à Milan, en lui promettant son aide et jure le silence absolu sur la formule."
+  },
+  "10": {
+   "sheet": {
+    "figure": "relation",
+    "link": "MAIS",
+    "triggers": [
+     "livre"
+    ],
+    "text": "LA FORMULE",
+    "kind": "towards",
+    "left": {
+     "kind": "character",
+     "name": "tartaglia"
+    },
+    "right": {
+     "kind": "character",
+     "name": "cardan"
+    }
+   },
+   "text": "Tartaglia, convaincu de la sincérité de son collègue, lui livre alors la formule, cachée soigneusement dans un poème."
+  },
+  "11": {
+   "sheet": {
+    "figure": "timeline",
+    "link": "DONC",
+    "triggers": [
+     "publie"
+    ],
+    "points": [
+     {
+      "mark": "1539",
+      "caption": "LE SERMENT"
+     },
+     {
+      "mark": "+6",
+      "caption": "ARS MAGNA"
+     }
+    ]
+   },
+   "text": "Mais 6 ans plus tard, Cardan publie la formule dans son livre, l'Ars Magna."
+  },
+  "12": {
+   "sheet": {
+    "figure": "verdict",
+    "triggers": [
+     "imprimé"
+    ],
+    "belief": "serment",
+    "verdict": "TRAHI"
+   },
+   "text": "Tartaglia est cité, mais le secret est désormais imprimé aux yeux de tous."
+  },
+  "13": {
+   "sheet": {
+    "figure": "relation",
+    "link": "MAIS",
+    "triggers": [
+     "accusateur"
+    ],
+    "text": "ACCUSE",
+    "kind": "towards",
+    "left": {
+     "kind": "character",
+     "name": "tartaglia"
+    },
+    "right": {
+     "kind": "character",
+     "name": "cardan"
+    }
+   },
+   "text": "Tartaglia, furieux, publie un livre accusateur sur Cardan, il y la dénonce la promesse brisée."
+  },
+  "14": {
+   "sheet": {
+    "figure": "timeline",
+    "link": "RÉSULTAT",
+    "triggers": [
+     "Ferro"
+    ],
+    "points": [
+     {
+      "mark": "DEL FERRO"
+     },
+     {
+      "mark": "TARTAGLIA"
+     }
+    ],
+    "between": "AVANT"
+   },
+   "text": "Cardan se défend, il affirme qu'un autre savant, del Ferro, l'avait trouvée avant Tartaglia. Son serment ne comptait donc plus."
+  },
+  "15": {
+   "sheet": {
+    "figure": "label",
+    "triggers": [
+     "formule"
+    ],
+    "text": "FORMULE DE CARDAN"
+   },
+   "text": "Résultat : on l'appelle encore aujourd'hui la formule de Cardan. Tartaglia est tombé dans l'oubli."
+  }
+ }
+}

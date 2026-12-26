@@ -1,0 +1,94 @@
+{
+ "cast": [
+  {
+   "id": "tartaglia",
+   "name": "Tartaglia"
+  },
+  {
+   "id": "cardan",
+   "name": "Cardan"
+  }
+ ],
+ "scenes": [
+  {
+   "text": "Il jure de garder la formule secrète, mais trahit sa promesse.",
+   "beat": "hook",
+   "emphasis": null
+  },
+  {
+   "text": "Italie, 1535. Niccolò Tartaglia, mathématicien Vénitien, viens de percer le secret des équations du troisième degré.",
+   "beat": "context",
+   "emphasis": null
+  },
+  {
+   "text": "Enfant, un soldat français le taillade au visage et le laisse pour mort, lui valant son surnom : Tartaglia (« le bègue »).",
+   "beat": "context",
+   "emphasis": null
+  },
+  {
+   "text": "Tartaglia grandit. Adulte, il gagne sa vie en tant que professeur de mathématique.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "A cette époque, les savants se défient en duels publics. Mais l’enjeu est gros, le perdant risque son poste.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Alors, chacun cache ses méthodes.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Tartaglia gagne un duel contre Antonio Fior, en résolvant 30 problèmes portant sur les équations du troisième degré.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "A cette époque, aucune formule ne permet de les résoudre rapidement. Le médecin et mathématicien Girolamo Cardan veut cette formule.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Cardan insiste, encore et encore. Mais Tartaglia refuse : il veut la publier lui-même.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "1539, Cardan invite Tartaglia à Milan, en lui promettant son aide et jure le silence absolu sur la formule.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Tartaglia, convaincu de la sincérité de son collègue, lui livre alors la formule, cachée soigneusement dans un poème.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Mais 6 ans plus tard, Cardan publie la formule dans son livre, l'Ars Magna.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Tartaglia est cité, mais le secret est désormais imprimé aux yeux de tous.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Tartaglia, furieux, publie un livre accusateur sur Cardan, il y la dénonce la promesse brisée.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Cardan se défend, il affirme qu'un autre savant, del Ferro, l'avait trouvée avant Tartaglia. Son serment ne comptait donc plus.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Résultat : on l'appelle encore aujourd'hui la formule de Cardan. Tartaglia est tombé dans l'oubli.",
+   "beat": "payoff",
+   "emphasis": null
+  }
+ ]
+}
