@@ -1,0 +1,98 @@
+{
+ "cast": [
+  {
+   "id": "darwin",
+   "name": "Charles Darwin"
+  },
+  {
+   "id": "sphinx",
+   "name": "le sphinx"
+  },
+  {
+   "id": "wasserthal",
+   "name": "Lutz Wasserthal"
+  }
+ ],
+ "scenes": [
+  {
+   "text": "Comment Darwin a-t-il deviné l’existence d'un papillon inconnu, rien qu'en regardant une fleur ?",
+   "beat": "hook",
+   "emphasis": null
+  },
+  {
+   "text": "En 1862, dans sa campagne anglaise, le naturaliste Charles Darwin ouvre une boîte pleine d'orchidées.",
+   "beat": "context",
+   "emphasis": "Charles Darwin"
+  },
+  {
+   "text": "L'une d'elles, venue de Madagascar, dresse une étoile blanche d'où pend un long tube vert.",
+   "beat": "context",
+   "emphasis": null
+  },
+  {
+   "text": "Tout au bout de ce tube, long d'une trentaine de centimètres, se cache le nectar sucré.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Stupéfait, Darwin écrit à un ami : « Grands dieux, quel insecte peut donc butiner ceci ? »",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Or Darwin étudie justement les insectes qui, en venant boire, transportent le pollen des orchidées.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Alors il raisonne : pour boire ce nectar, il faut une trompe presque aussi longue.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "En l'enfonçant jusqu'au bout, l'insecte collerait sa tête à la fleur et repartirait chargé de pollen.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Tube et trompe, pense-t-il, se sont allongés ensemble, génération après génération, comme dans une course.",
+   "beat": "stakes",
+   "emphasis": null
+  },
+  {
+   "text": "Et là, sans jamais l'avoir vu, il annonce dans un livre que cet insecte existe.",
+   "beat": "turn",
+   "emphasis": "jamais l'avoir vu"
+  },
+  {
+   "text": "Selon lui, Madagascar abrite des papillons de nuit capables de dérouler une trompe d'environ vingt-cinq centimètres.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Sauf que les années passent, et Darwin meurt en 1882 sans avoir vu son papillon.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "En 1903, enfin, les savants Rothschild et Jordan décrivent un grand papillon de nuit de Madagascar.",
+   "beat": "turn",
+   "emphasis": null
+  },
+  {
+   "text": "Sa trompe est immense, et ils le baptisent en latin « praedicta », c'est-à-dire la prédite.",
+   "beat": "turn",
+   "emphasis": "la prédite"
+  },
+  {
+   "text": "Restait à le voir boire : en 1992, le biologiste Lutz Wasserthal le photographie sur l'orchidée.",
+   "beat": "payoff",
+   "emphasis": null
+  },
+  {
+   "text": "C'était bien l'animal que Darwin avait deviné, cent trente ans plus tôt, en regardant une fleur.",
+   "beat": "payoff",
+   "emphasis": null
+  }
+ ]
+}

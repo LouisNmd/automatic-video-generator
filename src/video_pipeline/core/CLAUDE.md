@@ -25,3 +25,6 @@ The angle given with a topic (`RunState.brief`) is at most 1000 characters; the 
 
 ## Files of a run
 `run_state.py` (`manifest.json`, `STAGES`, file names), `segments/previews.json` and `tasks.jsonl`. Writes are atomic (`files.py`). `french_texts.py` keeps the French of English fields beside the run, in no cache key. Cache keys and fingerprints go through `hashing.py`: changing one redoes (and may re-bill) existing videos.
+
+## « Schéma animé » (#510)
+`diagram_plan.py`: one sheet per scene and the boxes read on the drawings (two files in the run's diagram folder); `FIGURES` is the one table the checks, the prompt and the screen read. `diagram_check.py`: refusals in French; a renderer only draws what `usable` returns, so a wrong sheet never blocks an edit. A plan pins the scenes to their position.
