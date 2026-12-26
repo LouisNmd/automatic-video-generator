@@ -9,6 +9,7 @@
 - Script : un plan en quatre idées après l'accroche (nouveau, croyance, échéance, preuve), montré sous « Construction », et une écriture plus naturelle (#502).
 - En préparation, « schéma animé » : les outils de dessin (étiquettes, flèches, cadres, caméra) (#511). Rien ne change encore.
 - En préparation, « schéma animé » : le plan de montage et ses contrôles (#510). Rien ne change encore.
+- En préparation, « schéma animé » : la mise en page des treize schémas (#512). Rien ne change encore.
 
 ## 1.11.0 — décembre 2026
 

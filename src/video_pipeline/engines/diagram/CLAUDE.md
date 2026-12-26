@@ -1,6 +1,6 @@
 # engines/diagram/: the « schéma animé » edit (#510 to #517)
 
-One diagram filmed by a camera. For now only the drawing toolbox (#511): pure functions, no layout rule, no tie to a video.
+One diagram filmed by a camera. For now the drawing toolbox (#511, pure functions) and the layout of one block (#512); nothing renders a video yet.
 
 **Imports**: `core/`, and `motion2d/curves.py` (pure maths). Never `montage`, `workflow` nor `app`. NumPy and OpenCV only, in the submodules: `__init__.py` stays free of them. No video file is read or written here.
 
@@ -15,3 +15,10 @@ One diagram filmed by a camera. For now only the drawing toolbox (#511): pure fu
 - OpenCV's thread setting is global: set it around a render (`camera.single_thread`), never at import.
 - Deterministic: no unseeded randomness, no clock.
 - The reference is the branch `reference/schema-anime` (never merged): formulas, constants and drawing order come from it.
+
+## Blocks (#512)
+- `figures.build_block(BlockInputs) -> Block`: no file is read. One module per figure in `figures/`, registered in `FIGURES`; its `layout` says how the picture shares the block. Adding one: a value of `core.diagram_plan.Figure`, its line of `FIGURES` there, a module here.
+- `BlockBuilder` (`block.py`) holds what figures share: frame, obstacles, `pose`, `place`, `trigger`, `stamp_date`, `copy_of`.
+- No label goes below `lowest` (the captions). A label covers as little as possible of heads, object and other labels.
+- An object is cut out (`cutout.py`) only when safe; in doubt, a round magnifier.
+- Parity with the reference is held by `tests/test_diagram_layout.py` (frames, boxes and instants of 48 scenes): keep the formulas and the drawing order.
