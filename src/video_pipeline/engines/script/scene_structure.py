@@ -18,6 +18,7 @@ from ...core import run_state as rs
 from ...core.ambience_index import Index as AmbienceIndex
 from ...core.assembly_options import AssemblyOptions
 from ...core.run_state import RunState
+from ...core.script_plan import PLAN_LABELS
 from ...core.script_rules import BEATS
 from ..factcheck.fact_checker import FactCheckReport
 
@@ -154,7 +155,7 @@ def insert_scene(raw: dict[str, Any], index: int, beat: str) -> tuple[dict[str, 
         raise ValueError("Cette partie du récit casserait l'ordre à cet endroit.")
     mapping = {old: old if old < index else old + 1 for old in range(len(scenes))}
     scenes.insert(index, empty_scene(beat))
-    _move_essentials(script, mapping)
+    _renumber(script, mapping)
     return script, mapping
 
 
@@ -173,7 +174,7 @@ def delete_scene(raw: dict[str, Any], index: int, minimum: int) -> tuple[dict[st
         raise ValueError(refusal)
     mapping = {old: old if old < index else old - 1 for old in range(len(scenes)) if old != index}
     del scenes[index]
-    return script, mapping, _move_essentials(script, mapping)
+    return script, mapping, _renumber(script, mapping)
 
 
 def move_scene(raw: dict[str, Any], index: int, direction: Direction) -> tuple[dict[str, Any], Mapping]:
@@ -184,13 +185,20 @@ def move_scene(raw: dict[str, Any], index: int, direction: Direction) -> tuple[d
     other = index - 1 if direction == "up" else index + 1
     scenes[index], scenes[other] = scenes[other], scenes[index]
     mapping = {i: i for i in range(len(scenes))} | {index: other, other: index}
-    _move_essentials(script, mapping)
+    _renumber(script, mapping)
     return script, mapping
 
 
-def _move_essentials(script: dict[str, Any], mapping: Mapping) -> list[str]:
-    """Renumbers the scenes of ``essentials``; returns a warning for each one that lost its last scene."""
+def _renumber(script: dict[str, Any], mapping: Mapping) -> list[str]:
+    """Renumbers the scenes of ``essentials`` and ``plan``; returns a warning for each idea that lost its last one."""
     warnings = []
+    plan = script.get("plan") or {}
+    for name, label in PLAN_LABELS.items():
+        idea = plan.get(name)
+        if isinstance(idea, dict) and idea.get("scenes"):
+            idea["scenes"] = sorted(mapping[i] for i in idea["scenes"] if i in mapping)
+            if not idea["scenes"]:
+                warnings.append(f"Plus aucune scène ne porte « {label} » : {idea.get('sentence', '')}")
     for essential in script.get("essentials") or []:
         if not isinstance(essential, dict) or not essential.get("scenes"):
             continue

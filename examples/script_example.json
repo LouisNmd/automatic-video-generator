@@ -84,6 +84,12 @@
       ]
     }
   ],
+  "plan": {
+    "novelty": {"sentence": "Le nouveau roi aime une femme deux fois mariée.", "scenes": [2, 3]},
+    "belief": {"sentence": "Un roi n'épouse pas qui il veut : il dirige aussi l'Église.", "scenes": [4, 5]},
+    "deadline": {"sentence": "S'il l'épouse, il perd le trône.", "scenes": [6, 7, 8], "kind": "consequence"},
+    "proof": {"sentence": "Il l'annonce lui-même à la radio.", "scenes": [8, 9]}
+  },
   "scenes": [
     {
       "text": "Un roi pose sa plume. Il vient de renoncer à tout un empire.",

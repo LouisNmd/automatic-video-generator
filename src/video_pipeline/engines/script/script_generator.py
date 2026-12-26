@@ -134,7 +134,10 @@ class ScriptGenerator:
             "Reprends seulement le style des textes dits par la voix, sur le script entier.\n"
             + (f"Style voulu :\n«\n{style}\n»\n" if style else "")
             + "Relis tout à voix haute d'un bout à l'autre : relie les phrases, varie leur construction, amène chaque "
-            "information avant de t'en servir. AUCUN fait ajouté, retiré ou modifié : chiffres, dates, noms, causes "
+            "information avant de t'en servir. Un français naturel et idiomatique, ni haché, ni télégraphique, sans "
+            "tournure littéraire forcée ; les quatre idées de `plan` restent dites par leurs "
+            "scènes. AUCUN fait ajouté, "
+            "retiré ou modifié : chiffres, dates, noms, causes "
             "et réserves (« selon la légende ») restent les mêmes, chaque information de `essentials` reste dite et "
             "chaque texte dit toujours ce que montre son plan. La scène d'index 0 peut changer, avec les règles de "
             f"l'accroche ({settings.project.max_hook_words} mots maximum) : elle cite le même fait et reste une "
@@ -232,8 +235,11 @@ class ScriptGenerator:
             + "\n\nCohérence : relis tout le script avec tes nouvelles phrases et vérifie le raccord de chacune avec "
             "la scène d'avant et celle d'après (lien logique, mot de liaison, pronom dont le nom vient d'être dit) ; "
             "qu'une personne, un lieu ou un mot reste présenté avant d'être réutilisé ; qu'aucune information, image "
-            "ou mot de relance n'est répété ; que la chute répond toujours à l'accroche et que chaque information de "
-            "`essentials` est toujours dite. Si un raccord l'exige, retouche une autre scène le moins possible, "
+            "ou mot de relance n'est répété ; que la chute répond toujours à l'accroche et "
+            "que chaque information de "
+            "`essentials` est toujours dite, et que les idées de `plan` restent "
+            "portées par leurs scènes. Si un raccord "
+            "l'exige, retouche une autre scène le moins possible, "
             "jamais pour le style, et donne la raison dans `reason`. Indique dans `depends_on` les scènes proposées "
             "qui ne vont pas l'une sans l'autre. La scène d'index 0 ne change jamais pour un simple raccord."
             "\n\nRenvoie uniquement les scènes dont le texte change."
@@ -249,6 +255,8 @@ class ScriptGenerator:
     @staticmethod
     def _dump(script: Script) -> dict[str, Any]:
         data = script.model_dump(exclude={"scenes": {"__all__": {"image_prompt", "motion_prompt"}}})
+        if data.get("plan") is None:
+            data.pop("plan", None)
         for scene in data["scenes"]:
             if not scene.get("delivery"):
                 scene.pop("delivery", None)  # neutral is the absence of the field

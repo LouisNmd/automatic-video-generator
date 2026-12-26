@@ -18,6 +18,7 @@ from .script_models import (
     spoken_words,
     word_count,
 )
+from .script_plan import plan_problems
 
 BEATS: tuple[Beat, ...] = ("hook", "context", "stakes", "turn", "payoff")
 
@@ -97,6 +98,7 @@ def validate_script(
     problems += _beat_problems(script)
     if require_motion:
         problems += essentials_problems(script)
+        problems += plan_problems(script.plan, [scene.beat for scene in script.scenes])
         if script.emotion is None:
             problems.append("emotion absente : choisis awe, surprise ou tension avant d'écrire le script")
         problems += rhythm_problems(script, project.max_key_words)

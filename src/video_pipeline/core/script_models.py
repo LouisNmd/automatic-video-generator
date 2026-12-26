@@ -18,6 +18,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from .config import Settings
 from .delivery import Delivery, known
+from .script_plan import ScriptPlan
 
 #: Story beats, in order. Every scene belongs to one; the video goes through them in this order.
 Beat = Literal["hook", "context", "stakes", "turn", "payoff"]
@@ -263,6 +264,11 @@ class Script(BaseModel):
             "4 à 7 informations indispensables pour comprendre l'histoire (qui, où/quand, l'enjeu, le retournement, "
             "l'issue, pourquoi c'est surprenant), écrites AVANT les scènes."
         ),
+    )
+    # Optional for the scripts written before it; a script written by Claude must have it (``plan_problems``).
+    plan: ScriptPlan | None = Field(
+        default=None,
+        description="Obligatoire, rempli AVANT les scènes : les quatre idées qui retiennent après l'accroche.",
     )
     scenes: list[Scene] = Field(description="Scènes dans l'ordre de lecture.")
     description: str = Field(description="Légende de publication (1 à 2 phrases, sans hashtags).")

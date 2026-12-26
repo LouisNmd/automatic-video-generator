@@ -12,7 +12,7 @@ project:
   # Sources des règles d'attention : docs/attention-sources.md (aucun chiffre d'attention sans source).
   max_scene_words: 18    # une scène = une ou deux phrases courtes [R8, hypothèse : aucune étude trouvée]
   # Comment le narrateur doit écrire (1000 caractères au plus, vide = pas de consigne) et passe de style (#369).
-  writing_style: "Un phrasé ample et conté, un peu littéraire, jamais saccadé : des phrases reliées entre elles, comme un conteur qui déroule son histoire. N'explique pas les mots simples. Amène chaque information avant de t'en servir."
+  writing_style: "Un ton naturel, vivant et idiomatique, comme on raconte à quelqu'un : des phrases reliées entre elles, de longueurs variées, jamais télégraphiques. N'explique pas les mots simples. Amène chaque information avant de t'en servir."
   style_pass: true
   # [R4] mots clés dans toute la vidéo : choix éditorial (docs/attention-sources.md)
   max_key_words: 3

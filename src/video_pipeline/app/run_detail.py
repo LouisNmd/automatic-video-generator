@@ -77,6 +77,7 @@ from ..workflow.silent_voice import voice_impact
 from ..workflow.validation import for_screen, screen_label, stage_states
 from .costs_report import run_total
 from .layers_review import layers_review
+from .plan_view import plan_view
 from .run_views import (
     CastView,
     ClaimView,
@@ -457,6 +458,7 @@ def _script_block(
         except Exception as e:  # the page must open whatever the script looks like
             problems.append(f"vérification du script impossible : {e}")
     detail.fit = _fit_view(script.get("fit"))
+    detail.plan = plan_view(run_dir, script)
     detail.essentials = [
         EssentialView(fact=str(e.get("fact", "")), scenes=[i for i in e.get("scenes", []) if isinstance(i, int)])
         for e in script.get("essentials") or []

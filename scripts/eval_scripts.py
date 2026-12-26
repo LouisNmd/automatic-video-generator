@@ -1,6 +1,6 @@
 """Compare two versions of the script prompt on a few subjects (ticket #80).
 
-Run it by hand, with a real ``ANTHROPIC_API_KEY`` (about 0.50 $ for the five subjects)::
+Run it by hand, with a real ``ANTHROPIC_API_KEY`` (about 0.60 $ for the six subjects; ``--subject`` for fewer)::
 
     python scripts/eval_scripts.py --prompt new --out eval_new.md
     python scripts/eval_scripts.py --prompt old --out eval_old.md
@@ -21,6 +21,7 @@ from video_pipeline.connectors.claude import LLMClient
 from video_pipeline.core.config import load_settings
 from video_pipeline.core.rhythm import connectors_in, rhythm_problems
 from video_pipeline.core.script_models import Script
+from video_pipeline.core.script_plan import PLAN_LABELS
 from video_pipeline.engines.script.script_generator import ScriptGenerator
 from video_pipeline.engines.script.script_review import ScriptReviewer, spoken_texts
 
@@ -30,7 +31,18 @@ SUBJECTS = [
     "Le naufrage du Titanic",
     "La peste noire à Marseille",
     "L'incendie de la bibliothèque d'Alexandrie",
+    # #502: the story of the judged text (tests/fixtures/orchidee_jugee.md), to read side by side.
+    "L'orchidée de Darwin et son papillon",
 ]
+
+
+def _plan_report(script: object) -> list[str]:
+    """The four ideas of #502 and their scenes, when the script has a plan."""
+    plan = Script.model_validate(script).plan
+    if plan is None:
+        return []
+    ideas = [(label, getattr(plan, name)) for name, label in PLAN_LABELS.items()]
+    return ["", "Plan :"] + [f"- {label} {idea.scenes} : {idea.sentence}" for label, idea in ideas]
 
 
 def _rhythm_report(script: object) -> list[str]:
@@ -54,6 +66,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prompt", choices=["old", "new"], default="new")
     parser.add_argument("--old-prompt", type=Path, help="Previous prompts/script_system.txt (for --prompt old).")
+    parser.add_argument("--subject", action="append", help="Ce sujet seulement (répétable) : moins cher.")
     parser.add_argument("--out", type=Path, default=Path("eval_scripts.md"))
     args = parser.parse_args()
 
@@ -77,14 +90,14 @@ def main() -> int:
     lines = [f"# Évaluation des scripts ({args.prompt})", ""]
     work = Path("eval_work")
     work.mkdir(exist_ok=True)
-    for index, subject in enumerate(SUBJECTS):
+    for index, subject in enumerate(args.subject or SUBJECTS):
         script = generator.generate(subject, work / f"{index}" / "script.json")
         review = reviewer.review(script)
         lines += [f"## {subject}", "", f"Lecture : {review.summary}", ""]
         lines += [f"{i}. {text}" for i, text in enumerate(spoken_texts(script))]
         lines += ["", f"Points relevés : {len(review.issues)}"]
         lines += [f"- scène {issue.scene} ({issue.kind}) : {issue.explanation}" for issue in review.issues]
-        lines += _rhythm_report(script)
+        lines += _plan_report(script) + _rhythm_report(script)
         lines.append("")
     args.out.write_text("\n".join(lines), encoding="utf-8")
     print(f"Rapport écrit dans {args.out}")
