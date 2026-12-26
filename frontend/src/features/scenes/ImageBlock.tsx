@@ -30,6 +30,7 @@ interface Props {
   setComparedFrom: (versions: number | null) => void;
   /** Archive pictures are offered (setting « archive.enabled »). */
   archiveEnabled: boolean;
+  notAssembled?: boolean;
   reload: () => void;
   onError: (message: string | null) => void;
   onJob: (job: JobView) => void;
@@ -55,6 +56,7 @@ export function ImageBlock({
   comparedFrom,
   setComparedFrom,
   archiveEnabled,
+  notAssembled,
   reload,
   onError,
   onJob,
@@ -139,7 +141,7 @@ export function ImageBlock({
         </Disclosure>
       </ImageDrop>
       {archiveEnabled || scene.archive ? (
-        <ArchivePanel base={base} scene={scene} busy={busy} onChanged={reload} onJob={onJob} />
+        <ArchivePanel base={base} scene={scene} busy={busy} notAssembled={notAssembled} onChanged={reload} onJob={onJob} />
       ) : null}
     </PartPanel>
   );

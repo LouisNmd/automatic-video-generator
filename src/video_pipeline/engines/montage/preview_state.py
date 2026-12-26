@@ -134,7 +134,19 @@ class PreviewState:
             [self._moving(i) for i in range(count)],
         ]
 
-    def _moving(self, index: int) -> list[Any]:
+    @property
+    def count(self) -> int:
+        """Scenes of the montage."""
+        return self._inputs.count
+
+    def shown(self, index: int) -> str:
+        """The hash of the picture scene ``index`` shows, whatever draws it (#504): its image, then its clip or its 2D
+        drawings and choices. No engine version: an update of the app is not another picture.
+        """
+        found = [_content(scene_image(self.visuals, index)), self._moving(index, versions=False)]
+        return sha256_json(found, ensure_ascii=True, sort_keys=True, default=str)[:16]
+
+    def _moving(self, index: int, versions: bool = True) -> list[Any]:
         """What makes the picture of a scene move inside its frame: its clip, or its 2D drawings and choices."""
         clip = self._inputs.clips[index]
         if clip is not None:
@@ -145,7 +157,8 @@ class PreviewState:
         chosen = choice_of(self.visuals, index).model_dump(mode="json")
         scenes = self._script.get("scenes") or []
         staging = scenes[index].get("staging") if index < len(scenes) else None
-        return [ENGINE_VERSION, chosen, staging, drawings, models_available()]
+        made_by = [ENGINE_VERSION, models_available()] if versions else []
+        return [*made_by[:1], chosen, staging, drawings, *made_by[1:]]
 
     def _diagram_fingerprint(self, index: int) -> list[Any]:
         cfg = self.settings.assembler

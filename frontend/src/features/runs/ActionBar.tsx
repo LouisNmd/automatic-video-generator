@@ -281,11 +281,11 @@ function stagePlan(r: RunCtx): BarPlan {
         why: because(null),
       };
     if (canValidate && state.status === "to_validate" && detail?.assembly_outdated) {
-      // The server says a choice changed after the assembly (#230): redo the video first.
+      // The server says what changed after the assembly (#230, #504): redo the video first.
       return {
         primary: again,
         secondary: [validate("Valider tel quel"), ...secondary],
-        why: because("Un réglage a changé depuis l'assemblage."),
+        why: because(detail.outdated_reason ?? null),
       };
     }
     if (canValidate && state.status === "to_validate") {

@@ -28,7 +28,6 @@ from ..core.french_texts import french_of
 from ..core.hashing import sha256_file
 from ..core.run_files import CREDITS, load_script
 from ..core.run_lock import is_locked
-from ..core.run_state import RunState
 from ..core.scene2d_choices import CHOICES as LAYERS_CHOICES
 from ..core.scene2d_choices import choice_of
 from ..core.scene_picture import shown_image
@@ -66,9 +65,8 @@ from ..engines.sound.music import resolve_music
 from ..engines.titles.title_engine import TITLES_FILE
 from ..engines.voice.silent_edits import silent_equivalent
 from ..engines.voice.voice_generator import expressive_model
-from ..workflow import diagram_choice
+from ..workflow import assembled, diagram_choice
 from ..workflow.editing import check_script
-from ..workflow.fingerprints import edit_fingerprint
 from ..workflow.hook_choice import HOOK_BEFORE
 from ..workflow.legacy_edit import assembled_with_diagram
 from ..workflow.planning import plan_stage
@@ -643,7 +641,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     _scene_views(detail, run_dir, settings, running, script, timings, index, problems)
     _missing_block(detail, run_dir, settings, script, problems)
     _factcheck_block(detail, run_dir, settings, script, problems)
-    detail.assembly_outdated = _assembly_outdated(run_dir, settings, detail)
+    detail.outdated_scenes, detail.outdated_reason = assembled.why_outdated(run_dir, settings)
+    detail.assembly_outdated = detail.outdated_reason is not None
     detail.old_montage = detail.final is not None and not assembled_with_diagram(run_dir)
     detail.readiness = readiness(run_dir, settings)
     try:
@@ -725,18 +724,6 @@ def _quality(
             for w in found
         ]
     )
-
-
-def _assembly_outdated(run_dir: Path, settings: Settings, detail: RunDetail) -> bool:
-    """True when the edit choices are no longer those the final video was assembled with (#230)."""
-
-    if detail.final is None:
-        return False
-    try:
-        recorded = RunState.load(run_dir).edit_fingerprint
-        return bool(recorded) and recorded != edit_fingerprint(run_dir, settings)
-    except Exception:  # a hint must never stop the page from opening
-        return False
 
 
 #: Step of ``manifest.json`` → stage of the stepper it belongs to, and the name given in the message.

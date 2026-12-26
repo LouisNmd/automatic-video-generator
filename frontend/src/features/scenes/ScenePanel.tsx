@@ -22,6 +22,8 @@ import { PART_TONES } from "./sceneModel";
 import { usePrice } from "./usePrice";
 
 interface PanelProps {
+  /** The picture of this scene is not in the assembled video yet (#504). */
+  notAssembled?: boolean;
   cast: NonNullable<RunDetail["cast"]>;
   proposal?: { scene: number; motion: string; motion_fr?: string; seq: number } | null;
   onRewrite?: (scene: number, hint: string) => void;
@@ -56,6 +58,7 @@ interface PanelProps {
 
 /** One scene: its image and preview, its text and its three blocks. The typed drafts are kept here. */
 export function ScenePanel({
+  notAssembled,
   run,
   scene,
   busy,
@@ -376,6 +379,7 @@ export function ScenePanel({
             comparedFrom={comparedFrom}
             setComparedFrom={setComparedFrom}
             archiveEnabled={archiveEnabled}
+            notAssembled={notAssembled}
             reload={reload}
             onError={onError}
             onJob={onJob}

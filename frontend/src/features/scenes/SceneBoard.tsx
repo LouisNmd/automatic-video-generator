@@ -279,6 +279,7 @@ export function SceneBoard({
           models={models}
           alerts={alertsOf(scene.index).map((a) => a.message)}
           version={detail.version}
+          notAssembled={detail.outdated_scenes?.includes(scene.index)}
           total={scenes.length}
           previous={position > 0 ? scenes[position - 1].index : null}
           next={position >= 0 && position < scenes.length - 1 ? scenes[position + 1].index : null}

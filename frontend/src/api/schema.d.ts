@@ -5489,6 +5489,13 @@ export interface components {
              * @default false
              */
             old_montage: boolean;
+            /** Outdated Reason */
+            outdated_reason?: string | null;
+            /**
+             * Outdated Scenes
+             * @default []
+             */
+            outdated_scenes: number[];
             /**
              * Own Duration
              * @default false

@@ -48,7 +48,7 @@ from ..engines.sound.music import MusicChoice, credit_line, resolve_music
 from ..engines.voice.pauses import apply_pauses, with_pauses
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
-from . import diagram, first_image, pictures, report, validation, writing
+from . import assembled, diagram, first_image, pictures, report, validation, writing
 from .fingerprints import edit_fingerprint
 from .readiness import readiness, scene_names
 from .writing import own_duration, own_idea
@@ -387,6 +387,7 @@ class Pipeline:
             state = RunState.load(run_dir)
             state.app_version = __version__
             state.edit_fingerprint = edit_fingerprint(run_dir, self.settings)
+            assembled.record(run_dir, self.settings, state)
             state.save(run_dir)
         except Exception as e:  # must not cost a finished video
             logger.warning(f"Informations du montage non enregistrées : {e}")

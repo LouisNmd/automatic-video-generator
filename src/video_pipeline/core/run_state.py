@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from loguru import logger
 from pydantic import BaseModel, Field
@@ -166,6 +166,9 @@ class RunState(BaseModel):
     #: assembled with (#230): when it differs from the current one, the video is « to reassemble ». Empty before
     #: this field existed.
     edit_fingerprint: str = ""
+    #: What the final video shows and plays (#504): ``{"scenes": [hash per scene], "voice": hash}``. None before this
+    #: field existed.
+    assembled: dict[str, Any] | None = None
 
     def model_post_init(self, __context: object) -> None:
         # Runs created by an older version may miss newer steps.

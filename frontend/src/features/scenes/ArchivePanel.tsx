@@ -14,13 +14,15 @@ interface Props {
   base: string;
   scene: SceneView;
   busy: boolean;
+  /** The picture of this scene is not in the assembled video yet (#504). */
+  notAssembled?: boolean;
   onChanged: () => void;
   /** Follows the paid task like any other one. */
   onJob: (job: JobView) => void;
 }
 
 /** A real picture from Wikimedia Commons for this scene (#305). Nothing is chosen without a click. */
-export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
+export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob }: Props) {
   const confirm = useConfirm();
   const confirmText = useConfirmText();
   const [query, setQuery] = useState("");
@@ -85,6 +87,7 @@ export function ArchivePanel({ base, scene, busy, onChanged, onJob }: Props) {
       {scene.archive ? (
         <>
           <p className="small">{scene.archive.credit_text}</p>
+          {notAssembled ? <p className="small">Elle apparaîtra au prochain assemblage (gratuit).</p> : null}
           <div className="actions">
             <Button size="small" disabled={disabled} onClick={() => remove()}>
               Retirer l'archive

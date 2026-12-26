@@ -6454,6 +6454,25 @@
             "title": "Old Montage",
             "type": "boolean"
           },
+          "outdated_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdated Reason"
+          },
+          "outdated_scenes": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Outdated Scenes",
+            "type": "array"
+          },
           "own_duration": {
             "default": false,
             "title": "Own Duration",
