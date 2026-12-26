@@ -203,10 +203,10 @@ class Monde:
         ]
 
     def place(s, w, h, cands, obs, lim=(-SW / 2, -SH / 2, SW / 2, SH / 2)):
+        """Parmi des places candidates, celle qui cache le moins (têtes, objet, autres étiquettes). Jamais plus bas que
+        `yb`, le haut des sous-titres dans le repère du bloc."""
         lim = (*lim[:3], min(lim[3], s.yb))
-        """Parmi des places candidates, celle qui cache le moins (têtes, objet, autres étiquettes)."""
         best = None
-        len(cands)
         cands = [(x, y, n * 0.004) for n, (x, y) in enumerate(cands)] + [
             (x, y, 0.12 + 0.10 * (1 - max(abs(x) / (SW / 2), abs(y) / (SH / 2))))
             for x in np.linspace(lim[0] + w / 2, lim[2] - w / 2, 9)

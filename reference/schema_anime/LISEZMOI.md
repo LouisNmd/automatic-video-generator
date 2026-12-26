@@ -34,6 +34,9 @@ Il faut Python 3.12 ou plus, `numpy`, `opencv-python-headless>=5.0`. Histoires :
 | `donnees/<histoire>/reperage.json` | les cadres des objets et des têtes, en millièmes : ce que Claude devra trouver (appel vision) |
 | `donnees/<histoire>/script.json`, `timeline.json`, `captions.ass` | extraits des vraies vidéos |
 | `donnees/<histoire>/dessins/` | **dessins de remplacement faits par le code**, aux mêmes emplacements que les vrais, qui ne sont pas publiés |
+| `donnees/<histoire>/app/` | le même plan et le même repérage, au format de l'app |
+| `contrat/diagram_plan.py` | les modèles de données de l'app (le contrat commun aux tickets), déjà testés |
+| `contrat/convertir.py` | du format du prototype à celui de l'app |
 | `attendu/` | planches et mesures obtenues avec ces dessins |
 
 `plan.json` et `reperage.json` ont été écrits par Claude dans une conversation, en regardant les vrais dessins. Aucun appel à l'API n'a encore été essayé.
