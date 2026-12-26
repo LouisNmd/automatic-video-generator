@@ -10,10 +10,12 @@ export const STEP_LABELS: Record<string, string> = {
   visuals: "Images",
   captions: "Sous-titres",
   clips: "Clips",
+  diagram: "Schéma",
   assemble: "Assemblage",
 };
 
-export const STEP_ORDER = Object.keys(STEP_LABELS);
+/** The steps of ``manifest.json``; « Schéma » is only a task and a cost. */
+export const STEP_ORDER = Object.keys(STEP_LABELS).filter((step) => step !== "diagram");
 
 export const STATUS_LABELS: Record<string, string> = {
   pending: "à faire",

@@ -802,6 +802,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/diagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Diagram */
+        get: operations["get_diagram_api_runs__run__diagram_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare */
+        post: operations["prepare_api_runs__run__diagram_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/{scene}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save */
+        put: operations["save_api_runs__run__diagram__scene__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/{scene}/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Objects */
+        put: operations["objects_api_runs__run__diagram__scene__objects_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/diagram/{scene}/proposed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Proposed */
+        post: operations["proposed_api_runs__run__diagram__scene__proposed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/files/{path}": {
         parameters: {
             query?: never;
@@ -2784,6 +2869,18 @@ export interface components {
             /** Usd To Eur */
             usd_to_eur: number;
         };
+        /** Bar */
+        Bar: {
+            /** Height */
+            height: number;
+            /** Name */
+            name: string;
+            /**
+             * Shown
+             * @default
+             */
+            shown: string;
+        };
         /**
          * BeamPlacement
          * @description From the source (``x1, y1``) to the arrival (``x2, y2``), as shares of the drawing; ``half`` of its width.
@@ -2830,6 +2927,15 @@ export interface components {
              * @enum {string}
              */
             source: "placed" | "detected" | "none" | "unknown";
+        };
+        /** Belief */
+        Belief: {
+            /** Id */
+            id: string;
+            /** Scene */
+            scene: number;
+            /** Text */
+            text: string;
         };
         /** BugReportRequest */
         BugReportRequest: {
@@ -2909,6 +3015,13 @@ export interface components {
              * @enum {string}
              */
             level: "ok" | "warning" | "error";
+        };
+        /** Choice */
+        Choice: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
         };
         /** ChoiceRequest */
         ChoiceRequest: {
@@ -3073,6 +3186,29 @@ export interface components {
             layers?: string[];
             /** Measures */
             measures?: components["schemas"]["Spread"][];
+        };
+        /** Column */
+        Column: {
+            /**
+             * Choices
+             * @default []
+             */
+            choices: components["schemas"]["Choice"][];
+            /**
+             * Kind
+             * @default text
+             * @enum {string}
+             */
+            kind: "text" | "sign" | "number";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Upper
+             * @default true
+             */
+            upper: boolean;
         };
         /**
          * CostEntry
@@ -3245,6 +3381,113 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /** DiagramScene */
+        DiagramScene: {
+            /**
+             * Beliefs
+             * @default []
+             */
+            beliefs: components["schemas"]["Belief"][];
+            /**
+             * By
+             * @default
+             */
+            by: string;
+            /** Index */
+            index: number;
+            /**
+             * Objects
+             * @default []
+             */
+            objects: components["schemas"]["Thing"][];
+            /**
+             * Outdated
+             * @default []
+             */
+            outdated: string[];
+            /**
+             * Previous
+             * @default []
+             */
+            previous: components["schemas"]["Thing"][];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /**
+             * Revertible
+             * @default false
+             */
+            revertible: boolean;
+            /** Sentence */
+            sentence: string;
+            sheet?: components["schemas"]["Sheet-Output"] | null;
+            /** Words */
+            words: string[];
+        };
+        /** DiagramView */
+        DiagramView: {
+            /** Active */
+            active: boolean;
+            /**
+             * Cast
+             * @default []
+             */
+            cast: components["schemas"]["Person"][];
+            /**
+             * Figures
+             * @default []
+             */
+            figures: components["schemas"]["FigureView"][];
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["Choice"][];
+            /**
+             * Max Chars
+             * @default 26
+             */
+            max_chars: number;
+            /**
+             * Max Words
+             * @default 5
+             */
+            max_words: number;
+            /**
+             * Notice
+             * @default
+             */
+            notice: string;
+            /**
+             * Outdated
+             * @default []
+             */
+            outdated: number[];
+            /**
+             * Scenes
+             * @default []
+             */
+            scenes: components["schemas"]["DiagramScene"][];
+            /** State */
+            state: string;
+            /**
+             * Usd High
+             * @default 0
+             */
+            usd_high: number;
+            /**
+             * Usd Low
+             * @default 0
+             */
+            usd_low: number;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /** Done */
         Done: {
@@ -3542,6 +3785,68 @@ export interface components {
             outdated: boolean;
             /** Recheck Usd */
             recheck_usd?: number | null;
+        };
+        /** FieldSpec */
+        FieldSpec: {
+            /**
+             * Choices
+             * @default []
+             */
+            choices: components["schemas"]["Choice"][];
+            /**
+             * Columns
+             * @default []
+             */
+            columns: components["schemas"]["Column"][];
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Max Rows
+             * @default 0
+             */
+            max_rows: number;
+            /**
+             * Min Rows
+             * @default 0
+             */
+            min_rows: number;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Upper
+             * @default true
+             */
+            upper: boolean;
+        };
+        /** FigureView */
+        FigureView: {
+            /** Fields */
+            fields: components["schemas"]["FieldSpec"][];
+            /** Figure */
+            figure: string;
+            /** Label */
+            label: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Triggers
+             * @default 1
+             */
+            triggers: number;
+            /**
+             * Triggers By Direction
+             * @default {}
+             */
+            triggers_by_direction: {
+                [key: string]: number;
+            };
         };
         /** Finalist */
         Finalist: {
@@ -4352,6 +4657,33 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /**
+         * Node
+         * @description One side of a relation: an object of this scene's drawing, a character of the cast (its id), or a word.
+         */
+        Node: {
+            /**
+             * Kind
+             * @default none
+             * @enum {string}
+             */
+            kind: "none" | "object" | "character" | "text";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /** ObjectsRequest */
+        ObjectsRequest: {
+            /** Objects */
+            objects: components["schemas"]["Thing"][];
+            /**
+             * Previous
+             * @default []
+             */
+            previous: components["schemas"]["Thing"][];
+        };
         /** OpenRequest */
         OpenRequest: {
             /** Run */
@@ -4379,27 +4711,24 @@ export interface components {
             /** Version */
             version: string;
         };
-        /**
-         * Pair
-         * @description A proposal. One half may be empty: the other one was broken.
-         */
-        Pair: {
+        /** Pair */
+        "Pair-Input": {
+            /** Left */
+            left: string;
+            /** Right */
+            right: string;
             /**
-             * Angle
-             * @default
+             * Sign
+             * @enum {string}
              */
-            angle: string;
+            sign: "=" | "≠";
+        };
+        /** Person */
+        Person: {
             /** Id */
-            id: number;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-            /** Thumbnail */
-            thumbnail: string;
-            /** Title */
-            title: string;
+            id: string;
+            /** Name */
+            name: string;
         };
         /** PickFolderRequest */
         PickFolderRequest: {
@@ -4549,6 +4878,16 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /** Point */
+        Point: {
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Mark */
+            mark: string;
+        };
         /**
          * Position
          * @description What may be done with one scene; ``delete`` is None when it may be removed, else the reason.
@@ -4566,6 +4905,16 @@ export interface components {
              * @default false
              */
             up: boolean;
+        };
+        /** PrepareRequest */
+        PrepareRequest: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Scenes */
+            scenes?: number[] | null;
         };
         /**
          * Preview
@@ -5706,6 +6055,206 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Sheet */
+        "Sheet-Input": {
+            /** Bars */
+            bars?: components["schemas"]["Bar"][];
+            /**
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * Belief
+             * @default
+             */
+            belief: string;
+            /**
+             * Between
+             * @default
+             */
+            between: string;
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /**
+             * Direction
+             * @default
+             * @enum {string}
+             */
+            direction: "" | "split" | "gather";
+            /**
+             * Figure
+             * @default picture
+             * @enum {string}
+             */
+            figure: "label" | "question" | "magnifier" | "measure" | "belief" | "verdict" | "relation" | "equation" | "timeline" | "number" | "comparison" | "list" | "picture";
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Items */
+            items?: string[];
+            /**
+             * Kind
+             * @default
+             * @enum {string}
+             */
+            kind: "" | "towards" | "refuses" | "against";
+            left?: components["schemas"]["Node"];
+            /**
+             * Link
+             * @default
+             * @enum {string}
+             */
+            link: "" | "PUIS" | "ALORS" | "DONC" | "MAIS" | "OR" | "CAR" | "RÉSULTAT" | "PREUVE";
+            /** Pairs */
+            pairs?: components["schemas"]["Pair-Input"][];
+            /** Points */
+            points?: components["schemas"]["Point"][];
+            right?: components["schemas"]["Node"];
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Together
+             * @default false
+             */
+            together: boolean;
+            /** Triggers */
+            triggers?: string[];
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Value
+             * @default 0
+             */
+            value: number;
+            /**
+             * Verdict
+             * @default
+             * @enum {string}
+             */
+            verdict: "" | "VRAI" | "FAUX" | "TRAHI";
+        };
+        /** Sheet */
+        "Sheet-Output": {
+            /** Bars */
+            bars?: components["schemas"]["Bar"][];
+            /**
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * Belief
+             * @default
+             */
+            belief: string;
+            /**
+             * Between
+             * @default
+             */
+            between: string;
+            /**
+             * Date
+             * @default
+             */
+            date: string;
+            /**
+             * Direction
+             * @default
+             * @enum {string}
+             */
+            direction: "" | "split" | "gather";
+            /**
+             * Figure
+             * @default picture
+             * @enum {string}
+             */
+            figure: "label" | "question" | "magnifier" | "measure" | "belief" | "verdict" | "relation" | "equation" | "timeline" | "number" | "comparison" | "list" | "picture";
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Items */
+            items?: string[];
+            /**
+             * Kind
+             * @default
+             * @enum {string}
+             */
+            kind: "" | "towards" | "refuses" | "against";
+            left?: components["schemas"]["Node"];
+            /**
+             * Link
+             * @default
+             * @enum {string}
+             */
+            link: "" | "PUIS" | "ALORS" | "DONC" | "MAIS" | "OR" | "CAR" | "RÉSULTAT" | "PREUVE";
+            /** Pairs */
+            pairs?: components["schemas"]["video_pipeline__core__diagram_plan__Pair"][];
+            /** Points */
+            points?: components["schemas"]["Point"][];
+            right?: components["schemas"]["Node"];
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Together
+             * @default false
+             */
+            together: boolean;
+            /** Triggers */
+            triggers?: string[];
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Value
+             * @default 0
+             */
+            value: number;
+            /**
+             * Verdict
+             * @default
+             * @enum {string}
+             */
+            verdict: "" | "VRAI" | "FAUX" | "TRAHI";
+        };
         /**
          * Shot
          * @description What the viewer sees during one scene: the first frame, then what happens while the scene lasts.
@@ -6091,6 +6640,24 @@ export interface components {
              */
             title: string;
         };
+        /** Thing */
+        Thing: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * By
+             * @default claude
+             * @enum {string}
+             */
+            by: "claude" | "hand";
+            /** Name */
+            name: string;
+        };
         /**
          * TitleChoice
          * @description What is taken: a title, a thumbnail text, or both (a proposal or typed by the person). None = unchanged.
@@ -6114,7 +6681,7 @@ export interface components {
              * Finalists
              * @default []
              */
-            finalists: components["schemas"]["Pair"][];
+            finalists: components["schemas"]["video_pipeline__engines__titles__title_engine__Pair"][];
             /**
              * Outdated
              * @default false
@@ -6452,6 +7019,40 @@ export interface components {
         WorkdirRequest: {
             /** Path */
             path: string;
+        };
+        /** Pair */
+        video_pipeline__core__diagram_plan__Pair: {
+            /** Left */
+            left: string;
+            /** Right */
+            right: string;
+            /**
+             * Sign
+             * @enum {string}
+             */
+            sign: "=" | "≠";
+        };
+        /**
+         * Pair
+         * @description A proposal. One half may be empty: the other one was broken.
+         */
+        video_pipeline__engines__titles__title_engine__Pair: {
+            /**
+             * Angle
+             * @default
+             */
+            angle: string;
+            /** Id */
+            id: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Thumbnail */
+            thumbnail: string;
+            /** Title */
+            title: string;
         };
     };
     responses: never;
@@ -7806,6 +8407,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoverResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_diagram_api_runs__run__diagram_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_api_runs__run__diagram_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_runs__run__diagram__scene__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                scene: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sheet-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    objects_api_runs__run__diagram__scene__objects_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                scene: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposed_api_runs__run__diagram__scene__proposed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+                scene: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramView"];
                 };
             };
             /** @description Validation Error */

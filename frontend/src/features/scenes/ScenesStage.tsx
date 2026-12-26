@@ -83,6 +83,8 @@ export function ScenesStage({ r }: { r: RunCtx }) {
           sheet={r.sheet}
           onSheet={r.setSheet}
           onValidate={() => r.assembleFromBoard()}
+          diagram={r.diagram}
+          onDiagram={r.setDiagram}
         />
         <HistoryClear run={r.detail.id} busy={r.busy} refresh={r.detail} onDone={r.load} onError={r.setActionError} />
       </>

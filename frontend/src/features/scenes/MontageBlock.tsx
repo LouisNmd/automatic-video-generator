@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AmbienceView, JobView, SceneView } from "../../api/client";
 import type { Part } from "../../shared/board";
 import { CAMERA_LABELS } from "../../labels";
@@ -22,6 +23,8 @@ interface Props {
   onError: (message: string | null) => void;
   onReopen: (part: Part) => void;
   task: (title: string, send: (confirmed: boolean) => Promise<JobView>, warning?: string) => Promise<void>;
+  /** « Schéma animé » (#516): the block that replaces camera, depth, flash and transition. */
+  diagram?: ReactNode;
 }
 
 /** How a scene is edited into the video: camera, depth, flash, transition and sound. */
@@ -39,6 +42,7 @@ export function MontageBlock({
   onError,
   onReopen,
   task,
+  diagram,
 }: Props) {
   const i = scene.index;
   const number = i + 1;
@@ -48,6 +52,8 @@ export function MontageBlock({
   const effective = assembly?.camera_effective?.[i];
   return (
     <PartPanel scene={scene} name="montage" label="Montage" busy={busy} onReopen={onReopen}>
+      {diagram ?? (
+        <>
       <label className="small">
         Caméra{" "}
         <Select
@@ -139,6 +145,8 @@ export function MontageBlock({
           </Button>
         ) : null}
       </div>
+        </>
+      )}
       <AmbienceBlock
         run={run}
         scene={i}

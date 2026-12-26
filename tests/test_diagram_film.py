@@ -16,6 +16,7 @@ from tests.conftest import requires_ffmpeg
 from tests.fixtures.diagram_drawings import DIAGRAM, THEMES, Story
 from video_pipeline.core.config import Settings
 from video_pipeline.core.diagram_plan import DiagramPlan, SceneSighting, Thing
+from video_pipeline.core.hashing import sha256_file
 from video_pipeline.core.tools import ffmpeg, ffprobe
 from video_pipeline.engines.diagram.camera import single_thread
 from video_pipeline.engines.diagram.checks import off_screen
@@ -159,6 +160,12 @@ def _short_run(run_dir: Path, count: int, planned: bool = True, seconds: float |
         shutil.copy(source / "sightings.json", run_dir / "diagram" / "sightings.json")
     for i in range(count):
         cv2.imwrite(str(run_dir / "visuals" / f"scene_{i:02d}.png"), story.drawings[i])
+    if planned:  # boxes are only used with the drawing they were read on; PNG bytes differ between OpenCV builds
+        digests = {str(i): sha256_file(run_dir / "visuals" / f"scene_{i:02d}.png") for i in range(count)}
+        _edit(
+            run_dir / "diagram" / "sightings.json",
+            lambda d: [d["scenes"][key].update(drawing=sha) for key, sha in digests.items() if key in d["scenes"]],
+        )
     duration = sum(scene["duration"] for scene in timeline["scenes"])
     subprocess.run(
         [ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=duration={duration}", str(run_dir / "voice.mp3")],

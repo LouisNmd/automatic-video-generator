@@ -160,6 +160,8 @@ class SceneEntry(BaseModel):
     proposed: Sheet | None = None
     #: The sentence the sheet was written for: another sentence makes it out of date.
     text: str = ""
+    #: The sentence of ``proposed``.
+    proposed_text: str = ""
 
 
 class DiagramPlan(BaseModel):
@@ -185,9 +187,20 @@ class SceneSighting(BaseModel):
     objects: list[Thing] = Field(default_factory=list)
     #: Whole heads (hair, hat and beard included), the largest first.
     heads: list[Box] = Field(default_factory=list)
+    #: Boxes placed by hand on an earlier drawing: proposed again, to be confirmed (#516).
+    previous: list[Thing] = Field(default_factory=list)
+    #: The entry was made by hand before Claude ever read this drawing: it is still to be read.
+    unread: bool = False
 
     def find(self, name: str) -> Thing | None:
         return next((o for o in self.objects if o.name == name), None)
+
+
+def read_on(seen: SceneSighting, digest: str) -> SceneSighting:
+    """``seen``, empty when its boxes were read on another drawing than the one whose SHA-256 is ``digest``."""
+    if seen.drawing and seen.drawing != digest:
+        return SceneSighting()
+    return seen
 
 
 class CharacterSighting(BaseModel):

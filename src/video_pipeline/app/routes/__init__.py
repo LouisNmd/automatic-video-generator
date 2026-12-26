@@ -15,6 +15,7 @@ from . import (
     balances,
     clips,
     costs,
+    diagram,
     engine2d,
     factcheck,
     hook,
@@ -57,6 +58,7 @@ def register_routes(app: FastAPI, api: Api) -> None:
     hook.register(app, *common)
     titles.register(app, *common)
     shots.register(app, *common)
+    diagram.register(app, *common)
     archive.register(app, *common)
     ambience.register(app, *common, lambda: keystore.get_key("ELEVENLABS_API_KEY"))
     script.register_check(app, api)

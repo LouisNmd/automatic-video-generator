@@ -21,6 +21,7 @@ from ..core.assembly_options import AssemblyOptions
 from ..core.clip_index import INDEX as CLIPS_INDEX
 from ..core.config import Settings, round_duration
 from ..core.delivery import DELIVERIES, NEUTRAL, NEUTRAL_LABEL, known
+from ..core.diagram_plan import DIAGRAM_DIR, PLAN, SIGHTINGS
 from ..core.drawings import INDEX as LAYERS_INDEX
 from ..core.drawings import LAYERS_DIR
 from ..core.french_texts import french_of
@@ -65,6 +66,7 @@ from ..engines.sound.music import resolve_music
 from ..engines.titles.title_engine import TITLES_FILE
 from ..engines.voice.silent_edits import silent_equivalent
 from ..engines.voice.voice_generator import expressive_model
+from ..workflow import diagram_choice
 from ..workflow.editing import check_script
 from ..workflow.fingerprints import edit_fingerprint
 from ..workflow.hook_choice import HOOK_BEFORE
@@ -167,6 +169,8 @@ WATCHED = (
     rs.AMBIENCE,
     rs.ASSEMBLY,
     rs.REVIEW,
+    f"{DIAGRAM_DIR}/{PLAN}",
+    f"{DIAGRAM_DIR}/{SIGHTINGS}",
     rs.FINAL,
     rs.VOICE,
     rs.HOOK,
@@ -690,6 +694,7 @@ def _quality(
         review_outdated=bool(detail.review and detail.review.outdated),
         timeline=voice_timeline,
         sound_warnings=short_sounds(run_dir),
+        diagram_reasons=diagram_choice.reasons(run_dir) if settings.assembler.montage == "diagram" else None,
     )
     fallback = detail.voice_engine if detail.voice_engine and detail.voice_engine != "elevenlabs" else None
     spare = (
