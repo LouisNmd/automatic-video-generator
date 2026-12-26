@@ -56,7 +56,7 @@ def _save(http: TestClient, scene: int, **sheet: Any) -> dict[str, Any]:
 def test_a_video_never_prepared_says_its_price_and_waits(video: tuple[TestClient, Path]) -> None:
     http, run_dir = video
     view = _view(http)
-    assert view["active"] and view["state"] == "never" and view["usd_high"] > 0
+    assert view["state"] == "never" and view["usd_high"] > 0
     assert view["notice"] == "3 scènes resteront sans schéma : 1, 2 et 3."
     assert len(view["figures"]) == 13 and view["cast"] == [{"id": "newton", "name": "Isaac Newton"}]
     refused = http.post(f"/api/runs/{NAME}/diagram/prepare", json={})
@@ -64,13 +64,6 @@ def test_a_video_never_prepared_says_its_price_and_waits(video: tuple[TestClient
     assert not (run_dir / "diagram").exists()
     started = http.post(f"/api/runs/{NAME}/diagram/prepare", json={"confirmed": True, "scenes": [1]})
     assert started.json()["command"][-3:] == ["--yes", "--scene", "1"]
-
-
-def test_classic_videos_have_nothing(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
-    http, _, workdir = app
-    rs.RunState(topic="Le prisme").save(_run(workdir / "output" / NAME))
-    view = _view(http)
-    assert not view["active"] and view["scenes"] == []
 
 
 def test_a_correction_is_free_kept_and_reversible(video: tuple[TestClient, Path], claude: _Claude) -> None:

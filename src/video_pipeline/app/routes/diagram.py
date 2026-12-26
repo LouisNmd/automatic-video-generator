@@ -50,8 +50,6 @@ class DiagramScene(BaseModel):
 
 
 class DiagramView(BaseModel):
-    #: This video is edited as a « schéma animé ».
-    active: bool
     #: ``blocked``, ``never``, ``outdated`` or ``ready``.
     state: str
     why: str = ""
@@ -91,8 +89,6 @@ def _notice(numbers: list[int]) -> str:
 
 def view(run_dir: Path, settings: Settings) -> DiagramView:
     cfg = rs.settings_of_run(run_dir, settings)
-    if cfg.assembler.montage != "diagram":
-        return DiagramView(active=False, state="ready")
     state = diagram_choice.state(run_dir, cfg)
     scenes: list[DiagramScene] = []
     beliefs: list[Belief] = []
@@ -117,7 +113,6 @@ def view(run_dir: Path, settings: Settings) -> DiagramView:
             beliefs.append(Belief(id=sheet.belief, text=sheet.text, scene=scene.index + 1))
     raw = diagram_choice.read_cast(run_dir)
     return DiagramView(
-        active=True,
         state=state.state,
         why=state.why,
         outdated=state.outdated,

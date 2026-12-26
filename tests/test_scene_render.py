@@ -1,4 +1,4 @@
-"""Rendering one scene as a cached segment, and its preview (#162). Real FFmpeg on generated images and tones."""
+"""Rendering one scene as a cached segment, and its preview (#162). Real FFmpeg on generated clips and tones."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 
 from video_pipeline.app.server import AppContext
 from video_pipeline.core import run_state as rs
-from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import Settings
 from video_pipeline.core.run_lock import run_lock
 from video_pipeline.core.segments import SEGMENTS_DIR, SegmentsIndex, frame_counts
@@ -23,7 +22,7 @@ from video_pipeline.engines.montage.captions import build_ass
 from video_pipeline.engines.montage.inputs import load_inputs
 from video_pipeline.engines.montage.scene_render import render_preview, render_scene
 
-from .conftest import make_color_image, make_tone, requires_ffmpeg
+from .conftest import make_clip, make_color_image, make_tone, requires_ffmpeg
 from .test_app_actions import app  # noqa: F401
 from .test_app_api import keychain, support
 from .test_run_page import full_run
@@ -35,8 +34,6 @@ def _settings() -> Settings:
     settings = Settings()
     settings.assembler.fps = 10
     settings.assembler.resolution = "216x384"
-    settings.assembler.ken_burns = True
-    settings.clips.enabled = False
     return settings
 
 
@@ -72,6 +69,12 @@ def _run(tmp_path: Path, durations: list[float] = DURATIONS) -> Path:
     (run / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
     _timeline(durations).save(run / rs.TIMELINE)
     make_tone(run / rs.VOICE, sum(durations))
+    (run / rs.CLIPS_DIR).mkdir()
+    for i in range(len(durations)):
+        make_clip(run / rs.CLIPS_DIR / f"scene_{i:02d}.mp4", ["red", "green", "blue", "yellow"][i % 4], 0.8, "216x384")
+    (run / rs.CAPTIONS).write_text(
+        build_ass(_timeline(durations).words, Settings().captions, (1080, 1920), set()), encoding="utf-8"
+    )
     return run
 
 
@@ -156,7 +159,7 @@ def test_the_same_key_does_not_call_ffmpeg_again_and_only_the_changed_scene_is_r
     again = [render_scene(settings, run, i) for i in range(4)]
     assert counter.calls == 4 and all(s.reused for s in again)
 
-    AssemblyOptions(camera_moves={1: "left"}).save(run)
+    make_clip(run / rs.CLIPS_DIR / "scene_01.mp4", "white", 0.8, "216x384")
     third = [render_scene(settings, run, i) for i in range(4)]
     assert [s.reused for s in third] == [True, False, True, True]
     assert counter.calls == 5
@@ -216,25 +219,9 @@ def test_unknown_and_missing_inputs_give_french_errors(tmp_path: Path) -> None:
     run = _run(tmp_path)
     with pytest.raises(ValueError, match="Scène inconnue"):
         render_scene(settings, run, 9)
-    (run / "visuals" / "scene_01.png").unlink()
-    with pytest.raises(ValueError, match="ni image ni clip"):
+    (run / rs.CLIPS_DIR / "scene_01.mp4").unlink()
+    with pytest.raises(ValueError, match="ni clip ni dessin"):
         render_scene(settings, run, 1)
-
-
-@pytest.mark.slow
-@requires_ffmpeg
-def test_a_scene_with_a_clip_is_rendered_from_the_clip_to_its_exact_frames(tmp_path: Path) -> None:
-    from .conftest import make_clip
-
-    settings = _settings()
-    settings.clips.enabled = True
-    run = _run(tmp_path)
-    (run / rs.CLIPS_DIR).mkdir()
-    make_clip(run / rs.CLIPS_DIR / "scene_01.mp4", "green", 0.8)
-    inputs = load_inputs(settings, run)
-    assert inputs.clips[1] is not None and inputs.clips[0] is None
-    segment = render_scene(settings, run, 1, inputs)  # the clip is shorter than the scene: slowed, then held
-    assert _frames(segment.path) == inputs.frames[1]
 
 
 # ------------------------------------------------------------------ preview

@@ -13,21 +13,18 @@ from typing import Any
 
 import pytest
 
-from video_pipeline.connectors.ffmpeg import probe_duration
 from video_pipeline.core import tools
 from video_pipeline.core.assembly_options import AssemblyOptions
 from video_pipeline.core.config import CaptionsConfig, Settings, resource_path
 from video_pipeline.core.emphasis import emphasis_problem, find_emphasis
-from video_pipeline.core.segments import Effects, SceneEffects
 from video_pipeline.core.text import normalize
 from video_pipeline.core.timeline import SceneTiming, Timeline, WordTiming
 from video_pipeline.engines.montage.assembler import Assembler
 from video_pipeline.engines.montage.caption_widths import ass_size, descent, key_size
 from video_pipeline.engines.montage.captions import CaptionsGenerator, build_ass
-from video_pipeline.engines.montage.effects import build_effects, key_words
+from video_pipeline.engines.montage.key_words import key_words
 
-from .conftest import make_color_image, requires_ffmpeg
-from .render_video import render_video
+from .conftest import requires_ffmpeg
 
 FPS = 30
 COLORS = ["red", "blue", "green", "yellow", "magenta"]
@@ -61,11 +58,9 @@ def _scenes(emphasis: dict[int, str] | None = None, turn: int = 3) -> list[dict[
 
 
 def _settings(**off: bool) -> Settings:
-    """Settings with every effect on, except the ones switched off by name (``punch=False``…)."""
+    """Settings with every effect on, except the ones switched off by name (``ducking=False``)."""
     settings = Settings()
     settings.assembler.resolution = "270x480"  # same 9:16 ratio, 16 times fewer pixels (#214)
-    settings.assembler.ken_burns = False
-    settings.assembler.punch_in.enabled = off.get("punch", True)
     settings.assembler.ducking.enabled = off.get("ducking", True)
     return settings
 
@@ -93,43 +88,9 @@ def test_a_key_word_must_be_in_the_text_and_short() -> None:
 # ------------------------------------------------------------------ the plan of the effects
 
 
-def test_never_more_than_three_flashes_in_any_second() -> None:
-    from video_pipeline.engines.montage.effects import limit_flashes, scene_starts
-
-    starts = scene_starts([0.3] * 10)
-    kept, warnings = limit_flashes(list(range(10)), starts)
-    for first in kept:
-        assert len([i for i in kept if 0 <= starts[i] - starts[first] <= 1.0]) <= 3
-    assert kept[:3] == [0, 1, 2], "the first flashes of a window are the ones kept"
-    assert len(warnings) == 1 and "pas plus de 3 flashs par seconde" in warnings[0]
-    assert "scènes 4" in warnings[0] or "scène 4" in warnings[0]
-
-
-def test_the_normal_flash_choice_is_left_alone() -> None:
-    from video_pipeline.engines.montage.effects import limit_flashes, scene_starts
-
-    starts = scene_starts([3.0, 3.0, 3.0, 3.0])
-    assert limit_flashes([3, 1, 99, -1], starts) == ([1, 3], [])
-    assert limit_flashes([], starts) == ([], [])
-
-
-def test_removed_flashes_change_neither_the_cuts_nor_the_duration() -> None:
-    timeline = _timeline([0.3] * 8)
-    settings = _settings()
-    crowded = build_effects(settings, timeline, _scenes(), AssemblyOptions(flash_scenes=list(range(1, 8))))
-    plain = build_effects(settings, timeline, _scenes(), AssemblyOptions())
-    assert len(crowded.scenes) == len(plain.scenes) == 8
-    starts = [i * 0.3 for i in range(8)]
-    on = [starts[i] for i, e in enumerate(crowded.scenes) if e.flash]
-    assert on[:3] == starts[1:4] and len(on) < 7  # scene 0 never takes a flash (#110)
-    assert all(len([x for x in on if 0 <= x - first <= 1.0]) <= 3 for first in on)
-    assert any("flash retiré" in w for w in crowded.warnings)
-
-
 def test_a_missing_key_word_gives_a_warning() -> None:
-    effects = build_effects(_settings(), _timeline(), _scenes({1: "introuvable"}))
-    assert effects.warnings == ["scène 2 : mot clé « introuvable » introuvable dans le texte lu"]
-    assert key_words(_scenes({1: "introuvable"}), _timeline())[1] == effects.warnings
+    warnings = key_words(_scenes({1: "introuvable"}), _timeline())[1]
+    assert warnings == ["scène 2 : mot clé « introuvable » introuvable dans le texte lu"]
 
 
 def test_assembly_options_are_tolerant(tmp_path: Path) -> None:
@@ -143,17 +104,8 @@ def test_assembly_options_are_tolerant(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ the command
 
 
-def _chains(settings: Settings, effects: Effects | None = None) -> list[str]:
-    """The video filter of each scene, as its segment is drawn."""
-    assembler = Assembler(settings)
-    return [
-        assembler._scene_filter(i, duration, effects.scenes[i] if effects else None)
-        for i, duration in enumerate(DURATIONS)
-    ]
-
-
-def _graph(settings: Settings, effects: Effects | None = None, music: bool = False, tmp: Path = Path("/tmp")) -> str:
-    """Every scene filter, then the audio graph of the final mix."""
+def _graph(settings: Settings, music: bool = False, tmp: Path = Path("/tmp")) -> str:
+    """The audio graph of the final mix."""
     music_path = None
     if music:
         music_path = tmp / "music.mp3"
@@ -161,39 +113,7 @@ def _graph(settings: Settings, effects: Effects | None = None, music: bool = Fal
     cmd = Assembler(settings).build_mux_command(
         tmp / "video.mp4", tmp / "voice.mp3", tmp / "out.mp4", sum(DURATIONS), music_path
     )
-    return ";".join([*_chains(settings, effects), cmd[cmd.index("-filter_complex") + 1]])
-
-
-def test_no_punch_in_on_the_first_scene_but_on_every_other_one() -> None:
-    chains = _chains(_settings())
-    assert "crop=w=iw/" not in chains[0], "the hook starts on a sharp, normal framing"
-    assert all("crop=w=iw/1.08000" in chain for chain in chains[1:5]), "a tighter framing from the cut on"
-
-
-def test_punch_in_can_be_switched_off() -> None:
-    graph = _graph(_settings(punch=False))
-    assert "zoompan" not in graph and "crop=w=iw/" not in graph
-
-
-def test_the_camera_moves_follow_a_fixed_sequence_and_are_deterministic() -> None:
-    settings = Settings()
-    settings.assembler.punch_in.enabled = False
-    assembler = Assembler(settings)
-    chains = [assembler._scene_filter(i, 3.0) for i in range(5)]
-    assert chains == [assembler._scene_filter(i, 3.0) for i in range(5)]
-    assert "x='iw/2-(iw/zoom/2)'" in chains[0] and "x='iw/2-(iw/zoom/2)'" in chains[1], "in and out stay centred"
-    assert "x='iw*" in chains[2] and "x='iw*" in chains[3] and chains[2] != chains[3], "left and right pan"
-    assert chains[4] == chains[0], "the sequence starts again"
-    assert [assembler._camera(i, 3.0, None, True).move for i in range(5)] == ["in", "out", "left", "right", "in"]
-    settings.assembler.ken_burns_moves = ["out"]
-    assert Assembler(settings)._camera(0, 3.0, None, True).move == "out"
-
-
-def test_a_clip_gets_the_framing_after_fitting() -> None:
-    chain = Assembler(Settings())._clip_filter(1.0, 1.0, 2, SceneEffects(flash=True))
-    assert chain.index("trim=duration") < chain.index("crop=w=iw/1.08000") < chain.index("fade=type=in")
-    assert "zoompan" not in chain, "a fixed framing is a plain crop: nothing moves, nothing shakes"
-    assert "zoompan" not in Assembler(Settings())._clip_filter(1.0, 1.0, 0)
+    return cmd[cmd.index("-filter_complex") + 1]
 
 
 def test_ducking_only_exists_with_music(tmp_path: Path) -> None:
@@ -294,118 +214,6 @@ def test_old_key_word_settings_are_ignored() -> None:
     assert CaptionsConfig.model_validate(old).emphasis_font == "Playball"
 
 
-# ------------------------------------------------------------------ real renders
-
-
-def _images(tmp_path: Path) -> list[Path]:
-    return [make_color_image(tmp_path / f"{c}.png", c, "270x480") for c in COLORS]
-
-
-def _silent_voice(path: Path, seconds: float) -> Path:
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            "anullsrc=r=44100:cl=mono",
-            "-t",
-            str(seconds),
-            str(path),
-        ],
-        check=True,
-    )
-    return path
-
-
-def _empty_captions(path: Path) -> Path:
-    path.write_text(build_ass([], Settings().captions, (1080, 1920)), encoding="utf-8")
-    return path
-
-
-def _render(
-    tmp_path: Path,
-    name: str,
-    settings: Settings,
-    flashes: list[int] | None = None,
-    key_words: dict[int, str] | None = None,
-) -> Path:
-    out = tmp_path / f"{name}.mp4"
-    render_video(
-        settings,
-        _images(tmp_path),
-        DURATIONS,
-        _silent_voice(tmp_path / "voice.wav", sum(DURATIONS)),
-        _empty_captions(tmp_path / "c.ass"),
-        out,
-        options=AssemblyOptions(flash_scenes=flashes or []),
-        scenes=_scenes(key_words or {}),
-    )
-    return out
-
-
-def _frames(video: Path) -> list[tuple[int, int, int]]:
-    """Mean colour of the top of every frame (the captions are at the bottom)."""
-    raw = subprocess.run(
-        [
-            "ffmpeg", "-v", "error", "-i", str(video), "-vf", "crop=iw:ih/4:0:0,scale=1:1",
-            "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-        ],
-        capture_output=True,
-        check=True,
-    ).stdout  # fmt: skip
-    return [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw), 3)]
-
-
-NAMED = {
-    "red": (255, 0, 0),
-    "blue": (0, 0, 255),
-    "green": (0, 128, 0),
-    "yellow": (255, 255, 0),
-    "magenta": (255, 0, 255),
-}
-
-
-def _label(pixel: tuple[int, int, int]) -> str:
-    candidates = {**NAMED, "white": (255, 255, 255)}
-    return min(candidates, key=lambda name: sum((a - b) ** 2 for a, b in zip(pixel, candidates[name], strict=True)))
-
-
-def _cuts(video: Path) -> list[int]:
-    """Frame of each change of picture: the first frame that is not the colour of the scene before."""
-    labels = [_label(p) for p in _frames(video)]
-    return [i for i in range(1, len(labels)) if labels[i] != labels[i - 1] and labels[i - 1] in NAMED]
-
-
-@pytest.mark.slow
-@requires_ffmpeg
-def test_effects_change_neither_the_duration_nor_the_cuts(tmp_path: Path) -> None:
-    plain_settings = _settings(punch=False, ducking=False)
-    plain = _render(tmp_path, "plain", plain_settings)
-    fancy = _render(tmp_path, "fancy", _settings(), [2], {1: "soudain", 3: "trois"})
-    assert probe_duration(fancy) == pytest.approx(probe_duration(plain), abs=1 / FPS)
-    assert probe_duration(fancy) == pytest.approx(sum(DURATIONS), abs=0.1)
-    expected = [round(sum(DURATIONS[:i]) * FPS) for i in range(1, len(DURATIONS))]
-    assert _cuts(plain) == pytest.approx(expected, abs=1)
-    assert _cuts(fancy) == _cuts(plain), "every cut falls on the same frame with and without effects"
-    assert len(_frames(fancy)) == len(_frames(plain))
-
-
-@pytest.mark.slow
-@requires_ffmpeg
-def test_the_flash_is_white_at_the_start_of_the_chosen_scene_and_only_there(tmp_path: Path) -> None:
-    settings = _settings()
-    labels = [_label(p) for p in _frames(_render(tmp_path, "fancy", settings, [2]))]
-    start = round(sum(DURATIONS[:2]) * FPS)
-    assert labels[start] == "white", "the flash starts on the first frame of the scene"
-    assert "white" not in labels[start + settings.assembler.flash.frames + 1 :]
-    assert "white" not in labels[:start]
-    assert labels[start + 8] == "green", "and the scene shows its own picture after it"
-
-
 # --------------------------------------------------------------------------- exact rules and edges (#215)
 
 
@@ -420,23 +228,6 @@ def test_a_key_group_is_found_at_the_very_end_and_as_the_whole_sentence() -> Non
     assert find_emphasis(words, "un grand roi énorme") is None, "longer than what was said"
     assert find_emphasis(words, "  ") is None and find_emphasis(words, "") is None
     assert find_emphasis([], "roi") is None
-
-
-def test_the_flash_warning_is_singular_for_one_flash_and_plural_for_more() -> None:
-    from video_pipeline.engines.montage.effects import limit_flashes
-
-    starts = [0.0, 0.2, 0.4, 0.6, 5.0]
-    kept, one = limit_flashes([0, 1, 2, 3], starts)
-    assert len(kept) == 3 and one == [
-        "flash retiré en scène 4 : pas plus de 3 flashs par seconde (sécurité pour les personnes photosensibles)"
-    ]
-    starts = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
-    kept, several = limit_flashes([0, 1, 2, 3, 4, 5], starts)
-    assert len(kept) == 3
-    assert several == [
-        "flash retirés en scènes 4, 5, 6 : pas plus de 3 flashs par seconde "
-        "(sécurité pour les personnes photosensibles)"
-    ]
 
 
 @pytest.mark.parametrize(("group", "expected"), [("soudain trois", [1, 2]), ("Un soudain trois", [0, 1, 2])])

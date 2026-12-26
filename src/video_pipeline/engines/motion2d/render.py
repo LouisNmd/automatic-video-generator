@@ -2,14 +2,12 @@
 
 A scene is *2D* when ``visuals/layers/index.json`` holds its drawings, all accepted, and no clip was chosen for it
 (a clip wins: it is what the user paid for). The segment has the same encoding and the exact frame count of the
-others; captions, voice, music and sounds stay in the final pass. A 2D scene has the camera of the video (#409:
-in, out, left, right, chosen like for a still image), applied to the finished picture, and **no** punch-in. By
-default that camera has depth (#422, ``parallax.py``: the picture moves more where it is near); « flat », or without
-the depth model, it is the reframing of #409 (``assembler.motion2d_zoom``). The flash of the first frames stays.
+others; captions, voice, music and sounds stay in the final pass. It plays inside its frame in the « schéma animé »
+(``montage/diagram_sources.py``): it has no camera of its own, the camera of the montage films it.
 
-Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the frame count, the camera of
-the scene (with the depth and its version), the engine version and the encoding. Never the hash of a render. The
-version (``ENGINE_VERSION``) is raised by any change of the code that alters an image.
+Cache key: the drawings (hash of the files), the marks, the recipe, the layout table, the frame count, whether the
+depth lights a flame, the engine version and the encoding. Never the hash of a render. The version
+(``ENGINE_VERSION``) is raised by any change of the code that alters an image.
 """
 
 from __future__ import annotations
@@ -27,7 +25,6 @@ from loguru import logger
 from ...core import drawings, events
 from ...core import run_state as rs
 from ...core.beam_place import load_placement
-from ...core.camera import CameraPlan, plan_camera_2d, scene_depth, scene_move
 from ...core.drawings import LAYERS_DIR, LayersIndex, load_marks
 from ...core.hashing import sha256_file, sha256_json
 from ...core.local_models import METHOD_VERSION, models_available
@@ -36,13 +33,12 @@ from ...core.scene2d_choices import choice_of
 from ...core.script_models import Scene
 from ...core.segments import SEGMENT_CRF, SEGMENT_PRESET
 from . import ENGINE_VERSION, require
-from .camera import reframe
 from .layer import load_bgr
-from .parallax import Parallax, depth_map, measure, prepare
+from .parallax import depth_map
 from .playable import playable
-from .recipes import RenderRefused, SceneInputs, decor_canvas, renderer
+from .recipes import RenderRefused, SceneInputs, renderer
 from .scene2d_effects import normalize, write_seen
-from .table import BACKGROUND, CANVAS
+from .table import CANVAS
 from .writer import FrameWriter
 
 if TYPE_CHECKING:
@@ -65,13 +61,9 @@ class SceneSetup:
         self.key_parts = key_parts
         #: The drawings of the scene that the check refused and that are kept all the same (#275).
         self.to_check = to_check or []
-        #: The camera over the finished picture (#409), None when the scene has none.
-        self.camera: CameraPlan | None = None
-        #: Parallax of the scene (#422): ``soft`` or ``strong``, None for the flat camera.
-        self.depth: str | None = None
         #: Whether the depth may be computed for the light of a flame (#474), else only read from its cache.
         self.compute_depth = False
-        #: True when the parallax asked for could not be made: the segment is flat and will be tried again.
+        #: True when the depth asked for could not be computed: the segment will be tried again.
         self.degraded = False
         #: ``(visuals folder, scene)``: where to keep what the render finds about the effects (#381).
         self.seen_at: tuple[Path, int] | None = None
@@ -166,37 +158,27 @@ def scene_setup(settings: Settings, run_dir: Path, number: int, inputs: RenderIn
         parts.append(["intensity", setup.strength])
     if setup.beam is not None:
         parts.append(["beam", setup.beam])
-    fx = inputs.effects.scenes[number] if number < len(inputs.effects.scenes) else None
-    camera = plan_camera_2d(settings, setup.frames, scene_move(settings, number, fx.camera_move if fx else None))
-    move = scene_move(settings, number, fx.camera_move if fx else None)
-    depth = scene_depth(settings, inputs.effects.depth.get(number), move)
-    if depth is not None:
-        parts.append(["depth", depth, METHOD_VERSION, move])
-    elif camera.moves:  # without a move, the key (and the pixels) of before the camera
-        parts.append(["camera", camera.move, camera.amplitude])
-    # « Lueur de la flamme » (#474) reads the depth too: with or without it, the picture differs.
-    flat = (inputs.effects.depth.get(number) or settings.assembler.motion2d_depth) == "flat"
+    # « Lueur de la flamme » (#474) reads the depth: with or without it, the picture differs.
     lit_by_flame = setup.chosen is None or "flame_glow" in setup.chosen
-    compute_depth = lit_by_flame and not flat and models_available()
-    if compute_depth and depth is None:
+    compute_depth = lit_by_flame and models_available()
+    if compute_depth:
         parts.append(["glow_depth", METHOD_VERSION])
     found = SceneSetup(setup, parts, [i for i in ids if index.layers[i].refused])
     found.compute_depth = compute_depth
     found.seen_at = (visuals, number)
-    found.camera = camera if camera.moves or depth is not None else None
-    found.depth = depth
     setup.survey = True
     return found
 
 
-def segment_key_2d(setup: SceneSetup, flash: str) -> str:
+def segment_key_2d(setup: SceneSetup) -> str:
     """Hash of everything that changes a pixel of a 2D segment (the encoding is added by the caller)."""
 
-    parts = [*setup.key_parts, flash, SEGMENT_CRF, SEGMENT_PRESET]
+    # The empty string stood for the flash of the removed montage: kept, so that no drawn segment is redone.
+    parts = [*setup.key_parts, "", SEGMENT_CRF, SEGMENT_PRESET]
     return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]
 
 
-def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> None:
+def render_2d(setup: SceneSetup, target: Path, number: int, vf: str = "") -> None:
     """Draw every frame of a 2D scene and encode them into ``target`` (the frames are never all in memory).
 
     Stopping the process (SIGTERM) in the main thread ends the encoder cleanly and leaves no half-written file.
@@ -220,7 +202,6 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
     if setup.seen_at is not None and setup.inputs.seen is not None:
         write_seen(*setup.seen_at, *setup.inputs.seen, beams=setup.inputs.beam_shapes)
     inputs = setup.inputs
-    parallax = _parallax(setup)
     previous: Any = None
 
     def stop(_signal: int, _frame: FrameType | None) -> None:
@@ -232,15 +213,10 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
         # One thread for a pulsing light: with several, x264 did not give the same file twice (#280).
         played = inputs.chosen if inputs.chosen is not None else (inputs.seen or ([], {}))[0]
         pulsing = inputs.recipe == "lit_object" or "flame_glow" in played
-        threads = 1 if pulsing or setup.camera is not None else 0
-        with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, flash, threads) as out:
+        threads = 1 if pulsing else 0
+        with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, vf, threads) as out:
             for i in range(inputs.frames):
-                picture = frame(i)
-                if parallax is not None:
-                    picture = parallax.bend(picture, i)
-                elif setup.camera is not None and setup.camera.moves:
-                    picture = reframe(picture, setup.camera, i)
-                out.write(picture)
+                out.write(frame(i))
                 if i % PROGRESS_EVERY == 0:
                     events.progress("segments", f"scène {number + 1} : image {i + 1}/{inputs.frames}")
     finally:
@@ -249,7 +225,7 @@ def render_2d(setup: SceneSetup, target: Path, number: int, flash: str = "") -> 
 
 
 def _depth_of(setup: SceneSetup) -> Callable[[Any], Any] | None:
-    """The depth map of the picture of a scene, for the light of a flame: the same map, and cache, as the parallax."""
+    """The depth map of the picture of a scene, for the light of a flame (cached)."""
     if setup.seen_at is None:
         return None
     cache = setup.seen_at[0] / LAYERS_DIR / DEPTH_DIR
@@ -263,23 +239,3 @@ def _depth_of(setup: SceneSetup) -> Callable[[Any], Any] | None:
             return None
 
     return of
-
-
-def _parallax(setup: SceneSetup) -> Parallax | None:
-    """The bending of the scene, its map computed here (in the worker) once per drawing; None = flat camera."""
-    if setup.depth is None or setup.camera is None or setup.seen_at is None:
-        return None
-    images = setup.inputs.images
-    kind, drawing = next((k, images[k]) for k in ("scene", "decor", "lit_character", "lit_object") if k in images)
-    # Framed like in the recipe, so that the map lies on the picture it bends.
-    picture = decor_canvas(drawing, 1.0 if kind.startswith("lit") else BACKGROUND)
-    try:
-        measured = measure(picture, setup.seen_at[0] / LAYERS_DIR / DEPTH_DIR)
-        return prepare(measured, setup.depth, setup.camera)
-    except Exception as e:  # an unreadable model, not enough memory: the render never fails for the depth
-        logger.warning(f"Profondeur indisponible, caméra à plat : {e}")
-        setup.degraded = True
-        setup.inputs.notes.append(
-            "Profondeur impossible à calculer : cette scène a la caméra à plat. Elle sera retentée au prochain rendu."
-        )
-        return None

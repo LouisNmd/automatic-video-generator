@@ -214,8 +214,7 @@ def test_render_mixes_clips_and_stills(tmp_path: Path) -> None:
     captions = tmp_path / "captions.ass"
     captions.write_text(Path("examples/captions_example.ass").read_text(encoding="utf-8"), encoding="utf-8")
     settings = Settings()
-    settings.assembler.ken_burns = False
-    out = render_video(settings, [None, blue], [2.5, 1.5], voice, captions, tmp_path / "out.mp4", clips=[clip, None])
+    out = render_video(settings, [blue, blue], [2.5, 1.5], voice, captions, tmp_path / "out.mp4", clips=[clip, None])
     assert probe_duration(out) == pytest.approx(4.0, abs=0.15)
     r, g, b = pixel_at(out, 2.2, y=960)  # past the end of the 1.5 s clip: slowed, then held
     assert g > 100 and r < 60 and b < 60

@@ -33,7 +33,7 @@ def test_each_check_lands_on_its_stage_with_its_rule() -> None:
         [_issue("hook_question"), _issue("misleading", 2)],
         ["scène 3 : trop vite"],
         "Le clip du hook bouge à peine",
-        ["flash retiré en scène 4 : pas plus de 3 flashs par seconde", "pas de flash en scène 1 : lisible"],
+        ["scène 2 : mot clé « introuvable » introuvable dans le texte lu"],
         "la musique « x » n'existe plus",
     )
     by = {(w.stage, w.rule) for w in found}
@@ -42,8 +42,7 @@ def test_each_check_lands_on_its_stage_with_its_rule() -> None:
         ("script", "R11"),
         ("voice", "R7"),
         ("clips", "R1"),
-        ("assemble", "R15"),
-        ("assemble", "R1"),
+        ("assemble", "R4"),
         ("assemble", "R10"),
     }
     assert next(w for w in found if w.rule == "R11").scene == 2
@@ -60,18 +59,20 @@ def test_every_rule_used_exists_in_the_registry() -> None:
         [_issue(kind) for kind in ("hook_payoff", "hook_silent", "hook_untrue", "other")],
         ["x"],
         "x",
-        ["flash x", "autre"],
+        ["autre"],
         "x",
     )
     assert {w.rule for w in found} <= ROWS
 
 
-def test_the_detail_carries_the_panel_and_a_flash_on_the_first_scene_is_reported(tmp_path: Path) -> None:
+def test_the_detail_carries_the_panel_and_a_missing_key_word_is_reported(tmp_path: Path) -> None:
     run = full_run(tmp_path)
-    (run / rs.ASSEMBLY).write_text(json.dumps({"flash_scenes": [0]}), encoding="utf-8")
+    script = json.loads((run / rs.SCRIPT).read_text(encoding="utf-8"))
+    script["scenes"][0]["emphasis"] = "introuvable"
+    (run / rs.SCRIPT).write_text(json.dumps(script), encoding="utf-8")
     detail = build_detail(run, Settings())
-    flash = [w for w in detail.quality if w.stage == "assemble" and "scène 1" in w.message]
-    assert flash and flash[0].rule == "R1" and flash[0].url == SOURCES_URL
+    found = [w for w in detail.quality if w.stage == "assemble" and "introuvable" in w.message]
+    assert found and found[0].rule == "R4" and found[0].url == SOURCES_URL
 
 
 def test_a_run_without_script_or_voice_has_an_empty_panel_and_a_broken_script_does_not_break_it(tmp_path: Path) -> None:

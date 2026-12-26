@@ -193,8 +193,10 @@
   "max_hook_words": 12,
   "max_scene_words": 18,
   "missing": [],
+  "old_montage": true,
   "own_duration": false,
   "palette": "cold",
+  "plan": [],
   "problems": [],
   "proofreading": null,
   "published": [],
@@ -220,6 +222,62 @@
     "message": "la phrase d'accroche tient en 4 lignes, même avec une police réduite (3 au plus). Raccourcissez-la.",
     "rule": "R1",
     "scene": 0,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 0,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 1,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 2,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 3,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 4,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 5,
+    "stage": "assemble",
+    "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
+   },
+   {
+    "level": "watch",
+    "message": "sans schéma : pas de fiche pour cette scène",
+    "rule": "",
+    "scene": 6,
     "stage": "assemble",
     "url": "https://github.com/LouisNmd/automatic-video-generator/blob/main/docs/attention-sources.md"
    }
@@ -1170,23 +1228,23 @@
    []
   ],
   "preview": [
-   "bfa0e1548a4a1623",
-   "026c16846a6c48a4",
-   "5838628c0b2d700e",
-   "51abd4b1fe8d4a13",
-   "cf7a7c796dd44d93",
-   "4e9845d3198d415f",
-   "c938a8324aff10de"
+   "d35e5674fb8feaad",
+   "57cd0cec425675df",
+   "202b071f9a362a68",
+   "f13d7dc5331c7b2c",
+   "2776eab5cd187857",
+   "28a3dd831a4dd3e5",
+   "abdb1fd4cda54183"
   ],
   "segment_2d": {
-   "1": "fbc4f44ca5165fec",
-   "2": "8e586a60916298b7",
-   "3": "55a686af2bf1b083",
-   "4": "8d44f23dc1b4ccae",
-   "5": "6368fe9d01eed988"
+   "1": "8c03a19f62d2dbee",
+   "2": "f1d612d49a5b67a1",
+   "3": "b46be9ac8c6e5847",
+   "4": "9e4994bafbca3fda",
+   "5": "ffb3a4f97a3fc25c"
   },
   "segment_clip": "52e399a18a1a6449",
-  "segment_still": "2a2fbdb6e7589a42",
+  "segment_still": "017bb24fc9a0237d",
   "voice_scene": [
    "930561e336db95ed9421e944e4107a0b792d153c08bf8c4e5d7d88cbb2d4a578",
    "bf849071c5ff69b6dc0ab3b42d5ec84eac7a7326329655f5bc2dfafc9581fc6d",
@@ -2134,8 +2192,8 @@
   "proofreading.json": "{\n  \"texts_hash\": \"h\",\n  \"fixes\": []\n}",
   "review.json": "{\n  \"review\": {\n    \"summary\": \"Résumé\",\n    \"issues\": [],\n    \"clear\": true,\n    \"hook\": null,\n    \"missed_essentials\": []\n  },\n  \"texts_hash\": \"h\",\n  \"rewritten\": false\n}",
   "script.json": "{\n  \"fit\": {\n    \"needed_seconds\": [\n      40,\n      50\n    ],\n    \"verdict\": \"ok\",\n    \"reason\": \"Une seule histoire, un seul fil : elle tient dans la durée demandée.\"\n  },\n  \"emotion\": \"surprise\",\n  \"title\": \"La vidéo témoin\",\n  \"hook\": \"Un roi pose sa plume.\",\n  \"setting\": \"England, December 1936: Fort Belvedere, Buckingham Palace and foggy London streets\",\n  \"palette\": \"cold\",\n  \"cast\": [\n    {\n      \"id\": \"edward\",\n      \"name\": \"Edward VIII\",\n      \"real_person\": true,\n      \"look\": \"Slim man in his early forties, boyish face, fair hair neatly parted on the side, sad blue eyes, light grey double-breasted 1930s suit with a pocket square; signature detail: a white carnation in his lapel\",\n      \"size\": \"adult\"\n    },\n    {\n      \"id\": \"wallis\",\n      \"name\": \"Wallis Simpson\",\n      \"real_person\": true,\n      \"look\": \"Slender woman around forty, dark hair parted in the middle and pulled back tight, strong jaw, red lips, long elegant dark 1930s dress; signature detail: a large diamond brooch on her shoulder\",\n      \"size\": \"adult\"\n    },\n    {\n      \"id\": \"baldwin\",\n      \"name\": \"Stanley Baldwin\",\n      \"real_person\": true,\n      \"look\": \"Heavy-set man in his late sixties, round face, thinning grey hair, bushy eyebrows, dark three-piece suit with a watch chain; signature detail: a curved smoking pipe\",\n      \"size\": \"adult\"\n    },\n    {\n      \"id\": \"elizabeth\",\n      \"name\": \"la princesse Élisabeth\",\n      \"real_person\": true,\n      \"look\": \"Ten-year-old girl, short curly light-brown hair, round cheeks, simple pale blue 1930s coat with a round collar; signature detail: a small pearl necklace\",\n      \"size\": \"child\"\n    }\n  ],\n  \"essentials\": [\n    {\n      \"fact\": \"Edward VIII renonce au trône d'Angleterre en 1936.\",\n      \"scenes\": [\n        0,\n        8\n      ]\n    },\n    {\n      \"fact\": \"Il est amoureux de Wallis Simpson, une Américaine divorcée.\",\n      \"scenes\": [\n        2,\n        3\n      ]\n    },\n    {\n      \"fact\": \"Le roi est aussi le chef de l'Église, qui refuse de remarier un divorcé.\",\n      \"scenes\": [\n        4,\n        5\n      ]\n    },\n    {\n      \"fact\": \"Le gouvernement refuse ce mariage.\",\n      \"scenes\": [\n        6\n      ]\n    },\n    {\n      \"fact\": \"Le roi doit choisir entre Wallis et le trône.\",\n      \"scenes\": [\n        7\n      ]\n    },\n    {\n      \"fact\": \"Son frère règne, puis sa nièce Élisabeth hérite du trône.\",\n      \"scenes\": [\n        11,\n        12\n      ]\n    }\n  ],\n  \"scenes\": [\n    {\n      \"text\": \"Edward fixe la plume.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"edward\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [\n        \"Une plume existe.\"\n      ],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"character\",\n        \"action\": \"reacts\",\n        \"framing\": \"close_up\",\n        \"decor\": \"a quiet study\"\n      }\n    },\n    {\n      \"text\": \"La place est vide.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"scenery\",\n        \"action\": \"none\",\n        \"framing\": \"wide\",\n        \"decor\": \"a snowy village square with nothing in it\"\n      }\n    },\n    {\n      \"text\": \"Wallis arrive enfin.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"wallis\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"character\",\n        \"action\": \"arrives\",\n        \"framing\": \"medium\",\n        \"decor\": \"a quiet study\"\n      }\n    },\n    {\n      \"text\": \"La foule explose.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"elizabeth\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"group\",\n        \"action\": \"cheers\",\n        \"framing\": \"medium\",\n        \"decor\": \"a snowy village square\"\n      }\n    },\n    {\n      \"text\": \"La plume attend.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"object\",\n        \"action\": \"reacts\",\n        \"framing\": \"close_up\",\n        \"decor\": \"a quiet desk\",\n        \"object\": \"a quill\"\n      }\n    },\n    {\n      \"text\": \"Baldwin traverse la place.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"baldwin\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"character\",\n        \"action\": \"moves\",\n        \"framing\": \"medium\",\n        \"decor\": \"a quiet square\"\n      }\n    },\n    {\n      \"text\": \"Edward attend.\",\n      \"beat\": \"hook\",\n      \"shot\": {\n        \"characters\": [\n          \"edward\"\n        ],\n        \"camera\": \"static\",\n        \"light\": \"soft light\",\n        \"frame\": \"Extreme close-up: a trembling royal hand slowly puts down a fountain pen next to a folded, sealed document\"\n      },\n      \"claims\": [],\n      \"emphasis\": null,\n      \"staging\": {\n        \"subject\": \"group\",\n        \"action\": \"cheers\",\n        \"framing\": \"medium\",\n        \"decor\": \"a snowy village square\"\n      }\n    }\n  ],\n  \"description\": \"Un roi, une Américaine divorcée et un choix impossible : l'histoire vraie de l'abdication d'Edward VIII.\",\n  \"hashtags\": [\n    \"histoire\",\n    \"edwardviii\",\n    \"royaume-uni\",\n    \"faitshistoriques\",\n    \"lovestory\"\n  ]\n}",
-  "segments/index.json": "{\n  \"scenes\": {\n    \"0\": {\n      \"key\": \"k\",\n      \"frames\": 16,\n      \"fps\": 10,\n      \"file\": \"scene_00.mp4\",\n      \"sha256\": \"s\",\n      \"notes\": [\n        \"été\"\n      ],\n      \"seen\": null\n    }\n  },\n  \"captioned\": null,\n  \"transitions\": {}\n}",
-  "segments/previews.json": "{\n  \"scenes\": {\n    \"0\": \"bfa0e1548a4a1623\"\n  }\n}",
+  "segments/index.json": "{\n  \"scenes\": {\n    \"0\": {\n      \"key\": \"k\",\n      \"frames\": 16,\n      \"fps\": 10,\n      \"file\": \"scene_00.mp4\",\n      \"sha256\": \"s\",\n      \"notes\": [\n        \"été\"\n      ],\n      \"seen\": null\n    }\n  },\n  \"captioned\": null\n}",
+  "segments/previews.json": "{\n  \"scenes\": {\n    \"0\": \"d5d92780d6b27342\"\n  }\n}",
   "shot_review.json": "{\n  \"scenes\": [\n    {\n      \"index\": 0,\n      \"idea\": \"Idée\",\n      \"strong\": true,\n      \"reason\": \"\",\n      \"before_fr\": \"\",\n      \"after_fr\": \"\",\n      \"shot\": null,\n      \"staging\": null,\n      \"refused\": \"\",\n      \"fingerprint\": \"\",\n      \"status\": \"pending\",\n      \"previous\": null,\n      \"applied\": \"\"\n    }\n  ]\n}",
   "store.json": "{\n  \"é\": [\n    1\n  ]\n}\n",
   "support/app.json": "{\n  \"workdir\": \"é\",\n  \"caption_font_migrated\": false,\n  \"reading_limit_migrated\": false,\n  \"music_level_migrated\": false,\n  \"suggest_model_migrated\": false,\n  \"hook_words_migrated\": false,\n  \"sonnet_model_migrated\": false,\n  \"keychain_notice_version\": \"\",\n  \"started_version\": \"\",\n  \"balances\": {}\n}\n",

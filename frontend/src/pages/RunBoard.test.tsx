@@ -46,7 +46,7 @@ function fake(paid = false) {
     if (engine2d && path.endsWith("/engine2d")) return new Response(JSON.stringify(engine2d));
     if (path === "/api/clips/models") return new Response("[]");
     if (path === "/api/costs") return new Response(JSON.stringify({ month_usd: 3.2 }));
-    if (path.endsWith("/assembly")) return new Response(JSON.stringify({ flash_scenes: [], camera_moves: null, camera_effective: [], warnings: [], music_default: "none", scenes: 2 }));
+    if (path.endsWith("/assembly")) return new Response(JSON.stringify({ music_default: "none" }));
     if (path.endsWith("/prompt")) return new Response(JSON.stringify({ common: "STYLE COMMUN.", prompt: "STYLE COMMUN. Film frame: un roi.", note: null }));
     if (path.endsWith("/layers/summary")) return new Response(JSON.stringify(layersSummary));
     if (path.endsWith("/layers/draw") && method === "POST") {
@@ -651,33 +651,14 @@ describe("Un seul cadre dans la fiche (#482)", () => {
   });
 });
 
-describe("Caméra d'une scène en moteur 2D (#409)", () => {
-  it("offers the menu of the still images and sends « Aucun »", async () => {
+describe("Montage d'une scène (#517)", () => {
+  it("offers no camera, depth, flash nor transition, even for a 2D scene", async () => {
     engine2d = { available: true, mode: "2d" };
     current = twoScenes();
     fake();
     show();
-    const select = await screen.findByRole("combobox", { name: "Caméra de la scène 2" });
-    await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
-    expect(screen.queryByText(/n'a ni zoom ni mouvement/)).toBeNull();
-    await userEvent.selectOptions(select, "none");
-    await waitFor(() =>
-      expect(calls.some((c) => c.path.endsWith("/assembly") && (c.body as { camera_moves?: Record<string, string> }).camera_moves?.["1"] === "none")).toBe(true),
-    );
-  });
-});
-
-describe("Profondeur d'une scène en moteur 2D (#422)", () => {
-  it("offers the depth beside the camera and sends the choice", async () => {
-    engine2d = { available: true, mode: "2d" };
-    current = twoScenes();
-    fake();
-    show();
-    const select = await screen.findByRole("combobox", { name: "Profondeur de la scène 2" });
-    await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
-    await userEvent.selectOptions(select, "strong");
-    await waitFor(() =>
-      expect(calls.some((c) => c.path.endsWith("/assembly") && (c.body as { depth_choices?: Record<string, string> }).depth_choices?.["1"] === "strong")).toBe(true),
-    );
+    await screen.findByRole("button", { name: "Aperçu de la scène 2" });
+    expect(screen.queryByRole("combobox", { name: /Caméra|Profondeur/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Flash|Transition/ })).toBeNull();
   });
 });

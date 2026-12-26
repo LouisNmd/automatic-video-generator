@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -18,25 +18,6 @@ class Background:
     path: Path
     start: float
     length: float
-
-
-@dataclass
-class SceneEffects:
-    """What one scene gets: whether it opens with a flash, and its camera move."""
-
-    flash: bool = False
-    #: The scene slides in over the last frame of the one before (#306).
-    transition: bool = False
-    #: The move chosen for this scene (``in``, ``out``, ``left``, ``right``, ``none``); None = automatic.
-    camera_move: str | None = None
-
-
-@dataclass
-class Effects:
-    scenes: list[SceneEffects] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
-    #: The depth chosen by scene (#422). Apart from ``SceneEffects``, whose content is in the preview fingerprints.
-    depth: dict[int, str] = field(default_factory=dict)
 
 
 SEGMENTS_DIR = "segments"
@@ -71,12 +52,10 @@ class SegmentsIndex(BaseModel):
     #: The joined segments with the captions burnt in (``segments/captioned.mp4``): redone only when a segment, the
     #: captions or the encoding changes, so a new music or sound only mixes the audio again (#163).
     captioned: SegmentEntry | None = None
-    #: The scenes of the « schéma animé » montage (#513), by scene; the classic ones stay beside them.
+    #: The scenes of the montage (#513), by scene; ``scenes`` holds the still segments it takes its pictures from.
     diagram: dict[str, SegmentEntry] = Field(default_factory=dict)
     #: The first and last pictures kept of the segments that move in the diagram (#514): file name → segment hash.
     ends: dict[str, str] = Field(default_factory=dict)
-    #: The slides between two scenes (#306), by arriving scene.
-    transitions: dict[str, SegmentEntry] = Field(default_factory=dict)
 
     @classmethod
     def load(cls, folder: Path) -> SegmentsIndex:
@@ -85,7 +64,7 @@ class SegmentsIndex(BaseModel):
 
     def save(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
-        # A run that never used the diagram montage keeps its file as it was (#513).
+        # Nothing is written for what was never made.
         unused = {name for name in ("diagram", "ends") if not getattr(self, name)}
         write_json_atomic(folder / INDEX, self.model_dump(exclude=unused))
 
@@ -117,7 +96,6 @@ class RenderInputs:
     timeline: Timeline
     visuals: list[Path | None]
     clips: list[Path | None]
-    effects: Effects
     frames: list[int]
     fps: int
 

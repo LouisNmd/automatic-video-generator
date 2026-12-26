@@ -263,7 +263,7 @@ function stagePlan(r: RunCtx): BarPlan {
     // Reassembling is always possible once a video exists: free, after an update of the app too (#480).
     const again: BarButton = {
       ...relaunch("Réassembler"),
-      label: price ? `Réassembler${price}` : "Réassembler · gratuit",
+      label: `Réassembler${detail.old_montage ? " (nouveau montage)" : ""}${price || " · gratuit"}`,
       assembles: true,
     };
     const published = detail.published?.length ? "La vidéo déjà publiée ne change pas." : null;

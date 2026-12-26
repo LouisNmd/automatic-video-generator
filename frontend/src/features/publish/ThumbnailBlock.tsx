@@ -142,7 +142,7 @@ export function ThumbnailBlock({
             <ModelsOffer
               offer={false}
               onReady={() => make()}
-              text="Sans les outils de parallaxe, la miniature n'a que le titre, sans contour blanc."
+              text="Sans les outils d'image, la miniature n'a que le titre, sans contour blanc."
             />
           ) : null}
           {cover.exported && !cover.up_to_date && !dirty ? (

@@ -81,7 +81,7 @@ class ModelDownloader:
         except DownloadError as e:
             self.progress = ModelsProgress(phase="error", total=total, error=str(e))
         except (NetworkError, OSError) as e:
-            logger.warning("Téléchargement des outils de parallaxe : {}", e)
+            logger.warning("Téléchargement des outils d'image : {}", e)
             self.progress = ModelsProgress(
                 phase="error",
                 total=total,

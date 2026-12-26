@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { mediaUrl, type AmbienceView, type ClipModelView, type JobView, type RunDetail, type SceneView } from "../../api/client";
 import { clipPlanPath, redrawImagePlanPath, runBase, voiceAgainPlan } from "../../api/runs";
 import type { DiagramView } from "../../api/diagram";
-import { previewScene, saveAssembly as putAssembly, setSceneClip, validateScenePart } from "../../api/scenes";
+import { previewScene, setSceneClip, validateScenePart } from "../../api/scenes";
 import { saveScript } from "../../api/script";
 import { NOT_EDITING, PARTS, PART_LABELS, PART_STATUS_TEXT, partState, type Part } from "../../shared/board";
 import { useConfirmText } from "../../shared/Confirm";
@@ -18,7 +18,7 @@ import { DiagramBlock } from "./DiagramBlock";
 import { ImageBlock } from "./ImageBlock";
 import { MontageBlock } from "./MontageBlock";
 import { MotionBlock } from "./MotionBlock";
-import { PART_TONES, type Assembly } from "./sceneModel";
+import { PART_TONES } from "./sceneModel";
 import { usePrice } from "./usePrice";
 
 interface PanelProps {
@@ -32,7 +32,6 @@ interface PanelProps {
   scene: SceneView;
   busy: boolean;
   models: ClipModelView[];
-  assembly: Assembly | null;
   alerts: string[];
   version: string | undefined;
   total: number;
@@ -50,7 +49,7 @@ interface PanelProps {
   /** Archive pictures are offered (setting « archive.enabled »). */
   archiveEnabled: boolean;
   onAmbience: (view: AmbienceView) => void;
-  /** The sheets of the video, when it is edited as a « schéma animé ». */
+  /** The sheets of the diagram (#516); null until they are read. */
   diagram?: DiagramView | null;
   onDiagram?: (view: DiagramView) => void;
 }
@@ -64,7 +63,6 @@ export function ScenePanel({
   layerStatus,
   taskText,
   models,
-  assembly,
   alerts,
   version,
   total,
@@ -162,18 +160,6 @@ export function ScenePanel({
     try {
       const result = await setSceneClip(run, i, body);
       setWarnings(result.warnings ?? []);
-      setSaved("Enregistré");
-      reload();
-    } catch (e) {
-      fail(e);
-    }
-  };
-
-  const saveAssembly = async (body: Record<string, unknown>) => {
-    onError(null);
-    try {
-      const flash = assembly?.flash_scenes ?? [];
-      await putAssembly(run, { flash_scenes: flash, ...body });
       setSaved("Enregistré");
       reload();
     } catch (e) {
@@ -401,18 +387,14 @@ export function ScenePanel({
             run={run}
             scene={scene}
             busy={busy}
-            is2d={is2d}
-            assembly={assembly}
             ambience={ambience}
             onAmbience={onAmbience}
-            saveAssembly={saveAssembly}
             preview={preview}
-            reload={reload}
             onError={onError}
             onReopen={reopen}
             task={task}
             diagram={
-              diagram?.active && onDiagram ? (
+              diagram && onDiagram ? (
                 <DiagramBlock
                   run={run}
                   scene={scene}

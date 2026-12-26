@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...connectors import ffmpeg as ffmpeg_runner
 from ...connectors.ffmpeg import escape_filter_path
-from ...core.camera import CameraPlan, plan_camera, scene_move, x_expression, y_expression, zoom_expression
 from ...core.config import Settings, resource_path
-from ...core.segments import Background, SceneEffects
+from ...core.segments import Background
 from ...core.tools import ffmpeg
 
 
@@ -110,122 +108,22 @@ class Assembler:
         ]
         return cmd
 
-    def canvas_size(self) -> tuple[int, int]:
-        """Size of the prepared stills: 2x the video when Ken Burns is on (avoids jitter)."""
-        width, height = self.settings.assembler.size
-        return (2 * width, 2 * height) if self.settings.assembler.ken_burns else (width, height)
+    # ------------------------------------------------------------------ the clip of a scene
 
-    def still_filter(self, image_width: int, image_height: int) -> str:
-        """Filter that turns a source image into a full-screen vertical still."""
-        cw, ch = self.canvas_size()
-        cover = f"scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch}"
-        fit = self.settings.visuals.fit
-        ratio = image_width / max(image_height, 1)
-        if fit == "cover" or (fit == "auto" and ratio <= self.settings.visuals.blur_above_ratio):
-            return cover
-        # Whole image centred over a blurred, darkened copy of itself.
-        sw, sh = cw // 8, ch // 8
-        return (
-            f"split[a][b];"
-            f"[a]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},boxblur=8:2,"
-            f"scale={cw}:{ch},eq=brightness=-0.12[bg];"
-            f"[b]scale={cw}:{ch}:force_original_aspect_ratio=decrease[fg];"
-            f"[bg][fg]overlay=(W-w)/2:(H-h)/2"
-        )
-
-    def prepare_still(self, source: Path, target: Path) -> Path:
-        """Render ``source`` once at the canvas size, so the video graph stays light."""
-        width, height = ffmpeg_runner.stream_size(source)
-        ffmpeg_runner.run(
-            [
-                ffmpeg(),
-                "-v",
-                "error",
-                "-y",
-                "-i",
-                str(source),
-                "-vf",
-                self.still_filter(width, height),
-                "-frames:v",
-                "1",
-                "-q:v",
-                "2",
-                str(target),
-            ],
-            check=True,
-        )
-        return target
-
-    # ------------------------------------------------------------------ video, inside each scene
-
-    def _camera(self, index: int, duration: float, fx: SceneEffects | None, ken_burns: bool) -> CameraPlan:
-        """The zoom of one scene (see ``camera.py``): one way only, at a bounded speed."""
-        cfg = self.settings.assembler
-        move = scene_move(self.settings, index, fx.camera_move if fx else None) if ken_burns else None
-        frames = max(1, round(duration * cfg.fps))
-        return plan_camera(self.settings, index, frames, move)
-
-    def _flash(self, fx: SceneEffects | None) -> str:
-        """White frames fading out at the start of the scene (inside it: its length never changes)."""
-        if fx is None or not fx.flash or self.settings.assembler.flash.frames <= 0:
-            return ""
-        return f",fade=type=in:start_frame=0:nb_frames={self.settings.assembler.flash.frames}:color=white"
-
-    def _zoompan(self, plan: CameraPlan) -> str:
-        cfg = self.settings.assembler
-        width, height = cfg.size
-        z, x, y = zoom_expression(plan), x_expression(plan), y_expression()
-        return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={cfg.fps}"
-
-    def _static_zoom(self, plan: CameraPlan) -> str:
-        """A fixed tighter framing (the punch-in alone): a plain crop, nothing moves so nothing can shake."""
-        if plan.punch <= 0:
-            return ""
-        width, height = self.settings.assembler.size
-        z = plan.static_zoom
-        return f",crop=w=iw/{z:.5f}:h=ih/{z:.5f}:x=(iw-ow)/2:y=(ih-oh)/2,scale={width}:{height}:flags=lanczos,setsar=1"
-
-    def _scene_filter(self, index: int, duration: float, fx: SceneEffects | None = None) -> str:
-        """Video filter chain for one still image."""
-        cfg = self.settings.assembler
-        width, height = cfg.size
-        plan = self._camera(index, duration, fx, cfg.ken_burns)
-        if not plan.moves:
-            fitted = (
-                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-                f"crop={width}:{height},setsar=1,fps={cfg.fps}"
-            )
-            return f"{fitted}{self._static_zoom(plan)}{self._flash(fx)},format=yuv420p"
-        # zoompan rounds positions to whole pixels: it works on a 2x canvas so the motion stays smooth.
-        canvas = (
-            f"scale={2 * width}:{2 * height}:force_original_aspect_ratio=increase,"
-            f"crop={2 * width}:{2 * height},setsar=1"
-        )
-        return f"{canvas},{self._zoompan(plan)},setsar=1{self._flash(fx)},format=yuv420p"
-
-    def _clip_filter(
-        self, duration: float, clip_duration: float, index: int = 0, fx: SceneEffects | None = None
-    ) -> str:
+    def clip_filter(self, duration: float, clip_duration: float) -> str:
         """Video filter chain for one clip: fill the screen, fit the scene's duration.
 
         A clip longer than its scene is cut; a shorter one is slowed down (to ``clips.min_speed`` at most), then
-        its last frame is held. The cut's framing is applied after this fitting; a clip gets
-        no Ken Burns.
+        its last frame is held. The camera of the diagram does the moving: the clip is not reframed.
         """
         cfg = self.settings.assembler
         width, height = cfg.size
         stretch = min(max(1.0, duration / max(clip_duration, 0.01)), 1 / self.settings.clips.min_speed)
-        plan = self._camera(index, duration, fx, ken_burns=False)
-        motion = ""
-        if plan.moves:
-            motion = f",scale={2 * width}:{2 * height}:flags=bicubic,{self._zoompan(plan)},setsar=1"
-        else:
-            motion = self._static_zoom(plan)
         return (
             f"setpts={stretch:.4f}*(PTS-STARTPTS),"
             f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,"
             f"fps={cfg.fps},tpad=stop_mode=clone:stop_duration={duration:.3f},"
-            f"trim=duration={duration:.3f},setpts=PTS-STARTPTS{motion}{self._flash(fx)},format=yuv420p"
+            f"trim=duration={duration:.3f},setpts=PTS-STARTPTS,format=yuv420p"
         )
 
     # ------------------------------------------------------------------ sound

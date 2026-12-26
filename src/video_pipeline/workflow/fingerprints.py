@@ -7,7 +7,6 @@ from typing import Any
 
 from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
-from ..core.camera import scene_depth, scene_move
 from ..core.clip_index import ClipsIndex, clip_file
 from ..core.config import AssemblerConfig, Settings
 from ..core.diagram_plan import plan_path, sightings_path
@@ -27,6 +26,7 @@ from ..engines.sound.ambience import used
 from ..engines.sound.music import USER_PREFIX, resolve_music
 from ..engines.voice.pauses import unpaused_hash
 from ..engines.voice.voice_generator import TAKE_DATA
+from .legacy_edit import assembled_with_diagram, scene_depth, scene_move
 
 
 def raw_script(run_dir: Path) -> dict[str, Any] | None:
@@ -178,13 +178,13 @@ def _level(value: float, old: float, new: float) -> float:
     return old if value == new else new if value == old else value
 
 
-def _assembler_choices(cfg: AssemblerConfig) -> dict[str, Any]:
+def _assembler_choices(cfg: AssemblerConfig, diagram_montage: bool) -> dict[str, Any]:
     """The assembly settings that change the edit, with the music levels as older versions hashed them (#327)."""
     # The music folder is left out: only the file it gives (music_file) changes the edit.
     # The background sounds (#276) count only when one is used: their settings alone change nothing.
     data = cfg.model_dump(exclude={"music_folder", "ambience", "transition_frames", "motion2d_zoom", "motion2d_depth"})
-    if cfg.montage == "classic":  # the default stays out: no video made before becomes « to redo » (#513)
-        del data["montage"]
+    if diagram_montage:  # the setting that chose the « schéma animé » before #517; absent for the removed montage
+        data["montage"] = "diagram"
     data["music_volume"] = _level(cfg.music_volume, 0.15, 0.3)
     data["ducking"]["threshold"] = _level(cfg.ducking.threshold, 0.05, 0.1)
     data["ducking"]["ratio"] = _level(cfg.ducking.ratio, 8.0, 3.0)
@@ -217,11 +217,12 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         # A file of the user's folder: replaced in place, it is another music (and another measured level).
         music_file += (music.path.stat().st_mtime_ns,)
     legacy_title = _legacy_title(run_dir)
+    diagram_montage = assembled_with_diagram(run_dir)
     parts: list[object] = [
         "edit",
         # Left out while automatic: a Montage already validated must stay validated (same principle as the title, #115).
         {**options.model_dump(exclude=_automatic_choices(options)), **_LEGACY_SOUND_CHOICES, "title": legacy_title},
-        _assembler_choices(settings.assembler),
+        _assembler_choices(settings.assembler, diagram_montage),
         # ``lines`` is left out at its default, so that the videos assembled before it stay validated (#315).
         settings.captions.model_dump(exclude=_unhashed_captions(settings))
         # The reading threshold only drives a warning: hashed as its first default whatever it is (#298).
@@ -230,7 +231,7 @@ def _edit_choices(run_dir: Path, settings: Settings) -> str:
         _LEGACY_SOUND_FILES,
         music_file,
     ]
-    if settings.assembler.montage == "diagram":
+    if diagram_montage:
         files = (plan_path(run_dir), sightings_path(run_dir))
         parts.append(["diagram", DIAGRAM_VERSION, [sha256_file(f) if f.is_file() else None for f in files]])
     if level := settings.pauses.level(options.pauses):

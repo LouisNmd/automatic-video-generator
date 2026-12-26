@@ -43,7 +43,7 @@ SECTIONS: dict[str, tuple[str, str]] = {
     "visuals": ("Images", "Style et taille des images clés (Gemini). Changer le style ou la taille redessine tout."),
     "clips": ("Clips animés", "MAGI-2 : fournisseur, durées, prix à la seconde."),
     "captions": ("Sous-titres", "Police, taille, couleur du mot prononcé, position."),
-    "assembler": ("Montage", "Effet Ken Burns, musique de fond, volumes, résolution."),
+    "assembler": ("Montage", "Musique de fond, volumes, résolution."),
     "pricing": ("Tarifs", "Grille utilisée pour calculer le coût de chaque appel (page Coûts)."),
 }
 
@@ -141,9 +141,7 @@ LABELS: dict[str, tuple[str, str]] = {
     ),
     "visuals.label": ("Mention incrustée", "Vide : aucune mention sur l'image."),
     "visuals.max_workers": ("Images générées en parallèle", ""),
-    "visuals.fit": ("Cadrage", "auto, cover ou blur."),
-    "visuals.blur_above_ratio": ("Seuil du fond flouté", ""),
-    "clips.enabled": ("Animer les images clés", "Sinon, images fixes avec effet Ken Burns (gratuit)."),
+    "clips.enabled": ("Animer les images clés", "Sinon, le montage montre les images fixes (gratuit)."),
     "clips.model": ("Modèle", ""),
     "clips.wavespeed": ("WaveSpeedAI", ""),
     "clips.wavespeed.base_url": ("WaveSpeedAI : adresse de l'API", ""),
@@ -186,14 +184,6 @@ LABELS: dict[str, tuple[str, str]] = {
         "Vitesse de lecture maximale (car./s)",
         "Au-dessus, un groupe de mots est signalé (jamais bloquant) : lire vite fait perdre le sens.",
     ),
-    "assembler.montage": (
-        "Montage",
-        "Classique : une image par scène. Schéma animé : un seul grand schéma filmé, sans coupe (rendu plus long).",
-    ),
-    "assembler.ken_burns": ("Effet Ken Burns", ""),
-    "assembler.ken_burns_zoom": ("Zoom Ken Burns", ""),
-    "assembler.motion2d_zoom": ("Zoom des scènes 2D à plat", "0,10 = 10 %, sans profondeur."),
-    "assembler.motion2d_depth": ("Profondeur des scènes 2D", "soft = douce, strong = forte, flat = à plat."),
     "assembler.music_path": (
         "Musique de fond",
         "Importez-la ci-dessous (dossier de travail). Prenez une musique instrumentale : des paroles gênent la voix.",
@@ -222,15 +212,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "assembler.fps": ("Images par seconde", ""),
     "assembler.resolution": ("Résolution", "1080x1920."),
     "captions.emphasis_font": ("Police du mot clé", "Playball (calligraphie). Vide : la police des autres mots."),
-    "assembler.transition_frames": ("Durée d'une transition (images)", "Glissé choisi au Montage."),
-    "assembler.ken_burns_moves": ("Mouvements des images fixes", "Suite répétée : in, out, left, right."),
-    "assembler.punch_in.enabled": ("Cadrage plus serré à chaque coupe", "Punch-in sur chaque scène sauf la première."),
-    "assembler.max_zoom_step": (
-        "Vitesse maximale du zoom (par image)",
-        "Le zoom ne varie jamais de plus que cela entre deux images d'une scène (0,006 = 0,6 %).",
-    ),
-    "assembler.punch_in.zoom": ("Cadrage plus serré à la coupe", "0,08 = 8 %, gardé pendant toute la scène."),
-    "assembler.flash.frames": ("Images du flash blanc", "Le flash se choisit à l'étape Montage."),
     "assembler.ducking.enabled": ("La musique baisse sous la voix", ""),
     "assembler.ducking.threshold": ("Seuil de la voix", "Niveau linéaire, de 0 à 1."),
     "assembler.ducking.ratio": ("Force de la baisse", ""),
@@ -345,7 +326,6 @@ def build_form(current: Settings) -> SettingsForm:
         values=form_values(current),
         defaults=form_values(Settings()),
         choices={
-            "assembler.montage": {"classic": "Classique", "diagram": "Schéma animé"},
             "clips.model": _model_choices(current),
         },
         show_when=SHOW_WHEN,

@@ -64,5 +64,5 @@ def checked_path(model: Model) -> Path:
     """
     path = model_path(model)
     if sha256_stream(path) != model.sha256:
-        raise ValueError(f"le fichier {model.file} est abîmé : supprimez-le puis retéléchargez les outils de parallaxe")
+        raise ValueError(f"le fichier {model.file} est abîmé : supprimez-le puis retéléchargez les outils d'image")
     return path

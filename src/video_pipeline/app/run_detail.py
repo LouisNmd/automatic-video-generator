@@ -51,7 +51,7 @@ from ..engines.images.visuals import INDEX as VISUALS_INDEX
 from ..engines.images.visuals.models import MANUAL
 from ..engines.images.visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
 from ..engines.montage.captions import reading_speed
-from ..engines.montage.effects import build_effects
+from ..engines.montage.key_words import key_words
 from ..engines.montage.preview_state import PREVIEWS, PreviewState
 from ..engines.motion2d.scene2d_effects import SEEN as LAYERS_EFFECTS
 from ..engines.publishing.base import PostContent, normalize_hashtags
@@ -70,6 +70,7 @@ from ..workflow import diagram_choice
 from ..workflow.editing import check_script
 from ..workflow.fingerprints import edit_fingerprint
 from ..workflow.hook_choice import HOOK_BEFORE
+from ..workflow.legacy_edit import assembled_with_diagram
 from ..workflow.planning import plan_stage
 from ..workflow.quality import QualityWarning, collect
 from ..workflow.readiness import readiness
@@ -643,6 +644,7 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     _missing_block(detail, run_dir, settings, script, problems)
     _factcheck_block(detail, run_dir, settings, script, problems)
     detail.assembly_outdated = _assembly_outdated(run_dir, settings, detail)
+    detail.old_montage = detail.final is not None and not assembled_with_diagram(run_dir)
     detail.readiness = readiness(run_dir, settings)
     try:
         detail.quality = _quality(run_dir, settings, detail, script, timeline)
@@ -677,7 +679,7 @@ def _quality(
         options = AssemblyOptions.load(run_dir)
         music_warning = resolve_music(settings, options.music).warning
         scenes = [s for s in raw.get("scenes") or [] if isinstance(s, dict)]
-        effect_warnings = build_effects(settings, Timeline.model_validate(timeline), scenes, options).warnings
+        effect_warnings = key_words(scenes, Timeline.model_validate(timeline))[1]
     hook = detail.scenes[0].clip.warning if detail.scenes else None
     try:
         voice_timeline = Timeline.model_validate(timeline) if timeline.get("scenes") else None
@@ -694,7 +696,7 @@ def _quality(
         review_outdated=bool(detail.review and detail.review.outdated),
         timeline=voice_timeline,
         sound_warnings=short_sounds(run_dir),
-        diagram_reasons=diagram_choice.reasons(run_dir) if settings.assembler.montage == "diagram" else None,
+        diagram_reasons=diagram_choice.reasons(run_dir),
     )
     fallback = detail.voice_engine if detail.voice_engine and detail.voice_engine != "elevenlabs" else None
     spare = (
