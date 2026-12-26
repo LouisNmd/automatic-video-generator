@@ -47,7 +47,7 @@ In `src/video_pipeline/` (only `__init__.py`, `main.py` and `worker.py` at the r
 Folder guides (Claude Code loads one when it reads a file of that folder; open it yourself before planning a change):
 
 - `src/video_pipeline/core/CLAUDE.md`, `src/video_pipeline/connectors/CLAUDE.md`, `src/video_pipeline/workflow/CLAUDE.md`, `src/video_pipeline/app/CLAUDE.md`, `frontend/CLAUDE.md`
-- `src/video_pipeline/engines/`: `script/CLAUDE.md`, `factcheck/CLAUDE.md`, `hook/CLAUDE.md`, `themes/CLAUDE.md`, `titles/CLAUDE.md`, `voice/CLAUDE.md`, `images/CLAUDE.md`, `motion2d/CLAUDE.md`, `clips/CLAUDE.md`, `sound/CLAUDE.md`, `montage/CLAUDE.md`, `publishing/CLAUDE.md`
+- `src/video_pipeline/engines/`: `script/CLAUDE.md`, `factcheck/CLAUDE.md`, `hook/CLAUDE.md`, `themes/CLAUDE.md`, `titles/CLAUDE.md`, `voice/CLAUDE.md`, `images/CLAUDE.md`, `motion2d/CLAUDE.md`, `diagram/CLAUDE.md`, `clips/CLAUDE.md`, `sound/CLAUDE.md`, `montage/CLAUDE.md`, `publishing/CLAUDE.md`
 
 A run lives in `<data>/output/<timestamp>_<slug>/`, with fixed file names (`core/run_state.py`). **Never store an absolute path in a run.** A new run file or field must be additive: an old run loads without migration.
 
