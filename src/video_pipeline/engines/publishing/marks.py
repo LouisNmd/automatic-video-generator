@@ -12,14 +12,14 @@ from .kit import PLATFORMS, check_link
 MANUAL = "manual"
 
 
-def mark_published(run_dir: Path, platform: str, url: str = "") -> Publication:
+def mark_published(run_dir: Path, platform: str, url: str = "", sources: bool = False) -> Publication:
     """Record that the video is published on ``platform``, with an optional link. Under the run lock."""
     if platform not in PLATFORMS:
         raise ValueError(f"Plateforme inconnue : {platform}")
     link = check_link(platform, url) if url.strip() else ""
     with run_lock(run_dir, "published"):
         state = RunState.load(run_dir)
-        publication = Publication(platform=platform, url=link, status="publiée", method=MANUAL)
+        publication = Publication(platform=platform, url=link, status="publiée", method=MANUAL, sources=sources)
         state.published[platform] = publication
         state.save(run_dir)
     return publication

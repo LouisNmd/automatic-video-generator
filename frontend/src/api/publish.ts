@@ -8,6 +8,8 @@ export const markPublished = (run: string, platform: string, url: string) =>
   api<PublishKit>(publishedUrl(run, platform), json("POST", { url }));
 export const unmarkPublished = (run: string, platform: string) =>
   api<PublishKit>(publishedUrl(run, platform), { method: "DELETE" });
+export const chooseSources = (run: string, wanted: boolean) =>
+  api<PublishKit>(`${runBase(run)}/publish/sources`, json("PUT", { wanted }));
 export const revealFile = <T = Done>(run: string, file: unknown) => api<T>(`${runBase(run)}/reveal`, json("POST", { file }));
 export const copyToClipboard = <T = Done>(text: string) => api<T>("/api/clipboard", json("POST", { text }));
 export const openUrl = <T = Done>(url: string, run: string) => api<T>("/api/open-url", json("POST", { url, run }));

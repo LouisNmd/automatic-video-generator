@@ -122,6 +122,7 @@
  "POST /api/music/generated/remove music_remove",
  "GET /api/voices/samples/{name} voice_sample",
  "GET /api/runs/{run}/publish publish_kit",
+ "PUT /api/runs/{run}/publish/sources choose_sources",
  "POST /api/runs/{run}/published/{platform} mark_published_route",
  "DELETE /api/runs/{run}/published/{platform} unmark_published_route",
  "PUT /api/runs/{run}/cover make_cover",

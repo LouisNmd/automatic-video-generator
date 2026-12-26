@@ -1275,6 +1275,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/publish/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Sources
+         * @description « Ajouter les sources » (#503). Free: only the texts to copy change.
+         */
+        put: operations["choose_sources_api_runs__run__publish_sources_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/published/{platform}": {
         parameters: {
             query?: never;
@@ -4501,6 +4521,11 @@ export interface components {
             published?: components["schemas"]["PublicationSummary"] | null;
             /** Reminders */
             reminders?: components["schemas"]["ReminderView"][];
+            /**
+             * Sources
+             * @default 0
+             */
+            sources: number;
             /** Texts */
             texts?: components["schemas"]["KitTextView"][];
             /** Upload Hint */
@@ -4648,6 +4673,16 @@ export interface components {
             ready: boolean;
             /** Run */
             run: string;
+            /**
+             * Sources Note
+             * @default
+             */
+            sources_note: string;
+            /**
+             * Sources Wanted
+             * @default true
+             */
+            sources_wanted: boolean;
             /**
              * Title
              * @default
@@ -5821,6 +5856,11 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** SourcesChoice */
+        SourcesChoice: {
+            /** Wanted */
+            wanted: boolean;
         };
         /**
          * Spread
@@ -8583,6 +8623,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_sources_api_runs__run__publish_sources_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcesChoice"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

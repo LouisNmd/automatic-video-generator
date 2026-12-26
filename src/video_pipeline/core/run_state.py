@@ -81,6 +81,8 @@ class Publication(BaseModel):
     status: str = ""
     #: How it was published: ``"manual"`` (posted by hand). Empty for a publication made by the old API upload.
     method: str = ""
+    #: The text posted held the block « Sources » (#503). False for the publications made before it.
+    sources: bool = False
 
 
 #: Longest context accepted with a topic (characters): it goes into every script prompt.
