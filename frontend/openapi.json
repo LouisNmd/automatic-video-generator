@@ -8846,6 +8846,11 @@
       },
       "StageState": {
         "properties": {
+          "auto": {
+            "default": false,
+            "title": "Auto",
+            "type": "boolean"
+          },
           "detail": {
             "anyOf": [
               {

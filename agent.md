@@ -46,6 +46,8 @@ Le montage est le « schéma animé » (#510 à #517), le seul : un monde unique
 
 L'ordre et l'état des étapes sont décidés par `workflow/validation.py` ; le coût d'une action par `workflow/planning.py`, qui n'appelle rien. Le front affiche ce que le serveur dit et ne calcule rien. Vous validez avant toute dépense, puis la vidéo assemblée (les scènes n'ont pas à être validées une à une), et vous publiez à la main.
 
+`workflow/auto.py` (#527) enchaîne toutes ces étapes sans arrêt pour relire (`video-gen auto`), sans rien recopier d'elles : il note ce qu'il passe comme « non relu » et tient `auto.json`.
+
 Les pauses entre les scènes (#498) sont ajoutées après la voix, sans la repayer : `voice.mp3` et `timeline.json` sont reconstruits depuis `voice/base.mp3` (`engines/voice/pauses.py`).
 
 ## L'application Mac

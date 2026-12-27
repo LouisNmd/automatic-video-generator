@@ -1,4 +1,4 @@
-"""Making a video: generate, resume, regenerate, animate, assemble, preview, validate."""
+"""Making a video: generate, auto, resume, regenerate, animate, assemble, preview, validate."""
 
 from __future__ import annotations
 
@@ -6,8 +6,10 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+from ...core import events
 from ...core.config import Settings, parse_duration
 from ...engines.script.motion_writer import MAX_HINT_CHARS
+from ...workflow import auto, new_run
 from ...workflow.pipeline import REGENERABLE, Pipeline
 from ...workflow.validation import UNTIL_STAGES, VALIDATABLE
 from .subparsers import Subparsers
@@ -28,6 +30,9 @@ UNTIL_HELP = (
 DURATION_HELP = "Durée visée de cette vidéo en secondes, « min-max » (20 à 90 s, 40 s d'écart au plus), ex : 50-70"
 
 
+AUTO_HELP = "Paye chaque étape sans arrêt pour relire ; aucun clip animé, rien n'est publié"
+
+
 def _duration(text: str) -> tuple[int, int]:
     """argparse type for ``--duration``: the French error of :func:`config.parse_duration` is shown as is."""
     try:
@@ -44,8 +49,15 @@ def add_generate(sub: Subparsers) -> None:
     gen.add_argument("--angle", default="", help="Comment raconter l'histoire (facultatif)")
     gen.add_argument("--context", default="", help="Ce qu'il faut savoir sur le sujet (facultatif)")
     gen.add_argument("--emotion", default="", choices=["", "awe", "surprise", "tension"], help="Émotion visée")
-    gen.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
+    how_far = gen.add_mutually_exclusive_group()
+    how_far.add_argument("--until", choices=UNTIL_STAGES, default=None, help=UNTIL_HELP)
+    how_far.add_argument("--auto", action="store_true", help="Aller jusqu'à la vidéo assemblée. " + AUTO_HELP)
     gen.add_argument("--duration", default=None, type=_duration, help=DURATION_HELP)
+
+
+def add_auto(sub: Subparsers) -> None:
+    run = sub.add_parser("auto", help="Tout faire d'une traite, jusqu'à la vidéo assemblée. " + AUTO_HELP)
+    run.add_argument("run_dir", type=Path, help="Dossier de run (output/...)")
 
 
 def add_resume(sub: Subparsers) -> None:
@@ -165,7 +177,24 @@ def add_validate(sub: Subparsers) -> None:
     )
 
 
+def run_auto(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:
+    return auto.run_auto(pipeline, args.run_dir)
+
+
 def run_generate(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> Any:
+    if args.auto:
+        with events.listening(pipeline.on_event):
+            run_dir = new_run.create(
+                pipeline.settings,
+                args.topic,
+                args.brief,
+                args.duration,
+                args.title,
+                args.angle,
+                args.context,
+                args.emotion,
+            )
+        return auto.run_auto(pipeline, run_dir)
     return pipeline.generate_assets(
         args.topic,
         until=args.until,

@@ -25,14 +25,18 @@ from ..core import run_state as rs
 from ..core.clip_models import get_model
 from ..core.config import Settings, with_duration
 from ..core.delivery import scene_deliveries
+from ..core.diagram_plan import load_plan
 from ..core.files import read_json
 from ..core.run_files import load_script, scene_image
+from ..core.run_state import RunState
 from ..core.script_models import MAX_CAST
 from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import FactCheckReport, changed_scenes, script_hash
+from ..engines.hook.choice import read_choice
 from ..engines.hook.filters import MAX_AUTHOR_CHECKS, MAX_RANKED
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator
 from ..engines.sound.ambience import Task
+from ..engines.titles.title_engine import read_titles
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE, TAKE_DATA, VoiceGenerator, expressive_model, scene_beats
 from . import first_image
@@ -40,12 +44,15 @@ from .estimates import (
     Estimate,
     estimate_claude,
     estimate_clips,
+    estimate_coherence,
+    estimate_diagram,
     estimate_first_image,
     estimate_hook,
     estimate_images,
     estimate_review,
     estimate_rewrite,
     estimate_sfx,
+    estimate_titles,
     estimate_voice,
 )
 from .review import load_timeline
@@ -505,6 +512,41 @@ def plan_scene_check(run_dir: Path, settings: Settings, scene: int) -> Plan:
         others = [s for i, s in enumerate(raw.get("scenes", [])) if i != scene]
         if len(kept) >= len(others):
             _add_factcheck(plan, settings, raw, {**report, "scene_hashes": kept}, full=False)
+    return plan
+
+
+def plan_auto(run_dir: Path, settings: Settings) -> Plan:
+    """What an all-in-one run (#527) would still cost on this video, calling nothing. The high bound holds the two
+    rewrites a false claim may need.
+    """
+    settings = rs.settings_of_run(run_dir, settings)
+    plan = Plan(action="auto")
+    raw = read_json(run_dir / rs.SCRIPT)
+    written = isinstance(raw, dict)
+    rest = plan_run(run_dir, settings, "resume") if written else _plan_whole_run(settings)
+    for item in rest.items:
+        plan.add(item.step, item.label, Estimate(usd_low=item.usd_low, usd_high=item.usd_high, detail=""), item.count)
+    state = RunState.load(run_dir)
+    scenes = len(raw["scenes"]) if written else round(sum(settings.project.scene_count) / 2)
+    if settings.hook.enabled and "hook" not in state.validations and read_choice(run_dir) is None:
+        hook = estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
+        plan.add("hook", "Recherche d'accroche (Claude)", hook)
+    if written:
+        for item in plan_layers(run_dir, settings).items:
+            estimate = Estimate(usd_low=item.usd_low, usd_high=item.usd_high, detail="")
+            plan.add(item.step, item.label, estimate, item.count)
+    else:
+        extra = estimate_images(settings, scenes)
+        plan.add("layers", "Dessins 2D (selon le script)", Estimate(usd_low=0, usd_high=extra.usd_high, detail=""))
+    if load_plan(run_dir).scenes == {}:
+        plan.add("diagram", "Schéma animé (Claude)", estimate_diagram(settings, scenes, scenes))
+    if not read_titles(run_dir).searches:
+        plan.add("titles", "Titres (Claude)", estimate_titles(settings))
+    if settings.factcheck.enabled and "factcheck" not in state.validations:
+        one = estimate_rewrite(settings).usd_high + estimate_coherence(settings).usd_high
+        high = 2 * one + estimate_claude(settings, "factcheck").usd_high
+        plan.add("corrections", "Corrections de faits, si besoin", Estimate(usd_low=0, usd_high=high, detail=""))
+    plan.notes = ["Aucun clip animé. Rien n'est publié."]
     return plan
 
 

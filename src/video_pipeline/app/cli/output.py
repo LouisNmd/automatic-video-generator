@@ -67,6 +67,8 @@ def print_result(args: argparse.Namespace, result: Any) -> None:
         for view in result["stages"]:
             note = f" — {view['stale_reason']}" if view.get("stale_reason") else ""
             mark = " (validée de force)" if view.get("forced") else ""
+            if view.get("auto"):
+                mark = " (fait automatiquement, non relu)"
             print(f"  {view['label']:<13} {view['status']}{mark}{note}")
         if "forced" in result:
             _print_forced(result)

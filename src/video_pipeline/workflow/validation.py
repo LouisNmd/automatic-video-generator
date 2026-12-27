@@ -109,6 +109,8 @@ class StageState(BaseModel):
     error: str | None = None
     #: True only while a forced validation (``validate --force``) is what holds the stage.
     forced: bool = False
+    #: Validated by an all-in-one run (#527): « fait automatiquement, non relu », never « validée ».
+    auto: bool = False
 
 
 class ForceResult(BaseModel):
@@ -230,7 +232,8 @@ def _stale_reason(stage: str, validation: Validation, fps: dict[str, str | None]
         changed = "modifiée" if stage == "mood" else "modifié"
         return f"{LABELS[stage]} {changed} depuis la validation"
     for dep in DEPENDS.get(stage, ()):
-        if fps.get(dep) != validation.inputs.get(dep):
+        # A stage never made has no fingerprint, and is recorded as an empty one (animation switched off).
+        if (fps.get(dep) or "") != validation.inputs.get(dep, ""):
             return f"{LABELS[dep]} a changé depuis la validation de cette étape"
     return None
 
@@ -309,6 +312,7 @@ def stage_states(run_dir: Path, settings: Settings, running: str | None = None) 
             and _unchanged(stage, validation, fps)
         ):
             view.status, view.stale_reason, view.forced = "validated", None, True
+        view.auto = view.status == "validated" and validation is not None and validation.auto
         chain_ok = chain_ok and not holds_back(view)
         states.append(view)
     return states
@@ -352,7 +356,9 @@ def _unfinished_scenes(run_dir: Path) -> str | None:
     return None
 
 
-def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factcheck: bool = False) -> list[StageState]:
+def validate_stage(
+    run_dir: Path, settings: Settings, stage: str, accept_factcheck: bool = False, auto: bool = False
+) -> list[StageState]:
     """Validate ``stage`` (after every earlier stage was validated) and return the states.
 
     Raises:
@@ -398,7 +404,7 @@ def validate_stage(run_dir: Path, settings: Settings, stage: str, accept_factche
     # Fingerprints are read after any write above, so the validation matches what is on disk.
     fps = {name: fingerprint(run_dir, settings, name) for name in STAGES}
     run = RunState.load(run_dir)
-    run.validations[stage] = _record(stage, fps)
+    run.validations[stage] = _record(stage, fps).model_copy(update={"auto": auto})
     if stage == "assemble":
         run.forced_unlock = None
     run.save(run_dir)
@@ -556,6 +562,8 @@ def revalidate_after_edit(run_dir: Path, settings: Settings, stage: str) -> list
         run.validations[stage] = Validation(
             fingerprint=fps[stage] or "",
             inputs={dep: fps[dep] or "" for dep in DEPENDS.get(stage, ())},
+            # An edit made by the chain itself stays « non relu »; only « Valider » says the person reviewed it.
+            auto=run.validations[stage].auto,
         )
         run.save(run_dir)
     return stage_states(run_dir, settings)
