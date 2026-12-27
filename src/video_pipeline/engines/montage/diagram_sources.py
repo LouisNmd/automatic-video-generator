@@ -11,6 +11,7 @@ This module loads NumPy and OpenCV: import it late.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -74,6 +75,8 @@ class Sources:
         self.animated = self.clips | {
             i for i in range(inputs.count) if i not in self.clips and is_2d(run_dir, i, False)
         }
+        #: Told (scene, frames) as an animation is drawn, when it is part of an assembly (#525).
+        self.on_frame: Callable[[int, int], None] | None = None
         #: By scene, why it stays still (French).
         self.notes: dict[int, str] = {}
         self._segments: dict[int, tuple[Path, str] | None] = {}
@@ -83,7 +86,8 @@ class Sources:
         """The still segment of an animated scene and its hash, rendered at the first need; None if it cannot be."""
         if index not in self._segments:
             try:
-                made = self.draw(self.settings, self.run_dir, index, self.inputs, folder=self.folder)
+                extra = {} if self.on_frame is None else {"on_frame": partial(self.on_frame, index)}
+                made = self.draw(self.settings, self.run_dir, index, self.inputs, folder=self.folder, **extra)
                 self._segments[index] = (made.path, sha256_file(made.path))
             except (OSError, ValueError, RuntimeError) as e:
                 logger.warning(f"Scène {index + 1} : animation indisponible, image fixe ({e})")

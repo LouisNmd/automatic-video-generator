@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Assemblage** (#525) : une seule barre de 0 à 100 % pour toute la vidéo (images, sous-titres, son), qui ne recule jamais. La vidéo obtenue ne change pas.
 - **Tout faire d'une traite, dans l'application** (#528) : un bouton sur « Nouvelle vidéo », « Terminer d'une traite » sur une vidéo pas encore assemblée, une seule confirmation avec le devis, le suivi avec le coût réel, puis « Vidéo non relue » et la liste « À revoir ».
 - **Tout faire d'une traite** (#527), en ligne de commande : `video-gen generate SUJET --auto` ou `video-gen auto RUN` va jusqu'à la vidéo assemblée, corrige un fait faux avec un contrôle de cohérence, et liste ce qu'il faut revoir. Aucun clip, aucune publication. Le bouton dans l'application viendra ensuite.
 - **Vidéo à réassembler** (#504) : après un changement d'image (archive comprise), de clip ou de voix, l'étape Assemblage le dit, avec la scène, avant même la validation.
