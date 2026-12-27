@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Iterator, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,31 @@ def run(
 ) -> subprocess.CompletedProcess[Any]:
     """Run one ffmpeg or ffprobe command, its output captured (decoded unless ``text`` is False)."""
     return subprocess.run(list(command), capture_output=True, text=text, check=check, timeout=timeout)
+
+
+def run_reporting(command: Sequence[str], on_frame: Callable[[int], None]) -> subprocess.CompletedProcess[str]:
+    """Run one ffmpeg encoding like :func:`run`, telling ``on_frame`` the number of frames written so far.
+
+    The errors go to a file while the progress is read: FFmpeg never waits on a full pipe. The video is the same.
+    """
+    full = [command[0], "-progress", "pipe:1", "-nostats", *command[1:]]
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen(full, stdout=subprocess.PIPE, stderr=errors, text=True)
+        assert process.stdout is not None
+        try:
+            for line in process.stdout:
+                name, _, value = line.strip().partition("=")
+                if name == "frame" and value.isdigit():
+                    on_frame(int(value))
+            code = process.wait()
+        except BaseException:  # stopped: FFmpeg is stopped too, as ``subprocess.run`` does
+            process.kill()
+            process.wait()
+            raise
+        finally:
+            process.stdout.close()
+        errors.seek(0)
+        return subprocess.CompletedProcess(full, code, "", errors.read().decode(errors="replace"))
 
 
 def decode_pcm(path: Path, rate: int, tempo: float = 1.0) -> bytes:

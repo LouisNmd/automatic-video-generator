@@ -9,7 +9,7 @@ This module loads NumPy and OpenCV: import it late.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
 from typing import Any
@@ -33,6 +33,7 @@ from ..diagram.living import Living
 from ..motion2d.layer import Canvas
 from ..motion2d.writer import FrameWriter
 from .diagram_sources import Draw, Sources
+from .progress import OnFrames
 
 #: Frames between two progress messages.
 _PROGRESS_EVERY = 15
@@ -47,6 +48,8 @@ class DiagramInputs:
     render: RenderInputs
     #: ``scene_render.render_scene``, which calls this module and so is not imported from it.
     draw: Draw
+    #: The keys already computed: the list of what is to draw asks for them before the drawing does.
+    _keys: dict[int, str] = field(default_factory=dict)
 
     @cached_property
     def sources(self) -> Sources:
@@ -108,6 +111,11 @@ class DiagramInputs:
         return found
 
     def key(self, index: int) -> str:
+        if index not in self._keys:
+            self._keys[index] = self._key(index)
+        return self._keys[index]
+
+    def _key(self, index: int) -> str:
         world, frames, cfg = self.film.world, self.frame_range(index), self.settings.assembler
         shown = world.shown_during(frames, self.render.fps)
         parts: list[Any] = [
@@ -131,7 +139,7 @@ class DiagramInputs:
         return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]
 
 
-def _write(inputs: DiagramInputs, index: int, target: Path) -> None:
+def _write(inputs: DiagramInputs, index: int, target: Path, on_frame: OnFrames | None = None) -> None:
     world, frames, fps = inputs.film.world, inputs.frame_range(index), inputs.render.fps
     width, height = inputs.settings.assembler.size
     resize = f"scale={width}:{height}:flags=lanczos," if (width, height) != (WIDTH, HEIGHT) else ""
@@ -139,14 +147,26 @@ def _write(inputs: DiagramInputs, index: int, target: Path) -> None:
     try:
         with single_thread(), writer:
             for done, number in enumerate(frames):
-                if done % _PROGRESS_EVERY == 0:
+                if on_frame is None and done % _PROGRESS_EVERY == 0:
                     events.progress("segments", f"Scène {index + 1} : image {done} sur {len(frames)}")
                 writer.write(world.frame(number, fps))
+                if on_frame is not None:
+                    on_frame(1)
     finally:
         inputs.sources.close()
 
 
-def render_diagram(run_dir: Path, index: int, inputs: DiagramInputs, force: bool = False) -> Segment:
+def is_drawn(run_dir: Path, index: int, key: str) -> bool:
+    """Whether the segment of scene ``index`` on disk is the one of ``key``."""
+    folder = run_dir / SEGMENTS_DIR
+    target = folder / f"diagram_{index:02d}.mp4"
+    entry = SegmentsIndex.load(folder).diagram.get(str(index))
+    return bool(entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256)
+
+
+def render_diagram(
+    run_dir: Path, index: int, inputs: DiagramInputs, force: bool = False, on_frame: OnFrames | None = None
+) -> Segment:
     """Draw scene ``index`` into ``segments/diagram_NN.mp4``, or keep the file when nothing changed.
 
     Raises:
@@ -160,12 +180,11 @@ def render_diagram(run_dir: Path, index: int, inputs: DiagramInputs, force: bool
     key = inputs.key(index)
     frames, fps = inputs.render.frames[index], inputs.render.fps
     cache = SegmentsIndex.load(folder)
-    entry = cache.diagram.get(str(index))
-    if not force and entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256:
+    if not force and is_drawn(run_dir, index, key):
         events.scene("segments", index, "reused")
         return Segment(index, target, frames, fps, True)
     events.scene("segments", index, "started", detail="schéma animé")
-    _write(inputs, index, target)
+    _write(inputs, index, target, on_frame)
     reason = inputs.film.reasons.get(index)
     notes = [f"Image seule : {reason}."] if reason else []
     notes += inputs.film.world.blocks[index].notes if index in inputs.sources.clips else []

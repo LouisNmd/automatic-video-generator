@@ -40,6 +40,7 @@ from ..sound import ambience
 from .assembler import Assembler
 from .inputs import clip_chain, load_inputs
 from .preview_state import PreviewState
+from .progress import WEIGHTS, AssemblyProgress, OnFrames, timed
 
 
 def segment_key(settings: Settings, source: Path, chain: str, frames: int) -> str:
@@ -66,8 +67,36 @@ def _is_2d(run_dir: Path, index: int) -> bool:
     return is_2d(run_dir, index, False)
 
 
+def _is_kept(folder: Path, index: int, key: str) -> bool:
+    """Whether ``scene_NN.mp4`` of ``folder`` is the segment of ``key``."""
+    target = folder / f"scene_{index:02d}.mp4"
+    entry = SegmentsIndex.load(folder).scenes.get(str(index))
+    return bool(entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256)
+
+
+def _is_current(settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, folder: Path) -> bool:
+    """Whether :func:`render_scene` would keep the file: asked before an assembly, to count only what is left."""
+    try:
+        clip = inputs.clips[index]
+        if clip is None:
+            # Late: it loads NumPy and OpenCV.
+            from ..motion2d.render import scene_setup, segment_key_2d
+
+            return _is_kept(folder, index, segment_key_2d(scene_setup(settings, run_dir, index, inputs)))
+        chain, _ = clip_chain(Assembler(settings), inputs, index)
+        return _is_kept(folder, index, segment_key(settings, clip, chain, inputs.frames[index]))
+    except (OSError, ValueError, RuntimeError):
+        return False  # the rendering will say what is wrong
+
+
 def _render_scene_2d(
-    settings: Settings, run_dir: Path, index: int, inputs: RenderInputs, force: bool, folder: Path
+    settings: Settings,
+    run_dir: Path,
+    index: int,
+    inputs: RenderInputs,
+    force: bool,
+    folder: Path,
+    on_frame: OnFrames | None,
 ) -> Segment:
     """Draw a 2D scene into its segment: same file, same encoding, same frame count, cached by its drawings."""
     # Late: it loads NumPy and OpenCV, for a 2D scene only.
@@ -78,8 +107,8 @@ def _render_scene_2d(
     key = segment_key_2d(setup)
     target = folder / f"scene_{index:02d}.mp4"
     cache = SegmentsIndex.load(folder)
-    entry = cache.scenes.get(str(index))
-    if not force and entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256:
+    if not force and _is_kept(folder, index, key):
+        entry = cache.scenes[str(index)]
         if entry.notes:  # still true of the scene as it is now
             entry.seen = _scene_state(settings, run_dir, index)
             cache.save(folder)
@@ -89,7 +118,7 @@ def _render_scene_2d(
     folder.mkdir(parents=True, exist_ok=True)
     width, height = settings.assembler.size
     resize = f"scale={width}:{height}:flags=lanczos," if (width, height) != (1080, 1920) else ""
-    render_2d(setup, target, index, f"{resize}setsar=1,format=yuv420p")
+    render_2d(setup, target, index, f"{resize}setsar=1,format=yuv420p", on_frame)
     notes = list(setup.inputs.notes)
     if setup.degraded:
         key = f"{key}-flat"  # not the segment that was asked for: made again at the next render
@@ -114,10 +143,12 @@ def render_scene(
     inputs: RenderInputs | None = None,
     force: bool = False,
     folder: Path | None = None,
+    on_frame: OnFrames | None = None,
 ) -> Segment:
     """Draw scene ``index`` (its clip or its 2D drawings) into ``segments/scene_NN.mp4``, or keep the cached file.
 
     ``folder`` draws it elsewhere, with its own index (the pictures of the montage, in ``segments/sources``).
+    ``on_frame`` is told of the frames drawn when this is part of a larger task.
 
     Raises:
         ValueError: for an unknown scene, or a scene that has nothing that moves.
@@ -128,7 +159,7 @@ def render_scene(
         raise ValueError(f"Scène inconnue : {index} (la vidéo en a {inputs.count}, à partir de 0).")
     clip = inputs.clips[index]
     if clip is None and _is_2d(run_dir, index):
-        return _render_scene_2d(settings, run_dir, index, inputs, force, folder or run_dir / SEGMENTS_DIR)
+        return _render_scene_2d(settings, run_dir, index, inputs, force, folder or run_dir / SEGMENTS_DIR, on_frame)
     if clip is None:
         raise ValueError(f"La scène {index + 1} n'a ni clip ni dessin animé : rien à rendre à part.")
     chain, _clip_duration = clip_chain(Assembler(settings), inputs, index)
@@ -137,8 +168,7 @@ def render_scene(
     key = segment_key(settings, clip, chain, frames)
     target = folder / f"scene_{index:02d}.mp4"
     cache = SegmentsIndex.load(folder)
-    entry = cache.scenes.get(str(index))
-    if not force and entry and entry.key == key and target.exists() and sha256_file(target) == entry.sha256:
+    if not force and _is_kept(folder, index, key):
         events.scene("segments", index, "reused")
         return Segment(index, target, frames, fps, True)
 
@@ -174,19 +204,106 @@ def render_scene(
         key=key, frames=frames, fps=fps, file=target.name, sha256=sha256_file(target)
     )
     cache.save(folder)
+    if on_frame is not None:
+        on_frame(frames)
     events.scene("segments", index, "done", detail=f"{frames} images")
     return Segment(index, target, frames, fps, False)
 
 
-def _diagram_segments(settings: Settings, run_dir: Path, inputs: RenderInputs) -> list[tuple[str, str]]:
-    """The file and the key of each scene of the montage, drawn when stale."""
+def _captioned_key(settings: Settings, keys: list[str], captions: Path) -> str:
+    parts: list[object] = [keys, sha256_file(captions), settings.assembler.fps, settings.assembler.size]
+    return sha256_json(parts, ensure_ascii=True, sort_keys=False, default=str)[:16]
+
+
+def _captioned_is_kept(folder: Path, key: str) -> bool:
+    captioned = folder / "captioned.mp4"
+    kept = SegmentsIndex.load(folder).captioned
+    return bool(kept and kept.key == key and captioned.exists() and sha256_file(captioned) == kept.sha256)
+
+
+def _diagram_segments(
+    settings: Settings, run_dir: Path, inputs: RenderInputs, progress: AssemblyProgress
+) -> list[tuple[str, str]]:
+    """The file and the key of each scene of the montage, drawn when stale.
+
+    The animations are drawn first: the keys of the diagram, which say what is left to draw, depend on them.
+    """
     # Late: it loads NumPy and OpenCV.
-    from .diagram_segments import DiagramInputs, render_diagram
+    from .diagram_segments import DiagramInputs, is_drawn, render_diagram
 
     diagram = DiagramInputs(settings, run_dir, inputs, render_scene)
-    segments = [render_diagram(run_dir, index, diagram) for index in range(inputs.count)]
-    cache = SegmentsIndex.load(run_dir / SEGMENTS_DIR)
-    return [(s.path.name, cache.diagram[str(s.index)].key) for s in segments]
+    sources = diagram.sources
+    progress.say("Préparation des images")
+    folder, sound = run_dir / SEGMENTS_DIR, WEIGHTS["son"]
+    todo = [i for i in sorted(sources.animated) if not _is_current(settings, run_dir, i, inputs, sources.folder)]
+    weights = {i: WEIGHTS["clip" if i in sources.clips else "dessin 2D"] for i in sources.animated}
+    units = sum(inputs.frames[i] * weights[i] for i in todo)
+    if units:
+        # The animations take their part of the bar as if everything else had to be done after them.
+        rest = sum(inputs.frames) * (WEIGHTS["schéma"] + WEIGHTS["encodage"]) + sound
+        progress.span(units, units / (units + rest))
+        sources.on_frame = lambda index, frames: progress.advance(frames * weights[index])
+        with timed("animations", sum(inputs.frames[i] for i in todo)):
+            for index in todo:
+                sources.segment(index)
+    keys = [diagram.key(i) for i in range(inputs.count)]
+    stale = {i for i in range(inputs.count) if not is_drawn(run_dir, i, keys[i])}
+    encode = sum(inputs.frames) * WEIGHTS["encodage"]
+    captions = run_dir / rs.CAPTIONS
+    if captions.exists() and _captioned_is_kept(folder, _captioned_key(settings, keys, captions)):
+        encode = 0.0
+    progress.span(sum(inputs.frames[i] for i in stale) * WEIGHTS["schéma"] + encode + sound)
+    segments = []
+    with timed("images du schéma", sum(inputs.frames[i] for i in stale)):
+        for index in range(inputs.count):
+            if index in stale:
+                progress.say(f"Scène {index + 1} sur {inputs.count}")
+            segments.append(
+                render_diagram(
+                    run_dir, index, diagram, on_frame=lambda frames: progress.advance(frames * WEIGHTS["schéma"])
+                )
+            )
+    return [(s.path.name, keys[s.index]) for s in segments]
+
+
+def _burn_captions(
+    settings: Settings, run_dir: Path, inputs: RenderInputs, keys: list[str], progress: AssemblyProgress
+) -> Path:
+    """The joined segments with the captions, encoded once (``segments/captioned.mp4``), or kept."""
+    folder, captions = run_dir / SEGMENTS_DIR, run_dir / rs.CAPTIONS
+    if not captions.exists():
+        raise ValueError("captions.ass absent : faites d'abord les sous-titres.")
+    key = _captioned_key(settings, keys, captions)
+    captioned = folder / "captioned.mp4"
+    if _captioned_is_kept(folder, key):
+        return captioned
+    progress.say("Sous-titres et encodage")
+    new = captioned.with_name("captioned.new.mp4")
+    done = 0
+
+    def encoded(frames: int) -> None:
+        nonlocal done
+        progress.advance((frames - done) * WEIGHTS["encodage"])
+        done = frames
+
+    command = Assembler(settings).build_captioned_command(folder / "concat.txt", captions, new)
+    with timed("sous-titres et encodage", sum(inputs.frames)):
+        result = ffmpeg_runner.run_reporting(command, encoded)
+    if result.returncode != 0:
+        new.unlink(missing_ok=True)
+        logger.error(f"FFmpeg (sous-titres) : {result.stderr[-3000:]}")
+        raise RuntimeError("FFmpeg assembly failed")
+    new.replace(captioned)
+    cache = SegmentsIndex.load(folder)
+    cache.captioned = SegmentEntry(
+        key=key,
+        frames=sum(inputs.frames),
+        fps=settings.assembler.fps,
+        file=captioned.name,
+        sha256=sha256_file(captioned),
+    )
+    cache.save(folder)
+    return captioned
 
 
 def assemble_from_segments(
@@ -204,44 +321,21 @@ def assemble_from_segments(
        ``segments/captioned.mp4``: redone only when a segment or the captions change);
     3. the whole audio is mixed in one pass (voice, music with ducking, sounds) under that video, which is copied.
 
+    One progress covers the three, from 0 to 1 once ``output`` is in place (#525).
+
     Raises:
         RuntimeError: when FFmpeg fails.
         ValueError: when a scene has neither image nor clip, or the run has no voice yet.
     """
+    progress = AssemblyProgress()
     inputs = load_inputs(settings, run_dir)
-    drawn = _diagram_segments(settings, run_dir, inputs)
+    drawn = _diagram_segments(settings, run_dir, inputs, progress)
     folder = run_dir / SEGMENTS_DIR
-    cache = SegmentsIndex.load(folder)
     (folder / "concat.txt").write_text("".join(f"file '{name}'\n" for name, _ in drawn), encoding="utf-8")
-    captions = run_dir / rs.CAPTIONS
-    if not captions.exists():
-        raise ValueError("captions.ass absent : faites d'abord les sous-titres.")
-    cfg = settings.assembler
-    parts: list[object] = [
-        [key for _, key in drawn],
-        sha256_file(captions),
-        cfg.fps,
-        cfg.size,
-    ]
-    key = sha256_json(parts, ensure_ascii=True, sort_keys=False, default=str)[:16]
-    assembler = Assembler(settings)
-    captioned = folder / "captioned.mp4"
-    kept = cache.captioned
-    if not (kept and kept.key == key and captioned.exists() and sha256_file(captioned) == kept.sha256):
-        new = captioned.with_name("captioned.new.mp4")
-        result = ffmpeg_runner.run(assembler.build_captioned_command(folder / "concat.txt", captions, new))
-        if result.returncode != 0:
-            new.unlink(missing_ok=True)
-            logger.error(f"FFmpeg (sous-titres) : {result.stderr[-3000:]}")
-            raise RuntimeError("FFmpeg assembly failed")
-        new.replace(captioned)
-        cache.captioned = SegmentEntry(
-            key=key, frames=sum(inputs.frames), fps=cfg.fps, file=captioned.name, sha256=sha256_file(captioned)
-        )
-        cache.save(folder)
+    captioned = _burn_captions(settings, run_dir, inputs, [key for _, key in drawn], progress)
     total = sum(scene.duration for scene in inputs.timeline.scenes)
     temp = output.with_name(output.stem + ".new.mp4")
-    cmd = assembler.build_mux_command(
+    cmd = Assembler(settings).build_mux_command(
         captioned,
         run_dir / rs.VOICE,
         temp,
@@ -252,12 +346,15 @@ def assemble_from_segments(
         ambience.backgrounds(run_dir, inputs.timeline),
     )
     logger.info("Assemblage à partir des scènes rendues")
-    result = ffmpeg_runner.run(cmd)
+    progress.say("Son")
+    with timed("son", sum(inputs.frames)):
+        result = ffmpeg_runner.run(cmd)
     if result.returncode != 0:
         temp.unlink(missing_ok=True)
         logger.error(f"FFmpeg (audio) : {result.stderr[-3000:]}")
         raise RuntimeError("FFmpeg assembly failed")
     temp.replace(output)
+    progress.finish()
     logger.info(f"Final video saved to {output}")
     return output
 
