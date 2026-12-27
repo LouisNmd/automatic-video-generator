@@ -111,6 +111,13 @@ def estimate_review(settings: Settings) -> Estimate:
     return Estimate(usd_low=round(one, 3), usd_high=round(one, 3), detail=f"Claude {model}")
 
 
+def estimate_coherence(settings: Settings) -> Estimate:
+    """The check that a rewritten story still holds (#527): one short call."""
+    model = settings.review.model
+    one = claude_usd(settings, model, {"input_tokens": 4_000, "output_tokens": 1_500})
+    return Estimate(usd_low=round(one, 3), usd_high=round(one, 3), detail=f"Claude {model}")
+
+
 def estimate_proofreading(settings: Settings) -> Estimate:
     """One short call on the spoken texts."""
     model = settings.proofreading.model

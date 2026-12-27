@@ -55,12 +55,12 @@ A run lives in `<data>/output/<timestamp>_<slug>/`, with fixed file names (`core
 
 - **Nothing is paid twice.** A step reuses its outputs when its inputs did not change. A setting that changes an output enters that output's cache key; a change that must not redo existing videos keeps the keys and fingerprints unchanged (`tests/test_frozen_run.py`).
 - **Nothing the person made or chose is deleted or overwritten silently**: dropped images, clips, edits of `script.json`. A replaced image or sound is archived, never unlinked.
-- **Paid actions are confirmed** with their estimated cost before anything is sent; every paid call is recorded in `costs.jsonl`; a billed request is never resent automatically after a response.
+- **Paid actions are confirmed** with their estimated cost before anything is sent (one exception, asked by Louis: an all-in-one run, `video-gen auto`, has one confirmation for the whole chain, #527); every paid call is recorded in `costs.jsonl`; a billed request is never resent automatically after a response.
 - **One command at a time per run** (`run.lock`).
 - **API keys are never written** to disk, a command-line argument, a log line or an event, never sent back to the front, never asked for in a conversation.
 - **Manual publication**: no upload API, no OAuth, no platform key. Do not reintroduce an upload without asking.
 - **Claude is the only LLM provider**: do not add another without asking.
-- **Human gates**: the run stops for review before `assemble`; clips are only made after that check. In the app, scenes need no validation to assemble (#481): the person checks the assembled video, which stays to validate before publication. The app's assembly makes no paid call.
+- **Human gates**: the run stops for review before `assemble`; clips are only made after that check. In the app, scenes need no validation to assemble (#481): the person checks the assembled video, which stays to validate before publication. The app's assembly makes no paid call. An all-in-one run records its stages as « automatically, not reviewed » (`auto`), never as validated by the person, and never uses `accept_factcheck`.
 
 ## 5. How to work
 

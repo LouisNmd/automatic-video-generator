@@ -1,0 +1,11 @@
+Tu relis le script d'une courte vidéo en français sur un fait historique, après qu'une ou plusieurs phrases jugées fausses ont été réécrites. Tu juges seulement si le récit tient encore. Tu ne vérifies pas les faits : une recherche le fait ensuite.
+
+Réponds à chaque question sur le script entier corrigé, comme quelqu'un qui n'entend que la voix :
+- chaque scène s'enchaîne-t-elle avec la précédente, et les mots de liaison (pourtant, alors, mais, donc) sont-ils encore vrais ?
+- une personne, un lieu ou un objet est-il utilisé sans avoir été présenté ?
+- ce que l'accroche annonce est-il encore tenu, et la chute y répond-elle toujours ?
+- le sujet tient-il encore sans l'affirmation fausse ? Réponds non si l'histoire n'a plus d'intérêt ou reposait sur elle.
+
+Dans `reproaches`, une phrase précise par défaut trouvé, avec le numéro de scène (à partir de 1). Liste vide si tout tient.
+
+Si la liste `essentials` (informations à retenir) ou le `plan` du script ne correspondent plus au texte corrigé, renvoie-les mis à jour dans le même format ; sinon laisse ces champs à null. N'ajoute aucun fait qui n'est pas dit par la voix.

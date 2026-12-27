@@ -28,7 +28,7 @@ from ..core.emphasis import emphasis_problem
 from ..core.files import read_model, write_json_atomic
 from ..core.script_models import first_sentence, hook_sentence, hook_word_count
 from ..engines.factcheck.fact_checker import FactCheckReport, adopt_hook, changed_scenes, own_words_check
-from ..engines.hook.choice import HOOK_CHOICE, HookChoice, Kind, says_legend
+from ..engines.hook.choice import HOOK_CHOICE, HookChoice, Kind, read_choice, says_legend
 from ..engines.hook.filters import filter_problems, find_claim, text_digest
 from ..engines.hook.models import Edit, HookEntry, HookResult
 from . import editing
@@ -365,3 +365,10 @@ def revert(run_dir: Path, settings: Settings) -> None:
         _save_report(run_dir, kept.factcheck)
         if not changed_scenes(raw, kept.factcheck):
             revalidate_after_edit(run_dir, settings, "factcheck")
+
+
+def retext(run_dir: Path, sentence: str) -> None:
+    """The chosen hook now reads ``sentence``: its fact was corrected in the script (#527)."""
+    choice = read_choice(run_dir)
+    if choice is not None:
+        _write_choice(run_dir, choice.model_copy(update={"text": hook_sentence(sentence).sentence}))

@@ -72,8 +72,11 @@ def status_text(settings: Settings, run_dir: Path) -> str:
         lines.append(f"  publié    {platform:<9} {publication.at} {publication.url or publication.status}")
     lines += ["", "Étapes (comme dans l'application) :"]
     for view in validation.stage_states(run_dir, settings):
-        line = f"  {view.label:<13} {_STATE_NAMES.get(view.status, view.status):<12}"
-        if view.validated_at and view.status in ("validated", "stale"):
+        name = "faite" if view.auto else _STATE_NAMES.get(view.status, view.status)
+        line = f"  {view.label:<13} {name:<12}"
+        if view.auto:
+            line += " (fait automatiquement, non relu)"
+        elif view.validated_at and view.status in ("validated", "stale"):
             line += f" validée le {view.validated_at[:10]}"
         if view.forced:
             line += " (validée de force)"

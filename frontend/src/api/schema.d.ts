@@ -6436,6 +6436,11 @@ export interface components {
         };
         /** StageState */
         StageState: {
+            /**
+             * Auto
+             * @default false
+             */
+            auto: boolean;
             /** Detail */
             detail?: string | null;
             /** Error */

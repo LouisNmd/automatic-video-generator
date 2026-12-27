@@ -19,7 +19,7 @@ from . import media, production, tools, writing
 from .output import print_result
 
 #: Commands that change a run (they take its lock and need ffmpeg).
-RUN_COMMANDS = ("generate", "resume", "regenerate", "animate", "assemble", "preview", "layers", "ambience")
+RUN_COMMANDS = ("generate", "auto", "resume", "regenerate", "animate", "assemble", "preview", "layers", "ambience")
 
 #: Commands that need no pipeline.
 STANDALONE: dict[str, Callable[[argparse.Namespace, Settings], Any]] = {
@@ -33,6 +33,7 @@ STANDALONE: dict[str, Callable[[argparse.Namespace, Settings], Any]] = {
 #: The others, which work on runs.
 WITH_PIPELINE: dict[str, Callable[[argparse.Namespace, Settings, Pipeline], Any]] = {
     "generate": production.run_generate,
+    "auto": production.run_auto,
     "resume": production.run_resume,
     "validate": production.run_validate,
     "review": writing.run_review,
@@ -59,6 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     # The order is the one of ``video-gen --help``.
     production.add_generate(sub)
+    production.add_auto(sub)
     production.add_resume(sub)
     production.add_regenerate(sub)
     production.add_animate(sub)

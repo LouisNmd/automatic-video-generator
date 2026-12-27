@@ -27,7 +27,7 @@ from ..core.delivery import scene_deliveries
 from ..core.files import read_json
 from ..core.run_files import checked_script, raw_scenes
 from ..core.run_lock import run_lock
-from ..core.run_state import RunState, create_run_directory
+from ..core.run_state import RunState
 from ..core.timeline import Timeline
 from ..engines.clips.generator import ClipGenerator
 from ..engines.factcheck.fact_checker import VERDICT_LABELS, FactChecker, FactCheckReport, script_hash
@@ -48,7 +48,7 @@ from ..engines.sound.music import MusicChoice, credit_line, resolve_music
 from ..engines.voice.pauses import apply_pauses, with_pauses
 from ..engines.voice.silent_edits import heard_texts
 from ..engines.voice.voice_generator import TAKE_DATA, VoiceGenerator, scene_beats
-from . import assembled, diagram, first_image, pictures, report, validation, writing
+from . import assembled, diagram, first_image, new_run, pictures, report, validation, writing
 from .fingerprints import edit_fingerprint
 from .readiness import readiness, scene_names
 from .writing import own_duration, own_idea
@@ -137,26 +137,9 @@ class Pipeline:
         brief = rs.check_brief(brief)
         angle, context = rs.check_angle(angle, context)
         title = title.strip()[:100]
-        if duration is not None:
-            duration = check_duration(*duration)
         with events.listening(self.on_event):
-            run_dir = create_run_directory(self.settings.output_dir, title or topic)
+            run_dir = new_run.create(self.settings, topic, brief, duration, title, angle, context, emotion)
             with run_lock(run_dir, "generate"):
-                RunState(
-                    topic=topic,
-                    brief=brief,
-                    target_duration=duration,
-                    title=title,
-                    angle=angle,
-                    context=context,
-                    emotion=emotion,
-                ).save(run_dir)
-                # A new video takes the general pauses (#498) and reading speed (#530).
-                speed = self.settings.voice.speed
-                AssemblyOptions(pauses=self.settings.pauses.default, speed=None if speed == 1.0 else speed).save(
-                    run_dir
-                )
-                events.emit("run", run=run_dir.name, path=str(run_dir), topic=topic)
                 logger.info(f"Starting asset generation in {run_dir}")
                 self.resume(run_dir, until=until)
         return run_dir

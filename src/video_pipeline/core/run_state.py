@@ -71,6 +71,8 @@ class Validation(BaseModel):
     inputs: dict[str, str] = Field(default_factory=dict)
     #: Made by ``validate --force`` (#352): it holds whatever the cache rules say, until a fingerprint changes.
     forced: bool = False
+    #: Made by an all-in-one run (#527): it lets the next stage start, but nobody has reviewed it.
+    auto: bool = False
 
 
 class Publication(BaseModel):

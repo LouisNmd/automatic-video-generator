@@ -23,6 +23,13 @@ script → factcheck → hook → voice → mood → cast → keyframes → [hum
 - `validation.holds_back` / `blocker` are the one rule of the order: `keyframes` and `clips` never hold back (they say complete or not); the assembly needs a picture for every scene (`readiness.py`). The app assembles with `assemble --existing`, which calls nothing paid.
 - Removed options still count in old fingerprints (`fingerprints.py`: `_LEGACY_SOUND_*`, `_legacy_title`): keep them.
 
+## All in one (`auto.py`, `auto_facts.py`, `auto_state.py`, #527)
+- `video-gen auto RUN` / `generate … --auto` only chain the existing steps, in one process under one `run.lock`. A stage already validated (or skipped) is left alone; each stage passed is recorded with `Validation.auto`, which lets the next one start and stays « non relu » until « Valider » replaces it.
+- One retry per step; none for a missing key or a refused account. The keys of the stages still to make are checked before anything is paid. No clip, no publication.
+- A false claim: rewrite (instruction built by the code), free script checks, coherence check (`engines/script/coherence.py`), then a new search. The script is only written once coherent; still incoherent after a second rewrite, or still false after the search: stop before the voice. Louis's own hook sentence is never rewritten.
+- A hook whose facts are not sound is reverted and the script's own hook kept. A drawing refused by the check is kept and listed.
+- `auto.json` (written as it goes): state, step, quote, real cost since the first start, `over_budget` (never stops), « à revoir » list, stop reason. Running again pays nothing already done. `planning.plan_auto` gives the quote; its high bound holds two rewrites.
+
 ## Editing (`editing.py`, `hook_choice.py`)
 - The app edits only: title, description, hashtags, setting, palette; a scene's text, claims (0-5, 300 characters), key word (≤ 3 words, in the text), shot and image/motion prompts; a character's look. Scenes are added, removed or moved only through `engines/script/scene_structure.py`, while nothing is attached to a scene position.
 - Accepting an image idea (`shot_review`) is the only app edit of a scene's `staging` as a whole. The app never edits `essentials`.
@@ -33,7 +40,7 @@ script → factcheck → hook → voice → mood → cast → keyframes → [hum
 
 `review.py` serves the CLI checklist only; `quality.py` gathers existing warnings (`watch` / `blocking`), adds no rule and never blocks a validation.
 
-**Run files written here**: `manifest.json`, `script.original.json`, `hook_choice.json`, `hook_before.json`.
+**Run files written here**: `manifest.json`, `script.original.json`, `hook_choice.json`, `hook_before.json`, `auto.json`.
 
 ## Video to reassemble (`assembled.py`, #230, #504)
 

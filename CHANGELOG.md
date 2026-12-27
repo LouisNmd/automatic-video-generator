@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Tout faire d'une traite** (#527), en ligne de commande : `video-gen generate SUJET --auto` ou `video-gen auto RUN` va jusqu'à la vidéo assemblée, corrige un fait faux avec un contrôle de cohérence, et liste ce qu'il faut revoir. Aucun clip, aucune publication. Le bouton dans l'application viendra ensuite.
 - **Vidéo à réassembler** (#504) : après un changement d'image (archive comprise), de clip ou de voix, l'étape Assemblage le dit, avec la scène, avant même la validation.
 - **Vitesse de lecture** (#530) : à l'étape Montage, 1 à 1,2 par vidéo, gratuit ; les pauses entre les scènes ne raccourcissent pas. Les nouvelles vidéos partent à 1,15.
 - **Accroche** (#526) : les appels aux juges partent ensemble (8 à la fois), avec une seule barre de progression pour la recherche. Mêmes demandes, même coût, même résultat.
