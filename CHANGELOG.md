@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Images d'archive** (#508) : quand Wikimedia est surchargé, l'application réessaie et le dit clairement ; on peut aussi coller l'adresse d'une page Commons. Mêmes contrôles de licence, rien de payant.
 - **D'où vient une image** (#507) : un dessin de Gemini n'est plus affiché « déposé à la main », y compris dans les anciennes vidéos ; une version remise en place le dit. Rien à refaire ni à repayer.
 - **Assemblage** (#525) : une seule barre de 0 à 100 % pour toute la vidéo (images, sous-titres, son), qui ne recule jamais. La vidéo obtenue ne change pas.
 - **Tout faire d'une traite, dans l'application** (#528) : un bouton sur « Nouvelle vidéo », « Terminer d'une traite » sur une vidéo pas encore assemblée, une seule confirmation avec le devis, le suivi avec le coût réel, puis « Vidéo non relue » et la liste « À revoir ».

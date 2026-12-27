@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ...connectors import wikimedia as commons
@@ -54,13 +55,20 @@ def register(
         return run_dir, settings
 
     @app.get("/api/runs/{run}/scenes/{index}/archive", response_model=ArchiveResults)
-    def search_archive(run: str, index: int, query: str) -> ArchiveResults:
+    def search_archive(run: str, index: int, query: str) -> ArchiveResults | Response:
+        """One attempt only: the screen waits and asks again, so that it can say why it is waiting."""
         _, settings = context(run, index)
-        words = " ".join(query.split())[:200]
+        words = " ".join(query.split())[:500]
         if not words:
             raise HTTPException(422, "Écrivez des mots à chercher.")
+        licences: list[str] = list(settings.archive.licenses)
         try:
-            return ArchiveResults(pictures=commons.search(words, list(settings.archive.licenses)))
+            title = commons.title_in(words)
+            if title:
+                return ArchiveResults(pictures=[commons.picture(title, licences, attempts=1)])
+            return ArchiveResults(pictures=commons.search(words[:200], licences, attempts=1))
+        except commons.ArchiveBusyError as e:
+            return JSONResponse({"detail": str(e), "retry_after": e.retry_after}, status_code=503)
         except commons.ArchiveError as e:
             raise HTTPException(422, str(e)) from e
 

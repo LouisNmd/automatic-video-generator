@@ -30,6 +30,7 @@ ALL = list(commons.FAMILIES)
 
 class _Response:
     status_code = 200
+    headers: dict[str, str] = {}  # noqa: RUF012
 
     def __init__(self, data: dict[str, Any] | None = None, body: bytes = b"") -> None:
         self.data, self.body = data, body
@@ -142,3 +143,75 @@ def test_the_app_searches_only_when_enabled(
     refused = http.post(f"{base}/queries", json={})
     assert refused.status_code == 409 and refused.json()["plan"]["usd_high"] < 0.01
     assert http.delete(base).status_code == 200
+
+
+def _overloaded(monkeypatch: pytest.MonkeyPatch, answers: list[_Response]) -> tuple[list[str], list[float]]:
+    calls: list[str] = []
+    waits: list[float] = []
+
+    def get(url: str, **kwargs: Any) -> _Response:
+        calls.append(url)
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    monkeypatch.setattr(commons.requests, "get", get)
+    monkeypatch.setattr(commons.time, "sleep", waits.append)
+    return calls, waits
+
+
+def _error(code: str) -> _Response:
+    return _Response({"error": {"code": code}})
+
+
+def _status(status: int, retry_after: str = "") -> _Response:
+    response = _Response()
+    response.status_code = status
+    response.headers = {"Retry-After": retry_after}
+    return response
+
+
+@pytest.mark.parametrize("first", [_error("cirrussearch-too-busy-error"), _error("maxlag"), _status(503)])
+def test_a_passing_overload_is_tried_again(monkeypatch: pytest.MonkeyPatch, first: _Response) -> None:
+    calls, waits = _overloaded(monkeypatch, [first, _Response(ANSWER)])
+    assert commons.search("pont", ALL)
+    assert len(calls) == 2 and waits == [2.0]
+
+
+def test_an_overload_that_lasts_is_three_calls_and_a_clear_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls, waits = _overloaded(monkeypatch, [_error("cirrussearch-too-busy-error")])
+    with pytest.raises(commons.ArchiveBusyError) as failure:
+        commons.search("pont", ALL)
+    assert len(calls) == 3 and waits == [2.0, 5.0]
+    assert str(failure.value) == commons.BUSY and "cirrus" not in str(failure.value)
+
+
+def test_the_asked_wait_is_followed_unless_it_is_long(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls, waits = _overloaded(monkeypatch, [_status(429, "4"), _Response(ANSWER)])
+    commons.search("pont", ALL)
+    assert waits == [4.0]
+    calls, waits = _overloaded(monkeypatch, [_status(429, "600")])
+    with pytest.raises(commons.ArchiveBusyError):
+        commons.search("pont", ALL)
+    assert len(calls) == 1 and waits == []
+
+
+def test_another_error_is_not_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls, _ = _overloaded(monkeypatch, [_error("badvalue")])
+    with pytest.raises(commons.ArchiveError, match="badvalue"):
+        commons.search("pont", ALL)
+    assert len(calls) == 1
+
+
+def test_a_pasted_address_names_the_file() -> None:
+    page = "https://commons.wikimedia.org/wiki/File:Pont_%C3%A9t%C3%A9.jpg"
+    assert commons.title_in(page) == "File:Pont_été.jpg"
+    assert commons.title_in("commons.wikimedia.org/wiki/File:Pont.jpg") == "File:Pont.jpg"
+    assert commons.title_in("file:Le pont.jpg") == "File:Le pont.jpg"
+    assert commons.title_in("le pont de Londres : 1890") is None
+    for other in (
+        "https://example.org/wiki/File:Pont.jpg",
+        "https://commons.wikimedia.org/wiki/Category:Ponts",
+        "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pont.jpg",
+        "File:a.jpg|b.jpg",
+    ):
+        with pytest.raises(commons.ArchiveError, match="Adresse non reconnue"):
+            commons.title_in(other)

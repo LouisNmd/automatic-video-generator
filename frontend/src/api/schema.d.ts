@@ -1484,7 +1484,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search Archive */
+        /**
+         * Search Archive
+         * @description One attempt only: the screen waits and asks again, so that it can say why it is waiting.
+         */
         get: operations["search_archive_api_runs__run__scenes__index__archive_get"];
         /** Choose Archive */
         put: operations["choose_archive_api_runs__run__scenes__index__archive_put"];

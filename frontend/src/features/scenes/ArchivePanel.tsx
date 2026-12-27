@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type JobView, type SceneView, type Schemas } from "../../api/client";
+import { ApiError, type JobView, type SceneView, type Schemas } from "../../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../../shared/Confirm";
 import { Field } from "../../ui/Field";
 import { Button } from "../../ui/Button";
@@ -9,6 +9,18 @@ import { archiveQueries, chooseArchivePicture, removeArchivePicture, searchArchi
 import { getJob } from "../../api/jobs";
 
 type Picture = Schemas["ArchivePicture"];
+
+/** Waits before the second and third searches when Wikimedia does not say how long (#508). */
+const DELAYS = [2, 5];
+const LONGEST_WAIT = 10;
+
+/** The same search on the site of Commons, or the pasted page itself. */
+function onCommons(words: string): string {
+  const text = words.trim();
+  if (/^https?:/i.test(text)) return text;
+  if (/^file:/i.test(text)) return `https://commons.wikimedia.org/wiki/${encodeURIComponent(text)}`;
+  return `https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=${encodeURIComponent(text)}`;
+}
 
 interface Props {
   base: string;
@@ -30,23 +42,41 @@ export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob
   const [pictures, setPictures] = useState<Picture[] | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+  const [retrying, setRetrying] = useState(false);
+  const [overloaded, setOverloaded] = useState<{ words: string; message: string } | null>(null);
 
   const attempt = async (action: () => Promise<void>) => {
     setError(null);
+    setOverloaded(null);
     setWorking(true);
     try {
       await action();
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setRetrying(false);
       setWorking(false);
     }
   };
   const search = (words: string) =>
     attempt(async () => {
-      const found = await searchArchive(base, scene.index, words);
-      setPictures(found.pictures);
+      setPictures(null);
+      for (let tried = 0; ; tried += 1) {
+        try {
+          setPictures((await searchArchive(base, scene.index, words)).pictures);
+          return;
+        } catch (e) {
+          if (!(e instanceof ApiError) || e.status !== 503) throw e;
+          const asked = e.body.retry_after;
+          const delay = typeof asked === "number" ? asked : DELAYS[tried];
+          if (tried >= DELAYS.length || delay === undefined || delay > LONGEST_WAIT) {
+            setOverloaded({ words, message: e.message });
+            return;
+          }
+          setRetrying(true);
+          await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+        }
+      }
     });
   const propose = () =>
     attempt(async () => {
@@ -98,6 +128,7 @@ export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob
       <Field label="Mots à chercher sur Wikimedia Commons">
         <TextInput value={query} onChange={(e) => setQuery(e.target.value)} />
       </Field>
+      <p className="small muted">Vous pouvez aussi coller l'adresse d'une page de Commons ou son nom (File:…).</p>
       <div className="actions">
         <Button size="small" disabled={disabled || !query.trim()} onClick={() => search(query)}>
           Chercher une archive
@@ -122,7 +153,21 @@ export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob
           ))}
         </div>
       ) : null}
+      {retrying ? <p className="small muted" role="status">Wikimedia est très demandé, nouvel essai…</p> : null}
       {error ? <p className="error small">{error}</p> : null}
+      {overloaded ? (
+        <>
+          <p className="error small">{overloaded.message}</p>
+          <div className="actions">
+            <Button size="small" disabled={disabled} onClick={() => search(overloaded.words)}>
+              Réessayer
+            </Button>
+            <a className="small" href={onCommons(overloaded.words)} target="_blank" rel="noreferrer">
+              La même recherche sur Commons
+            </a>
+          </div>
+        </>
+      ) : null}
       {pictures && pictures.length === 0 ? (
         <p className="small muted">Aucune image utilisable (licence, taille) : essayez d'autres mots.</p>
       ) : null}
