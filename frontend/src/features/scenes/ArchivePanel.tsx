@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ApiError, type JobView, type SceneView, type Schemas } from "../../api/client";
 import { useConfirm, useConfirmText, withConfirmation } from "../../shared/Confirm";
 import { Field } from "../../ui/Field";
-import { Button } from "../../ui/Button";
+import { Button, LinkButton } from "../../ui/Button";
 import { TextInput } from "../../ui/inputs";
 import { Disclosure } from "../../ui/Disclosure";
 import { archiveQueries, chooseArchivePicture, removeArchivePicture, searchArchive } from "../../api/images";
 import { getJob } from "../../api/jobs";
+import { enableArchive } from "../../api/settings";
 
 type Picture = Schemas["ArchivePicture"];
 
@@ -28,13 +29,28 @@ interface Props {
   busy: boolean;
   /** The picture of this scene is not in the assembled video yet (#504). */
   notAssembled?: boolean;
+  /** The setting « archive.enabled »; off, the block offers to turn it on (#506). */
+  enabled?: boolean;
+  /** The scenes that hold every archive the video may have. */
+  blockers?: number[];
+  onOpenScene?: (index: number) => void;
   onChanged: () => void;
   /** Follows the paid task like any other one. */
   onJob: (job: JobView) => void;
 }
 
 /** A real picture from Wikimedia Commons for this scene (#305). Nothing is chosen without a click. */
-export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob }: Props) {
+export function ArchivePanel({
+  base,
+  scene,
+  busy,
+  notAssembled,
+  enabled = true,
+  blockers = [],
+  onOpenScene,
+  onChanged,
+  onJob,
+}: Props) {
   const confirm = useConfirm();
   const confirmText = useConfirmText();
   const [query, setQuery] = useState("");
@@ -44,6 +60,7 @@ export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [overloaded, setOverloaded] = useState<{ words: string; message: string } | null>(null);
+  const [activated, setActivated] = useState(false);
 
   const attempt = async (action: () => Promise<void>) => {
     setError(null);
@@ -111,92 +128,131 @@ export function ArchivePanel({ base, scene, busy, notAssembled, onChanged, onJob
       onChanged();
     });
 
+  const activate = () =>
+    attempt(async () => {
+      await enableArchive();
+      setActivated(true);
+      onChanged();
+    });
+
   const disabled = busy || working;
+  const on = enabled || activated;
+  const full = !scene.archive && blockers.length > 0;
   return (
     <Disclosure className="archive-panel" open={!!scene.archive} title="Image d'archive">
+      {on ? <p className="small muted">Remplace l'image de cette scène, pendant toute la scène.</p> : null}
       {scene.archive ? (
         <>
           <p className="small">{scene.archive.credit_text}</p>
           {notAssembled ? <p className="small">Elle apparaîtra au prochain assemblage (gratuit).</p> : null}
-          <div className="actions">
-            <Button size="small" disabled={disabled} onClick={() => remove()}>
-              Retirer l'archive
-            </Button>
-          </div>
+          {on ? (
+            <div className="actions">
+              <Button size="small" disabled={disabled} onClick={() => remove()}>
+                Retirer l'archive
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : null}
-      <Field label="Mots à chercher sur Wikimedia Commons">
-        <TextInput value={query} onChange={(e) => setQuery(e.target.value)} />
-      </Field>
-      <p className="small muted">Vous pouvez aussi coller l'adresse d'une page de Commons ou son nom (File:…).</p>
-      <div className="actions">
-        <Button size="small" disabled={disabled || !query.trim()} onClick={() => search(query)}>
-          Chercher une archive
-        </Button>
-        <Button size="small" disabled={disabled} onClick={() => propose()}>
-          Proposer des mots-clés (Claude)
-        </Button>
-      </div>
-      {proposed.length ? (
+      {!on ? (
+        <>
+          <p className="small">Remplacez ce dessin par une vraie photo de Wikimedia Commons. Gratuit.</p>
+          <div className="actions">
+            <Button size="small" disabled={disabled} onClick={() => activate()}>
+              Activer
+            </Button>
+          </div>
+          {error ? <p className="error small">{error}</p> : null}
+        </>
+      ) : full ? (
+        <p className="small">
+          {blockers.map((index, k) => (
+            <Fragment key={index}>
+              {k ? ", " : null}
+              <LinkButton className="small" onClick={() => onOpenScene?.(index)}>
+                Scène {index + 1}
+              </LinkButton>
+            </Fragment>
+          ))}{" "}
+          {blockers.length > 1 ? "ont déjà les images" : "a déjà l'image"} d'archive de la vidéo : retirez-en une pour en
+          mettre une ici.
+        </p>
+      ) : (
+        <>
+        <Field label="Mots à chercher sur Wikimedia Commons">
+          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} />
+        </Field>
+        <p className="small muted">Vous pouvez aussi coller l'adresse d'une page de Commons ou son nom (File:…).</p>
         <div className="actions">
-          {proposed.map((words) => (
-            <Button
-              key={words} size="small"
-              disabled={disabled}
-              onClick={() => {
-                setQuery(words);
-                return search(words);
-              }}
-            >
-              {words}
-            </Button>
-          ))}
+          <Button size="small" disabled={disabled || !query.trim()} onClick={() => search(query)}>
+            Chercher une archive
+          </Button>
+          <Button size="small" disabled={disabled} onClick={() => propose()}>
+            Proposer des mots-clés (Claude)
+          </Button>
         </div>
-      ) : null}
-      {retrying ? <p className="small muted" role="status">Wikimedia est très demandé, nouvel essai…</p> : null}
-      {error ? <p className="error small">{error}</p> : null}
-      {overloaded ? (
-        <>
-          <p className="error small">{overloaded.message}</p>
+        {proposed.length ? (
           <div className="actions">
-            <Button size="small" disabled={disabled} onClick={() => search(overloaded.words)}>
-              Réessayer
-            </Button>
-            <a className="small" href={onCommons(overloaded.words)} target="_blank" rel="noreferrer">
-              La même recherche sur Commons
-            </a>
-          </div>
-        </>
-      ) : null}
-      {pictures && pictures.length === 0 ? (
-        <p className="small muted">Aucune image utilisable (licence, taille) : essayez d'autres mots.</p>
-      ) : null}
-      {pictures?.length ? (
-        <>
-          <p className="small muted">
-            Vérifiez vous-même que personne de vivant ni d'enfant n'est reconnaissable : le filtre ne voit pas les images.
-          </p>
-          <ul className="archive-results">
-            {pictures.map((picture) => (
-              <li key={picture.page_url}>
-                <img src={picture.thumbnail} alt={picture.title} loading="lazy" />
-                <p className="small">
-                  {picture.title}
-                  <br />
-                  {picture.author} · {picture.license} · {picture.width}×{picture.height}
-                  <br />
-                  <a href={picture.page_url} target="_blank" rel="noreferrer">
-                    Page sur Commons
-                  </a>
-                </p>
-                <Button variant="primary" size="small" disabled={disabled} onClick={() => choose(picture)}>
-                  Utiliser cette image
-                </Button>
-              </li>
+            {proposed.map((words) => (
+              <Button
+                key={words} size="small"
+                disabled={disabled}
+                onClick={() => {
+                  setQuery(words);
+                  return search(words);
+                }}
+              >
+                {words}
+              </Button>
             ))}
-          </ul>
+          </div>
+        ) : null}
+        {retrying ? <p className="small muted" role="status">Wikimedia est très demandé, nouvel essai…</p> : null}
+        {error ? <p className="error small">{error}</p> : null}
+        {overloaded ? (
+          <>
+            <p className="error small">{overloaded.message}</p>
+            <div className="actions">
+              <Button size="small" disabled={disabled} onClick={() => search(overloaded.words)}>
+                Réessayer
+              </Button>
+              <a className="small" href={onCommons(overloaded.words)} target="_blank" rel="noreferrer">
+                La même recherche sur Commons
+              </a>
+            </div>
+          </>
+        ) : null}
+        {pictures && pictures.length === 0 ? (
+          <p className="small muted">Aucune image utilisable (licence, taille) : essayez d'autres mots.</p>
+        ) : null}
+        {pictures?.length ? (
+          <>
+            <p className="small muted">
+              Vérifiez vous-même que personne de vivant ni d'enfant n'est reconnaissable : le filtre ne voit pas les images.
+            </p>
+            <ul className="archive-results">
+              {pictures.map((picture) => (
+                <li key={picture.page_url}>
+                  <img src={picture.thumbnail} alt={picture.title} loading="lazy" />
+                  <p className="small">
+                    {picture.title}
+                    <br />
+                    {picture.author} · {picture.license} · {picture.width}×{picture.height}
+                    <br />
+                    <a href={picture.page_url} target="_blank" rel="noreferrer">
+                      Page sur Commons
+                    </a>
+                  </p>
+                  <Button variant="primary" size="small" disabled={disabled} onClick={() => choose(picture)}>
+                    Utiliser cette image
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         </>
-      ) : null}
+      )}
     </Disclosure>
   );
 }

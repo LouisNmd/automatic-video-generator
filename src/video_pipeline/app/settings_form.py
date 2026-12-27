@@ -84,7 +84,10 @@ LABELS: dict[str, tuple[str, str]] = {
         "64000 coûte au pire environ 0,64 $ par essai.",
     ),
     "proofreading.model": ("Modèle d'orthographe", "Un petit modèle suffit (~0,001 $ par relecture)."),
-    "archive.enabled": ("Proposer des images d'archive", "Ajoute « Archive » à l'écran des scènes."),
+    "archive.enabled": (
+        "Autoriser les images d'archive",
+        "Vous les choisissez vous-même, scène par scène, dans le bloc Image. Aucune n'est ajoutée automatiquement.",
+    ),
     "archive.max_per_video": ("Images d'archive par vidéo", "Au plus."),
     "archive.licenses": ("Licences acceptées", "Domaine public, CC0, CC BY, CC BY-SA."),
     "archive.query_model": ("Modèle des mots-clés", "Un petit modèle suffit (~0,001 $ par demande)."),

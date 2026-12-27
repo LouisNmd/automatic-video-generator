@@ -120,6 +120,11 @@ def register(app: FastAPI, api: Api) -> None:
             raise HTTPException(422, "Identifiant de voix vide")
         return merge_settings({"elevenlabs_voice_id": body.voice_id.strip()})
 
+    @app.put("/api/settings/archive", response_model=SettingsState)
+    def enable_archive() -> SettingsState:
+        """« Activer », from a scene (#506): the same setting as in the Settings page."""
+        return merge_settings({"archive.enabled": True})
+
     @app.put("/api/settings/music", response_model=SettingsState)
     async def import_music(request: Request) -> SettingsState:
         """Background music, copied into the working folder (``assets/music/background.<ext>``)."""

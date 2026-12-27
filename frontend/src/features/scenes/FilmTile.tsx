@@ -1,6 +1,7 @@
 import { mediaUrl, type SceneView } from "../../api/client";
 import { PART_STATUS_TEXT } from "../../shared/board";
 import { ImageLoading } from "../../shared/Loading";
+import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { STATUS_SYMBOL, sceneStatus } from "./sceneModel";
 
@@ -24,7 +25,7 @@ export function FilmTile({ run, scene: s, large, drawing: isDrawing, waiting: is
   return (
     <Button
       className={`film film-${status}${large ? " film-large" : ""}${isWaiting ? " film-waiting" : ""}${current ? " film-current" : ""}`}
-      aria-label={`Scène ${s.index + 1} : ${state}${alerts ? ", avec une alerte" : ""}`}
+      aria-label={`Scène ${s.index + 1} : ${state}${alerts ? ", avec une alerte" : ""}${s.archive ? ", image d'archive" : ""}`}
       aria-current={current ? "true" : undefined}
       onClick={onOpen}
     >
@@ -45,6 +46,7 @@ export function FilmTile({ run, scene: s, large, drawing: isDrawing, waiting: is
         </span>
       </span>
       <span className="film-state">{state}</span>
+      {s.archive ? <Badge>Archive</Badge> : null}
     </Button>
   );
 }

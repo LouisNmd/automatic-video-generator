@@ -295,6 +295,7 @@ export function SceneBoard({
           diagram={diagram}
           onDiagram={onDiagram}
           archiveEnabled={detail.archive_enabled ?? false}
+          archiveBlockers={detail.archive_blockers}
         />
       ) : null}
       {nextWaiting && scene && nextWaiting.index !== scene.index ? (

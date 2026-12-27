@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from video_pipeline.app.run_detail import build_detail
 from video_pipeline.app.server import AppContext
 from video_pipeline.connectors import wikimedia as commons
 from video_pipeline.core import run_state as rs
@@ -215,3 +216,27 @@ def test_a_pasted_address_names_the_file() -> None:
     ):
         with pytest.raises(commons.ArchiveError, match="Adresse non reconnue"):
             commons.title_in(other)
+
+
+def test_the_page_says_which_scene_shows_an_archive_and_when(commons_api: list[str], tmp_path: Path) -> None:
+    run = full_run(tmp_path)
+    settings = _enabled()
+    actions.use(run, settings, 1, "File:Pont_by_sa.jpg")
+    detail = build_detail(run, settings)
+    assert [use.scene for use in detail.archive_uses] == [1] and " à " in detail.archive_uses[0].times
+    assert detail.archive_blockers == [1]
+    assert build_detail(run, _enabled(2)).archive_blockers == []
+    actions.remove(run, 1)
+    assert build_detail(run, settings).archive_uses == []
+
+
+def test_the_times_of_a_scene() -> None:
+    assert records.shown_at({"start": 78.4, "duration": 5.0}) == "1:18 à 1:23"
+    assert records.shown_at(None) == ""
+
+
+def test_activate_turns_the_setting_on_and_keeps_the_others(app: tuple[TestClient, AppContext, Path]) -> None:  # noqa: F811
+    http, _, _ = app
+    assert http.put("/api/settings/archive").status_code == 200
+    values = http.get("/api/settings").json()["values"]
+    assert values["archive"]["enabled"] is True and values["use_elevenlabs"] is False

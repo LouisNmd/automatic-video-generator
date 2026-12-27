@@ -1,10 +1,12 @@
+import { Fragment } from "react";
 import { Notice } from "../../ui/Notice";
 import { mediaUrl } from "../../api/client";
 import { AssemblyEffects } from "./AssemblyEffects";
 import { AssemblyNotes } from "../../shared/AssemblyNotes";
 import { sceneNumber } from "../../format";
 import type { RunCtx } from "../../shared/useRun";
-import { Button } from "../../ui/Button";
+import { Badge } from "../../ui/Badge";
+import { Button, LinkButton } from "../../ui/Button";
 
 /**
  * « Assemblage » (stage `assemble`): the video on the left, the music and the sound design on the right (#230).
@@ -34,6 +36,27 @@ export function AssembleStage({ r }: { r: RunCtx }) {
             </Notice>
           ) : null}
           <AssemblyNotes readiness={detail.readiness} onOpenScene={openScene} />
+          {detail.archive_uses?.length ? (
+            <p className="small">
+              Image d'archive :{" "}
+              {detail.archive_uses.map((use, k) => (
+                <Fragment key={use.scene}>
+                  {k ? ", " : null}
+                  <LinkButton className="small" onClick={() => openScene(use.scene)}>
+                    scène {sceneNumber(use.scene)}
+                    {use.times ? ` (${use.times})` : ""}
+                  </LinkButton>
+                </Fragment>
+              ))}
+            </p>
+          ) : detail.archive_enabled ? (
+            <p className="small muted">
+              Aucune image d'archive dans cette vidéo.{" "}
+              <LinkButton className="small" onClick={() => r.go("keyframes")}>
+                Voir les scènes
+              </LinkButton>
+            </p>
+          ) : null}
           {/* Mounted only here: it reads its data again every time the stage is shown. */}
           <AssemblyEffects
             run={detail.id}
@@ -50,11 +73,12 @@ export function AssembleStage({ r }: { r: RunCtx }) {
             {(detail.scenes ?? []).map((scene) => (
               <li key={scene.index}>
                 <Button className="thumb"
-                  aria-label={`Ouvrir la scène ${sceneNumber(scene.index)}`}
+                  aria-label={`Ouvrir la scène ${sceneNumber(scene.index)}${scene.archive ? ", image d'archive" : ""}`}
                   onClick={() => openScene(scene.index)}
                 >
                   {scene.image ? <img src={mediaUrl(detail.id, scene.image)} alt="" loading="lazy" /> : <span className="thumb-empty" />}
                   <span className="small">{sceneNumber(scene.index)}</span>
+                  {scene.archive ? <Badge>Archive</Badge> : null}
                 </Button>
               </li>
             ))}

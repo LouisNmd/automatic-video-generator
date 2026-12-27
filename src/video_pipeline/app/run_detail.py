@@ -82,6 +82,7 @@ from .costs_report import run_total
 from .layers_review import layers_review
 from .plan_view import plan_view
 from .run_views import (
+    ArchiveUse,
     CastView,
     ClaimView,
     ClipView,
@@ -439,6 +440,8 @@ def _scene_views(
     for i, raw in enumerate(script.get("scenes") or []):
         if isinstance(raw, dict):
             detail.scenes.append(_scene_view(run_dir, settings, i, raw, sources))
+    detail.archive_uses = [ArchiveUse(scene=i, times=records.shown_at(timings.get(i))) for i in sorted(archives)]
+    detail.archive_blockers = sorted(archives) if len(archives) >= settings.archive.max_per_video else []
 
 
 def _manifest_block(detail: RunDetail, run_dir: Path, problems: list[str]) -> None:

@@ -55,6 +55,16 @@ def credit_text(found: ArchivePicture) -> str:
     return f"{CREDIT_PREFIX}« {found.title} », {found.author}, {found.license}, Wikimedia Commons ({found.page_url})"
 
 
+def shown_at(timing: dict[str, object] | None) -> str:
+    """« 0:18 à 0:23 » from the scene of ``timeline.json``; empty without a voice."""
+    try:
+        start = float(str((timing or {})["start"]))
+        end = start + float(str((timing or {})["duration"]))
+    except (KeyError, ValueError):
+        return ""
+    return " à ".join(f"{int(t) // 60}:{int(t) % 60:02d}" for t in (start, end))
+
+
 def active(run_dir: Path) -> dict[int, Record]:
     """Scene → record, for the scenes that show an archive picture now."""
     records = {record.sha256: record for record in load(run_dir).images}
