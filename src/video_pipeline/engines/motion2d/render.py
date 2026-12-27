@@ -178,7 +178,9 @@ def segment_key_2d(setup: SceneSetup) -> str:
     return sha256_json(parts, ensure_ascii=True, sort_keys=True, default=str)[:16]
 
 
-def render_2d(setup: SceneSetup, target: Path, number: int, vf: str = "") -> None:
+def render_2d(
+    setup: SceneSetup, target: Path, number: int, vf: str = "", on_frame: Callable[[int], None] | None = None
+) -> None:
     """Draw every frame of a 2D scene and encode them into ``target`` (the frames are never all in memory).
 
     Stopping the process (SIGTERM) in the main thread ends the encoder cleanly and leaves no half-written file.
@@ -217,7 +219,9 @@ def render_2d(setup: SceneSetup, target: Path, number: int, vf: str = "") -> Non
         with FrameWriter(target, CANVAS, inputs.fps, inputs.frames, vf, threads) as out:
             for i in range(inputs.frames):
                 out.write(frame(i))
-                if i % PROGRESS_EVERY == 0:
+                if on_frame is not None:  # part of a larger task, which says where it is
+                    on_frame(1)
+                elif i % PROGRESS_EVERY == 0:
                     events.progress("segments", f"scène {number + 1} : image {i + 1}/{inputs.frames}")
     finally:
         if previous is not None:

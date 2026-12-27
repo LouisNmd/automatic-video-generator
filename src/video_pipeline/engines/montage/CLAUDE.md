@@ -7,6 +7,7 @@
 - **Nothing shifts an image against the voice** (#82): no overlap; each segment lasts its scene, to the frame.
 - **Never more than 3 flashes in any second** (WCAG 2.3.1). The montage makes none; anything that would must keep this limit.
 - Moving pictures (#514): `diagram_sources.py` renders 2D scenes and clips in `segments/sources`. It gets `render_scene` as an argument (no import cycle). A neighbour only needs the kept first or last image; an animation that fails leaves the drawing, with a note.
+- **One progress per assembly** (#525, `progress.py`): it never goes back and reaches 1 only once `final.mp4` is in place. A new long step of the assembly must feed it (`on_frame`); the weights are in one table, set from the journal of the Mac. It changes no key and no file.
 - Montage choices (music, pauses) live in `assembly.json` and are part of the `assemble` fingerprint; an option not used must not enter it.
 - Videos made by the removed montage stay as they are: the fields of `AssemblyOptions` and `AssemblerConfig` marked legacy are only read by `workflow/fingerprints.py`. The plan of the diagram enters the fingerprint of a video only once `segments/concat.txt` shows the diagram assembled it (`workflow/legacy_edit.py`).
 - `RunState.edit_fingerprint` tells « Réassembler »; the front never guesses.
