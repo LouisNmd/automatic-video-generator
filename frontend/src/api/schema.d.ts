@@ -2197,6 +2197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable Archive
+         * @description « Activer », from a scene (#506): the same setting as in the Settings page.
+         */
+        put: operations["enable_archive_api_settings_archive_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/folders": {
         parameters: {
             query?: never;
@@ -2624,6 +2644,19 @@ export interface components {
         ArchiveResults: {
             /** Pictures */
             pictures: components["schemas"]["ArchivePicture"][];
+        };
+        /**
+         * ArchiveUse
+         * @description A scene that shows an archive picture, and when in the video (#506).
+         */
+        ArchiveUse: {
+            /** Scene */
+            scene: number;
+            /**
+             * Times
+             * @default
+             */
+            times: string;
         };
         /** AssemblyChoice */
         AssemblyChoice: {
@@ -5482,11 +5515,15 @@ export interface components {
              * @default
              */
             angle: string;
+            /** Archive Blockers */
+            archive_blockers?: number[];
             /**
              * Archive Enabled
              * @default false
              */
             archive_enabled: boolean;
+            /** Archive Uses */
+            archive_uses?: components["schemas"]["ArchiveUse"][];
             /**
              * Assembly Outdated
              * @default false
@@ -11287,6 +11324,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_archive_api_settings_archive_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsState"];
                 };
             };
         };

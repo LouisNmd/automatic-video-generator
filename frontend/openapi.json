@@ -261,6 +261,25 @@
         "title": "ArchiveResults",
         "type": "object"
       },
+      "ArchiveUse": {
+        "description": "A scene that shows an archive picture, and when in the video (#506).",
+        "properties": {
+          "scene": {
+            "title": "Scene",
+            "type": "integer"
+          },
+          "times": {
+            "default": "",
+            "title": "Times",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene"
+        ],
+        "title": "ArchiveUse",
+        "type": "object"
+      },
       "AssemblyChoice": {
         "properties": {
           "music": {
@@ -6382,10 +6401,24 @@
             "title": "Angle",
             "type": "string"
           },
+          "archive_blockers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Archive Blockers",
+            "type": "array"
+          },
           "archive_enabled": {
             "default": false,
             "title": "Archive Enabled",
             "type": "boolean"
+          },
+          "archive_uses": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveUse"
+            },
+            "title": "Archive Uses",
+            "type": "array"
           },
           "assembly_outdated": {
             "default": false,
@@ -16225,6 +16258,25 @@
           }
         },
         "summary": "Put Settings"
+      }
+    },
+    "/api/settings/archive": {
+      "put": {
+        "description": "« Activer », from a scene (#506): the same setting as in the Settings page.",
+        "operationId": "enable_archive_api_settings_archive_put",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Enable Archive"
       }
     },
     "/api/settings/folders": {

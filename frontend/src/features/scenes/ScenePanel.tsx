@@ -50,6 +50,8 @@ interface PanelProps {
   ambience: AmbienceView | null;
   /** Archive pictures are offered (setting « archive.enabled »). */
   archiveEnabled: boolean;
+  /** Scenes that hold every archive the video may have (#506). */
+  archiveBlockers?: number[];
   onAmbience: (view: AmbienceView) => void;
   /** The sheets of the diagram (#516); null until they are read. */
   diagram?: DiagramView | null;
@@ -84,6 +86,7 @@ export function ScenePanel({
   ambience,
   onAmbience,
   archiveEnabled,
+  archiveBlockers,
   diagram,
   onDiagram,
 }: PanelProps) {
@@ -230,6 +233,11 @@ export function ScenePanel({
             {is2d ? "Pas d'image clé : cette scène est dessinée par le moteur 2D" : "Cette scène n'a pas d'image clé"}
           </span>
         )}
+        {scene.archive ? (
+          <p className="small">
+            <Badge>Archive</Badge> {scene.archive.title}
+          </p>
+        ) : null}
           {scene.preview && scene.preview_stale && !drawing && !marksOpen ? (
             <Button size="small" className="preview-again" disabled={busy} onClick={() => preview()}>
               Aperçu à refaire · gratuit
@@ -379,6 +387,8 @@ export function ScenePanel({
             comparedFrom={comparedFrom}
             setComparedFrom={setComparedFrom}
             archiveEnabled={archiveEnabled}
+            archiveBlockers={archiveBlockers}
+            onChoose={onChoose}
             notAssembled={notAssembled}
             reload={reload}
             onError={onError}

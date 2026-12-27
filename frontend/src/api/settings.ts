@@ -5,6 +5,7 @@ export const settingsForm = <T = SettingsForm>() => api<T>("/api/settings/form")
 export const settingsFolders = () => api<FoldersState>("/api/settings/folders");
 export const saveSettings = (values: unknown) => api("/api/settings", json("PUT", { values }));
 export const saveDefaultVoice = (voice: string) => api("/api/settings/voice", json("PUT", { voice_id: voice }));
+export const enableArchive = () => api("/api/settings/archive", { method: "PUT" });
 export const uploadMusic = (file: File) =>
   api("/api/settings/music", { method: "PUT", body: file, headers: { "Content-Type": file.type || "audio/mpeg" } });
 export const pickFolder = (start: string | null) =>

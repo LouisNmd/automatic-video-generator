@@ -30,6 +30,8 @@ interface Props {
   setComparedFrom: (versions: number | null) => void;
   /** Archive pictures are offered (setting « archive.enabled »). */
   archiveEnabled: boolean;
+  archiveBlockers?: number[];
+  onChoose: (index: number) => void;
   notAssembled?: boolean;
   reload: () => void;
   onError: (message: string | null) => void;
@@ -56,6 +58,8 @@ export function ImageBlock({
   comparedFrom,
   setComparedFrom,
   archiveEnabled,
+  archiveBlockers,
+  onChoose,
   notAssembled,
   reload,
   onError,
@@ -140,9 +144,17 @@ export function ImageBlock({
           </div>
         </Disclosure>
       </ImageDrop>
-      {archiveEnabled || scene.archive ? (
-        <ArchivePanel base={base} scene={scene} busy={busy} notAssembled={notAssembled} onChanged={reload} onJob={onJob} />
-      ) : null}
+      <ArchivePanel
+        base={base}
+        scene={scene}
+        busy={busy}
+        notAssembled={notAssembled}
+        enabled={archiveEnabled}
+        blockers={archiveBlockers}
+        onOpenScene={onChoose}
+        onChanged={reload}
+        onJob={onJob}
+      />
     </PartPanel>
   );
 }

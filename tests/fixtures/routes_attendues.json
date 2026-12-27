@@ -117,6 +117,7 @@
  "PUT /api/settings put_settings",
  "GET /api/settings/form settings_form",
  "PUT /api/settings/voice use_voice",
+ "PUT /api/settings/archive enable_archive",
  "PUT /api/settings/music import_music",
  "GET /api/voices search_voices",
  "POST /api/voices/add add_voice",

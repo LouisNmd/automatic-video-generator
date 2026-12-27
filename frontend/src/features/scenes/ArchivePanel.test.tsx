@@ -82,4 +82,27 @@ describe("ArchivePanel", () => {
     expect(await screen.findByText("Surchargé.")).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it("offers to turn the setting on, and asks nothing before (#506)", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const onChanged = vi.fn();
+    render(<ArchivePanel base="/api/runs/r" scene={scene} busy={false} enabled={false} onChanged={onChanged} onJob={vi.fn()} />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Activer" }));
+    expect(await screen.findByRole("textbox")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith("/api/settings/archive", expect.objectContaining({ method: "PUT" }));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("names the scene that holds the archive before any search (#506)", () => {
+    const open = vi.fn();
+    render(
+      <ArchivePanel base="/api/runs/r" scene={scene} busy={false} blockers={[3]} onOpenScene={open} onChanged={vi.fn()} onJob={vi.fn()} />,
+    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Scène 4" }));
+    expect(open).toHaveBeenCalledWith(3);
+  });
 });

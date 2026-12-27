@@ -242,6 +242,14 @@ class DeliveryChoice(BaseModel):
     label: str
 
 
+class ArchiveUse(BaseModel):
+    """A scene that shows an archive picture, and when in the video (#506)."""
+
+    scene: int
+    #: « 0:18 à 0:23 », empty without a voice.
+    times: str = ""
+
+
 class RunDetail(BaseModel):
     id: str
     #: The French of ``setting``, when known (#466).
@@ -259,6 +267,9 @@ class RunDetail(BaseModel):
     hook_to_choose: bool = False
     #: The archive pictures are offered on the scenes (#305).
     archive_enabled: bool = False
+    archive_uses: list[ArchiveUse] = Field(default_factory=list)
+    #: The scenes that hold every archive the video may have; empty while one more may be chosen.
+    archive_blockers: list[int] = Field(default_factory=list)
     #: Whether scenes may be added, removed or moved (#300), and what each one allows.
     structure: SceneStructure | None = None
     #: The intonations a scene may have (#499), and whether the voice in use plays them.

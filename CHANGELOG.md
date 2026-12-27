@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Images d'archive** (#506) : une étiquette « Archive » sur les scènes concernées, une ligne à l'étape Assemblage avec la scène et le moment, et le bloc est visible même désactivé, avec « Activer ». Aucune image n'est ajoutée automatiquement.
 - **Images d'archive** (#508) : quand Wikimedia est surchargé, l'application réessaie et le dit clairement ; on peut aussi coller l'adresse d'une page Commons. Mêmes contrôles de licence, rien de payant.
 - **D'où vient une image** (#507) : un dessin de Gemini n'est plus affiché « déposé à la main », y compris dans les anciennes vidéos ; une version remise en place le dit. Rien à refaire ni à repayer.
 - **Assemblage** (#525) : une seule barre de 0 à 100 % pour toute la vidéo (images, sous-titres, son), qui ne recule jamais. La vidéo obtenue ne change pas.
