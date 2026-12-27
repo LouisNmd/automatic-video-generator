@@ -18,7 +18,7 @@ temp/*
 .pytest_cache/
 secrets/
 .render/
-frontend/node_modules/
+node_modules/
 frontend/dist/
 build/
 dist/
