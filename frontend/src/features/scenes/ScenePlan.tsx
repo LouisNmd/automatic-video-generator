@@ -357,9 +357,7 @@ export function ImagePlan({
         </p>
       ) : null}
       <p className="small muted">Modifier l'image redessine l'image clé (payant) et refait son clip à l'animation.</p>
-      {sent?.dropped || scene.image_kind === "manual" ? (
-        <p className="small warn">Image déposée à la main : elle reste prioritaire, les textes ne la changent pas.</p>
-      ) : null}
+      <ImageSource kind={scene.image_kind} dropped={!!sent?.dropped} />
       {scene.image_prompt ? (
         <p className="small warn">
           Le prompt de cette image est écrit à la main : c'est lui que vous modifiez ici. Le style commun reste ajouté.
@@ -374,6 +372,15 @@ export function ImagePlan({
       </section>
     </div>
   );
+}
+
+/** Why the texts would not change this image (#507); nothing for an image drawn by Gemini. The server says which. */
+function ImageSource({ kind, dropped }: { kind?: string; dropped: boolean }) {
+  if (kind === "manual" || (dropped && !["generated", "restored", "archive"].includes(kind ?? "")))
+    return <p className="small warn">Image déposée à la main : elle reste prioritaire, les textes ne la changent pas.</p>;
+  if (kind === "restored")
+    return <p className="small warn">Version remise en place par vous : elle est gardée, les textes ne la changent pas.</p>;
+  return kind === "archive" ? <p className="small muted">Image d'archive</p> : null;
 }
 
 /** Proposals of Claude already put in a draft: a remounted panel must not apply one again over a later text. */

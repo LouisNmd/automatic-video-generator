@@ -231,7 +231,11 @@ class KeyframeGenerator:
             if not quiet and (entry is None or entry.kind != MANUAL or entry.sha256 != digest):
                 logger.info(f"{stem} : image déposée à la main, conservée")
             entries[name] = ImageEntry(
-                key=key, file=existing.relative_to(output_dir).as_posix(), kind=MANUAL, sha256=digest
+                key=key,
+                file=existing.relative_to(output_dir).as_posix(),
+                kind=MANUAL,
+                sha256=digest,
+                restored=entry is not None and entry.restored and entry.sha256 == digest,
             )
             return True
         return entry.key == key

@@ -9,7 +9,7 @@ One hand-drawn 2D cartoon style (`visuals.style`). The cast is drawn first; a ke
 `first_image.py` writes the plan of scene 1 with its own prompt; `workflow/first_image.py` decides when (first drawing, or a redraw asked for), never over what the person owns (in doubt, do not replace), never at the price of redrawing another scene, and a failure draws the current plan. `first_image.json` is in no fingerprint. Judged images stay in `tests/fixtures/first_image_judgements.json`, never in a prompt.
 
 ## Never lose an image
-A dropped image always wins and is never overwritten. Any code that replaces an image file calls `visuals/history.archive()` first (`visuals/_remplacées/`): **never `unlink` a generated or dropped image**. `restore()` is free and marks it « manuel ». No automatic cleanup or size limit (ask Louis first); the only deletion is `history.clear()`, confirmed, limited to listed files.
+`origin.py` is the one answer to where an image comes from (generated, dropped, restored, archive, #507); in doubt it is the person's. A dropped image always wins and is never overwritten. Any code that replaces an image file calls `visuals/history.archive()` first (`visuals/_remplacées/`): **never `unlink` a generated or dropped image**. `restore()` is free and marks it « manuel ». No automatic cleanup or size limit (ask Louis first); the only deletion is `history.clear()`, confirmed, limited to listed files.
 
 ## Prompts (`visuals/prompts.py`, `layers/prompts.py`)
 - A scene's `image_prompt` replaces only the scene part, never the common part (#293). `image_texts.drawing` is the one list of texts sent for a drawing: add any new prompt text there.

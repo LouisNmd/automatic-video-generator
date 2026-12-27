@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -235,7 +236,8 @@ class LayerGenerator:
         before = self.load_index(visuals_dir)
         for spec in specs:
             if self._decide(spec, visuals_dir, layers_dir, before, forced) in ("draw", "adopt"):
-                merge_scene(visuals_dir, min(spec.scenes))
+                number = min(spec.scenes)
+                merge_scene(visuals_dir, number, self._frame_key(raw_script, visuals_dir, number))
         index = self.load_index(visuals_dir)
         report = LayersReport(unplayable=unplayable)
         report.scenes_of = {s.id: sorted(s.scenes) for s in specs}
@@ -345,13 +347,16 @@ class LayerGenerator:
             swap_marks(layers_dir, entry, previous.sha256, digest)
         index.layers[spec.id] = entry
 
+    def _frame_key(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> Callable[[], str | None]:
+        return lambda: KeyframeGenerator(self.settings).key_of(raw_script, visuals_dir, scene)
+
     def sync_scene(self, raw_script: dict[str, Any], visuals_dir: Path, scene: int) -> None:
         """Make the drawing of a scene follow its image, after the person changed one or the other (free).
 
         Nothing is drawn: a scene without an image waits for « Dessiner ». A video made before #475 gets its two
         pictures put together here (``merge_scene``).
         """
-        merge_scene(visuals_dir, scene)
+        merge_scene(visuals_dir, scene, self._frame_key(raw_script, visuals_dir, scene))
         specs, used, _ = self.specs(raw_script, {scene}, visuals_dir)
         if not specs or scene_image(visuals_dir, scene) is None:
             return

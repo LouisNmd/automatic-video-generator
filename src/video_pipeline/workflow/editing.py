@@ -22,14 +22,16 @@ from ..core.config import Settings
 from ..core.delivery import DELIVERIES, NEUTRAL
 from ..core.emphasis import emphasis_problem
 from ..core.files import write_json_atomic
-from ..core.run_files import load_script
+from ..core.hashing import sha256_file
+from ..core.run_files import load_script, scene_image
 from ..core.run_lock import run_lock
 from ..core.script_models import EMOTIONS, Camera, Staging, estimated_duration, first_sentence
 from ..core.script_rules import duration_offset, validate_script
 from ..engines.images.layers.generator import LayerGenerator
 from ..engines.images.layers.scene_files import merge_scene
+from ..engines.images.origin import drawings_of
 from ..engines.images.visuals import CAST_DIR, KeyframeGenerator, history
-from ..engines.images.visuals.models import ImageEntry
+from ..engines.images.visuals.models import GENERATED, MANUAL, ImageEntry
 from ..engines.publishing.base import normalize_hashtags
 from ..engines.script import scene_structure
 from . import silent_voice
@@ -321,6 +323,7 @@ def save_edited(
         view.stage == "script" and view.status == "validated" for view in stage_states(run_dir, settings)
     )
     keep_original(run_dir)
+    _mark_generated(run_dir, settings)
     save_script(run_dir, raw)
     if keeps_script:
         revalidate_after_edit(run_dir, settings, "script")
@@ -346,6 +349,7 @@ def restructure(
         before = run_files.read_script(run_dir)
         raw, mapping, warnings = change(before)
         keep_original(run_dir)
+        _mark_generated(run_dir, settings)
         save_script(run_dir, raw)
         scene_structure.move_factcheck(run_dir, mapping)
         if check_script(raw, settings).valid:
@@ -359,6 +363,7 @@ def save_fixed_scene(
     """The correction of a scene the fact-check contested: « Script » stays validated, the check is to redo."""
     with run_lock(run_dir, "factcheck-fix"):
         keep_original(run_dir)
+        _mark_generated(run_dir, settings)
         save_script(run_dir, raw)
         silent_voice.keep_voice(run_dir, settings, before, raw, silent)
         return revalidate_after_edit(run_dir, settings, "script")
@@ -370,6 +375,36 @@ def _follow_image(settings: Settings, raw: dict[str, Any], visuals: Path, scene:
         LayerGenerator(settings).sync_scene(raw, visuals, scene)
     except ValueError as e:  # a script from before the cartoon format: nothing animates it
         logger.debug(f"scène {scene + 1} : pas de dessin à mettre à jour ({e})")
+
+
+def _frame_key(settings: Settings, raw: dict[str, Any], visuals: Path, scene: int) -> Callable[[], str | None]:
+    return lambda: KeyframeGenerator(settings).key_of(raw, visuals, scene)
+
+
+def _mark_generated(run_dir: Path, settings: Settings) -> None:
+    """Drawings marked « manuel » by mistake when a video of before #475 was put together (#507): marked generated
+    again, with the key of the script **as it still is**, just before it changes. So the new text draws them again
+    and nothing else becomes « à refaire ». Opening a video writes nothing.
+    """
+    visuals = run_dir / rs.VISUALS_DIR
+    index = KeyframeGenerator.load_index(visuals)
+    mistaken = [
+        int(name)
+        for name, entry in index.scenes.items()
+        if entry.kind == MANUAL
+        and not entry.key
+        and not entry.restored
+        and (image := scene_image(visuals, int(name))) is not None
+        and any(d.origin == "generated" and d.sha256 == sha256_file(image) for d in drawings_of(visuals, int(name)))
+    ]
+    if not mistaken:
+        return
+    raw = run_files.read_script(run_dir)
+    for scene in mistaken:
+        key = KeyframeGenerator(settings).key_of(raw, visuals, scene)
+        if key:
+            index.scenes[str(scene)].kind, index.scenes[str(scene)].key = GENERATED, key
+    KeyframeGenerator.save_index(visuals, index)
 
 
 def put_image(run_dir: Path, settings: Settings, raw: dict[str, Any], kind: str, name: str, data: bytes) -> None:
@@ -384,7 +419,7 @@ def put_image(run_dir: Path, settings: Settings, raw: dict[str, Any], kind: str,
     visuals = run_dir / rs.VISUALS_DIR
     with run_lock(run_dir, "drop-image"):
         if kind == "scene":
-            merge_scene(visuals, int(name))
+            merge_scene(visuals, int(name), _frame_key(settings, raw, visuals, int(name)))
         drop_image(stem, data, visuals)
         if kind == "scene":
             _follow_image(settings, raw, visuals, int(name))
@@ -396,7 +431,7 @@ def restore_image(run_dir: Path, settings: Settings, raw: dict[str, Any], kind: 
     visuals = run_dir / rs.VISUALS_DIR
     with run_lock(run_dir, "restore-image"):
         if kind == "scene":
-            merge_scene(visuals, int(name))
+            merge_scene(visuals, int(name), _frame_key(settings, raw, visuals, int(name)))
         index = KeyframeGenerator.load_index(visuals)
         entries = index.cast if kind == "cast" else index.scenes
         key = name if kind == "cast" else str(int(name))

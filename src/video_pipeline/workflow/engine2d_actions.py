@@ -28,6 +28,7 @@ from ..engines.images.archive import records
 from ..engines.images.layers.generator import LAYERS_DIR, LayerGenerator
 from ..engines.images.layers.refusals import RecheckResult
 from ..engines.images.layers.scene_files import merge_scene
+from ..engines.images.visuals import KeyframeGenerator
 from ..engines.motion2d.scene2d_effects import INTENSITIES, normalize
 from . import editing
 from .validation import keeping_validations
@@ -173,7 +174,7 @@ def choose_engine(
             # A video made before #475: the two pictures of the scene are put together as the video plays it today,
             # before its mode changes. Nothing shown changes, so nothing validated does either.
             with keeping_validations(run_dir, settings):
-                merge_scene(visuals, index)
+                merge_scene(visuals, index, lambda: KeyframeGenerator(settings).key_of(raw, visuals, index))
         choices = load_choices(visuals)
         choice = choices.scenes.get(str(index), SceneChoice())
         if "mode" in given:

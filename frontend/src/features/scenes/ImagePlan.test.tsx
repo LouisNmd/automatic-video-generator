@@ -19,7 +19,7 @@ let calls: { path: string; method: string; body: unknown }[] = [];
 const asked = vi.fn();
 const saved = vi.fn(async () => {});
 
-function show(answer: unknown) {
+function show(answer: unknown, shown: SceneView = scene) {
   calls = [];
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(url), "http://localhost").pathname;
@@ -29,7 +29,7 @@ function show(answer: unknown) {
     return new Response(JSON.stringify(path.endsWith("/prompt") ? answer : {}));
   }) as typeof fetch;
   render(
-    <ImagePlan base="/api/runs/r1" scene={scene} busy={false} version="v1" cast={[{ id: "a", name: "Ada" }] as never}
+    <ImagePlan base="/api/runs/r1" scene={shown} busy={false} version="v1" cast={[{ id: "a", name: "Ada" }] as never}
       onSave={saved} draftKey="r1:0" onAsk={asked} onSaved={() => {}} />,
   );
 }
@@ -86,6 +86,18 @@ describe("the texts of an image (#391)", () => {
     await userEvent.click(within(card).getByRole("button", { name: "Accepter" }));
     await waitFor(() => expect(calls.map((c) => [c.method, c.path])).toEqual([["POST", "/api/runs/r1/scenes/0/image-text/accept"]]));
     expect((await screen.findByRole("status")).textContent).toContain("ne change pas tant que vous ne la redessinez pas");
+  });
+
+  it.each([
+    ["restored", /Version remise en place par vous/],
+    ["archive", /Image d'archive/],
+    ["generated", null],
+  ])("says where a « %s » image comes from (#507)", async (kind, sentence) => {
+    show(sent({ proposal }), { ...scene, image_kind: kind } as SceneView);
+    await screen.findByRole("region", { name: "Proposition pour l'image de la scène 1" });
+    expect(screen.queryByText(/déposée à la main/)).toBeNull();
+    if (sentence) expect(screen.getByText(sentence)).toBeTruthy();
+    else expect(screen.queryByText(/remise en place|Image d'archive/)).toBeNull();
   });
 
   it("can only refuse an outdated proposal", async () => {

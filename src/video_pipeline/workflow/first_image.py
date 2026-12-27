@@ -27,9 +27,9 @@ from ..engines.hook.choice import read_choice
 from ..engines.hook.models import HookResult
 from ..engines.images.first_image import FirstImage, FirstImageError, FirstImageWriter, Written, sentence_hash
 from ..engines.images.image_texts import keep_french
+from ..engines.images.origin import drawings_of, image_source
 from ..engines.images.shot_review import exclusions, plan_fingerprint, proposal_problems
 from ..engines.images.visuals import KeyframeGenerator
-from ..engines.images.visuals.models import MANUAL
 from ..engines.images.visuals.prompts import keyframe_prompt
 from ..engines.montage.captions import opening_layout
 from . import editing
@@ -58,8 +58,11 @@ def _dropped_still(visuals: Path) -> bool:
     still = scene_image(visuals, 0)
     if still is None:
         return False
-    entry = KeyframeGenerator.load_index(visuals).scenes.get("0")
-    return entry is None or entry.kind == MANUAL or entry.sha256 != sha256_file(still)
+    drawn = drawings_of(visuals, 0)
+    if image_source(still, KeyframeGenerator.load_index(visuals).scenes.get("0"), drawn) != "generated":
+        return True
+    # A refused drawing the person chose to keep is theirs too: only « Redessiner » replaces it.
+    return any(d.origin == "kept" and d.sha256 == sha256_file(still) for d in drawn)
 
 
 def _machine_plan(run_dir: Path, script: Script, record: FirstImage | None) -> bool:
