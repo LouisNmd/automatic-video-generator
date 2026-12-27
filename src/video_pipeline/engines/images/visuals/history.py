@@ -191,6 +191,7 @@ def restore(visuals_dir: Path, stem: Path, version_id: str, current: ImageEntry 
         kind=MANUAL,
         sha256=_sha(target),
         prompt=chosen.prompt,
+        restored=True,
     )
 
 

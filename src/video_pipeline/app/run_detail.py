@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -24,9 +24,8 @@ from ..core.config import Settings, round_duration
 from ..core.delivery import DELIVERIES, NEUTRAL, NEUTRAL_LABEL, known
 from ..core.diagram_plan import DIAGRAM_DIR, PLAN, SIGHTINGS
 from ..core.drawings import INDEX as LAYERS_INDEX
-from ..core.drawings import LAYERS_DIR
+from ..core.drawings import LAYERS_DIR, LayerEntry
 from ..core.french_texts import french_of
-from ..core.hashing import sha256_file
 from ..core.run_files import CREDITS, load_script
 from ..core.run_lock import is_locked
 from ..core.scene2d_choices import CHOICES as LAYERS_CHOICES
@@ -45,10 +44,10 @@ from ..engines.images.archive import records
 from ..engines.images.archive.records import Record as ArchiveRecord
 from ..engines.images.image_texts import PROPOSALS, TRANSLATIONS
 from ..engines.images.layers.scene_files import scene_versions
+from ..engines.images.origin import drawings_of, image_source
 from ..engines.images.shot_review import REVIEW_FILE as SHOT_REVIEW
 from ..engines.images.visuals import CAST_DIR, history
 from ..engines.images.visuals import INDEX as VISUALS_INDEX
-from ..engines.images.visuals.models import MANUAL
 from ..engines.images.visuals.prompts import generated_keyframe_prompt, generated_motion_prompt
 from ..engines.montage.captions import reading_speed
 from ..engines.montage.key_words import key_words
@@ -371,7 +370,7 @@ def _scene_view(run_dir: Path, settings: Settings, i: int, raw: dict[str, Any], 
         delivery=known(raw.get("delivery")) or NEUTRAL,
         emphasis=raw.get("emphasis") or None,
         image=media(run_dir, image),
-        image_kind=_kind(image, entry),
+        image_kind=_kind(image, entry, drawings_of(visuals_dir, i), i in archives),
         versions=_versions(run_dir, visuals_dir, scene_versions(visuals_dir, i)),
         prompt=entry.get("prompt") or None,
         image_prompt=raw.get("image_prompt") or None,
@@ -766,16 +765,12 @@ def _blocking(detail: RunDetail) -> list[QualityWarningView]:
     return found
 
 
-def _kind(image: Path | None, entry: dict[str, Any]) -> str:
-    """generated / manual / missing. An image that is not the one recorded in the index was dropped by hand."""
+def _kind(image: Path | None, entry: dict[str, Any], drawn: Iterable[LayerEntry] = (), archived: bool = False) -> str:
+    """generated / manual (dropped) / restored / archive / missing (:mod:`..engines.images.origin`)."""
     if image is None:
         return "missing"
-    if not entry or entry.get("kind") == MANUAL:
-        return "manual"
-    recorded = entry.get("sha256")
-    if recorded and recorded != sha256_file(image):
-        return "manual"
-    return "generated"
+    source = image_source(image, entry, drawn, archived)
+    return "manual" if source == "dropped" else source
 
 
 async def watch_run(run_dir: Path, stop: asyncio.Event, heartbeat: float = 15.0) -> AsyncIterator[str]:

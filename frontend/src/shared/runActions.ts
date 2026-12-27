@@ -3,6 +3,8 @@ import type { ClipModelView } from "../api/client";
 export const IMAGE_KINDS: Record<string, string> = {
   generated: "générée",
   manual: "déposée à la main",
+  restored: "remise en place",
+  archive: "image d'archive",
   missing: "manquante",
 };
 

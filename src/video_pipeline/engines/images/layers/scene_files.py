@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from ....core.beam_place import load_placement, save_placement
 from ....core.drawings import (
     IN_PLACE,
     LAYERS_DIR,
+    LayerEntry,
     LayersIndex,
     SceneLayers,
     load_index,
@@ -24,7 +26,7 @@ from ....core.scene2d_choices import choice_of
 from ....core.scene_picture import drawing_apart, shown_image, two_images
 from ....core.staging import Recipe
 from ..visuals import KeyframeGenerator, history
-from ..visuals.models import MANUAL, ImageEntry
+from ..visuals.models import COMPOSED, GENERATED, MANUAL, ImageEntry
 from .specs import LayerSpec
 
 __all__ = ["IMAGE_SUFFIXES", "layer_key", "merge_scene", "register", "scene_versions"]
@@ -78,12 +80,24 @@ def scene_versions(visuals_dir: Path, scene: int) -> list[history.Version]:
     return found + [v.model_copy(update={"id": DRAWING_PREFIX + v.id}) for v in older]
 
 
-def merge_scene(visuals_dir: Path, scene: int) -> bool:
+def _entry_of(drawing: LayerEntry, name: str, digest: str, frame_key: Callable[[], str | None] | None) -> ImageEntry:
+    """What the index says of a drawing moved in place: still the person's when it was, else still generated."""
+    if drawing.origin != "generated":
+        return ImageEntry(key="", file=name, kind=MANUAL, sha256=digest, prompt=drawing.prompt)
+    key = None if frame_key is None else frame_key()
+    kind = GENERATED if key else COMPOSED  # as a drawing made today: without a key it is left to the drawings
+    return ImageEntry(key=key or "", file=name, kind=kind, sha256=digest, prompt=drawing.prompt)
+
+
+def merge_scene(visuals_dir: Path, scene: int, frame_key: Callable[[], str | None] | None = None) -> bool:
     """Put together the two pictures of a scene of a video made before #475. Nothing is deleted.
 
     The image of the scene is the one the video plays: the drawing when the scene is played in 2D, else the image in
     place. The other one joins the « Versions » of the scene, with the older drawings. Returns True when the file in
     place changed. To call under the run lock, before the person's action on the scene.
+
+    A generated drawing stays generated (#507); ``frame_key`` gives the key of the key frame of the scene as it is
+    now, so that it is drawn again only once a text changes.
     """
     layers = load_index(visuals_dir)
     entry = drawing_apart(visuals_dir, scene, layers)
@@ -107,7 +121,7 @@ def merge_scene(visuals_dir: Path, scene: int) -> bool:
         if in_place is not None:
             history.archive(visuals_dir, stem, previous, version_id=IN_PLACE_ID)
         os.replace(drawing, target)
-        shown.scenes[str(scene)] = ImageEntry(key="", file=target.name, kind=MANUAL, sha256=drawn, prompt=entry.prompt)
+        shown.scenes[str(scene)] = _entry_of(entry, target.name, drawn, frame_key)
         KeyframeGenerator.save_index(visuals_dir, shown)
         entry.file, digest = IN_PLACE + target.name, drawn
     else:

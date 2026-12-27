@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 #: How an image was obtained.
 GENERATED = "generated"
@@ -20,6 +22,15 @@ class ImageEntry(BaseModel):
     kind: str = GENERATED
     sha256: str | None = None
     prompt: str = ""
+    #: A version the person put back (#507): kept like a dropped image, but said as what it is.
+    restored: bool = False
+
+    @model_serializer(mode="wrap")
+    def _only_when_restored(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if not self.restored:
+            del data["restored"]  # the index of every other image is written as before
+        return data
 
 
 class VisualsIndex(BaseModel):
