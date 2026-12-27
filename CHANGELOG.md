@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 2.0.0 — décembre 2026
 
 - **Images d'archive** (#506) : une étiquette « Archive » sur les scènes concernées, une ligne à l'étape Assemblage avec la scène et le moment, et le bloc est visible même désactivé, avec « Activer ». Aucune image n'est ajoutée automatiquement.
 - **Images d'archive** (#508) : quand Wikimedia est surchargé, l'application réessaie et le dit clairement ; on peut aussi coller l'adresse d'une page Commons. Mêmes contrôles de licence, rien de payant.
