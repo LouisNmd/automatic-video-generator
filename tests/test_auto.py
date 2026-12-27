@@ -26,7 +26,7 @@ from video_pipeline.engines.voice.voice_generator import VoiceGenerator
 from video_pipeline.workflow import auto, first_image, writing
 from video_pipeline.workflow.auto_state import AutoState
 from video_pipeline.workflow.pipeline import Pipeline
-from video_pipeline.workflow.planning import plan_auto
+from video_pipeline.workflow.planning import AUTO_NOTES, plan_auto
 from video_pipeline.workflow.validation import stage_states, validate_stage
 
 from .conftest import make_color_image, make_tone, requires_ffmpeg
@@ -280,7 +280,7 @@ def test_the_quote_counts_the_rewrites_in_its_high_bound_only(pipe: Pipeline) ->
     plan = plan_auto(_new(pipe), pipe.settings)
     corrections = next(item for item in plan.items if item.step == "corrections")
     assert corrections.usd_low == 0 and corrections.usd_high > 0 and plan.usd_high > plan.usd_low
-    assert plan.notes == ["Aucun clip animé. Rien n'est publié."]
+    assert plan.notes == list(AUTO_NOTES)
 
 
 def test_auto_and_until_cannot_be_asked_together() -> None:

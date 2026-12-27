@@ -13,6 +13,7 @@ Token on every request (except `/api/health`), local `Host` only, cross-origin c
 - A paid action answers 409 with its plan until `confirmed`; a model whose key is missing is refused (422) before that. A balance warning never blocks.
 - The picked clip model is never stored unless « Utiliser ce modèle par défaut ».
 - The front shows what the server says and computes nothing (stale stages, « Réassembler », previews).
+- « Tout faire d'une traite » (#528): one confirmation (`POST …/auto`, or `all_in_one` on a new video), then the `auto` command in the worker. `auto_view.py` writes every sentence, amount and « À revoir » line from `auto.json`; a stage done by the chain keeps `auto` until the person validates it.
 - A change of the API: `npm run gen:openapi && npm run gen:types`.
 - A new run file that a screen shows goes into `run_detail.WATCHED`, else the page does not refresh (#464).
 - `run_detail.py` is tolerant: a missing or broken file is an explicit state, never a 500.

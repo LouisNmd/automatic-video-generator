@@ -33,6 +33,7 @@ export function RunCard({ run }: { run: RunSummary }) {
         {run.error ? <p className="error">{run.error}</p> : <StepBadges steps={run.steps ?? {}} />}
         <p className="small">
           {run.has_final ? <Badge tone="ok">Vidéo finale prête</Badge> : <Badge>Pas encore montée</Badge>}
+          {run.auto_label ? <Badge tone="attention">{run.auto_label}</Badge> : null}
           {(run.published ?? []).map((p) => (
             <Badge key={p.platform} tone="ok">
               {p.url ? (

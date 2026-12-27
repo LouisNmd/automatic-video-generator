@@ -12,6 +12,7 @@ from . import (
     ambience,
     archive,
     assembly,
+    auto,
     balances,
     clips,
     costs,
@@ -52,6 +53,7 @@ def register_routes(app: FastAPI, api: Api) -> None:
     script.register_reading(app, api)
     scenes.register_motion(app, api)
     stages.register(app, api)
+    auto.register(app, api)
     jobs.register_tasks(app, api)
     system.register_bug_report(app, api)
     engine2d.register(app, *common)

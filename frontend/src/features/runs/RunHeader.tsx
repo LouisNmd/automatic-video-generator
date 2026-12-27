@@ -28,15 +28,6 @@ export function RunHeader({ r }: { r: RunCtx }) {
   const all = detail.quality ?? [];
   const blocking = all.filter((a) => a.level === "blocking");
   const watch = all.filter((a) => a.level !== "blocking");
-  /** Opens the stage of an alert and, when it is about a scene, that scene (the board for the stages it draws). */
-  const open = (alert: Alert) => {
-    const scene = alert.scene ?? null;
-    const inBoard = r.boardMode && scene !== null && ["keyframes", "clips", "assemble"].includes(alert.stage);
-    const target = inBoard || alert.stage === "clips" ? "keyframes" : alert.stage;
-    void r.go(target).then(() => {
-      if (scene !== null) r.setFocusScene({ index: scene, seq: Date.now() });
-    });
-  };
   return (
     <>
       <p className="small">
@@ -75,7 +66,12 @@ export function RunHeader({ r }: { r: RunCtx }) {
             </p>
           </div>
         </Disclosure>
-        <AlertsButton alerts={watch} blocking={blocking.length} stageLabel={r.labelOf} onOpen={open} />
+        <AlertsButton alerts={watch} blocking={blocking.length} stageLabel={r.labelOf} onOpen={(alert: Alert) => r.openAt(alert.stage, alert.scene ?? null)} />
+        {detail.finish_label ? (
+          <Button onClick={r.finishAllInOne} disabled={r.busy}>
+            {detail.finish_label}
+          </Button>
+        ) : null}
         <BugReportButton run={r.id} scene={r.inBoard ? r.sceneIndex : null} />
         <Disclosure title="⋯" summaryProps={{ "aria-label": "Autres options de la vidéo" }}>
           <div className="run-pop">
@@ -94,7 +90,7 @@ export function RunHeader({ r }: { r: RunCtx }) {
             <p key={`${alert.stage}-${alert.message}`} className="error">
               <strong>À corriger · </strong>
               {alert.message}{" "}
-              <LinkButton className="small" onClick={() => open(alert)}>
+              <LinkButton className="small" onClick={() => r.openAt(alert.stage, alert.scene ?? null)}>
                 Ouvrir l'étape
               </LinkButton>
             </p>

@@ -17,7 +17,7 @@ import type { JobInfo } from "./JobPanel";
 import { anySceneMade, boardStages, hasBoard, sceneDrafts, type PlanProposal } from "./board";
 import type { RunActionBody } from "./runActions";
 import { runJobs } from "../api/jobs";
-import { getRun, listClipModels, runBase, runEventsUrl, runStage as startStage, stagePlan, startRunJob, validateStage } from "../api/runs";
+import { getRun, listClipModels, runBase, runEventsUrl, runStage as startStage, stagePlan, startAuto, startRunJob, validateStage } from "../api/runs";
 import { rewriteMotion as motion, validateScene as postSceneValidation } from "../api/scenes";
 import { proofreadScript as proofread, reviewScript as review, rewriteScript as rewrite, saveScript, writeScenePlan } from "../api/script";
 
@@ -222,6 +222,15 @@ export function useRun(id: string, stage?: string, scene?: number) {
     setPicked(name);
   };
 
+  /** Opens a stage and, when a line or an alert is about a scene, that scene (the board for the stages it draws). */
+  const openAt = (stageName: string, sceneNumber: number | null) => {
+    const onBoard = boardMode && sceneNumber !== null && ["keyframes", "clips", "assemble"].includes(stageName);
+    const target = onBoard || stageName === "clips" ? "keyframes" : stageName;
+    void go(target).then(() => {
+      if (sceneNumber !== null) setFocusScene({ index: sceneNumber, seq: Date.now() });
+    });
+  };
+
   /** One task: asks for the confirmation of a paid action, then follows the task it started. */
   const startJob = async (title: string, send: (confirmed: boolean) => Promise<JobView>, warning?: string, started?: () => void) => {
     setActionError(null);
@@ -246,6 +255,8 @@ export function useRun(id: string, stage?: string, scene?: number) {
   };
   const runAction = (body: RunActionBody, title: string, warning?: string) =>
     guarded(() => startJob(title, post(startRunJob, { ...body }), warning));
+  const finishAllInOne = () =>
+    guarded(() => startJob(detail?.finish_label ?? "Terminer d'une traite", post(startAuto, {})));
   const runStage = (name: string) =>
     guarded(() => startJob(`Lancer « ${labelOf(name)} »`, post((run, sent) => startStage(run, name, sent), { model: modelId })));
   // The folded blocks of « Script »: a review the person asks for opens its own, so that its result is seen (#407).
@@ -367,7 +378,7 @@ export function useRun(id: string, stage?: string, scene?: number) {
     rewriting, setRewriting, proposal, setProposal, planProposal, setPlanProposal, proposePlan,
     models, model, modelId, loadModels, runCost,
     stages, current, currentState, nextStage, boardMode, showBoard, castPending, scenesBlocker, inBoard, viewStages, viewCurrent, viewStageTitle, assembleFromBoard,
-    canValidate, canRun, shows, go, labelOf,
+    canValidate, canRun, shows, go, openAt, finishAllInOne, labelOf,
     scenesList,
     runAction, runStage, reviewScript, proofreadScript, rewriteScript, instructions, setInstructions, rewriteForDuration, rewriteMotion, validateCurrent, validateScene,
     onSaved, onFactcheckFixed, guardEdit, drafts, opened, setOpen,

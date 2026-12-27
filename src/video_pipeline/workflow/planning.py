@@ -520,34 +520,76 @@ def plan_auto(run_dir: Path, settings: Settings) -> Plan:
     rewrites a false claim may need.
     """
     settings = rs.settings_of_run(run_dir, settings)
-    plan = Plan(action="auto")
     raw = read_json(run_dir / rs.SCRIPT)
     written = isinstance(raw, dict)
-    rest = plan_run(run_dir, settings, "resume") if written else _plan_whole_run(settings)
-    for item in rest.items:
-        plan.add(item.step, item.label, Estimate(usd_low=item.usd_low, usd_high=item.usd_high, detail=""), item.count)
+    plan = Plan(action="auto")
+    _add_items(plan, plan_run(run_dir, settings, "resume") if written else _plan_whole_run(settings))
     state = RunState.load(run_dir)
-    scenes = len(raw["scenes"]) if written else round(sum(settings.project.scene_count) / 2)
-    if settings.hook.enabled and "hook" not in state.validations and read_choice(run_dir) is None:
-        hook = estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
-        plan.add("hook", "Recherche d'accroche (Claude)", hook)
+    scenes = len(raw["scenes"]) if written else _typical_scenes(settings)
+    if "hook" not in state.validations and read_choice(run_dir) is None:
+        _add_hook(plan, settings)
     if written:
-        for item in plan_layers(run_dir, settings).items:
-            estimate = Estimate(usd_low=item.usd_low, usd_high=item.usd_high, detail="")
-            plan.add(item.step, item.label, estimate, item.count)
+        _add_items(plan, plan_layers(run_dir, settings))
     else:
-        extra = estimate_images(settings, scenes)
-        plan.add("layers", "Dessins 2D (selon le script)", Estimate(usd_low=0, usd_high=extra.usd_high, detail=""))
+        _add_possible_layers(plan, settings, scenes)
     if load_plan(run_dir).scenes == {}:
         plan.add("diagram", "Schéma animé (Claude)", estimate_diagram(settings, scenes, scenes))
     if not read_titles(run_dir).searches:
         plan.add("titles", "Titres (Claude)", estimate_titles(settings))
-    if settings.factcheck.enabled and "factcheck" not in state.validations:
+    if "factcheck" not in state.validations:
+        _add_corrections(plan, settings)
+    plan.notes = list(AUTO_NOTES)
+    return plan
+
+
+def plan_new_auto(settings: Settings) -> Plan:
+    """:func:`plan_auto` for a video that does not exist yet: typical counts."""
+    plan = Plan(action="auto")
+    scenes = _typical_scenes(settings)
+    _add_items(plan, _plan_whole_run(settings))
+    _add_hook(plan, settings)
+    _add_possible_layers(plan, settings, scenes)
+    plan.add("diagram", "Schéma animé (Claude)", estimate_diagram(settings, scenes, scenes))
+    plan.add("titles", "Titres (Claude)", estimate_titles(settings))
+    _add_corrections(plan, settings)
+    plan.notes = list(AUTO_NOTES)
+    return plan
+
+
+#: What the one confirmation of an all-in-one run says (#528).
+AUTO_NOTES = (
+    "Aucun arrêt pour relire. Si une étape est ratée, les suivantes seront peut-être à refaire, et à repayer.",
+    "Aucun clip animé. Rien n'est publié.",
+    "Gardez le Mac ouvert et branché.",
+)
+
+
+def _typical_scenes(settings: Settings) -> int:
+    return round(sum(settings.project.scene_count) / 2)
+
+
+def _add_items(plan: Plan, other: Plan) -> None:
+    for item in other.items:
+        estimate = Estimate(usd_low=item.usd_low, usd_high=item.usd_high, detail="")
+        plan.add(item.step, item.label, estimate, item.count)
+
+
+def _add_hook(plan: Plan, settings: Settings) -> None:
+    if settings.hook.enabled:
+        hook = estimate_hook(settings, author_checks=MAX_AUTHOR_CHECKS, ranked=MAX_RANKED)
+        plan.add("hook", "Recherche d'accroche (Claude)", hook)
+
+
+def _add_possible_layers(plan: Plan, settings: Settings, scenes: int) -> None:
+    high = estimate_images(settings, scenes).usd_high
+    plan.add("layers", "Dessins 2D (selon le script)", Estimate(usd_low=0, usd_high=high, detail=""))
+
+
+def _add_corrections(plan: Plan, settings: Settings) -> None:
+    if settings.factcheck.enabled:
         one = estimate_rewrite(settings).usd_high + estimate_coherence(settings).usd_high
         high = 2 * one + estimate_claude(settings, "factcheck").usd_high
         plan.add("corrections", "Corrections de faits, si besoin", Estimate(usd_low=0, usd_high=high, detail=""))
-    plan.notes = ["Aucun clip animé. Rien n'est publié."]
-    return plan
 
 
 def plan_stage(run_dir: Path, settings: Settings, stage: str, clip_model: str | None = None) -> Plan:

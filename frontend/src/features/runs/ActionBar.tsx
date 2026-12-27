@@ -233,7 +233,14 @@ function stagePlan(r: RunCtx): BarPlan {
       ...none,
       why: r.boardMode ? "Les scènes ne sont pas encore là : voir le message ci-dessus." : "Cette vidéo ne peut plus être modifiée ici.",
     };
-  if (r.inBoard) return boardPlan(r, { waiting, relaunch });
+  if (r.inBoard) {
+    const board = boardPlan(r, { waiting, relaunch });
+    // Drawn by the chain and not read (#528): the mark is given from here.
+    if (!state.auto || state.status !== "validated") return board;
+    return { ...board, secondary: [validate("Valider les images"), ...board.secondary] };
+  }
+  if (state.auto && state.status === "validated" && current !== "assemble")
+    return { primary: validate("Valider"), secondary, why: waiting ?? "Fait automatiquement, non relu." };
   if (
     current === "voice" &&
     (state.status === "to_validate" || state.status === "validated")
@@ -273,6 +280,12 @@ function stagePlan(r: RunCtx): BarPlan {
         primary: { ...relaunch(""), label: "Assembler la vidéo · gratuit", assembles: true },
         secondary,
         why: because(null),
+      };
+    if (state.status === "validated" && state.auto)
+      return {
+        primary: validate("Valider et passer à la publication"),
+        secondary: [again, ...secondary],
+        why: because("Fait automatiquement, non relu."),
       };
     if (state.status === "validated")
       return {

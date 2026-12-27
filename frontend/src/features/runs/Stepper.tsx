@@ -48,14 +48,16 @@ export function Stepper({
           (board ? (stage.status === "validated" ? "prête" : stage.status === "ready" ? "à compléter" : null) : null) ??
           STAGE_STATUS_TEXT[stage.status] ??
           stage.status;
-        const label = `${index + 1}. ${stage.label} : ${stage.forced ? "validée de force" : text}`;
+        // Done by « Tout faire d'une traite » and not read since (#528): never shown as validated.
+        const unread = !!stage.auto && !stage.forced && stage.status === "validated";
+        const label = `${index + 1}. ${stage.label} : ${stage.forced ? "validée de force" : unread ? "fait automatiquement, non relu" : text}`;
         const first = stages
           .slice(0, index)
           .find((s) => s.status !== "validated" && s.status !== "skipped" && s.stage !== "scenes");
         const hint = stage.status === "locked" && first ? `Validez d'abord « ${first.label} »` : null;
         const shown = current === stage.stage;
         const progress = stage.stage === "scenes" && stage.status !== "validated" ? stage.detail : stage.status === "running" ? stage.detail : null;
-        const extra = stage.forced ? "validée de force" : TEXT_SHOWN.has(stage.status) || board ? text : null;
+        const extra = stage.forced ? "validée de force" : unread ? "non relu" : TEXT_SHOWN.has(stage.status) || board ? text : null;
         return (
           <li key={stage.stage} className={`step-li step-li-${stage.status}`}>
             <Button
@@ -67,7 +69,7 @@ export function Stepper({
               onClick={() => onSelect(stage.stage)}
             >
               <span className="step-num" aria-hidden="true">
-                {GLYPH[stage.status] ?? ""}
+                {unread ? "A" : (GLYPH[stage.status] ?? "")}
               </span>
               <span className="step-label">{stage.label}</span>
               {progress ? <span className="step-state small">{progress}</span> : extra ? <span className="step-state small">{extra}</span> : null}

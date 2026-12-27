@@ -28,6 +28,7 @@
  "POST /api/runs/{run}/scenes/{index}/{part}/validate validate_scene_part_route",
  "POST /api/runs/{run}/scenes/{index}/{part}/reopen reopen_scene_part_route",
  "POST /api/runs/{run}/stages/{stage}/run run_stage",
+ "POST /api/runs/{run}/auto start_auto",
  "GET /api/jobs jobs",
  "GET /api/jobs/{job_id} job",
  "POST /api/jobs/{job_id}/stop stop_job",

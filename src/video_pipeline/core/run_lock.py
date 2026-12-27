@@ -53,6 +53,16 @@ def is_locked(run_dir: Path) -> bool:
     return False
 
 
+def locked_by(run_dir: Path) -> str:
+    """The command holding the lock of ``run_dir`` (``auto``…), or an empty string when nothing does."""
+    if not is_locked(run_dir):
+        return ""
+    try:
+        return (run_dir / LOCK_FILE).read_text(encoding="utf-8").split(" ", 1)[0]
+    except OSError:
+        return ""
+
+
 @contextmanager
 def run_lock(run_dir: Path, command: str = "") -> Iterator[None]:
     """Hold the lock of ``run_dir`` while the block runs; released even on error.

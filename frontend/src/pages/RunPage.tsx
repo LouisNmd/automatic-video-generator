@@ -3,6 +3,7 @@ import { DraftsContext } from "../shared/drafts";
 import type { PlanProposal } from "../shared/board";
 import { JobPanel } from "../shared/JobPanel";
 import { ActionBar } from "../features/runs/ActionBar";
+import { AutoBanner } from "../features/runs/AutoBanner";
 import { AssembleStage } from "../features/montage/AssembleStage";
 import { CastStage } from "../features/cast/CastStage";
 import { FactcheckStage } from "../features/factcheck/FactcheckStage";
@@ -29,6 +30,7 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
     <DraftsContext.Provider value={r.drafts}>
     <article className="run-page">
       <RunHeader r={r} />
+      <AutoBanner r={r} />
       <StageBar r={r} />
       <div className="job-slot">
       {r.jobId ? (
@@ -45,6 +47,9 @@ export function RunPage({ id, stage, scene }: { id: string; stage?: string; scen
               r.setProposal({ scene: r.rewriting, motion: motions[String(r.rewriting)], motion_fr: french, seq: Date.now() });
             }
             r.setRewriting(null);
+            // The chain is over while this video is on screen: its « Publication » opens (#528). Never otherwise.
+            const chain = finished.command?.[0] === "auto" || finished.command?.includes("--auto");
+            if (chain && finished.status === "done") void r.go("publish");
             const planned = finished.result as ({ scene?: number; shot?: unknown } & object) | null;
             if (planned?.shot) r.setPlanProposal({ ...(planned as Omit<PlanProposal, "seq">), seq: Date.now() });
             r.load();

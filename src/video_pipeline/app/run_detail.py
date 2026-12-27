@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..core import costs
 from ..core import run_state as rs
 from ..core.assembly_options import AssemblyOptions
 from ..core.clip_index import INDEX as CLIPS_INDEX
@@ -66,6 +67,7 @@ from ..engines.titles.title_engine import TITLES_FILE
 from ..engines.voice.silent_edits import silent_equivalent
 from ..engines.voice.voice_generator import expressive_model
 from ..workflow import assembled, diagram_choice
+from ..workflow.auto_state import AUTO_FILE
 from ..workflow.editing import check_script
 from ..workflow.hook_choice import HOOK_BEFORE
 from ..workflow.legacy_edit import assembled_with_diagram
@@ -76,6 +78,7 @@ from ..workflow.scene_actions import next_scene_to_validate
 from ..workflow.scene_validation import ScenePartState, costs_by_scene, scene_states
 from ..workflow.silent_voice import voice_impact
 from ..workflow.validation import for_screen, screen_label, stage_states
+from .auto_view import auto_view, finish_label
 from .costs_report import run_total
 from .layers_review import layers_review
 from .plan_view import plan_view
@@ -162,6 +165,8 @@ def media(run_dir: Path, path: Path | None) -> Media | None:
 #: refreshes the page: it enters no cache key and no stage fingerprint.
 WATCHED = (
     rs.MANIFEST,
+    AUTO_FILE,
+    costs.COSTS,
     rs.SCRIPT,
     rs.FACTCHECK,
     rs.TIMELINE,
@@ -650,6 +655,8 @@ def build_detail(run_dir: Path, settings: Settings, running: str | None = None) 
     except Exception as e:  # the panel must never stop the page from opening
         problems.append(f"panneau Qualité non calculé : {e}")
     detail.problems = problems
+    detail.auto = auto_view(run_dir, detail.stages)
+    detail.finish_label = finish_label(run_dir)
     return detail
 
 

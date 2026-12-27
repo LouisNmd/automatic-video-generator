@@ -118,13 +118,13 @@ export function NewVideoPage() {
     }
   };
 
-  const create = async () => {
+  const create = async (allInOne = false) => {
     setError(null);
     const from = chosen.current;
     const title = from && stillAbout(form.topic, from.subject) ? from.title : "";
     try {
-      const started = await withConfirmation(ask, "Créer la vidéo", (confirmed) =>
-        createRun({ ...form, title, confirmed }),
+      const started = await withConfirmation(ask, allInOne ? "Tout faire d'une traite" : "Créer la vidéo", (confirmed) =>
+        createRun({ ...form, title, confirmed, ...(allInOne ? { all_in_one: true } : {}) }),
       );
       if (started) setJob(started);
     } catch (e) {
@@ -203,7 +203,10 @@ export function NewVideoPage() {
           </p>
         ) : null}
         <div className="actions">
-          <Button variant="primary" busy={!!job} disabled={!form.topic.trim()} onClick={create}>
+          <Button disabled={!form.topic.trim() || !!job} onClick={() => create(true)}>
+            Tout faire d'une traite
+          </Button>
+          <Button variant="primary" busy={!!job} disabled={!form.topic.trim()} onClick={() => create()}>
             Créer la vidéo
           </Button>
         </div>

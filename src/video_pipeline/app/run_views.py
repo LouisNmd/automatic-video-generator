@@ -12,6 +12,7 @@ from ..workflow.quality import SOURCES_URL
 from ..workflow.readiness import Readiness
 from ..workflow.scene_validation import ScenePartState
 from ..workflow.validation import StageState
+from .auto_view import AutoView
 from .layers_review import ReviewItem
 from .runs import PublicationSummary, StepSummary
 
@@ -328,3 +329,7 @@ class RunDetail(BaseModel):
     missing: list[str] = Field(default_factory=list)
     #: Files that could not be read, in French.
     problems: list[str] = Field(default_factory=list)
+    #: The all-in-one run of this video, while there is something to say about it (#528).
+    auto: AutoView | None = None
+    #: « Terminer d'une traite » or « Reprendre d'une traite », None once assembled or while a task runs.
+    finish_label: str | None = None
