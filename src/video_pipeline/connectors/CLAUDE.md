@@ -26,4 +26,4 @@ WaveSpeedAI only (`WAVESPEED_API_KEY`; a key works after a first top-up). The ke
 ## Others
 - `ffmpeg.py`: FFmpeg needs libass; `ffprobe` is required too.
 - `balances.py`: short timeouts, 2 tries, every failure a French status; free reads. Anthropic's Admin cost report is unavailable to individual accounts (checked 11 December 2026).
-- `edge_tts.py`: free fallback voice. `wikimedia.py`: licences filtered by code, a User-Agent is required. `downloads.py`: HTTPS downloads checked by SHA-256.
+- `edge_tts.py`: free fallback voice. `wikimedia.py`: licences filtered by code, a User-Agent is required; only a passing overload is tried again (3 calls at most, #508), and the search route makes one attempt so that the screen waits and says why. `downloads.py`: HTTPS downloads checked by SHA-256.
