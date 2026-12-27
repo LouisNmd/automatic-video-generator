@@ -7,6 +7,8 @@ export const listRuns = () => api<RunSummary[]>("/api/runs");
 export const getRun = (run: string) => api<RunDetail>(runBase(run));
 export const runEventsUrl = (run: string) => `${runBase(run)}/events`;
 export const createRun = (form: object) => api<JobView>("/api/runs", json("POST", form));
+/** « Terminer / Reprendre d'une traite » (#528): answers 409 with the quote until ``confirmed``. */
+export const startAuto = (run: string, body: object) => api<JobView>(`${runBase(run)}/auto`, json("POST", body));
 
 /** What running a stage would cost; ``model`` is the animation model, when one is chosen. */
 export const stagePlan = (run: string, stage: string, model: string | null) =>

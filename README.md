@@ -320,6 +320,10 @@ Les étapes, dans l'ordre : `script`, `factcheck` (vérification), `voice` (voix
 
 ### Tout faire d'une traite
 
+Dans l'application : sur « Nouvelle vidéo », **Tout faire d'une traite** (à côté de « Créer la vidéo ») ; sur une vidéo pas encore assemblée, **Terminer d'une traite** en haut de sa page. Une seule confirmation donne le prix par étape et au total ; ensuite la page suit l'étape en cours et le coût réel (en rouge au-delà du maximum prévu, sans arrêter). « Arrêter » garde tout ce qui est fait, et « Reprendre d'une traite » continue avec le devis de ce qui reste. À la fin, « Vidéo non relue » liste ce qu'il faut revoir ; « Publication » ne s'ouvre que si cette vidéo est affichée, sinon la liste des vidéos la signale.
+
+En ligne de commande :
+
 ```bash
 video-gen generate "Le sujet" --auto   # du sujet à la vidéo assemblée
 video-gen auto output/<run>            # à partir de la première étape non passée

@@ -18,6 +18,7 @@ Read `docs/charte-graphique.md` before touching a screen: controls and dialogs f
 - Accessibility: state written with symbol and text, content on hover also reachable by click and keyboard.
 
 - `RunDetail.quality` is the single alert list (#228): a `blocking` one is also written as a line, never in a hover only.
+- « Tout faire d'une traite » (#528): `features/runs/AutoBanner.tsx` shows the server's view; a stage with `auto` is never written « validée » (stepper, stage head, bar offers « Valider »); « Publication » opens at the end only if that video is on screen.
 - « Publication » (#232): reminder ticks live in `localStorage` only; « Terminer » is never blocked.
 
 ## Checks

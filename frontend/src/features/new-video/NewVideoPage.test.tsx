@@ -96,3 +96,17 @@ test("the new video page says that only the script is written, then every stage 
   renderPage();
   expect(screen.getByText(/Seul le script est écrit/)).toBeTruthy();
 });
+
+test("« Tout faire d'une traite » asks for the whole chain; « Créer la vidéo » is unchanged", async () => {
+  renderPage();
+  await pick();
+  await userEvent.click(screen.getByRole("button", { name: "Tout faire d'une traite" }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0].all_in_one).toBe(true);
+  cleanup();
+  renderPage();
+  await pick();
+  await userEvent.click(screen.getByRole("button", { name: "Créer la vidéo" }));
+  await waitFor(() => expect(posted).toHaveLength(2));
+  expect("all_in_one" in posted[1]).toBe(false);
+});

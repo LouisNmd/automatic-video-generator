@@ -188,6 +188,8 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
   }, [running, startedAt, activeKey, summary.phase, summary.scenes, !job]);
   if (!job) return null;
   const clipsRunning = summary.steps.some((s) => s.step === "clips" && s.status === "started");
+  // « Tout faire d'une traite » is taken up again from the header, with its own quote (#528): no retry here.
+  const chain = job.command?.[0] === "auto" || job.command?.includes("--auto");
 
   const stop = async () => {
     setStopping(true);
@@ -319,7 +321,7 @@ export function JobPanel({ jobId, onEnd, onResume, onOpenScene, onInfo }: Props)
             </div>
           ) : job.error.kind === "RunLockedError" || job.error.kind === "RunBusyError" ? (
             <p className="small muted">Une tâche est déjà en cours sur cette vidéo : attendez sa fin.</p>
-          ) : onResume ? (
+          ) : onResume && !chain ? (
             <div className="actions">
               <Button onClick={() => onResume(false)}>Réessayer</Button>
             </div>

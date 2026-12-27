@@ -471,6 +471,121 @@
         "title": "AuthorCheck",
         "type": "object"
       },
+      "AutoLine": {
+        "description": "One line of « À revoir », leading to its stage and scene.",
+        "properties": {
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "where",
+          "text"
+        ],
+        "title": "AutoLine",
+        "type": "object"
+      },
+      "AutoStart": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "AutoStart",
+        "type": "object"
+      },
+      "AutoView": {
+        "properties": {
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "over_budget": {
+            "default": false,
+            "title": "Over Budget",
+            "type": "boolean"
+          },
+          "review": {
+            "items": {
+              "$ref": "#/components/schemas/AutoLine"
+            },
+            "title": "Review",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "stopped",
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stop_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Stage"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "title",
+          "cost"
+        ],
+        "title": "AutoView",
+        "type": "object"
+      },
       "BalanceInput": {
         "properties": {
           "at": {
@@ -4593,6 +4708,11 @@
       },
       "NewVideo": {
         "properties": {
+          "all_in_one": {
+            "default": false,
+            "title": "All In One",
+            "type": "boolean"
+          },
           "angle": {
             "default": "",
             "title": "Angle",
@@ -6272,6 +6392,16 @@
             "title": "Assembly Outdated",
             "type": "boolean"
           },
+          "auto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brief": {
             "default": "",
             "title": "Brief",
@@ -6393,6 +6523,17 @@
                 "type": "null"
               }
             ]
+          },
+          "finish_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Label"
           },
           "fit": {
             "anyOf": [
@@ -6679,6 +6820,17 @@
       "RunSummary": {
         "description": "One line of the run list.",
         "properties": {
+          "auto_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Label"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -11600,6 +11752,55 @@
           }
         },
         "summary": "Set Assembly"
+      }
+    },
+    "/api/runs/{run}/auto": {
+      "post": {
+        "operationId": "start_auto_api_runs__run__auto_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Auto"
       }
     },
     "/api/runs/{run}/bug-report": {

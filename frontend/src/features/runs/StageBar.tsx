@@ -15,7 +15,9 @@ export function StageBar({ r }: { r: RunCtx }) {
           {currentState.status === "stale" ? <p className="warn small">À revalider : {currentState.stale_reason}</p> : null}
           {currentState.status === "validated" ? (
             <p className={currentState.forced ? "warn small" : "small muted"}>
-              {currentState.forced
+              {currentState.auto && !currentState.forced
+                ? "Fait automatiquement, non relu. Relisez, puis « Valider »."
+                : currentState.forced
                 ? "Cette étape est validée de force : rien n'est réparé, regardez la vidéo avant de la publier."
                 : "Cette étape est validée. Si vous la modifiez, les étapes suivantes concernées devront être revalidées."}
             </p>

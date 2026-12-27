@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from ..core import run_state as rs
 from ..core.run_lock import is_locked
 from ..core.scene_picture import shown_image
+from .auto_view import list_label
 from .costs_report import run_total
 
 _RUN_NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
@@ -47,6 +48,8 @@ class RunSummary(BaseModel):
     locked: bool = False
     #: Sum of the recorded API calls of this run (USD), None when nothing was recorded.
     cost_usd: float | None = None
+    #: « Non relue » or a stopped all-in-one run (#528).
+    auto_label: str | None = None
     #: Why the run could not be read, if it could not.
     error: str | None = None
 
@@ -71,6 +74,7 @@ def summarise(run_dir: Path) -> RunSummary:
         locked=is_locked(run_dir),
         has_final=(run_dir / rs.FINAL).exists(),
         cost_usd=run_total(run_dir),
+        auto_label=list_label(run_dir),
     )
     try:
         state = rs.RunState.load(run_dir)

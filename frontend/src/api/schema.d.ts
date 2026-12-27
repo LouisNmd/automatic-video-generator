@@ -719,6 +719,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Auto */
+        post: operations["start_auto_api_runs__run__auto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/bug-report": {
         parameters: {
             query?: never;
@@ -2754,6 +2771,53 @@ export interface components {
              */
             weaker_fact_which: string;
         };
+        /**
+         * AutoLine
+         * @description One line of « À revoir », leading to its stage and scene.
+         */
+        AutoLine: {
+            /** Scene */
+            scene?: number | null;
+            /** Stage */
+            stage: string;
+            /** Text */
+            text: string;
+            /** Where */
+            where: string;
+        };
+        /** AutoStart */
+        AutoStart: {
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
+        /** AutoView */
+        AutoView: {
+            /** Claims */
+            claims?: string[];
+            /** Cost */
+            cost: string;
+            /** Message */
+            message?: string | null;
+            /**
+             * Over Budget
+             * @default false
+             */
+            over_budget: boolean;
+            /** Review */
+            review?: components["schemas"]["AutoLine"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "stopped" | "done";
+            /** Stop Stage */
+            stop_stage?: string | null;
+            /** Title */
+            title: string;
+        };
         /** BalanceInput */
         BalanceInput: {
             /** At */
@@ -4582,6 +4646,11 @@ export interface components {
         /** NewVideo */
         NewVideo: {
             /**
+             * All In One
+             * @default false
+             */
+            all_in_one: boolean;
+            /**
              * Angle
              * @default
              */
@@ -5420,6 +5489,7 @@ export interface components {
              * @default false
              */
             assembly_outdated: boolean;
+            auto?: components["schemas"]["AutoView"] | null;
             /**
              * Brief
              * @default
@@ -5455,6 +5525,8 @@ export interface components {
             essentials?: components["schemas"]["EssentialView"][];
             factcheck?: components["schemas"]["FactcheckView"] | null;
             final?: components["schemas"]["Media"] | null;
+            /** Finish Label */
+            finish_label?: string | null;
             fit?: components["schemas"]["FitView"] | null;
             /** Hashtags */
             hashtags?: string[];
@@ -5554,6 +5626,8 @@ export interface components {
          * @description One line of the run list.
          */
         RunSummary: {
+            /** Auto Label */
+            auto_label?: string | null;
             /** Cost Usd */
             cost_usd?: number | null;
             /** Created At */
@@ -8243,6 +8317,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssemblyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_auto_api_runs__run__auto_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Validation Error */

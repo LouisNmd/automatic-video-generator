@@ -14,10 +14,12 @@ from fastapi.responses import (
 from pydantic import BaseModel
 
 from ...core.run_state import (
+    STAGES,
     check_angle,
     check_brief,
 )
-from ...workflow.planning import Plan, plan_new_video
+from ...workflow.auto_state import AutoState
+from ...workflow.planning import Plan, plan_new_auto, plan_new_video
 from ..context import (
     Api,
     output_dir,
@@ -41,6 +43,8 @@ class NewVideo(BaseModel):
     angle: str = ""
     context: str = ""
     emotion: Literal["", "awe", "surprise", "tension"] = ""
+    #: « Tout faire d'une traite » (#528): every stage up to the assembled video, after this one confirmation.
+    all_in_one: bool = False
     confirmed: bool = False
 
 
@@ -50,6 +54,9 @@ def running_stage(api: Api, run: str) -> str | None:
     if job is None or not job.command:
         return None
     command = job.command
+    if command[0] == "auto" or "--auto" in command:
+        state = AutoState.load(api.run_dir(run))
+        return state.step if state is not None and state.step in STAGES else None
     if command[0] in ("resume", "generate") and "--until" in command:
         return command[command.index("--until") + 1]
     return {"animate": "clips", "assemble": "assemble"}.get(command[0])
@@ -110,11 +117,11 @@ def register_new(app: FastAPI, api: Api) -> None:
             raise HTTPException(422, str(e)) from e
         duration = checked_duration(body.duration)
         require_workdir()
-        plan = plan_new_video(api.settings())
-        if plan.paid and not body.confirmed:
+        plan = plan_new_auto(api.settings()) if body.all_in_one else plan_new_video(api.settings())
+        if (plan.paid or body.all_in_one) and not body.confirmed:
             return api.needs_confirmation(plan)
-        # Only the script now: the other stages are validated one by one in the run page.
-        args = ["generate", topic, "--until", "script"]
+        # Only the script, unless all in one was asked: the other stages are validated one by one in the run page.
+        args = ["generate", topic, *(["--auto"] if body.all_in_one else ["--until", "script"])]
         if duration is not None and list(duration) != list(api.settings().project.target_duration_seconds):
             args += ["--duration", f"{duration[0]}-{duration[1]}"]
         if brief:
